@@ -104,24 +104,12 @@
                     {% endif %}
                     <tr>
                         <th>Confirmed</th>
-                        <td>
-                            {% if event.confirmed_change.known %}
-                                {% if event.confirmed_change.by %}{% person_link event.confirmed_change.by %} on {% endif %}{{ event.confirmed_change.at|when }}
-                            {% else %}
-                                {{ event.approved|yesno:"Yes,Not yet" }}
-                            {% endif %}
-                        </td>
+                        <td>{% include 'partials/_event_who_when.html' with change=event.confirmed_change otherwise=event.approved|yesno:"Yes,Not yet" %}</td>
                     </tr>
                     {% if event.cancelled %}
                     <tr>
                         <th>{% if event.state == 'declined' %}Declined{% else %}Canceled{% endif %}</th>
-                        <td>
-                            {% if event.called_off_change.known %}
-                                {% if event.called_off_change.by %}{% person_link event.called_off_change.by %} on {% endif %}{{ event.called_off_change.at|when }}
-                            {% else %}
-                                Yes
-                            {% endif %}
-                        </td>
+                        <td>{% include 'partials/_event_who_when.html' with change=event.called_off_change otherwise="Yes" %}</td>
                     </tr>
                     {% permission request.user has 'events.event_view_sensitive' of event %}
                         <tr>
@@ -134,26 +122,14 @@
                         {% if event.reviewed %}
                             <tr>
                                 <th>Reviewed for billing</th>
-                                <td>
-                                    {% if event.reviewed_change.known %}
-                                        {% if event.reviewed_change.by %}{% person_link event.reviewed_change.by %} on {% endif %}{{ event.reviewed_change.at|when }}
-                                    {% else %}
-                                        <span class="lnl-na" title="None">&mdash;</span>
-                                    {% endif %}
-                                </td>
+                                <td>{% include 'partials/_event_who_when.html' with change=event.reviewed_change otherwise=None|or_dash %}</td>
                             </tr>
                         {% endif %}
                     {% endpermission %}
                     {% if event.state == 'closed' %}
                         <tr>
                             <th>Closed</th>
-                            <td>
-                                {% if event.closed_change.known %}
-                                    {% if event.closed_change.by %}{% person_link event.closed_change.by %} on {% endif %}{{ event.closed_change.at|when }}
-                                {% else %}
-                                    Yes
-                                {% endif %}
-                            </td>
+                            <td>{% include 'partials/_event_who_when.html' with change=event.closed_change otherwise="Yes" %}</td>
                         </tr>
                     {% endif %}
                     {% if sees_survey %}

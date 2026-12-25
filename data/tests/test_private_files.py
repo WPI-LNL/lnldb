@@ -179,6 +179,22 @@ class MoveCommandTests(TwoFolders, TestCase):
         self.assertNotIn(os.path.basename(self.name), out)
         self.assertTrue(os.path.exists(stray))
 
+    def test_each_folder_says_how_many_orphans_it_has_and_lists_them_in_order(self):
+        strays = {self.public: ['finance/receipts/b.pdf', 'eventuploads/2/a.pdf', 'elsewhere/not-looked-at.pdf'],
+                  self.private: ['meeting_uploads/c.pdf']}
+        for folder, names in strays.items():
+            for name in names:
+                os.makedirs(os.path.dirname(os.path.join(folder, name)), exist_ok=True)
+                with open(os.path.join(folder, name), 'wb'):
+                    pass
+        expected = ''
+        for root in sorted(os.path.realpath(folder) for folder in strays):
+            names = sorted(os.path.normpath(name) for folder, found in strays.items() for name in found
+                           if os.path.realpath(folder) == root and not name.startswith('elsewhere'))
+            expected += '%s: %d files no row points at.\n' % (root, len(names))
+            expected += ''.join('  No row: %s\n' % name for name in names)
+        self.assertEqual(self.run_step('orphans'), expected)
+
 
 class TestMediaTests(TestCase):
     def test_tests_keep_their_files_to_themselves(self):

@@ -211,15 +211,11 @@ def problems(key, subject, body):
     return found
 
 
-_STYLES = {
-    'p': 'margin:0 0 16px;',
-    'ul': 'margin:0 0 16px; padding-left:22px;',
-    'ol': 'margin:0 0 16px; padding-left:22px;',
-    'h1': 'margin:28px 0 8px; font-size:16px; line-height:1.3; font-weight:bold; color:#1a1a1a;',
-    'h2': 'margin:28px 0 8px; font-size:16px; line-height:1.3; font-weight:bold; color:#1a1a1a;',
-    'h3': 'margin:28px 0 8px; font-size:16px; line-height:1.3; font-weight:bold; color:#1a1a1a;',
-    'a': 'color:#0b57d0;',
-}
+#: The style written on each tag of a letter's HTML. Every list looks the same, and every heading: an email has one size.
+_LIST = 'margin:0 0 16px; padding-left:22px;'
+_HEADING = 'margin:28px 0 8px; font-size:16px; line-height:1.3; font-weight:bold; color:#1a1a1a;'
+_STYLES = {'p': 'margin:0 0 16px;', 'ul': _LIST, 'ol': _LIST, 'h1': _HEADING, 'h2': _HEADING, 'h3': _HEADING,
+           'a': 'color:#0b57d0;'}
 
 
 def to_html(text):

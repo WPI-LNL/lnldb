@@ -112,7 +112,6 @@ def project_explorer(request, pk=None):
     tree, archived = _tree_context(state, selected, rollup_costs)
     context = {
         'h2': "Projects",
-        'fin_page': 'projects',
         'tree': tree,
         'archived': archived,
         'selected': selected,
@@ -238,7 +237,6 @@ def funding_list(request):
 
     context = {
         'h2': "SGA Funding",
-        'fin_page': 'funding',
         'requests': requests,
         'closed_requests': closed_requests,
         'budgets': budget_rows(state),
@@ -285,7 +283,6 @@ def funding_detail(request, pk):
 
     context = {
         'h2': fr.name,
-        'fin_page': 'funding',
         'fr': fr,
         'lines': lines,
         # SGA's own payments for the request: reimbursements, and anything it
@@ -332,7 +329,6 @@ def budget_detail(request, budget):
 
     context = {
         'h2': budget.name,
-        'fin_page': 'funding',
         'fr': budget,
         'totals': LineTotals(lines),
         'sides': [('Event Production',

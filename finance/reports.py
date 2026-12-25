@@ -40,13 +40,14 @@ from django.utils.formats import date_format
 
 from finance import activity, balances, brf, frrf
 from finance.billing import STAGES, stage_of
+from finance.checks import RULES
 from finance.calculators import (percent, billing_receivables, event_pnl_rows,
                                  event_pnl_totals, multibill_income, sga_receivables)
-from finance.filters import plausible_year
-from finance.models import (ZERO, Billing, ClientType, FiscalYearClose, FundBehaviour, MultiBilling, ParsedTransaction,
-                            RevenueSource, SpendCategory, WorkdayTransaction, books_start_date,
-                            client_type_for, current_fiscal_year, dollars, fiscal_year_bounds, money,
-                            source_given_back)
+from finance.filters import PARTITION_EVENT, PARTITION_PROJECTION, FilterState, plausible_year
+from finance.models import (ZERO, Billing, ClientType, FiscalYearClose, FRLineItem, FundBehaviour, FundingRequest,
+                            FundTransfer, MultiBilling, MultiBillingCharge, ParsedTransaction, RevenueSource,
+                            RuleOverride, SpendCategory, WorkdayTransaction, books_start_date, client_type_for,
+                            current_fiscal_year, dollars, fiscal_year_bounds, money, source_given_back)
 
 
 # ---------------------------------------------------------------------------
@@ -527,8 +528,6 @@ def _unfiled(period, is_projection=None):
     ``(lines, amount)`` of bank lines in the period that are not fully filed:
     how many, and the net of what is left to file on them.
     """
-    from finance.filters import PARTITION_EVENT, PARTITION_PROJECTION, FilterState
-
     lines = WorkdayTransaction.objects.all()
     if period.is_bounded:
         lines = lines.filter(accounting_date__range=(period.first, period.last))
@@ -545,6 +544,54 @@ def _unfiled(period, is_projection=None):
     return count, amount
 
 
+def _compared_with(period, start):
+    """
+    ``(earlier, full, skipped)``: the same dates a year earlier, and for a year still running the whole of the last
+    one, each ``None`` when the period has none; then the ones left out because they ended before the books start.
+    """
+    earlier, full = period.year_earlier(), period.previous_full_year()
+    # A comparison wholly before the books start would be a column of zeros
+    # and a "change" equal to this year: worse than no comparison at all.
+    skipped = [stretch for stretch in (earlier, full)
+               if stretch is not None and start is not None and stretch.last < start]
+    return (None if earlier in skipped else earlier), (None if full in skipped else full), skipped
+
+
+def _figures_section(title, lines, figures, total_label):
+    """
+    One table of Income and spending: a row for each of ``lines`` (``[(key, label)]``) that has a figure in any
+    period, and their total. ``figures`` is ``{period key: {line key: amount}}``; with an ``'earlier'`` period each
+    row also says how far it changed.
+    """
+    compared = 'earlier' in figures
+    rows = []
+    total = {'line': total_label, **{key: ZERO for key in figures}}
+    for line_key, label in lines:
+        cells = {'line': label}
+        for key, amounts in figures.items():
+            cells[key] = amounts.get(line_key, ZERO)
+            total[key] += cells[key]
+        if not any(cells[key] for key in figures):
+            continue
+        if compared:
+            cells['change'] = cells['current'] - cells['earlier']
+        rows.append(Row(cells))
+    if compared:
+        total['change'] = total['current'] - total['earlier']
+    return Section(title, rows, Row(total), empty="Nothing in this period.")
+
+
+def _unsettled_in_period(period, is_projection):
+    """ The warning that lines from the period are still in the queue, as a list of one, or none. """
+    count, left = _unfiled(period, is_projection)
+    if not count:
+        return []
+    one = count == 1
+    return ["%s from these dates %s still not settled (%s net), so %s not counted here yet."
+            % (plural(count, 'Workday line', 'Workday lines'), 'is' if one else 'are', _dollars(left),
+               'it is' if one else 'they are')]
+
+
 def income_and_spending(period, is_projection=None, fund=None):
     """
     What came in and what went out over the period, set beside the same dates
@@ -552,30 +599,17 @@ def income_and_spending(period, is_projection=None, fund=None):
     the last one, which is what a budget for next year would start from.
     """
     start = books_start_date()
-    earlier = period.year_earlier()
-    full = period.previous_full_year()
-    # A comparison wholly before the books start would be a column of zeros
-    # and a "change" equal to this year: worse than no comparison at all.
-    skipped = [stretch for stretch in (earlier, full)
-               if stretch is not None and start is not None and stretch.last < start]
-    if earlier in skipped:
-        earlier = None
-    if full in skipped:
-        full = None
-    periods = [('current', period)]
-    if earlier is not None:
-        periods.append(('earlier', earlier))
-    if full is not None:
-        periods.append(('full', full))
+    earlier, full, skipped = _compared_with(period, start)
+    periods = [(key, stretch) for key, stretch in (('current', period), ('earlier', earlier), ('full', full))
+               if stretch is not None]
 
-    figures = {}
-    taken_back = ZERO
+    money_in, money_out, taken_back = {}, {}, ZERO
     # One price list and one price for each event, however many periods share a multi-bill's payment out by them.
     prices = activity.Prices()
     for key, stretch in periods:
         entries = _filed(stretch, is_projection, fund)
-        money_in, taken = _money_in(entries, prices)
-        figures[key] = (money_in, _money_out(entries))
+        money_in[key], taken = _money_in(entries, prices)
+        money_out[key] = _money_out(entries)
         if key == 'current':
             taken_back = taken
 
@@ -587,33 +621,12 @@ def income_and_spending(period, is_projection=None, fund=None):
     if full is not None:
         columns.append(Column('full', full.label, Column.MONEY))
 
-    def section(title, lines, side, total_label):
-        rows = []
-        totals = defaultdict(lambda: ZERO)
-        for line_key, label in lines:
-            cells = {'line': label}
-            for key, _ in periods:
-                cells[key] = figures[key][side].get(line_key, ZERO)
-                totals[key] += cells[key]
-            if not any(cells[key] for key, _ in periods):
-                continue
-            if earlier is not None:
-                cells['change'] = cells['current'] - cells['earlier']
-            rows.append(Row(cells))
-        total = {'line': total_label}
-        total.update(totals)
-        for key, _ in periods:
-            total.setdefault(key, ZERO)
-        if earlier is not None:
-            total['change'] = total['current'] - total['earlier']
-        return Section(title, rows, Row(total), empty="Nothing in this period.")
-
-    money_in = section('Money in', _income_lines(), 0, 'Total money in')
-    money_out = section('Money out', _spending_lines(), 1, 'Total money out')
+    came_in = _figures_section('Money in', _income_lines(), money_in, 'Total money in')
+    went_out = _figures_section('Money out', _spending_lines(), money_out, 'Total money out')
     net = {'line': 'Money in less money out'}
-    for key in [k for k, _ in periods] + (['change'] if earlier is not None else []):
-        net[key] = money_in.total.cells[key] + money_out.total.cells[key]
-    sections = [money_in, money_out, Section('Net', [], Row(net))]
+    for key in [key for key, _ in periods] + (['change'] if earlier is not None else []):
+        net[key] = came_in.total.cells[key] + went_out.total.cells[key]
+    sections = [came_in, went_out, Section('Net', [], Row(net))]
 
     def compared(cells):
         """ The same figure a year earlier, as the line under a headline. """
@@ -622,9 +635,9 @@ def income_and_spending(period, is_projection=None, fund=None):
         return '%s for %s' % (_dollars(cells['earlier']), earlier.label)
 
     stats = [
-        Stat('Money in', money_in.total.cells['current'], compared(money_in.total.cells),
+        Stat('Money in', came_in.total.cells['current'], compared(came_in.total.cells),
              tone='text-success'),
-        Stat('Money out', money_out.total.cells['current'], compared(money_out.total.cells),
+        Stat('Money out', went_out.total.cells['current'], compared(went_out.total.cells),
              tone='text-danger'),
         Stat('Net', net['current'], compared(net),
              tone='text-success' if net['current'] >= 0 else 'text-danger'),
@@ -643,22 +656,15 @@ def income_and_spending(period, is_projection=None, fund=None):
         notes.append("Only money in %s." % fund.name)
     if _partition_words(is_projection):
         notes.append(_partition_words(is_projection))
-
-    warnings = []
-    count, left = _unfiled(period, is_projection)
-    if count:
-        warnings.append("%s Workday line%s from these dates %s still not settled (%s "
-                        "net), so %s not counted here yet."
-                        % (count, '' if count == 1 else 's', 'is' if count == 1 else 'are',
-                           _dollars(left), 'it is' if count == 1 else 'they are'))
-    if start is not None:
-        for _, stretch in periods[1:]:
-            if stretch.is_bounded and stretch.first < start:
-                warnings.append("The ledger starts on %s, so the %s column has nothing "
-                                "from before then." % (date_words(start), stretch.label))
     if skipped:
         notes.append("Nothing is compared with %s: the ledger starts on %s, after it ended."
                      % (' or '.join(stretch.label for stretch in skipped), date_words(start)))
+
+    warnings = _unsettled_in_period(period, is_projection)
+    if start is not None:
+        warnings += ["The ledger starts on %s, so the %s column has nothing from before then."
+                     % (date_words(start), stretch.label)
+                     for _, stretch in periods[1:] if stretch.is_bounded and stretch.first < start]
 
     return Report('income-and-spending', 'Income and spending', period.label, period.dates,
                   period.file_part + (('-' + fund.slug) if fund is not None else ''),
@@ -891,21 +897,9 @@ def _event_cells(row):
     }
 
 
-def event_report(period, is_projection=None, today=None):
-    """
-    Every event that ran in the period: billed, received, what it cost, and
-    who paid for that, grouped by who the client was.
-
-    Events that ran before the books start are left out, because their
-    payments were never imported and every one of them would look unpaid.
-    """
-    today = today or timezone.localdate()
-    start = books_start_date()
-    rows = event_pnl_rows(None, is_projection, include_unlinked=True, since=start,
-                          between=(period.first, period.last) if period.is_bounded else None,
-                          today=today)
-
-    columns = [
+def _event_columns():
+    """ What the Events report says about each event. """
+    return [
         Column('event', 'Event'),
         Column('date', 'Date', Column.DATE),
         Column('client', 'Client'),
@@ -922,41 +916,35 @@ def event_report(period, is_projection=None, today=None):
         Column('flags', 'Flags'),
     ]
 
-    # A row carries its client type as the words for it, so the tables are
-    # keyed by those words and titled from EVENT_SECTIONS.
-    grouped = OrderedDict((activity.CLIENT_GROUPS[kind], []) for kind, _ in EVENT_SECTIONS)
-    for row in rows:
-        grouped.setdefault(row['client_type'], []).append(row)
-    by_label = {activity.CLIENT_GROUPS[kind]: title for kind, title in EVENT_SECTIONS}
 
-    sections = []
-    for label, members in list(grouped.items()):
-        if not members:
-            continue
-        members.sort(key=lambda r: (r['event'].datetime_start, r['event'].pk))
-        table = []
-        for row in members:
-            event = row['event']
-            cells = _event_cells(row)
-            cells.update({
-                'event': event.event_name,
-                'date': timezone.localtime(event.datetime_start).date(),
-                'client': row['client'],
-                'flags': '; '.join(text for _, text in row['flags']),
-            })
-            table.append(Row(cells, url=reverse('events:detail', args=[event.pk]),
-                             note='share of a multi-bill' if row['billed_source'] == 'multibill'
-                             else '', event_id=event.pk))
-        totals = event_pnl_totals(members)
-        count = totals['events']
-        total = {'event': 'Total, %s event%s' % (count, '' if count == 1 else 's'),
-                 'billed': totals['billed'], 'received': totals['received'],
-                 'costs': _outgoing(totals['costs']), 'sga': _outgoing(totals['sga_funded']),
-                 'margin': totals['margin'],
-                 'margin_percent': (percent(totals['margin'], totals['received'])
-                                    if totals['received'] > 0 else None)}
-        sections.append(Section(by_label.get(label, label), table, Row(total)))
+def _event_section(title, members):
+    """ One client type's table: its events (P&L rows), earliest first, and what they add up to. """
+    members.sort(key=lambda r: (r['event'].datetime_start, r['event'].pk))
+    table = []
+    for row in members:
+        event = row['event']
+        cells = _event_cells(row)
+        cells.update({
+            'event': event.event_name,
+            'date': timezone.localtime(event.datetime_start).date(),
+            'client': row['client'],
+            'flags': '; '.join(text for _, text in row['flags']),
+        })
+        table.append(Row(cells, url=reverse('events:detail', args=[event.pk]),
+                         note='share of a multi-bill' if row['billed_source'] == 'multibill'
+                         else '', event_id=event.pk))
+    totals = event_pnl_totals(members)
+    total = {'event': 'Total, %s' % plural(totals['events'], 'event', 'events'),
+             'billed': totals['billed'], 'received': totals['received'],
+             'costs': _outgoing(totals['costs']), 'sga': _outgoing(totals['sga_funded']),
+             'margin': totals['margin'],
+             'margin_percent': (percent(totals['margin'], totals['received'])
+                                if totals['received'] > 0 else None)}
+    return Section(title, table, Row(total))
 
+
+def _event_stats(rows):
+    """ The headline figures of the Events report, across every event on it. """
     totals = event_pnl_totals(rows)
     billed_rows = [r for r in rows if r['billed'] is not None]
     billed_received = sum((r['received'] for r in billed_rows), ZERO)
@@ -969,8 +957,7 @@ def event_report(period, is_projection=None, today=None):
         Stat("LNL's costs", _outgoing(totals['lnl_costs']),
              '%s more paid by SGA' % _dollars(totals['sga_funded']) if totals['sga_funded']
              else 'none paid by SGA', tone='text-danger'),
-        Stat('Margin', totals['margin'],
-             '%s event%s lost money' % (totals['losses'], '' if totals['losses'] == 1 else 's'),
+        Stat('Margin', totals['margin'], '%s lost money' % plural(totals['losses'], 'event', 'events'),
              tone='text-success' if totals['margin'] >= 0 else 'text-danger'),
     ]
     if billed_received > 0:
@@ -982,6 +969,31 @@ def event_report(period, is_projection=None, today=None):
                           'cost LNL, against %s billed for it%s'
                           % (_dollars(sum((r['rentals_recovered'] for r in hired), ZERO)),
                              '; %s under-billed' % under if under else '')))
+    return stats
+
+
+def event_report(period, is_projection=None, today=None):
+    """
+    Every event that ran in the period: billed, received, what it cost, and
+    who paid for that, grouped by who the client was.
+
+    Events that ran before the books start are left out, because their
+    payments were never imported and every one of them would look unpaid.
+    """
+    today = today or timezone.localdate()
+    start = books_start_date()
+    rows = event_pnl_rows(None, is_projection, include_unlinked=True, since=start,
+                          between=(period.first, period.last) if period.is_bounded else None,
+                          today=today)
+
+    # A row carries its client type as the words for it, so the tables are
+    # keyed by those words and titled from EVENT_SECTIONS.
+    grouped = OrderedDict((activity.CLIENT_GROUPS[kind], []) for kind, _ in EVENT_SECTIONS)
+    for row in rows:
+        grouped.setdefault(row['client_type'], []).append(row)
+    by_label = {activity.CLIENT_GROUPS[kind]: title for kind, title in EVENT_SECTIONS}
+    sections = [_event_section(by_label.get(label, label), members)
+                for label, members in grouped.items() if members]
 
     notes = ["An event belongs to the period it ran in, and every entry linked to it counts, "
              "whenever it landed.",
@@ -998,7 +1010,7 @@ def event_report(period, is_projection=None, today=None):
                      "Films are left out. Every entry linked to the other events counts, on either side.")
 
     return Report('events', 'Events', period.label, period.dates, period.file_part,
-                  columns, sections, stats, notes)
+                  _event_columns(), sections, _event_stats(rows), notes)
 
 
 # ---------------------------------------------------------------------------
@@ -1019,14 +1031,9 @@ def age_band(days):
     return None
 
 
-def owed_to_lnl(is_projection=None, today=None):
-    """
-    Everything LNL is owed today, and how long it has been owed: SGA for each
-    funding request's spending, and clients for each bill, with the stage the
-    bill is at (see :mod:`finance.billing`).
-    """
-    today = today or timezone.localdate()
-    columns = [
+def _owed_columns():
+    """ What Owed to LNL says about each debt. """
+    return [
         Column('who', 'Owed by'),
         Column('what', 'For'),
         Column('since', 'Owed since', Column.DATE,
@@ -1044,11 +1051,13 @@ def owed_to_lnl(is_projection=None, today=None):
                      "event was closed with money still owed on it."),
     ]
 
-    # One price for each event, for the bills and for the statement SGA's debt is checked against.
-    prices = activity.Prices()
-    owing = billing_receivables(is_projection, today=today, prices=prices)
-    receivables = sga_receivables(today, balances.statement(current_fiscal_year(), balances.Books(prices), today))
-    sga_rows, overpaid = [], []
+
+def _owed_by_sga(receivables, is_projection):
+    """
+    ``(rows, overpaid)``: a row for each funding request SGA still owes on, longest owed first, and the
+    :func:`~finance.calculators.sga_receivables` items for the ones it has paid too much for.
+    """
+    rows, overpaid = [], []
     for item in receivables['rows']:
         request = item['request']
         if is_projection is not None and request.is_projection != is_projection:
@@ -1057,7 +1066,7 @@ def owed_to_lnl(is_projection=None, today=None):
             overpaid.append(item)
             continue
         label = ('%s %s' % (request.reference, request.name)).strip()
-        sga_rows.append(Row({
+        rows.append(Row({
             'who': 'SGA', 'what': label, 'since': known(item['since']),
             'charged': money(request.owed_at_books_start) + request.total_charged,
             'paid': request.total_received, 'owed': item['awaiting'],
@@ -1065,19 +1074,26 @@ def owed_to_lnl(is_projection=None, today=None):
         }, url=reverse('finance:fr-detail', args=[request.pk]), link='what',
             note=short_year(request.fiscal_year) + (' (closed)' if request.closed else ''),
             projection=request.is_projection))
-    sga_rows.sort(key=lambda r: -(r.cells['days'] if r.cells['days'] is not UNKNOWN else 0))
+    rows.sort(key=lambda r: -(r.cells['days'] if r.cells['days'] is not UNKNOWN else 0))
+    return rows, overpaid
 
-    client_rows = []
+
+def _owed_by_clients(owing):
+    """
+    A row for each bill still owed on (:func:`~finance.calculators.billing_receivables`), with the stage it
+    is at.
+    """
     # Every bill's emails at once, for the stage each is at. On the bills themselves: the rows' events have
     # theirs as plain lists (calculators.event_pnl_rows), which a prefetch through the event would pass by.
     bills = [row['bill'] for row in owing]
     prefetch_related_objects([bill for bill in bills if isinstance(bill, Billing)], 'billingemail_set')
     prefetch_related_objects([bill for bill in bills if isinstance(bill, MultiBilling)], 'multibillingemail_set')
+    rows = []
     for row in owing:
         event = row['event']
         bill = row['bill']
         stage = stage_of(event, bill)
-        client_rows.append(Row({
+        rows.append(Row({
             'who': row['client'] or 'No client on file', 'what': event.event_name,
             'since': known(getattr(bill, 'date_billed', None)), 'charged': row['billed'],
             'paid': row['received'], 'owed': row['owed'], 'days': known(row['days_owed']),
@@ -1085,24 +1101,40 @@ def owed_to_lnl(is_projection=None, today=None):
             'stage': STAGES[stage] if stage else ('Closed' if event.closed else ''),
         }, url=reverse('events:detail', args=[event.pk]), link='what',
             note=row['client_type'], event_id=event.pk))
+    return rows
 
-    def total(rows, label):
-        return Row({'who': label, 'owed': sum((r.cells['owed'] for r in rows), ZERO)})
+
+def _owed(rows):
+    """ What the rows of Owed to LNL add up to. """
+    return sum((row.cells['owed'] for row in rows), ZERO)
+
+
+def owed_to_lnl(is_projection=None, today=None):
+    """
+    Everything LNL is owed today, and how long it has been owed: SGA for each
+    funding request's spending, and clients for each bill, with the stage the
+    bill is at (see :mod:`finance.billing`).
+    """
+    today = today or timezone.localdate()
+    # One price for each event, for the bills and for the statement SGA's debt is checked against.
+    prices = activity.Prices()
+    owing = billing_receivables(is_projection, today=today, prices=prices)
+    receivables = sga_receivables(today, balances.statement(current_fiscal_year(), balances.Books(prices), today))
+    sga_rows, overpaid = _owed_by_sga(receivables, is_projection)
+    client_rows = _owed_by_clients(owing)
 
     sections = [
-        Section('SGA: funding requests', sga_rows, total(sga_rows, 'Total owed by SGA'),
+        Section('SGA: funding requests', sga_rows, Row({'who': 'Total owed by SGA', 'owed': _owed(sga_rows)}),
                 empty="SGA owes nothing: every request's spending has been repaid."),
-        Section('Clients: event bills', client_rows, total(client_rows, 'Total owed by clients'),
-                empty="Nothing owed."),
+        Section('Clients: event bills', client_rows,
+                Row({'who': 'Total owed by clients', 'owed': _owed(client_rows)}), empty="Nothing owed."),
     ]
 
     everything = sga_rows + client_rows
-    grand = sum((r.cells['owed'] for r in everything), ZERO)
-    stats = [Stat('Owed to LNL', grand, '%s from SGA, %s from clients'
-                  % (_dollars(sections[0].total.cells['owed']),
-                     _dollars(sections[1].total.cells['owed'])), tone='text-warning')]
+    stats = [Stat('Owed to LNL', _owed(everything), '%s from SGA, %s from clients'
+                  % (_dollars(_owed(sga_rows)), _dollars(_owed(client_rows))), tone='text-warning')]
     for limit, label in AGE_BANDS:
-        amount = sum((r.cells['owed'] for r in everything if r.cells['age'] == label), ZERO)
+        amount = _owed([row for row in everything if row.cells['age'] == label])
         stats.append(Stat(label, amount, tone='text-danger' if limit is None and amount else ''))
 
     notes = ["As of %s. SGA is aged from the oldest spending it has not yet paid for, since "
@@ -1114,12 +1146,9 @@ def owed_to_lnl(is_projection=None, today=None):
                      "payments were never imported." % date_words(start))
     if _partition_words(is_projection):
         notes.append(_partition_words(is_projection))
-    warnings = []
-    for item in overpaid:
-        request = item['request']
-        warnings.append("SGA has paid %s more than was spent on %s %s. LNL may be asked to "
-                        "return it." % (_dollars(-item['awaiting']), request.reference,
-                                        request.name))
+    warnings = ["SGA has paid %s more than was spent on %s %s. LNL may be asked to return it."
+                % (_dollars(-item['awaiting']), item['request'].reference, item['request'].name)
+                for item in overpaid]
     if receivables['difference'] and is_projection is None:
         warnings.append("The requests say SGA owes %s net, but the funding-request fund on the "
                         "balance page says %s. That is usually an opening balance entered on "
@@ -1128,7 +1157,7 @@ def owed_to_lnl(is_projection=None, today=None):
                            _dollars(receivables['fund_owed'])))
 
     return Report('owed-to-lnl', 'Owed to LNL', 'As of %s' % date_words(today), '',
-                  today.isoformat(), columns, sections, stats, notes, warnings)
+                  today.isoformat(), _owed_columns(), sections, stats, notes, warnings)
 
 
 # ---------------------------------------------------------------------------
@@ -1179,6 +1208,54 @@ def _unsettled_warning(lines, what):
                'it' if one else 'them', 'it' if one else 'they'))
 
 
+def _unusable_receipt(receipt, line=None):
+    """ The warning that a receipt is a kind of file the PDF can't take, led by its budget ``line`` when it has one. """
+    words = ("receipt %s (%s) can't go into the PDF, which takes %s. Attach it again as a PDF or a JPEG, or send it "
+             "to SGA as a separate file." % (receipt.number, receipt.name, RECEIPT_TYPES))
+    return '%s: %s' % (line.label, words) if line is not None else words[:1].upper() + words[1:]
+
+
+def _fr_warnings(fr, form):
+    """ Everything that would get an item of the request refused, or leave one off the form. """
+    warnings = []
+    if form.missing:
+        warnings.append(
+            "%s no receipt, %s in all, marked in red below. SGA doesn't fund an item without "
+            "proof of purchase: attach one on each entry's page."
+            % (plural(len(form.missing), 'purchase has', 'purchases have'),
+               _dollars(sum((purchase.amount for purchase in form.missing), ZERO))))
+    if not fr.reference:
+        warnings.append("The request has no SGA reference number, which SGA's form asks for. "
+                        "Add it on the request's Edit page.")
+    elif fr.is_unnumbered:
+        warnings.append("SGA never gave this request a number, so the form says %s where SGA's "
+                        "form asks for it. If SGA's form won't take that, ask SGA what to write."
+                        % fr.reference)
+    if not fr.date_approved:
+        warnings.append("The request has no approval date, which SGA's form asks for. Add it "
+                        "on the request's Edit page.")
+    for receipt in form.receipts:
+        if not receipt.kind:
+            warnings.append(_unusable_receipt(receipt))
+        if receipt.from_encumbrance:
+            warnings.append(
+                "Receipt %s was attached to the encumbrance the purchase was logged as, which "
+                "takes a receipt or a quote. Check it is a receipt: a quote isn't proof of "
+                "purchase." % receipt.number)
+    if form.unsettled:
+        warnings.append(_unsettled_warning(form.unsettled, 'quoting %s' % fr.reference))
+    if form.encumbered:
+        warnings.append("%s is still encumbered on this request and isn't on the form: SGA "
+                        "pays back only what has been spent." % _dollars(form.encumbered))
+    for line, _, spent in form.lines:
+        if line.amount_awarded is None:
+            warnings.append("%s is pending SGA approval: it has no approved amount yet." % line.name)
+        elif spent > line.amount_awarded:
+            warnings.append("Spending on %s is %s over what SGA approved for it."
+                            % (line.name, _dollars(spent - line.amount_awarded)))
+    return warnings
+
+
 def fr_report_form(fr):
     """
     The breakdown SGA asks for before it pays a request back: every purchase
@@ -1217,46 +1294,6 @@ def fr_report_form(fr):
              tone='text-danger' if form.missing else ''),
     ]
 
-    warnings = []
-    if form.missing:
-        warnings.append(
-            "%s no receipt, %s in all, marked in red below. SGA doesn't fund an item without "
-            "proof of purchase: attach one on each entry's page."
-            % (plural(len(form.missing), 'purchase has', 'purchases have'),
-               _dollars(sum((purchase.amount for purchase in form.missing), ZERO))))
-    if not fr.reference:
-        warnings.append("The request has no SGA reference number, which SGA's form asks for. "
-                        "Add it on the request's Edit page.")
-    elif fr.is_unnumbered:
-        warnings.append("SGA never gave this request a number, so the form says %s where SGA's "
-                        "form asks for it. If SGA's form won't take that, ask SGA what to write."
-                        % fr.reference)
-    if not fr.date_approved:
-        warnings.append("The request has no approval date, which SGA's form asks for. Add it "
-                        "on the request's Edit page.")
-    for receipt in form.receipts:
-        if not receipt.kind:
-            warnings.append(
-                "Receipt %s (%s) can't go into the PDF, which takes %s. Attach it again as a "
-                "PDF or a JPEG, or send it to SGA as a separate file."
-                % (receipt.number, receipt.name, RECEIPT_TYPES))
-        if receipt.from_encumbrance:
-            warnings.append(
-                "Receipt %s was attached to the encumbrance the purchase was logged as, which "
-                "takes a receipt or a quote. Check it is a receipt: a quote isn't proof of "
-                "purchase." % receipt.number)
-    if form.unsettled:
-        warnings.append(_unsettled_warning(form.unsettled, 'quoting %s' % fr.reference))
-    if form.encumbered:
-        warnings.append("%s is still encumbered on this request and isn't on the form: SGA "
-                        "pays back only what has been spent." % _dollars(form.encumbered))
-    for line, _, spent in form.lines:
-        if line.amount_awarded is None:
-            warnings.append("%s is pending SGA approval: it has no approved amount yet." % line.name)
-        elif spent > line.amount_awarded:
-            warnings.append("Spending on %s is %s over what SGA approved for it."
-                            % (line.name, _dollars(spent - line.amount_awarded)))
-
     notes = [
         "Every purchase charged to one of the request's lines that has reached Workday, "
         "settled or not, with refunds taken off. What is only encumbered is left out: SGA "
@@ -1270,7 +1307,7 @@ def fr_report_form(fr):
         "Funding Request Report Form.",
     ]
     return Report('fr-report-form', 'Funding Request Report Form', fr.short_label, '',
-                  form.file_part, columns, sections, stats, notes, warnings)
+                  form.file_part, columns, sections, stats, notes, _fr_warnings(fr, form))
 
 
 def _budget_line_section(item):
@@ -1334,10 +1371,7 @@ def _budget_warnings(form):
     for item in form.lines:
         for receipt in item.receipts:
             if not receipt.kind:
-                warnings.append(
-                    "%s: receipt %s (%s) can't go into the PDF, which takes %s. Attach it again "
-                    "as a PDF or a JPEG, or send it to SGA as a separate file."
-                    % (item.line.label, receipt.number, receipt.name, RECEIPT_TYPES))
+                warnings.append(_unusable_receipt(receipt, item.line))
         if item.line.amount_awarded is not None and item.sga > item.line.amount_awarded:
             warnings.append("Spending on %s is %s over what SGA approved for it."
                             % (item.line.label, _dollars(item.sga - item.line.amount_awarded)))
@@ -1423,9 +1457,6 @@ def budget_report_form(budget, form=None):
 
 def _override_record(override):
     """ ``(words, url)`` for the record an override is on. """
-    from finance.models import (Billing, FRLineItem, FundingRequest, FundTransfer, MultiBilling,
-                                MultiBillingCharge, ParsedTransaction)
-
     record = override.record
     if record is None:
         return "%s (since removed)" % override.content_type.name, None
@@ -1460,9 +1491,6 @@ def overrides_report():
     Every check a save went past, and why (:mod:`finance.checks`): first those
     still in effect, then those a later save made unnecessary.
     """
-    from finance.checks import RULES
-    from finance.models import RuleOverride
-
     columns = [
         Column('saved', 'Saved on', Column.DATE),
         Column('record', 'On'),

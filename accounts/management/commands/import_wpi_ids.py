@@ -87,6 +87,40 @@ def match(users, people):
     return matched, doubtful, unmatched
 
 
+def decide(matched, users, replace):
+    """What becomes of each matched account's ID, as lists by outcome: ``filled`` and ``replaced`` (the account's
+    ``student_id`` is set here, not saved) and ``kept`` (it has a different one, and ``replace`` is off) hold
+    ``(account, person)``; ``taken`` holds ``(account, the account that has the ID)``; ``same`` and ``no_id`` hold
+    accounts. ``changed`` is every account to save. An ID one account gives up is free for a later one."""
+    holder = {user.student_id: user for user in users if user.student_id}
+    ids = {name: [] for name in ('filled', 'replaced', 'same', 'kept', 'no_id', 'taken', 'changed')}
+    for user, person in matched:
+        number = graph.wpi_id(person.get('employeeId'))
+        if number is None:
+            ids['no_id'].append(user)
+        elif user.student_id == number:
+            ids['same'].append(user)
+        elif holder.get(number) not in (None, user):
+            ids['taken'].append((user, holder[number]))
+        elif user.student_id and not replace:
+            ids['kept'].append((user, person))
+        else:
+            ids['replaced' if user.student_id else 'filled'].append((user, person))
+            holder.pop(user.student_id, None)
+            user.student_id = number
+            holder[number] = user
+            ids['changed'].append(user)
+    return ids
+
+
+def picker_made(unmatched, people):
+    """The accounts whose username is someone's ``mailNickname`` but nobody's login username: the people pickers made
+    them before they used the login's username, and each may be a second account for someone."""
+    logins = {_key(person.get('onPremisesSamAccountName')) for person in people}
+    nicknames = {_key(person.get('mailNickname')) for person in people} - logins
+    return [user for user in unmatched if _key(user.username) in nicknames]
+
+
 class Command(BaseCommand):
     help = ("Fill in WPI IDs from WPI's Microsoft directory. Lists what it would do; saves only with --save. "
             "Run it on the server.")
@@ -103,52 +137,28 @@ class Command(BaseCommand):
             raise CommandError("WPI's directory could not be read: %s" % error) from error
         users = list(get_user_model().objects.order_by('username'))
         matched, doubtful, unmatched = match(users, people)
-        holder = {user.student_id: user for user in users if user.student_id}
-
-        filled, replaced, same, kept, no_id, taken, changed = [], [], [], [], [], [], []
-        for user, person in matched:
-            number = graph.wpi_id(person.get('employeeId'))
-            if number is None:
-                no_id.append(user)
-            elif user.student_id == number:
-                same.append(user)
-            elif holder.get(number) not in (None, user):
-                taken.append((user, holder[number]))
-            elif user.student_id and not replace:
-                kept.append((user, person))
-            else:
-                (replaced if user.student_id else filled).append((user, person))
-                holder.pop(user.student_id, None)
-                user.student_id = number
-                holder[number] = user
-                changed.append(user)
-
-        # Usernames that are someone's mailNickname but nobody's login username: accounts the people pickers made
-        # before they used the login's username, which may be a second account for someone
-        logins = {_key(person.get('onPremisesSamAccountName')) for person in people}
-        nicknames = {_key(person.get('mailNickname')) for person in people} - logins
-        picker_made = [user for user in unmatched if _key(user.username) in nicknames]
+        ids = decide(matched, users, replace)
 
         write = self.stdout.write
         if not save:
-            for what, rows in (('Would fill', filled), ('Would replace', replaced)):
+            for what, rows in (('Would fill', ids['filled']), ('Would replace', ids['replaced'])):
                 for user, person in rows:
                     write('%s: %s -> %s' % (what, user.username, _address(person)))
-        for user, person in kept:
+        for user, person in ids['kept']:
             write("Kept, differs from %s (--replace to change): %s" % (_address(person), user.username))
-        for user, other in taken:
+        for user, other in ids['taken']:
             write('Left alone, its ID is already on %s: %s' % (other.username, user.username))
         for user, reason in doubtful:
             write('Doubtful, %s: %s' % (reason, user.username))
-        for user in picker_made:
+        for user in picker_made(unmatched, people):
             write("Not matched, the username is a directory nickname, not a login name: %s" % user.username)
         write('Directory: %d people. Accounts: %d. Filled %d, replaced %d, same %d, kept %d, no ID in the directory %d, '
               'ID on another account %d, doubtful %d, not in the directory %d.' % (
-                  len(people), len(users), len(filled), len(replaced), len(same), len(kept), len(no_id), len(taken),
-                  len(doubtful), len(unmatched)))
+                  len(people), len(users), *(len(ids[name]) for name in (
+                      'filled', 'replaced', 'same', 'kept', 'no_id', 'taken')), len(doubtful), len(unmatched)))
         if save:
             with transaction.atomic():
-                get_user_model().objects.bulk_update(changed, ['student_id'], batch_size=500)
+                get_user_model().objects.bulk_update(ids['changed'], ['student_id'], batch_size=500)
             write('Saved.')
         else:
             write('Nothing saved. Run again with --save to save.')

@@ -13,6 +13,7 @@ forgotten check-out never blocks anything: a scheduled job closes it, and the pe
 import datetime
 from dataclasses import dataclass, field
 from decimal import Decimal
+from itertools import combinations
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -79,9 +80,7 @@ def calls_of(user, since):
                 *coming.prefetch_related('occurrences__location', 'event__occurrences__location')]:
         event, signed_up = row.event, isinstance(row, CrewSignup)
         theirs, whole = list(row.occurrences.all()), list(event.occurrences.all())
-        call_time = None if signed_up else row.call_time
-        if signed_up:
-            call_time = row.arrives  # a stagehand who said they'd be late is expected then
+        call_time = row.arrives if signed_up else row.call_time  # a stagehand who said they'd be late is expected then
         leaves = row.leaves if signed_up else None
         found.append(Call(
             event=event, job='Stagehand' if signed_up else row.job, note=row.note if signed_up else '', signed_up=signed_up,
@@ -121,12 +120,10 @@ def clashes(positions):
     for position in positions:
         if not position.person_id:
             continue
-        parts = list(position.occurrences.all())
-        for index, one in enumerate(parts):
-            for two in parts[index + 1:]:
-                if one.start < two.end and two.start < one.end and one.cal_location() != two.cal_location():
-                    found.append('%s is called for %s and %s at the same time, in different places.' % (
-                        position.person, one.name, two.name))
+        for one, two in combinations(position.occurrences.all(), 2):
+            if one.start < two.end and two.start < one.end and one.cal_location() != two.cal_location():
+                found.append('%s is called for %s and %s at the same time, in different places.' % (
+                    position.person, one.name, two.name))
     return found
 
 
@@ -199,12 +196,12 @@ def save_group_position(position, old_person=None, new=False):
         copy.tier = position.tier
         copy.told_with_group = True
         if copy.person == old_person:
-            if position.person_id and copy.event.positions.filter(
-                    person=position.person_id, areas__category=position.department).exclude(pk=copy.pk).exists():
-                if old_person is not None and old_person != position.person:
-                    copy.delete()
-                    continue
-            else:
+            there_already = position.person_id and copy.event.positions.filter(
+                person=position.person_id, areas__category=position.department).exclude(pk=copy.pk).exists()
+            if there_already and old_person is not None and old_person != position.person:
+                copy.delete()
+                continue
+            if not there_already:
                 copy.person = position.person
         copy.save()
         _copy_shape(position, copy)

@@ -75,7 +75,6 @@ def balance_sheet(request):
 
     context = {
         'h2': "Balances",
-        'fin_page': 'balances',
         'year': year,
         'close': close,
         'changes': balances.drift(close, year) if close else [],
@@ -96,7 +95,6 @@ def _render_form(request, form, title, intro, cancel_year, **extra):
     """ The one small form page every balance input shares. """
     context = {
         'h2': title,
-        'fin_page': 'balances',
         'form': form,
         'intro': intro,
         'cancel_url': _balances_url(cancel_year),
@@ -278,7 +276,6 @@ def opening_balances(request):
 
     context = {
         'h2': "Opening balances",
-        'fin_page': 'balances',
         'form': form,
         'books_start': start,
         'night_before': night_before,
@@ -305,18 +302,19 @@ def close_year(request, fiscal_year):
     will not pay is written off to it. Everything else carries by arithmetic.
     """
     fiscal_year = int(fiscal_year)
+    named = "FY%s" % str(fiscal_year)[-2:]
     first, last = fiscal_year_bounds(fiscal_year)
     if last >= timezone.localdate():
-        messages.error(request, "FY%s has not ended yet." % str(fiscal_year)[-2:])
+        messages.error(request, "%s has not ended yet." % named)
         return HttpResponseRedirect(_balances_url(fiscal_year))
     if FiscalYearClose.objects.filter(fiscal_year=fiscal_year).exists():
-        messages.info(request, "FY%s is already closed." % str(fiscal_year)[-2:])
+        messages.info(request, "%s is already closed." % named)
         return HttpResponseRedirect(_balances_url(fiscal_year))
 
     books = balances.Books()
     year = balances.statement(fiscal_year, books=books)
     if not year.accounts:
-        messages.error(request, "There is nothing to close in FY%s." % str(fiscal_year)[-2:])
+        messages.error(request, "There is nothing to close in %s." % named)
         return HttpResponseRedirect(_balances_url(fiscal_year))
 
     proposals = balances.year_end_proposals(year)
@@ -332,7 +330,7 @@ def close_year(request, fiscal_year):
                     BalanceCheckpoint.objects.update_or_create(
                         account=account.account, as_of=last,
                         defaults={'balance': balance, 'entered_by': request.user,
-                                  'note': 'Entered when closing FY%s' % str(fiscal_year)[-2:]})
+                                  'note': 'Entered when closing %s' % named})
                 for account, fund, amount, description in form.transfers():
                     FundTransfer.objects.create(
                         account=account.account, date=last, amount=amount,
@@ -348,14 +346,13 @@ def close_year(request, fiscal_year):
             # this one's was kept.
             if not FiscalYearClose.objects.filter(fiscal_year=fiscal_year).exists():
                 raise
-            messages.info(request, "FY%s is already closed." % str(fiscal_year)[-2:])
+            messages.info(request, "%s is already closed." % named)
             return HttpResponseRedirect(_balances_url(fiscal_year))
-        messages.success(request, "FY%s closed." % str(fiscal_year)[-2:])
+        messages.success(request, "%s closed." % named)
         return HttpResponseRedirect(_balances_url(fiscal_year))
 
     context = {
-        'h2': "Close FY%s" % str(fiscal_year)[-2:],
-        'fin_page': 'balances',
+        'h2': "Close %s" % named,
         'year': year,
         'form': form,
         'proposals': proposals,

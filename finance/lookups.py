@@ -29,12 +29,8 @@ from events.models import BaseEvent
 from finance.models import ProjectTag, local_day
 
 
-class EventLookup(LookupChannel):
-    """
-    Powers the event picker on both directions: "Link to Event" on revenue,
-    "Incurred for event" on a cost billed straight through to one show.
-    """
-    model = BaseEvent
+class LedgerLookup(LookupChannel):
+    """ What both channels share: who may ask, and that a match and a chosen item are drawn alike. """
 
     def check_auth(self, request):
         """
@@ -47,6 +43,22 @@ class EventLookup(LookupChannel):
                 and request.user.has_perm('finance.view_subledger')):
             raise PermissionDenied
 
+    def get_result(self, obj):
+        """ Return the plain text that lands in the input once a row is picked. """
+        return str(obj)
+
+    def format_match(self, obj):
+        """ Render the dropdown row; identical to the chosen-item chip. """
+        return self.format_item_display(obj)
+
+
+class EventLookup(LedgerLookup):
+    """
+    Powers the event picker on both directions: "Link to Event" on revenue,
+    "Incurred for event" on a cost billed straight through to one show.
+    """
+    model = BaseEvent
+
     def get_query(self, q, request):
         """ Match on the event name or on any of the orgs attached to it. """
         qs = BaseEvent.objects.filter(
@@ -55,14 +67,6 @@ class EventLookup(LookupChannel):
         ).filter(kind__counts_in_stats=True).select_related('billing_org').prefetch_related('org').distinct()
         # Most recent first: the Treasurer is nearly always reconciling this term.
         return qs.order_by('-datetime_start')[:25]
-
-    def get_result(self, obj):
-        """ Return the plain text that lands in the input once a row is picked. """
-        return str(obj)
-
-    def format_match(self, obj):
-        """ Render the dropdown row; identical to the chosen-item chip. """
-        return self.format_item_display(obj)
 
     def format_item_display(self, obj):
         """ Render one event as name, date and billing org. """
@@ -74,32 +78,17 @@ class EventLookup(LookupChannel):
         )
 
 
-class ProjectTagLookup(LookupChannel):
-    """ Powers the project tag picker on the forms that settle a line. """
+class ProjectTagLookup(LedgerLookup):
+    """
+    Projects by name. Unused by any page: every form picks a project from a
+    dropdown (:class:`finance.forms.ProjectTagChoiceField`). The channel is
+    still registered (``settings.AJAX_LOOKUP_CHANNELS``), so it answers.
+    """
     model = ProjectTag
-
-    def check_auth(self, request):
-        """
-        Gate the endpoint behind the same permission as the ledger itself.
-
-        Raises rather than returning; see the module docstring for why that
-        distinction is the whole of the protection here.
-        """
-        if not (request.user.is_authenticated
-                and request.user.has_perm('finance.view_subledger')):
-            raise PermissionDenied
 
     def get_query(self, q, request):
         """ Match on the name, and never offer an archived tag. """
         return ProjectTag.objects.filter(name__icontains=q, archived=False)[:25]
-
-    def get_result(self, obj):
-        """ Return the plain text that lands in the input once a row is picked. """
-        return str(obj)
-
-    def format_match(self, obj):
-        """ Render the dropdown row; identical to the chosen-item chip. """
-        return self.format_item_display(obj)
 
     def format_item_display(self, obj):
         """ Render one tag by its name. """

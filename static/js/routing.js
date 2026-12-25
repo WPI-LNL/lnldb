@@ -56,6 +56,9 @@
         data-request); choosing a line sets the request to the one it is on.
         "Any request" puts every line back.
 
+   Last, the chip under a box that offers a suggestion fills that box when it
+   is clicked.
+
    The server enforces all six either way (ParsedTransaction.clean(),
    BaseAllocationForm._check_fund_and_fr_line and _default_fund_from_source,
    and, for rule 4, the direction rules that drop the revenue fields from a
@@ -409,4 +412,46 @@
 
     // A split's entry or an encumbrance's line added on the page (formset_rows.js).
     document.addEventListener('formset:row-added', function (event) { bind(event.detail.row); });
+
+    /* ---- A suggestion chip fills the box it names --------------------------
+       On a queue row and on a line of the purchase order review
+       (partials/_autofill_caption.html).
+
+       Most fields that offer a chip are a <select>: fund, spend category,
+       funding request line, project. The one exception is "Incurred for
+       event" on an expense, where a rental memo can only be *guessed* against
+       an event: revenue's ISD memo names its event outright and is filled in
+       server-side, so it never offers a chip.
+
+       The event picker is an ajax-select widget, which keeps its value in a
+       hidden input and shows the choice in an "on deck" box beside it. Setting
+       the hidden input alone would save the event while showing nothing, so
+       the chip goes through the widget's own didAddPopup hook, which does
+       both. The chip targets the visible text box (the field's id_for_label);
+       the hidden input is that id without "_text". */
+    function escapeHtml(text) {
+        return $('<div>').text(text).html();
+    }
+
+    $(document).on('click', '.fin-suggest', function () {
+        var $badge = $(this);
+        var targetId = $badge.data('target');
+        var value = String($badge.data('value'));
+        if (!targetId) { return; }
+
+        var hiddenId = String(targetId).replace(/_text$/, '');
+        if (hiddenId !== targetId && $('#' + hiddenId + '_on_deck').length) {
+            // The label is injected into the deck as HTML by ajax_select.js.
+            $('#' + hiddenId).trigger('didAddPopup',
+                                      [value, escapeHtml(String($badge.data('label') || ''))]);
+            $badge.addClass('fin-suggest-applied');
+            return;
+        }
+
+        var $target = $('#' + targetId);
+        if (!$target.length) { return; }
+
+        $target.val(value).trigger('change');
+        $badge.addClass('fin-suggest-applied');
+    });
 })(jQuery);

@@ -293,7 +293,7 @@ small, .small { font-size: var(--lnl-fs-caption); }
 .text-warning { color: var(--lnl-warn) !important; }
 
 /* Figures line up in columns. */
-.table td, .table th, .lnl-num, .lnl-date { font-variant-numeric: tabular-nums; }
+.table td, .table th, .lnl-num { font-variant-numeric: tabular-nums; }
 
 /* A code, a number from another system, a radio name: quiet, as in finance, not Bootstrap's pink, which reads as an
    error on a page where color is meant to mean something. */
@@ -1188,7 +1188,7 @@ tr.lnl-row-projection > *::after {
 /* ---- Labels --------------------------------------------------------------------
    A field's label is bold. Choices next to a checkbox or radio stay normal weight. */
 label, .form-label { font-weight: 700; }
-.form-check-label, label.btn, .lnl-check > label { font-weight: normal; }
+.form-check-label, label.btn { font-weight: normal; }
 /* Unticked boxes and radios: Bootstrap's own outline (#dee2e6) is about 1.3:1 on white, too faint to see. */
 .form-check-input:not(:checked) { border-color: var(--bs-secondary-color); }
 /* Side-by-side forms: a label lines up with its box and sits flush right. crispy-bootstrap5 alone draws it

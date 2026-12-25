@@ -54,3 +54,29 @@ class GitShaTests(SimpleTestCase):
     def test_a_branch_with_no_commit_yet(self):
         write(os.path.join(self.root, '.git', 'HEAD'), 'ref: refs/heads/dev\n')
         self.assertIsNone(git_sha(self.root))
+
+    def test_a_branch_the_packed_refs_do_not_name(self):
+        write(os.path.join(self.root, '.git', 'HEAD'), 'ref: refs/heads/dev\n')
+        write(os.path.join(self.root, '.git', 'packed-refs'), '%s refs/heads/master\n^%s\n' % (OTHER, SHA))
+        self.assertIsNone(git_sha(self.root))
+
+    def test_a_branchs_own_file_comes_before_the_packed_refs(self):
+        write(os.path.join(self.root, '.git', 'HEAD'), 'ref: refs/heads/dev\n')
+        write(os.path.join(self.root, '.git', 'packed-refs'), '%s refs/heads/dev\n' % OTHER)
+        write(os.path.join(self.root, '.git', 'refs', 'heads', 'dev'), SHA + '\n')
+        self.assertEqual(git_sha(self.root), SHA)
+        write(os.path.join(self.root, '.git', 'refs', 'heads', 'dev'), '\n')  # an empty file still answers
+        self.assertIsNone(git_sha(self.root))
+
+    def test_a_git_file_that_names_no_folder(self):
+        write(os.path.join(self.root, '.git'), 'something else\n')
+        self.assertIsNone(git_sha(self.root))
+        write(os.path.join(self.root, '.git'), 'gitdir: %s\n' % os.path.join(self.root, 'gone'))
+        self.assertIsNone(git_sha(self.root))
+
+    def test_an_empty_or_unreadable_head(self):
+        write(os.path.join(self.root, '.git', 'HEAD'), '\n')
+        self.assertIsNone(git_sha(self.root))
+        with open(os.path.join(self.root, '.git', 'HEAD'), 'wb') as handle:
+            handle.write(b'\xff\xfe\x81')
+        self.assertIsNone(git_sha(self.root))

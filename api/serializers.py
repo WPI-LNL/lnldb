@@ -16,20 +16,14 @@ from meetings.models import TermMeeting
 class OfficerSerializer(serializers.ModelSerializer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
-        if self.context.get('request', None):
-            fields = self.context['request'].query_params.get('options')
-            if fields:
-                fields = fields.split(',')
-                fields.append('title')
-                fields.append('name')
-                allowed = set(fields)
-                current = set(self.fields.keys())
-                for field_name in current - allowed:
-                    self.fields.pop(field_name)
-            else:
-                self.fields.pop('img')
-                self.fields.pop('class_year')
+        request = self.context.get('request', None)
+        if not request:
+            return
+        # The title and the name always, and of the rest only what ``options`` asks for.
+        options = request.query_params.get('options')
+        wanted = {'title', 'name', *(options.split(',') if options else ())}
+        for field_name in set(self.fields) - wanted:
+            self.fields.pop(field_name)
 
     class_year = serializers.IntegerField(source='user.class_year')
     img = serializers.SerializerMethodField()
@@ -78,20 +72,19 @@ class MeetingSerializer(serializers.ModelSerializer):
         return row.location.building.name if row.location_id else None
 
 
+def notification_class(notice):
+    """How much say a reader has over a notice, as the reference numbers it: 1 can't be silenced, 2 is silenced once
+    seen and 3 can be silenced by hand. A notice for the whole site is 1 unless it is an alert that can be dismissed."""
+    if notice.target in ('all', 'All'):
+        return 2 if notice.dismissible is True and notice.format == 'alert' else 1
+    return 3 if notice.dismissible is True else 2
+
+
 class NotificationSerializer(serializers.BaseSerializer):
     def to_representation(self, instance):
-        ref_id = "LNLWN-" + str(instance.pk)
-        class_type = 2
-        if instance.target == "all" or instance.target == "All":
-            if instance.dismissible is True and instance.format == "alert":
-                class_type = 2
-            else:
-                class_type = 1
-        elif instance.dismissible is True:
-            class_type = 3
         return {
-            'id': ref_id,
-            'class': class_type,
+            'id': "LNLWN-" + str(instance.pk),
+            'class': notification_class(instance),
             'format': instance.format,
             'type': instance.type,
             'expires': instance.expires,

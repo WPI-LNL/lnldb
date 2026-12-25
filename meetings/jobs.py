@@ -1,5 +1,7 @@
 """The meetings app's scheduled jobs (``data/jobs.py`` runs them): notices sent at their set time, and the Secretary
 nudged when a meeting has no notice 48 hours before it."""
+from functools import partial
+
 from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
@@ -28,31 +30,31 @@ def _too_late(model, notice):
             what, notice.meeting.name, get_host() + reverse('meetings:detail', args=[notice.meeting_id]))).send()
 
 
+def _send_due(notice, sender, now):
+    """Send one notice whose time has come with ``sender``, and say whether it went. One another run has, or whose
+    meeting has started, doesn't go."""
+    model, when = type(notice), notice.send_at
+    if not _claim(model, notice):
+        return False
+    if notice.meeting.datetime <= now:
+        _too_late(model, notice)
+        return False
+    try:
+        return sender(notice)
+    except Exception:
+        # Back on the list, so the next run tries again.
+        model.objects.filter(pk=notice.pk).update(send_at=when)
+        raise
+
+
 @every('send-meeting-notices', minutes=15)
 def send_meeting_notices():
     """Meeting notices and crew lists scheduled for a time that has come are sent, with the events that were ticked."""
     now = timezone.now()
-
-    def send(model, sender):
-        def one(notice):
-            when = notice.send_at
-            if not _claim(model, notice):
-                return False
-            if notice.meeting.datetime <= now:
-                _too_late(model, notice)
-                return False
-            try:
-                return sender(notice)
-            except Exception:
-                # Back on the list, so the next run tries again.
-                model.objects.filter(pk=notice.pk).update(send_at=when)
-                raise
-        return one
-
-    sent = each(MeetingAnnounce.objects.filter(send_at__lte=now).select_related('meeting'),
-                send(MeetingAnnounce, notices.send_notice))
-    sent += each(CCNoticeSend.objects.filter(send_at__lte=now).select_related('meeting'),
-                 send(CCNoticeSend, notices.send_crew_list))
+    sent = 0
+    for model, sender in ((MeetingAnnounce, notices.send_notice), (CCNoticeSend, notices.send_crew_list)):
+        sent += each(model.objects.filter(send_at__lte=now).select_related('meeting'),
+                     partial(_send_due, sender=sender, now=now))
     return '%d notice%s sent.' % (sent, '' if sent == 1 else 's') if sent else ''
 
 

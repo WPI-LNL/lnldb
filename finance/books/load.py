@@ -20,16 +20,21 @@ import zipfile
 from collections import Counter, defaultdict
 from decimal import Decimal
 
+from django.apps import apps
+from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import FieldDoesNotExist
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
-from django.db.models import Sum
+from django.db.models import ForeignKey, Sum
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 
 from accounts.models import User
 from data.storage import private_storage
-from events.models import BaseEvent, Category, Organization
+from events.models import (BaseEvent, Category, Event2019, EventDiscount, EventFee, ExtraInstance, Organization,
+                           ServiceInstance, StatusChange)
+from finance import balances
 from finance import models as finance
 from finance.books import format as fmt
 from finance.books.upgrades import upgrade
@@ -120,7 +125,7 @@ class BooksFile:
     def __init__(self, fileobj, report):
         self.report = report
         self.sheets, self.headers = {}, {}
-        self.sha256 = _sha256(fileobj)
+        self.sha256 = fmt.file_sha256(fileobj)
         try:
             self.zip = zipfile.ZipFile(fileobj)
             self.manifest = json.loads(self.zip.read(fmt.MANIFEST))
@@ -149,24 +154,7 @@ class BooksFile:
                     report.problems.append("%s is listed in the manifest but missing from the zip." % sheet.name)
                 self.sheets[sheet.name], self.headers[sheet.name] = [], sheet.columns
                 continue
-            data = self.zip.read(sheet.name)
-            if sheet.name in listed and hashlib.sha256(data).hexdigest() != listed[sheet.name].get('sha256'):
-                report.warnings.append("%s was changed after it was exported." % sheet.name)
-            try:
-                reader = csv.DictReader(io.StringIO(data.decode('utf-8-sig')))
-                self.headers[sheet.name] = reader.fieldnames or []
-                self.sheets[sheet.name] = list(reader)
-            except (UnicodeDecodeError, csv.Error) as error:
-                report.problems.append("%s could not be read (%s). Save it as a UTF-8 CSV." % (sheet.name, error))
-                continue
-            unknown = [c for c in self.headers[sheet.name] if c not in sheet.columns and c not in sheet.retired]
-            if unknown:
-                report.warnings.append("%s has columns this lnldb does not know, which were left out: %s." % (
-                    sheet.name, ', '.join(unknown)))
-            absent = [c for c in sheet.columns if c not in self.headers[sheet.name]]
-            if absent and sheet.model is not None:
-                report.notes.append("%s has no %s column; those fields take their defaults." % (
-                    sheet.name, ', '.join(absent)))
+            self.read_sheet(sheet, self.zip.read(sheet.name), listed)
         if len(self.sheets) < len(fmt.SHEETS):
             self.manifest = None  # one could not be read, so there is nothing to check the rest against
             return
@@ -176,6 +164,29 @@ class BooksFile:
             self.totals = list(csv.DictReader(io.StringIO(self.zip.read(fmt.TOTALS).decode('utf-8-sig'))))
         else:
             report.warnings.append("The file has no totals.csv, so the import cannot check its figures.")
+
+    def read_sheet(self, sheet, data, listed):
+        """One sheet's rows and column names, from its bytes, with what is odd about it reported: changed since the
+        export (``listed`` is the manifest's list of files), not readable, or with columns that differ from this
+        lnldb's. A sheet that can't be read is left out of ``sheets``."""
+        report = self.report
+        if sheet.name in listed and hashlib.sha256(data).hexdigest() != listed[sheet.name].get('sha256'):
+            report.warnings.append("%s was changed after it was exported." % sheet.name)
+        try:
+            reader = csv.DictReader(io.StringIO(data.decode('utf-8-sig')))
+            self.headers[sheet.name] = reader.fieldnames or []
+            self.sheets[sheet.name] = list(reader)
+        except (UnicodeDecodeError, csv.Error) as error:
+            report.problems.append("%s could not be read (%s). Save it as a UTF-8 CSV." % (sheet.name, error))
+            return
+        unknown = [c for c in self.headers[sheet.name] if c not in sheet.columns and c not in sheet.retired]
+        if unknown:
+            report.warnings.append("%s has columns this lnldb does not know, which were left out: %s." % (
+                sheet.name, ', '.join(unknown)))
+        absent = [c for c in sheet.columns if c not in self.headers[sheet.name]]
+        if absent and sheet.model is not None:
+            report.notes.append("%s has no %s column; those fields take their defaults." % (
+                sheet.name, ', '.join(absent)))
 
     def stored(self, name):
         """A stored file's bytes, or None if the zip does not have it. Checked against the manifest's SHA-256."""
@@ -188,15 +199,6 @@ class BooksFile:
         if expected and hashlib.sha256(data).hexdigest() != expected:
             self.report.warnings.append("%s was changed after it was exported." % path)
         return data
-
-
-def _sha256(fileobj):
-    fileobj.seek(0)
-    digest = hashlib.sha256()
-    for chunk in iter(lambda: fileobj.read(1 << 20), b''):
-        digest.update(chunk)
-    fileobj.seek(0)
-    return digest.hexdigest()
 
 
 class RolledBack(Exception):
@@ -223,21 +225,27 @@ class Loader:
         for name, column, field in _typed_columns():
             if name in BILLING and not self.options.take_billing:
                 continue
-            bad = []
-            for number, row in enumerate(self.books.sheets[name], start=2):
-                text = row.get(column)
-                if not text:
-                    if text is not None and column == 'id' and fmt.BY_NAME[name].key is None:
-                        bad.append((number, text))
-                    continue
-                try:
-                    fmt.decode(field, text)
-                except (ValueError, KeyError, ArithmeticError):
-                    bad.append((number, text))
+            bad = self.unreadable(name, column, field)
             if bad:
                 self.report.problems.append("%s: %r under %s on row %s can't be read%s." % (
                     name, bad[0][1], column, bad[0][0],
                     ", nor can %s more in that column" % (len(bad) - 1) if len(bad) > 1 else ''))
+
+    def unreadable(self, name, column, field):
+        """``[(row number, text)]`` for the cells of one column that don't read as ``field`` holds them. An empty cell
+        reads, but for the id of a row that is linked to by its id."""
+        bad = []
+        for number, row in enumerate(self.books.sheets[name], start=2):
+            text = row.get(column)
+            if not text:
+                if text is not None and column == 'id' and fmt.BY_NAME[name].key is None:
+                    bad.append((number, text))
+                continue
+            try:
+                fmt.decode(field, text)
+            except (ValueError, KeyError, ArithmeticError):
+                bad.append((number, text))
+        return bad
 
     def check_empty(self):
         """The ledger must be empty, unless the books are being replaced; then it is cleared here."""
@@ -368,17 +376,9 @@ class Loader:
             made = taken = 0
             for row in self.books.sheets[name]:
                 key = row.get(sheet.key, '')
-                if sheet.key == 'category':
-                    category = Category.objects.filter(name=key).first()
-                    if category is None:
-                        self.report.warnings.append("No service category here is called %r, so its color was "
-                                                    "left out." % key)
-                        continue
-                    obj = sheet.model._base_manager.filter(category=category).first() or sheet.model(category=category)
-                    self.fill(obj, sheet, row, skip=('category', 'id'))
-                else:
-                    obj = sheet.model._base_manager.filter(**{sheet.key: key}).first() or sheet.model()
-                    self.fill(obj, sheet, row, skip=('id',))
+                obj = self.reference_row(sheet, row, key)
+                if obj is None:
+                    continue
                 made += obj.pk is None
                 taken += obj.pk is not None
                 try:
@@ -394,6 +394,22 @@ class Loader:
             if made:
                 self.report.notes.append("%s: %s made here, %s matched." % (name, made, taken))
         self.load_rules()
+
+    def reference_row(self, sheet, row, key):
+        """The row here that one row of reference data is for, with the file's values and not yet saved: the one with
+        its slug or code, or a new one. None, with a warning, for a service color whose category is not here."""
+        if sheet.key != 'category':
+            obj = sheet.model._base_manager.filter(**{sheet.key: key}).first() or sheet.model()
+            self.fill(obj, sheet, row, skip=('id',))
+            return obj
+        category = Category.objects.filter(name=key).first()
+        if category is None:
+            self.report.warnings.append("No service category here is called %r, so its color was "
+                                        "left out." % key)
+            return None
+        obj = sheet.model._base_manager.filter(category=category).first() or sheet.model(category=category)
+        self.fill(obj, sheet, row, skip=('category', 'id'))
+        return obj
 
     def load_rules(self):
         """Suggestion rules, matched on what they match and the category they suggest."""
@@ -491,43 +507,8 @@ class Loader:
             sheet = fmt.BY_NAME[name]
             if name == 'projects.csv':
                 self.load_projects(sheet)
-                continue
-            self.number(sheet)
-            objs, stamps = [], []
-            stamped = [f for f in sheet.model._meta.concrete_fields
-                       if getattr(f, 'auto_now', False) or getattr(f, 'auto_now_add', False)]
-            for row in self.books.sheets[name]:
-                obj = sheet.model()
-                if name == 'overrides.csv':
-                    record = fmt.BY_NAME.get(row.get('record_file', ''))
-                    if record is None or record.name not in self.ids:
-                        self.report.warnings.append("An override on %s %s was left out: that record is not "
-                                                    "imported yet." % (row.get('record_file'), row.get('record_id')))
-                        self.leave_out(sheet, row)
-                        continue
-                    target = self.ids[record.name].get(_int(row['record_id']))
-                    if target is None:
-                        # As a removed Workday line leaves one: the line is gone, and this says what it was and why.
-                        self.report.warnings.append("An override on %s %s was left out: that row is not in the "
-                                                    "file. It said: %s (%s)." % (record.name, row.get('record_id'),
-                                                                                 row.get('message'), row.get('reason')))
-                        self.leave_out(sheet, row)
-                        continue
-                    row = dict(row, record_id=str(target))
-                self.fill(obj, sheet, row)
-                objs.append(obj)
-                stamps.append({f.attname: getattr(obj, f.attname) for f in stamped
-                               if stamped and row.get(_column(sheet, f))})
-            if name == 'entries.csv':
-                objs, stamps = _refunded_first(objs, stamps)
-            for obj in objs:
-                if name == 'workday_lines.csv' and obj.compute_fingerprint() != obj.row_fingerprint:
-                    self.fingerprints += 1
-            sheet.model._base_manager.bulk_create(objs, batch_size=500)
-            for obj, stamp in zip(objs, stamps):
-                if stamp:
-                    sheet.model._base_manager.filter(pk=obj.pk).update(**stamp)
-            self.report.counts[name] = len(objs)
+            else:
+                self.load_sheet(sheet)
         if self.fingerprints:
             self.report.warnings.append(
                 "%s Workday lines have a different fingerprint under this lnldb's rules than they had when exported, "
@@ -535,6 +516,53 @@ class Loader:
         if self.missing_files:
             self.report.warnings.append("%s receipts or kept invoices are not in the file, so their rows have none: "
                                         "%s." % (len(self.missing_files), ', '.join(self.missing_files)))
+
+    def load_sheet(self, sheet):
+        """One sheet's rows, each with its id here (``number``), written in one go, then given the file's timestamps."""
+        name = sheet.name
+        self.number(sheet)
+        objs, stamps = [], []
+        stamped = [f for f in sheet.model._meta.concrete_fields
+                   if getattr(f, 'auto_now', False) or getattr(f, 'auto_now_add', False)]
+        for row in self.books.sheets[name]:
+            if name == 'overrides.csv':
+                row = self.override_row(sheet, row)
+                if row is None:
+                    continue
+            obj = sheet.model()
+            self.fill(obj, sheet, row)
+            objs.append(obj)
+            stamps.append({f.attname: getattr(obj, f.attname) for f in stamped
+                           if stamped and row.get(_column(sheet, f))})
+        if name == 'entries.csv':
+            objs, stamps = _refunded_first(objs, stamps)
+        for obj in objs:
+            if name == 'workday_lines.csv' and obj.compute_fingerprint() != obj.row_fingerprint:
+                self.fingerprints += 1
+        sheet.model._base_manager.bulk_create(objs, batch_size=500)
+        for obj, stamp in zip(objs, stamps):
+            if stamp:
+                sheet.model._base_manager.filter(pk=obj.pk).update(**stamp)
+        self.report.counts[name] = len(objs)
+
+    def override_row(self, sheet, row):
+        """An override's row, pointed at the id its record has here. None, with a warning, for one left out: its
+        record is not imported yet, or is not in the file."""
+        record = fmt.BY_NAME.get(row.get('record_file', ''))
+        if record is None or record.name not in self.ids:
+            self.report.warnings.append("An override on %s %s was left out: that record is not "
+                                        "imported yet." % (row.get('record_file'), row.get('record_id')))
+            self.leave_out(sheet, row)
+            return None
+        target = self.ids[record.name].get(_int(row['record_id']))
+        if target is None:
+            # As a removed Workday line leaves one: the line is gone, and this says what it was and why.
+            self.report.warnings.append("An override on %s %s was left out: that row is not in the "
+                                        "file. It said: %s (%s)." % (record.name, row.get('record_id'),
+                                                                     row.get('message'), row.get('reason')))
+            self.leave_out(sheet, row)
+            return None
+        return dict(row, record_id=str(target))
 
     def leave_out(self, sheet, row):
         """Note a row left out on purpose, with a warning: ``check_figures`` doesn't miss it, and its history isn't kept."""
@@ -682,55 +710,22 @@ class Loader:
         as the file has them; and closed or reopened as the file has it, through ``events.workflow.move``, telling
         nobody. Any other difference of status is the events app's, and only listed.
         """
-        from events.models import Event2019, StatusChange
-        from events.states import State
-        from events.workflow import Refused, move
-        fields = ['worktag', 'workday_fund', 'workday_form_comments', 'entered_into_workday', 'is_sga_funded',
-                  'prices_frozen_on', 'frozen_rental_fee_percent']
         changed, moved, other = 0, 0, []
         for row in self.books.sheets['event_billing.csv']:
             pk = self.events.get(_int(row['event']))
             event = BaseEvent.objects.filter(pk=pk).first()
             if event is None:
                 continue
-            values = {}
-            if isinstance(event, Event2019):
-                for name in fields:
-                    if name in row:
-                        values[name] = fmt.decode(Event2019._meta.get_field(name), row[name])
-                if 'workday_entered_by' in row:
-                    values['workday_entered_by_id'] = self.users.get(row['workday_entered_by']) \
-                        if row['workday_entered_by'] else None
-            if 'lnl_own' in row:
-                values['lnl_own'] = fmt.decode(BaseEvent._meta.get_field('lnl_own'), row['lnl_own'])
-            values = {k: v for k, v in values.items() if not (v in ('', None) and getattr(event, k) in ('', None))}
-            if any(getattr(event, k) != v for k, v in values.items()):
-                own = {'lnl_own': values.pop('lnl_own')} if 'lnl_own' in values else {}
-                if values:
-                    Event2019._base_manager.filter(pk=pk).update(**values)
-                if own:
-                    BaseEvent._base_manager.filter(pk=pk).update(**own)
-                changed += 1
+            changed += self.set_billing_fields(event, row)
             wanted, now = row.get('status'), event.state
             if wanted == now or not wanted:
                 continue
             event.refresh_from_db()
-            to = {(State.REVIEWED, State.CLOSED): State.CLOSED, (State.CLOSED, State.REVIEWED): State.REVIEWED}.get(
-                (now, wanted))
-            if to is None:
-                other.append('%s (%s here, %s in the file)' % (pk, now, wanted))
-                continue
-            by = User.objects.filter(pk=self.users.get(row.get('closed_by'))).first() if row.get('closed_by') else None
-            try:
-                move(event, to, user=by, note="As on the Treasurer's books, moved here with them.", quiet=True)
-            except Refused as error:
-                other.append('%s (%s)' % (pk, error))
-                continue
-            if to == State.CLOSED and row.get('closed_on'):
-                last = StatusChange.objects.filter(event_id=pk).order_by('-pk').first()
-                StatusChange.objects.filter(pk=last.pk).update(
-                    at=fmt.decode(StatusChange._meta.get_field('at'), row['closed_on']))
-            moved += 1
+            refused = self.close_or_reopen(event, row, now, wanted)
+            if refused is not None:
+                other.append('%s (%s)' % (pk, refused))
+            else:
+                moved += 1
         if changed or moved:
             self.report.notes.append("Events: %s had billing's fields set to the file's, %s were closed or reopened as "
                                      "the file has them." % (changed, moved))
@@ -738,9 +733,53 @@ class Loader:
             self.report.warnings.append("These events' status differs from the file's in a way that is not billing's, "
                                         "and was left: %s." % ', '.join(other))
 
+    def set_billing_fields(self, event, row):
+        """Set billing's fields on one event to what its row of the file has. Says whether any of them differed."""
+        fields = ['worktag', 'workday_fund', 'workday_form_comments', 'entered_into_workday', 'is_sga_funded',
+                  'prices_frozen_on', 'frozen_rental_fee_percent']
+        values = {}
+        if isinstance(event, Event2019):
+            for name in fields:
+                if name in row:
+                    values[name] = fmt.decode(Event2019._meta.get_field(name), row[name])
+            if 'workday_entered_by' in row:
+                values['workday_entered_by_id'] = self.users.get(row['workday_entered_by']) \
+                    if row['workday_entered_by'] else None
+        if 'lnl_own' in row:
+            values['lnl_own'] = fmt.decode(BaseEvent._meta.get_field('lnl_own'), row['lnl_own'])
+        values = {k: v for k, v in values.items() if not (v in ('', None) and getattr(event, k) in ('', None))}
+        if not any(getattr(event, k) != v for k, v in values.items()):
+            return False
+        own = {'lnl_own': values.pop('lnl_own')} if 'lnl_own' in values else {}
+        if values:
+            Event2019._base_manager.filter(pk=event.pk).update(**values)
+        if own:
+            BaseEvent._base_manager.filter(pk=event.pk).update(**own)
+        return True
+
+    def close_or_reopen(self, event, row, now, wanted):
+        """Move an event from the status it has (``now``) to the file's (``wanted``) when that is closing or reopening
+        it, on the day the file says it closed. Returns why not, in words, when it was left as it is, and None when
+        it moved."""
+        from events.states import State
+        from events.workflow import Refused, move
+        to = {(State.REVIEWED, State.CLOSED): State.CLOSED, (State.CLOSED, State.REVIEWED): State.REVIEWED}.get(
+            (now, wanted))
+        if to is None:
+            return '%s here, %s in the file' % (now, wanted)
+        by = User.objects.filter(pk=self.users.get(row.get('closed_by'))).first() if row.get('closed_by') else None
+        try:
+            move(event, to, user=by, note="As on the Treasurer's books, moved here with them.", quiet=True)
+        except Refused as error:
+            return str(error)
+        if to == State.CLOSED and row.get('closed_on'):
+            last = StatusChange.objects.filter(event_id=event.pk).order_by('-pk').first()
+            StatusChange.objects.filter(pk=last.pk).update(
+                at=fmt.decode(StatusChange._meta.get_field('at'), row['closed_on']))
+        return None
+
     def take_frozen_prices(self):
         """Each frozen line's price or percentage as the file has it, on the same line here."""
-        from events.models import EventDiscount, EventFee, ExtraInstance, ServiceInstance
         kinds = {'service': (ServiceInstance, 'frozen_unit_price'), 'extra': (ExtraInstance, 'frozen_unit_price'),
                  'fee': (EventFee, 'frozen_percent'), 'discount': (EventDiscount, 'frozen_percent')}
         missing = 0
@@ -828,8 +867,6 @@ class Loader:
             data = json.loads(text)
         except ValueError:
             return text, False
-        from django.apps import apps
-        from django.db.models import ForeignKey
         whole = True
         for obj in data:
             try:
@@ -843,7 +880,7 @@ class Loader:
             for name, value in list(obj.get('fields', {}).items()):
                 try:
                     field = model._meta.get_field(name)
-                except Exception:
+                except FieldDoesNotExist:
                     continue
                 if not isinstance(field, ForeignKey) or value is None:
                     continue
@@ -908,9 +945,7 @@ class Loader:
             if line:
                 by_line[back.get(line, line)] += amount
             by_year[fiscal_year_for(day)] += amount
-        now.update({('entries by fund', k): fmt.encode(None, v) for k, v in by_fund.items()})
-        now.update({('entries by funding request line', str(k)): fmt.encode(None, v) for k, v in by_line.items()})
-        now.update({('entries by fiscal year', str(k)): fmt.encode(None, v) for k, v in by_year.items()})
+        now.update({(figure, of): value for figure, of, value in fmt.entry_figures(by_fund, by_line, by_year)})
         for key, value in sorted(wanted.items()):
             figure, of = key
             gated = (figure in ('rows',) or figure.startswith('sum of ')) and of in self.loaded or \
@@ -928,20 +963,14 @@ class Loader:
     def compare_balances(self, wanted):
         """This year's Balances as the file had them, against what they come to here. Reported, never a stop: they
         depend on which events are paid, and the bills are the target's own."""
-        from finance import balances
-        years = {figure for figure, _ in wanted if figure.startswith('balances FY')}
+        years = {figure for figure, _ in wanted if figure.startswith(fmt.BALANCES)}
         for label in sorted(years):
             try:
-                snapshot = balances.snapshot(balances.statement(int(label[len('balances FY'):])))
+                snapshot = balances.snapshot(balances.statement(int(label[len(fmt.BALANCES):])))
             except Exception as error:  # Reported, not raised: the figures are for reading.
                 self.report.balances.append({'what': label, 'file': '', 'here': 'could not be worked out (%s)' % error})
                 continue
-            here = {}
-            for code, figures in snapshot['accounts'].items():
-                for what in ('opening_cash', 'cash', 'unfiled'):
-                    here['%s %s' % (code, what)] = figures[what] or ''
-                for fund, value in figures['funds'].items():
-                    here['%s fund %s' % (code, fund)] = value or ''
+            here = dict(fmt.balance_figures(snapshot))
             for (figure, of), value in sorted(wanted.items()):
                 if figure == label and here.get(of, '') != value:
                     self.report.balances.append({'what': '%s, %s' % (label, of), 'file': value,
@@ -983,7 +1012,6 @@ class Loader:
 
 def _typed_columns():
     """``(sheet, column, model field)`` for every column the import decodes into something other than text."""
-    from events.models import Event2019, EventFee, StatusChange
     from reversion.models import Revision
     for sheet in fmt.SHEETS:
         if sheet.model is not None:
@@ -1053,7 +1081,6 @@ def load(fileobj, options, by=None, file_name=''):
 def _run(fileobj, options, keep=None):
     """Run the loader in one transaction. Without ``keep`` it is a check, and always rolled back; with it, an import
     that keeps everything and logs itself, unless it found a problem."""
-    from django.conf import settings
     report = Report()
     books = BooksFile(fileobj, report)
     if books.manifest is None:

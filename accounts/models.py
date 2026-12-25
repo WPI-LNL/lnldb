@@ -166,21 +166,10 @@ class User(AbstractUser):
         """The person's standing in one word: Officer, Active, Associate, Away or Inactive, with "Alum" in front for
         alumni, or Unclassified."""
         groups = [g.name for g in self.groups.all()]
-        out_str = ""
-        if "Alumni" in groups:
-            out_str += 'Alum '
-        if "Officer" in groups:
-            out_str += 'Officer'
-        elif "Active" in groups:
-            out_str += 'Active'
-        elif "Associate" in groups:
-            out_str += 'Associate'
-        elif "Away" in groups:
-            out_str += 'Away'
-        elif "Inactive" in groups:
-            out_str += 'Inactive'
-        else:
-            out_str += "Unclassified"
+        # The first of these they are in, highest standing first
+        standing = next((name for name in ('Officer', 'Active', 'Associate', 'Away', 'Inactive') if name in groups),
+                        'Unclassified')
+        out_str = ('Alum ' if "Alumni" in groups else '') + standing
         return out_str
 
     @property

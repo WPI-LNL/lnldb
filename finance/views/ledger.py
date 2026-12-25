@@ -294,7 +294,6 @@ def ledger(request):
 
     context = {
         'h2': "Ledger",
-        'fin_page': 'ledger',
         'page_obj': page,
         # The columns that start hidden, for the Columns menu. The template
         # leaves the receipt column out for those who may not see receipts.

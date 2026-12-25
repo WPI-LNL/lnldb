@@ -1869,11 +1869,12 @@ class SplitLineForm(BaseAllocationForm):
         preference here, it is a property of the purchase, so it is taken
         outright rather than filled in only when blank.
         """
-        parent = self.parent_transaction or self.instance.parent_transaction
+        parent = self._parent()
         if parent is not None:
             self.instance.effective_date = parent.accounting_date
 
     def _parent(self):
+        """ The bank line being split: the one the form was given, or else the entry's own. """
         return self.parent_transaction or self.instance.parent_transaction
 
     def _direction(self):

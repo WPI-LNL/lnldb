@@ -7,7 +7,7 @@ navigation via querystring.
 """
 from django.db.models import Q
 
-from finance.models import current_fiscal_year, fiscal_year_bounds, fiscal_year_choices
+from finance.models import current_fiscal_year, fiscal_year_bounds, fiscal_year_choices, partition_codes
 from helpers.util import own_page
 
 PARTITION_ALL = 'all'
@@ -93,8 +93,6 @@ class FilterState:
         filed yet. The codes and the worktag they live in come from the
         :class:`finance.models.PartitionCode` table.
         """
-        from finance.models import partition_codes
-
         if self.fiscal_year:
             start, end = self.bounds
             queryset = queryset.filter(accounting_date__range=(start, end))

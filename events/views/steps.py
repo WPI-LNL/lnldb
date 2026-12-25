@@ -120,6 +120,34 @@ def buttons(user, event):
     return {'main': main, 'more': more}
 
 
+def _cautions_once_saved(event, form):
+    """What confirming would warn about with the clients on the form saved: a try, always undone, and kept out of the
+    event's history."""
+    with create_revision(manage_manually=True), transaction.atomic():
+        form.save()
+        cautions = workflow.warnings_for(event, State.CONFIRMED)
+        transaction.set_rollback(True)
+    return cautions
+
+
+def _confirm(request, event, form, step_form, cautions):
+    """Confirm the event and save what the officer corrected on the way, then say so and return where to go next."""
+    with transaction.atomic():
+        set_revision_comment("Approved", form)
+        # The move first, so one that is refused leaves the event as it was
+        moved = _move(request, event, State.CONFIRMED, note=step_form.cleaned_data['note'],
+                      keep_hidden=step_form.cleaned_data['keep_hidden'], cautions=cautions)
+        if moved:
+            form.save()
+    if not moved:
+        return _detail(event)
+    # Exec are told (events/notices.py). The client isn't.
+    messages.info(request, "Confirmed. The client isn't told automatically, so tell them the good news.")
+    if 'org' in form.changed_data and clients.not_members_of(event, request.user):
+        return HttpResponseRedirect(reverse('events:add-to-clients', args=[event.pk]))
+    return _detail(event)
+
+
 @login_required
 @permission_required('events.approve_event', raise_exception=True)
 def approval(request, id):
@@ -143,25 +171,9 @@ def approval(request, id):
         form = EventApprovalForm(request.POST, instance=event)
         step_form = StepForm(request.POST, confirming=event)
         if form.is_valid() and step_form.is_valid():
-            # Asked again with the clients on the form saved: a try, always undone, and kept out of the event's history.
-            with create_revision(manage_manually=True), transaction.atomic():
-                form.save()
-                cautions = workflow.warnings_for(event, State.CONFIRMED)
-                transaction.set_rollback(True)
+            cautions = _cautions_once_saved(event, form)  # asked again, now that the form may name the clients
             if not step_form.needs_reason(cautions):
-                with transaction.atomic():
-                    set_revision_comment("Approved", form)
-                    # The move first, so one that is refused leaves the event as it was
-                    moved = _move(request, event, State.CONFIRMED, note=step_form.cleaned_data['note'],
-                                  keep_hidden=step_form.cleaned_data['keep_hidden'], cautions=cautions)
-                    if moved:
-                        form.save()
-                if moved:
-                    # Exec are told (events/notices.py). The client isn't.
-                    messages.info(request, "Confirmed. The client isn't told automatically, so tell them the good news.")
-                    if 'org' in form.changed_data and clients.not_members_of(event, request.user):
-                        return HttpResponseRedirect(reverse('events:add-to-clients', args=[event.pk]))
-                return _detail(event)
+                return _confirm(request, event, form, step_form, cautions)
             context['cautions'] = cautions
         # What to fix can be far down the page, which opens again at its top.
         messages.warning(request, 'Not confirmed yet. Check the form and try again.')
@@ -216,6 +228,18 @@ def denial(request, id):
     return render(request, 'form_crispy.html', {'msg': "Decline event", 'form': form})
 
 
+def _reviewed_words(event, free):
+    """What to say once an event is reviewed: what happens to it next. ``free`` is that it is billable and comes to
+    $0."""
+    if event.group_id and event.kind.billable:
+        return "Reviewed. It is billed with its group, once the whole group is reviewed."
+    if free:
+        return "Reviewed. It comes to $0, so it needs no bill and will close by itself once it's over."
+    if event.kind.billable:
+        return 'Reviewed. It is ready for billing.'
+    return "Reviewed. It isn't billed, so it will close by itself once it's over."
+
+
 @login_required
 def review(request, id):
     """Review an event for billing. Also reviews one before it is over, and bills what a canceled one still owes;
@@ -247,14 +271,7 @@ def review(request, id):
             if moved:
                 form.save()
         if moved:
-            if event.group_id and event.kind.billable:
-                messages.info(request, "Reviewed. It is billed with its group, once the whole group is reviewed.")
-            elif free:
-                messages.info(request, "Reviewed. It comes to $0, so it needs no bill and will close by itself once it's over.")
-            elif event.kind.billable:
-                messages.info(request, 'Reviewed. It is ready for billing.')
-            else:
-                messages.info(request, "Reviewed. It isn't billed, so it will close by itself once it's over.")
+            messages.info(request, _reviewed_words(event, free))
         return _detail(event, '#billing')
     if form.errors:  # far down the page on a phone, which opens again at its top
         messages.warning(request, 'Not reviewed yet. Check the form and try again.')

@@ -33,7 +33,6 @@ def _buttons(*buttons):
     return {"type": "actions", "elements": list(buttons)}
 
 
-
 def welcome_message():
     """
     Blocks for the Welcome Message. This message will be displayed to new users joining the Slack workspace.

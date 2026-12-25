@@ -24,11 +24,3 @@ os.environ['DJANGO_SETTINGS_MODULE'] = "lnldb.settings"
 
 from django.core.wsgi import get_wsgi_application  # NOQA isort:skip
 application = _application = get_wsgi_application()
-
-## A bare test application, for when importing Django fails:
-# def application(env, start_response):
-#     start_response('200 OK', [('Content-Type','text/html')])
-#     try:
-#	application = get_wsgi_application()
-#     except Exception, e:
-#         return str(e)

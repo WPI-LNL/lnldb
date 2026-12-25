@@ -18,7 +18,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - `pricing.py`: frozen prices and automatic discounts. `documents.py`: quotes and estimates as made. `views/documents.py`: their pages. `views/lines.py`: the services page, where services, their questions and their extras are all edited.
 - `copying.py`: duplicating an event, a group or a series. A new field on an event, or a new table that points at one, needs a decision there: does a copy keep it?
 - `views/files.py`: the pull list. `views/notes.py`: calendar notes.
-- `surveys.py`: who may answer a client's survey, what it asks and what the answers come to.
+- `surveys.py`: who may answer a client's survey, whether one will be sent, what it asks and what the answers come to.
 - `reports.py`: who owes a crew chief report. `views/reports.py`: writing them, crew notes and reminders. `reminders.py`: sending one.
 - `views/flow.py`: details, hours, the event page (`viewevent`, template `uglydetail.html`, a partial per tab in `partials/_event_tab_*.html`), and the client's Workday form. `jobs.py`: the scheduled jobs.
 - `views/mkedrm.py`: New and Edit (one view, `eventnew`). Neither has services: a new event goes on to the services page, or a rental of LNL's gear (a kind with `priced_by_gear`) to its pull list, where its lines are priced. `views/copies.py`: Duplicate. `views/list.py`: the event list. `views/my.py`: `/my/` pages. `views/orgs.py`: clients. `views/indices.py` and `home.py`: Home. `views/access.py`: the checks that open a page about one event (may they see it, may they change it, is it closed).

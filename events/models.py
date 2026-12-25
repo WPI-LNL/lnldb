@@ -246,7 +246,8 @@ class Term(models.Model):
     @property
     def code(self):
         """How LNL writes it: B26, C27, E1-27."""
-        return '%s%s%02d' % (self.term, '-' if len(self.term) > 1 else '', self.year % 100)
+        from events.terms import code_of
+        return code_of(self.term, self.year)
 
     def clean(self):
         if self.classes_start and self.classes_end and self.classes_end < self.classes_start:
@@ -1916,7 +1917,7 @@ class CCReport(models.Model):
             return self.loaded_departments
         return ', '.join(dict.fromkeys(
             str(area.category) for area in PositionArea.objects.filter(
-                position__event=self.event_id, position__person=self.crew_chief_id, position__tier='chief'
+                position__event=self.event_id, position__person=self.crew_chief_id, position__tier=Position.CHIEF
             ).select_related('category')))
 
 class CrewNote(models.Model):

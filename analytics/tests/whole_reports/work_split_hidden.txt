@@ -1,0 +1,35 @@
+Student organizations and departments | FY27 to date | Jul 1, 2026 – Oct 2, 2026 | fy27-to-date
+STAT Service value = 1250.00 (money) 6 events
+STAT Student organizations = 500.00 (money) 2 events, $0 billed
+STAT Departments and external = 650.00 (money) 2 events, $0 billed
+STAT Department and external share = 56.5 (percent) of the work that can be placed
+STAT Their share of what was charged = 77.8 (percent) less hired gear, which is passed on at cost. 41.2% with it
+TABLE Who the work was for | empty: 
+    Client type (text) | Events (number) | Share of events (percent) | Service value (money) | Share of value (percent) | Charged, less hired gear (money, What each event's prices charge its client, without the gear hired in for it) | Share of charged (percent) | Hired gear at cost (money, Gear hired in for the event and passed on) | Billed (money, The latest bill for each event, or its share of a multi-bill)
+    Student organizations | 2 | 33.3 | 500.00 | 40.0 | 100.00 | 18.2 | 400.00 | 0.00 -> /db/analytics/reports/events/?from=2026-07-01&to=2026-10-02&type=student_org
+    Departments | 1 | 16.7 | 300.00 | 24.0 | 0.00 | 0.0 | 0.00 | 0.00 -> /db/analytics/reports/events/?from=2026-07-01&to=2026-10-02&type=department
+    Outside clients | 1 | 16.7 | 350.00 | 28.0 | 350.00 | 63.6 | 0.00 | 0.00 -> /db/analytics/reports/events/?from=2026-07-01&to=2026-10-02&type=outside
+    LNL's own events | 1 | 16.7 | 0.00 | 0.0 | 0.00 | 0.0 | 0.00 | 0.00 -> /db/analytics/reports/events/?from=2026-07-01&to=2026-10-02&type=internal
+    Not classified | 1 | 16.7 | 100.00 | 8.0 | 100.00 | 18.2 | 0.00 | 0.00 -> /db/analytics/reports/events/?from=2026-07-01&to=2026-10-02&type=unknown
+    All events | 6 | None | 1250.00 | None | 550.00 | None | 400.00 | 0.00
+TABLE By service | empty: No services booked.
+    Service (text) | Student organizations (money) | Departments and external (money) | Not classified (money) | Total (money) | Department and external share (percent, Departments and external, over student organizations and departments together)
+    Lighting | 400.00 | 0.00 | 0.00 | 400.00 | 0.0
+    Power | 0.00 | 50.00 | 0.00 | 50.00 | 100.0
+    Projection | 100.00 | 0.00 | 100.00 | 200.00 | 0.0
+    Sound | 0.00 | 600.00 | 0.00 | 600.00 | 100.0
+    All services | 500.00 | 650.00 | 100.00 | 1250.00 | 56.5
+TABLE Clients | empty: No events in this period.
+    Client (text) | Type (text) | Events (number) | Service value (money) | Billed (money) | Share of value (percent)
+    Masque | Student organizations | 3 | 500.00 | 0.00 | 40.0 -> /db/clients/N/
+    Example Theater | Departments and external | 1 | 350.00 | 0.00 | 28.0 -> /db/clients/N/
+    Music Department | Departments and external | 1 | 300.00 | 0.00 | 24.0 -> /db/clients/N/
+    No client on file | Not classified | 1 | 100.00 | 0.00 | 8.0
+WARNING 1 event worth $100.00 cannot be placed: the client has no category that says, and neither it nor the event has a Workday fund, so it is left out of the department and external share. Counting them all as departmental would make it 60.0%; all as student organizations, 52.0%. Giving the client a category places them.
+WARNING No client is in a category that counts as LNL's own, so events for the club's own client count as another client's. Set its category to LNL itself on the client's page.
+NOTE Service value is what the events app would charge for LNL's own services and extras, after its discounts and fees: what the work is worth at full rates, whether or not anybody was billed for it. Prices are the ones frozen on the event when it was quoted or billed, or else its price list's. Hired-in gear, one-off charges and LNL's own gear rented out are left out.
+NOTE An event ticked LNL's own is LNL's own. Any other counts as its own category says, or else its client's. With no category that says, Workday fund 810 is a student organization and any other fund is a department or an outside client, billed at full rates. The fund is read from the event, or else from its client.
+NOTE Each show's discounts and fees are shared out across the services they apply to, so the services add up to the show's value to the cent.
+NOTE Charged is worked out from each event's prices, like service value, so the two shares compare. An SGA-funded show is charged only its one-off charges and the gear hired in for it. Hired gear is passed on at cost, so it stands apart.
+NOTE Billed is the events app's latest bill for each event, hired gear and all.
+NOTE Every approved event that ran, up to today; canceled and test events are left out. The Event Production / Projection switch does not apply: films count under the Projection service.

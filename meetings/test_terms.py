@@ -297,6 +297,22 @@ class MakingMeetingsTests(TestCase):
                                            'location': str(self.room.pk), 'minutes': 60}])
         self.assertNotIn('start', entry)
 
+    def test_a_rows_length_is_from_its_start_to_its_end_wherever_it_is_asked(self):
+        # Pinned before the three places that worked it out were made one (terms.between); it passed as they were.
+        made = terms.make(self.row, [D(2026, 9, 9), D(2026, 9, 16)])
+        before = terms.snapshot(self.row)
+        made[0].duration = datetime.timedelta(minutes=90)  # by hand, so it stays
+        made[0].save()
+        self.row.start, self.row.end = T(11, 30), T(12, 45)
+        self.row.save()
+        self.assertEqual(terms.length_of(self.row), datetime.timedelta(minutes=75))
+        found = terms.moves(self.row, before, now=timezone.make_aware(datetime.datetime(2026, 8, 1)))
+        self.assertEqual((found.left, [meeting for meeting, start in found.to_move]), ([made[0]], [made[1]]))
+        self.assertEqual(terms.move(found)[0].duration, datetime.timedelta(minutes=75))
+        from meetings.forms import meeting_defaults
+        with mock.patch('meetings.forms.timezone.localdate', return_value=D(2026, 9, 1)):
+            self.assertEqual(meeting_defaults()[str(self.gbm.pk)]['terms'][0]['minutes'], 75)
+
 
 class WelcomeEmailTests(TestCase):
     """The welcome email takes the term's public meetings, and says where to look when none are set."""

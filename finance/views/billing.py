@@ -836,9 +836,8 @@ def billing_close(request):
 # ---------------------------------------------------------------------------
 
 def _billing_context(request, **extra):
-    """ What every billing page needs: the finance chrome, with the Billing tab lit. """
-    context = {'fin_page': 'billing'}
-    context.update(extra)
+    """ What a billing page is drawn with: what it passes, and the filter bar. """
+    context = dict(extra)
     context.update(filter_context(request))
     return context
 

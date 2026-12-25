@@ -139,9 +139,7 @@ def _periods(rows):
 
 def term_for(day):
     """The ``Period`` a day counts in, or None when no term row covers it. A ``datetime`` counts by its local date."""
-    if isinstance(day, datetime.datetime):
-        day = timezone.localtime(day).date()
-    return finder()(day)
+    return finder()(_date(day))
 
 
 def finder():
@@ -189,23 +187,21 @@ def parse(code):
     return (found.group(1), 2000 + int(found.group(2))) if found else None
 
 
+def _period(term, year):
+    """The ``Period`` of one term of one year, or None if it has no row."""
+    return next((period for period in periods() if (period.term, period.year) == (term, year)), None)
+
+
 def days_of(code):
     """The first and last day a term counts, from its code, or None if it isn't one with a row."""
     parsed = parse(code)
-    if parsed is None:
-        return None
-    for period in periods():
-        if (period.term, period.year) == parsed:
-            return period.first, period.last
-    return None
+    period = parsed and _period(*parsed)
+    return (period.first, period.last) if period else None
 
 
 def year_before(period):
     """The same term a year earlier, as a ``Period``, or None if it isn't typed in: A25 for A26, E1-26 for E1-27."""
-    for found in periods():
-        if (found.term, found.year) == (period.term, period.year - 1):
-            return found
-    return None
+    return _period(period.term, period.year - 1)
 
 
 def same_point(period, day, other):

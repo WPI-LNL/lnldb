@@ -410,6 +410,21 @@ def schedule_by_day(event):
     }
 
 
+def _more_links(user, event):
+    """The links that head the event page's More menu, for this person: each a dict of ``label``, ``url``, ``icon`` and
+    ``new_tab``. The unusual steps (``steps.buttons``) go under them, and with neither the menu is left out."""
+    links = []
+    if user.has_perm('events.view_event_reports', event):
+        links.append({'label': "Workorder PDF", 'url': reverse('events:pdf', args=[event.pk]),
+                      'icon': 'file-earmark-pdf'})
+    if getattr(event, 'event_id', None):  # only a 2019 event has one, once 25Live knows it
+        links.append({'label': "Open in 25Live", 'icon': 'box-arrow-up-right', 'new_tab': True,
+                      'url': 'https://25live.collegenet.com/pro/wpi#!/home/event/%s/details' % event.event_id})
+    if user.has_perm('events.add_raw_event'):
+        links.append({'label': "Duplicate", 'url': reverse('events:duplicate', args=[event.pk]), 'icon': 'copy'})
+    return links
+
+
 @login_required
 def viewevent(request, id):
     """The event page. Its tabs are ``partials/_event_tab_*.html``, and each function below gathers what one of
@@ -432,28 +447,9 @@ def viewevent(request, id):
     context['sees_survey'] = surveys.may_see_results(user, event)
     if context['sees_survey']:
         context['survey'] = surveys.results(event)
-        context['survey_plan'] = _survey_plan(event)
-    # Whether the More menu has anything in it for this person. An empty one is left out.
-    context['more_menu'] = bool(
-        context['steps']['more'] or getattr(event, 'event_id', None) or user.has_perm('events.add_raw_event')
-        or user.has_perm('events.view_event_reports', event))
+        context['survey_plan'] = surveys.plan(event)
+    context['more_links'] = _more_links(user, event)
     return render(request, 'uglydetail.html', context)
-
-
-def _survey_plan(event):
-    """What the Detail tab says of the client's survey. "Will be sent" only while ``surveys.due`` can still pick the
-    event up: it wasn't called off, its requester has an email address, and it didn't end too long ago."""
-    if not isinstance(event, Event2019):
-        return "Will not be sent"
-    if event.survey_sent:
-        return "Sent"
-    if not (event.send_survey and event.kind.client_facing
-            and not event.kind.priced_by_gear and not event.lnl_own and not event.cancelled
-            and event.datetime_end >= timezone.now() - surveys.SEND_WITHIN):
-        return "Will not be sent"
-    if not (event.contact and event.contact.email):
-        return "Will not be sent: the requester has no email address"
-    return "Will be sent"
 
 
 def _load_people(event):

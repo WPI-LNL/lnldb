@@ -1,0 +1,18 @@
+Charges | FY27 to FY27 |  | fy27-to-fy27
+TABLE What it was for | empty: No charges
+    Charge (text) | FY27 to date (money)
+    Hired in | 400.00
+TABLE Gear hired in | empty: No gear hired in
+    Charge (text) | FY27 to date (money)
+    Rigging, truss and drape | 400.00
+    All gear hired in | 400.00
+TABLE Times hired | empty: No gear hired in
+    Equipment type (text) | FY27 to date (number)
+    Rigging, truss and drape | 1
+TABLE Who paid for gear hired in | empty: No gear hired in
+    Charge (text) | FY27 to date (money)
+    Clients, on SGA-funded events | 400.00
+NOTE Times hired counts charges, so gear hired twice for one event is two. A charge split into several types counts once under each.
+NOTE Who paid goes by the event: its client pays for gear hired in for it, from SGA's money when the event is SGA-funded. An event on the original discount had no hired gear in its price.
+NOTE LNL's fee on gear hired in for one event is worked out with the event's price, so it is here only where somebody typed it as a charge. The fee on a multi-bill's gear is here.
+NOTE A multi-bill's own charges count once, in the year of its first event.

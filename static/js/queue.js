@@ -1,5 +1,5 @@
 /* Ingestion queue: the import panel, the per-row "More" fold, settling one row
-   at a time, undo, the bulk bar, and applying a suggestion with one click. */
+   at a time, undo and the bulk bar. A suggestion chip is applied by routing.js. */
 (function ($) {
     'use strict';
 
@@ -410,43 +410,4 @@
 
         refreshBulk();
     }
-
-    /* ---- Auto-suggest badges ----------------------------------------------
-       Most fields that offer a chip are a <select>: fund, spend category,
-       funding request line, project. The one exception is "Incurred for
-       event" on an expense, where a rental memo can only be *guessed* against
-       an event: revenue's ISD memo names its event outright and is filled in
-       server-side, so it never offers a chip.
-
-       The event picker is an ajax-select widget, which keeps its value in a
-       hidden input and shows the choice in an "on deck" box beside it. Setting
-       the hidden input alone would save the event while showing nothing, so
-       the chip goes through the widget's own didAddPopup hook, which does
-       both. The chip targets the visible text box (the field's id_for_label);
-       the hidden input is that id without "_text". */
-    function escapeHtml(text) {
-        return $('<div>').text(text).html();
-    }
-
-    $(document).on('click', '.fin-suggest', function () {
-        var $badge = $(this);
-        var targetId = $badge.data('target');
-        var value = String($badge.data('value'));
-        if (!targetId) { return; }
-
-        var hiddenId = String(targetId).replace(/_text$/, '');
-        if (hiddenId !== targetId && $('#' + hiddenId + '_on_deck').length) {
-            // The label is injected into the deck as HTML by ajax_select.js.
-            $('#' + hiddenId).trigger('didAddPopup',
-                                      [value, escapeHtml(String($badge.data('label') || ''))]);
-            $badge.addClass('fin-suggest-applied');
-            return;
-        }
-
-        var $target = $('#' + targetId);
-        if (!$target.length) { return; }
-
-        $target.val(value).trigger('change');
-        $badge.addClass('fin-suggest-applied');
-    });
 })(jQuery);

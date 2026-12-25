@@ -24,12 +24,6 @@
             </form>
         </div>
     {% endif %}
-    {% if msg %}
-        <div class="alert alert-info alert-dismissible fade show" role="alert">
-            {{ msg }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    {% endif %}
 
     {% for s in banner %}
         {% if s.key == 'checkin' %}

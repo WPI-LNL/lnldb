@@ -422,9 +422,10 @@ Adding a tab
 Adding a report
 ---------------
 
-1. Write a function in ``analytics/reports.py`` that takes the ``Ask``. One that covers the last few fiscal years
-   returns a ``Report`` and goes in ``by_year``, which adds the *Years* menu. Any other returns an ``Opened``: the
-   report, its menus and what was wrong with the dates asked for, if anything.
+1. Write a function in ``analytics/reports.py`` that returns a ``Report``. One that covers the last few fiscal years
+   takes the ``Ask`` and goes in ``by_year``, which adds the *Years* menu. One of a fiscal year or any dates takes the
+   period and the ``Ask`` and goes in ``dated``, which adds the menu of years and reads the dates. Any other takes the
+   ``Ask`` and returns an ``Opened``: the report, its menus and what was wrong with the dates asked for, if anything.
 2. Add a ``Listed`` row to ``REPORTS``: its title, what it answers, what it covers and the function.
 
 ``analytics/tests/test_reports.py`` then checks that it is listed, opens, downloads, asks for the permission and makes

@@ -17,6 +17,7 @@ from django.db import transaction
 
 from events.models import BaseEvent, EventLocation, Location, LocationRole
 
+MAIN, RAIN = LocationRole.Purpose.MAIN, LocationRole.Purpose.RAIN
 NAME = re.compile(r'^(?P<main>.+?)\s*\(\s*RAIN LOCATION:?\s*(?P<rain>[^)]+?)\s*\)\s*$', re.IGNORECASE)
 
 
@@ -42,34 +43,38 @@ class Command(BaseCommand):
         found = here if here.count() == 1 else found
         return found.get() if found.count() == 1 else None
 
-    def convert(self, made_up):
+    def places(self, made_up):
+        """The two real locations a made-up one names, main then rain. None for one it doesn't name, or that isn't the
+        only location of that name."""
         parts = NAME.match(made_up.name)
-        main, rain = (self.find(parts[key], made_up.building) for key in ('main', 'rain')) if parts else (None, None)
+        return [self.find(parts[key], made_up.building) for key in ('main', 'rain')] if parts else [None, None]
+
+    def convert(self, made_up):
+        main, rain = self.places(made_up)
         if main is None or rain is None:
             self.stdout.write('Fix by hand: "%s" does not name two real locations.' % made_up.name)
             return
-        roles = {purpose: LocationRole.objects.filter(purpose=purpose).first() for purpose in ('main', 'rain')}
+        roles = {purpose: LocationRole.objects.filter(purpose=purpose).first() for purpose in (MAIN, RAIN)}
         events = BaseEvent.objects.non_polymorphic().filter(location=made_up)
         count = events.count()
         for event in events:
-            EventLocation.objects.create(event_id=event.pk, location=main, role=roles['main'], active=True)
-            EventLocation.objects.create(event_id=event.pk, location=rain, role=roles['rain'])
+            EventLocation.objects.create(event_id=event.pk, location=main, role=roles[MAIN], active=True)
+            EventLocation.objects.create(event_id=event.pk, location=rain, role=roles[RAIN])
         events.update(location=main)
         made_up.show_in_wo_form = False
         made_up.save()
         self.stdout.write('"%s": %d events moved to %s, with %s for rain.' % (made_up.name, count, main, rain))
 
     def undo(self, made_up):
-        parts = NAME.match(made_up.name)
-        main, rain = (self.find(parts[key], made_up.building) for key in ('main', 'rain')) if parts else (None, None)
+        main, rain = self.places(made_up)
         if main is None or rain is None:
             return
         events = BaseEvent.objects.non_polymorphic().filter(
-            pk__in=EventLocation.objects.filter(location=main, role__purpose='main').values('event')).filter(
-            pk__in=EventLocation.objects.filter(location=rain, role__purpose='rain').values('event'))
+            pk__in=EventLocation.objects.filter(location=main, role__purpose=MAIN).values('event')).filter(
+            pk__in=EventLocation.objects.filter(location=rain, role__purpose=RAIN).values('event'))
         ids = list(events.values_list('pk', flat=True))
         BaseEvent.objects.non_polymorphic().filter(pk__in=ids).update(location=made_up)
-        EventLocation.objects.filter(event__in=ids, role__purpose__in=('main', 'rain')).delete()
+        EventLocation.objects.filter(event__in=ids, role__purpose__in=(MAIN, RAIN)).delete()
         made_up.show_in_wo_form = True
         made_up.save()
         self.stdout.write('"%s": %d events put back.' % (made_up.name, len(ids)))

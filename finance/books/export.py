@@ -23,6 +23,7 @@ from accounts.models import User
 from events.models import (BaseEvent, Category, EventDiscount, EventFee, ExtraInstance, Organization, ServiceInstance,
                            StatusChange)
 from events.states import State
+from finance import balances
 from finance.books import format as fmt
 from finance.models import BooksTransfer, current_fiscal_year, fiscal_year_for
 
@@ -186,25 +187,16 @@ class Writer:
 
     def figures(self):
         """The control figures the import checks against: by fund, by funding request line, by year, and Balances."""
-        for slug, total in sorted(self.by_fund.items()):
-            self.totals.append(('entries by fund', slug, fmt.encode(None, total)))
-        for line, total in sorted(self.by_line.items()):
-            self.totals.append(('entries by funding request line', str(line), fmt.encode(None, total)))
-        for year, total in sorted(self.by_year.items()):
-            self.totals.append(('entries by fiscal year', str(year), fmt.encode(None, total)))
-        from finance import balances
+        self.totals += fmt.entry_figures(self.by_fund, self.by_line, self.by_year)
         year = current_fiscal_year()
+        label = '%s%s' % (fmt.BALANCES, year)
         try:
             snapshot = balances.snapshot(balances.statement(year))
         except Exception:  # The figures are a check for later; odd books must not stop the export.
             log.exception('Balances could not be worked out for the books file')
-            self.totals.append(('balances FY%s' % year, 'could not be worked out', ''))
+            self.totals.append((label, 'could not be worked out', ''))
             return
-        for code, figures in sorted(snapshot['accounts'].items()):
-            for what in ('opening_cash', 'cash', 'unfiled'):
-                self.totals.append(('balances FY%s' % year, '%s %s' % (code, what), figures[what] or ''))
-            for fund, value in sorted(figures['funds'].items()):
-                self.totals.append(('balances FY%s' % year, '%s fund %s' % (code, fund), value or ''))
+        self.totals += [(label, of, value) for of, value in fmt.balance_figures(snapshot)]
 
     def run(self):
         self.by_fund, self.by_line, self.by_year = defaultdict(Decimal), defaultdict(Decimal), defaultdict(Decimal)
@@ -295,6 +287,22 @@ def describe(sheet, col):
     return '%s (%s)' % (about, link) if link else about
 
 
+def stored_files(files):
+    """``(stored, missing)`` for the receipts and kept invoices the rows name (``[(file field, path)]``): each one's
+    path and bytes, once, and the paths the file store does not have."""
+    stored, missing, seen = [], [], set()
+    for field, path in files:
+        if path in seen:
+            continue
+        seen.add(path)
+        try:
+            with field.storage.open(path, 'rb') as f:
+                stored.append((path, f.read()))
+        except (FileNotFoundError, OSError):
+            missing.append(path)
+    return stored, missing
+
+
 def write_books(out, by=None, with_files=True, name=None, with_history=True):
     """
     Write the books file to ``out`` (a binary file open for writing and reading), log it, and return the log row.
@@ -302,19 +310,7 @@ def write_books(out, by=None, with_files=True, name=None, with_history=True):
     writer = Writer(with_files, with_history)
     writer.run()
     name = name or file_name()
-    missing = []
-    stored = []
-    if with_files:
-        seen = set()
-        for field, path in writer.files:
-            if path in seen:
-                continue
-            seen.add(path)
-            try:
-                with field.storage.open(path, 'rb') as f:
-                    stored.append((path, f.read()))
-            except (FileNotFoundError, OSError):
-                missing.append(path)
+    stored, missing = stored_files(writer.files) if with_files else ([], [])
     totals = io.StringIO()
     csv.writer(totals, lineterminator='\r\n').writerows([fmt.TOTALS_COLUMNS] + [list(t) for t in writer.totals])
     contents = [(fmt.README, readme(with_files, missing, with_history)), (fmt.TOTALS, totals.getvalue().encode('utf-8'))]
@@ -335,14 +331,8 @@ def write_books(out, by=None, with_files=True, name=None, with_history=True):
             books.writestr(zipfile.ZipInfo(path, ZIP_DATE), data, zipfile.ZIP_DEFLATED)
         for path, data in stored:
             books.writestr(zipfile.ZipInfo(fmt.FILES + path, ZIP_DATE), data, zipfile.ZIP_DEFLATED)
-    out.seek(0)
-    digest = hashlib.sha256()
-    for chunk in iter(lambda: out.read(1 << 20), b''):
-        digest.update(chunk)
-    out.seek(0)
-    counts = dict(writer.counts)
     return BooksTransfer.objects.create(
-        direction=BooksTransfer.EXPORT, by=by, file_name=name, sha256=digest.hexdigest(), format_version=fmt.VERSION,
-        release=settings.GIT_RELEASE[:64], with_files=with_files, counts=counts,
+        direction=BooksTransfer.EXPORT, by=by, file_name=name, sha256=fmt.file_sha256(out), format_version=fmt.VERSION,
+        release=settings.GIT_RELEASE[:64], with_files=with_files, counts=dict(writer.counts),
         report=dict({'with_history': with_history}, **({'missing_files': missing} if missing else {})))
 

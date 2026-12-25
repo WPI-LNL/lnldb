@@ -98,6 +98,20 @@ def _changed_fields(before, after):
             if key not in ('id', 'updated_on', 'created_on') and before.get(key) != value]
 
 
+def _field_labels(instance):
+    """
+    ``{field: its label}`` for the trail. Keyed by *attname* as well as name:
+    reversion snapshots a foreign key as ``lnl_spend_category_id``, and the
+    trail must show the field's label, not the column's name.
+    """
+    labels = {}
+    for field in instance._meta.get_fields():
+        label = getattr(field, 'verbose_name', None)
+        if label:
+            labels[field.name] = labels[getattr(field, 'attname', field.name)] = label.title()
+    return labels
+
+
 def _audit_trail(instance, name_files=False, limit=50):
     """
     Human-readable change history from django-reversion.
@@ -110,16 +124,7 @@ def _audit_trail(instance, name_files=False, limit=50):
     """
     versions = list(Version.objects.get_for_object(instance).select_related('revision__user')[:limit])
     entries = []
-    # Keyed by *attname* as well as name: reversion snapshots a foreign key as
-    # ``lnl_spend_category_id``, and the trail must show the field's label,
-    # not the column's name.
-    field_labels = {}
-    for field in instance._meta.get_fields():
-        label = getattr(field, 'verbose_name', None)
-        if not label:
-            continue
-        field_labels[field.name] = label.title()
-        field_labels[getattr(field, 'attname', field.name)] = label.title()
+    field_labels = _field_labels(instance)
     links = {field.attname: field.related_model for field in instance._meta.concrete_fields if field.many_to_one}
     files = {field.attname for field in instance._meta.concrete_fields if isinstance(field, FileField)}
     linked = {}
@@ -251,6 +256,75 @@ def _adds_an_entry(formset):
         for form in formset.forms)
 
 
+def _save_rows(request, txn, formset, past_guard, before, stay_settled):
+    """
+    Save the new and changed rows of a split of ``txn``. ``before`` are the
+    line's entries as they were, and ``stay_settled`` the keys of those that
+    are not to be left Pending.
+
+    Returns ``(gave back, taken back)``, each ``{encumbrance: amount}``: what
+    changing a refund did to the encumbrance its purchase was drawn from.
+    """
+    saved = {entry.pk: entry for entry in before}
+    gave_back, taken_back = {}, {}
+    for entry in formset.save(commit=False):
+        entry.parent_transaction = txn
+        if entry.created_by_id is None:
+            entry.created_by = request.user
+        entry.full_clean()
+        # Checked above as Pending, against the other rows' new amounts; the
+        # formset has made the whole line add up, which is all Settled asks.
+        if entry.pk in stay_settled:
+            entry.status = TransactionStatus.SETTLED
+        is_new = entry.pk is None
+        if past_guard is not None and is_new:
+            note_override(entry, 'po-double-count', past_guard.guard_message,
+                          fingerprint=past_guard.po_line.reference,
+                          reason="Ticked Settle anyway: this charge isn't that encumbrance")
+        entry.save()
+        if is_new:
+            # A new row is never a refund: that is chosen in the queue or on the entry's page.
+            continue
+        for header, amount in move_refunded_money(saved[entry.pk], entry, request.user).items():
+            side = gave_back if amount > 0 else taken_back
+            side[header] = side.get(header, ZERO) + abs(amount)
+    return gave_back, taken_back
+
+
+def _withdraw_removed(formset, taken_back):
+    """
+    Take the rows a saved split removed off the line. An entry that came from
+    an encumbrance goes back on it: returns ``{encumbrance: what was put
+    back}``. What a removed credit had put on an encumbrance comes off it
+    again, and is added to ``taken_back``.
+    """
+    restored = {}
+    for removed in formset.deleted_objects:
+        # Fetched again, without what the deleted row had typed in.
+        entry = ParsedTransaction.objects.select_related('encumbrance').get(pk=removed.pk)
+        put_back, taken, header = withdraw_entry(entry)
+        if removed.encumbrance_id is not None:
+            restored[header] = restored.get(header, ZERO) + put_back
+            continue
+        # Deleted, which is how record_overrides knows to pass it by.
+        removed.pk = None
+        if taken:
+            taken_back[header] = taken_back.get(header, ZERO) + taken
+    return restored
+
+
+def _split_saved_words(txn, can_settle, was_settled):
+    """ Where a saved split stands: settled, or waiting for someone who can settle it. """
+    if can_settle:
+        return 'Split saved and settled.'
+    if not txn.slices.filter(status=TransactionStatus.PENDING).exists():
+        return 'Split saved, and it stays settled.'
+    if was_settled:
+        return ('Split saved. Settled entries stay settled; the rest stay Pending until someone who can settle the '
+                'line clicks Mark settled.')
+    return 'Split saved. It stays Pending until someone who can settle it clicks Mark settled.'
+
+
 def _save_split(request, txn, formset, past_guard, reason):
     """
     Save a valid split of ``txn``, settle it when this person can, and say
@@ -263,10 +337,8 @@ def _save_split(request, txn, formset, past_guard, reason):
     # Read from the database: SplitLineForm.clean() has set every row
     # to Pending, so that they are weighed together.
     before = list(txn.slices.all())
-    saved = {entry.pk: entry for entry in before}
     was_settled = {entry.pk for entry in before if entry.status == TransactionStatus.SETTLED}
     paid = bills_paid_from(before)
-    restored, gave_back, taken_back = {}, {}, {}
     with transaction.atomic(), reversion.create_revision():
         reversion.set_user(request.user)
         comment = "Split purchase across %s entries" % len(
@@ -274,39 +346,10 @@ def _save_split(request, txn, formset, past_guard, reason):
         if past_guard is not None:
             comment += ", despite open encumbrance on %s" % past_guard.po_line.reference
         reversion.set_comment(comment)
-        for entry in formset.save(commit=False):
-            entry.parent_transaction = txn
-            if entry.created_by_id is None:
-                entry.created_by = request.user
-            entry.full_clean()
-            # Changing a settled entry doesn't unsettle it for someone
-            # who can't settle, as on its own page. Checked above as
-            # Pending, against the other rows' new amounts; the formset
-            # has made the whole line add up, which is all Settled asks.
-            if not can_settle and entry.pk in was_settled:
-                entry.status = TransactionStatus.SETTLED
-            is_new = entry.pk is None
-            if past_guard is not None and is_new:
-                note_override(entry, 'po-double-count', past_guard.guard_message,
-                              fingerprint=past_guard.po_line.reference,
-                              reason="Ticked Settle anyway: this charge isn't that encumbrance")
-            entry.save()
-            if not is_new:
-                # A new row is never a refund: that is chosen in the queue or on the entry's page.
-                for header, amount in move_refunded_money(saved[entry.pk], entry, request.user).items():
-                    side = gave_back if amount > 0 else taken_back
-                    side[header] = side.get(header, ZERO) + abs(amount)
-        for removed in formset.deleted_objects:
-            # Fetched again, without what the deleted row had typed in.
-            entry = ParsedTransaction.objects.select_related('encumbrance').get(pk=removed.pk)
-            put_back, taken, header = withdraw_entry(entry)
-            if removed.encumbrance_id is not None:
-                restored[header] = restored.get(header, ZERO) + put_back
-                continue
-            # Deleted, which is how record_overrides knows to pass it by.
-            removed.pk = None
-            if taken:
-                taken_back[header] = taken_back.get(header, ZERO) + taken
+        # Changing a settled entry doesn't unsettle it for someone who can't settle, as on its own page.
+        gave_back, taken_back = _save_rows(request, txn, formset, past_guard, before,
+                                           () if can_settle else was_settled)
+        restored = _withdraw_removed(formset, taken_back)
         unpaid = unpay_uncovered(paid, request.user)
         # Every check on every entry ran in this save.
         written = record_overrides([form.instance for form in formset.forms], reason, request.user)
@@ -325,15 +368,7 @@ def _save_split(request, txn, formset, past_guard, reason):
         # has the ones it had before this save.
         txn.refresh_from_db()
         txn.settle()
-        messages.success(request, 'Split saved and settled.')
-    elif not txn.slices.filter(status=TransactionStatus.PENDING).exists():
-        messages.success(request, 'Split saved, and it stays settled.')
-    elif was_settled:
-        messages.success(request, 'Split saved. Settled entries stay settled; the rest stay Pending until '
-                                  'someone who can settle the line clicks Mark settled.')
-    else:
-        messages.success(request, 'Split saved. It stays Pending until someone who can settle it clicks Mark '
-                                  'settled.')
+    messages.success(request, _split_saved_words(txn, can_settle, was_settled))
     if restored:
         messages.warning(request, "%s encumbered again on %s: the entries removed came from "
                                   "%s, so their money was put back rather than deleted."
@@ -542,6 +577,40 @@ def _why_not_removable(request, entry):
     return None
 
 
+def _cancel_open_line(entry, header):
+    """
+    Remove a line of an encumbrance still waiting for its Workday charge, and
+    the encumbrance with its last line. Returns ``(the banner to say it with,
+    what happened)``, as :func:`_take_off_line` does.
+    """
+    encumbered = dollars(abs(money(entry.amount)))
+    entry.delete()
+    if header.lines.exists():
+        return messages.success, ("Removed a line of %s from the encumbrance “%s”: it is no longer encumbered. The "
+                                  "rest of the encumbrance stays." % (encumbered, header.description))
+    header.delete()
+    return messages.success, "Deleted the encumbrance “%s”: %s is no longer encumbered." % (
+        header.description, encumbered)
+
+
+def _take_off_line(entry, header):
+    """
+    Take an entry off its Workday line: back onto ``header``, the encumbrance
+    it was matched from, or else deleted. A second change to an encumbrance
+    is a warning, so it is seen.
+    """
+    put_back, taken, taken_from = withdraw_entry(entry)
+    if header is not None:
+        return messages.warning, ("Entry removed, and its money put back on the encumbrance “%s”: %s is encumbered "
+                                  "again. The Workday line itself is untouched."
+                                  % (header.description, dollars(abs(put_back))))
+    if taken:
+        return messages.warning, ("Entry removed. The Workday line itself is untouched, and %s is no longer encumbered "
+                                  "on “%s”: this credit had put it back there."
+                                  % (dollars(taken), taken_from.description))
+    return messages.success, "Entry removed. The Workday line itself is untouched."
+
+
 @login_required
 @permission_required(EDIT_BOOKS, raise_exception=True)
 @locks_books
@@ -588,36 +657,12 @@ def entry_delete(request, pk):
             messages.error(request, blocked)
             return HttpResponseRedirect(reverse('finance:entry-delete', args=[entry.pk]))
         paid = bills_paid_from([entry])
-        last_line, put_back, taken, taken_from = False, ZERO, ZERO, None
         with transaction.atomic(), reversion.create_revision():
             reversion.set_user(request.user)
             reversion.set_comment("Encumbrance line removed" if open_line else "Entry removed")
-            if open_line:
-                entry.delete()
-                last_line = not header.lines.exists()
-                if last_line:
-                    header.delete()
-            else:
-                put_back, taken, taken_from = withdraw_entry(entry)
+            say, words = _cancel_open_line(entry, header) if open_line else _take_off_line(entry, header)
             unpaid = unpay_uncovered(paid, request.user)
-        if open_line:
-            if last_line:
-                messages.success(request, "Deleted the encumbrance “%s”: %s is no longer encumbered."
-                                 % (header.description, dollars(abs(money(entry.amount)))))
-            else:
-                messages.success(request, "Removed a line of %s from the encumbrance “%s”: it is no "
-                                          "longer encumbered. The rest of the encumbrance stays."
-                                 % (dollars(abs(money(entry.amount))), header.description))
-        elif header is None and taken:
-            messages.warning(request, "Entry removed. The Workday line itself is untouched, and %s is no "
-                                      "longer encumbered on “%s”: this credit had put it back there."
-                             % (dollars(taken), taken_from.description))
-        elif header is None:
-            messages.success(request, "Entry removed. The Workday line itself is untouched.")
-        else:
-            messages.warning(request, "Entry removed, and its money put back on the encumbrance "
-                                      "“%s”: %s is encumbered again. The Workday line itself is "
-                                      "untouched." % (header.description, dollars(abs(put_back))))
+        say(request, words)
         for note in unpaid:
             messages.warning(request, note)
         return HttpResponseRedirect(

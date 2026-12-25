@@ -29,6 +29,14 @@ def stored_names():
             yield '%s %s' % (model._meta.label, pk), name
 
 
+def files_under(root):
+    """The path, from ``root``, of every file in the private folders (``FOLDERS``) under it."""
+    for folder in FOLDERS:
+        for path, _folders, files in os.walk(os.path.join(root, folder)):
+            for file in files:
+                yield os.path.normpath(os.path.relpath(os.path.join(path, file), root))
+
+
 class Command(BaseCommand):
     help = __doc__
 
@@ -110,15 +118,9 @@ class Command(BaseCommand):
         if settings.PRIVATE_MEDIA_ROOT:
             roots.add(os.path.realpath(settings.PRIVATE_MEDIA_ROOT))
         for root in sorted(roots):
-            found = []
-            for folder in FOLDERS:
-                for path, _folders, files in os.walk(os.path.join(root, folder)):
-                    for file in files:
-                        name = os.path.normpath(os.path.relpath(os.path.join(path, file), root))
-                        if name not in known:
-                            found.append(name)
+            found = sorted(name for name in files_under(root) if name not in known)
             self.stdout.write('%s: %d files no row points at.' % (root, len(found)))
-            self.report('No row', sorted(found))
+            self.report('No row', found)
 
     def report(self, label, names):
         for name in names:

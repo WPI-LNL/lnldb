@@ -20,14 +20,14 @@ from events.visibility import visible_to
 
 
 @login_required
-def admin(request, msg=None):
+def admin(request):
     """Home, the first page after login.
 
     A new LNL member who hasn't been onboarded is sent to the new-member welcome page on the first visit after each
     login, until they finish. The minute test below stops it repeating within one session. The page leads to the
     profile wizard (``accounts/onboarding.py``).
     """
-    context = {'msg': msg}
+    context = {}
     prefetch_related_objects([request.user], 'groups')  # asked about below, and by the menus, again and again
 
     if not request.user.last_login:

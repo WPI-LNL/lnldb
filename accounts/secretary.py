@@ -99,6 +99,33 @@ def add_year(request):
     return render(request, 'secretary_term_year.html', {'form': form, 'year': year, 'back': back})
 
 
+def _rows_to_start_from(request, term):
+    """For a term with no weekly meetings yet: the rows its table opens with, the earlier term they can be copied
+    from (or None), and whether they are that term's (``?copy=<term>``) and not a row for each public type."""
+    source = meeting_terms.earlier_with_meetings(term)
+    copy_from = request.GET.get('copy')
+    if not (copy_from and source and copy_from == str(source.pk)):
+        return [{'meeting_type': kind.pk} for kind in meeting_terms.public_types()], source, False
+    # Not when saving: a new row the same as the one it started from would be left out as untouched.
+    initial = [] if request.method == 'POST' else [
+        {'meeting_type': row.meeting_type_id, 'day': row.day, 'start': row.start, 'end': row.end,
+         'location': row.location_id} for row in TermMeeting.objects.filter(term=source)]
+    return initial, source, True
+
+
+def _with_meetings_to_move(before, waiting):
+    """The saved rows whose day, time or room changed and that have meetings to move, as the row's id to how it was:
+    as it was before this save (``before``), or before an earlier one whose "Move them?" was never answered
+    (``waiting``)."""
+    changed = {}
+    for row in TermMeeting.objects.filter(pk__in=before).select_related('term'):
+        for was in (before[row.pk], waiting.get(str(row.pk))):
+            if was and meeting_terms.moved(was, row) and meeting_terms.moves(row, was).to_move:
+                changed[str(row.pk)] = was
+                break
+    return changed
+
+
 @login_required
 @permission_required(EDIT_TERMS, raise_exception=True)
 def term_meetings(request, pk):
@@ -106,18 +133,8 @@ def term_meetings(request, pk):
     each public type, or, with ``?copy=<term>``, the rows of an earlier term to change and save."""
     term = get_object_or_404(Term, pk=pk)
     rows = TermMeeting.objects.filter(term=term).select_related('meeting_type')
-    initial, source, copying, saved = [], None, False, rows.exists()
-    if not saved:
-        source = meeting_terms.earlier_with_meetings(term)
-        copy_from = request.GET.get('copy')
-        if copy_from and source and copy_from == str(source.pk):
-            copying = True
-            # Not when saving: a new row the same as the one it started from would be left out as untouched.
-            initial = [] if request.method == 'POST' else [
-                {'meeting_type': row.meeting_type_id, 'day': row.day, 'start': row.start, 'end': row.end,
-                 'location': row.location_id} for row in TermMeeting.objects.filter(term=source)]
-        else:
-            initial = [{'meeting_type': kind.pk} for kind in meeting_terms.public_types()]
+    saved = rows.exists()
+    initial, source, copying = ([], None, False) if saved else _rows_to_start_from(request, term)
     # Saved rows open with no blank one under them, as every table of lines does (its Add button makes one); with
     # none saved, the rows to start from.
     formset_class = modelformset_factory(TermMeeting, form=TermMeetingForm, formset=BaseTermMeetingFormSet,
@@ -130,13 +147,7 @@ def term_meetings(request, pk):
             form.instance.term = term
         formset.save()
         messages.success(request, "Saved %s's meetings." % term.code)
-        waiting, changed = request.session.get(MOVES_KEY) or {}, {}
-        for row in TermMeeting.objects.filter(pk__in=before).select_related('term'):
-            # As it was before this save, or before an earlier one whose "Move them?" was never answered
-            for was in (before[row.pk], waiting.get(str(row.pk))):
-                if was and meeting_terms.moved(was, row) and meeting_terms.moves(row, was).to_move:
-                    changed[str(row.pk)] = was
-                    break
+        changed = _with_meetings_to_move(before, request.session.get(MOVES_KEY) or {})
         if changed:
             request.session[MOVES_KEY] = changed
             return HttpResponseRedirect(reverse('accounts:secretary-term-move', args=[term.pk]))
@@ -149,6 +160,19 @@ def term_meetings(request, pk):
 MOVES_KEY = 'secretary-term-moves'
 
 
+def _ticked_days(request, row):
+    """The weeks ticked on the form that are days of ``row``. Anything else sent is dropped."""
+    offered, days = set(meeting_terms.days_of(row)), []
+    for value in request.POST.getlist('on'):
+        try:
+            day = datetime.date.fromisoformat(value)
+        except ValueError:
+            continue
+        if day in offered:
+            days.append(day)
+    return days
+
+
 @login_required
 @permission_required(EDIT_TERMS + ('meetings.create_mtg',), raise_exception=True)
 def make_meetings(request, pk):
@@ -157,30 +181,24 @@ def make_meetings(request, pk):
     invite. Any of them can be changed afterwards like any meeting."""
     row = get_object_or_404(TermMeeting.objects.select_related('term', 'meeting_type', 'location'), pk=pk)
     back = back_to(row.term)
-    if request.method == 'POST':
-        days = []
-        for value in request.POST.getlist('on'):
-            try:
-                days.append(datetime.date.fromisoformat(value))
-            except ValueError:
-                continue
-        days = [day for day in days if day in set(meeting_terms.days_of(row))]
-        if not days:
-            messages.info(request, "Nothing was made: no week was ticked.")
-            return HttpResponseRedirect(back)
-        made = meeting_terms.make(row, days)
-        failed = send_invites(made)
-        if failed:
-            messages.warning(request, invite_failure_message(made, failed))
-        if made:
-            messages.success(request, "Made %d %s meeting%s for %s, %s to %s." % (
-                len(made), row.meeting_type, '' if len(made) == 1 else 's', row.term.code,
-                _day(made[0]), _day(made[-1])))
-        else:
-            messages.info(request, "Nothing was made: those weeks already have the meeting.")
+    if request.method != 'POST':
+        return render(request, 'secretary_make_meetings.html', {
+            'row': row, 'weeks': meeting_terms.weeks(row), 'back': back})
+    days = _ticked_days(request, row)
+    if not days:
+        messages.info(request, "Nothing was made: no week was ticked.")
         return HttpResponseRedirect(back)
-    return render(request, 'secretary_make_meetings.html', {
-        'row': row, 'weeks': meeting_terms.weeks(row), 'back': back})
+    made = meeting_terms.make(row, days)
+    failed = send_invites(made)
+    if failed:
+        messages.warning(request, invite_failure_message(made, failed))
+    if made:
+        messages.success(request, "Made %d %s meeting%s for %s, %s to %s." % (
+            len(made), row.meeting_type, '' if len(made) == 1 else 's', row.term.code,
+            _day(made[0]), _day(made[-1])))
+    else:
+        messages.info(request, "Nothing was made: those weeks already have the meeting.")
+    return HttpResponseRedirect(back)
 
 
 @login_required

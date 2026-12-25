@@ -1,4 +1,3 @@
-
 {% extends 'base_admin.html' %}
 {% load permissionif lnldb_tags %}
 {% block title %}{{h2}} | Lens and Lights at WPI{% endblock %}
@@ -21,13 +20,7 @@
     <tbody>
     {% for user in users %}
         {# Red and amber are for someone still projecting; a retired projectionist's license is no problem. #}
-        {% if user.expired and not user.is_alumni %}
-            <tr class="table-danger">
-        {% elif user.expiring and not user.is_alumni %}
-            <tr class="table-warning">
-        {% else %}
-            <tr>
-        {% endif %}
+            <tr{% if not user.is_alumni %}{% if user.expired %} class="table-danger"{% elif user.expiring %} class="table-warning"{% endif %}{% endif %}>
                 <td>
                     {% permission request.user has 'projection.edit_pits' %}
                         <a href="{% url "projection:edit" user.id %}">

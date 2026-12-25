@@ -989,7 +989,8 @@ number written into the memo, the Fund worktag. There is no
 opinion in it, so the form selects it and captions the box with the column it
 came from. An **inference** is our own reading of the line: a word noticed in
 some prose, a resemblance somebody might not agree with. Those stay a chip to
-click and never fill anything in, because a pre-selected dropdown gets accepted
+click (``routing.js`` applies one, on the queue and the purchase order review
+alike) and never fill anything in, because a pre-selected dropdown gets accepted
 without being read, and that is precisely the wrong thing to do with a guess.
 
 Linking an event moved from the second category to the first, which shows the
@@ -3359,7 +3360,9 @@ their award. Each funding request's page links to it.
 
 **The PDF** (``?format=pdf``) needs ``view_subledger_receipts``, since the
 receipts are in it. It is a breakdown page drawn by xhtml2pdf from
-``finance/frrf_pdf.html``, then each receipt in number order on letter pages
+``finance/frrf_pdf.html`` (its style rules and receipts list are the two
+``finance/partials/_report_form_*_pdf.html`` partials, which the budget form
+shares), then each receipt in number order on letter pages
 captioned "Receipt 3 of 7" with the payee, date, amount and request lines.
 A PDF receipt's pages are shrunk to fit below the caption, never enlarged; a
 photo is turned the way its EXIF says, flattened onto white and kept at 2,000

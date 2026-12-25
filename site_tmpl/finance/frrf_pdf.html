@@ -7,178 +7,12 @@
     number of the receipt behind it. finance.frrf.report_form_pdf draws it
     with xhtml2pdf and puts each receipt after it, in number order.
 
-    xhtml2pdf reads only simple CSS, so every rule here is one class and the
-    layout is tables. Padding at a cell's sides is taken out of the column
-    widths, and on every column it collapses the narrow Receipt column; so
-    only the two columns after the wordy ones have it, on the left, to keep a
-    full line of text off the column before.
+    The style rules are the Budget Report Form's too
+    (partials/_report_form_style_pdf.html).
 {% endcomment %}
 <html>
 <head>
-    <style>
-        @page {
-            size: letter;
-            margin: 0.6in;
-        }
-
-        body {
-            font-family: Helvetica;
-            font-size: 9pt;
-        }
-
-        .top {
-            vertical-align: top;
-        }
-
-        .lnl-name {
-            font-size: 15pt;
-            font-weight: bold;
-        }
-
-        .lnl-contact {
-            font-size: 8pt;
-            vertical-align: top;
-        }
-
-        .title {
-            font-size: 17pt;
-            font-weight: bold;
-            text-align: right;
-            vertical-align: top;
-            color: #444444;
-        }
-
-        .rule {
-            border-top: 2px solid #000000;
-            padding-top: 6px;
-        }
-
-        .fact-label {
-            font-weight: bold;
-            padding-top: 2px;
-        }
-
-        .fact {
-            padding-top: 2px;
-        }
-
-        .line-name {
-            font-size: 12pt;
-            font-weight: bold;
-            padding-top: 14px;
-        }
-
-        .line-figures {
-            text-align: right;
-            vertical-align: bottom;
-            padding-top: 14px;
-        }
-
-        .line-description {
-            color: #555555;
-            margin: 2px 0 4px 0;
-        }
-
-        .head {
-            font-size: 8pt;
-            font-weight: bold;
-            border-bottom: 1px solid #000000;
-            padding-top: 2px;
-            padding-bottom: 2px;
-        }
-
-        .head-num {
-            font-size: 8pt;
-            font-weight: bold;
-            border-bottom: 1px solid #000000;
-            padding-top: 2px;
-            padding-bottom: 2px;
-            text-align: right;
-        }
-
-        .head-gap {
-            font-size: 8pt;
-            font-weight: bold;
-            border-bottom: 1px solid #000000;
-            padding-top: 2px;
-            padding-bottom: 2px;
-            padding-left: 4px;
-        }
-
-        .cell-gap {
-            padding-top: 2px;
-            padding-bottom: 2px;
-            padding-left: 4px;
-            border-bottom: 0.5px solid #cccccc;
-        }
-
-        .cell {
-            padding-top: 2px;
-            padding-bottom: 2px;
-            border-bottom: 0.5px solid #cccccc;
-        }
-
-        .num {
-            padding-top: 2px;
-            padding-bottom: 2px;
-            border-bottom: 0.5px solid #cccccc;
-            text-align: right;
-        }
-
-        .muted {
-            color: #666666;
-            padding-top: 2px;
-            padding-bottom: 2px;
-        }
-
-        .total {
-            font-weight: bold;
-            padding-top: 2px;
-            padding-bottom: 2px;
-            border-top: 1px solid #000000;
-        }
-
-        .total-num {
-            font-weight: bold;
-            padding-top: 2px;
-            padding-bottom: 2px;
-            border-top: 1px solid #000000;
-            text-align: right;
-        }
-
-        .grand {
-            font-size: 12pt;
-            font-weight: bold;
-            padding-top: 4px;
-            padding-bottom: 2px;
-            border-top: 2px solid #000000;
-            border-bottom: 2px solid #000000;
-        }
-
-        .grand-num {
-            font-size: 12pt;
-            font-weight: bold;
-            padding-top: 4px;
-            padding-bottom: 2px;
-            border-top: 2px solid #000000;
-            border-bottom: 2px solid #000000;
-            text-align: right;
-        }
-
-        .section {
-            font-size: 12pt;
-            font-weight: bold;
-            margin: 18px 0 4px 0;
-        }
-
-        .footer {
-            font-size: 8pt;
-            font-style: italic;
-            color: #666666;
-            text-align: center;
-            margin-top: 18px;
-        }
-    </style>
+    {% include 'finance/partials/_report_form_style_pdf.html' %}
 </head>
 
 <body>
@@ -281,25 +115,7 @@
         </tr>
     </table>
 
-    {% if form.receipts %}
-        <p class="section">Receipts</p>
-        <table repeat="1">
-            <tr>
-                <td class="head" width="15%">Receipt</td>
-                <td class="head" width="55%">Paid to</td>
-                <td class="head" width="15%">Date</td>
-                <td class="head-num" width="15%">Amount</td>
-            </tr>
-            {% for receipt in form.receipts %}
-                <tr>
-                    <td class="cell">Receipt {{ receipt.number }}</td>
-                    <td class="cell">{{ receipt.payee }}</td>
-                    <td class="cell">{{ receipt.date|date:"M j, Y" }}</td>
-                    <td class="num">{{ receipt.amount|invoice_money }}</td>
-                </tr>
-            {% endfor %}
-        </table>
-    {% endif %}
+    {% include 'finance/partials/_report_form_receipts_pdf.html' with receipts=form.receipts %}
 
     <p class="footer">Generated {{ generated_on|date:"F j, Y" }} from the Lens and Lights ledger.</p>
 </body>

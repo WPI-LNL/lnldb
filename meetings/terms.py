@@ -9,11 +9,15 @@ name (``MeetingType.public_name``); the club's website and the welcome email sho
 import datetime
 from dataclasses import dataclass, field
 
+from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
 
 from data.dates import midnight
 from events import terms
+from events.models import CalendarNote, Term
+from meetings.models import Meeting, MeetingType, TermMeeting
+from meetings.notices import nudge_again
 
 #: How far ahead a term's rooms should be booked: far enough to cover A and B-Term from the start of summer, and C and
 #: D-Term from the start of B-Term.
@@ -22,7 +26,6 @@ BOOK_AHEAD = datetime.timedelta(days=183)
 
 def public_types():
     """The meeting types the public is told about, in their public order."""
-    from meetings.models import MeetingType
     return MeetingType.objects.filter(archived=False).exclude(public_name='').order_by('public_order', 'name')
 
 
@@ -42,8 +45,6 @@ class TermCard:
 
 def year_cards(year):
     """A ``TermCard`` for each term of the academic year starting in ``year``, in order."""
-    from events.models import CalendarNote
-    from meetings.models import TermMeeting
     rows = list(terms.terms_of_year(year).order_by('classes_start'))
     meetings = TermMeeting.objects.filter(term__in=rows).select_related('meeting_type', 'location', 'location__building') \
         .annotate(made_count=Count('made'))
@@ -76,7 +77,6 @@ def public_meetings(term=None):
     """The weekly meetings the public is told about in ``term``, or the term now (``events.terms.term_now``): the
     rows of the public types, in their public order. The club's website (through the API) and the welcome email show
     these. Empty when there is no term or nothing is set."""
-    from meetings.models import TermMeeting
     term = term or terms.term_now()
     if term is None:
         return []
@@ -111,8 +111,6 @@ def rooms_to_book(day=None):
     ``BOOK_AHEAD`` on that has a public meeting type with no row or no room. ``typed_in_to`` is the last day of classes
     of the last term typed in, when that is before ``BOOK_AHEAD`` on, so the Secretary knows to add the next year's
     terms first; else None. With no terms at all, it is ``day`` itself."""
-    from events.models import Term
-    from meetings.models import TermMeeting
     day = day or timezone.localdate()
     horizon = day + BOOK_AHEAD
     public = list(public_types())
@@ -133,7 +131,6 @@ def rooms_to_book(day=None):
 
 def earlier_with_meetings(term):
     """The most recent term before ``term`` with any weekly meetings set, to copy them from, or None."""
-    from events.models import Term
     return Term.objects.filter(classes_start__lt=term.classes_start, meetings__isnull=False) \
         .order_by('-classes_start').distinct().first()
 
@@ -171,8 +168,6 @@ class Week:
 
 def weeks(row, today=None):
     """A ``Week`` for each date of the row's term on its weekday."""
-    from events.models import CalendarNote
-    from meetings.models import Meeting
     today = today or timezone.localdate()
     days = days_of(row)
     if not days:
@@ -191,17 +186,19 @@ def start_of(row, day):
     return timezone.make_aware(datetime.datetime.combine(day, row.start))
 
 
+def between(start, end):
+    """How long it is from one time of day to a later one."""
+    return datetime.datetime.combine(datetime.date.min, end) - datetime.datetime.combine(datetime.date.min, start)
+
+
 def length_of(row):
     """How long the row's meeting is."""
-    return datetime.datetime.combine(datetime.date.min, row.end) - datetime.datetime.combine(datetime.date.min, row.start)
+    return between(row.start, row.end)
 
 
 def make(row, days):
     """Make the row's meeting on each of ``days``, all in one transaction, and return them in order. A day that already
     has a meeting of that type is skipped, so sending the page twice makes nothing twice."""
-    from django.db import transaction
-
-    from meetings.models import Meeting, TermMeeting
     made = []
     with transaction.atomic():
         TermMeeting.objects.select_for_update().get(pk=row.pk)  # a second click waits here, then finds them made
@@ -241,8 +238,7 @@ def moves(row, before, now=None):
     now = now or timezone.now()
     old_start = datetime.datetime.strptime(before['start'], '%H:%M').time()
     old_end = datetime.datetime.strptime(before['end'], '%H:%M').time()
-    old_length = datetime.datetime.combine(datetime.date.min, old_end) - \
-        datetime.datetime.combine(datetime.date.min, old_start)
+    old_length = between(old_start, old_end)
     to_move, left = [], []
     for meeting in row.made.filter(datetime__gte=now).select_related('location').order_by('datetime'):
         local = timezone.localtime(meeting.datetime)
@@ -259,9 +255,6 @@ def moves(row, before, now=None):
 
 def move(found):
     """Move the meetings in ``found.to_move`` (a ``Moves``) to the row's new day, times and room. Returns them."""
-    from django.db import transaction
-
-    from meetings.notices import nudge_again
     row, done = found.row, []
     with transaction.atomic():
         for meeting, start in found.to_move:

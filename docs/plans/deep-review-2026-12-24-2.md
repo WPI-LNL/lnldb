@@ -26,6 +26,7 @@ Eight readers, one for each part of the code, in every sweep. Each reads everyth
 - Baseline (98a5104a): 4,285 tests, with only the three that always fail on Windows (two need WeasyPrint, one is about path separators). `flake8 --select F,E722` clean. `makemigrations --check` clean.
 - Sweep 1, UI: done. 4,365 tests, the same three failing. The docs build with their one known warning. No migration.
 - Sweep 2, speed: done. 4,494 tests, the same three failing. `flake8` clean, the docs build with their one known warning. No migration. Nothing ran on MySQL (no server on the review machine).
+- Sweep 3, structure: done. 4,658 tests, the same three failing. `flake8` clean, the docs build with their one known warning. No migration.
 
 ## Summary
 
@@ -75,6 +76,13 @@ The list so far, in the order found. It is numbered and put in order of importan
 - **The events list jumps as its rows arrive on a slow line** (a layout shift of 0.11 to 0.25), because the table lays itself out again as rows come in. Fixed column widths would stop it and are a design change; paging the list (decided) may be enough. Nothing was changed.
 - **A finance page no longer keeps a sign-in alive.** Found: every finance page wrote the session to remember the year and side, even when neither had changed, and each write also pushed the sign-in's end out. The write now happens only on a change, so someone who opens nothing but finance pages is signed out 14 days after signing in, as on every other page of the site. Choices: accept it; write once a day to keep the old sliding end; set a session lifetime on purpose. Recommended: accept it.
 - **The rows the permission rules keep are not read again after a change that sends no signal** (`update()`, `bulk_create`, raw SQL). Nothing in the code changes crew, hours, an event's clients or a client's people that way, and the kept rows last one request. `docs/reference/events.rst` says so. A rule for new code, or leave it at the note? Recommended: the note.
+
+- **Workday's fund types are a constant in code** (`events/models.py` `WORKDAY_FUNDS`, eight of them, the choices of an event's and a client's fund), where the rule is that a list people may want to change is rows in the admin. Choices: keep it (WPI's fund types rarely change, and the choices are in committed migrations); make them rows, with a migration and a change in finance. Recommended: keep it unless a ninth has ever been needed. Nothing was changed.
+- **The `ProjectTags` name picker is used by no page.** Every form picks a project from a dropdown. Delete the channel and its tests, or keep it for a picker to come? Kept, and its docstring says so.
+- **Rules that are not forms sit in `finance/billing_forms.py`** (which events can be billed, a client's tally, releasing events and seven more). By finance's own rule they belong in `finance/billing.py`. Both files are being changed on another branch, so nothing was moved. Recommended: move them after the branches are merged.
+- **Split `finance/models.py`?** It is 4,929 lines. Already on the maintainer's list; left for after the merge.
+- **Five Slack settings no code reads** (`SLACK_TARGET_GENERAL`, `_ACTIVE`, `_WEBDEV`, `_TESTING`, `_WEBMASTER`). The comment beside them says they wait for the Slack work. Keep or drop? Kept.
+- **`import_real_events` turns any error from its download into one message.** Narrowing it to network errors would show a developer the real failure. Kept as it is.
 
 ## Fixed
 
@@ -223,6 +231,68 @@ Eight readers measured every page of their part on a copy with real amounts of d
 - The listener that makes the rules read their rows again was on every model, which stops Django deleting any table's rows in one statement. It is on the events tables only.
 - A test for the old list addresses had been loosened to "the address holds these words". It checks the exact page and query again.
 - The deploy page's check for the API's 304 used `curl -I`, which asks with HEAD and never gets one, and its keep-alive lines would tie up a worker for each idle browser on Apache's `prefork`.
+
+### Sweep 3: Structure
+
+Eight readers read every file of their part, measured every function for length and nesting, searched for repeats and for names nothing uses, and restructured what was hard to read. Each wrote tests that pin what the code did before touching it, then compared old against new on a copy: about 18,600 pages and files, the rows and emails of some 570 saves, jobs and commands, and every finance figure. Nothing people see or do was meant to change. The code as a whole was already in good shape: outside finance no function was longer than 72 lines.
+
+Another branch (`agent-docs`) changes 267 of the same files and will be merged with this one. In those files nothing was moved between files, renamed or reordered; changes there stay inside one function. What moved is listed for that merge, and what was left for after it is under "Left for after the merge" below.
+
+**Events**
+
+- **The event page's More menu** was worked out in the view and again in the template, with a comment asking to keep them in step. One function decides it.
+- **Whether a survey will be sent** was written in the survey rules and again in the event page's view. The page reads `surveys.plan`, and a test holds it to the rule the job uses.
+- **Confirming, reviewing, starting a client transfer and checking out** were each one function nested five deep (56 lines at the longest). Each is a short function and its named steps.
+- **The Progress card** wrote the same "who and when" block four times. It is one partial.
+- **The permission rules' kept rows:** a rule's last step kept ids under the same name the rows are kept under, so a future rule could have read the wrong kind. Each has its own key. No answer changed (247,830 compared).
+- `load_terms` and `convert_rain_locations` are steps with names; a term's code, a period's days and a copied file each have one piece that works them out.
+
+**Finance**
+
+- **The four longest reports** (118, 110, 108 and 92 lines) are 77, 49, 39 and 52, and the balance statement is 23 lines where it was 76. Every figure, note and warning is the same.
+- **The books file:** the export and the import each knew the control figures and how to hash a file. They share one of each.
+- **Saving a split and removing an entry** are apart from saying what happened (95 and 91 lines nested four deep are 56 and 67 nested two).
+- **The two SGA report form PDFs** shared a 175-line style block and a receipts table by copy. They are two partials, and the PDFs are the same.
+- **A suggestion chip** was applied by the same handler copied in two scripts. It is once, in `routing.js`.
+- A context key nothing read (`fin_page`, set in 17 places) and three more on the dashboard are gone.
+
+**Analytics and what goes out**
+
+- Three copies of "menu of years, read the dates, build the report" are one `dated`, and the rule for what a table of clients gathers a show under, written four ways, is one function.
+- The letter editor, the charge page and the choices command have their steps as named functions; the API's officer fields and events filter are written flat, with a new test of every field and its order first.
+- The 2025 bill's column headings, written four times, are one partial.
+
+**People**
+
+- The WPI ID import, the directory search, the Secretary's meeting pages and the Slack callback are split or flattened.
+- The two name pickers repeated the same four-field word match, and now use search's own.
+- A new crew chief's temp ID reminder read the settings and the event's days twice. Once now.
+- Six training forms are a line each where they were an if and an else.
+
+**Meetings and projection**
+
+- The notices job built its worker three functions deep. It is one function at the top of the file.
+- The length between two times of day was worked out in three places. One now.
+- Bulk add, attaching a film and filling in a week are flatter; three forms no longer set what the library already defaults to.
+
+**What every page shares**
+
+- The version stamp's reader, the field rules of an access-limited form, the private files check and the dump cleaner are each split into named steps.
+- **The search cache's listener** was on every table in the database, which stops Django deleting any table's rows in one statement. It is on the searched tables only, as the permission rules' listener is since sweep 2.
+
+**Deleted as unused**, each after a search of every template, script, stylesheet, Python file and doc: four rules in `local_styles.css`, two shadowed selectors in `lnl-theme.css`, a selector in `lnl.js` for a kind of tab no page has, two rules in the PDF stylesheets, Home's `msg` argument and its alert, a commented-out function in projection, a dead block in two templates, and a Python 2 test application in `passenger_wsgi.py`.
+
+**Sizes.** Functions over 40 lines went from 5 to 3 in analytics and the rest of that part, and the deepest nesting from 5 to 4 in the event pages, 4 to 3 in the events rules, the people apps and analytics. 164 new tests, most of them pins that pass on the old code by design.
+
+**Checked by two reviewers** who had not seen the work. Each read every changed file old beside new and ran both on a copy. For events, people and meetings: 9,889 pages, 1,278 saves and jobs and 17,091 direct answers. For finance, analytics and the shared code: 1,190 reports and balances, 688 pages as six kinds of person, 261 posts (undo, settle, match, split, remove), 1,592 analytics, API and email answers, 96 PDFs drawn, the books file out and in through 76 kinds of damage, a suggestion chip clicked 18 times in a browser, and the whole computed style of 43,732 elements on 64 pages. Two things came of it, both fixed: `surveys.plan` asked the database once more than it had to, and the books import would have counted an event as closed or reopened if its move were ever refused with no reason given (none is today).
+
+The reviewers then made 175 deliberate one-line mistakes in the moved code, to test the new tests. 43 were noticed by no test in the suite. 40 of those now have a test that was run against the mistake and fails on it; the other three change nothing a person or a caller can see.
+
+**Not checked:** nothing ran on MySQL (the sweep has no migration) or on real WeasyPrint. Old against new was not replayed for finance's billing posts, upload and confirm, closing a year, bulk actions, transfers, checkpoints and funding and project edits, analytics' keep and kept, or the meeting announce pages; the test suite covers those. Tabs were not clicked after the unused tab selector left `lnl.js`.
+
+**Left for after the merge with `agent-docs`** (each is in a file that branch changes): the find box written out in ten templates; a `grant` helper written seven times across test files; the same location field defined five times in `events/forms.py`; the notice card and crew list card of a meeting's page, the same 27 lines twice; three repeats in `finance/suggestions.py`; the day and date block of a Home section; `finance/models.py` at 4,929 lines.
+
+**Left alone:** `reports.work_split` (130 lines) and `activity_trends` (74), settled by an earlier review and now pinned whole by six tests; the long but flat `workflow.move`, `copy_event`, `next_step` and `duties`; finance's money-moving views nested four deep (try, with, for, if); the broad `except` around each scheduled job and email, which is deliberate; the multi-bill invoice's column headings, which would need the 2025 bill's partial in a file with different line endings.
 
 ## Left alone
 

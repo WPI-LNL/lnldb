@@ -113,21 +113,10 @@ class FrontEndTests(SimpleTestCase):
         """ Forms and views build markup too: crispy css_class values and HTML snippets in strings. """
         python_classes = re.compile(r'''(?:\bclass=\\?["']|\bcss_class\s*=\s*["'])([^"'\\]*)''')
         found = []
-        for app in settings.INSTALLED_APPS:
-            folder = os.path.join(REPO, app.split('.')[0])
-            if not os.path.isdir(folder):
-                continue
-            for root, dirs, files in os.walk(folder):
-                dirs[:] = [d for d in dirs if d not in ('migrations', 'tests', '__pycache__')]
-                for name in files:
-                    if not name.endswith('.py') or name.startswith('test'):
-                        continue
-                    with open(os.path.join(root, name), encoding='utf-8') as f:
-                        # Comments can quote old markup; only code counts.
-                        text = '\n'.join(line for line in f.read().splitlines() if not line.lstrip().startswith('#'))
-                    for value in python_classes.findall(text):
-                        for match in OLD_CLASSES.finditer(re.sub(r'\{[%{].*?[%}]\}', ' ', value)):
-                            found.append('%s: %s' % (os.path.relpath(os.path.join(root, name), REPO), match.group(1)))
+        for rel, text in our_python():  # comments can quote old markup; only code counts
+            for value in python_classes.findall(text):
+                for match in OLD_CLASSES.finditer(re.sub(r'\{[%{].*?[%}]\}', ' ', value)):
+                    found.append('%s: %s' % (rel, match.group(1)))
         self.assertEqual(found, [], 'Bootstrap 3/4 classes left in Python strings')
 
     def test_no_bootstrap_3_data_attributes(self):

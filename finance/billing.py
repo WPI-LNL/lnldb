@@ -948,7 +948,6 @@ def close_item(item, user):
     a multi-bill that isn't reviewed is left as it is.
     """
     from events.models import BaseEvent
-    from events.states import State
     from events.workflow import move, moves
 
     closed = []

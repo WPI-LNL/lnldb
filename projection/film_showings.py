@@ -312,28 +312,28 @@ def attach(film_showing, events, editor=None):
     n = 0
     for event in events:
         night = Night.objects.filter(event=event).first()
-        if night is None:
-            series = series_placeholder(event.event_name)
-            if is_tbd(event.event_name) or series is not None:
-                event.event_name = night_name(film_showing, next_number(film_showing))
-                event.save(update_fields=['event_name'])
-                group = event.group
-                if group is not None and (group.name in TBD_NAMES or series_placeholder(group.name) is not None):
-                    group.name = (series_name(series, film_showing.title) if series
-                                  else film_showing.title)[:GROUP_NAME_MAX]
-                    group.save(update_fields=['name'])
-                event.rentals.filter(name__in=[rights_name(name) for name in TBD_NAMES]).update(
-                    name=rights_name(film_showing))
-            Night.objects.create(event=event, film_showing=film_showing)
-            book_format(film_showing, [event], editor=editor)
-        elif night.film_showing_id != film_showing.pk:
+        if night is not None and night.film_showing_id == film_showing.pk:
+            continue  # already a night of this film
+        n += 1
+        if night is not None:  # a night of another film, which it leaves
             old = night.film_showing.format
             night.film_showing, night.mywpi_url = film_showing, ''
             night.save()
             book_format(film_showing, [event], old=old, editor=editor)
-        else:
             continue
-        n += 1
+        series = series_placeholder(event.event_name)
+        if is_tbd(event.event_name) or series is not None:
+            event.event_name = night_name(film_showing, next_number(film_showing))
+            event.save(update_fields=['event_name'])
+            group = event.group
+            if group is not None and (group.name in TBD_NAMES or series_placeholder(group.name) is not None):
+                group.name = (series_name(series, film_showing.title) if series
+                              else film_showing.title)[:GROUP_NAME_MAX]
+                group.save(update_fields=['name'])
+            event.rentals.filter(name__in=[rights_name(name) for name in TBD_NAMES]).update(
+                name=rights_name(film_showing))
+        Night.objects.create(event=event, film_showing=film_showing)
+        book_format(film_showing, [event], editor=editor)
     if n:
         settle_number(film_showing)
     return n

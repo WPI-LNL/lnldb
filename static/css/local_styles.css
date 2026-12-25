@@ -79,29 +79,10 @@ input[type="file"] {
     width: auto;
 }
 
-#mdModal table {
-    width: 100%;
-}
-
-#mdModal td {
-    padding: 5px;
-}
-
-/* Unused, as are .checkboxinput and td.checkbox below: tick-box columns have no class of their own. */
-.table > tbody > tr > th.checkbox {
-    border: none;
-    padding: 0;
-    padding-left: 20px;
-}
-
 /* A row linked to with #id is highlighted, striped or not. */
 tr:target, tr:target > * {
 	--bs-table-bg-state: var(--lnl-highlight-bg);
 	background-color: var(--lnl-highlight-bg);
-}
-
-td.checkbox {
-    display: table-cell; /* keep a checkbox column a table cell, whatever a .checkbox class elsewhere sets */
 }
 
 /* The bar along the bottom while an officer works as someone else (django-hijack draws it, with styles of its own). */

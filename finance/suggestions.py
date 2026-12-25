@@ -939,11 +939,7 @@ def is_sga_transfer(txn, fields=None):
     occasional payment taken back out.
     """
     fields = memo_fields(txn) if fields is None else fields
-    if not fields.reference:
-        return False
-    if (txn.document_type or '').strip().lower() != JOURNAL_ENTRY_DOCUMENT_TYPE:
-        return False
-    return not (txn.supplier or txn.employee)
+    return bool(fields.reference) and _is_sga_journal_entry(txn)
 
 
 def find_funding_request(reference):

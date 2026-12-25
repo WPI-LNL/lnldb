@@ -432,7 +432,7 @@ def key_move(request, pk, kind):
     ring = get_object_or_404(KeyRing, pk=pk)
     back = reverse('access:keys')
     if not lockbox.allowed(ring, kind):
-        messages.error(request, "Key ring %s is %s." % (ring, "in the box" if ring.holder is None else "out"))
+        messages.error(request, lockbox.where_it_is(ring))
         return HttpResponseRedirect(back)
     form = MoveForm(ring, kind, request.POST if request.method == 'POST' else None)
     if request.method == 'POST' and form.is_valid():

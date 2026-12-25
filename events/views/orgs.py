@@ -180,6 +180,29 @@ def orgedit(request, id):
     return render(request, 'mycrispy.html', context)
 
 
+def _start_transfer(request, org, transfer):
+    """Save a transfer and email its link, and say which happened. False when the link couldn't be sent: then no
+    transfer is left behind, since the link is the only way to finish one."""
+    try:
+        with transaction.atomic():  # no transfer without its link
+            transfer.save()
+            if settings.SEND_EMAIL_ORG_TRANSFER:
+                email = generate_transfer_email(transfer)
+                email.send()
+    except OSError:
+        logger.exception("The link for a transfer of client %s could not be emailed", org.pk)
+        messages.error(request, "The link that completes the transfer couldn't be emailed, so nothing was "
+                                "started. Try again in a few minutes.")
+        return False
+    if settings.SEND_EMAIL_ORG_TRANSFER:
+        messages.success(request,
+            'Transfer request created. Finish it with the link just emailed to ' + ', '.join(email.to))
+    else:
+        messages.warning(request,
+            'Transfer request created, but email is off, so nobody was sent the link that finishes it.')
+    return True
+
+
 @login_required
 def org_mkxfer(request, id):
     """Start a transfer of ownership. The current owner and the client's exec address are emailed a link that works
@@ -196,23 +219,7 @@ def org_mkxfer(request, id):
         if form.is_valid():
             transfer = form.save(commit=False)
             transfer.expiry = timezone.now() + LINK_LASTS
-            try:
-                with transaction.atomic():  # no transfer without its link
-                    transfer.save()
-                    if settings.SEND_EMAIL_ORG_TRANSFER:
-                        email = generate_transfer_email(transfer)
-                        email.send()
-            except OSError:
-                logger.exception("The link for a transfer of client %s could not be emailed", org.pk)
-                messages.error(request, "The link that completes the transfer couldn't be emailed, so nothing was "
-                                        "started. Try again in a few minutes.")
-            else:
-                if settings.SEND_EMAIL_ORG_TRANSFER:
-                    messages.success(request,
-                        'Transfer request created. Finish it with the link just emailed to ' + ', '.join(email.to))
-                else:
-                    messages.warning(request,
-                        'Transfer request created, but email is off, so nobody was sent the link that finishes it.')
+            if _start_transfer(request, org, transfer):
                 return HttpResponseRedirect(detail)
 
     else:

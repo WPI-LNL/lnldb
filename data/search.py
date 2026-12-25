@@ -63,6 +63,7 @@ import re
 import time
 import unicodedata
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.db.models.signals import m2m_changed, post_delete, post_save
@@ -80,6 +81,9 @@ ONE_TYPO_FROM = 4
 TWO_TYPOS_FROM = 7
 #: A word scores at least this when it is exact (whole, start, or inside a word).
 EXACT = 90
+#: Score of a typed word that is a whole word of the record, and of one that starts a word.
+WHOLE_WORD = 100
+WORD_START = 98
 #: Score of a record found only in its long text.
 TEXT_ONLY = 89
 #: Score of a word one typo away; each further typo costs this much more.
@@ -144,9 +148,9 @@ def word_scores(word, vocabulary):
     found = {}
     for t in vocabulary:
         if t == word:
-            found[t] = 100
+            found[t] = WHOLE_WORD
         elif t.startswith(word):
-            found[t] = 98
+            found[t] = WORD_START
         elif word in t:
             found[t] = EXACT
     allowed = typos_allowed(word)
@@ -349,12 +353,17 @@ def kept_rows(kind, user, filters, build):
 
 
 def _forget(sender, **kwargs):
-    if sender._meta.app_label in _SEARCHED_APPS:
-        _kept.clear()
+    _kept.clear()
 
 
-for _signal in (post_save, post_delete, m2m_changed):
-    _signal.connect(_forget, dispatch_uid='data.search.forget')
+def listen():
+    """ Forgets the kept rows when a searched record, a group or a permission changes (``DataConfig.ready`` calls this).
+    It listens to those apps' models one by one, the tables between two of them included: a listener for every model
+    would stop Django deleting any table's rows in one statement. """
+    for app in _SEARCHED_APPS:
+        for model in apps.get_app_config(app).get_models(include_auto_created=True):
+            for signal in (post_save, post_delete, m2m_changed):
+                signal.connect(_forget, sender=model, dispatch_uid='data.search.forget')
 
 
 # -- Kinds of record -----------------------------------------------------------

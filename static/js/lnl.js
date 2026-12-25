@@ -104,7 +104,7 @@
     });
 
     /* ---- Tabs kept across reloads and the back button -------------------- */
-    var TABS = '[data-bs-toggle="tab"], [data-bs-toggle="pill"]';
+    var TABS = '[data-bs-toggle="tab"]';
 
     function tabTarget(el) { return el.getAttribute('data-bs-target') || el.getAttribute('href'); }
 

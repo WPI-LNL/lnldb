@@ -82,6 +82,23 @@ def asked(events):
         send_survey=True, costs_billed=False, contact__isnull=False).exclude(contact__email=''))
 
 
+def plan(event):
+    """What the event page says of an event's survey: "Sent", "Will be sent" or why it won't be. "Will be sent" only
+    while ``due`` can still pick the event up, so the two keep the same rule: it wasn't called off, its requester has
+    an email address, and it didn't end too long ago."""
+    if not isinstance(event, Event2019):
+        return "Will not be sent"
+    if event.survey_sent:
+        return "Sent"
+    # The kind is read only once the survey is known to be switched on, so an event loaded without it asks no more
+    if not (event.send_survey and event.kind.client_facing and not event.kind.priced_by_gear and not event.lnl_own
+            and not event.cancelled and event.datetime_end >= timezone.now() - SEND_WITHIN):
+        return "Will not be sent"
+    if not (event.contact and event.contact.email):
+        return "Will not be sent: the requester has no email address"
+    return "Will be sent"
+
+
 def ratings(events, questions=None, old=None):
     """``{event id: {question: [scores]}}`` for some events, old answers included. "Not applicable" is left out.
     ``questions`` are every question and ``old`` the events' ``PostEventSurvey`` rows, from a page that has read them
@@ -144,13 +161,13 @@ def _written(event, old, questions):
     for question in questions:
         if question.is_rating:
             continue
-        words = typed[question.pk]
-        if question.old_field:
-            field = PostEventSurvey._meta.get_field(question.old_field)
-            for row in old:
-                value = getattr(row, question.old_field)
-                if value not in (None, ''):
-                    words.append(dict(field.choices).get(value, value) if field.choices else value)
+        words = typed[question.pk] + (_old_words(question.old_field, old) if question.old_field else [])
         if words or question.active:
             found.append((question, words))
     return found
+
+
+def _old_words(column, old):
+    """What people wrote in one column of the ``old`` survey's rows, a choice as its words."""
+    choices = dict(PostEventSurvey._meta.get_field(column).choices or ())
+    return [choices.get(value, value) for value in (getattr(row, column) for row in old) if value not in (None, '')]
