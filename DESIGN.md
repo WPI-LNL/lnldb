@@ -230,7 +230,9 @@ Corners are nearly square: 3px on buttons, boxes and tags. Round is for the pill
 - **Dates and times:** the box shows the date the way a page writes it (*Thu, Aug 13, 2026*) or the time (*1:00 PM*), with a calendar or clock icon. It opens the site's own calendar, drawn like the site's other menus: a plain title (*December 2026*) between two chevrons, weekday names in small capitals, square days at a table's size, today outlined, the chosen day in action blue, a quiet *Clear* and a small gray *Today* at its foot. The year can be typed over. A phone keeps its own picker.
 - **Pickers:** a field that takes one name shows it inside the box, with an × to change it. A field that takes several shows each as a gray chip with its own ×, above a box that says *Add another*. The two never look alike, so nobody has to guess which a field takes, and an empty one says so too: *Type to search* or *Type to add one or more*.
 - **Empty values:** a gray dash for nothing here. Never `None` or `N/A`, and no heading over nothing.
-- **A person's name:** one way everywhere in the members' pages, `First "Nickname" Last`, the nickname left out when it only repeats the name. A public page, a client document and an official list keep `First Last`.
+- **A person's name:** one way everywhere in the members' pages, `First "Nickname" Last`, the nickname left out when it only repeats the name. A public page, a client document and an official list keep `First Last`. A name is a link only where the profile opens for the reader.
+- **A kept file:** named as it was uploaded, never by where it is stored, with *Remove* where it may be left out. One shared box draws it on every form.
+- **Getting past the bars:** every page starts with *Skip to the page*, which shows when the keyboard reaches it.
 
 ## Emails and PDFs
 
