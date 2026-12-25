@@ -70,8 +70,9 @@ class OldVersionTests(ViewTestCase):
         return 'be opened. It was saved with' not in response.content.decode()
 
     def test_a_deleted_bill_saved_before_bills_moved_to_finance(self):
+        event = Event2019Factory.create()
         with reversion.create_revision():
-            bill = Billing.objects.create(event=Event2019Factory.create(), date_billed=datetime.date(2026, 1, 5), amount=100)
+            bill = Billing.objects.create(event=event, date_billed=datetime.date(2026, 1, 5), amount=100)
         bill.delete()
         version = Version.objects.get_deleted(Billing).get()
         self.assertTrue(self.opens(version, 'finance_billing_recover'))
@@ -80,6 +81,7 @@ class OldVersionTests(ViewTestCase):
         self.assertFalse(self.opens(version, 'finance_billing_recover'))
 
     def test_a_version_saved_with_a_model_that_is_gone(self):
+        """ It opens all the same: only the record itself goes back. """
         with reversion.create_revision():
             org = OrgFactory.create()
         version = Version.objects.get_for_object(org).get()
@@ -87,7 +89,7 @@ class OldVersionTests(ViewTestCase):
         gone = ContentType.objects.create(app_label='events', model='gone')
         version.revision.version_set.create(content_type=gone, object_id='1', db='default', format='json',
                                             serialized_data='[{"model": "events.gone", "pk": 1, "fields": {}}]')
-        self.assertFalse(self.opens(version, 'events_organization_revision', org.pk))
+        self.assertTrue(self.opens(version, 'events_organization_revision', org.pk))
 
 
 class VisibilityTests(SimpleTestCase):

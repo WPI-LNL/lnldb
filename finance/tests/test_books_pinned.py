@@ -23,7 +23,7 @@ from events.workflow import Refused
 from finance.books import format as fmt
 from finance.books import load
 from finance.models import (Billing, BooksTransfer, FRLineItem, FundingRequest, ParsedTransaction, ProjectTag,
-                            RuleOverride, ServiceColor)
+                            RuleOverride, ServiceColor, current_fiscal_year)
 from finance.tests import test_books_import as base
 
 
@@ -39,6 +39,7 @@ class Fixture(base.ImportFixture):
 
     def setUp(self):
         self.build()
+        self.this_year = 'balances FY%s' % current_fiscal_year()  # the export writes the current year's
         request = FundingRequest.objects.create(name='Film Posters', reference='F.27.16', fiscal_year=2027)
         self.line = FRLineItem.objects.create(funding_request=request, name='Posters',
                                               amount_awarded=Decimal('300.00'))
@@ -52,16 +53,16 @@ class FiguresTests(Fixture, TestCase):
             ('entries by fund', 'legacy', '90.00'),
             ('entries by funding request line', str(self.line.pk), '-40.00'),
             ('entries by fiscal year', '2027', '90.00'),
-            ('balances FY2027', '226-AG opening_cash', ''),
-            ('balances FY2027', '226-AG cash', ''),
-            ('balances FY2027', '226-AG unfiled', '0.00'),
-            ('balances FY2027', '226-AG fund Legacy', ''),
-            ('balances FY2027', '226-AG fund SGA Budget', '0.00'),
-            ('balances FY2027', '226-AG fund SGA Funding Request', '0.00'),
-            ('balances FY2027', '315-AG opening_cash', ''),
-            ('balances FY2027', '315-AG cash', ''),
-            ('balances FY2027', '315-AG unfiled', '0.00'),
-            ('balances FY2027', '315-AG fund SGA Mandatory Transfer', ''),
+            (self.this_year, '226-AG opening_cash', ''),
+            (self.this_year, '226-AG cash', ''),
+            (self.this_year, '226-AG unfiled', '0.00'),
+            (self.this_year, '226-AG fund Legacy', ''),
+            (self.this_year, '226-AG fund SGA Budget', '0.00'),
+            (self.this_year, '226-AG fund SGA Funding Request', '0.00'),
+            (self.this_year, '315-AG opening_cash', ''),
+            (self.this_year, '315-AG cash', ''),
+            (self.this_year, '315-AG unfiled', '0.00'),
+            (self.this_year, '315-AG fund SGA Mandatory Transfer', ''),
         ])
 
     def test_figures_are_in_order_whatever_order_the_entries_come_in(self):
@@ -90,7 +91,7 @@ class FiguresTests(Fixture, TestCase):
             for row in rows:
                 if row['figure'] == 'entries by funding request line':
                     row['value'] = '-41.00'
-                if (row['figure'], row['of']) == ('balances FY2027', '226-AG unfiled'):
+                if (row['figure'], row['of']) == (self.this_year, '226-AG unfiled'):
                     row['value'] = '5.00'
             return rows + [{'figure': 'entries by fiscal year', 'of': '2031', 'value': '7.00'}]
         books = base.edited(base.exported(), {fmt.TOTALS: change})
@@ -101,7 +102,7 @@ class FiguresTests(Fixture, TestCase):
             {'figure': 'entries by fiscal year', 'of': '2031', 'file': '7.00', 'here': ''},
             {'figure': 'entries by funding request line', 'of': str(self.line.pk), 'file': '-41.00',
              'here': '-40.00'}])
-        self.assertEqual(report.balances, [{'what': 'balances FY2027, 226-AG unfiled', 'file': '5.00',
+        self.assertEqual(report.balances, [{'what': self.this_year + ', 226-AG unfiled', 'file': '5.00',
                                             'here': '0.00'}])
 
 

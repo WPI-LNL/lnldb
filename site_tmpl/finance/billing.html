@@ -131,10 +131,10 @@
                                     <td data-col="actions" class="text-end text-nowrap">
                                         {% if item.suggest_no_bill %}
                                             <a href="{% url 'finance:no-bill-needed' item.event.pk %}?next={{ here|urlencode }}" class="btn btn-primary">No bill needed</a>
-                                            <a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-link">Bill</a>
+                                            {% if item.event.group_id %}<a href="{% url 'events:group' item.event.group_id %}" class="btn btn-link" title="A group is billed together, on one bill">Bill with its group</a>{% else %}<a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-link">Bill</a>{% endif %}
                                         {% else %}
                                             <a href="{% url 'finance:no-bill-needed' item.event.pk %}?next={{ here|urlencode }}" class="btn btn-link">No bill needed</a>
-                                            <a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-primary">Bill</a>
+                                            {% if item.event.group_id %}<a href="{% url 'events:group' item.event.group_id %}" class="btn btn-primary" title="A group is billed together, on one bill">Bill with its group</a>{% else %}<a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-primary">Bill</a>{% endif %}
                                         {% endif %}
                                     </td>
                                 </tr>
@@ -193,7 +193,7 @@
                                         <td data-label="Days" class="lnl-num">{{ item.days }}</td>
                                         <td data-col="actions" class="text-end text-nowrap">
                                             <a href="{% url 'finance:no-bill-needed' item.event.pk %}?next={{ here|urlencode }}" class="btn {% if item.suggest_no_bill %}btn-primary{% else %}btn-link{% endif %}">No bill needed</a>
-                                            <a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-link">Bill on its own</a>
+                                            {% if item.event.group_id %}<a href="{% url 'events:group' item.event.group_id %}" class="btn btn-link" title="A group is billed together, on one bill">Bill with its group</a>{% else %}<a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-link">Bill on its own</a>{% endif %}
                                         </td>
                                     </tr>
                                 {% endfor %}

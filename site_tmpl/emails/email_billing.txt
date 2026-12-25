@@ -2,7 +2,8 @@
 
 {{ body }}
 
-Pay with Workday: {% get_base_url %}{% url 'events:worktag-form' event.pk %}?verification={{ event.workday_form_hash }}
+{% if event.workday_form_hash %}Pay with Workday: {% get_base_url %}{% url 'events:worktag-form' event.pk %}?verification={{ event.workday_form_hash }}
+{% endif %}
 
 {% include "emails/parts/event.txt" with client=True %}
 {% endautoescape %}

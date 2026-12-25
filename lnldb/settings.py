@@ -39,6 +39,9 @@ def from_runtime(*x):
 
 env = environ.Env()
 env.read_env(from_root(".env"))
+# What a developer should know about these settings, printed at the end of this file with DEBUG on. On a server nothing
+# is printed, because cron mails whatever a scheduled run prints.
+notices = []
 
 GIT_RELEASE = env.str("SOURCE_VERSION", None)
 if GIT_RELEASE is None:
@@ -110,7 +113,7 @@ elif env.str("MAILGUN_SMTP_LOGIN", ""):
     EMAIL_USE_TLS = True
 else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-    print("Warning: using console as an email server.", file=sys.stderr)
+    notices.append("Warning: using console as an email server.")
 
 DATABASES = {
     'default': env.db(default="sqlite:///" + from_runtime('lnldb.db'))
@@ -239,7 +242,7 @@ if env.str("AWS_ACCESS_KEY_ID", ""):
     PRIVATE_MEDIA_ROOT = ''
 else:
     # The public uploads: film posters and officers' photos.
-    print("Warning: using local storage for a file store", file=sys.stderr)
+    notices.append("Warning: using local storage for a file store")
     MEDIA_ROOT = env.str("MEDIA_ROOT", from_runtime('media/'))
     MEDIA_URL = '/media/'
     # Files only some people may open: attachments, receipts, uploaded exports (data/storage.py). On a server this must
@@ -251,6 +254,8 @@ if TESTING:
     # Tests upload files, and some delete them: never in the folders a developer's own are in.
     MEDIA_ROOT, PRIVATE_MEDIA_ROOT = tempfile.mkdtemp(prefix='lnldb-test-media-'), ''
     atexit.register(shutil.rmtree, MEDIA_ROOT, ignore_errors=True)
+    # The jobs' lock too: every test run names its lock file alike, so two runs at once would stop each other's jobs.
+    JOBS_LOCK_DIR = os.path.join(MEDIA_ROOT, 'locks')
 
 # The folder collectstatic fills and the web server serves. Edit the files in static/ instead, never here.
 STATIC_ROOT = env.str("STATIC_ROOT", from_runtime('static'))
@@ -624,9 +629,11 @@ MPTT_ADMIN_LEVEL_INDENT = 20
 try:
     with open(here('local_settings.py')) as local_settings:
         exec(local_settings.read())
-    print("Successfully loaded local settings file", file=sys.stderr)
+    notices.append("Successfully loaded local settings file")
 except OSError:
     pass
+for notice in notices if DEBUG else ():
+    print(notice, file=sys.stderr)
 
 # SHA-256 of each SECRET_KEY this public repository has ever held: the default above and the one before it.
 PUBLIC_SECRET_KEYS = {

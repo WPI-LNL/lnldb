@@ -135,7 +135,7 @@ class ConfirmAndReviewWordsTests(Pinned):
         answer = self.client.post(url, self.confirm_data(event, org=event.org.get().pk, datetime_start_0='nonsense'))
         self.assertEqual(answer.status_code, 200)
         self.assertEqual(self.said(answer), ['Not confirmed yet. Check the form and try again.'])
-        self.assertNotIn('cautions', answer.context)
+        self.assertTrue(answer.context['cautions'])  # what it warned about stays while the date is fixed
         answer = self.client.post(url, self.confirm_data(event, org=event.org.get().pk, description='Typed'))
         self.assertRedirects(answer, reverse('events:detail', args=[event.pk]))
         self.assertEqual(self.said(answer),

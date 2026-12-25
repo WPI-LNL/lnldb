@@ -281,9 +281,9 @@ class PdfViewTest(TestCase):
 
     def test_an_old_invoice_made_without_a_request_has_the_sites_address(self):
         """ As when it is attached to an email. """
-        self.e.state = 'reviewed'
-        self.assertIn('href="%s%s"' % (get_host(), reverse('events:worktag-form', args=[self.e.pk])),
-                      views._event_html(self.e))
+        self.e4.state = 'reviewed'
+        self.assertIn('href="%s%s"' % (get_host(), reverse('events:worktag-form', args=[self.e4.pk])),
+                      views._event_html(self.e4))
 
     def test_bill_pdf_multi(self):
         html_response = self.client.get(reverse('events:bill-pdf-multi', args=["%s,%s" % (self.e.pk, self.e2.pk)]),

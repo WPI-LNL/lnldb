@@ -411,6 +411,7 @@ def match_fr_line(funding_request, hint, fields=None):
     2. The spend category that line was awarded for, because a memo written as
        ``..., consumables, (A.27.16)`` is naming the category as often as the
        line, and on a well-formed request those are the same thing anyway.
+       Only where one line is awarded for it: a film request's lines all are.
     3. One containing the other, which catches "consumables" against a line
        called "Consumable Supplies", but only where exactly one line matches
        that way. Two candidates is not a near miss, it is a question, and
@@ -439,12 +440,13 @@ def match_fr_line(funding_request, hint, fields=None):
         # order above is the order that actually decides: a line *named*
         # "Consumables" must beat one only awarded for consumables, whichever
         # of the two the request happens to list first.
-        for line in lines:
-            if normalize_term(line.name) == wanted:
-                return line
-        for line in lines:
-            if _named_category(line) == wanted:
-                return line
+        # In each, one line: several of a name, or awarded for one category, is a question.
+        named = [line for line in lines if normalize_term(line.name) == wanted]
+        if len(named) == 1:
+            return named[0]
+        awarded = [line for line in lines if _named_category(line) == wanted]
+        if len(awarded) == 1:
+            return awarded[0]
         loose = [line for line in lines
                  if normalize_term(line.name)
                  and (wanted in normalize_term(line.name)
@@ -579,8 +581,12 @@ def suggest_fr_line(funding_request, line, fields):
         reason = 'Memo quotes %s and names its %s line' % (reference, line.name)
     elif len(chargeable_lines(funding_request)) == 1:
         # Say so; otherwise the caption claims the memo named a line it
-        # never did.
-        reason = '%s has only the one line' % reference
+        # never did. The request may have other lines SGA hasn't approved,
+        # and the memo may have named one of those.
+        if len(funding_request.line_items.all()) > 1:
+            reason = '%s is the only line of %s SGA has approved' % (line.name, reference)
+        else:
+            reason = '%s has only the one line' % reference
     elif match_fr_line(funding_request, fields.line_hint) == line:
         reason = 'Memo quotes %s and names "%s"' % (reference, fields.line_hint)
     else:
@@ -721,7 +727,8 @@ def match_budget_line(budget, fields):
         named = [line for line in lines if normalize_term(line.name) == wanted]
         if len(named) == 1:
             return named[0]
-        grouped = [line for line in lines if wanted in _names_of(line)[1:]]
+        # Every name but the line's own, which _names_of leaves out when it has no letters or digits.
+        grouped = [line for line in lines if wanted in _names_of(line)[1 if normalize_term(line.name) else 0:]]
         if len(grouped) == 1:
             return grouped[0]
     return _line_by_wording(lines, fields)
@@ -1189,11 +1196,11 @@ def suggest_spend_category(txn, rules=None, fr_line=None, fields=None, funding_r
     awarded = _awarded_categories(funding_request) if funding_request is not None else {}
     if len(awarded) == 1:
         category = next(iter(awarded.values()))
-        return Suggestion(
-            category.pk, HIGH,
-            'Memo quotes %s, and its lines are awarded for nothing else'
-            % (funding_request.reference or funding_request.name),
-            str(category), source=AWARD)
+        # A budget has no number for a memo to quote: the line is tracked to it, or quotes a Request ID.
+        reason = ('Memo quotes %s, and its lines are awarded for nothing else' % funding_request.reference
+                  if funding_request.reference
+                  else "%s's lines are awarded for nothing else" % funding_request.name)
+        return Suggestion(category.pk, HIGH, reason, str(category), source=AWARD)
 
     for rule in (active_suggestion_rules() if rules is None else rules):
         if not rule.matches(txn):
@@ -2199,7 +2206,7 @@ def suggest_all(txn, rules=None, candidates=None):
         'linked_event': linked_event,
         'needs_event': _needs_event(spend_category, linked_event),
         'warning': _unmatched_reference_warning(unmatched, near_miss, shared=shared),
-        'warning_label': 'Closed request' if len(shared) == 1 and shared[0].closed else '',
+        'warning_label': _shared_number_label(shared),
     }
 
 
@@ -2298,8 +2305,9 @@ def _suggest_revenue(txn, fields, sga_transfer, candidates=None):
                     or _unmatched_reference_warning(unmatched, near_miss, revenue=True,
                                                     shared=shared)
                     or budget_warning),
-        'warning_label': 'No FY%s budget' % str(unknown_budget['fiscal_year'])[-2:]
-                         if unknown_budget else '',
+        'warning_label': ('ISD on %s bills' % len(isd_shared) if isd_shared
+                          else 'No FY%s budget' % str(unknown_budget['fiscal_year'])[-2:] if unknown_budget
+                          else _shared_number_label(shared)),
         'unknown_budget': unknown_budget,
     }
 
@@ -2358,6 +2366,7 @@ def _suggest_sga_return(txn, fields):
         'needs_event': False,
         'warning': _unmatched_reference_warning(unmatched, near_miss, revenue=True,
                                                 shared=shared),
+        'warning_label': _shared_number_label(shared),
     }
 
 
@@ -2417,6 +2426,13 @@ def _unmatched_reference_warning(reference, near_miss, revenue=False, shared=())
                 % (reference, near_miss.reference, near_miss.name, what, reference))
     return ('The memo quotes funding request %s, which is not in lnldb. Enter the request, '
             'or route this line by hand.' % reference)
+
+
+def _shared_number_label(shared):
+    """ The queue's short tag for a number lnldb has, but not on one open request; ``''`` for one it hasn't. """
+    if len(shared) > 1:
+        return 'Number on %s requests' % len(shared)
+    return 'Closed request' if shared and shared[0].closed else ''
 
 
 def _needs_event(spend_category, linked_event):
@@ -2614,7 +2630,8 @@ def encumbrance_match_options(txn, encumbrances=None):
     from types import SimpleNamespace
 
     encumbrances = open_encumbrances() if encumbrances is None else encumbrances
-    candidates = suggest_encumbrance_matches(txn, encumbrances=encumbrances)
+    # All of them, best first: one cut off could not be chosen on its row.
+    candidates = suggest_encumbrance_matches(txn, limit=None, encumbrances=encumbrances)
     siblings = {}
     for line in sorted(encumbrances, key=lambda line: line.pk):
         if line.encumbrance_id:

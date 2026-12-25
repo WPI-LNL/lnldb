@@ -285,6 +285,23 @@ Production is MySQL, so run it there as well before a migration is merged. Start
     uv run --no-project --python .venv/bin/python --with mysqlclient tools/checks/check_migration.py \
         --mysql mysql://root@127.0.0.1:3307/lnldb_prod
 
+The whole suite on MySQL
+------------------------
+
+SQLite allows queries that MySQL refuses, and CI only has SQLite. A total compared with a column of its own row is one:
+it works in a list and fails in ``.exists()``, which selects no columns. So after a change to how finance or the event
+lists ask the database, run the suite there too. It makes and drops a database of its own, ``test_lnldb``:
+
+.. code-block:: bash
+
+    DATABASE_URL=mysql://root@127.0.0.1:3307/lnldb uv run --no-project --python .venv/bin/python \
+        --with mysqlclient python manage.py test --parallel 8
+
+About 30 tests fail there for reasons of their own: they expect the first row to be number 1, look for SQLite's quotes
+in a query, or make a name longer than its column. One that searches may find another test's rows, since MySQL doesn't
+roll the search index back. What to look for is a ``django.db.utils`` error that isn't about a
+name's length.
+
 With Claude Code
 ----------------
 

@@ -1,4 +1,5 @@
-"""Pictures made small on upload (``data/images.py``): which ones are read at all."""
+"""Pictures made small on upload (``data/images.py``): which ones are read at all, and odd ones that must still
+come out right."""
 from io import BytesIO
 
 from django.core.exceptions import ValidationError
@@ -61,3 +62,28 @@ class PixelLimitTests(SimpleTestCase):
         for size in ((8192, 6144), (9248, 6936)):  # what 50 and 64 megapixel phones make
             with self.subTest(size=size):
                 self.FIELDS[1].run_validators(_new(png(size), self.FIELDS[1]))
+
+
+class OddPictureTests(SimpleTestCase):
+    def test_damaged_notes_in_a_picture_do_not_stop_its_upload(self):
+        """Which way is up is read from notes in the file (EXIF). When they can't be read, the picture still can."""
+        out = BytesIO()
+        Image.new('RGB', (90, 60), 'navy').save(out, 'WEBP', exif=b'Exif\0\0MMno such notes')
+        made = Image.open(BytesIO(compress(out.getvalue(), (45, 45))))
+        self.assertEqual((made.format, made.size), ('WEBP', (45, 30)))
+
+    def test_a_clear_background_stays_clear(self):
+        for mode in ('RGBA', 'LA', 'P'):
+            out = BytesIO()
+            if mode == 'P':
+                Image.new('P', (40, 40), 0).save(out, 'GIF', transparency=0)
+            else:
+                Image.new(mode, (40, 40)).save(out, 'PNG')
+            made = Image.open(BytesIO(compress(out.getvalue(), (40, 40))))
+            self.assertEqual(made.convert('RGBA').getpixel((20, 20))[3], 0, mode)
+
+    def test_a_16_bit_gray_picture_keeps_its_grays(self):
+        out = BytesIO()
+        Image.new('I;16', (40, 40), 0x8000).save(out, 'PNG')
+        made = Image.open(BytesIO(compress(out.getvalue(), (40, 40)))).convert('L')
+        self.assertAlmostEqual(made.getpixel((20, 20)), 0x80, delta=3)

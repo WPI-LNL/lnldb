@@ -10,5 +10,5 @@ class MeetingsConfig(AppConfig):
     def ready(self):
         # noinspection PyPep8Naming
         Meeting = self.get_model('Meeting')
-        # Closed minutes stay in the meeting's own row, read only by the pages that check who is asking.
+        # Indexed without the closed minutes.
         search.register(Meeting, exclude=('minutes_private',))

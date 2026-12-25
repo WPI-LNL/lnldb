@@ -36,7 +36,7 @@ from django_ical.views import ICalFeed
 from events import entries, terms
 from events.lists import needs_chief
 from events.models import BaseEvent, CalendarNote, EventGroup, EventOccurrence, get_host
-from events.states import LOCKED, UNDECIDED as UNDECIDED_STATES, State
+from events.states import LOCKED, NOT_OFF, UNDECIDED as UNDECIDED_STATES, State
 from events.visibility import Visibility, public
 from helpers.mixins import LoginRequiredMixin
 
@@ -326,7 +326,7 @@ About = namedtuple('About', 'films wanting parts groups')
 def _fields(found, public=False, edit_notes=False, chiefs=False):
     """What the calendar script draws, for anything with the ``cal_*`` methods. ``public`` is for the public calendar,
     which leaves out group names, and where a meeting links nowhere, as its page is for members. With ``edit_notes``,
-    clicking a calendar note opens its edit page. With ``chiefs``, an event that needs a crew chief, and its parts, say
+    clicking a calendar note opens its edit page. With ``chiefs``, an event that needs a crew chief and wasn't called off, and its parts, say
     ``needsChief``. Words are plain text: the script writes them as text, never as HTML.
 
     Each entry says its ``kind`` and has its ``cal-kind-*`` class."""
@@ -337,7 +337,7 @@ def _fields(found, public=False, edit_notes=False, chiefs=False):
     in_groups = set() if public else {event.group_id for event in events.values() if event.group_id}
     about = About(
         films={pk for pk, event in events.items() if event.is_film},
-        wanting=set(needs_chief(BaseEvent.objects.filter(pk__in=list(events))).values_list('pk', flat=True))
+        wanting=set(needs_chief(BaseEvent.objects.filter(NOT_OFF, pk__in=list(events))).values_list('pk', flat=True))
         if chiefs and events else set(),
         parts={pk: event.parts_shown for pk, event in events.items() if event.parts_shown},
         groups=dict(EventGroup.objects.filter(pk__in=in_groups).values_list('pk', 'name')) if in_groups else {})
@@ -502,6 +502,12 @@ class EventAttendee:
         return "REQ-PARTICIPANT" if self.required else "OPT-PARTICIPANT"
 
 
+def _in_utc(when):
+    """A time in UTC, as one read from the database is. One still in memory from a form has local time, and the file would
+    name a time zone it doesn't describe. A date, for an all-day entry, stays as it is."""
+    return when.astimezone(datetime.timezone.utc) if isinstance(when, datetime.datetime) else when
+
+
 def generate_ics(events, attendees, request=False, cancel=False):
     """
     An iCalendar file (.ics), as bytes, for a calendar invite.
@@ -526,8 +532,8 @@ def generate_ics(events, attendees, request=False, cancel=False):
         vevent['summary'] = event.cal_name()
         vevent['description'] = described(event)
         vevent['uid'] = event.cal_guid()
-        vevent.add('dtstart', event.cal_start())
-        vevent.add('dtend', event.cal_end())
+        vevent.add('dtstart', _in_utc(event.cal_start()))
+        vevent.add('dtend', _in_utc(event.cal_end()))
         vevent.add('dtstamp', timezone.now())
         vevent['location'] = event.cal_location()
         if cancel:

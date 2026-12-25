@@ -149,7 +149,7 @@ def viewattendance(request, mtg_id):
         'occurrences', 'positions__areas__category', 'positions__person', 'serviceinstance_set__service__category')
         .order_by('datetime_start', 'pk'))
     context['events'] = [event for event in visible if event.datetime_start <= next_meeting]
-    context['future'] = [event for event in visible if event.datetime_start >= next_meeting]
+    context['future'] = [event for event in visible if event.datetime_start > next_meeting]
     context['opens'] |= open_chiefs(request.user, visible)
     return render(request, 'meeting_view.html', context)
 
@@ -380,7 +380,7 @@ def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
                 messages.success(request, "Scheduled for %s at %s." % (day_words(local), clock(local)))
             else:
                 _send_now(request, notice, send, when)
-            if notices.is_late(meeting, when):
+            if model is MeetingAnnounce and notices.is_late(meeting, when):  # the bylaws ask it of the notice only
                 messages.warning(request, "This goes out less than 24 hours before the meeting. The bylaws ask for "
                                           "a meeting notice at least 24 hours before.")
             return HttpResponseRedirect(reverse('meetings:detail', args=(meeting.id,)) + "#emails")
@@ -524,6 +524,6 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
                                          body=agenda + body if member else body, attachments=[invite])
         try:
             sent += connection.send_messages([email.email]) or 0
-        except (SMTPRecipientsRefused, SMTPDataError):
+        except (SMTPRecipientsRefused, SMTPDataError, ValueError):  # ValueError: an address that can't be written
             logger.exception("The mail server refused the invite to user %s", user.pk)
     return sent

@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass, field
 
 from django.utils import timezone
+from django.utils.safestring import SafeString, mark_safe
 
 from data.markdown import render
 
@@ -191,9 +192,16 @@ def fill(text, values):
 
 
 def escape_markdown(value):
-    """Text someone typed (an event's name), put into a letter's HTML as it reads: its stars, brackets and the like
-    are escaped so they can't make a link or bold text in an LNL email."""
-    return re.sub(r'([\\`*_\[\]()#+!<>-])', r'\\\1', str(value))
+    """Text someone typed (an event's name), put into a letter's HTML as it reads, on one line. Each sign in it is
+    written by its number, so none can make a link, a list or bold text in an LNL email, and a typed "&amp;" stays one."""
+    return re.sub(r'[^\w\s]|_', lambda sign: '&#%d;' % ord(sign.group(0)), ' '.join(str(value).split()))
+
+
+def typed(values):
+    """``values`` for a letter's HTML: what somebody typed as it reads, and our own words (a list, or text marked safe)
+    with their Markdown."""
+    return {name: value if isinstance(value, (list, tuple, SafeString)) else escape_markdown(value)
+            for name, value in values.items()}
 
 
 def fill_subject(text, values):
@@ -245,12 +253,19 @@ def to_text(text):
     return re.sub(r'^#+\s*', '', text, flags=re.M).replace('\r\n', '\n')
 
 
+def text_of(body, values):
+    """A letter's body as an email's plain-text part, filled with ``values``. What somebody typed goes in last, exactly as
+    typed: its stars and brackets are part of it, not Markdown to take out."""
+    ours = {name: value for name, value in values.items() if isinstance(value, (list, tuple, SafeString))}
+    return fill(to_text(fill(body, ours)), {name: value for name, value in values.items() if name not in ours})
+
+
 def welcome_values(person, meetings):
     """The welcome letter's placeholders for ``person``, with ``meetings`` from ``meetings.terms.public_meetings``."""
     lines = ['**%s**: %s%s' % (m.meeting_type.public_name, m.when, ' in %s' % m.where if m.where else
                                ', room to be announced') for m in meetings]
     return {'first_name': person.nickname or person.first_name,
-            'meetings': lines or "The days, times and rooms are on our website at https://lnl.wpi.edu/contact."}
+            'meetings': lines or mark_safe("The days, times and rooms are on our website at https://lnl.wpi.edu/contact.")}
 
 
 def notice_values(meeting):
@@ -270,7 +285,6 @@ def email(key, values, to_emails, **kwargs):
 
 
 def context(body, values):
-    """What ``emails/email_letter`` needs to draw a body. A value that is text shows as typed in the HTML, as the
-    ``{% letter %}`` tag does it; a list is our own lines and keeps its Markdown."""
-    typed = {name: escape_markdown(value) if isinstance(value, str) else value for name, value in values.items()}
-    return {'letter_html': to_html(fill(body, typed)), 'letter_text': to_text(fill(body, values))}
+    """What ``emails/email_letter`` needs to draw a body. A value somebody typed shows as typed, as the ``{% letter %}``
+    tag does it; a list is our own lines and keeps its Markdown."""
+    return {'letter_html': to_html(fill(body, typed(values))), 'letter_text': text_of(body, values)}

@@ -59,7 +59,8 @@
             {% else %}
                 The saved total is {{ saved_total|money }}, but the events and charges now come to
                 {{ breakdown.total|money }}. An event's price has probably changed since it was billed. Finance
-                matches payments against the saved total, and the invoice shows the new one.
+                matches payments against the saved total, and the invoice
+                {% if invoice_keeps %}keeps it{% if can_change %} until you update it{% endif %}, because the bill was sent.{% else %}shows the new one.{% endif %}
                 {% if can_change %}
                     <form class="d-inline" method="post" action="{% url 'finance:multibill-update-total' bill.pk %}">
                         {% csrf_token %}

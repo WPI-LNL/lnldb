@@ -21,6 +21,7 @@
         {% include 'partials/_form_nav.html' with sections=form|form_sections %}
     {% endif %}
     <form method="post" class="lnl-form-parts">
+        {% include 'partials/_since_opened.html' %}
         <div>
             {% crispy form %}
         </div>

@@ -617,13 +617,16 @@ def destinations(user):
     "Go to" part of search. The same permission rule as the menus, so search
     never offers a page that then refuses.
     """
-    out, seen = [], set()
+    out, seen = [], {}
     _load_groups(user)
 
     def add(label, url, area, where, icon=None):
-        if url and url not in seen:
-            seen.add(url)
-            out.append(Destination(label, url, area, where, icon))
+        if url in seen:
+            # A tab and its first view are one page, offered once and found by both names.
+            seen[url].synonyms += (label, *SYNONYMS.get(label, ()))
+        elif url:
+            seen[url] = Destination(label, url, area, where, icon)
+            out.append(seen[url])
 
     for a in AREAS:
         tabs = [t for t in a.tabs if t.allowed(user)]

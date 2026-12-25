@@ -57,13 +57,15 @@ def membership_changes():
     than ``inactive_hours`` entries of hours and came to fewer than ``inactive_meetings`` meetings of the
     ``meeting_type``. Someone in no group with any hours or meeting in those weeks is suggested for associate.
 
-    Hours and attendance are counted apart: in one query each meeting would be joined to every hour.
+    Hours and attendance are counted apart: in one query each meeting would be joined to every hour. A row with no hours
+    in it, as an old check-in left, is no work and counts for nothing.
     """
     rules = MembershipSettings.load()
     semester_ago = timezone.now() - timedelta(weeks=rules.activation_weeks)
     term_ago = timezone.now() - timedelta(weeks=rules.inactive_weeks)
 
-    hours = Hours.objects.filter(event__kind__counts_for_activity=True)
+    worked = Hours.objects.filter(hours__gt=0)
+    hours = worked.filter(event__kind__counts_for_activity=True)
     attended = Meeting.attendance.through.objects
 
     activation_candidates = get_user_model().objects.filter(
@@ -93,7 +95,7 @@ def membership_changes():
                  | _with_at_least(rules.inactive_meetings, kept_active, 'meeting')).order_by(*BY_SURNAME)
     members_to_associate = get_user_model().objects.filter(
         groups=None, pk__in={*attended.filter(meeting__datetime__gte=term_ago).values_list('user', flat=True),
-                             *Hours.objects.filter(event__datetime_start__gte=term_ago).values_list('user', flat=True)}) \
+                             *worked.filter(event__datetime_start__gte=term_ago).values_list('user', flat=True)}) \
         .order_by(*BY_SURNAME)
     members_on_away = get_user_model().objects.filter(groups__name='Away').order_by(*BY_SURNAME)
 

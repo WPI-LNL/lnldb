@@ -9,7 +9,7 @@ Changing a User's Role(s)
 -------------------------
 
 .. caution::
-    **Permission Required:** Change group membership of a user
+    **Permission Required:** Change the group membership of a user
 
     If the `Groups` field is missing or grayed out, your role doesn't let you change other people's roles.
 
@@ -24,4 +24,4 @@ the foot of the screen.
     Taking someone out of `Officer` also takes away their access to the admin site. If they still need it, tick `Staff
     status` on their page there.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 25, 2026`

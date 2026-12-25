@@ -3,6 +3,7 @@ license marks on the two lists of projectionists, the two steps of the bulk film
 and saving the titles of the weeks waiting for one.
 Every test here passed on the code as it was before, and has to keep passing."""
 import datetime
+from unittest import mock
 
 from django.contrib.auth.models import Group, Permission
 from django.urls import reverse
@@ -65,7 +66,7 @@ class LicenseMarkTests(Pinned):
     def setUp(self):
         super().setUp()
         self.grant('view_pits')
-        today = datetime.date.today()
+        today = timezone.localdate()
         level = PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)
         self.people = {}
         for name, expiry in (('Lapsed', today), ('Soon', today + datetime.timedelta(days=30)),
@@ -79,6 +80,16 @@ class LicenseMarkTests(Pinned):
         self.assertEqual({name: (person.expired, person.expiring) for name, person in self.people.items()},
                          {'Lapsed': (True, False), 'Soon': (False, True), 'Fine': (False, False),
                           'None': (None, None)})
+
+    def test_a_license_goes_by_the_day_where_lnl_is(self):
+        # 11:30 PM on June 1 in Worcester, already June 2 in UTC: a license that runs out on June 2 has a day left
+        late = datetime.datetime(2031, 6, 2, 3, 30, tzinfo=datetime.timezone.utc)
+        self.assertEqual(timezone.localtime(late).date(), datetime.date(2031, 6, 1))
+        person = Projectionist(license_expiry=datetime.date(2031, 6, 2))
+        with mock.patch('django.utils.timezone.now', return_value=late):
+            self.assertEqual((person.expired, person.expiring), (False, True))
+        with mock.patch('django.utils.timezone.now', return_value=late + datetime.timedelta(hours=1)):
+            self.assertEqual((person.expired, person.expiring), (True, False))
 
     def test_both_lists_color_a_row_once_and_leave_the_rest_plain(self):
         for name in ('projection:list', 'projection:grid'):

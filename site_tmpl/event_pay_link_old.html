@@ -1,0 +1,9 @@
+{% extends 'base_error.html' %}
+{% comment %} A bill email's Pay with Workday link whose key no longer fits (events.views.flow.WorkdayEntry). It says nothing about the event. {% endcomment %}
+
+{% block error %}
+    <h1 class="h3">This payment link no longer works</h1>
+    <p>Someone may have used it already, or the event has changed since.{% if request.method == 'POST' %} What you entered wasn't saved.{% endif %}
+        Ask our <a href="mailto:{{ treasurer }}">Treasurer</a>.</p>
+    <a class="btn btn-primary" href="{% url "home" %}">LNLDB home</a>
+{% endblock %}

@@ -36,7 +36,14 @@ def services(request, id):
     if refused:
         return refused
     form = ServicesForm(request.POST or None, event=event, charges=charges, text=text)
-    if request.method == 'POST' and form.is_valid():
+    changed_since = None
+    if request.method == 'POST' and form.is_valid() and form.gone:
+        messages.warning(request, "A service was removed or swapped while you had this page open. What you typed for it "
+                                  "isn't saved.")
+    if request.method == 'POST' and form.is_valid() and form.held_back(request):
+        sent, form = form, ServicesForm(event=event, charges=charges, text=text)
+        changed_since = form.put_back(sent)
+    elif request.method == 'POST' and form.is_valid():
         had_projection = event.has_projection
         booked_projection = _books_projection(event)
         set_revision_comment('Edited services', None)
@@ -63,7 +70,8 @@ def services(request, id):
     sections = [{'key': 'services-%d' % group['category'].pk, 'title': group['category'], 'errors': group['errors']}
                 for group in parts]
     return render(request, 'event_services.html', {'event': event, 'form': form, 'parts': parts, 'sections': sections,
-                                                   'charges': charges}, status=400 if request.method == 'POST' else 200)
+                                                   'charges': charges, 'changed_since': changed_since},
+                  status=409 if changed_since else 400 if request.method == 'POST' else 200)
 
 
 def _books_projection(event):

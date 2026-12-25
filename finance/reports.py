@@ -42,7 +42,7 @@ from finance import activity, balances, brf, frrf
 from finance.billing import STAGES, stage_of
 from finance.checks import RULES
 from finance.calculators import (percent, billing_receivables, event_pnl_rows,
-                                 event_pnl_totals, multibill_income, sga_receivables)
+                                 event_pnl_totals, multibill_income, payer_of, sga_receivables)
 from finance.filters import PARTITION_EVENT, PARTITION_PROJECTION, FilterState, plausible_year
 from finance.models import (ZERO, Billing, ClientType, FiscalYearClose, FRLineItem, FundBehaviour, FundingRequest,
                             FundTransfer, MultiBilling, MultiBillingCharge, ParsedTransaction, RevenueSource,
@@ -649,9 +649,11 @@ def income_and_spending(period, is_projection=None, fund=None):
              "been charged yet are not counted.",
              "Each entry counts on its own date, so an event billed after it ran counts "
              "when the money arrived."]
-    if taken_back:
+    if taken_back > 0:
         notes.append("Money in is after %s SGA took back, which undoes a reimbursement or a "
                      "budget deposit rather than being spending." % _dollars(taken_back))
+    elif taken_back:
+        notes.append("Money in includes %s SGA returned of money it had taken back." % _dollars(-taken_back))
     if fund is not None:
         notes.append("Only money in %s." % fund.name)
     if _partition_words(is_projection):
@@ -1037,8 +1039,8 @@ def _owed_columns():
         Column('who', 'Owed by'),
         Column('what', 'For'),
         Column('since', 'Owed since', Column.DATE,
-               title="SGA: the oldest spending it has not paid for. A client: the day the "
-                     "bill went out."),
+               title="SGA: the oldest spending it has not paid for. A client: the date on "
+                     "the bill."),
         Column('charged', 'Charged', Column.MONEY,
                title="SGA: spending that reached Workday, plus anything owed when the books "
                      "started. A client: the bill."),
@@ -1087,14 +1089,15 @@ def _owed_by_clients(owing):
     # theirs as plain lists (calculators.event_pnl_rows), which a prefetch through the event would pass by.
     bills = [row['bill'] for row in owing]
     prefetch_related_objects([bill for bill in bills if isinstance(bill, Billing)], 'billingemail_set')
-    prefetch_related_objects([bill for bill in bills if isinstance(bill, MultiBilling)], 'multibillingemail_set')
+    prefetch_related_objects([bill for bill in bills if isinstance(bill, MultiBilling)], 'multibillingemail_set', 'org')
     rows = []
     for row in owing:
         event = row['event']
         bill = row['bill']
         stage = stage_of(event, bill)
+        payer = payer_of(event)  # who the bill is to, which on a multi-bill need not be the event's client
         rows.append(Row({
-            'who': row['client'] or 'No client on file', 'what': event.event_name,
+            'who': payer.retname if payer else 'No client on file', 'what': event.event_name,
             'since': known(getattr(bill, 'date_billed', None)), 'charged': row['billed'],
             'paid': row['received'], 'owed': row['owed'], 'days': known(row['days_owed']),
             'age': known(age_band(row['days_owed'])),
@@ -1138,7 +1141,7 @@ def owed_to_lnl(is_projection=None, today=None):
         stats.append(Stat(label, amount, tone='text-danger' if limit is None and amount else ''))
 
     notes = ["As of %s. SGA is aged from the oldest spending it has not yet paid for, since "
-             "it repays spending in order; a client from the day the bill went out."
+             "it repays spending in order; a client from the date on the bill."
              % date_words(today)]
     start = books_start_date()
     if start is not None:

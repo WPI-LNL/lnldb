@@ -1,7 +1,7 @@
 """The scheduled jobs of meetings (``jobs.py``): what happens to a due notice or crew list that another run has, that
 can't be sent, or whose meeting has started, and to a nudge that can't be sent; and which events a notice offers
 (``notices.offered``). Written to pin the jobs before ``send_meeting_notices`` was reshaped: every test here passed on
-the code as it was."""
+the code as it was, but the one about crew lists, which then waited a run when a notice failed."""
 import datetime
 from smtplib import SMTPException
 from unittest import mock
@@ -71,14 +71,16 @@ class DueNoticeTests(TestCase):
         self.assertEqual(self.waiting(), (None, self.due))
         self.assertEqual(len(mail.outbox), 1)
 
-    def test_when_a_notice_can_not_be_sent_the_crew_lists_are_left_for_the_next_run(self):
-        with mock.patch.object(notices, 'send_notice', side_effect=SMTPException), \
-                mock.patch.object(notices, 'send_crew_list') as crew_list:
-            with self.assertLogs('data.jobs', 'ERROR'), self.assertRaises(SomeFailed):
+    def test_when_a_notice_can_not_be_sent_the_crew_lists_still_go(self):
+        with mock.patch.object(notices, 'send_notice', side_effect=SMTPException):
+            with self.assertLogs('data.jobs', 'ERROR'), self.assertRaises(SomeFailed) as failed:
                 jobs.send_meeting_notices()
-        crew_list.assert_not_called()
-        self.assertEqual((self.waiting(), mail.outbox), ((self.due, self.due), []))
-        self.assertEqual(jobs.send_meeting_notices(), '2 notices sent.')
+        self.assertIn('1 worked and 1 failed. The first to fail was MeetingAnnounce', str(failed.exception))
+        self.assertEqual(self.waiting(), (self.due, None))
+        self.assertEqual([m.subject for m in mail.outbox], [self.crew_list.subject])
+        self.assertTrue(CCNoticeSend.objects.get().sent_success)
+        self.assertEqual(jobs.send_meeting_notices(), '1 notice sent.')  # the next run sends the notice, and only it
+        self.assertEqual(len(mail.outbox), 2)
 
     def test_once_the_meeting_has_started_neither_is_sent_and_the_secretary_is_told_of_each(self):
         Meeting.objects.update(datetime=timezone.now() - datetime.timedelta(minutes=5))

@@ -291,7 +291,7 @@ class ShapeTests(ViewTestCase):
         from api.serializers import NotificationSerializer
         later = timezone.now() + timezone.timedelta(days=1)
         for target, dismissible, kind, expected in (
-                ('All', True, 'alert', 2), ('all', True, 'alert', 2), ('All', False, 'alert', 1),
+                ('All', True, 'alert', 2), ('all', True, 'alert', 2), ('ALL', True, 'alert', 2), ('All', False, 'alert', 1),
                 ('All', True, 'notification', 1), ('all', False, 'notification', 1),
                 ('events', True, 'notification', 3), ('events', True, 'alert', 3), ('events', False, 'alert', 2)):
             notice = Notification(pk=7, title='T', message='M', format=kind, type='info', dismissible=dismissible,

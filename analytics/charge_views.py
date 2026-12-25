@@ -18,7 +18,7 @@ from events.models import Rental
 from finance.models import ZERO, dollars, money
 
 from .charges import TABLES, Charge, Rules, bill_totals, load
-from .charts import YEARS, Choice, asked, visible
+from .charts import YEARS, Choice, asked, upto_select, visible
 from .models import ChargeChoice, ChargeKind, ChargeSplit
 
 #: How many charges are on a page of the list.
@@ -76,7 +76,7 @@ def charges(request):
     for charge in page:
         charge.event_id = charge.event_pk if charge.event_pk in seen else None  # what projection_marks reads
     return render(request, 'analytics/charges.html', {
-        'page': page, 'count': len(found), 'seen': seen, 'selects': [SHOW.select(ask), YEARS.select(ask)]})
+        'page': page, 'count': len(found), 'seen': seen, 'selects': [SHOW.select(ask), YEARS.select(ask), upto_select(ask)]})
 
 
 def _about(source, row):

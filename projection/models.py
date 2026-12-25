@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.functional import cached_property
 
 from data.images import CompressedImageField
@@ -70,7 +71,7 @@ class Projectionist(models.Model):
         """True if the license runs out within ``EXPIRY_WARNING_DAYS``; None with no license."""
         if self.license_expiry is None:
             return None
-        today = datetime.date.today()
+        today = timezone.localdate()
         return today < self.license_expiry <= today + datetime.timedelta(days=EXPIRY_WARNING_DAYS)
 
     @property
@@ -78,7 +79,7 @@ class Projectionist(models.Model):
         """True once the license has run out; None with no license."""
         if self.license_expiry is None:
             return None
-        return datetime.date.today() >= self.license_expiry
+        return timezone.localdate() >= self.license_expiry
 
     @cached_property
     def validlevels(self):

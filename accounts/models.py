@@ -61,7 +61,7 @@ class User(AbstractUser):
 
     def clean(self):
         """A class year can be at most six years ahead."""
-        if self.class_year is not None and self.class_year > timezone.now().year + 6:
+        if self.class_year is not None and self.class_year > timezone.localdate().year + 6:
             raise ValidationError("Class year must be no greater than 6 years in the future", code="yearerror")
 
     wpibox = IntegerField(null=True, blank=True, verbose_name="WPI Box Number")
@@ -409,9 +409,12 @@ class Officer(Model):
         return self.title
 
     def acting(self):
-        """Who does this job now: the first person standing in for it, or whoever holds it. None if nobody does."""
-        stand_in = self.stand_ins.filter(user__isnull=False).order_by('order', 'pk').first()
-        return stand_in.user if stand_in else self.user
+        """Who does this job now: the first person standing in for it, or whoever holds it. None if nobody does. Someone
+        whose account is deactivated does no job."""
+        stand_in = self.stand_ins.filter(user__is_active=True).order_by('order', 'pk').first()
+        if stand_in:
+            return stand_in.user
+        return self.user if self.user and self.user.is_active else None
 
     def vacate(self):
         """Nobody holds the position now, and it shows no photo."""

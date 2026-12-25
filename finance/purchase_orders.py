@@ -31,7 +31,8 @@ from django.utils import timezone
 
 from finance.activity import _allocate
 from finance.checks import inherit_overrides, record_overrides
-from finance.importers import (PURCHASE_ORDERS, _clean_header, _is_filled, _text,
+from finance.filters import plausible_year
+from finance.importers import (MONEY_LIMIT, PURCHASE_ORDERS, _clean_header, _is_filled, _text,
                                normalize_header, parse_date, parse_decimal, read_table)
 from finance.models import (ZERO, Encumbrance, FiscalYearClose, FRLineItem, FundSource,
                             ParsedTransaction, PurchaseOrder, PurchaseOrderLine,
@@ -74,7 +75,9 @@ PO_COLUMNS = {
 }
 
 #: "26100578-PO - Line 2": the PO's number, then the line's.
-PO_LINE_KEY = re.compile(r'^\s*(?P<po>.+?)\s*-\s*line\s+(?P<line>\d+)\s*$', re.IGNORECASE)
+#: The number starts and ends on something written, so a long run of spaces in the cell is passed over once, and the
+#: line's number is one the database can keep.
+PO_LINE_KEY = re.compile(r'^\s*(?P<po>\S(?:.*\S)?)\s*-\s*line\s+(?P<line>\d{1,9})\s*$', re.IGNORECASE)
 
 #: One invoice in the Supplier Invoice Line cell, which lists every invoice and
 #: adjustment on the line: "Supplier Invoice: 26000004-SINV  - 1234.5".
@@ -161,7 +164,7 @@ def read_purchase_orders(file_obj, filename=''):
         key_text = _text(cell(row, 'po_line'))
         match = PO_LINE_KEY.match(key_text)
         if match is None:
-            result.errors.append((row_number, "Could not read the PO Line %r." % key_text))
+            result.errors.append((row_number, "Could not read the PO Line %r." % key_text[:80]))
             continue
         number = (_text(cell(row, 'purchase_order')) or match.group('po')).upper()
         if len(number) > PO_NUMBER_LENGTH:
@@ -188,14 +191,24 @@ def read_purchase_orders(file_obj, filename=''):
                 result.errors.append((row_number, "%s has no Obligation Amount." % key_text))
                 continue
             amounts['obligation'] = sum((part or ZERO for part in parts), ZERO)
+        total = parse_decimal(cell(row, 'total'))
+        if any(value is not None and abs(value) >= MONEY_LIMIT for value in [total, *amounts.values()]):
+            result.errors.append((row_number, "%s has an amount too large to keep." % key_text))
+            continue
+
+        document_date = parse_date(cell(row, 'document_date'))
+        if document_date is not None and not plausible_year(document_date.year):
+            result.errors.append((row_number, "%s has a Document Date in the year %s."
+                                  % (key_text, document_date.year)))
+            continue
 
         order = result.orders.get(number)
         if order is None:
             order = PurchaseOrder(
                 number=number, supplier=_text(cell(row, 'supplier'))[:255],
                 requester=_text(cell(row, 'requester'))[:255],
-                document_date=parse_date(cell(row, 'document_date')),
-                status=_text(cell(row, 'po_status'))[:32], total=parse_decimal(cell(row, 'total')),
+                document_date=document_date,
+                status=_text(cell(row, 'po_status'))[:32], total=total,
                 source_file=filename[:255])
             result.orders[number] = order
 
@@ -252,7 +265,7 @@ def ledger_charges(lines):
     references = {"%s: %s" % (invoice['kind'], invoice['number'])
                   for line in lines.values() for invoice in line.invoices or []}
     taken = Counter()
-    for txn in (WorkdayTransaction.objects.filter(operational_transaction__in=references)
+    for txn in (WorkdayTransaction.objects.filter(operational_transaction__in=references).with_allocation()
                 .order_by('accounting_date', 'pk')):
         candidates = [(key, line, invoice)
                       for key, line, invoice in by_reference.get(identity_text(txn.operational_transaction), [])
@@ -471,6 +484,8 @@ class Review:
         # [(PurchaseOrder, what is encumbered on it, an Encumbrance id)]: orders
         # with money encumbered that the report doesn't list.
         self.missing = []
+        # {PO line key: what was ordered before Workday cut it}: the cuts not made here yet.
+        self.cuts = {}
 
     def groups_of(self, kind):
         return [group for group in self.groups if group.kind == kind]
@@ -898,11 +913,23 @@ def _step_group(kind, key, line, adjustments, ticked=True):
     return group
 
 
+def ordered_before_cut(po_line):
+    """
+    What a saved PO line is encumbered for: its obligation, or what that was
+    before a cut in Workday that hasn't been made here (``last_obligation``).
+    """
+    return max(money(po_line.obligation), money(po_line.last_obligation))
+
+
 def _keep_in_step(review, key, line, saved, entries, transactions, left_cache):
     """
     What an upload does about a PO line that already has money encumbered:
     a group under *Changed in Workday* or *Finished*, or ``None`` with the
     line counted as needing nothing.
+
+    A cut left unticked, or skipped, is offered again by the next upload, no
+    longer ticked: leaving it was somebody's answer. ``last_obligation`` is
+    what the line was encumbered for until the cut is made (:func:`apply_review`).
 
     Hand edits stand. The encumbrance changes only when Workday's own figure for
     the line changed since the last upload (by the same amount, so whatever
@@ -933,11 +960,20 @@ def _keep_in_step(review, key, line, saved, entries, transactions, left_cache):
                            % (order.number, order.status, dollars(held)))
         return group
 
-    previous = money(saved.obligation)
+    previous = ordered_before_cut(saved)
+    left = previous != money(saved.obligation) and obligation < previous
+    if left and waiting:
+        # As below: the charge draws on what is encumbered first, and then the cut can be judged.
+        review.cuts[key] = previous
+        review.already_encumbered += 1
+        return None
+    if left and (still_to_come <= 0 or held <= still_to_come):
+        # Made by hand since, or charged past: what is left to say is the ledger's, below.
+        left, previous = False, money(saved.obligation)
     if previous != obligation:
         becomes = held + (obligation - previous)
-        note = ("Workday changed the line from %s to %s since the last upload"
-                % (dollars(previous), dollars(obligation)))
+        note = "Workday changed the line from %s to %s%s" % (
+            dollars(previous), dollars(obligation), '' if left else " since the last upload")
         if not waiting and still_to_come <= 0:
             # The ledger already has all of the smaller order, or more.
             becomes = ZERO
@@ -945,14 +981,19 @@ def _keep_in_step(review, key, line, saved, entries, transactions, left_cache):
             becomes = still_to_come
         if becomes <= 0:
             group = _step_group(RELEASE, key, line, _spread(entries, ZERO))
+            review.cuts[key] = previous
             group.notes.append(note + ", which leaves nothing to encumber.")
             return group
         if becomes == held:
             review.already_encumbered += 1
             return None
-        group = _step_group(CHANGED, key, line, _spread(entries, becomes))
+        if becomes < held:
+            review.cuts[key] = previous
+        group = _step_group(CHANGED, key, line, _spread(entries, becomes), ticked=not left)
         group.notes.append("%s, so what is encumbered changes from %s to %s."
                            % (note, dollars(held), dollars(becomes)))
+        if left:
+            group.warnings.append("Not ticked: this cut was left out when it was last offered.")
         return _with_over_warnings(group, transactions, left_cache)
 
     if waiting:
@@ -1017,18 +1058,20 @@ def missing_orders(po_file):
     ``[(PurchaseOrder, encumbered, Encumbrance id)]``: purchase orders with money
     still encumbered that this report doesn't list. The report should be the
     whole fiscal year, so one missing usually means it was run with other filters.
+    A line gone from an order it does list is named by itself, as a
+    ``PurchaseOrderLine``.
     """
     held = OrderedDict()
     for entry in (ParsedTransaction.objects
                   .filter(parent_transaction__isnull=True, status=TransactionStatus.PENDING,
                           po_line__isnull=False)
-                  .exclude(po_line__purchase_order__number__in=list(po_file.orders))
                   .select_related('po_line__purchase_order')
                   .order_by('po_line__purchase_order__number', 'pk')):
         order = entry.po_line.purchase_order
-        if order.pk not in held:
-            held[order.pk] = [order, ZERO, entry.encumbrance_id]
-        held[order.pk][1] += abs(money(entry.amount))
+        if (order.number, entry.po_line.line_number) in po_file.lines:
+            continue
+        gone = entry.po_line if order.number in po_file.orders else order
+        held.setdefault(gone, [gone, ZERO, entry.encumbrance_id])[1] += abs(money(entry.amount))
     return [tuple(values) for values in held.values()]
 
 
@@ -1269,8 +1312,6 @@ def save_purchase_orders(po_file, user=None):
             out[key] = parsed
             continue
         changed = [name for name in line_fields if getattr(line, name) != getattr(parsed, name)]
-        if 'obligation' in changed:
-            line.last_obligation = line.obligation
         for name in changed:
             setattr(line, name, getattr(parsed, name))
         if changed:
@@ -1300,9 +1341,8 @@ class ApplyResult:
                 dollars(self.total), self.lines, '' if self.lines == 1 else 's',
                 len(self.orders), '' if len(self.orders) == 1 else 's')
             if self.replaced:
-                text += " %s of your encumbrance%s %s replaced by %s PO's." % (
-                    self.replaced, '' if self.replaced == 1 else 's',
-                    'was' if self.replaced == 1 else 'were', 'its' if self.replaced == 1 else 'their')
+                text += " %s of your encumbrances %s replaced by %s PO's." % (
+                    self.replaced, 'was' if self.replaced == 1 else 'were', 'its' if self.replaced == 1 else 'their')
             parts.append(text)
         if self.changed:
             text = "Changed %s encumbered line%s to Workday's figures" % (
@@ -1346,7 +1386,10 @@ def apply_review(review, ticked_groups, user=None):
     Every group's forms must already be valid. A group whose hand-made
     encumbrance line was matched or removed since the page was drawn is skipped
     and named, rather than replaced, and so is one whose PO lines were
-    encumbered since: applying the same page twice writes it once. The page
+    encumbered since: applying the same page twice writes it once. A cut in
+    Workday's amount that isn't made here, unticked or skipped, leaves what was
+    ordered before it in ``last_obligation``, so the next upload offers it
+    again (:func:`_keep_in_step`). The page
     holds the books' lock (:mod:`finance.locks`) from before it works out the
     review, so two applies can't both see a line as not encumbered yet.
     """
@@ -1360,7 +1403,9 @@ def apply_review(review, ticked_groups, user=None):
 
         for group in ticked_groups:
             if group.keeps_in_step:
-                _adjust(group, result)
+                if _adjust(group, result):
+                    line = group.po_lines[0]
+                    review.cuts.pop((line.purchase_order.number, line.line_number), None)
                 continue
             if _encumbered_since([by_identity[id(line)] for line in group.po_lines]):
                 result.skipped.append(group.lines_label)
@@ -1393,6 +1438,11 @@ def apply_review(review, ticked_groups, user=None):
                 result.lines += 1
                 result.total += abs(money(line.amount))
                 result.orders.add(po_line.purchase_order_id)
+
+        for key, line in saved.items():
+            if line.last_obligation != review.cuts.get(key):
+                line.last_obligation = review.cuts.get(key)
+                line.save()
     return result
 
 
@@ -1401,7 +1451,7 @@ def _adjust(group, result):
     Change or release one PO line's open encumbrance lines as the group says.
     If any of them was matched, removed or changed since the page was drawn,
     the whole group is skipped and named: half a change to a split line would
-    leave it split the wrong way.
+    leave it split the wrong way. Returns whether it was made.
     """
     entries = []
     for adjustment in group.adjustments:
@@ -1409,7 +1459,7 @@ def _adjust(group, result):
                                                  status=TransactionStatus.PENDING).first()
         if entry is None or abs(money(entry.amount)) != adjustment.old:
             result.skipped.append(group.lines_label)
-            return
+            return False
         entries.append(entry)
     for entry, adjustment in zip(entries, group.adjustments):
         if adjustment.new:
@@ -1426,6 +1476,7 @@ def _adjust(group, result):
             header.delete()
         result.released += 1
         result.released_total += adjustment.old
+    return True
 
 
 def workday_status(header):
@@ -1562,14 +1613,19 @@ class POMatch:
     the queue, counted in *Match & settle all*, and guarded against ordinary
     settling. Otherwise it is a PO line with the same supplier and memo whose
     report is older than the invoice, which is offered first and never chosen.
+
+    ``left_out`` when the line was already imported as its PO line was
+    encumbered, for only what was still to come: it is offered and never chosen,
+    since drawing on that would leave the later bills short.
     """
 
-    def __init__(self, po_line, exact, invoice, open_lines):
+    def __init__(self, po_line, exact, invoice, open_lines, left_out=False):
         self.po_line = po_line
         self.exact = exact
         self.invoice = invoice
         #: The PO line's encumbrance lines still waiting for their charge.
         self.open_lines = list(open_lines)
+        self.left_out = left_out
 
     @property
     def encumbered(self):
@@ -1579,7 +1635,7 @@ class POMatch:
     @property
     def guards(self):
         """ Whether ordinary settling would count this purchase twice. """
-        return self.exact and bool(self.open_lines)
+        return self.exact and bool(self.open_lines) and not self.left_out
 
     @property
     def value(self):
@@ -1599,13 +1655,16 @@ class POMatch:
             'label': "%s (%s) — %s encumbered%s · %s" % (
                 self.po_line.reference, self.po_line.supplier or "no supplier", dollars(self.encumbered),
                 " on %s lines" % count if count > 1 else '', _encumbrance_gap(-self.encumbered, txn)),
-            'close': _close_enough(self.encumbered, txn),
-            'selected': self.exact,
+            'close': _close_enough(self.encumbered, txn) and not self.left_out,
+            'selected': self.exact and not self.left_out,
         }
 
     @property
     def caption(self):
         """ Why the PO line is first in the picker, as the row's caption says it. """
+        if self.left_out:
+            return ("Invoice %s is on %s, but was already imported when that was encumbered, so what is "
+                    "encumbered is for later charges. Settle it below." % (self.invoice, self.po_line.reference))
         if self.exact:
             return ("Invoice %s is on %s, so its encumbrance is chosen."
                     % (self.invoice, self.po_line.reference))
@@ -1652,6 +1711,7 @@ class POLineIndex:
             if identity_text(line.memo):
                 self.by_memo[identity_text(line.memo)].append(line)
         self.open_lines = open_po_lines(self.po_lines) if self.po_lines else {}
+        self._charges = None
 
     @classmethod
     def for_transaction(cls, txn):
@@ -1681,7 +1741,8 @@ class POLineIndex:
             lines = _unique(line for line, invoice in same
                             if abs(money(Decimal(str(invoice.get('amount') or 0)))) == amount)
         if len(lines) == 1:
-            return POMatch(lines[0], True, number, self.open_lines.get(lines[0].pk, []))
+            open_lines = self.open_lines.get(lines[0].pk, [])
+            return POMatch(lines[0], True, number, open_lines, self._left_out(txn, lines[0], open_lines))
         if listed:
             # The report lists this invoice, on other lines: it isn't one of these.
             return None
@@ -1692,6 +1753,32 @@ class POLineIndex:
         if len(near) == 1:
             return POMatch(near[0], False, number, self.open_lines[near[0].pk])
         return None
+
+    def _left_out(self, txn, po_line, open_lines):
+        """
+        Whether what is encumbered on ``po_line`` never counted ``txn``.
+
+        A charge already imported when the line is encumbered is left out of the
+        amount (:func:`build_review`), settled or not. So one that was, on a
+        line whose charges and encumbrance come to no more than its order, isn't
+        in what is encumbered. When they come to more, it is: the report hadn't
+        listed its invoice yet, or it was matched and undone. A later charge
+        still in the queue says nothing about it, so isn't counted.
+        """
+        if txn.net_amount >= 0 or not open_lines:
+            return False
+        encumbered_on = min(line.created_on for line in open_lines)
+        if txn.imported_on >= encumbered_on:
+            return False
+        if self._charges is None:
+            # Every line of the orders, as ledger_charges needs.
+            orders = {line.purchase_order_id for line in self.po_lines}
+            self._charges = ledger_charges({
+                line.pk: line for line in PurchaseOrderLine.objects.filter(purchase_order__in=orders)})
+        spent = charged(charge for charge in self._charges.get(po_line.pk, [])
+                        if charge.imported_on < encumbered_on or not charge.unallocated_amount)
+        held = sum((abs(money(line.amount)) for line in open_lines), ZERO)
+        return spent + held <= ordered_before_cut(po_line)
 
 
 def _unique(lines):
@@ -1775,6 +1862,15 @@ def _same_routing(entry):
         linked_event_id=entry.linked_event_id, is_projection=entry.is_projection)
 
 
+def keep_encumbered_on(line, source):
+    """
+    Say ``line``, just made from ``source``'s money, was encumbered when that was, not now: ``created_on`` is what
+    :meth:`POLineIndex._left_out` goes by if ``line`` is ever open, and Django sets it to now on the first save.
+    """
+    line.created_on = source.created_on
+    line.save(update_fields=['created_on'])
+
+
 def give_back_to_encumbrance(refund, user=None, still_there=ZERO):
     """
     Put a supplier's credit back on the encumbrance its bill was drawn from.
@@ -1812,7 +1908,8 @@ def give_back_to_encumbrance(refund, user=None, still_there=ZERO):
     if adding <= 0:
         return ZERO, header
     line = _same_routing(original).order_by('pk').first()
-    if line is not None:
+    reopened = line is None
+    if not reopened:
         line.amount = money(line.amount) - adding
     else:
         line = ParsedTransaction(
@@ -1828,6 +1925,8 @@ def give_back_to_encumbrance(refund, user=None, still_there=ZERO):
         inherit_overrides(line, original)
     line.full_clean()
     line.save()
+    if reopened:
+        keep_encumbered_on(line, original)
     record_overrides([line], '', user, rules=())
     return adding, header
 
@@ -1838,7 +1937,8 @@ def take_back_from_encumbrance(refund):
 
     Takes what the credit put back off the PO line's open encumbrance lines,
     newest first. If a later bill has drawn some of it already, only what is
-    still there comes off.
+    still there comes off, and :func:`~finance.encumbrances.credit_spent_since`
+    says so.
 
     :returns: ``(amount taken off, encumbrance)``; ``(ZERO, None)`` when there was nothing.
     """

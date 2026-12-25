@@ -16,15 +16,18 @@ are in has a row of tabs, and its actions (such as `Add event`) on the right. A 
 `Home` shows your own work: the events you are crewing next, the crew chief reports and hours you still owe, your
 next meeting, how many events, hours and General meetings you have this term, and, for officers, what is waiting on
 them. While an event is on, a green bar at the top lets you check in, and check out again when you leave. LNL members also find *Quick links* to our other services, such as the Wiki and
-Slack, in a row of buttons at the top of `Home`. Officers choose these links, and who sees each one, in the admin
-site under *Quick links*, and can switch parts of `Home` off or keep them to some groups under *Home sections*. To come back to `Home`, click `LNLDB` in the top left corner.
+Slack, in a row of buttons at the top of `Home`. These links, and who sees each one, are chosen in the admin
+site under *Quick links*, by whoever has the *Can change quick link* permission. Parts of `Home` can be switched off or
+kept to some groups there too, under *Home sections* (*Can change home section*). To come back to `Home`, click
+`LNLDB` in the top left corner.
 
 Your name in the top right corner opens a menu with your profile, your preferences and `Log out`.
 
 
 .. note::
-    LNL members can search from the box in the navigation bar, or press :kbd:`/` (or :kbd:`Ctrl` + :kbd:`K`) on any
-    page to jump into it. As you type, it offers pages to go to ("billing", "new meeting", "preferences") and the best
+    Officers, active and away members, and anyone else with the *Enables search functionality* permission, can search
+    from the box in the navigation bar, or press :kbd:`/` (or :kbd:`Ctrl` + :kbd:`K`) on any page to jump into it. As
+    you type, it offers pages to go to ("billing", "new meeting", "preferences") and the best
     matching events, people, clients, meetings and crew chief reports; press :kbd:`Enter` to see every result. It
     looks inside the text too: event descriptions and notes, meeting agendas, minutes (closed minutes if you may read
     them) and emails, and what crew chiefs wrote in their reports. A result found in its text shows the lines it was

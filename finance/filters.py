@@ -153,7 +153,8 @@ def get_filter_state(request):
     if raw_fy == ALL_YEARS:
         fiscal_year = None
         _remember(request, 'finance_fy', ALL_YEARS)
-    elif raw_fy.isdecimal() and plausible_year(int(raw_fy)):
+    # Four digits at most: Python refuses to read a number thousands of digits long.
+    elif len(raw_fy) <= 4 and raw_fy.isdecimal() and plausible_year(int(raw_fy)):
         fiscal_year = int(raw_fy)
         _remember(request, 'finance_fy', fiscal_year)
     else:

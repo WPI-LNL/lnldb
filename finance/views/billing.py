@@ -20,6 +20,7 @@ Either kind of bill is marked paid through one form, *Mark paid* (see
 already did. The Billing page then closes the events, one at a time or ticked
 together. One with money still owed on it takes a reason.
 """
+import re
 from collections import OrderedDict
 
 from django.conf import settings
@@ -55,7 +56,7 @@ from finance.billing import (CLOSABLE, CREATE_ISD, NO_BILL_NEEDED, PAID, READY, 
 from finance.billing_forms import (BillingEmailForm, BillingForm, BillingUpdateForm, BillISDForm, BillPaidForm,
                                    BillSentForm, BillWorktagForm, MultiBillChargeForm, MultiBillForm, MultiBillingEmailForm,
                                    NoBillNeededForm, bill_events, clear_isd, client_tally, release_events,
-                                   set_entered_into_workday)
+                                   set_entered_into_workday, too_much)
 from finance.calculators import bill_payments, latest_bill
 from finance.checks import (OverrideForm, acknowledge, clear_overrides, overrides_for, record_overrides,
                             saved_past, stopped_page, trip)
@@ -68,6 +69,7 @@ from finance.models import (Billing, BillingEmail, MultiBilling, MultiBillingCha
 from finance.views.shared import ROWS_PAGE, counted
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
+from helpers.util import row_id, row_ids
 from pdfs.views import generate_event_bill_pdf_standalone
 
 
@@ -358,7 +360,7 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
     def dispatch(self, request, *args, **kwargs):
         if not request.user.has_perm(self.perms):
             return super().dispatch(request, *args, **kwargs)    # refuses, saying nothing
-        self.billing = get_object_or_404(Billing, pk=self.kwargs['billing'], event=self.kwargs['event'])
+        self.billing = get_object_or_404(Billing, pk=self.kwargs['billing'], event=row_id(self.kwargs['event']))
         return super().dispatch(request, *args, **kwargs)
 
     def get_form_kwargs(self):
@@ -367,11 +369,13 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
         # The Treasurer's usual words (emails/letters.py), filled in for this bill, as a draft to change.
         event = self.billing.event
         key = getattr(event, 'workday_form_hash', None)  # an event from before 2019 has none
-        pay = self.request.build_absolute_uri(reverse('events:worktag-form', args=[event.pk])) + (
-            '?verification=%s' % key if key else '')
+        pay = self.request.build_absolute_uri(
+            reverse('events:worktag-form', args=[event.pk]) + '?verification=%s' % key) if key else ''
         values = {'client': event.org_to_be_billed or 'client', 'event': event.event_name, 'pay_link': pay,
                   'treasurer': self.request.user.get_full_name()}
         subject, body = letters.words('bill')
+        if not key:  # nor a page to pay on, so the sentence that gives its address is left out
+            body = re.sub(r'[^\n.!?]*\{pay_link\}[^\n.!?]*[.!?]?', '', body)
         kwargs['initial'] = {'subject': letters.fill_subject(subject, values), 'message': letters.fill(body, values)}
         return kwargs
 
@@ -464,13 +468,17 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
         return kwargs
 
     def form_valid(self, form):
-        messages.success(self.request, "Bill emailed.", extra_tags='success')
         # The first time the client sees it, what they see is what is saved.
         if sent_on(self.multibilling) is None:
             lock_books()
             self.multibilling.refresh_from_db()
+            over = too_much(self.multibilling.breakdown()['total'])
+            if over:
+                form.add_error(None, over)
+                return self.form_invalid(form)
             if self.multibilling.recalculate() and self.multibilling.isd_differs:
                 messages.warning(self.request, isd_now_differs(self.multibilling))
+        messages.success(self.request, "Bill emailed.", extra_tags='success')
         response = super().form_valid(form)
         # Drawn before the books are let go of, so the invoice and the total saved agree.
         pdf_handle = multibill_invoice_pdf(self.multibilling, request=self.request)
@@ -621,7 +629,7 @@ def _note_saved_past(request, written):
 @locks_books
 def bill_worktag(request, event, pk):
     """ Record the worktag a client sent by email for their bill. """
-    return _record_workday(request, get_object_or_404(Billing, pk=pk, event_id=event), BillWorktagForm)
+    return _record_workday(request, get_object_or_404(Billing, pk=pk, event_id=row_id(event)), BillWorktagForm)
 
 
 @login_required
@@ -629,7 +637,7 @@ def bill_worktag(request, event, pk):
 @locks_books
 def bill_isd(request, event, pk):
     """ Record the ISD created in Workday for a bill, or change or remove it. """
-    return _record_workday(request, get_object_or_404(Billing, pk=pk, event_id=event), BillISDForm)
+    return _record_workday(request, get_object_or_404(Billing, pk=pk, event_id=row_id(event)), BillISDForm)
 
 
 @login_required
@@ -691,7 +699,7 @@ def no_bill_needed(request, event):
 @locks_books
 def no_bill_needed_undo(request, event):
     """ Undo deciding an event needs no bill, so it is ready to bill again. """
-    decided = get_object_or_404(NoBillNeeded.objects.select_related('event'), event_id=event)
+    decided = get_object_or_404(NoBillNeeded.objects.select_related('event'), event_id=row_id(event))
     if decided.event.closed:
         messages.error(request, "%s is closed." % decided.event.event_name)
         return HttpResponseRedirect(reverse('events:detail', args=(event,)))
@@ -892,7 +900,8 @@ def multibill_detail(request, pk):
               .prefetch_related('email_to_users', 'email_to_orgs'))
     context = _billing_context(
         request, h2=bill.display_name, bill=bill, breakdown=breakdown, saved_total=saved,
-        total_differs=breakdown['total'] != saved, clients=client_tally(row['event'] for row in breakdown['events']),
+        total_differs=breakdown['total'] != saved, invoice_keeps=invoice_total(bill, breakdown) == saved,
+        clients=client_tally(row['event'] for row in breakdown['events']),
         has_closed_events=has_closed, can_change=not has_closed and not bill.date_paid,
         received=received, last_payment=last_payment, emails=emails,
         overrides=overrides_for([bill] + list(bill.charges.all())))
@@ -917,7 +926,7 @@ def multibill_edit(request, pk=None):
     # here, and the list widens to every billable event when one of them is
     # not marked to be billed in bulk, so it is there to be ticked. They stay
     # in the address the form posts back to, so the list is the same then.
-    chosen = [] if bill else [value for value in request.GET.getlist('events') if value.isdecimal()]
+    chosen = [] if bill else row_ids(request.GET.getlist('events'))
     show = request.GET.get('show_nonbulk_events')
     include_unmarked = (show == 'true' if show else
                         BaseEvent.objects.filter(pk__in=chosen, billed_in_bulk=False).exists())
@@ -952,6 +961,22 @@ def multibill_edit(request, pk=None):
     return render(request, 'finance/multibill_form.html', context)
 
 
+def _totals_without(bill, charge):
+    """ What ``bill`` comes to now without ``charge``, and what its events do, which a percentage is of. """
+    now = bill.breakdown()
+    return (sum((row['total'] for row in now['charges'] if row['charge'].pk != charge.pk), now['events_total']),
+            now['events_total'])
+
+
+def _refuse_total(request, bill, total):
+    """ Back to the bill, saying why it can't be saved at ``total``, or ``None`` when it can. """
+    over = too_much(total)
+    if over is None:
+        return None
+    messages.error(request, over)
+    return HttpResponseRedirect(_bill_url(bill))
+
+
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
 @locks_books
@@ -965,6 +990,11 @@ def multibill_charge(request, pk, charge_pk=None):
               else MultiBillingCharge(multibilling=bill))
     posted = _override_posted(request, [charge])
     form = MultiBillChargeForm(request.POST or None, instance=charge)
+    if request.method == 'POST' and form.is_valid():
+        others, events_total = _totals_without(bill, charge)
+        over = too_much(others + sum(form.save(commit=False).amounts(events_total)))
+        if over:
+            form.add_error(None, over)
     if request.method == 'POST' and form.is_valid():
         set_revision_comment("Changed a charge" if charge_pk else "Added a charge", form)
         saved = form.save()
@@ -995,6 +1025,9 @@ def multibill_charge_delete(request, pk, charge_pk):
     if refused:
         return refused
     charge = get_object_or_404(MultiBillingCharge, pk=charge_pk, multibilling=bill)
+    refused = _refuse_total(request, bill, _totals_without(bill, charge)[0])
+    if refused:
+        return refused
     set_revision_comment("Removed the charge %s" % charge.description, None)
     clear_overrides(charge)
     charge.delete()
@@ -1017,6 +1050,7 @@ def multibill_update_total(request, pk):
     """
     bill = get_object_or_404(MultiBilling, pk=pk)
     refused = _refuse_change(request, bill)
+    refused = refused or _refuse_total(request, bill, bill.breakdown()['total'])
     if refused:
         return refused
     before = dollars(bill.amount)
@@ -1187,7 +1221,7 @@ def _mark_unpaid(request, bill):
 @locks_books
 def bill_mark_paid(request, event, pk):
     """ The *Mark paid* form for one event's bill. See :func:`_mark_paid`. """
-    bill = get_object_or_404(Billing.objects.select_related('event'), event_id=event, pk=pk)
+    bill = get_object_or_404(Billing.objects.select_related('event'), event_id=row_id(event), pk=pk)
     return _mark_paid(request, bill)
 
 
@@ -1196,7 +1230,7 @@ def bill_mark_paid(request, event, pk):
 @locks_books
 def bill_mark_sent(request, event, pk):
     """ The *Mark sent* form for one event's bill. See :func:`_mark_sent`. """
-    bill = get_object_or_404(Billing.objects.select_related('event'), event_id=event, pk=pk)
+    bill = get_object_or_404(Billing.objects.select_related('event'), event_id=row_id(event), pk=pk)
     return _mark_sent(request, bill)
 
 
@@ -1206,7 +1240,7 @@ def bill_mark_sent(request, event, pk):
 @locks_books
 def bill_mark_unpaid(request, event, pk):
     """ Undo marking one event's bill paid. """
-    bill = get_object_or_404(Billing.objects.select_related('event'), event_id=event, pk=pk)
+    bill = get_object_or_404(Billing.objects.select_related('event'), event_id=row_id(event), pk=pk)
     return _mark_unpaid(request, bill)
 
 

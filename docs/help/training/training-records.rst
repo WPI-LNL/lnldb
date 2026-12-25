@@ -28,7 +28,7 @@ A record is shown as:
   and when. The person, and officers who manage trainings, also see why.
 
 If someone has been trained in the same thing more than once, the lists show the record that counts: a valid one over
-an expired or revoked one, and the one that lasts longest.
+an expired or revoked one, and the one that lasts longest. With none valid, it is the most recent.
 
 -----
 
@@ -36,8 +36,8 @@ View Training Records
 ---------------------
 
 .. caution::
-    No `People` > `Training` in the menu? You can't see training records. It usually takes being an active, away or
-    alumni member.
+    No `People` > `Training` in the menu? You can't see training records. It takes the *Can view training*
+    permission, which officers and active, away and alumni members have.
 
 Select `People` > `Training` from the navigation bar. The row of views under the tabs offers:
 
@@ -60,7 +60,7 @@ Record a Training
 -----------------
 
 .. caution::
-    **Permission Required:** Add training
+    **Permission Required:** Can add training
 
     If you do not see the `Record training` button at the top right of the training pages, your role does not let you
     record trainings.
@@ -90,7 +90,7 @@ Change a Training Session
 -------------------------
 
 .. caution::
-    **Permission Required:** Change training (delete training to delete a session)
+    **Permission Required:** Can change training (Can delete training to delete a session)
 
 Open the session (from `Sessions`, or from the training's link on someone's profile). From its page you can:
 
@@ -114,7 +114,7 @@ Edit expiry and notes
 ^^^^^^^^^^^^^^^^^^^^^
 
 .. caution::
-    **Permission Required:** Change trainee (for the expiry), Edit training notes (for the notes)
+    **Permission Required:** Can change trainee (for the expiry), Edit training notes on a person (for the notes)
 
 Click `Edit`, change the expiry date or the notes, and click `Save`. Notes can be edited on expired and revoked
 records too.
@@ -123,7 +123,7 @@ Expire now
 ^^^^^^^^^^
 
 .. caution::
-    **Permission Required:** Change trainee
+    **Permission Required:** Can change trainee
 
 Use `Expire now` when someone's training has lapsed and they need retraining, for example when they haven't used the
 skill in a long time. Their expiry is set to yesterday, so the record shows as Expired straight away.
@@ -132,7 +132,7 @@ Revoke a training
 ^^^^^^^^^^^^^^^^^
 
 .. caution::
-    **Permission Required:** Revoke training
+    **Permission Required:** Revoke a member's training
 
 Revoke someone's training when they don't follow safety procedures.
 
@@ -144,7 +144,7 @@ Restore a revoked training
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. caution::
-    **Permission Required:** Revoke training
+    **Permission Required:** Revoke a member's training
 
 If a training was revoked by mistake, or the matter has been resolved:
 
@@ -158,4 +158,4 @@ restored is added to the person's notes.
 .. tip::
     If the person was retrained, record the new training session instead of restoring the old one.
 
-`Last Modified: December 9, 2026`
+`Last Modified: December 25, 2026`

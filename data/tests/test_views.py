@@ -1,14 +1,19 @@
 """The maintenance page, the footer, what a visitor is sent, who finds what on the search page, and error pages."""
 from django.conf import settings
 from django.contrib.auth.models import Group, Permission
+from django.core.cache import cache
 from django.http import HttpResponse
-from django.test import RequestFactory, TestCase
+from django.test import Client, RequestFactory, TestCase
+from django.views.csrf import csrf_failure
 import logging
 import re
+import time
 from django.shortcuts import reverse
 from data.middleware import UndoFailedRevisionMiddleware
 from .util import ViewTestCase
+from events import terms
 from events.tests.generators import UserFactory
+from finance import models as finance_models
 
 
 logging.disable(logging.WARNING)
@@ -83,6 +88,42 @@ class UndoFailedRevisionTests(TestCase):
             response = UndoFailedRevisionMiddleware(view)(RequestFactory().post('/'))
             self.assertEqual((response.status_code, response.content), (status, b'Words'))
             self.assertEqual(Group.objects.filter(name='Half done').exists(), kept)
+
+
+class QueriesHoldTests(ViewTestCase):
+    def test_what_is_kept_for_a_minute_is_read_again_before_the_first_look(self):
+        """Left as an earlier test kept it, it could run out between two counts (``ViewTestCase.assertQueriesHold``)."""
+        cache.set(terms.CACHE_KEY, [], terms.CACHE_SECONDS)
+        finance_models._CACHE['made-up'] = (time.monotonic(), 'kept')
+        self.addCleanup(finance_models.reset_finance_cache, 'made-up')
+        self.assertQueriesHold(reverse('maintenance'), lambda n: None)
+        self.assertIsNone(cache.get(terms.CACHE_KEY))
+        self.assertNotIn('made-up', finance_models._CACHE)
+
+
+class OldFormTests(ViewTestCase):
+    """A form opened before its sender signed in again carries a token that no longer counts (``403_csrf.html``)."""
+
+    def refused(self, client, url):
+        response = client.post(url, {'csrfmiddlewaretoken': 'x' * 64})
+        self.assertContains(response, 'Go back and send it again', status_code=403)
+        self.assertNotContains(response, 'CSRF', status_code=403)
+        self.assertNotContains(response, 'Version', status_code=403)
+        # The browser's Back empties the pickers and the date and time boxes, or puts back what the page opened with
+        self.assertContains(response, 'check the names, dates and', status_code=403)
+
+    def test_sending_one_gets_the_sites_own_page(self):
+        client = Client(enforce_csrf_checks=True)
+        self.refused(client, reverse('accounts:login'))  # signed out
+        client.force_login(self.user)
+        self.refused(client, reverse('home'))
+
+    def test_the_page_draws_with_nothing_but_the_request(self):
+        request = RequestFactory().post('/db/')
+        self.assertFalse(hasattr(request, 'user') or hasattr(request, 'session'))
+        response = csrf_failure(request)
+        self.assertEqual(response.status_code, 403)
+        self.assertIn('Go back and send it again', response.content.decode())
 
 
 class ErrorPreviewTests(ViewTestCase):

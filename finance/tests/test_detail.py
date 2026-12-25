@@ -72,6 +72,24 @@ class TransactionDetailTests(FinanceViewTestCase):
         self.assertEqual(self.txn.slices.count(), 2)
         self.assertEqual(self.txn.unallocated_amount, Decimal('0.00'))
 
+    def test_a_new_split_has_two_blank_entries_and_a_saved_one_none(self):
+        self.assertEqual(len(self.client.get(self._url()).context['formset'].forms), 2)
+        self._split('-600.00', '-400.00')
+        formset = self.client.get(self._url()).context['formset']
+        # Newest first, as the entries are listed above it (ParsedTransaction.Meta.ordering).
+        self.assertEqual([form.instance.pk for form in formset], list(self.txn.slices.order_by('-pk').values_list('pk', flat=True)))
+
+    def test_an_entry_someone_else_removed_says_what_to_do(self):
+        self._split('-600.00', '-400.00')
+        kept, gone = self.txn.slices.order_by('pk').values_list('pk', flat=True)
+        ids = {'slices-INITIAL_FORMS': '2', 'slices-0-id': kept, 'slices-1-id': gone}
+        self.txn.slices.filter(pk=gone).delete()
+        page = self._split('-600.00', '-400.00', **ids)
+        self.assertContains(page, 'This line: Someone else removed it. Take the line out with its red ×.')
+        self.assertNotContains(page, 'Select a valid choice')
+        self._split('-1000.00', '-400.00', **dict(ids, **{'slices-1-DELETE': 'on'}))
+        self.assertEqual([(entry.pk, entry.amount) for entry in self.txn.slices.all()], [(kept, Decimal('-1000.00'))])
+
     def test_a_split_that_does_not_balance_is_refused(self):
         """
         The mandate: slices sum to the bank line to the cent. This is the

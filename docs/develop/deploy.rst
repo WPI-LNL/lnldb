@@ -16,8 +16,8 @@ What the server needs
 These come from the operating system, not from ``pip``:
 
 - Python 3.12, with its headers (``python3.12-devel``), a C compiler, ``pkg-config`` and the MariaDB client headers
-  (``mariadb-connector-c-devel``). The MySQL driver, ``mysqlclient``, is built from source on every install; every
-  other package installs as a ready-made wheel.
+  (``mariadb-connector-c-devel``). The MySQL driver, ``mysqlclient``, is built from source on every install, and so is
+  ``django-markdown-deux``, which needs no compiler. The rest install as ready-made wheels.
 - Cairo and Pango, for WeasyPrint (the event invoices and the multi-bill invoice). RHEL 8 stops at Pango 1.42, which
   is why WeasyPrint is held at 52.5 in ``requirements/constraints.txt``.
 - ``xmlsec1`` and ``xmlsec1-openssl``, for Microsoft (SAML) log in.
@@ -36,11 +36,18 @@ These go in ``.env``. Left out, the site uses values meant for a developer's mac
   sign-in cookies https only (``SESSION_COOKIE_SECURE`` and ``CSRF_COOKIE_SECURE``) and links in emails and calendars
   start with ``https://``, so the site has to be served over https. ``local_settings.py`` can set either cookie
   otherwise, for a test server without https.
-- ``ALLOWED_HOSTS``, with ``lnl.wpi.edu`` first: full links are built from the first one, and Markdown shows
-  pictures only from it.
+- ``DATABASE_URL``: without it the site uses a SQLite file in ``runtime/``.
+- ``EMAIL_URL``, or ``WPI_SMTP_USERNAME`` and ``WPI_SMTP_PASSWORD``: without one, emails are printed and never sent.
 
-Three more are optional: ``EMAIL_TIMEOUT``, how many seconds to wait for a mail server that stops answering (20);
-``STUDENT_AUTO_ID=True``, which fills in WPI IDs from WPI's directory; and ``GA_ID``, the site's Google Analytics number.
+A new server also needs the ones for Microsoft sign-in (``SAML2_ENABLED`` and ``SAML2_IDP_METADATA_URL``), WPI's directory
+(``GRAPH_API_*``), Slack (``SLACK_BOT_TOKEN``, ``SLACK_SIGNING_SECRET`` and ``SLACK_TARGET_EXEC``) and the folders
+(``STATIC_ROOT``, ``MEDIA_ROOT`` and ``PRIVATE_MEDIA_ROOT``).
+
+These are optional: ``EMAIL_TIMEOUT``, how many seconds to wait for a mail server that stops answering (20);
+``STUDENT_AUTO_ID=True``, which fills in WPI IDs from WPI's directory; ``GA_ID``, the site's Google Analytics number;
+``REPEATER_GUIDELINES_URL``, the guidelines members agree to before using radios (LNL's wiki); and ``ALLOWED_HOSTS``, only
+if the site has another address than ``lnl.wpi.edu``. What it lists goes before ``lnl.wpi.edu``, and the first one builds
+full links and is the only one Markdown shows pictures from, so put ``lnl.wpi.edu`` first in it.
 
 ``SENTRY_DSN`` sends error reports to Sentry. Set it: without it a server error is only written to the server's log and
 nobody is told, though the error page says the Webmaster has been informed. A report carries who was signed in (their
@@ -57,7 +64,8 @@ If every Microsoft sign-in is refused after a change at WPI, their setup may now
 second on and the first off. One is always on: with both off, in ``.env`` or in a ``SAML2_AUTH`` in
 ``local_settings.py``, the site asks for the first.
 
-``python manage.py check --deploy`` lists what else a server should set.
+``python manage.py check --deploy`` lists what else a server should set. Leave its warning about ``X_FRAME_OPTIONS``: the
+email previews need the site to frame its own pages.
 
 
 Private files
@@ -201,8 +209,9 @@ To install it, run ``crontab -e`` as the user that owns the site and add one lin
 job last ran and what it said. Only one run goes at a time: the command keeps a lock file in ``runtime/`` (or the
 folder ``JOBS_LOCK_DIR`` in ``.env`` names), which the site's user must be able to write to and no other account
 should. If the command hasn't run for an hour, the admin's front page says so to superusers. A
-job that fails is marked there, the others still run, and cron mails the output to the user it runs as. A weekly one
-that fails, or the office hours reminder, is tried again each hour until it works; the rest wait for their next turn. A job that was stopped before it
+job that fails is marked there and the others still run. Cron mails whatever a run prints to the user it runs as: a
+line for each job that did something, and the error of one that failed. A weekly one that fails, or the office hours
+reminder, is tried again each hour until it works; the rest wait for their next turn. A job that was stopped before it
 ended (the server restarted) is marked as failed too, with "Did not finish."
 
 .. list-table::
@@ -247,8 +256,8 @@ ended (the server restarted) is marked as failed too, with "Did not finish."
      - Every day at 9 AM
      - ``events/jobs.py``
    * - ``office-hours-reminders``
-     - On the first day of classes of A, B, C and D-Term, emails everyone on exec to set their office hours for it, and a
-       week later those who still have none. One that fails is tried again each hour that day
+     - On the first day of classes of A, B, C and D-Term, emails everyone on exec who can set office hours to
+       set theirs for it, and a week later those who still have none. One that fails is tried again each hour that day
      - Every day at 9 AM
      - ``events/jobs.py``
    * - ``events-with-no-lead``
@@ -261,7 +270,8 @@ ended (the server restarted) is marked as failed too, with "Did not finish."
      - Every day at 8 AM
      - ``events/jobs.py``
    * - ``missing-payers``
-     - Emails the VP list the confirmed events in the next three weeks with no payer and no client
+     - Emails the VP list the confirmed events in the next three weeks that can be billed, aren't LNL's own, and have no
+       payer and no client
      - Monday at 8 AM
      - ``events/jobs.py``
    * - ``events-to-review``
@@ -318,23 +328,84 @@ From the site's folder, as the user that owns it, with the virtual environment's
     python manage.py collectstatic --noinput       # before the restart: the site reads the files' names when it starts
     touch tmp/restart.txt                          # Passenger restarts the site on its next request
 
-Back up the database before any release that has migrations. To roll back, check out the previous commit, install
-its ``requirements_server.txt`` if it differs, and restart. A migration does not undo itself: roll it back with
-``python manage.py migrate <app> <previous migration>`` while the newer code is still checked out, before you check
-out the older commit.
+Back up the database before any release that has migrations (:ref:`deploy-backup`). To roll back, check out the previous
+commit, install its ``requirements_server.txt`` if it differs, and restart. A migration does not undo itself: roll it
+back with ``python manage.py migrate <app> <previous migration>`` while the newer code is still checked out, before you
+check out the older commit.
+
+.. _deploy-backup:
+
+Backing up the database, and putting it back
+--------------------------------------------
+
+As a database account that may make and drop databases (the site's own may not), from a folder the web server doesn't
+serve. The file holds everybody's data, so delete it once the release has settled.
+
+.. code-block:: bash
+
+    umask 077                                      # only you can read the file
+    mysqldump --single-transaction -u <account> -p <database> > before-release.sql
+    tail -1 before-release.sql                     # "Dump completed on ...", or it stopped partway
+    mysql -u <account> -p -N -e 'SHOW CREATE DATABASE <database>' > before-release.txt
+
+Load it once into a database of another name, to know that it can be read, and drop that one again. Putting it back is
+the same with the real name. ``<create line>`` is the ``CREATE DATABASE`` line in ``before-release.txt``. Type the first
+two at the ``mysql`` prompt, since the shell reads the line's backticks as its own:
+
+.. code-block:: text
+
+    DROP DATABASE <database>;
+    <create line>;
+
+.. code-block:: bash
+
+    mysql -u <account> -p <database> < before-release.sql
+
+Always drop it first. Loaded over a database that has begun to migrate, the backup leaves the new release's tables
+behind. Whatever was saved on the site after the backup is gone, so decide soon after a release.
+
+Rehearsed on a laptop with MariaDB 10.5, on a copy of production moved partway through the migrations: every table, row
+and column came back as before, in under a minute. Never tried on the server.
+
+.. _deploy-many-migrations:
+
+A release with many migrations
+------------------------------
+
+Some releases can't be rolled back by migrating backward: their migrations drop tables and required columns, and the old
+values are only in the backup. MariaDB keeps what was undone before a backward ``migrate`` stopped, so the database is
+then neither old nor new. For such a release, on top of the steps above:
+
+- Pick a quiet time and tell people. Comment out the scheduled jobs' line in ``crontab -e``, and take the site down in
+  Apache before ``git pull``: from then until the restart the code, the environment and the tables don't match, so pages
+  fail and what someone saves can be lost. In the site's ``VirtualHost``, until the restart:
+
+  .. code-block:: apache
+
+      RewriteEngine On
+      RewriteRule ^ - [R=503,L]
+
+  Never tried on the server. The site has a ``/maintenance/`` page, but nothing sends people to it.
+- Take the backup after that, just before ``migrate``.
+- If ``migrate`` stops, or the release has to be undone, don't migrate backward. Put the backup back, check out the commit
+  that was live, put its virtual environment back if it changed, and restart.
+- Bring the site back, and the scheduled jobs' line last.
 
 
 A release that changes Python or replaces most packages
 =======================================================
 
-When the Python version changes, or when most packages move at once (the move to Django 5.2 was one), build a new
+When the Python version changes, or when most packages move at once (the move from Django 4.2 to 5.2 is one), build a new
 virtual environment instead of installing over the old one. Packages the project has dropped stay behind in an old
-environment, and an install over it can leave a mix of versions no one has tested.
+environment, and an install over it can leave a mix of versions no one has tested. ``<venv>`` is ``/home/lnl/env`` and the
+site's folder ``/home/lnl/lnldb``: ``passenger_wsgi.py`` has both written in it.
 
-1. Back up the database, and note the commit that is live now (``git rev-parse HEAD``).
+1. Note the commit that is live now (``git rev-parse HEAD``), take the site down in Apache
+   (:ref:`deploy-many-migrations`) and back up the database (:ref:`deploy-backup`). A process that Passenger starts
+   between step 2 and step 5 finds new code and no environment, and fails.
 2. Check out the new release.
-3. Move the old environment aside, keeping it for a rollback, and build the new one at the same path, so Passenger's
-   ``PassengerPython`` setting does not change:
+3. Move the old environment aside, keeping it for a rollback, and build the new one at the same path, since its scripts
+   hold that path:
 
    .. code-block:: bash
 
@@ -343,7 +414,6 @@ environment, and an install over it can leave a mix of versions no one has teste
        <venv>/bin/pip install --upgrade pip
        <venv>/bin/pip install -r requirements_server.txt
 
-   The site keeps serving with the processes already running until the restart in step 5.
 4. Check it before switching over:
 
    .. code-block:: bash
@@ -351,12 +421,55 @@ environment, and an install over it can leave a mix of versions no one has teste
        <venv>/bin/python manage.py check
        <venv>/bin/python manage.py migrate --plan
 
-5. ``migrate``, ``collectstatic --noinput`` and ``touch tmp/restart.txt``, as in a routine release.
+5. ``migrate``, ``collectstatic --noinput`` and ``touch tmp/restart.txt``, as in a routine release. Then bring the site
+   back in Apache.
 6. Check by hand what the tests cannot (below).
 
-To roll back: check out the noted commit, move the new environment away, move ``<venv>-previous`` back to
-``<venv>``, and restart. Moving the environment back to its own path makes it work again as it was. Once the release
-has run without trouble for a while, delete ``<venv>-previous``.
+To roll back: undo the migrations or, after many of them, put the backup back. Then check out the noted commit, move the
+new environment away, move ``<venv>-previous`` back to ``<venv>``, and restart. Moving the environment back to its own path
+makes it work again as it was. Once the release has run without trouble for a while, delete ``<venv>-previous``.
+
+
+The first release of finance and the events overhaul
+====================================================
+
+This one is both of the above: over 200 migrations, and nearly every package. ``docs/plans/deploy.md`` has the decisions
+behind it and the longer list for afterward. Migrating took between four and seven minutes on a laptop, and migrating
+backward on real rows stopped partway, at ``events.0022``. None of this section has been tried on the server.
+
+Before the day:
+
+1. Copy what is worth keeping of production's onboarding screens and custom pages out of its admin. The migration
+   ``pages.0009`` drops both.
+2. Open *Redirects* in production's admin (they are rows there, not code). Each one that leads to a page of the club's
+   public website needs that page to exist: ``/workorder/`` goes to one. The letters, the emails and the new member
+   wizard link to ``/contact``, ``/join-slack``, ``/bible``, ``/crew``, ``/work-announcements/``, ``/legal/privacy/`` and
+   ``/legal/opt-out``. LNLDB has no such pages, so each needs one on the public website or a redirect.
+3. In ``.env``, add ``SLACK_SIGNING_SECRET`` and ``SENTRY_DSN``. The code that is live now ignores them.
+
+On the day:
+
+4. Take out the crontab lines for ``send_start_end`` and ``scrape_ldap``, if they are there: neither command exists any
+   more. There is no line for ``run_scheduled_jobs`` yet, so there is none to comment out.
+5. Follow `A release that changes Python or replaces most packages`_, steps 1 to 6.
+6. Move the private files, which also adds ``PRIVATE_MEDIA_ROOT`` (`Private files`_).
+7. Run these, reading what each lists before running it for real. Each command's file says what it does:
+
+   .. code-block:: bash
+
+       python manage.py load_terms
+       python manage.py import_wpi_ids                          # lists only; --save writes
+       python manage.py close_finished_events --dry-run
+       python manage.py projection_cleanup list events.csv      # then "move events.csv"
+       python manage.py load_analytics_choices <file> --dry-run
+
+8. Last, add the line for ``run_scheduled_jobs`` (`Scheduled jobs`_). Its first run acts at once: it marks past confirmed
+   events Happened, sends the survey for events of the last 30 days, and closes old check-ins and asks each person when
+   they left.
+9. Once the release has settled, take out of ``.env`` what nothing reads any more: ``AWS_S3_HOST``, ``CAS_SERVER_URL``,
+   ``CCC_PASS``, ``CRYPTO_KEY``, ``RT_API_KEY``, ``SLACK_TARGET_TFED``, ``SLACK_TARGET_TFED_DB``, ``SNIPE_USERNAME``,
+   ``SNIPE_PASSWORD`` and everything that starts with ``MDM_``, ``SPOTIFY_`` or ``TFV_``. Going back to the old code needs
+   them.
 
 
 Checks after a release
@@ -371,7 +484,8 @@ server's own Pango. After a release that changes packages, check by hand:
   Report Form with a PDF receipt in it.
 - Add someone who has never logged in, by picking them from WPI's directory in a people picker, and check their account
   has their WPI ID, read from the directory's ``employeeId``.
-- Send a meeting notice, and post to Slack's testing channel.
+- Send a meeting notice. Set your own notices to Slack in Preferences, have someone put you on a test event's crew, and
+  check that the message comes.
 - Add a file to an event and open it.
 - Open ``lnl.wpi.edu/crew`` on a phone: it should end at the check-in page.
 - Subscribe to a calendar feed.

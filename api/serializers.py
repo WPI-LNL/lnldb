@@ -75,7 +75,7 @@ class MeetingSerializer(serializers.ModelSerializer):
 def notification_class(notice):
     """How much say a reader has over a notice, as the reference numbers it: 1 can't be silenced, 2 is silenced once
     seen and 3 can be silenced by hand. A notice for the whole site is 1 unless it is an alert that can be dismissed."""
-    if notice.target in ('all', 'All'):
+    if notice.target.lower() == 'all':  # however it is typed: api.views finds it either way
         return 2 if notice.dismissible is True and notice.format == 'alert' else 1
     return 3 if notice.dismissible is True else 2
 

@@ -31,8 +31,9 @@ How it works
   into ``emails/email_letter``. A
   subject is filled by ``letters.fill_subject``, which keeps it to one line, since a list placeholder there would break
   the email's header; every other email's subject goes through ``generators.one_line`` for the same reason. ``{% letter
-  %}`` fills its HTML with the values escaped (``letters.escape_markdown``), since they are what people typed, such as
-  an event's name, and must not make a link in an LNL email.
+  %}`` fills its HTML with the values escaped (``letters.typed``), since they are what people typed, such as an event's
+  name, and must not make a link in an LNL email, not even a bare address. Words of our own keep their Markdown: a list,
+  or text marked safe. The text part has a typed value exactly as typed (``letters.text_of``).
 - **The Emails page** (People, *Emails*, ``views.preview_list``) previews every email with invented data for officers.
   A letter has *Edit* for whoever has its permission (``views.letter_edit``): the subject (a part whose subject is
   written in code has none) and body, a preview that redraws a moment after you stop typing, and only for words it
@@ -70,6 +71,8 @@ in the ``unsub`` block.
   ``|markdown``, which is for pages.
 - **A table of rows with headings** (the events in a meeting notice) has no ``role="presentation"``, so a screen reader
   reads its headings. Only a table that lays the email out carries it.
+- **Paying a bill.** Its email has the *Pay with Workday* button only for an event with the Workday form
+  (``workday_form_hash``). One from the old system has none.
 - **Email addresses are** ``mailto:`` links. The opt-out link is ``https://lnl.wpi.edu/legal/opt-out``. It must not
   have a trailing slash, because the version with the slash is a broken page (#995).
 

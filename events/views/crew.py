@@ -133,7 +133,11 @@ def my_calls(request):
     """Where a person is expected, soonest first: their crew rows and what they signed up for as a stagehand."""
     unfinished = CrewAttendanceRecord.objects.filter(user=request.user, forgot=True, checkout__isnull=True) \
         .select_related('event')
-    return render(request, 'mycalls.html', {'calls': crew.calls_of(request.user, timezone.now() - timedelta(hours=12)),
+    calls = crew.calls_of(request.user, timezone.now() - timedelta(hours=12))
+    prefetch_related_objects([call.event for call in calls], 'kind')
+    for call in calls:  # one stays listed for a while after it ends, when it can't be changed any more
+        call.can_change = call.signed_up and crew.can_sign_up(request.user, call.event)
+    return render(request, 'mycalls.html', {'calls': calls,
                                             'unfinished': unfinished,
                                             'checked_in': crew.current_check_in(request.user)})
 
@@ -303,9 +307,10 @@ def bulk_checkin(request):
         if event is None:
             return _notice(request, "Bulk check-in", "Check-in isn't open for that event", "Either it isn't on now, or it isn't yours.")
         result, name = None, ""
-        if request.method == 'POST' and BulkCheckinForm(request.POST, result=None, user_name=None,
-                                                        event=event.event_name).is_valid():
-            result, name = _swipe(request, event, request.POST['id'])
+        if request.method == 'POST':
+            swiped = BulkCheckinForm(request.POST, result=None, user_name=None, event=event.event_name)
+            # The number as the form read it, not as it was typed. Anything that isn't a number is said to be no ID.
+            result, name = _swipe(request, event, swiped.cleaned_data['id']) if swiped.is_valid() else ("fail", "")
         form = BulkCheckinForm(result=result, user_name=name, event=event.event_name)
         return _step(request, form, "Bulk check-in", reverse("events:crew-bulk"), "Pick another event", sub=event)
     if not events.exists():

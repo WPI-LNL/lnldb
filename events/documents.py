@@ -15,7 +15,7 @@ from django.utils.text import slugify
 
 from events import pricing
 from events.models import BaseEvent, Document, Event2019, EventGroup, StatusChange
-from events.states import BEFORE_REVIEW, State
+from events.states import BEFORE_REVIEW, UNDECIDED, State
 from events.tell import link_to, tell_exec
 
 
@@ -214,5 +214,7 @@ def accept(document, who, user=None, note=''):
     document.accepted_recorded_by = user
     document.save()
     about = document.about
-    tell_exec('Quote accepted: %s' % about, '%s accepted quote %d for %s.%s\n\nNothing is confirmed until an officer '
-              'confirms it: %s' % (who, document.version, about, ' They said: "%s"' % note if note else '', link_to(about)))
+    waiting = any(event.state in UNDECIDED for event in events_of(about))
+    tell_exec('Quote accepted: %s' % about, '%s accepted quote %d for %s.%s\n\n%s%s' % (
+        who, document.version, about, ' They said: "%s"' % note if note else '',
+        'Nothing is confirmed until an officer confirms it: ' if waiting else '', link_to(about)))

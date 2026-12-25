@@ -95,7 +95,7 @@ def film_showing_new(request):
             url = reverse('projection:film-showing-attach', args=[film_showing.pk])
             return HttpResponseRedirect(url + ('?suggest=%d' % event.pk if event else ''))
     else:
-        named = event is not None and not film_showings.is_tbd(event.event_name)
+        named = event is not None and not film_showings.waits_for_title(event.event_name)
         read = film_showings.read_name(event.event_name) if named else {}
         form = FilmShowingForm(initial=dict(read, format=film_showings.format_for(read.get('format'))) if named else None)
     return render(request, 'form_crispy.html', {
@@ -111,7 +111,8 @@ def film_showing_edit(request, pk):
     was ticked."""
     film_showing = get_object_or_404(FilmShowing, pk=pk)
     old = film_showing.format
-    before = FilmShowing(title=film_showing.title, presents=film_showing.presents, format=film_showing.format)
+    before = FilmShowing(title=film_showing.title, year=film_showing.year, presents=film_showing.presents,
+                         format=film_showing.format)
     form = FilmShowingForm(request.POST or None, request.FILES or None, instance=film_showing)
     if request.method == 'POST' and form.is_valid():
         form.save()

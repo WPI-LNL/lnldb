@@ -819,10 +819,10 @@ def changes_client_type(org, fund):
     With no category to say, the fund on file is what classifies the client's
     events that have none of their own (:func:`client_type_answer`), so one
     show paid from another department's fund must not reclassify the rest of
-    them.
+    them. A client whose category does say can have any fund.
     """
     held = getattr(org, 'workday_fund', None)
-    return (held is not None and fund is not None
+    return (held is not None and fund is not None and not _counts_as(getattr(org, 'category_id', None))
             and _client_type_of_fund(held) != _client_type_of_fund(fund))
 
 
@@ -4062,8 +4062,9 @@ class ParsedTransaction(models.Model):
             if problem and line is None:
                 what = "budget" if fund.draws_on_budget else "request"
                 check(errors, 'fr_line_target', self, 'sga-spending-no-line', (
-                    "%s If SGA is taking money back, name the %s under SGA %s instead."
-                    % (problem, what, "budget" if fund.draws_on_budget else "funding request")),
+                    "%s If SGA is taking money back, name the %s under “%s” instead."
+                    % (problem, what, "Returned to SGA from budget" if fund.draws_on_budget
+                       else "SGA took back money for")),
                     fingerprint=fund.pk)
             elif problem:
                 check(errors, 'fr_line_target', self, 'line-wrong-fund', problem,
@@ -4185,11 +4186,12 @@ class ParsedTransaction(models.Model):
         """
         Settle the partition and the date before writing.
 
-        This runs on every write, including the ones that skip validation
-        entirely (bulk actions, the shell, data migrations) which is
-        exactly why the partition rules are applied here and not only in
-        ``clean()``. See the comment below for which of the two sources of a
-        partition is allowed to override a deliberate answer, and which is not.
+        This runs on every save, including one that skips validation (the
+        shell), which is why the funding request's side is applied here and not
+        only in ``clean()``. The written reason for counting on the other side
+        from the account is asked only in ``clean()``. See the comment below for
+        which of the two sources of a partition is allowed to override a
+        deliberate answer, and which is not.
         """
         self._normalize_blanks()
         self._take_routing_from_purchase()

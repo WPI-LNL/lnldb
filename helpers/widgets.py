@@ -15,6 +15,8 @@ from django import forms
 
 from helpers.util import row_id
 
+UNPICKED = "Pick one from the list, or clear the box."
+
 
 class NativeDateInput(forms.DateInput):
     """``<input type="date">``."""
@@ -60,6 +62,15 @@ def use_native_date_widgets():
     forms.SplitDateTimeField.widget = NativeSplitDateTimeWidget
 
 
+class Unpicked(str):
+    """What a one-value picker sent when a name was typed in its box and none was picked."""
+
+
+class Picked(list):
+    """The ids a several-value picker sent. ``typed`` is what was left in its box."""
+    typed = ''
+
+
 def pickers_take_only_row_ids():
     """Make every name picker (django-ajax-selects) read only what could be a row's id (``helpers.util.row_id``) from
     what was sent. The picker's script only ever sends ids. Anything else, which takes a hand-altered post, is read as
@@ -67,29 +78,52 @@ def pickers_take_only_row_ids():
     again, and the forms that read a list of ids raise on the first word.
 
     A row deleted while the form was open is an error on a picker that takes one, and its box comes back empty. A picker
-    that takes several goes on without it."""
+    that takes several goes on without it.
+
+    A name typed and never picked is an error (``UNPICKED``), and comes back in the box. A post with only the ids, a
+    box whose name was picked and a box left empty are not."""
     from ajax_select import registry
     from ajax_select.fields import (AutoCompleteSelectField, AutoCompleteSelectMultipleField,
                                     AutoCompleteSelectMultipleWidget, AutoCompleteSelectWidget)
-    draw, clean_one, clean_several = (
-        AutoCompleteSelectWidget.render, AutoCompleteSelectField.clean, AutoCompleteSelectMultipleField.clean)
+    draw, draw_many, clean_one, clean_several, changed = (
+        AutoCompleteSelectWidget.render, AutoCompleteSelectMultipleWidget.render, AutoCompleteSelectField.clean,
+        AutoCompleteSelectMultipleField.clean, AutoCompleteSelectMultipleField.has_changed)
+
+    def typed_in(data, name):
+        return str(data.get(name + '_text') or '').strip()  # the box's own name, in site_tmpl/ajax_select/
 
     def one(self, data, files, name):
         value = data.get(name)
-        return value if row_id(str(value)) is not None else None
+        if row_id(str(value)) is not None:
+            return value
+        return Unpicked(typed_in(data, name)) or None
 
     def several(self, data, files, name):
-        return [pk for pk in str(data.get(name) or '').split('|') if row_id(pk) is not None]
+        value = Picked(pk for pk in str(data.get(name) or '').split('|') if row_id(pk) is not None)
+        value.typed = typed_in(data, name)
+        return value
 
-    def draw_one(self, name, value, *args, **kwargs):
+    def draw_one(self, name, value, attrs=None, *args, **kwargs):
+        if isinstance(value, Unpicked):
+            return draw(self, name, None, dict(attrs or {}, value=value), *args, **kwargs)
         try:
-            return draw(self, name, value, *args, **kwargs)
+            return draw(self, name, value, attrs, *args, **kwargs)
         except Exception as error:
             if not isinstance(error.__cause__, IndexError):  # the widget's own "cannot find object"
                 raise
-            return draw(self, name, None, *args, **kwargs)
+            return draw(self, name, None, attrs, *args, **kwargs)
+
+    def draw_several(self, name, value, attrs=None, *args, **kwargs):
+        if getattr(value, 'typed', ''):
+            attrs = dict(attrs or {}, value=value.typed)
+        return draw_many(self, name, value, attrs, *args, **kwargs)
+
+    def several_changed(self, initial, data):
+        return bool(getattr(data, 'typed', '')) or changed(self, initial, data)
 
     def still_there(self, value):
+        if isinstance(value, Unpicked):
+            raise forms.ValidationError(UNPICKED, code='unpicked')
         try:
             return clean_one(self, value)
         except forms.ValidationError:
@@ -98,13 +132,21 @@ def pickers_take_only_row_ids():
             raise
 
     def those_still_there(self, value):
+        typed, picked = getattr(value, 'typed', ''), []
         if value:
-            found = {str(row.pk) for row in registry.get(self.channel).get_objects(value)}
+            lookup = registry.get(self.channel)
+            rows = lookup.get_objects(value)
+            found = {str(row.pk) for row in rows}
             value = [pk for pk in value if str(pk) in found]
+            picked = [lookup.get_result(row) for row in rows] if typed else []
+        if typed and typed not in picked:
+            raise forms.ValidationError(UNPICKED, code='unpicked')
         return clean_several(self, value)
 
     AutoCompleteSelectWidget.value_from_datadict = one
     AutoCompleteSelectWidget.render = draw_one
     AutoCompleteSelectField.clean = still_there
     AutoCompleteSelectMultipleWidget.value_from_datadict = several
+    AutoCompleteSelectMultipleWidget.render = draw_several
+    AutoCompleteSelectMultipleField.has_changed = several_changed
     AutoCompleteSelectMultipleField.clean = those_still_there

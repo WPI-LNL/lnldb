@@ -11,6 +11,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
+from data.templatetags.lnldb_tags import pager_context
 from events.tests.generators import LeadFactory, Event2019Factory, UserFactory
 from meetings.models import Meeting, MeetingType
 
@@ -34,6 +35,13 @@ class SharedPagerTests(ViewTestCase):
         self.assertIn('href="?page=100&amp;status=all"', html)        # the last page, filters kept
         self.assertIn('href="?page=1&amp;status=all"', html)
         self.assertIn('name="status" value="all"', html)              # the box carries the filters
+
+    def test_a_gap_of_one_page_is_that_page(self):
+        def shown(number):
+            page = Paginator(range(10), 1).get_page(number)
+            return [link['number'] for link in pager_context(RequestFactory().get('/'), page)['links']]
+        self.assertEqual(shown(5), [1, 2, 3, 4, 5, 6, 7, None, 10])
+        self.assertEqual(shown(1), [1, 2, 3, None, 10])
 
     def test_one_page_draws_nothing(self):
         self.assertNotIn('lnl-pager', self.render(Paginator(range(3), 10).get_page(1)))

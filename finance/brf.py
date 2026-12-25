@@ -31,7 +31,7 @@ from django.db.models import F
 from finance.frrf import Purchase, Receipt, receipt_for, still_encumbered, with_receipts
 from finance.models import (ZERO, FundBehaviour, ParsedTransaction, WorkdayTransaction,
                             fiscal_year_for, fund_source_for_tracking, money)
-from finance.suggestions import parse_memo
+from finance.suggestions import _is_sga_journal_entry, parse_memo
 
 #: What the Undergraduates box takes: plain digits, few enough for its column.
 UNDERGRADUATES = re.compile(r'^[0-9]{1,9}$')
@@ -177,7 +177,8 @@ def unsettled_lines(budget, numbers):
     """
     Spending in the queue that will be missing from the form until it is
     settled: lines quoting one of the budget's Request IDs, or tracked to the
-    budget's fund, in the budget's year.
+    budget's fund, in the budget's year. Not money going back to SGA, which
+    is tracked to it too.
     """
     found = []
     for txn in (WorkdayTransaction.objects.unreconciled().filter(net_amount__lt=0)
@@ -186,7 +187,8 @@ def unsettled_lines(budget, numbers):
             continue
         quoted = parse_memo(txn.journal_line_memo or txn.memo).budget_line
         tracked = fund_source_for_tracking(txn.worktag('tracking'))
-        if (quoted and quoted in numbers) or (tracked is not None and tracked.draws_on_budget):
+        if (quoted and quoted in numbers) or (tracked is not None and tracked.draws_on_budget
+                                              and not _is_sga_journal_entry(txn)):
             found.append(txn)
     return found
 

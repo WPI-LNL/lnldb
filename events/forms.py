@@ -8,11 +8,13 @@ read-only. That is how one event form serves a crew chief, the VP and the Treasu
 """
 import datetime
 import decimal
+import hashlib
+import json
 import re
 import uuid
 from operator import attrgetter
 
-from ajax_select import make_ajax_field
+from ajax_select import make_ajax_field, registry
 from ajax_select.fields import (AutoCompleteSelectField,
                                 AutoCompleteSelectMultipleField)
 from crispy_forms.bootstrap import FormActions
@@ -25,13 +27,15 @@ from django.db import transaction
 from django.db.models import Model, Q, prefetch_related_objects
 from django.forms import ModelChoiceField, ModelMultipleChoiceField, TextInput
 from django.utils import timezone
+from django.utils.crypto import get_random_string
+from django.utils.functional import cached_property
 from django.utils.html import format_html, format_html_join
 from easymde.widgets import EasyMDEEditor
 
 from accounts.lookups import load_picked
 from data.forms import (DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst, Section,
                         SplitDateTimeField, form_footer)
-from data.templatetags.lnldb_tags import format_range
+from data.templatetags.lnldb_tags import format_range, when
 from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent, CalendarNote, Category, CCReport, ClientCategory, CrewNote, CrewSignup,
                            Discount, Event, Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
@@ -87,6 +91,100 @@ def limit_length(field, before):
             raise ValidationError("That's {:,} characters. Keep it under {:,}, and attach anything longer as a file.".format(
                 len(text), LONGEST_TEXT))
     field.validators.append(check)
+
+
+def _mark(value):
+    """A short mark of what a box holds, the same whether it was read from the database or sent back by the browser."""
+    if isinstance(value, datetime.datetime):
+        value = value.astimezone(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M')
+    elif isinstance(value, Model):
+        value = value.pk
+    elif value is not None and not isinstance(value, str) and hasattr(value, '__iter__'):
+        value = sorted(str(getattr(each, 'pk', each)) for each in value)
+    text = '' if value is None else str(value).replace('\r\n', '\n').strip()
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+class SinceOpened:
+    """Stops a save from undoing what someone else saved while the page was open.
+
+    The page carries ``opened_with``, a mark of what each box held (``partials/_since_opened.html``). When a save would
+    write over something that changed since (``held_back``), the view makes the form again from what is saved now, puts
+    back what this person typed (``put_back``) and saves nothing. That page carries new marks, so pressing Save again
+    goes through. A page that sent no marks saves as if it was just opened."""
+
+    #: Boxes the site fills by itself too: confirming an event sets who can see it, and saving its services its automatic
+    #: discounts. One this person didn't touch keeps what it holds now.
+    SITE_SETS = ('visibility', 'applied_discounts')
+
+    def full_clean(self):
+        for name in set(self.SITE_SETS) & set(self.fields) if self.is_bound else ():
+            now, before = self.get_initial_for_field(self.fields[name], name), self._opened.get(name)
+            if _mark(now) != before == _mark(self[name].data):
+                self.data = self.data.copy()
+                self.data.setlist(name, [each.pk for each in now] if isinstance(now, list) else [now])
+        super().full_clean()
+
+    @property
+    def _marks(self):
+        return {name: _mark(self.get_initial_for_field(field, name)) for name, field in self.fields.items()
+                if not field.disabled}
+
+    @cached_property
+    def opened_with(self):
+        """What the page's hidden box holds. A page sent back with something to fix still says what it was opened with."""
+        return self.data.get('opened', '') if self.is_bound else json.dumps({**self._marks, 'page': get_random_string(8)})
+
+    @cached_property
+    def _opened(self):
+        try:
+            opened = json.loads(self.opened_with or '{}')
+        except (ValueError, RecursionError):
+            return {}
+        return opened if isinstance(opened, dict) else {}
+
+    def held_back(self, request):
+        """Whether a valid form has to wait, because it would write over boxes that changed since the page was opened
+        (``overtaken``). What the same page saved itself doesn't count, for someone who goes Back to it to mend a word."""
+        opened, page = self._opened, self._opened.get('page')
+        sent = {name: _mark(self.cleaned_data.get(name)) for name in self.changed_data}
+        last, mine = request.session.get('saved_from', (None, {}))
+        if last != page:
+            mine = {}
+        self.overtaken = [name for name, now in self._marks.items()
+                          if sent.get(name, now) != now != opened.get(name, now) and mine.get(name) != now]
+        if page:
+            request.session['saved_from'] = [page, {**mine, **sent}]
+        return bool(self.overtaken)
+
+    def _typed(self):
+        """What this person changed on the page, by box, as an unsent form takes it. For a form that is valid."""
+        typed = {name: self.cleaned_data.get(name) for name in self.changed_data}
+        return {name: value.pk if isinstance(value, Model) else value for name, value in typed.items()
+                if _mark(value) != self._opened.get(name)}
+
+    def put_back(self, sent):
+        """On a form just made from what is saved now: put back what was typed on ``sent``, and say what had changed, as
+        ``(box, what it holds now, whether theirs is in the box instead)``."""
+        may = json.loads(self.opened_with)  # the marks of what is saved, before the boxes take what was typed
+        typed = {name: value for name, value in sent._typed().items() if name in may}
+        changed = {self.saved_as(name): name in typed for name in sent.overtaken if name in may}
+        self.initial.update(typed)
+        return [(*saved, theirs) for saved, theirs in changed.items()]
+
+    def saved_as(self, name):
+        """A box's label and what it holds, in words."""
+        field, value = self.fields[name], self.get_initial_for_field(self.fields[name], name)
+        if hasattr(field, 'channel') or isinstance(field, ModelChoiceField):
+            keys = [getattr(each, 'pk', each) for each in (value if isinstance(value, (list, tuple)) else [value]) if each]
+            found = registry.get(field.channel).get_objects(keys) if hasattr(field, 'channel') \
+                else field.queryset.filter(pk__in=keys)
+            value = ', '.join(str(each) for each in found)
+        elif isinstance(field, forms.ChoiceField):
+            value = dict(field.choices).get(value, value)
+        elif isinstance(field, forms.BooleanField):
+            value = "ticked" if value else "not ticked"
+        return str(self[name].label), when(value)
 
 
 def may_move(user, event, start=False):
@@ -328,7 +426,7 @@ class Times:
         return cleaned
 
 
-class EventApprovalForm(Times, forms.ModelForm):
+class EventApprovalForm(SinceOpened, Times, forms.ModelForm):
     """What the VP can change while confirming: description, notes, times, clients, the LNL contact, and the payer and
     bulk billing unless the event's group decides them, plus the
     service levels on a 2012 event. A 2019 event's services are listed on the page, which links to their own."""
@@ -513,6 +611,12 @@ class TermYearForm(forms.Form):
             for term in self.terms:
                 term.save()
         return self.terms
+
+
+def not_the_last_year(day):
+    """Refuse a day in the year 9999, which has no day after it to work out."""
+    if day.year == datetime.MAXYEAR:
+        raise ValidationError("Check the year.")
 
 
 class CalendarNoteForm(forms.ModelForm):
@@ -741,7 +845,7 @@ class EventAccess(KindAccess):
     )
 
 
-class InternalEventForm(KindAndVisibility, FieldAccessForm):
+class InternalEventForm(SinceOpened, KindAndVisibility, FieldAccessForm):
     """The edit form for a 2012 event. Which fields a person can change depends on their permissions on the event
     (``FieldAccess``)."""
 
@@ -890,7 +994,7 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
     otherservices = ModelMultipleChoiceField(queryset=Service.objects.filter(enabled_event2012=True), required=False)
 
 
-class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
+class InternalEventForm2019(SinceOpened, Times, KindAndVisibility, FieldAccessForm):
     """The new and edit form for a 2019 event, used by ``events.views.mkedrm.eventnew``. Services aren't on it: they
     have their own page (``ServicesForm``). The page (``site_tmpl/event_form.html``) draws the fields itself, one section after another as
     ``SECTIONS`` lists them, so the form has no layout of its own.
@@ -926,8 +1030,8 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
             self.fields.pop('starts_as', None)  # its status changes on the event's page from here on
         else:
             self.fields.pop('entered_into_workday', None)  # the Treasurer's, and a new event has nothing to enter yet
-        if not self.instance.cancelled:
-            self.fields.pop('cancelled_reason', None)
+        if not self.instance.cancelled or (self.is_bound and 'cancelled_reason' not in self.data):
+            self.fields.pop('cancelled_reason', None)  # a page opened before it was canceled had no box for one
         if self.instance.group_id:
             # The group decides these for all its events.
             for name in ('billing_org', 'billed_in_bulk', 'lnl_own', 'program'):
@@ -1104,7 +1208,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
     )
 
 
-class EventReviewForm(forms.ModelForm):
+class EventReviewForm(SinceOpened, forms.ModelForm):
     """Review for billing: confirm the clients, the client to bill and the internal notes. The note goes in the status
     log, and is required when a warning asks for a reason."""
 
@@ -1113,6 +1217,7 @@ class EventReviewForm(forms.ModelForm):
         cautions = kwargs.pop('cautions', ())
         self.helper = FormHelper()
         self.helper.layout = Layout(
+            HTML('<input type="hidden" name="opened" value="{{ formset.opened_with }}">'),
             'org',
             DynamicFieldContainer('billing_org'),
             Field('internal_notes', css_class="col-md-6", size="15"),
@@ -1172,7 +1277,7 @@ def report_prompts():
         if ReportPrompt.objects.exists() else ''
 
 
-class ReportForm(forms.ModelForm):
+class ReportForm(SinceOpened, forms.ModelForm):
     """A crew chief report, on the one page everyone writes and changes them on (``events/views/reports.py``). Officers
     who can add reports also say whose a new one is (``choose``): empty means their own, unless it is ``someone_else``'s
     page, where a name is needed. A report already handed in keeps its author."""
@@ -1699,7 +1804,7 @@ class SignupForm(forms.ModelForm):
 NOTES_PLACEHOLDER = "Anything the crew should know. Paste a link to a plot or rider."
 
 
-class ServicesForm(forms.Form):
+class ServicesForm(SinceOpened, forms.Form):
     """Everything about an event's services on one page (``views/lines.services``), one part per category: every
     category the price list offers something in, and any with something booked. A part has its booked services, each
     with the service itself, anything else the client said and the answers to its questions, in an order that can be
@@ -1774,7 +1879,8 @@ class ServicesForm(forms.Form):
                 required=False, label="Remove", widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
             # Rewritten by line_order.js as the services are dragged
             self.fields[prefix + 'order'] = forms.IntegerField(
-                required=False, initial=line.order, widget=forms.HiddenInput(attrs={'data-order': ''}))
+                required=False, initial=line.order, widget=forms.HiddenInput(attrs={'data-order': ''}),
+                validators=ServiceInstance._meta.get_field('order').validators)  # no number the column can't hold
             row.update(service=prefix + 'service', remove=prefix + 'remove', order=prefix + 'order')
         answers = {answer.prompt_id: answer.text for answer in line.answers.all()}
         for prompt in line.service.prompts.all():
@@ -1789,7 +1895,19 @@ class ServicesForm(forms.Form):
         if not self.charges:
             limit_length(self.fields[prefix + 'detail'], line.detail)
         row['detail'] = prefix + 'detail'
+        if self.is_bound and prefix + ('service' if self.charges else 'detail') not in self.data:
+            # Booked since the page was opened: it had no boxes on it, so it goes in as it is
+            self.data = self.data.copy()
+            self.data.update({name: self.get_initial_for_field(self.fields[name], name)
+                              for name in (row['service'], row['order'], row['detail'], *(name for name, _ in row['answers']))
+                              if name and name not in self.data})
         return row
+
+    @property
+    def gone(self):
+        """Whether the page sent something in a box that is gone: its service was removed since, or swapped for one with
+        other questions."""
+        return any(text and name not in self.fields and re.match(r'line_[0-9]+_', name) for name, text in self.data.items())
 
     def _extra(self, extra, prices):
         """The box for one extra: a tick for a yes-or-no extra, else how many. Only for ``charges``."""
@@ -1799,8 +1917,9 @@ class ServicesForm(forms.Form):
             field = forms.BooleanField(required=False, initial=booked is not None,
                                        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
         else:
-            field = forms.IntegerField(required=False, min_value=0, initial=booked.quant if booked else 0,
-                                       widget=forms.NumberInput(attrs={'class': 'form-control lnl-qty'}))
+            field = forms.IntegerField(required=False, initial=booked.quant if booked else 0,
+                                       validators=ExtraInstance._meta.get_field('quant').validators,
+                                       widget=forms.NumberInput(attrs={'class': 'form-control lnl-qty', 'min': 0}))
         field.label, field.disabled = extra.name, not self.charges
         self.fields[name] = field
         return {'name': name, 'extra': extra, 'price': price, 'booked': booked}
@@ -1808,6 +1927,21 @@ class ServicesForm(forms.Form):
     def is_valid(self):
         valid = super().is_valid()
         return all([formset.is_valid() for formset in self.new_services]) and valid
+
+    def put_back(self, sent):
+        """The services typed on ``sent`` too, each in its category."""
+        added = {group['category']: group['new'] for group in sent.groups if group['new'] is not None}
+        for group in self.groups:
+            if group['new'] is not None:
+                group['new'] = added.get(group['category'], group['new'])
+        return super().put_back(sent)
+
+    def saved_as(self, name):
+        label, value = super().saved_as(name)
+        if name.endswith('_order'):
+            return "The order", "changed"
+        line = next((line for line in self.lines if name.startswith('line_%d_' % line.pk)), None)
+        return "%s: %s" % (line.service, label) if line else label, value
 
     def _drawn(self, groups):
         def bound(name):
@@ -1935,7 +2069,8 @@ class CopyForm(forms.Form):
     """When a copy of an event or a group is, what comes along, and whether to repeat it (``events/copying.py``)."""
     name = forms.CharField(max_length=128)
     date = forms.DateField(label="Starts on", help_text='Everything moves by the same number of days, to the same '
-                                                        'weekday next year.', widget=forms.DateInput(attrs={'type': 'date'}))
+                                                        'weekday next year.', widget=forms.DateInput(attrs={'type': 'date'}),
+                           validators=[not_the_last_year])
     location = GroupedModelChoiceField(
         queryset=Location.objects.filter(show_in_wo_form=True).select_related('building'), label="Place",
         group_by_field="building", group_label=lambda group: group.name)

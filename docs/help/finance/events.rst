@@ -11,7 +11,7 @@ It only knows what you tell it. A cost counts against a show once it is linked t
 making sure hired gear and payments are linked to the right event.
 
 .. caution::
-    **Permission Required:** View subledger
+    **Permission Required:** View the financial subledger
 
     Anyone who can see the finance pages can see the `Events` tab. Marking a bill paid needs permission to bill events,
     which Officers have.
@@ -60,17 +60,17 @@ The Events Tab
 --------------
 
 Choose a fiscal year in the filter bar. The tab lists every event that **ran** in that year and has anything linked to
-it, worst result first, with a summary of the whole year above. Tick `Include billed events with nothing linked yet` and
-click `Show` to also see shows that were billed but have nothing linked to them.
+it, worst result first, with a summary of the whole year above. Tick `Include billed events with nothing linked yet`
+to also see shows that were billed but have nothing linked to them.
 
 ==========================  ===========================================================================================
 Column                      What it shows
 ==========================  ===========================================================================================
 Billed                      The event's latest bill. A corrected bill replaces the earlier one rather than adding to
-                            it. For a multi-bill, this show's share.
-Received                    Payments linked to the event, and where the bill stands: not billed, no bill needed
-                            (you decided it is not billed), not billable (its kind is never billed), billed with
-                            nothing received, part received, received in full, or received with no bill.
+                            it. For a multi-bill, this show's share. With no bill, it says *not billed*, *no bill
+                            needed* (you decided it is not billed) or *not billable* (its kind is never billed).
+Received                    Payments linked to the event, with what is still owed and for how many days, or the day
+                            the bill was marked paid.
 Direct costs                Costs linked to the event, in parentheses as money going out. Costs paid from a funding
                             request or the SGA budget are shown as *paid by SGA*. Purchases logged in advance are
                             shown as *encumbered*.

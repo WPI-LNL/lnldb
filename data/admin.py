@@ -59,8 +59,9 @@ class QuickLinkAdmin(admin.ModelAdmin):
 class HomeSectionAdmin(admin.ModelAdmin):
     """
     Home's sections: shown or not, their order within their place, and which groups, officer positions or role groups
-    see them. The sections themselves are code (events/home.py), so there is one row per section: none can be added or
-    deleted here.
+    see them. The sections themselves are code (events/home.py), so there is one row per section and none is deleted
+    here. One is added only for a section that has no row yet: its migration makes none where the officer position it
+    looks for is missing.
     """
     list_display = ('__str__', 'where', 'order', 'active', 'seen_by', 'roles')
     list_display_links = ('__str__',)
@@ -80,7 +81,17 @@ class HomeSectionAdmin(admin.ModelAdmin):
         return [Case(*rank, default=len(places), output_field=IntegerField()).asc(), 'order']
 
     def has_add_permission(self, request):
-        return False
+        return super().has_add_permission(request) and bool(
+            {key for key, *rest in HOME_SECTIONS} - set(HomeSection.objects.values_list('key', flat=True)))
+
+    def get_readonly_fields(self, request, obj=None):
+        return self.readonly_fields if obj else ()
+
+    def save_model(self, request, obj, form, change):
+        if not change and 'order' not in form.changed_data:
+            # A new row keeps the section where it was without one.
+            obj.order = {key: order for key, name, place, order in HOME_SECTIONS}[obj.key]
+        super().save_model(request, obj, form, change)
 
     def has_delete_permission(self, request, obj=None):
         return False

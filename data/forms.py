@@ -28,13 +28,20 @@ class SavedLinesFirst:
     """
     A table of lines opens with its saved lines and no blank ones under them; its Add button makes one when wanted.
     With nothing saved it opens with one blank line to start on. Mixed in before Django's formset class. A formset sent
-    back keeps the lines the page sent, as Django counts them.
+    back keeps the lines the page sent, as Django counts them, and says so of one someone else has removed since.
     """
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if not self.is_bound:
             self.extra = 0 if self.initial_form_count() else 1
+
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        line = form.fields.get(self.model._meta.pk.name)
+        if isinstance(line, forms.ModelChoiceField):  # the hidden box that says which saved line this is
+            line.label = "This line"
+            line.error_messages['invalid_choice'] = "Someone else removed it. Take the line out with its red ×."
 
 
 class LinesInlineFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
@@ -47,14 +54,19 @@ class LinesModelFormSet(SavedLinesFirst, forms.BaseModelFormSet):
 
 class SplitDateTimeField(forms.SplitDateTimeField):
     """A date box and a time box. On the night the clocks go back, a time in the hour that comes twice is read as the first
-    of the two, where Django refuses it. A time in the hour skipped in spring is still refused."""
+    of the two, where Django refuses it. A time in the hour skipped in spring is still refused, and so is one past the
+    last day a computer can hold, the end of the year 9999 in UTC."""
 
     def compress(self, data_list):
         if data_list and not any(value in self.empty_values for value in data_list):
             typed = datetime.datetime.combine(*data_list)
             moment = timezone.make_aware(typed)
             # Through UTC, where a time that doesn't exist comes back as another one
-            if timezone.make_naive(moment.astimezone(datetime.timezone.utc)) == typed:
+            try:
+                utc = moment.astimezone(datetime.timezone.utc)
+            except OverflowError:
+                raise ValidationError(self.error_messages['invalid_date'], code='invalid_date') from None
+            if timezone.make_naive(utc) == typed:
                 return moment
         return super().compress(data_list)
 

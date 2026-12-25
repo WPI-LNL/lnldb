@@ -10,7 +10,8 @@ Profiles
 
 A profile (``/db/members/<id>/detail/``, ``accounts.views.UserDetailView``) opens for the person themselves. A
 member's also opens for whoever has ``accounts.view_member``, and a client's or unaffiliated account's for people who
-share an event or a client with them (``accounts/perms.py``). Sharing an event means both are among whoever submitted
+share an event or a client with them, or belong to a client associated with one of theirs, one step only
+(``accounts/perms.py``). Sharing an event means both are among whoever submitted
 it, asked for it or leads it as a crew chief. Its LNL contact sees those people and is not seen through it, and a
 2012 event's crew are seen and see nobody through it. The viewer's own events are read once a request, and again
 once an events row has been saved or deleted, so a page of names asks once more for each name.
@@ -21,15 +22,17 @@ them all.
 *Edit profile* (``accounts.views.UserUpdateView``) opens for the person themselves and for whoever holds
 ``accounts.change_user``, ``accounts.change_membership`` or ``accounts.edit_mdc``. The last two open someone else's
 with only their own fields to change. Which fields each may change is in ``accounts.forms.UserEditForm``; the rest are
-shown read-only. Making
-someone with no group an associate member sends them the welcome email (:doc:`emails`). Taking someone out of Officer
+shown read-only, or left out on someone else's for whoever may change only the memberships or the MDC. Making
+someone with no group an associate member sends them the welcome email (:doc:`emails`), or says there is no address to send it to. Taking someone out of Officer
 empties the position they held, and exec's Slack channel follows who is put in or taken out. *Update officer photo*
 (``accounts.views.officer_photos``, ``accounts.change_membership``) sets the headshot the club's website shows.
+In the admin, giving a position to someone else shows the new holder's own photo, or none.
 
 The member lists (``accounts.views.BaseUserList`` and a class for each group, template ``users.html``,
 ``accounts.view_member``) are one page each, by surname, with a find box. The Associate list has a *Still a student*
 box (``student_filter``, ``?student=1``), which keeps those whose class year hasn't passed and anyone with none, the
-same rule as the people search (``data.search.People.still_students``).
+same rule as the people search (``data.search.People.still_students``). The *Unaffiliated users* list needs
+``accounts.view_user`` instead.
 
 Logging in
 ----------
@@ -84,7 +87,8 @@ admin:
   officer or another staff account.
 
 A password is stricter: only the person themselves or a superuser sets one (``User.may_set_password``), on the site and
-in the admin.
+in the admin. On the profile form only a superuser changes a username; in the admin, whoever may change that person's
+login does. Changing another person's email on that form also takes ``accounts.change_user``.
 
 In the admin, only a superuser uses *Add user*, and only a superuser may change, deactivate or delete a superuser. Groups and staff status are read only there
 without ``accounts.change_membership``, and only a superuser may add, change or delete a group itself (whoever has
@@ -121,11 +125,12 @@ the name a radio shows for it. *Members* keeps the list to *Active and officers*
 Members without an MDC are left out of both. LNL's own radios (``Radio``), such as spares that aren't any one
 member's, follow the members in the table and in both files: the radio name is the radio's name in capitals, cut to 12
 characters (``Radio.mdc_name``), and the XPR contact name is its name cut to 16. Whoever has ``accounts.edit_mdc``
-(the Repeater Manager group) adds, changes and removes them on *Edit radios* (``/db/members/mdc/radios/``,
+(the Repeater Manager group; ``fixtures/groups.json`` gives it to Officer too) adds, changes and removes them on *Edit radios* (``/db/members/mdc/radios/``,
 ``accounts.views.radios``), opened from the Checkout view; the admin has them too. Radios only read an MDC's first
 four characters, so the form refuses a radio whose first four match a member's or another radio's
 (``accounts.models.mdc_key``). Radios are compared by what the table holds once saved, so an MDC can move from one
-radio to another, or two can swap, in one save (``forms.RadioFormSet``), and the Radio IDs page warns of any MDC two
+radio to another, or two can swap, in one save (``forms.RadioFormSet``); a radio someone else added since the table was
+opened counts too. The Radio IDs page warns of any MDC two
 people or radios share, which can happen when a member's own MDC is edited. A radio the radio log has, or one that is
 out, can't be removed (``forms.RadioFormSet``); untick *Can be checked out* instead.
 
@@ -216,7 +221,8 @@ Home (``events.views.indices.admin``) sends an LNL member who hasn't been onboar
 minute of it, until they finish. It leads to the profile wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which
 asks for their details, their contact information, and then whether they agree to the LNL Repeater Guidelines (above),
 a step left out for someone who already has. Each step says which it is ("Step 2 of 3"), and the last one's button
-says Finish. The phone number isn't checked. Finishing sets ``User.onboarded``.
+says Finish. Opening the wizard again, by going back or in a second tab, starts at the first step with what was typed so
+far, which is kept with the login until it is finished. The phone number isn't checked. Finishing sets ``User.onboarded``.
 Someone whose profile is locked is sent back to Home instead, and so is anyone who isn't an LNL member: class year,
 WPI box, WPI ID and the guidelines are a member's, as on the profile form. An address is saved from whichever of its
 four boxes are filled.
@@ -240,7 +246,7 @@ A person's WPI ID (``User.student_id``) is how a card swipe at check-in finds th
   The account's username is the person's ``onPremisesSamAccountName``, as a login's is, so their first login finds the
   account the picker made (ignoring case) instead of making a second; someone without one can't log in through WPI and
   isn't offered. An account that already had the username is left alone, since it may be someone else's.
-  The picker asks the directory only when nobody here matches, three letters or more were typed and the request is
+  When two people found have the same name, each shows with their username. The picker asks the directory only when nobody here matches, three letters or more were typed and the request is
   the box's own (jQuery's ``X-Requested-With`` header; the address opened any other way searches accounts only), and a search
   that found nobody is remembered for five minutes, because the page waits while the directory answers.
 - **Once, for accounts made before:** ``python manage.py import_wpi_ids``, run on the server, which has the Graph
@@ -282,6 +288,9 @@ which start as the figures below, and the page states the ones in use:
   counts.
 - **To make associate:** people in no group with any hours or meeting in those last 8 weeks.
 - **On away status:** every Away member, with the end date or *no end date*. Nothing ends it for them.
+
+The first two count hours only on events whose kind has *Counts for activity* ticked. A row of hours with none in it, as
+an old check-in left, counts for none of these.
 
 Every list is by last name. These are suggestions: nobody's group changes until someone changes it on their profile.
 

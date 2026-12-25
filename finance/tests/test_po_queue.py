@@ -11,9 +11,11 @@ from, so a loop of wrong shipments, bills and credits nets to nothing.
 The data is invented.
 """
 import datetime
+import html
 from decimal import Decimal
 from unittest import mock
 
+from django.db import transaction
 from django.urls import reverse
 from reversion.models import Version
 
@@ -429,6 +431,25 @@ class CreditTests(POQueueTestCase):
                                     HTTP_X_REQUESTED_WITH='XMLHttpRequest').json()
         self.assertIn('no longer encumbered', response['message'])
         self.assertEqual(self.encumbered(), Decimal('0.00'))
+
+    def test_undoing_a_credit_a_later_bill_has_drawn_says_what_to_put_right(self):
+        """ None of it is there to come off, and undoing the later bill puts it back. """
+        ajax = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}
+        _, refund = self.refunded()
+        later = self.journal_line('Supplier Invoice: 4-SINV', '-50.00')
+        self.match(later)
+        self.assertEqual(self.encumbered(), Decimal('0.00'))
+        said = "$50.00 that the credit had put on “%s” has been used" % self.header.description
+        pages = {
+            'finance:unreconcile': lambda url: self.client.post(url, **ajax).json()['message'],
+            'finance:entry-delete': lambda url: html.unescape(self.client.post(url, follow=True).content.decode()),
+        }
+        for name, send in pages.items():
+            with self.subTest(name), transaction.atomic():
+                pk = refund.pk if name == 'finance:entry-delete' else refund.parent_transaction_id
+                self.assertIn(said, send(reverse(name, args=[pk])))
+                self.assertFalse(ParsedTransaction.objects.filter(pk=refund.pk).exists())
+                transaction.set_rollback(True)
 
     def refunded(self):
         """ A $50 bill matched and credited in full: the bill's entry, and the refund's. """

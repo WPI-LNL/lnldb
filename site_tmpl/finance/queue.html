@@ -36,7 +36,7 @@
             <div class="lnl-stat-value {% if queue_count %}text-warning{% else %}text-success{% endif %}">
                 {{ queue_count }}
             </div>
-            <div class="lnl-stat-sub">{{ queue_total|money }} in the queue</div>
+            <div class="lnl-stat-sub" id="fin-queue-total">{{ queue_total|money }} in the queue</div>
         </div>
 
         {% if can_edit %}
@@ -190,7 +190,7 @@
                             Ready to settle
                         </span>
                     {% elif row.partially_allocated %}
-                        <span class="lnl-tag lnl-tag-warn" title="Part of this line already has entries.">
+                        <span class="lnl-tag lnl-tag-warn fin-queue-left" title="Part of this line already has entries.">
                             {{ row.txn.unallocated_amount|money }} left
                         </span>
                     {% endif %}

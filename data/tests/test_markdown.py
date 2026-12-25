@@ -81,11 +81,18 @@ class MarkdownTests(SimpleTestCase):
             for src in ('/media/films/poster.png', '/assets/img/crew.JPG', 'https://%s/media/a.webp' % settings.ALLOWED_HOSTS[0],
                         '/media/films/caf%C3%A9.png'):
                 self.assertIn('<img src="%s"' % src, render('![Poster](%s)' % src, style))
-            for src in ('/db/events/', '/db/events/?projection=only', '/db/finance/?fy=2019&x=.png', '/logout/', 'poster',
-                        '/db/events/%3Fx=.png', '/db/events/%23.png'):
+            for src in ('/db/events/', '/db/events/?projection=only', '/db/finance/?fy=2019&x=.png', '/made-up/page/', 'poster',
+                        '/db/events/%3Fx=.png', '/db/events/%23.png', '/media/films/poster.png?x=1'):
                 html = render('![Poster](%s)' % src, style)
                 self.assertNotIn('<img', html)
                 self.assertIn('>Poster</a>', html)
+
+    def test_an_address_that_cannot_be_read_is_not_a_picture(self):
+        for style in STYLES:
+            for src in ('/%2F[x.png', '/%2F%5Bx.png', '%2F%2F%5Bx.png', '/%2F%E2%84%80.png'):
+                html = render('![Poster](%s)' % src, style)
+                self.assertNotIn('<img', html)
+                self.assertIn('Poster', html)
 
     def test_typed_html_is_shown_as_text(self):
         for style in STYLES:

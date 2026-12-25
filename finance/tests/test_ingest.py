@@ -20,8 +20,9 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.messages import constants as message_levels
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError
+from django.db import IntegrityError, connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from reversion.models import Version
@@ -917,6 +918,17 @@ class QueueRefundTests(FinanceViewTestCase):
         self.assertEqual(row['form'].initial['refund_of'], self.purchase.pk)
         self.assertIn('refund_of', row['form'].autofilled)
         self.assertIn('Same memo', row['form'].autofilled['refund_of'].reason)
+
+    def test_the_suggestion_is_looked_up_in_a_way_mysql_accepts(self):
+        """
+        MySQL refuses a HAVING that names a column the query doesn't select,
+        which is what exists() makes of the refund picker. SQLite allows it.
+        """
+        with CaptureQueriesContext(connection) as asked:
+            self.client.get(reverse('finance:queue') + '?fy=2026')
+        compared = [query['sql'] for query in asked if ' HAVING ' in query['sql']]
+        self.assertTrue(compared)
+        self.assertEqual([sql for sql in compared if sql.startswith('SELECT 1 AS ')], [])
 
     def test_a_filled_in_reversal_still_has_to_be_submitted(self):
         """

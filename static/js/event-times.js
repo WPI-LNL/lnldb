@@ -1,5 +1,5 @@
 // The event forms' "Time not known yet" box: while it is ticked the time boxes are put away, and the event takes its
-// whole days. The server fills in the times, so this is only for show.
+// whole days. The server fills in the times, so this is only for show. Unticking it brings back what was typed.
 document.addEventListener('DOMContentLoaded', function () {
     const unknown = document.getElementById('id_time_unknown');
     if (!unknown) return;
@@ -7,6 +7,9 @@ document.addEventListener('DOMContentLoaded', function () {
         return document.getElementById(id);
     }).filter(Boolean);
     const required = times.map(function (box) { return box.required; });
+    // What was typed before it was ticked. Nothing on a page that opens ticked: a whole day's midnight and 11:59 PM
+    // are not times anyone chose.
+    let typed = times.map(function () { return ''; });
 
     function show() {
         times.forEach(function (box, index) {
@@ -16,9 +19,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     unknown.addEventListener('change', function () {
-        // Coming back from a whole day, its midnight and 11:59 PM are not times anyone chose.
-        if (!unknown.checked) {
-            times.forEach(function (box) { box.value = ''; box.dispatchEvent(new Event('change')); });
+        if (unknown.checked) {
+            typed = times.map(function (box) { return box.value; });
+        } else {
+            times.forEach(function (box, index) { box.value = typed[index]; box.dispatchEvent(new Event('change')); });
         }
         show();
     });

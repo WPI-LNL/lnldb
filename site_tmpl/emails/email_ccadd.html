@@ -3,7 +3,7 @@
 {# "You're on the crew": to a new crew chief or crew member, with the workorder and a calendar invite attached. #}
 {% block content %}
 {% get_base_url as base %}
-<p style="margin:0 0 16px;">{% if position.is_chief %}You've been added as a crew chief to {{ event.event_name }}. You're in charge{% if position.departments %} of {{ position.departments }}{% endif %}.{% else %}You've been added to the crew of {{ event.event_name }}: {{ position.job }}{% if position.departments %}, {{ position.departments }}{% endif %}.{% endif %}{% if position.call_time %} Be there at {{ position.call_time }}.{% endif %}</p>
+<p style="margin:0 0 16px;">{% if position.is_chief %}You've been added as a crew chief to {{ event.event_name }}. You're in charge{% if position.departments %} of {{ position.departments }}{% endif %}.{% else %}You've been added to the crew of {{ event.event_name }}: {{ position.job }}{% if position.departments %}, {{ position.departments }}{% endif %}.{% endif %}{% if position.call_time %} Be there at {{ position.call_time|when }}.{% endif %}</p>
 <p style="margin:0 0 16px;">The workorder attached lists every service for the event, not just yours.</p>
 {% if position.is_chief %}
 <p style="margin:0 0 16px;"><a href="{{ base }}{% url 'my:report' event.id %}">Write your crew chief report</a> and <a href="{{ base }}{% url 'my:hours-list' event.id %}">enter your crew's hours</a> after the event.</p>

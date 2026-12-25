@@ -21,9 +21,12 @@
         }) : '$0';
     }
 
-    /* The same words as purchase_orders.apply_label. */
+    /* The same words as purchase_orders.apply_label. With nothing ticked the
+       button still saves the report, whose invoice numbers are what match the
+       charges in the queue. */
     function label(sum, changes) {
         var changed = changes + ' change' + (changes === 1 ? '' : 's');
+        if (!sum && !changes) { return 'Save the purchase orders'; }
         if (sum && changes) { return 'Encumber ' + dollars(sum) + ' and apply ' + changed; }
         if (changes) { return 'Apply ' + changed; }
         return 'Encumber ' + dollars(sum);
@@ -39,7 +42,7 @@
             $group.find('.fin-line-amount').each(function () { sum += cents($(this).val()); });
         });
         $label.text(label(sum, changes));
-        $apply.prop('disabled', !sum && !changes);
+        $apply.prop('disabled', false);
     }
 
     $form.on('change', '.fin-po-check', function () {

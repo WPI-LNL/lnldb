@@ -2,7 +2,7 @@
 {% load static %}
 {% comment %}
     The 403, 404 and 405 pages: LNL's mark, the page's message (block "error") and the status underneath, in the middle
-    of the window. data/views.py renders them with status and error_message.
+    of the window. data/views.py renders them with status and error_message; Django renders 403_csrf.html with neither.
 {% endcomment %}
 
 {% block title %}{% if status %}{{ status }} {{ error_message }}{% else %}Whoops!{% endif %} | WPI Lens and Lights{% endblock %}

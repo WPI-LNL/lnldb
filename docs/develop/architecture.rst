@@ -25,8 +25,8 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
    * - ``analytics``
      - Charts and reports for officers, a tab for each topic: how many events, when, who for and what they booked, what
        the work was worth, and the crew. It reads events and their prices through finance, and keeps only what charges
-       were for (its rules, and what people said), the milestones on its charts, what a volunteer's hour is valued at
-       and the reports somebody kept a copy of. See :doc:`../reference/analytics` and
+       were for (its rules, and what people said), what buying each sort of equipment would cost, the milestones on its
+       charts, what a volunteer's hour is valued at and the reports somebody kept a copy of. See :doc:`../reference/analytics` and
        ``analytics/CLAUDE.md``.
    * - ``accounts``
      - People (the ``User`` model), Preferences, officer positions, member lists, radio IDs, LNL's own radios and
@@ -109,9 +109,9 @@ A view asks ``request.user.has_perm('events.edit_event_text', event)``. The back
 (settings) answer:
 
 - Django's ``ModelBackend`` answers only the global question, so it says no to anything with an object.
-  ``data.backends.SignInLimitBackend`` before it answers the same, and is there for signing in: ten wrong passwords for a
-  username from one address, and that address waits 15 minutes. The counts have a cache of their own
-  (``CACHES['tries']``).
+  ``data.backends.SignInLimitBackend`` before it answers the same, and is there for signing in: after ten wrong passwords for
+  a username from one address, that address can't sign in as that username until 15 minutes after the first wrong one.
+  The counts have a cache of their own (``CACHES['tries']``), one in each server process.
 - ``data.backends.PermissionShimBackend`` answers the object question with the global permission. This is what lets
   an officer pass an object check for every event. It also ends the question there when a permission that has object
   rules is asked of another model's object, so an event's rules are only ever asked about an event.
@@ -156,6 +156,12 @@ already sent aren't undone. ``helpers.revision.set_revision_comment`` adds a com
 Description", naming each field by its label on the form. A model that isn't registered saves without a word and gets no
 history, so register one whose changes people will want to look back at. ``RegistrationError`` comes only when code adds
 an unregistered model to a revision itself, or a registered model follows it. Event and client pages show this history.
+
+The admin can also put an old version back (*History*) or a deleted record (*Recover deleted*), through
+``helpers.admin.VersionAdmin``. It puts back that one record, with the rows its admin names in ``goes_back_with``, and
+leaves alone whatever else was saved in the same request. A field that isn't on the person's form, or that was added
+since, keeps what it has now. An admin with a rule of its own checks it in ``go_back`` and raises ``cannot_open``: an
+event that is still here is never put back, nor an entry whose money has changed since.
 
 How the apps depend on each other
 =================================

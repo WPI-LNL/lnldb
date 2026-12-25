@@ -160,7 +160,8 @@ def candidates(position, user):
     costs the same however many did."""
     start = timezone.localtime(position.event.datetime_start)
     monday = (start - datetime.timedelta(days=start.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
-    week = (monday, monday + datetime.timedelta(days=7))
+    # Up to next Monday and not into it: an event whose times aren't known starts at midnight
+    week = {'event__datetime_start__gte': monday, 'event__datetime_start__lt': monday + datetime.timedelta(days=7)}
     department = position.department
     interests = list(position.interests.select_related('person'))
     people = [interest.person for interest in interests]
@@ -171,12 +172,12 @@ def candidates(position, user):
     if department is not None:
         done = done.filter(areas__category=department)
     times = dict(done.order_by().values_list('person').annotate(Count('pk')))
-    others = Position.objects.filter(person__in=people, event__datetime_start__range=week, event__isnull=False).exclude(
+    others = Position.objects.filter(person__in=people, event__isnull=False, **week).exclude(
         event=position.event_id).exclude(event__state__in=OFF)
     week_of, coming = defaultdict(list), defaultdict(list)
     for other in visible_to(user, others, 'event__').select_related('event').order_by('event__datetime_start', 'pk'):
         week_of[other.person_id].append(other)
-    signups = list(visible_to(user, CrewSignup.objects.filter(person__in=people, event__datetime_start__range=week).exclude(
+    signups = list(visible_to(user, CrewSignup.objects.filter(person__in=people, **week).exclude(
         event=position.event_id).exclude(event__state__in=OFF), 'event__').select_related('event'))
     # A sign-up to an event they are on the crew of says nothing more
     on_crew = set(Position.objects.filter(person__in=people, event__in={signup.event_id for signup in signups})

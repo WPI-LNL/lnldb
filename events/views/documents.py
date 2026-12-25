@@ -12,6 +12,7 @@ from events import documents, groups, pricing
 from events.edits import tell_of_charges
 from events.forms import AcceptQuoteForm, MakeDocumentForm, RepriceForm
 from events.models import BaseEvent, Document, Event2019, EventGroup
+from events.states import UNDECIDED
 from events.visibility import can_view
 from events.workflow import Caution
 from helpers.revision import set_revision_comment
@@ -114,13 +115,15 @@ def accept_document(request, document_id):
         messages.error(request, "That quote has been accepted already." if document.accepted_on else
                        "There is a newer quote. Record the answer on that one.")
         return HttpResponseRedirect(_home(document.about))
+    waiting = any(event.state in UNDECIDED for event in documents.events_of(document.about))
     form = AcceptQuoteForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         documents.accept(document, form.cleaned_data['who'], request.user, form.cleaned_data['note'])
-        messages.success(request, "Recorded. Exec have been told. Confirm the event when LNL is ready to.")
+        messages.success(request, "Recorded. Exec have been told."
+                         + (" Confirm the event when LNL is ready to." if waiting else ""))
         return HttpResponseRedirect(_home(document.about))
     return render(request, 'event_accept_quote.html', {'document': document, 'form': form, 'event': document.event,
-                                                       'group': document.group})
+                                                       'group': document.group, 'waiting': waiting})
 
 
 @login_required

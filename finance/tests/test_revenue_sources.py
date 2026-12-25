@@ -265,7 +265,7 @@ class SGAPaymentRuleTests(CacheResetMixin, TestCase):
                                   fund_source=fund('sga_fr'))
         with self.assertRaises(ValidationError) as caught:
             entry.full_clean()
-        self.assertIn('name the request under SGA funding request',
+        self.assertIn('name the request under “SGA took back money for”',
                       str(caught.exception.message_dict['fr_line_target']))
 
     def test_a_line_and_a_request_together_are_refused(self):
@@ -700,6 +700,11 @@ class ClientRetentionTests(CacheResetMixin, TestCase):
         self.assertEqual((split['new']['count'], split['new']['amount']),
                          (1, Decimal('300.00')))
         self.assertEqual([c['name'] for c in split['new_clients']], [stranger.retname])
+
+    def test_a_show_on_the_first_day_of_the_year_is_this_years(self):
+        event_income(make_event('Robot Gala', when(2025, 7, 1), billing_org=OrgFactory(name='Robotics Club')), '300.00')
+        split = client_retention(2026)
+        self.assertEqual((split['returning']['count'], split['new']['count']), (0, 1))
 
     def test_a_client_billed_by_multi_bill_before_is_returning(self):
         payer, booker = OrgFactory(name='Student Life', shortname='SL'), OrgFactory(name='Film Club', shortname='FC')

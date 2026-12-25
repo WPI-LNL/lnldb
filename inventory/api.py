@@ -17,7 +17,8 @@ def api_request(method, endpoint, data=None):
     """
     Send a request to Snipe and return its answer as a dict. ``method`` is GET, POST, PUT, PATCH or DELETE,
     ``endpoint`` starts with ``/`` (such as ``/users`` or ``/accessories/1``), and ``data`` is the JSON to send, if any.
-    ``SNIPE_URL`` has to end with a slash: the address is ``SNIPE_URL`` + ``api/v1`` + ``endpoint``.
+    The address is ``SNIPE_URL`` + ``api/v1`` + ``endpoint``, with one slash after ``SNIPE_URL`` whether it ends with one
+    or not.
 
     The answer always has ``status``: ``OK`` with what Snipe sent, or ``error`` with ``messages`` when a setting is
     missing, Snipe can't be reached within ``TIMEOUT``, it answers anything but 200 or something that isn't its JSON,
@@ -30,7 +31,7 @@ def api_request(method, endpoint, data=None):
         return {"status": "error", "messages": "SNIPE_API_KEY is not set"}
 
     try:
-        response = requests.request(method, '%sapi/v1%s' % (settings.SNIPE_URL, endpoint), json=data, headers={
+        response = requests.request(method, '%s/api/v1%s' % (settings.SNIPE_URL.rstrip('/'), endpoint), json=data, headers={
             'Accept': 'application/json',
             'Content-Type': 'application/json',
             'Authorization': "Bearer %s" % settings.SNIPE_API_KEY
@@ -53,15 +54,26 @@ def api_request(method, endpoint, data=None):
         return {"status": "error", "messages": "An unknown error occurred - Error %s" % response.status_code}
 
 
+def all_rows(endpoint):
+    """Every row of a list, which Snipe gives a page at a time with ``total`` saying how many there are: the rows, or
+    Snipe's error if any page gives one."""
+    rows = []
+    while True:
+        response = api_request('GET', '%s%soffset=%d' % (endpoint, '&' if '?' in endpoint else '?', len(rows)))
+        if response['status'] != 'OK':
+            return response
+        page = response.get('rows') or []
+        rows += page
+        if not page or len(rows) >= (response.get('total') or 0):
+            return rows
+
+
 def load_rental_clients():
     """The users in Snipe's rental group (rental clients) as ``(id, name)`` pairs, or None when Snipe gives an
     error."""
 
-    response = api_request('GET', '/users?group_id=3')  # 3 is the rental clients group in LNL's Snipe-IT
-
-    if response['status'] == 'OK':
-        return [(user['id'], user['name']) for user in response['rows']]
-    return None
+    rows = all_rows('/users?group_id=3')  # 3 is the rental clients group in LNL's Snipe-IT
+    return [(user['id'], user['name']) for user in rows] if isinstance(rows, list) else None
 
 
 def get_item_info(tag):
@@ -73,7 +85,7 @@ def get_item_info(tag):
 
     if not str(tag).strip('.'):  # nothing, or only dots, which an address folds into the part before it
         return {"status": "error", "messages": "That is not an asset tag"}
-    match = re.match('LNLACC([0-9]+)', tag)
+    match = re.match('LNLACC([0-9]+)', str(tag))
     if match:
         # Item is an accessory
         item_id = match.group(1)
@@ -81,7 +93,7 @@ def get_item_info(tag):
         if response['status'] == "OK":
             response['resource_type'] = "accessory"
             response['asset_tag'] = "LNLACC" + str(response.get('id', ""))
-            response['rental_cost'] = response['order_number'] if response['order_number'] is not None else "0"
+            response['rental_cost'] = response.get('order_number') or "0"  # one with no order number rents for nothing
     else:
         # Item is an asset
         response = api_request('GET', '/hardware/bytag/%s' % quote(str(tag), safe=''))
@@ -114,17 +126,10 @@ def checkedout(tag):
     """Who an accessory is checked out to (its active rentals), by its asset tag (a string starting ``LNLACC``):
     Snipe's rows, or its error. Raises ``ValueError`` for any other tag."""
 
-    match = re.match('LNLACC([0-9]+)', tag)
-    if match:
-        # Item is an accessory
-        item_id = match.group(1)
-        response = api_request('GET', '/accessories/%s/checkedout' % item_id)
-        if response['status'] == 'OK':
-            return response['rows']
-    else:
-        # Item is not an accessory
+    match = re.match('LNLACC([0-9]+)', str(tag))
+    if not match:
         raise ValueError('This method only works with accessories. Asset tag should start with "LNLACC"')
-    return response
+    return all_rows('/accessories/%s/checkedout' % match.group(1))
 
 
 def checkin(identifier, accessory=False):

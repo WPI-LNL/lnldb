@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from reversion.models import Version
 
 from accounts.models import UserPreferences
 from data.tests.util import ViewTestCase
@@ -400,6 +401,14 @@ class BulkRequestTests(ViewTestCase):
         self.assertEqual(sheet.cell(row=sam_row, column=4).value.date(), timezone.localdate())  # ends the day it's made
         self.assertEqual(sheet.cell(row=sam_row, column=14).font.color.rgb, 'FFFF0000')
 
+    def test_a_new_requests_history_holds_its_lines(self):
+        self.send(self.add, self.remove)
+        first = Version.objects.get_for_object(AccessRequest.objects.get()).get().revision
+        lines = first.version_set.filter(content_type__model='requestline')
+        self.assertEqual({int(version.object_id) for version in lines},
+                         set(RequestLine.objects.values_list('pk', flat=True)))
+        self.assertEqual(len(lines), 2)
+
     def test_a_name_is_written_as_text_never_a_formula(self):
         self.pat.first_name = '=1+1'
         self.pat.save()
@@ -637,10 +646,16 @@ class TempIDTests(ViewTestCase):
     def test_steps_only_from_the_status_they_follow(self):
         made = self.approved()
         self.grant('approve_tempidrequest')
-        self.assertOk(self.client.post(reverse('access:temp-id-step', args=[made.pk, 'approve'])), 403)
+        self.assertRedirects(self.client.post(reverse('access:temp-id-step', args=[made.pk, 'approve'])),
+                             made.get_absolute_url())
+        made.refresh_from_db()
+        self.assertEqual((made.status, made.decided_by), (TempIDRequest.APPROVED, None))
         made.status = TempIDRequest.ASKED
         made.save()
-        self.assertOk(self.client.post(reverse('access:temp-id-step', args=[made.pk, 'put-in'])), 403)
+        self.assertRedirects(self.client.post(reverse('access:temp-id-step', args=[made.pk, 'put-in'])),
+                             made.get_absolute_url())
+        made.refresh_from_db()
+        self.assertEqual(made.status, TempIDRequest.ASKED)
         self.client.post(reverse('access:temp-id-step', args=[made.pk, 'withdraw']))
         made.refresh_from_db()
         self.assertEqual(made.status, TempIDRequest.WITHDRAWN)

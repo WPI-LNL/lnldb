@@ -1,8 +1,9 @@
 {% load finance_extras lnldb_tags %}
 {% comment %}
     The estimates and quotes made, and invoices sent, for an event or a group, newest first. Takes `documents`
-    (events.documents.history), `about`, and `sends` when the person can record an answer. The one named by
-    ?download= in the address starts downloading (lnl.js), just after it was made.
+    (events.documents.history), `about`, `sends` when the person can record an answer, and `as_client` when the reader
+    is the client, who answers by replying to its email. The one named by ?download= in the address starts downloading
+    (lnl.js), just after it was made.
 {% endcomment %}
 {% if documents %}
     <div class="lnl-table-wrap">
@@ -15,7 +16,7 @@
                     <td class="lnl-num" data-label="Total">{{ document.total|money }}</td>
                     <td data-label="Answer">
                         {% if document.accepted_on %}Accepted by {{ document.accepted_by }}, {{ document.accepted_on|when }}{% if document.accepted_note %}<div class="small text-body-secondary">{{ document.accepted_note }}</div>{% endif %}
-                        {% elif document.kind == 'quote' and document.counts %}Waiting for the client{% if sends %} <a class="btn btn-outline-secondary ms-md-1" href="{% url 'events:accept-quote' document.pk %}">Record their yes</a>{% endif %}
+                        {% elif document.kind == 'quote' and document.counts %}{% if as_client and not sends %}To accept it, reply to the email it came in{% else %}Waiting for the client{% endif %}{% if sends %} <a class="btn btn-outline-secondary ms-md-1" href="{% url 'events:accept-quote' document.pk %}">Record their yes</a>{% endif %}
                         {% else %}<span class="lnl-na" title="Does not apply">&mdash;</span>{% endif %}
                     </td>
                 </tr>

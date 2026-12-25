@@ -1,0 +1,17 @@
+{% extends 'base_error.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    A form whose security token is not this session's: most often it was opened before the person signed in again in
+    another tab. Django draws this page itself, with only the request.
+{% endcomment %}
+
+{% block title %}Go back and send it again | WPI Lens and Lights{% endblock %}
+{% block error %}
+    <h1 class="h3">Go back and send it again</h1>
+    <p>Nothing was saved. You may have signed in again since you opened that page. Go back, check the names, dates and
+        times, which may need picking again, and press the button once more. The rest of what you typed should still be
+        there. If that doesn't work, reload the page and fill it in again, or write to our
+        <a href="mailto:{% webmaster_email %}">Webmaster</a>.</p>
+    <a class="btn btn-primary" href="javascript:window.history.back();">Back</a>
+    <p class="small text-body-secondary mt-4 mb-0">403 &middot; Forbidden</p>
+{% endblock %}

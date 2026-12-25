@@ -105,8 +105,9 @@ Nothing is needed to run it on your own machine. Keys and server settings aren't
 | Setting | What it turns on |
 |---|---|
 | `DATABASE_URL` | A database other than the local SQLite file, e.g. `mysql://user:password@host/lnldb` |
-| `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` | Required on the server; the defaults are only safe locally |
-| `EMAIL_URL` | Sending real email. Without it, emails print in the terminal |
+| `SECRET_KEY`, `DEBUG` | Required on the server; the defaults are only safe locally |
+| `ALLOWED_HOSTS` | Another address than `lnl.wpi.edu` |
+| `EMAIL_URL` | Sending real email. Without it, or one of the older `WPI_SMTP_USERNAME`, `SENDGRID_USERNAME` and `MAILGUN_SMTP_LOGIN`, emails print in the terminal |
 | `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET` | Posting to Slack and taking Slack's requests |
 | `GRAPH_API_*` | Finding WPI people by name in people pickers |
 | `SAML2_ENABLED` | Logging in with a WPI account |

@@ -11,13 +11,13 @@ import datetime
 from dataclasses import dataclass, field
 from typing import Callable
 
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
 
-from events.models import BaseEvent, EventKind, Position
-from events.states import OFF, REVIEWABLE, UNDECIDED, UNDER_WAY, State
+from events.models import BaseEvent, EventKind, EventOccurrence, Position
+from events.states import NOT_OFF, REVIEWABLE, UNDECIDED, UNDER_WAY, State
 
 VIEW, DECIDE, REVIEW = 'events.view_events', 'events.approve_event', 'events.review_event'
 
@@ -90,6 +90,12 @@ def to_answer(events):
     return events.exclude(kind__purpose=EventKind.Purpose.NOT_OURS)
 
 
+def still_on():
+    """An event that hasn't ended, its last part (a strike) included, as a filter."""
+    now = timezone.now()
+    return Q(datetime_end__gte=now) | Exists(EventOccurrence.objects.filter(event=OuterRef('pk'), end__gte=now))
+
+
 def _in(*states):
     return lambda: BaseEvent.objects.filter(state__in=states)
 
@@ -100,7 +106,8 @@ def _asked(state):
 
 #: Every list, by its ``?status=``.
 LISTS = {
-    'upcoming': EventList('Upcoming events', lambda: BaseEvent.objects.filter(datetime_end__gte=timezone.now()),
+    # Without the canceled ones whose costs are billed, which wait on nothing but their bill
+    'upcoming': EventList('Upcoming events', lambda: BaseEvent.objects.filter(still_on(), costs_billed=False),
                           old=('allfuture',)),
     'needs-chief': EventList('Needs a chief', lambda: needs_chief(BaseEvent.objects.filter(state=State.CONFIRMED)),
                              columns=(NAME, CLIENT, PLACE, STATUS, CONTACT, CHIEFS, STARTS, ENDS, CHIEF_COUNT, SERVICES),
@@ -112,12 +119,11 @@ LISTS = {
     'open': EventList('Open events', lambda: BaseEvent.objects.filter(UNDER_WAY),
                       columns=(NAME, CLIENT, PLACE, CHIEFS, CONTACT, STARTS, SERVICES, TASKS), old=('open',)),
     'pending-review': EventList(
-        'Pending billing review', lambda: BaseEvent.objects.filter(state__in=REVIEWABLE,
-                                                                   datetime_end__lte=timezone.now()),
+        'Pending billing review', lambda: BaseEvent.objects.filter(~still_on(), state__in=REVIEWABLE),
         REVIEW, (NAME, CLIENT, PLACE, STARTS, CONTACT, CHIEFS, REPORTS, SERVICES, TASKS), old=('unreviewed',)),
     'closed': EventList('Closed events', _in(State.CLOSED), columns=(NAME, CLIENT, PLACE, STARTS, CHIEFS, SERVICES),
                         newest_first=True, old=('closed',)),
-    'called-off': EventList('Canceled and declined events', _in(*OFF),
+    'called-off': EventList('Canceled and declined events', lambda: BaseEvent.objects.exclude(NOT_OFF),
                             columns=(NAME, CLIENT, PLACE, STATUS, STARTS, SERVICES), newest_first=True),
     'gear-out': EventList(
         'Gear still out', lambda: BaseEvent.objects.filter(kind__priced_by_gear=True, pull_list__pulled=True,

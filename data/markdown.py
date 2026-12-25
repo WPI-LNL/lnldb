@@ -45,18 +45,19 @@ def _too_much(text):
 
 
 def _a_picture_here(src):
-    """Whether an address is a picture file of this site: on it, named as a picture and with nothing after a "?". It is
-    read as typed and again with each ``%XX`` as the character it stands for, which is how the site reads an address. Of
-    ``ALLOWED_HOSTS`` only the first is this site: the others hold other people's pages."""
+    """Whether an address is a picture file of this site, the first of ``ALLOWED_HOSTS``. It is read as typed and with
+    each ``%XX`` as the character it stands for. One that can't be read is not a picture."""
     if not src or not url_has_allowed_host_and_scheme(src, set(settings.ALLOWED_HOSTS[:1])):
         return False
-    return all(not address.query and address.path.lower().endswith(PICTURES)
-               for address in (urlsplit(src), urlsplit(unquote(src))))
+    try:
+        read = urlsplit(src), urlsplit(unquote(src))
+    except ValueError:
+        return False
+    return all(not address.query and address.path.lower().endswith(PICTURES) for address in read)
 
 
 def _only_pictures_here(tokens):
-    """A picture from another site becomes a link to it, so opening a page asks no other site for anything. So does one
-    whose address is not a picture file: a page that shows it would ask for that address as whoever is reading."""
+    """A picture is shown only from this site's picture files."""
     links = 0
     for token in tokens:
         if token.get('name') == 'a':

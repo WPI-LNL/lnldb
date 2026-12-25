@@ -12,8 +12,12 @@ def removable(access):
 
 def remove(access, why):
     """Take it away, with ``why`` on its note: *to remove* on the next request when WPI's system has it, else removed
-    now with nothing to send."""
-    access.status = Access.TO_REMOVE if access.held_in_wpi else Access.REMOVED
+    now with nothing to send. When it had ended there and a new date was waiting, only the new date is dropped: it is
+    ended again, so it can still be renewed."""
+    if access.in_wpi and not access.held_in_wpi:
+        access.back_to_wpi()
+    else:
+        access.status = Access.TO_REMOVE if access.in_wpi else Access.REMOVED
     access.add_note(why)
     access.save()
 

@@ -3,7 +3,10 @@
 {# A bill: the Treasurer's message, the Workday button and the event. The PDF invoice is attached. #}
 {% block content %}
 <p style="margin:0 0 16px;">{{ body|linebreaksbr|urlize }}</p>
+{# An event from before 2019 has no Workday form, and no hash. #}
+{% if event.workday_form_hash %}
 {% get_base_url as base %}{% url 'events:worktag-form' event.pk as pay %}
-{% with hash=event.workday_form_hash|default:"" %}{% include "emails/parts/button.html" with href=base|add:pay|add:"?verification="|add:hash label="Pay with Workday" %}{% endwith %}
+{% include "emails/parts/button.html" with href=base|add:pay|add:"?verification="|add:event.workday_form_hash label="Pay with Workday" %}
+{% endif %}
 {% include "emails/parts/event.html" with client=True %}
 {% endblock %}

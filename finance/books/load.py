@@ -17,7 +17,9 @@ import datetime
 import hashlib
 import io
 import json
+import logging
 import zipfile
+import zlib
 from collections import Counter, defaultdict
 from decimal import Decimal
 
@@ -26,7 +28,7 @@ from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import FieldDoesNotExist
 from django.core.files.base import ContentFile
-from django.db import IntegrityError, transaction
+from django.db import DataError, IntegrityError, transaction
 from django.db.models import ForeignKey, Sum
 from django.utils import timezone
 from django.utils.crypto import get_random_string
@@ -92,6 +94,9 @@ OWN_FILES = 'finance/'
 #: What ``Loader.rewrite`` says of a past version that is not a row of its own record, which is left out.
 NOT_ITS_OWN = 'not its own'
 
+#: What reading one file out of a zip raises when the zip is damaged, or packed in a way this Python cannot unpack.
+DAMAGED = (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError)
+
 
 class Options:
     """
@@ -150,7 +155,7 @@ class BooksFile:
             self.manifest = json.loads(self.member(fmt.MANIFEST))
             if not isinstance(self.manifest, dict):
                 raise ValueError
-        except (zipfile.BadZipFile, KeyError, ValueError):
+        except (KeyError, ValueError) + DAMAGED:
             self.manifest = None
             report.problems.append("This is not a books file: it is not a zip with a manifest.json in it.")
             return
@@ -171,7 +176,10 @@ class BooksFile:
                 "first." % (version, fmt.VERSION))
             self.manifest = None
             return
-        listed = self.manifest.get('files', {})
+        listed = self.manifest.get('files')
+        # A manifest written by something else may list its files another way; only what reads as ours is gone by.
+        listed = {name: about for name, about in listed.items() if isinstance(about, dict)} \
+            if isinstance(listed, dict) else {}
         names = set(self.zip.namelist())
         for sheet in fmt.SHEETS:
             if sheet.name not in names:
@@ -179,14 +187,19 @@ class BooksFile:
                     report.problems.append("%s is listed in the manifest but missing from the zip." % sheet.name)
                 self.sheets[sheet.name], self.headers[sheet.name] = [], sheet.columns
                 continue
-            self.read_sheet(sheet, self.member(sheet.name), listed)
+            data = self.unpacked(sheet.name)
+            if data is not None:
+                self.read_sheet(sheet, data, listed)
         if len(self.sheets) < len(fmt.SHEETS):
             self.manifest = None  # one could not be read, so there is nothing to check the rest against
             return
         self.sheets = upgrade(self.sheets, version, fmt.VERSION)
         self.totals = []
         if fmt.TOTALS in names:
-            self.totals = list(csv.DictReader(io.StringIO(self.member(fmt.TOTALS).decode('utf-8-sig'))))
+            try:
+                self.totals = list(csv.DictReader(io.StringIO((self.unpacked(fmt.TOTALS) or b'').decode('utf-8-sig'))))
+            except (UnicodeDecodeError, csv.Error) as error:
+                report.problems.append("%s could not be read (%s). Save it as a UTF-8 CSV." % (fmt.TOTALS, error))
         if not self.totals:
             report.warnings.append("The file has no totals.csv, or it is empty, so the import cannot check its "
                                    "figures.")
@@ -196,6 +209,15 @@ class BooksFile:
         itself: the size the limits above go by."""
         with self.zip.open(name) as packed:
             return b''.join(iter(lambda: packed.read(1024 * 1024), b''))
+
+    def unpacked(self, name):
+        """One file of the zip, or None, with a problem reported, when the zip is damaged there."""
+        try:
+            return self.member(name)
+        except DAMAGED as error:
+            self.report.problems.append("%s could not be unpacked (%s): the zip is damaged. Download or copy the "
+                                        "books file again." % (name, error))
+            return None
 
     def read_sheet(self, sheet, data, listed):
         """One sheet's rows and column names, from its bytes, with what is odd about it reported: changed since the
@@ -216,6 +238,9 @@ class BooksFile:
             report.warnings.append("%s has columns this lnldb does not know, which were left out: %s." % (
                 sheet.name, ', '.join(unknown)))
         absent = [c for c in sheet.columns if c not in self.headers[sheet.name]]
+        if self.sheets[sheet.name] and sheet.columns[0] in absent:
+            # The column its rows are told apart by. A spreadsheet that lost it has lost which row is which.
+            report.problems.append("%s has no %s column." % (sheet.name, sheet.columns[0]))
         if absent and sheet.model is not None:
             report.notes.append("%s has no %s column; those fields take their defaults." % (
                 sheet.name, ', '.join(absent)))
@@ -228,10 +253,13 @@ class BooksFile:
                 self.report.problems.append("%s is larger than %s MB, so it was not read." % (
                     path, MAX_STORED_BYTES // (1024 * 1024)))
                 return None
-            data = self.member(path)
         except KeyError:
             return None
-        expected = self.manifest.get('stored_files', {}).get(path)
+        data = self.unpacked(path)
+        if data is None:
+            return None
+        hashes = self.manifest.get('stored_files')
+        expected = hashes.get(path) if isinstance(hashes, dict) else None
         if expected and hashlib.sha256(data).hexdigest() != expected:
             self.report.warnings.append("%s was changed after it was exported." % path)
         return data
@@ -271,16 +299,19 @@ class Loader:
 
     def unreadable(self, name, column, field):
         """``[(row number, text)]`` for the cells of one column that don't read as ``field`` holds them. An empty cell
-        reads, but for the id of a row that is linked to by its id."""
+        reads, but not as the id of a row that is linked to by its id, which has to be a number above zero."""
         bad = []
+        numbered = column == 'id' and fmt.BY_NAME[name].key is None and column in self.books.headers[name]
         for number, row in enumerate(self.books.sheets[name], start=2):
             text = row.get(column)
             if not text:
-                if text is not None and column == 'id' and fmt.BY_NAME[name].key is None:
-                    bad.append((number, text))
+                if numbered:
+                    bad.append((number, text or ''))
                 continue
             try:
-                fmt.decode(field, text)
+                value = fmt.decode(field, text)
+                if numbered and value < 1:
+                    raise ValueError(text)
             except (ValueError, KeyError, ArithmeticError):
                 bad.append((number, text))
         return bad
@@ -307,7 +338,12 @@ class Loader:
         while entries.filter(refund_of__isnull=False).exists():
             # A refund cannot be left without what it refunds, so refunds go first, the last in a chain before the rest.
             refunded = entries.filter(refund_of__isnull=False).values_list('refund_of_id', flat=True)
-            entries.filter(refund_of__isnull=False).exclude(pk__in=list(refunded)).delete()
+            if not entries.filter(refund_of__isnull=False).exclude(pk__in=list(refunded)).delete()[0]:
+                # A loop of refunds has no last one, and this went round for good.
+                self.report.problems.append(
+                    "Entries here refund each other in a loop (%s), so the books cannot be cleared. Take the refund "
+                    "off one of them first." % ', '.join(str(pk) for pk in sorted(set(refunded))))
+                return
         for model in LEDGER:
             model._base_manager.all().delete()
 
@@ -482,9 +518,9 @@ class Loader:
             return None if col.how != 'file' else ''
         if col.how == 'row':
             if col.to == 'multibills.csv':
-                return self.multibills.get(_int(text))
+                return self.mentioned(sheet, self.multibills, _int(text), 'multi-bill %s' % text, 'multibills.csv')
             found = self.ids[col.to].get(_int(text))
-            if found is None and col.to != sheet.name:
+            if found is None:
                 self.report.problems.append("%s points at %s row %s, which is not in the file." % (
                     sheet.name, col.to, text))
             return found
@@ -493,11 +529,11 @@ class Loader:
                 self.report.problems.append("%s names %r, which is not in %s." % (sheet.name, text, col.to))
             return self.keys[col.to].get(text)
         if col.how == 'event':
-            return self.events.get(_int(text))
+            return self.mentioned(sheet, self.events, _int(text), 'event %s' % text, 'events.csv')
         if col.how == 'client':
-            return self.clients.get(_int(text))
+            return self.mentioned(sheet, self.clients, _int(text), 'client %s' % text, 'clients.csv')
         if col.how == 'user':
-            return self.users.get(text)
+            return self.mentioned(sheet, self.users, text, repr(text), 'people.csv')
         if col.how == 'file':
             return self.file(field, text)
         if col.how == 'record':
@@ -506,6 +542,22 @@ class Loader:
                 return None
             return ContentType.objects.get_for_model(target.model, for_concrete_model=False).pk
         raise ValueError('Unknown column kind %r' % col.how)
+
+    def mentioned(self, sheet, found, key, words, listed_in):
+        """Where an event, a client or a person that a row names is here (``found``, from the file's own list of them).
+        One that list does not have stops the import, said once for each sheet: a link is never dropped quietly. The
+        lists are filled in by hand when the import cannot find something, and a row is easily deleted there."""
+        if key not in found:
+            problem = "%s names %s, which is not in %s." % (sheet.name, words, listed_in)
+            if problem not in self.report.problems:
+                self.report.problems.append(problem)
+        return found.get(key)
+
+    def person(self, name, username):
+        """The account here of the person a cell of the sheet ``name`` gives, or None for an empty cell."""
+        if not username:
+            return None
+        return self.mentioned(fmt.BY_NAME[name], self.users, username, repr(username), 'people.csv')
 
     def file(self, field, name):
         """A stored file from the zip, saved into the target's storage, and the name it was saved under. A check saves
@@ -789,8 +841,7 @@ class Loader:
                 if name in row:
                     values[name] = fmt.decode(Event2019._meta.get_field(name), row[name])
             if 'workday_entered_by' in row:
-                values['workday_entered_by_id'] = self.users.get(row['workday_entered_by']) \
-                    if row['workday_entered_by'] else None
+                values['workday_entered_by_id'] = self.person('event_billing.csv', row['workday_entered_by'])
         if 'lnl_own' in row:
             values['lnl_own'] = fmt.decode(BaseEvent._meta.get_field('lnl_own'), row['lnl_own'])
         values = {k: v for k, v in values.items() if not (v in ('', None) and getattr(event, k) in ('', None))}
@@ -813,7 +864,7 @@ class Loader:
             (now, wanted))
         if to is None:
             return '%s here, %s in the file' % (now, wanted)
-        by = User.objects.filter(pk=self.users.get(row.get('closed_by'))).first() if row.get('closed_by') else None
+        by = User.objects.filter(pk=self.person('event_billing.csv', row.get('closed_by'))).first()
         try:
             move(event, to, user=by, note="As on the Treasurer's books, moved here with them.", quiet=True)
         except Refused as error:
@@ -856,6 +907,15 @@ class Loader:
             return
         people = {_int(r.get('id')): self.users.get(r['username']) for r in self.books.sheets['people.csv']
                   if _int(r.get('id'))}
+        if self.options.replace:
+            # A project that was here is kept when the books are replaced, so the file's history of it takes the place
+            # of what is here, as ``take_billing`` does for a bill. Added to it, every version was there twice after a
+            # second import. A project the file has no history of keeps its own.
+            told = {self.ids['projects.csv'].get(_int(v['record_id'])) for v in history
+                    if v['record_file'] == 'projects.csv'}
+            Version.objects.filter(
+                content_type=ContentType.objects.get_for_model(finance.ProjectTag, for_concrete_model=False),
+                object_id__in=[str(pk) for pk in told if pk is not None]).delete()
         waiting = sum(1 for v in history if v['record_file'] in BILLING_HISTORY and v['record_file'] not in self.loaded)
         if waiting:
             self.report.notes.append("%s past versions of bills and multi-bills are left out with them." % waiting)
@@ -871,9 +931,13 @@ class Loader:
                 continue
             made[old] = following
             revisions.append(Revision(pk=following, date_created=fmt.decode(Revision._meta.get_field('date_created'), row['at']),
-                                      user_id=self.users.get(row.get('by')) if row.get('by') else None,
+                                      user_id=self.person('revisions.csv', row.get('by')),
                                       comment=row.get('comment', '')))
             following += 1
+        lost = sum(1 for v in wanted if _int(v['revision']) not in made)
+        if lost:
+            self.report.warnings.append("%s past versions are of a change that is not in revisions.csv, and were left "
+                                        "out." % lost)
         Revision.objects.bulk_create(revisions, batch_size=500)
         versions, kept_as_it_was, older_names, not_their_own = [], 0, 0, 0
         types = {}
@@ -903,8 +967,8 @@ class Loader:
                                      "they were the events app's), and are kept as they were, as history pages read "
                                      "them now." % older_names)
         if kept_as_it_was:
-            self.report.notes.append("%s past versions could not have their row numbers pointed here, and are kept as "
-                                     "they were." % kept_as_it_was)
+            self.report.notes.append("%s past versions have a row number that could not be pointed at a row here, "
+                                     "which keeps the number it had." % kept_as_it_was)
         if not_their_own:
             self.report.warnings.append("%s past versions hold something other than a row of their own record, and "
                                         "were left out." % not_their_own)
@@ -948,9 +1012,10 @@ class Loader:
                 if not isinstance(field, ForeignKey) or value is None:
                     continue
                 found = self.link(field.related_model, value, people)
-                if found is None:
+                if found is None and not (field.related_model is User and value in people):
                     whole = False
                 else:
+                    # None for a person the import was told to leave blank: their number is someone else's here.
                     obj['fields'][name] = found
         return json.dumps(data), whole
 
@@ -986,7 +1051,8 @@ class Loader:
     # -- after ----------------------------------------------------------------------------------------------------------
     def check_figures(self):
         """The figures in totals.csv against what was loaded. Counts and sums must match; Balances are reported."""
-        wanted = {(r.get('figure'), r.get('of')): r.get('value') for r in self.books.totals}
+        # A row cut short reads as None, which does not sort beside text.
+        wanted = {(r.get('figure') or '', r.get('of') or ''): r.get('value') or '' for r in self.books.totals}
         if not wanted:
             return
         uncounted = [name for name in self.loaded if ('rows', name) not in wanted]
@@ -1170,7 +1236,19 @@ def _run(fileobj, options, keep=None):
         # Nothing else was kept, so neither are the receipts it had copied.
         for storage, name in loader.saved_files:
             storage.delete(name)
-        if not isinstance(error, RolledBack):
+        if isinstance(error, (IntegrityError, DataError)):
+            # Rows the database will not keep: an id used twice, a cell left empty that must have a value, a loop of
+            # refunds on MySQL. Everything is rolled back, and the report says why.
+            report.problems.append("The database refused the file's rows (%s), so nothing was kept." % error)
+            log = None
+        elif isinstance(error, (LookupError, TypeError, ValueError, ArithmeticError)):
+            # A column or a value the checks above don't ask about: an amount with too many digits, a list where a name
+            # should be. Logged as well, since it could be a fault of ours.
+            logging.getLogger(__name__).exception('The books file could not be imported')
+            report.problems.append("The import met something in the file it can't use (%s: %s), so nothing was kept." % (
+                type(error).__name__, error))
+            log = None
+        elif not isinstance(error, RolledBack):
             raise
     return report, log
 
@@ -1189,6 +1267,10 @@ def stage(upload):
 def staged(token):
     """The staged upload as a file, or None if it is not one of ours or has gone."""
     if not token or not token.startswith(STAGING_DIR + '/') or '..' in token or not private_storage().exists(token):
+        return None
+    if _staged_too_long(token[len(STAGING_DIR) + 1:], timezone.now()):
+        # purge_staged runs only at the next upload, so one left longer was still read here.
+        discard(token)
         return None
     with private_storage().open(token, 'rb') as f:
         return io.BytesIO(f.read())
@@ -1210,10 +1292,16 @@ def purge_staged(now=None):
     except (OSError, NotImplementedError, FileNotFoundError):
         return
     for name in files:
-        try:
-            made = datetime.datetime.strptime(name[:14], '%Y%m%d%H%M%S').replace(tzinfo=datetime.timezone.utc)
-        except ValueError:
-            continue
-        if (now - made).total_seconds() > STAGING_HOURS * 3600:
+        if _staged_too_long(name, now):
             discard('%s/%s' % (STAGING_DIR, name))
+
+
+def _staged_too_long(name, now):
+    """Whether a staged upload, by the time at the start of its name, has waited more than a day. Not one whose name
+    gives no time: that is not an upload of ours."""
+    try:
+        made = datetime.datetime.strptime(name[:14], '%Y%m%d%H%M%S').replace(tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return False
+    return (now - made).total_seconds() > STAGING_HOURS * 3600
 

@@ -168,6 +168,9 @@ def is_overridden(tripped):
     was made from.
     """
     record = tripped.record
+    # Asked first: a save sent twice acknowledges a check its first sending already recorded.
+    if stored_overrides(record).filter(rule=tripped.rule, fingerprint=tripped.fingerprint).exists():
+        return True
     if tripped.token in getattr(record, '_acknowledged', ()):
         tripped.acknowledged = True
         return True
@@ -177,8 +180,7 @@ def is_overridden(tripped):
             tripped.reason = override.reason
             tripped.by = override.created_by
             return True
-    return stored_overrides(record).filter(rule=tripped.rule,
-                                           fingerprint=tripped.fingerprint).exists()
+    return False
 
 
 def inherit_overrides(record, source):

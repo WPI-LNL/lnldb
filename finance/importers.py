@@ -29,6 +29,7 @@ from django.utils import timezone
 from django.utils.crypto import get_random_string
 
 from data.storage import private_storage
+from finance.filters import plausible_year
 from finance.models import (MEMO_SEPARATOR, WorkdayTransaction, books_start_date,
                             column_aliases, fiscal_year_bounds, fiscal_year_for, identity_text)
 
@@ -70,6 +71,20 @@ STRUCTURAL_COLUMNS = (
 REQUIRED_COLUMNS = ('accounting_date', 'credit_minus_debit', 'operational_transaction')
 
 _DATE_FORMATS = ('%m/%d/%Y', '%Y-%m-%d', '%m/%d/%y', '%d/%m/%Y', '%b %d, %Y', '%m-%d-%Y')
+
+#: Text that isn't dollars and cents as Workday writes them: a comma that groups no thousands or comes after the
+#: point (1.234,50 and 234,50), or a number a spreadsheet shortened (1.23457E+05).
+_NOT_DOLLARS = re.compile(r',(?!\d{3}(?!\d))|\.[^,]*,|\d\s*E\s*[+-]?\d', re.IGNORECASE)
+
+#: Dashes Word, Excel and a web page put where a minus sign was typed.
+_MINUS_SIGNS = re.compile('[\u2010-\u2015\u2212\ufe63\uff0d]')
+
+#: A figure in brackets, with a currency sign or code on either side of them: Excel's accounting format saves
+#: a charge to CSV as "$ (1,200.00)".
+_IN_BRACKETS = re.compile(r'[^\d(]*\((.*)\)[^\d)]*', re.DOTALL)
+
+#: An amount of this size or more fits no money column of the ledger (twelve digits, two of them cents).
+MONEY_LIMIT = Decimal(10) ** 10
 
 
 # How far down a sheet to look for the header row. Workday's "export to Excel"
@@ -172,29 +187,42 @@ def normalize_header(raw):
     return re.sub(r'\s+', '_', cleaned)
 
 
+def _cents(value):
+    """ ``value`` to the cent, or ``None`` when it is no sum of money: not a number, or too long to be one. """
+    try:
+        return value.quantize(Decimal('0.01')) if value.is_finite() else None
+    except InvalidOperation:
+        return None
+
+
 def parse_decimal(raw):
     """
     Parse Workday's money formatting into a Decimal.
 
-    Handles ``$1,200.00``, ``(1,200.00)`` (negative), ``1200``, ``-1,200.00``,
-    ``1,200.00 USD`` and empty cells, and, from a spreadsheet, a number that
-    arrives already typed.
+    Handles ``$1,200.00``, ``(1,200.00)`` and ``$ (1,200.00)`` (negative),
+    ``1200``, ``-1,200.00``, ``1,200.00 USD`` and empty cells, and, from a
+    spreadsheet, a number that arrives already typed. ``None`` for what can't be read as dollars and
+    cents, ``1.234,50`` included: taken for dollars it would be $1.23
+    (:data:`_NOT_DOLLARS`).
     """
     if raw is None:
         return None
     if isinstance(raw, bool):
         return None
     if isinstance(raw, (int, Decimal)):
-        return Decimal(raw).quantize(Decimal('0.01'))
+        return _cents(Decimal(raw))
     if isinstance(raw, float):
         # via str() so 17.91 does not become 17.910000000000000142.
-        return Decimal(str(raw)).quantize(Decimal('0.01'))
-    text = str(raw).replace('\xa0', ' ').strip()
+        return _cents(Decimal(str(raw)))
+    # A typeset minus sign is a minus: dropped with the other symbols, a charge would read as income.
+    text = _MINUS_SIGNS.sub('-', str(raw).replace('\xa0', ' ')).strip()
     if not text:
         return None
-    negative = text.startswith('(') and text.endswith(')')
+    negative = _IN_BRACKETS.fullmatch(text)
     if negative:
-        text = text[1:-1]
+        text = negative.group(1)
+    if _NOT_DOLLARS.search(text):
+        return None
     text = re.sub(r'[^0-9.\-]', '', text)
     if not text or text in ('-', '.', '-.'):
         return None
@@ -203,8 +231,9 @@ def parse_decimal(raw):
     except InvalidOperation:
         return None
     if negative:
-        value = -value
-    return value.quantize(Decimal('0.01'))
+        # Not turned round: (-5.00) is written for a charge too.
+        value = -abs(value)
+    return _cents(value)
 
 
 def parse_date(raw):
@@ -844,8 +873,12 @@ def _line_from(headers, raw_row, user, filename):
         raise RowProblem("Could not read 'Credit Minus Debit' (got %r)." % _text(row.get('credit_minus_debit')))
     if net_amount == 0:
         raise RowProblem("Net amount is $0.00, so there is nothing to settle.")
+    if abs(net_amount) >= MONEY_LIMIT:
+        raise RowProblem("'Credit Minus Debit' is larger than the ledger can keep (got %r)."
+                         % _text(row.get('credit_minus_debit'))[:40])
     accounting_date = parse_date(row.get('accounting_date'))
-    if accounting_date is None:
+    # A date no fiscal year can be worked out for would stop every page that lists the line.
+    if accounting_date is None or not plausible_year(accounting_date.year):
         raise RowProblem("Could not read 'Accounting Date' (got %r)." % _text(row.get('accounting_date')))
 
     worktags = {}

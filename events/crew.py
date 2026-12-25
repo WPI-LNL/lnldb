@@ -549,7 +549,8 @@ def on_the_day(event, time, parts=()):
     """A time of day a stagehand picked, as a moment on ``event``: on whichever of the days of their ``parts``, or of the
     event, puts it nearest them, so 12:30 AM on a show that runs past midnight is the next morning."""
     start, end = (timezone.localtime(moment) for moment in _span(event, parts))
-    days = [start.date() + datetime.timedelta(days=n) for n in range((end.date() - start.date()).days + 1)]
+    # At least the day it starts: an old event or part can end before it starts
+    days = [start.date() + datetime.timedelta(days=n) for n in range(max((end.date() - start.date()).days, 0) + 1)]
 
     def outside(moment):
         return max(start - moment, moment - end, datetime.timedelta(0))

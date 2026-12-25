@@ -1,8 +1,8 @@
 /* Site-wide behavior shared by every page. Each part has a heading below: color mode, chart colors, printing, tabs kept
    across reloads, the find box, search's drop-down, the Columns menu, Markdown boxes, Cancel beside Save, phone
-   numbers, pickers, dates and times, the confirmation dialog, a form sent once, forms in parts, an email's preview,
-   a row of tabs that scrolls sideways, a document just made and a tag's note. "On load" starts them, with tooltips and
-   popovers. After it, a menu that loads the page again as soon as it is picked from. */
+   numbers, pickers, dates and times, the confirmation dialog, a form sent once, forms in parts, a form sent back, an
+   email's preview, a row of tabs that scrolls sideways, a document just made and a tag's note. "On load" starts them,
+   with tooltips and popovers. After it, a menu that loads the page again as soon as it is picked from. */
 (function () {
     'use strict';
 
@@ -277,7 +277,8 @@
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 if (list.hidden) { fetchNow(); return; }
                 e.preventDefault();
-                setActive(active + (e.key === 'ArrowDown' ? 1 : -1));
+                // Up from the box itself, where nothing is marked yet (-1), goes to the last line.
+                setActive(e.key === 'ArrowDown' ? active + 1 : Math.max(active, 0) - 1);
             } else if (e.key === 'Enter' && !list.hidden && active >= 0) {
                 e.preventDefault();
                 window.location.href = items()[active].href;
@@ -551,6 +552,12 @@
             dressPicker(this);
             var remove = this.querySelector('.lnl-picker-remove');
             if (remove && document.activeElement === box) { remove.focus(); }
+        });
+        // Picking a name that is already there leaves what was typed in the box, which would refuse the form.
+        window.jQuery(document).on('autocompleteselect', '.lnl-picker-many input[type=text]', function () { this.value = ''; });
+        // A name sent back unpicked: its list opens again when its box is pressed.
+        window.jQuery(document).on('focus', '.lnl-picker input[type=text][aria-invalid=true]', function () {
+            if (this.value) { window.jQuery(this).autocomplete('search'); }
         });
     }
 
@@ -869,6 +876,26 @@
         });
     }
 
+    /* ---- A form sent back ---------------------------------------------------------
+       A refused form opens at the top of its page, and on a phone what is wrong
+       can be far below. With no error and no red notice on screen, scroll to the
+       first one. The focus stays put: in a picker's box it would open the list.
+       One in a closed tab or fold is passed over. */
+    function showFirstError() {
+        if (window.location.hash) { return; }
+        var wrong = '[aria-invalid=true], .is-invalid, .invalid-feedback, .errorlist, .lnl-row-errors, .fin-override, .alert-danger';
+        function seen(el) { return el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0; }
+        function onScreen(el) {
+            var r = el.getBoundingClientRect();
+            return r.top >= 0 && r.bottom <= window.innerHeight - 64;  // a box's words are under it, and Save may stick there
+        }
+        var errors = Array.from(document.querySelectorAll('form[method=post] :is(' + wrong + ')')).filter(seen);
+        var notices = Array.from(document.querySelectorAll('.alert-danger')).filter(seen);
+        if (errors.length && !errors.concat(notices).some(onScreen)) {
+            errors[0].scrollIntoView({block: 'center', behavior: 'instant'});
+        }
+    }
+
     /* ---- An email's preview ------------------------------------------------------
        Its frame (emails/preview.html, letter_edit.html) grows to the email's height each time it loads, so
        the page scrolls once rather than a box inside it. The preview is this site's own page, so it can be measured. */
@@ -970,6 +997,7 @@
         document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function (el) {
             bootstrap.Popover.getOrCreateInstance(el);
         });
+        showFirstError();  // last, once the parts above have moved what they move
     });
 })();
 

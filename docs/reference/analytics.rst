@@ -85,7 +85,7 @@ on a page reads the earliest days asks first, or the events are read a second ti
 *Up to*, also under *More filters*, ends the page at an earlier fiscal year (``?upto=2026``). ``charts.asked`` then
 takes that year's last day for today (``Ask.today``, with ``Ask.past`` set), so every chart, tile, report and the
 workbook read the year as it stood, whole, beside the whole year before. Nothing is "still to come" in a year that is
-over.
+over. *Charges* has the menu too, and a report's link to *To check* or *Charges* keeps the year.
 
 *Years* is how many fiscal years are covered: 3, 5 or 10. It is at the top of every tab but *Overview*, where only the
 first chart reads it.
@@ -125,8 +125,9 @@ The Timing tab
 ``/db/analytics/timing/``. It counts events and never reads a price. The tiles are events, the share put in less than
 two weeks ahead, and the most running at once.
 
-- **Busy weeks.** A heatmap: a row for each term, a cell for each week of it. A week a term doesn't have, or hasn't come
-  to, has no cell, and one with no events is the palest. An event on a day no term is typed in for isn't here.
+- **Busy weeks.** A heatmap: a row for each term with an event in it, a cell for each week of it. A week a term doesn't
+  have, or hasn't come to, has no cell, and one with no events is the palest. An event on a day no term is typed in for
+  isn't here.
 - **When events start.** A heatmap of weekday by hour, over the years chosen. An event with ``time_unknown`` is left
   out.
 - **How far ahead people ask.** From ``submitted_on`` to the start, in the bands of ``timing.NOTICE``. An event put in
@@ -192,8 +193,9 @@ at once. In order:
 a real event or client is added on the site and never committed. Only gear has an equipment type or parts.
 
 *What charges were for* on the Money tab (``/db/analytics/charges/``, ``analytics/charge_views.py``) opens on the ones no
-rule placed and the mixed ones, the largest first. *Show* has every charge, or the ones somebody set. An event the
-reader can't see is listed without its name. The page takes ``analytics.edit_analytics``. Parts that don't add up save
+rule placed and the mixed ones, the largest first. *Show* has every charge a person can say something about, or the ones
+somebody set: a pull list's lines and LNL's fee on a multi-bill's gear aren't on the page. An event the reader can't see
+is listed without its name. The page takes ``analytics.edit_analytics``. Parts that don't add up save
 only with a reason, and the parts saved take the place of any there were. *Let the rules decide* takes back what a
 person said, parts and all. A split charge whose price changes later is back on the list. A copied event keeps what a
 person said about its charges (``events.copying.charge_copied``).
@@ -283,8 +285,9 @@ equipment types with no purchase price, and, for whoever may see events' billing
 a person, where its link leads. It also warns, as every tab, the split report and *Events* do, while no client is in a
 category that counts as LNL's own (``charts.own_client_warning``).
 
-A choice in the address that isn't one (a mistyped or outdated link) is said at the top of the page
-(``charts.not_choices``), and the page shows what it opens on. The menus at the top of a tab follow to the next tab, in
+A choice in the address that isn't one (a mistyped or outdated link) shows what the page opens on. A tab says so at the
+top (``charts.not_choices``), as does *Events* for the menus it shares with the tabs. The other reports say so only of
+dates they can't read. The menus at the top of a tab follow to the next tab, in
 the address (``Area.carry`` in ``data/navigation.py``).
 
 *Yearly workbook* is the same figures as an Excel file (``analytics/workbook.py``), for whoever has
@@ -292,7 +295,9 @@ the address (``Area.carry`` in ``data/navigation.py``).
 are formulas over them, and *Read me*. Changing a client's type or a price there changes the summaries and nothing on
 the site. The type is picked from a list, because the summaries look for its exact words. Anything a person typed is
 written as text, so it can't run as a formula. An event the reader can't see keeps its row, without its name or client,
-and a multi-bill's charge says *Multi-bill* and names no event.
+and a multi-bill's charge says *Multi-bill* and names no event. An event's crew-hours are the Crew tab's
+(``reports.hours_on``: no impossible row, and only kinds that count toward activation) and its days of notice Timing's
+(``timing.days_ahead``), so the file agrees with both.
 
 What the work was worth
 ~~~~~~~~~~~~~~~~~~~~~~~

@@ -67,6 +67,7 @@ class MatchingTests(SimpleTestCase):
         text = 'Intro words. ' * 20 + 'Then **the hazer** broke [see](http://x.test) and ' + 'more. ' * 60
         pieces = engine.excerpt(text, ['hazer'])
         self.assertEqual(pieces[0], ('…', False))             # starts partway in
+        self.assertRegex(pieces[1][0], r'^(Intro|words\.) ')   # at the start of a word
         self.assertEqual(pieces[-1], ('…', False))            # and stops before the end
         self.assertIn(('hazer', True), pieces)
         joined = ''.join(t for t, _ in pieces)
@@ -496,6 +497,14 @@ class QuickSearchTests(ViewTestCase):
 
         data = json.loads(self.client.get(reverse('search-quick'), {'q': 'meetngs'}).content)
         self.assertIn(reverse('meetings:list'), [p['url'] for p in data['pages']])
+
+    def test_one_kind_does_not_crowd_out_the_rest(self):
+        self.user.is_superuser = True
+        self.user.save()
+        Event2019Factory.create_batch(8, event_name='Spring Fling')
+        OrgFactory.create(name='Fling Society')
+        found = self.client.get(reverse('search-quick'), {'q': 'fling'}).json()['records']
+        self.assertEqual([hit['kind'] for hit in found], ['event', 'event', 'client'] + ['event'] * 4)
 
     def test_says_where_a_text_match_was_found(self):
         perms(self.user, 'view_mtg_attendance')

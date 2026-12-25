@@ -11,6 +11,7 @@ narrow italic OR column, its date format), so it reads as the SAO's own.
 import io
 
 import openpyxl
+import reversion
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
@@ -103,6 +104,8 @@ def make(rows, user):
     for line in lines:
         line.request = request
     RequestLine.objects.bulk_create(lines)
+    if reversion.is_active():  # saved before its lines were; its history holds them, so the admin can bring it back
+        reversion.add_to_revision(request)
     for row in rows:
         row.status = SENDING[row.status]
         row.save(update_fields=['status', 'changed'])

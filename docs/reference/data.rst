@@ -32,7 +32,8 @@ to days).
 ``data/migrations/0012_homesection.py``. A row can take its section off Home (*Shown*), move it within its place
 (*Order*), and keep it to some groups. Groups only narrow a section: it still needs the permission its own page checks.
 A section with no row shows in its default order, so a section added in code appears without a migration. The sections
-themselves are code (``HOME_SECTIONS`` in ``data/models.py``), so the admin cannot add or delete rows.
+themselves are code (``HOME_SECTIONS`` in ``data/models.py``), so the admin deletes no row, and adds one only for a
+section that has none: the migrations make no row for a role's section where they don't find its officer position.
 
 A row can also be tied to officer positions (*Positions*, ``accounts.Officer``), which makes the section that role's
 work (``docs/plans/home-by-role.md``). It then shows only to the people who hold one of those positions or stand in
@@ -56,7 +57,9 @@ permission. *Groups* only narrows a section in its usual place.
   settings* in the admin says another). It links to the meeting for people with
   ``meetings.view_mtg_attendance``.
 - **This term** counts the person's events crewed, hours and meetings of that kind since the current WPI term began
-  (``events.terms.term_for``): the figures the Secretary's dashboard uses to suggest who stays active.
+  (``events.terms.term_for``). It counts every kind of event, so it can differ from the Secretary's dashboard, which
+  takes only kinds that count toward activation and looks back a set number of weeks. It is left out on a day no term
+  covers.
 - **Missing a chief this week** (the Vice President's) is *Needs a chief* for the next seven days, as the daily
   ``events-with-no-lead`` email has it, with what each event is missing. It leaves out films by their kind, since a
   film's chief is the Head Projectionist's to find; an event that only books a projection service stays in.
@@ -112,8 +115,8 @@ permission. *Groups* only narrows a section in its usual place.
 
 ``data/migrations/0018`` tied the President's and Vice President's sections to their positions by exact title, as
 ``0016`` did the first two, ``0020`` the Treasurer's, ``0022`` the Head Projectionist's, ``0024`` the
-Secretary's and ``0027`` the Advisor's, the Technical Director's and the Webmaster's (rolling any of them back also
-removes a row it made and nobody changed).
+Secretary's and ``0027`` the Advisor's, the Technical Director's and the Webmaster's (rolling any of them but
+``0016`` back also removes a row it made and nobody changed).
 
 The box above every section that asks a member to read the repeater guidelines isn't a section: it shows to each member
 who hasn't answered, at every visit, and the admin can't turn it off (:doc:`accounts`).

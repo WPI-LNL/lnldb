@@ -6,9 +6,10 @@ A **multi-bill** covers several events with one invoice and one payment: a term 
 department. It has its own page, where you can see what it comes to and why, email the client, and mark it paid.
 
 .. caution::
-    **Permission Required:** Bill event
+    **Permission Required:** Send bills and mark event paid
 
-    Officers can create and change multi-bills. Find them under `Finance` > `Billing` > `All multi-bills`.
+    Officers, and anyone else with this permission, can create and change multi-bills. Find them under `Finance` >
+    `Billing` > `All multi-bills`.
 
 -----
 
@@ -127,9 +128,11 @@ Mark It Paid
 ------------
 
 Usually you don't need to. When its payment arrives, the finance queue recognizes the ISD number recorded on the bill
-and offers to split the payment across its events. Each event's row starts at its share of the payment, by price,
-even when the client paid only part of the bill. The split page has a ticked box to mark the bill paid on the day the
-money arrived: save the split, and it is done. See :doc:`billing`.
+and fills in `or multi-bill`. When the payment covers the bill, the row has a ticked box to mark it paid on the day the
+money arrived: settle the row, and it is done. See :doc:`billing`.
+
+To give each event an entry of its own instead, click the row's `Or split across its 3 events` tag. Each event's row
+starts at its share of the payment, by price, even when the client paid only part of the bill.
 
 Otherwise, click `Mark paid...` on the bill's page or the list.
 
@@ -145,4 +148,4 @@ Otherwise, click `Mark paid...` on the bill's page or the list.
     credited with its share. A multi-bill with a payment linked to it can't be deleted. The multi-bill's page links to
     its payments in the ledger (*See them in the ledger*).
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 25, 2026`

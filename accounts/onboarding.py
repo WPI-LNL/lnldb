@@ -130,6 +130,12 @@ class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
             return HttpResponseRedirect(reverse('home'))
         return super().dispatch(request, *args, **kwargs)
 
+    def get(self, request, *args, **kwargs):
+        """Open at the first step with what was typed so far, since going back or a second tab asks for the page again.
+        formtools would empty every step. What was typed is kept with the login, and goes once the wizard is finished
+        or someone else signs in."""
+        return self.render_goto_step(self.steps.first)
+
     def get_form_instance(self, step):
         self.instance_dict = {'0': self.request.user}
         return super().get_form_instance(step)

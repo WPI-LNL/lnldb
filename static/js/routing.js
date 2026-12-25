@@ -222,7 +222,9 @@
     function creditFund($source) {
         var f = fields($source);
         if (!f.fund.length) { return; }
-        adopt(f.fund, $source.find('option:selected').attr('data-credits-fund') || '');
+        /* A source that names no fund is the account's own money, so the fund
+           the page filled in for it comes back, in place of an empty box. */
+        adopt(f.fund, $source.find('option:selected').attr('data-credits-fund') || f.fund.data('fin-own-fund') || '');
         // The fund may now draw on requests, which brings rule 1 in.
         gate(f.fund);
     }
@@ -373,6 +375,10 @@
             if ($source.data('fin-credits')) { return; }
             $source.data('fin-credits', true);
             var f = fields($source);
+            // The fund the page filled in, unless it came with a source filled in beside it: see creditFund().
+            if (!$source.find('option:selected').attr('data-credits-fund')) {
+                f.fund.data('fin-own-fund', f.fund.attr('data-fin-inherited'));
+            }
             // The fund is released from the source the moment it is picked by
             // hand, as the category is released from an FR line.
             if (f.fund.length && !f.fund.data('fin-watched-fund')) {

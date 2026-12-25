@@ -104,6 +104,9 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
     def send_welcome(self):
         """Email someone who was unaffiliated and is now an associate member: the Secretary's words
         (``emails/letters.py``), with the term's meetings as the Secretary set them."""
+        if not self.object.email:
+            messages.warning(self.request, "%s has no email, so no welcome email was sent." % self.object)
+            return
         email = letters.email('welcome', letters.welcome_values(self.object, meeting_terms.public_meetings()),
                               [self.object.email], bcc=[settings.EMAIL_TARGET_S],
                               reply_to=[settings.EMAIL_TARGET_S])
@@ -194,6 +197,8 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
             context['slack_username'] = slack_user['name']
             context['slack_active'] = check_presence(slack_user['id'])
 
+        # Whose pages whoever is looking can open as one of their people, as on the event list
+        context['own_clients'] = set(self.request.user.all_orgs.values_list('pk', flat=True))
         context['pending_reports'] = reports.missing(person=u, event__state=State.HAPPENED)
         context['active'] = u.is_active
         # Office hours are shown for people on exec (office_hours.showing), so nobody else's are looked for

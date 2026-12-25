@@ -72,8 +72,10 @@ that is active or on its way out starts in WPI's system until its end date.
 **Remove access**, in Change's header while the access is active or waiting to be sent, takes it away early and asks why
 (``views.access_remove``); the reason goes in its note. Access WPI has becomes *to remove*, for the next request, and
 *Keep it* undoes that until it is sent (``views.access_keep``). Access never sent (*to request*) is removed at once,
-with nothing to send. ``access/removal.py`` holds these rules, and what is held today is ``Access.objects.held()`` for
-a list and ``Access.held`` for one row. Every change is kept in its history (django-reversion).
+with nothing to send. Access that had ended and is waiting to go with a new date loses only the new date: it is ended
+again, and can still be renewed. ``access/removal.py`` holds these rules, and what is held today is
+``Access.objects.held()`` for a list and ``Access.held`` for one row. Every change is kept in its history
+(django-reversion).
 
 The bulk request
 ----------------
@@ -107,7 +109,8 @@ A temp ID is someone's WPI ID added to the loaner level for some dates, usually 
 (``access/tempids.py``). **Temp ID settings** in the admin (``TempIDSettings``, one row) say which level and reason a
 temp ID is, and which officer positions are told of new requests (the President, sometimes the Vice President) and of
 approved ones to put in (the Advisor). Positions rather than people, so it follows elections; an interim officer whose
-position stands in for one is told in its place (``Officer.acting``).
+position stands in for one is told in its place (``Officer.acting``). Someone whose account is deactivated is passed
+over.
 
 Everyone the access pages tell (about temp IDs, cards and key rings) hears by email, Slack or both, as their crew
 notice preference says (``events.tell.tell_always``). Someone who unticked both still gets the email: these aren't
@@ -129,16 +132,20 @@ crew notices, and nothing in Preferences says it turns them off.
    shortens it, and access that had ended or been removed starts again (``tempids.put_in``). The person is told.
 
 Who may take each step, and from which status, is ``tempids.may``: the request's page shows a button for each step it
-allows, and each press asks it again.
+allows, and each press asks it again. A press that comes after someone else's answer changes nothing, and goes back to
+the request saying where it stands. Each step also reads the request again with its row locked, so a button pressed
+twice at once does its step and tells people once, and an answer that came first wins. When nobody holds the positions
+that are told, the message after asking or approving says so.
 
 Crew chiefs are reminded (``access/reminders.py``). A chief is *covered* for an event when, through its last day,
 they hold a level in **Levels that need no temp ID** (Current Executive Board) or the temp ID level, with access that
-is active or waiting to go in, or have a temp ID asked for, approved or put in for all its days. A temp ID that was put
-in stops counting when its access is taken away early. When someone is made
+is active or waiting to go in, or have a temp ID asked for or approved, or a physical card out, for all its days. Once
+a temp ID is put in, its access is what counts, so one taken away or given an earlier end date stops covering, as a card
+does once it is given back or lost. When someone is made
 crew chief of a coming event (``access/signals.py``, once per person and event, as the crew notice is), an Active
 member, officer or alum who isn't covered is told to ask, with a link to the form with the event ticked. It says when it
 would extend a temp ID they have, and when they hold the **Office level** (Office Group), since some events only need
-the office. Those who approve see the rest on the Temp IDs page: chiefs of events in the next two months who aren't
+the office. Those who approve see the rest on the Temp IDs page: chiefs of events in the next two months, or not over yet (an event ends with its last part), who aren't
 covered, with *Ask for them*. Nothing is sent or listed until the temp ID level is set.
 
 Physical temp cards
@@ -149,7 +156,8 @@ working WPI ID (``tempids.needs_card``). Anyone may tick *I need a physical card
 Approving one tells only the person: the approver hands a card over rather
 than the Advisor putting it in, so it is listed under *Physical cards to hand over* for those who approve, not under
 the approved ones to put in. *Hand over a card* picks a stored card (``TempCard``), which goes out to the person, and
-finishes the request; it makes no access row, since the card is the access (``tempids.hand_over``).
+finishes the request; it makes no access row, since the card is the access (``tempids.hand_over``). From then on the
+request says *Card handed over*, *Card returned* or *Card lost*, from the card's log (``TempIDRequest.stage``).
 
 The **Temp cards** page lists every card, *stored*, *out* (with whom, since when, and the request's end date) or
 *lost*, with its last few changes (``TempCardLog``). *Mark returned* puts it back in storage, *Mark lost* says to

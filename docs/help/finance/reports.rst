@@ -6,7 +6,7 @@ The `Reports` tab lays the finance app's figures out to print, hand to the board
 report prints cleanly from the browser and downloads as a CSV file.
 
 .. caution::
-    **Permission Required:** View subledger
+    **Permission Required:** View the financial subledger
 
     Anyone who can see the finance pages can open the reports. The *Funding Request Report Form*'s and the *Budget
     Report Form*'s PDFs have the receipts in them, so downloading them also needs permission to view receipts, which
@@ -72,7 +72,8 @@ now. They say what LNL did, whoever paid, where the reports here say what money 
 Print, Save as PDF, or Download
 -------------------------------
 
-- **Print**: use the browser's own `Print`. The page is laid out for paper, with a header saying what the report is,
+- **Print**: click `Print` on the report, or use the browser's own. The page is laid out for paper, with a header
+  saying what the report is,
   what it covers and when it was printed.
 - **PDF**: print, and choose *Save as PDF* as the printer.
 - **Spreadsheet**: click `CSV` on the Reports tab, or the download link on the report. The file opens in Excel with one
@@ -149,9 +150,10 @@ past what SGA approved, spending on the budget still in the queue, and money sti
 Reading a Report
 ----------------
 
-- **Lines still in the queue aren't counted.** The report says how many there are; settle them first for final figures.
-- **Figures are always as they stand today.** A closed year's report shows today's figures, with anything that has
-  changed since the close listed at the top.
+- **Lines still in the queue aren't counted.** *Income and spending* says how many there are, and *Fund balances* how
+  much they come to. Settle them first for final figures.
+- **Figures are always as they stand today.** A closed year's report shows today's figures. *Fund balances* lists at the
+  top anything that has changed since the close.
 - **Costs SGA pays for aren't LNL's losses.** On the *Events* report, costs paid from a funding request or the SGA
   budget are shown separately and don't reduce an event's margin.
 - **$0, ? and the dash mean different things.** $0 is nothing, **?** is not known yet (an account's cash with no

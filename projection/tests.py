@@ -30,7 +30,7 @@ class ProjectionistModelTests(TestCase):
         self.projectionist.save()
 
     def test_expired(self):
-        today = timezone.datetime.today().date()
+        today = timezone.localdate()
         yesterday = today + timezone.timedelta(days=-1)
         tomorrow = today + timezone.timedelta(days=1)
 
@@ -47,7 +47,7 @@ class ProjectionistModelTests(TestCase):
         self.assertFalse(self.projectionist.expired)
 
     def test_expiring(self):
-        today = timezone.datetime.today().date()
+        today = timezone.localdate()
         day_15 = today + timezone.timedelta(days=15)
         day_30 = today + timezone.timedelta(days=30)
         day_45 = today + timezone.timedelta(days=45)
@@ -220,21 +220,21 @@ class ProjViewTest(ViewTestCase):
         proj.save()
 
         # make sure normies can't see this
-        self.assertOk(self.client.get(reverse("projection:remove", args=[self.user.pk])), 403)
+        self.assertOk(self.client.get(reverse("projection:remove", args=[proj.pk])), 403)
 
         # give ourselves permissions
         permission = Permission.objects.get(codename='edit_pits')
         self.user.user_permissions.add(permission)
 
         # with the permission, the form opens
-        self.assertOk(self.client.get(reverse("projection:remove", args=[self.user.pk])))
+        self.assertOk(self.client.get(reverse("projection:remove", args=[proj.pk])))
 
         # needed for the page we redirect to
         permission = Permission.objects.get(codename='view_pits')
         self.user.user_permissions.add(permission)
 
         # Get a redirect on valid data
-        self.assertRedirects(self.client.post(reverse("projection:remove", args=[self.user.pk])),
+        self.assertRedirects(self.client.post(reverse("projection:remove", args=[proj.pk])),
                              reverse("projection:grid"))
 
         # check it was deleted

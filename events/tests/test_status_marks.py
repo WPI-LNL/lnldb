@@ -2,17 +2,21 @@
 An event called off (canceled or declined) never reads as closed: its label is hollow with the slashed circle, lists put
 that mark before its status (``status_marks.off_mark``), and the calendars draw it hollow and struck through.
 """
+import datetime
 import os
 
 from django.template import Context, Template
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import slugify
 
 from data.tests.util import ViewTestCase
+from events.models import EventKind
 from events.progress import next_step
 from events.states import State
 from events.tests.generators import Event2019Factory
+from meetings.models import Meeting, MeetingType
 
 
 class OffMarkTests(TestCase):
@@ -57,3 +61,15 @@ class OffPageTests(ViewTestCase):
                                   'aria-hidden="true"></span>Canceled</span>', html=True)
         calendar = self.client.get(reverse('events:list') + '?view=calendar', follow=True)  # the Calendar page
         self.assertNotContains(calendar, 'Canceled or declined')
+
+    def test_a_canceled_event_whose_costs_are_billed_says_so_first(self):
+        self.user.is_superuser = True
+        self.user.save()
+        event = Event2019Factory.create(state=State.REVIEWED, costs_billed=True, kind=EventKind.objects.get(name='Film'))
+        event.datetime_start = event.datetime_end = timezone.now() - datetime.timedelta(days=2)
+        event.save()
+        words = '<span class="bi bi-slash-circle" aria-hidden="true"></span>Canceled · To Be Billed</span>'
+        self.assertContains(self.client.get(reverse('events:detail', args=[event.pk])), words)
+        self.assertContains(self.client.get(reverse('projection:films') + '?when=past'), words)
+        meeting = Meeting.objects.create(datetime=event.datetime_start, meeting_type=MeetingType.objects.create(name='General'))
+        self.assertContains(self.client.get(reverse('meetings:detail', args=[meeting.pk])), words)

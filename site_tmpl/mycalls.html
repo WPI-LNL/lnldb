@@ -34,7 +34,7 @@
                 {% for part in call.parts %}
                     <div class="text-body-secondary">{{ part.name }}: {{ part.start|daterange:part.end }}{% if part.location %}, {{ part.location }}{% endif %}</div>
                 {% endfor %}
-                {% if call.signed_up %}<a href="{% url 'events:sign-up' call.event.pk %}">Change or cancel</a>{% endif %}
+                {% if call.can_change %}<a href="{% url 'events:sign-up' call.event.pk %}">Change or cancel</a>{% endif %}
             </div>
         </div>
     {% empty %}

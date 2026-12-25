@@ -53,7 +53,7 @@ def _more(ask, params):
                     str(ask.kind or '')),
              Select('service', 'Service', (('', 'Every service'), *((str(pk), name) for pk, name in services)),
                     str(service or ''))]
-    if params.get('client', '').isdigit():
+    if params.get('client', '').isdecimal():
         ask.client, name = _one_of(Organization.objects.filter(pk=params['client']).values_list('pk', 'name'),
                                    params['client'])
         if ask.client is not None:
@@ -63,7 +63,7 @@ def _more(ask, params):
 
 def _ask(request, places):
     """What the address asks for. Anything it asks for wrongly falls back to what the page opens on."""
-    ask, params = charts.asked(request), request.GET
+    ask, params = charts.asked(request, narrows=True), request.GET
     ask.partition = params.get('projection') if params.get('projection') in PARTITION else 'show'
     ask.building = next((pk for pk, _ in places if str(pk) == params.get('building')), None)
     started = charts.started_terms(ask.today)

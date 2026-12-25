@@ -13,7 +13,7 @@ from django.urls import reverse
 
 from data.apps import private_files_are_private
 from data.management.commands.private_files import FOLDERS
-from data.storage import private_fields, private_storage
+from data.storage import inside_public, private_fields, private_storage
 from events.models import EventAttachment
 from events.tests.generators import Event2019Factory
 
@@ -186,6 +186,8 @@ class MoveCommandTests(TwoFolders, TestCase):
     def test_the_private_folder_cannot_be_inside_the_public_one(self):
         with self.assertRaises(CommandError):
             self.run_step('copy', to=os.path.join(self.public, 'private'))
+        self.assertTrue(inside_public(self.public))
+        self.assertFalse(inside_public(self.public + '-private'))  # beside it, under a longer name
 
     def test_orphans_are_listed_and_kept(self):
         stray = os.path.join(self.public, 'eventuploads', 'stray.pdf')
@@ -229,6 +231,10 @@ class TestMediaTests(TestCase):
     def test_tests_keep_their_files_to_themselves(self):
         self.assertIn('lnldb-test-media-', settings.MEDIA_ROOT)
         self.assertEqual(settings.PRIVATE_MEDIA_ROOT, '')
+
+    def test_and_their_scheduled_jobs_lock(self):
+        """ Every test run names its lock file alike, so in one shared folder two runs at once stop each other's jobs. """
+        self.assertIn('lnldb-test-media-', settings.JOBS_LOCK_DIR)
 
 
 class PrivateSettingTests(TwoFolders, TestCase):

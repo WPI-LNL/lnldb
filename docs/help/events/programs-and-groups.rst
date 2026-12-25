@@ -12,7 +12,7 @@ Making them
 Go to `Events` > `Programs` and click `New program` or `New group`. A group needs a payer, or a tick that its events are
 LNL's own. Then, on the group's page:
 
-- `New event in it` starts an event with the group's payer and place filled in.
+- `New event in it` starts an event in the group, at its place. It takes the group's payer when you save.
 - `Add existing events` puts events you already made in the group. They take its payer and its place. If the group had
   been reviewed for billing, it has to be reviewed again.
 

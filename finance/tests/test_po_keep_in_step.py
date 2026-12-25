@@ -244,7 +244,7 @@ class ReportCheckTests(KeepInStepTestCase):
         missing = page.context['review'].missing
         self.assertEqual([(order.number, held) for order, held, header in missing],
                          [('26100001-PO', Decimal('1100.00'))])
-        self.assertContains(page, "1 purchase order with money encumbered isn&#x27;t in this report")
+        self.assertContains(page, "1 purchase order or order line with money encumbered isn&#x27;t in this report")
 
     def test_applying_compares_with_workday(self):
         response = self.apply()

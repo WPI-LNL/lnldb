@@ -49,7 +49,8 @@ static site's own repository; a dev server doesn't, and LNLDB must not need it. 
 
 With ``DEBUG`` on, Django shows its own debug pages for a 404 and a 500. To look at LNLDB's instead, open
 ``/__errors__/403/``, ``/__errors__/404/``, ``/__errors__/405/`` or ``/__errors__/500/``
-(``data.views.error_preview``). Those addresses only exist while ``DEBUG`` is on.
+(``data.views.error_preview``). Those addresses only exist while ``DEBUG`` is on. ``403_csrf.html`` has none: it is what
+someone gets who sends a form they opened before signing in again in another tab.
 
 The Markdown editor (django-easymde, ``EASYMDE_OPTIONS`` in the settings) would fetch Font Awesome from a CDN for its
 toolbar. ``autoDownloadFontAwesome`` is off, and ``lnl-theme.css`` draws the toolbar's ``fa-*`` classes with Bootstrap
@@ -162,8 +163,8 @@ Our own styles and scripts
     What every page's script does, a part per heading: the color-mode switch and ``lnlThemeCharts()``, which gives
     Chart.js the mode's colors; printing; keeping the open tab in the URL; the find box; the search drop-down; the
     Columns menu; the Markdown editor; Cancel beside Save; phone numbers; pickers; dates and times; the confirmation
-    dialog; a form sent once; a form's list of parts; an email preview's height; scrolling a row of tabs to the open
-    one; fetching a document just made; tags' notes; tooltips and popovers. The sections below say what a page has to
+    dialog; a form sent once; a form's list of parts; a refused form's first error; an email preview's height; scrolling a
+    row of tabs to the open one; fetching a document just made; tags' notes; tooltips and popovers. The sections below say what a page has to
     write to use each.
 
 
@@ -280,7 +281,8 @@ the box: nothing for an empty search, and otherwise whatever the lookup channel 
 letter matches most of the club; typing more of the name narrows it. The client pickers (``events/lookups.py``) do the
 same, with the first 30 clients by name, for those with ``events.view_org``. A picker reads only ids from what a form sent
 (``helpers.widgets.pickers_take_only_row_ids``, set for every picker when the site starts): anything else, which takes
-a hand-altered post, counts as nothing picked. The box's words ("Type to
+a hand-altered post, counts as nothing picked. A name typed and never picked is an error that asks for a pick or an empty
+box, and comes back in the box; pressing the box opens its list again. The box's words ("Type to
 search", "Type to add one or more", "Add another") stand in for the library's "Enter text to search."; give a picker
 its own ``help_text`` only when it says more than that, with ``show_help_text=False`` so crispy prints it once
 (``data/tests/test_pickers.py`` fails on a picker without it). The
@@ -396,8 +398,9 @@ something a class can say; the exceptions are a table column's width and what a 
   button, or is inside one, keeps its plain ``title``.
   The status takes its tone from ``events.progress.next_step``: ``-attention``, ``-waiting``, ``-done``, or ``-off`` for
   an event called off (canceled or declined), hollow and dashed with the slashed circle. A list that prints an event's
-  status puts ``{{ event|off_mark }}`` before it (``{% load status_marks %}``), and the calendars draw one called off as
-  a dashed outline struck through (``.cal-status-canceled``, ``.cal-status-declined``).
+  status puts ``{{ event|off_mark }}`` before it (``{% load status_marks %}``). It adds the word *Canceled* too for a
+  canceled event whose costs are billed, since that one's status says where its bill is. The calendars draw one called
+  off as a dashed outline struck through (``.cal-status-canceled``, ``.cal-status-declined``).
 - **Event Production and Projection:** blue and purple, with the same marks everywhere (``DESIGN.md``, "The two sides").
   The switch is a ``btn-group lnl-partition`` whose chosen button has ``active is-event`` or ``active is-projection``;
   the event list and the Calendar page include ``partials/_projection_filter.html``. A Projection row has the class
@@ -411,7 +414,8 @@ something a class can say; the exceptions are a table column's width and what a 
               <td>{{ event.event_name }}{{ event|projection_word:films }}</td>
 
   ``projection_word`` adds the word *Projection* for screen readers. Rows can also be crew chief records, hours,
-  reports, dicts with an ``event``, or finance's billing items. Colors: ``--lnl-production``, ``--lnl-projection``
+  reports, dicts with an ``event``, or finance's billing items. A multi-bill is marked when every event on it is a film.
+  Colors: ``--lnl-production``, ``--lnl-projection``
   (with ``-bg`` and ``-border``; Event Production's tints are the accent's, ``--lnl-accent-soft`` and ``-border``) and ``--lnl-on-partition`` for words on the solid color. A calendar event gets
   ``cal-projection`` from ``events/cal.py``.
 - **Buttons:** blue (``btn-primary``) for the one main action of a group, ``btn-outline-primary`` (a soft blue, from the
@@ -576,7 +580,7 @@ phone or a tablet, whatever its width). A page needs to do nothing for it as lon
 - A button on its own is 44px tall, and one in a row, a card heading, an alert or a section head 38px. The top bar's
   menu button and the way home beside it are 44px, and an area action that is only its icon is as wide as it is tall.
 - Boxes to type in are 44px tall and their text 16px, because an iPhone zooms the page in on anything smaller.
-- Tick boxes, switches, tabs, menu lines and the calendar's chips grow the same way. The words of a tick box tick it.
+- Tick boxes, switches, tabs, menu lines, the names a picker finds and the calendar's chips grow the same way. The words of a tick box tick it.
   A tick with no words on screen, in the corner of a stacked table's card (``td[data-col="tick"]``), is 38px itself.
   Every page number in a pager is as wide as it is tall, and a row of tabs that scrolls hides its bar.
 - A link keeps its look and answers further out, in a notice (``alert``) too. ``padding`` above and below an inline
@@ -618,6 +622,10 @@ lists them at the left (``lnldb_tags.form_sections``, ``partials/_form_nav.html`
 Confirm step and a 2012 event's edit form, which add an event's services after the form, extend
 ``form_crispy_tabs.html``, which does the same and names its button in ``form_save``. Tabs are for reading a record
 (the event page), the list at the left for editing one.
+
+A refused form that opens with nothing wrong on screen scrolls to its first error by itself (``lnl.js``, "A form sent
+back"), without moving the focus. A red notice (``alert-danger``) on screen is enough to keep the page at its top. An
+error in a closed tab or fold is passed over, so open that part when the form comes back.
 
 A long form is one page in sections instead (``lnl-form-section``, an ``h2.lnl-section-title`` each), as on the meeting
 form (``meeting_form.html``) and the event form (``event_form.html``). Both use two pieces any long form can:
@@ -675,8 +683,8 @@ that person's page would hide (closed minutes need ``meetings.view_mtg_closed``,
 for canceling need ``events.event_view_sensitive``, a client's notes need ``events.view_org_notes``, CC reports need
 ``events.view_event_reports``). A record found in its long text shows a short excerpt with the words marked, says which
 part it was found in, and links to that tab (``#closed``, ``#reports``). To make more text searchable, add it to the
-kind's ``text_fields`` with the same permission its page checks. Close matches are shown only for a kind with no exact
-match. The "Go to" pages come from ``data.navigation.destinations``, the same map and permissions as the menus; add
+kind's ``text_fields`` with the same permission its page checks. Close matches are shown only for a kind where no
+name or title matched exactly. The "Go to" pages come from ``data.navigation.destinations``, the same map and permissions as the menus; add
 other words people use for a page to ``data.navigation.SYNONYMS``.
 
 

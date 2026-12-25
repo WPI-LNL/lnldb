@@ -120,7 +120,7 @@ def _opening(request, asked):
 def _remember_projection(request, response):
     """Keep the Projection choice in this address in a cookie, for ``_remembered_projection`` to bring back next time."""
     chosen = request.GET.get('projection')
-    if chosen and chosen != request.COOKIES.get('projection'):
+    if chosen in ('show', 'hide', 'only') and chosen != request.COOKIES.get('projection'):
         response.set_cookie('projection', chosen)
     return response
 
@@ -159,6 +159,7 @@ def event_list(request):
         # Whose name is a link to their profile
         'opens': crew.open_chiefs(request.user, page)
         | open_profiles(request.user, [event.lnl_contact for event in page]),
+        'own_clients': set(request.user.all_orgs.values_list('pk', flat=True)),  # whose page they can open as its people
         'h2': which.title, 'cols': which.columns, 'hidden_cols': which.hidden, 'list_key': key,
         'terms': terms.all_terms(), 'term': request.GET.get('term', '').strip().upper() if term else '',
         'events': page,

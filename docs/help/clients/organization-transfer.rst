@@ -2,7 +2,8 @@
 Transfer Ownership of an Organization
 =====================================
 
-Only an organization's owner can change its contact details and its people. When someone else takes over, such as a
+Only an organization's owner, or an LNL officer, can change its contact details and its people. When someone else
+takes over, such as a
 new exec board, transfer ownership to them.
 
 
@@ -31,4 +32,4 @@ officer.
 .. caution::
     If you get a transfer request you didn't expect, write to our `Webmaster <mailto:lnl-w@wpi.edu>`_.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 25, 2026`

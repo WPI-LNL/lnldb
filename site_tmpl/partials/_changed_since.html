@@ -1,0 +1,14 @@
+{% comment %}
+    A save that was held back (events.forms.SinceOpened): what others saved while the page was open, and which boxes hold
+    what this person typed instead. Takes `changed_since`, and is nothing without it.
+{% endcomment %}
+{% if changed_since %}
+    <div class="alert alert-warning" role="alert">
+        <strong>Not saved yet. This changed while you had the page open.</strong> Check it, then save again.
+        <ul class="mb-0 text-break">
+            {% for label, value, yours in changed_since %}
+                <li>{{ label }} is now: {% if yours %}{{ value|linebreaksbr|default:"empty" }} <em>(yours is in the box)</em>{% else %}{{ value|truncatechars:300|default:"empty" }}{% endif %}</li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endif %}

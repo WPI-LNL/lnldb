@@ -777,7 +777,7 @@ class ChargingBudgetLinesTests(BudgetWorld, TestCase):
     def test_sga_budget_spending_must_name_a_budget_line(self):
         message = self.errors(self.entry())['fr_line_target'][0]
         self.assertIn('normally names the budget line', message)
-        self.assertIn('name the budget under SGA budget', message)
+        self.assertIn('name the budget under “Returned to SGA from budget”', message)
 
     def test_a_budget_line_is_fine(self):
         self.entry(self.gaff).full_clean()

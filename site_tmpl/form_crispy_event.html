@@ -3,21 +3,21 @@
 
 {% block extras %}
     {{ block.super }}
-    {# The button beside the end, which copies the start into it. #}
+    {# The buttons beside the start and the end, which copy the time above into it (events.forms.InternalEventForm). #}
     <script>
         $(document).ready(function () {
-            $("#samedate2").click(function(){
-                var date = $("#id_datetime_start_0").val();
-                var time = $("#id_datetime_start_1").val();
-                // The calendar and clock show the copy only when told the box changed (lnl.js).
-                $("#id_datetime_end_0").val(date)[0].dispatchEvent(new Event('change'));
-                $("#id_datetime_end_1").val(time)[0].dispatchEvent(new Event('change'));
-            });
+            function copies(button, from, to) {
+                $(button).click(function (e) {
+                    e.preventDefault();  // the button is a link to "#", which would jump to the top of the page
+                    // The calendar and clock show the copy only when told the box changed (lnl.js).
+                    $("#id_" + to + "_0").val($("#id_" + from + "_0").val())[0].dispatchEvent(new Event('change'));
+                    $("#id_" + to + "_1").val($("#id_" + from + "_1").val())[0].dispatchEvent(new Event('change'));
+                });
+            }
+            copies("#samedate1", "datetime_setup_complete", "datetime_start");
+            copies("#samedate2", "datetime_start", "datetime_end");
         });
     </script>
     {{ kinds|json_script:"event-kinds" }}
     <script defer src="{% static 'js/event-kind.js' %}"></script>
-    {% if is_event2019 %}
-    <script defer src="{% static 'js/refresh-event-pricelist.js' %}"></script>
-    {% endif %}
 {% endblock %}

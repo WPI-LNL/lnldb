@@ -57,4 +57,5 @@ Pricing a rental:
 - Anything else to charge, such as delivery, is a one-off on the `Billing` tab. An SGA-funded event isn't charged for
   gear, just as it isn't for services.
 - The quote and the bill list each priced line, with how long it's charged for, and end with a line saying the renter
-  pays for anything lost or damaged. Change that wording in the admin, under Event kinds.
+  pays for anything lost or damaged. Change that wording in the admin, under Event kinds, which takes
+  the *Can change event kind* permission.

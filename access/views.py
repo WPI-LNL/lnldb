@@ -110,7 +110,8 @@ def access_edit(request, pk):
 @permission_required('access.change_access', raise_exception=True)
 def access_remove(request, pk):
     """Take access away before its end date, saying why. Access WPI has goes on the next request as *to remove*;
-    access never sent is removed at once, with nothing to send (``removal.remove``)."""
+    access never sent is removed at once, with nothing to send, and ended access only loses the new date waiting to be
+    sent (``removal.remove``)."""
     access = get_object_or_404(Access.objects.select_related('person', 'level'), pk=pk)
     back = reverse('access:edit', args=[access.pk])
     if not removal.removable(access):
@@ -127,6 +128,8 @@ def access_remove(request, pk):
         if sent:
             messages.success(request, "%s goes on the next request to WPI, to be removed. Keep it undoes that until "
                                       "then." % access)
+        elif access.in_wpi:
+            messages.success(request, "%s has ended again: its new date won't be sent to WPI." % access)
         else:
             messages.success(request, "Removed %s. It was never sent to WPI, so nothing goes to them." % access)
         return HttpResponseRedirect(reverse('access:list') + '?level=%d' % access.level_id)
@@ -243,7 +246,8 @@ def temp_id_list(request):
         to_put_in = list(approved.filter(physical=False))
         holds = tempids.held_by([each.person_id for each in to_put_in], level) if level else {}
         to_put_in = [(each, tempids.what_it_does(each, level, holds)) for each in to_put_in]
-    mine = everything.filter(Q(person=request.user) | Q(asked_by=request.user))[:20]
+    mine = everything.select_related('card').prefetch_related('card__log').filter(  # what a card's status reads
+        Q(person=request.user) | Q(asked_by=request.user))[:20]
     return render(request, 'access/temp_ids.html', {
         'to_approve': to_approve, 'to_put_in': to_put_in, 'to_hand_over': to_hand_over, 'no_cover': no_cover,
         'mine': mine,
@@ -270,8 +274,10 @@ def temp_id_new(request):
         made.physical = made.physical or tempids.needs_card(made.person)
         made.save()
         form.save_m2m()
-        tempids.asked(made)
-        messages.success(request, "Asked. Exec are told, and you'll hear when it is approved.")
+        if tempids.asked(made):
+            messages.success(request, "Asked. Exec are told, and you'll hear when it is approved.")
+        else:
+            messages.warning(request, "Asked, but nobody holds the positions that are told. Let an officer know.")
         return HttpResponseRedirect(made.get_absolute_url())
     return render(request, 'form_crispy.html', {
         'form': form, 'msg': "Ask for a temp ID", 'back_url': reverse('access:temp-ids'), 'back_label': "Temp IDs",
@@ -305,14 +311,29 @@ def temp_id_detail(request, pk):
 @login_required
 @require_POST
 def temp_id_step(request, pk, step):
-    """Approve, put in or withdraw, each only from the status it follows and by whoever may (``tempids.may``)."""
+    """Approve, put in or withdraw, each only from the status it follows and by whoever may (``tempids.may``). A press
+    that comes after someone else's answer changes nothing and says where the request stands."""
     made = _temp_id_for(request, pk)
-    if not tempids.may(request.user, made, step):
+    if not tempids.whose(request.user, made, step):
         raise PermissionDenied
+    if not tempids.may(request.user, made, step):
+        messages.error(request, tempids.moved_on(made))
+        return HttpResponseRedirect(made.get_absolute_url())
+    try:
+        _take_step(request, made, step)
+    except ValueError as error:  # answered between this page being asked for and the step
+        messages.error(request, str(error))
+    return HttpResponseRedirect(made.get_absolute_url())
+
+
+def _take_step(request, made, step):
+    """Take the step and say what it did."""
     if step == 'approve':
-        tempids.approve(made, request.user)
-        messages.success(request, "Approved. %s is told." % made.person if made.physical else
-                         "Approved. Whoever puts temp IDs in is told.")
+        if tempids.approve(made, request.user) == []:
+            messages.warning(request, "Approved, but nobody holds the positions that are told to put it in.")
+        else:
+            messages.success(request, "Approved. %s is told." % made.person if made.physical else
+                             "Approved. Whoever puts temp IDs in is told.")
     elif step == 'put-in':
         if TempIDSettings.load().level is None:
             messages.error(request, "Set the temp ID level in the admin first (Access, Temp ID settings).")
@@ -320,12 +341,9 @@ def temp_id_step(request, pk, step):
             access = tempids.put_in(made, request.user)
             messages.success(request, "Marked put in. %s now has %s %s." % (
                 made.person, access.level, "until %s" % when(access.ends) if access.ends else "for good"))
-    elif step == 'withdraw':
+    else:  # 'withdraw': declining and handing over have their own pages, which ask why and which card
         tempids.withdraw(made)
         messages.success(request, "Withdrawn.")
-    else:  # 'decline' and 'hand-over' have their own pages, which ask why and which card
-        raise PermissionDenied
-    return HttpResponseRedirect(made.get_absolute_url())
 
 
 @login_required
@@ -338,8 +356,12 @@ def temp_id_decline(request, pk):
         return HttpResponseRedirect(made.get_absolute_url())
     form = DeclineForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
-        tempids.decline(made, request.user, form.cleaned_data['because'])
-        messages.success(request, "Declined. %s is told why." % made.person)
+        try:
+            tempids.decline(made, request.user, form.cleaned_data['because'])
+        except ValueError as error:  # answered between this page being asked for and the step
+            messages.error(request, str(error))
+        else:
+            messages.success(request, "Declined. %s is told why." % made.person)
         return HttpResponseRedirect(made.get_absolute_url())
     return render(request, 'form_crispy.html', {'form': form, 'msg': "Decline the temp ID for %s" % made.person,
                                                 'back_url': made.get_absolute_url(), 'back_label': str(made)})

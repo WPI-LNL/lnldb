@@ -242,6 +242,18 @@ class JobTests(TestCase):
             self.assertEqual(event.status, 'No Bill Needed')
             self.assertIn(words, next_step(event)[1])
 
+    def test_the_page_says_whether_the_bill_is_made_and_sent(self):
+        event = workflow.move(priced(event_at(S.HAPPENED, over=True)), S.REVIEWED, UserFactory.create())
+
+        def says():
+            return next_step(BaseEvent.objects.get(pk=event.pk))[1]
+        self.assertEqual(says(), 'Reviewed. Not billed yet.')
+        bill = event.billings.create(date_billed=timezone.localdate(), amount=100)
+        self.assertEqual(says(), 'Bill made. Not sent yet.')
+        bill.sent_on = timezone.localdate()
+        bill.save()
+        self.assertIn('Bill sent.', says())
+
     def test_a_cancelled_event_whose_costs_came_to_nothing_closes_before_its_date(self):
         user = UserFactory.create()
         event = event_at(S.CONFIRMED)

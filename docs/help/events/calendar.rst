@@ -47,7 +47,8 @@ days, at the top of each day. Meetings have a gray outline; office hours and aca
 icon. Things at the same time sit side by side on `Week`.
 
 A break of several days, such as Winter break, shades its days with fine lines and says its name on the first day of
-each week of it. Its name opens it to change, as clicking a one-day note does. On a phone's list it is one line on its
+each week of it. If it was added as a note, an officer can click its name to change it, as with a one-day note. A break
+between terms comes from the terms, so it opens nothing. On a phone's list it is one line on its
 first day, with its dates (*Winter break · Dec 12 – Jan 12*).
 
 Point at an occurrence, at an event that has some, or at an event in a group, and everything that goes with it is

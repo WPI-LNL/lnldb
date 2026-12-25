@@ -95,38 +95,72 @@ def _describe(request):
         (' Why: %s' % request.why) if request.why else '', link_to(request))
 
 
+#: The statuses each step can be taken from.
+STEPS = {
+    'approve': (TempIDRequest.ASKED,),
+    'decline': (TempIDRequest.ASKED,),
+    'put-in': (TempIDRequest.APPROVED,),
+    'hand-over': (TempIDRequest.APPROVED,),
+    'withdraw': TempIDRequest.OPEN,
+}
+
+
+def whose(user, request, step):
+    """Whether ``step`` is ``user``'s to take, wherever the request stands: it belongs to whoever approves, whoever puts
+    temp IDs in, or the person asking."""
+    if step == 'withdraw':
+        return user in (request.person, request.asked_by)
+    if step == 'put-in':
+        return not request.physical and user.has_perm('access.put_in_tempidrequest')
+    return step in STEPS and (request.physical or step != 'hand-over') and \
+        user.has_perm('access.approve_tempidrequest')
+
+
 def may(user, request, step):
     """Whether ``user`` may take ``step`` on ``request`` now: 'approve', 'decline', 'put-in', 'hand-over' or 'withdraw'.
-    Each follows one status, and belongs to whoever approves, whoever puts temp IDs in, or the person asking. The
-    request's page shows a button for each step this allows, and each press asks it again."""
-    approves = user.has_perm('access.approve_tempidrequest')
-    if step in ('approve', 'decline'):
-        return request.status == TempIDRequest.ASKED and approves
-    if step == 'put-in':
-        return request.status == TempIDRequest.APPROVED and not request.physical and \
-            user.has_perm('access.put_in_tempidrequest')
-    if step == 'hand-over':
-        return request.status == TempIDRequest.APPROVED and request.physical and approves
-    if step == 'withdraw':
-        return request.status in TempIDRequest.OPEN and user in (request.person, request.asked_by)
-    return False
+    The request's page shows a button for each step this allows, and each press asks it again."""
+    return whose(user, request, step) and request.status in STEPS[step]
 
 
+def moved_on(request):
+    """What to say when a step comes after someone else's answer."""
+    return 'Nothing changed. This request now says: %s.' % request.stage
+
+
+def _take(request, before, after):
+    """Whether to take a step now: the request, read again with its row locked, is still at one of ``before``. False
+    when it is already at ``after``, which is the same button pressed twice at once: the second press changes nothing
+    and tells nobody again. Anything else is another answer that got there first, a ``ValueError`` with what to say."""
+    now = TempIDRequest.objects.select_for_update().get(pk=request.pk)
+    if now.status == after:
+        return False
+    if now.status not in before:
+        raise ValueError(moved_on(now))
+    return True
+
+
+@transaction.atomic
 def withdraw(request):
     """The person, or whoever asked for them, takes an open request back. Nobody is told."""
+    if not _take(request, TempIDRequest.OPEN, TempIDRequest.WITHDRAWN):
+        return
     request.status = TempIDRequest.WITHDRAWN
     request.save()
 
 
 def asked(request):
-    """Tell the positions that approve of a new request."""
-    tell(_holders(TempIDSettings.load().told_of_requests.all()), 'Temp ID request: %s' % request.person,
-         'A temp ID was asked for: %s' % _describe(request))
+    """Tell the positions that approve of a new request. Returns who was told: nobody while the positions are empty."""
+    told = _holders(TempIDSettings.load().told_of_requests.all())
+    tell(told, 'Temp ID request: %s' % request.person, 'A temp ID was asked for: %s' % _describe(request))
+    return told
 
 
 @transaction.atomic
 def approve(request, user):
-    """Approve a request, and tell the person and, unless it is a physical card, whoever puts temp IDs in."""
+    """Approve a request, and tell the person and, unless it is a physical card, whoever puts temp IDs in. Returns who
+    was told to put it in or hand it over: nobody while the positions are empty, None when it was approved already."""
+    if not _take(request, (TempIDRequest.ASKED,), TempIDRequest.APPROVED):
+        return None
     request.status, request.decided_by, request.decided_on = TempIDRequest.APPROVED, user, timezone.now()
     request.save()
     if request.physical:
@@ -134,17 +168,21 @@ def approve(request, user):
         tell([request.person], 'Your temp card was approved',
              'Your physical temp card for %s to %s was approved. %s will hand it to you.\n%s' % (
                  request.starts, request.ends, user, link_to(request)))
-        return
-    tell(_holders(TempIDSettings.load().told_to_put_in.all()), 'Temp ID to put in: %s' % request.person,
+        return [user]
+    told = _holders(TempIDSettings.load().told_to_put_in.all())
+    tell(told, 'Temp ID to put in: %s' % request.person,
          'A temp ID was approved and is ready to put in: %s' % _describe(request))
     tell([request.person], 'Your temp ID was approved',
          'Your temp ID for %s to %s was approved. You will hear again once it is put in.\n%s' % (
              request.starts, request.ends, link_to(request)))
+    return told
 
 
 @transaction.atomic
 def decline(request, user, because):
     """Turn a request down, and tell the person why."""
+    if not _take(request, (TempIDRequest.ASKED,), TempIDRequest.DECLINED):
+        return
     request.status, request.decided_by, request.decided_on = TempIDRequest.DECLINED, user, timezone.now()
     request.declined_because = because
     request.save()
@@ -156,6 +194,8 @@ def decline(request, user, because):
 def put_in(request, user):
     """Mark it put into WPI's system, and make or extend the person's access on the loaner level, active until its end
     date (or later, if they already had it longer)."""
+    if not _take(request, (TempIDRequest.APPROVED,), TempIDRequest.DONE):
+        return TempIDRequest.objects.get(pk=request.pk).access
     settings = TempIDSettings.load()
     access, made = Access.objects.select_for_update().get_or_create(
         person=request.person, level=settings.level,
@@ -179,6 +219,8 @@ def put_in(request, user):
 @transaction.atomic
 def hand_over(request, card, user):
     """Give the person a stored physical card for an approved request, which finishes it."""
+    if not _take(request, (TempIDRequest.APPROVED,), TempIDRequest.DONE):
+        raise ValueError('%s already has a card for this request.' % request.person)
     card = TempCard.objects.select_for_update().get(pk=card.pk)
     if card.state != TempCard.STORED:
         raise ValueError('%s is not stored.' % card)

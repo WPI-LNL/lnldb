@@ -158,7 +158,7 @@
                 <td>-</td>
                 <td>SGA-funded Student Organization</td>
                 <td>-100%</td>
-                <td>${{ category.total|floatformat:2|intcomma }}</td>
+                <td>{{ 0|sub:category.total|invoice_money }}</td>
             </tr>
             {% endif %}
         </table>
@@ -190,7 +190,7 @@
                 <td>-</td>
                 <td>SGA-funded Student Organization</td>
                 <td>-100%</td>
-                <td>${{ event.gear_total|floatformat:2|intcomma }}</td>
+                <td>{{ 0|sub:event.gear_total|invoice_money }}</td>
             </tr>
             {% endif %}
         </table>
@@ -230,7 +230,7 @@
                 <td>-</td>
                 <td>SGA-funded Student Organization [Applies to Sub-rental Fee]</td>
                 <td>-{{ event.rental_fee_percent|floatformat }}%</td>
-                <td>${{ event.rental_fee_total|floatformat:2|intcomma }}</td>
+                <td>{{ 0|sub:event.rental_fee_total|invoice_money }}</td>
             </tr>
             {% endif %}
             {% endif %}

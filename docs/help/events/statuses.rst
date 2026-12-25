@@ -19,6 +19,9 @@ Declined                LNL said no                                             
 Canceled                Either side called it off                                       Nothing
 ======================  ==============================================================  ===============================
 
+Once an event that can be billed is reviewed, the site says where its bill is instead of *Reviewed*: *To Be Billed*,
+*Awaiting Payment*, *Paid* or *No Bill Needed*.
+
 Who can see it
 --------------
 
@@ -55,9 +58,12 @@ check in.
 Canceling, declining and reopening
 -----------------------------------
 
-- **Decline** is for saying no before LNL has said yes. After that, use `Cancel event`, which asks who called it off.
-- Only an officer can cancel an event. A client who wants theirs called off asks LNL.
-- Everyone on the crew or signed up is told when an event is canceled or declined, and again if it is reopened, by email or Slack as
+- **Decline** is for saying no to a *Requested* event, before LNL has said yes. After that, use `Cancel event`, which
+  asks who called it off.
+- Only an officer can cancel an event, until it is marked *Happened*. From then on, choose `More` > `Back to confirmed`
+  first. A client who wants theirs called off asks LNL.
+- Everyone on the crew or signed up is told when an event is canceled or declined, and again if it is reopened, by
+  email or Slack as
   they picked in their preferences.
 - A canceled event leaves the public calendar. Members still see it on theirs, marked *Canceled*, and `Events` > `Called
   off` lists them with the declined ones.

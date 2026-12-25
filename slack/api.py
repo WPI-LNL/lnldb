@@ -5,6 +5,7 @@ endpoint Slack calls when something happens in the workspace (``handle_event``).
 import json
 import logging
 from html import escape
+from http.client import HTTPException
 
 from django.conf import settings
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
@@ -44,7 +45,7 @@ def _call(method, timeout=TIMEOUT, **arguments):
         return getattr(WebClient(token=settings.SLACK_TOKEN, timeout=timeout), method)(**arguments)
     except SlackApiError as error:
         return error.response
-    except OSError:
+    except (OSError, HTTPException):  # an answer cut off half way, or that isn't HTTP, is no OSError
         return _unreachable()
 
 
@@ -133,19 +134,32 @@ def handle_event(request):
     if not signed:
         return HttpResponseForbidden()
 
-    payload = json.loads(request.body)
-    if payload['type'] == "url_verification":
-        return JsonResponse({"challenge": payload['challenge']})
-    if payload['type'] != "event_callback":
-        return HttpResponse("Not implemented")
-    # Slack sends an event again when we take over 3 seconds to answer, and our own call to Slack may take longer.
-    # The first try is still being handled, so this one is only answered. A retry after an error is handled.
-    if request.headers.get('X-Slack-Retry-Reason') == 'http_timeout':
+    try:
+        payload = json.loads(request.body)
+        if payload['type'] == "url_verification":
+            return JsonResponse({"challenge": payload['challenge']})
+        if payload['type'] != "event_callback":
+            return HttpResponse("Not implemented")
+        # Slack sends an event again when we take over 3 seconds to answer, and our own call to Slack may take longer.
+        # The first try is still being handled, so this one is only answered. A retry after an error is handled.
+        if request.headers.get('X-Slack-Retry-Reason') == 'http_timeout':
+            return HttpResponse()
+        event = payload['event']
+        kind = event['type']
+        new_member = event['user']['id'] if kind == "team_join" else None
+        new_channel = event['channel']['id'] if kind == "channel_created" else None
+    except (ValueError, TypeError, LookupError):
+        # Not JSON, or without the part it should have. Slack sends again whatever isn't answered 200, and the same
+        # body would fail the same way, so it is answered, and logged as the error it is: someone may have no welcome.
+        logger.exception("A signed Slack request could not be read")
         return HttpResponse()
-    event = payload['event']
-    if event['type'] == "team_join":
+    if new_member:
         from .views import welcome_message  # here, because slack.views imports this module
-        slack_post(event['user']['id'], text="Welcome to LNL!", content=welcome_message())
-    elif event['type'] == "channel_created" and settings.SLACK_AUTO_JOIN:
-        join_channel(event['channel']['id'])
+        answer = slack_post(new_member, text="Welcome to LNL!", content=welcome_message())
+    elif new_channel and settings.SLACK_AUTO_JOIN:
+        answer = join_channel(new_channel)
+    else:
+        return HttpResponse()
+    if not answer.get('ok'):
+        logger.error("Slack did not do what a %s event asks for: %s", kind, answer.get('error'))
     return HttpResponse()

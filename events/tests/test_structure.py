@@ -10,7 +10,7 @@ from data.tests.util import ViewTestCase
 from events.models import BaseEvent, EventAttachment, loaded
 from events.views.steps import buttons
 
-from .generators import Event2019Factory, UserFactory, mark
+from .generators import Event2019Factory, OrgFactory, UserFactory, mark
 
 
 class ClientFilesPageTests(ViewTestCase):
@@ -57,6 +57,10 @@ class CreateBillButtonTests(ViewTestCase):
     def test_only_for_the_site_wide_permission(self):
         """Create bill is the last main step of a reviewed event, for someone who may bill any event. The payer's own
         people, who hold the permission on their event alone, aren't offered it."""
+        self.event.billing_org = OrgFactory.create(user_in_charge=self.user)
+        self.event.save()
+        self.event = BaseEvent.objects.get(pk=self.event.pk)
+        self.assertTrue(self.user.has_perm('events.bill_event', self.event))
         self.assertNotIn('Create bill', self.labels(self.user))
         self.assertEqual(self.labels(self.treasurer())[-1], 'Create bill')
 

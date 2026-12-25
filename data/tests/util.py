@@ -5,7 +5,6 @@ from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 
 
-@override_settings(TEMPLATE_STRING_IF_INVALID='TEMPLATE_WARNING [%s]')
 class ViewTestCase(TestCase):
     """Signs in ``self.user``, who has no permissions until the test gives them some."""
 
@@ -24,26 +23,26 @@ class ViewTestCase(TestCase):
         self.client.force_login(self.user)
 
     def assertOk(self, response, status_code=200, binary=False):
-        """The page answered with this status. ``binary`` is for a file, whose text isn't read.
-
-        It was also meant to fail when a template used a variable it wasn't given, and never does:
-        ``TEMPLATE_STRING_IF_INVALID`` above is a setting Django dropped in 1.10, so no page ever says
-        ``TEMPLATE_WARNING``."""
-        if binary:
-            return self.assertEqual(response.status_code, status_code)
-        else:
-            return self.assertNotContains(response, "TEMPLATE_WARNING", status_code)
+        """The page answered with this status, and nothing more: a test that cares what the page says checks that
+        itself. ``binary`` is from when a page's text was read here; callers still pass it for a file."""
+        return self.assertEqual(response.status_code, status_code)
 
     # With DEBUG on, the permission library also looks up each permission it is asked about. Production doesn't.
     @override_settings(PERMISSION_CHECK_PERMISSION_PRESENCE=False)
     def assertQueriesHold(self, url, add):
         """A page asks the database no more with five rows than with two. ``add(n)`` makes n more of its rows."""
+        from events import terms
+        from finance.models import reset_finance_cache
+
         def count():
             with CaptureQueriesContext(connection) as queries:
                 self.assertOk(self.client.get(url))
             return len(queries)
         add(2)
-        count()  # the first look fills Django's own caches
+        # Both are kept for a minute. Begun here, it can't end between two counts and add a query to one of them.
+        terms.forget()
+        reset_finance_cache()
+        count()  # the first look fills these and Django's own caches
         two = count()
         add(3)
         self.assertEqual(count(), two)

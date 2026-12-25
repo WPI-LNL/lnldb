@@ -399,6 +399,14 @@ class DesignRuleTests(SimpleTestCase):
         self.assertIn(rule, css[touch:])
         self.assertNotIn(rule, css[:touch])
 
+    def test_a_pickers_matches_are_easy_to_tap(self):
+        """ They grow like the menus on a touch screen, and only there. """
+        css = read(os.path.join(REPO, 'static', 'css', 'lnl-theme.css'))
+        rule = '.ui-menu .ui-menu-item .ui-menu-item-wrapper { padding-top: .7rem; padding-bottom: .7rem; }'
+        touch = css.index('/* ---- Touch screens')
+        self.assertIn(rule, css[touch:])
+        self.assertNotIn(rule, css[:touch])
+
     def test_the_search_drop_down_holds_only_options(self):
         """ It is a listbox, which may own nothing but options: a heading is hidden from a screen reader, and the line
         that says nothing matched is an option that can't be chosen, so it is read. """

@@ -1,6 +1,7 @@
 """Admin for meetings, their types, each term's weekly meetings, notices and mailing lists."""
 from django.contrib import admin
-from reversion.admin import VersionAdmin
+
+from helpers.admin import VersionAdmin
 
 from . import models
 

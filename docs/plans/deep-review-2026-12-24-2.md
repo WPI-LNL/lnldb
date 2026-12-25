@@ -1,6 +1,6 @@
 # Deep review, fourth pass (2026-12-24)
 
-Status: **under way.** Asked for by the maintainer once the speed pass was merged: the whole site, every app, as deep as it goes. The three passes before it (`deep-review.md`, `deep-review-2026-12-21-2.md`, `deep-review-2026-12-24.md`) and the two bug sweeps are merged, so this one does not report what they fixed or left alone on purpose, and spends its time on what they did not reach.
+Status: **done 2026-12-25.** Asked for by the maintainer once the speed pass was merged: the whole site, every app, as deep as it goes. The three passes before it (`deep-review.md`, `deep-review-2026-12-21-2.md`, `deep-review-2026-12-24.md`) and the two bug sweeps are merged, so this one does not report what they fixed or left alone on purpose, and spends its time on what they did not reach.
 
 On `claudes-plan` itself, at the maintainer's request, and not on a branch of its own. It starts from 98a5104a. `claudes-plan` was ahead of GitHub and not behind it, so the local branch is the base.
 
@@ -25,77 +25,54 @@ Eight readers, one for each part of the code, in every sweep. Each reads everyth
 
 - Baseline (98a5104a): 4,285 tests, with only the three that always fail on Windows (two need WeasyPrint, one is about path separators). `flake8 --select F,E722` clean. `makemigrations --check` clean.
 - Sweep 1, UI: done. 4,365 tests, the same three failing. The docs build with their one known warning. No migration.
-- Sweep 2, speed: done. 4,494 tests, the same three failing. `flake8` clean, the docs build with their one known warning. No migration. Nothing ran on MySQL (no server on the review machine).
+- Sweep 2, speed: done. 4,494 tests, the same three failing. `flake8` clean, the docs build with their one known warning. No migration. It ran on SQLite only. Sweep 6 ran on MariaDB.
 - Sweep 3, structure: done. 4,658 tests, the same three failing. `flake8` clean, the docs build with their one known warning. No migration.
 - Sweep 4, documentation: done. 4,665 tests, the same three failing. `flake8` clean, the docs build with their one known warning and no broken source link (262 before). No migration.
 - Sweep 5, security: done. 4,743 tests, the same three failing and one skipped (it checks a file's mode, which Windows doesn't have). `flake8` clean, the docs build with their one known warning. No migration. The findings are in the private file beside this one, which is never committed.
+- Sweep 6, everything else: done. 5,151 tests forward and in reverse, the same three failing and one skipped. `flake8` clean, the docs build with their one known warning. No migration. The whole suite also ran on MariaDB 10.5.
 
 ## Summary
 
-To come.
+The whole site was gone over six times, by eight to ten readers a sweep, and each sweep's work was then given to reviewers who hadn't seen it and tried to prove it wrong. No migration, no new package and no new setting that the site needs.
+
+| Sweep | What came of it | Commit |
+|---|---|---|
+| 1, UI | About 130 fixes on 550 addresses at phone and desktop width, in both color modes | 85c5b17e |
+| 2, speed | Every page measured, with fewer queries and less sent | 079d4c69 |
+| 3, structure | Long and deeply nested functions split, repeats merged, unused code gone, nothing anyone sees changed | 2626f77c |
+| 4, documentation | About 650 statements corrected | 0b05d6a5 |
+| 5, security | Every route asked as every kind of person, about 40 fixes. The findings are in the private file | 08918018 |
+| 6, everything else | Wrong figures, two people at once, odd input, dates, whole paths, and what the first five missed | with this file |
+
+**The most serious of what isn't about security:** the ingestion queue would have failed on the live site's database once a refund was recognized, two people saving one event overwrote each other without a word, *Owed to LNL* named the wrong payer for some shared bills, a purchase order's encumbrance divided by hand was encumbered twice by the next upload, and a name typed in a picker and never picked was dropped without a word.
+
+**Tests:** 5,151, run forward and in reverse. Only the three that always fail on Windows fail. They were 4,285 before the review.
+
+**Not covered,** because it can't be here: real WeasyPrint, real mail, Slack and Microsoft sign-in, the server itself, Safari and a real phone. Each sweep's own *Not checked* says the rest.
 
 ## Before merging
 
-To come.
+1. **Close the site while the deploy migrates.** 218 migrations took four to seven minutes on a copy of the database in MariaDB. A release like that can't be migrated back where there are rows, so the way back is the backup. `docs/develop/deploy.rst` has the steps, rehearsed on a laptop and not on the server.
+2. **Look at two bills drawn by the real WeasyPrint** (CI, or the server before it opens): one that is SGA-funded and one 2025 bill with a discount. Their rows changed.
+3. **Give the officer positions that are told about temp ID requests to people,** in the admin. On the copy nobody holds them, and then nobody hears of a request.
+4. **Check that the new public site has the pages the old addresses lead to,** `/pricing/` first.
+5. **On the server:** set `SENTRY_DSN`, take out the old crontab lines, and expect the first `run_scheduled_jobs` to act at once on what is due. Run `python manage.py buildwatson meetings.Meeting` once after the migrations, to bring the search index up to date. If the server's own settings file sets `CACHES`, add the new `tries` cache to it.
+6. **People will notice:** Edit, Confirm, Review and Services ask before saving over someone else's change. A name has to be picked from the list. *Match & settle all* leaves out a bill that was imported before its order was encumbered. Someone who opens only finance pages is signed out 14 days after signing in, as on the rest of the site.
 
 ## Questions
 
-The list so far, in the order found. It is numbered and put in order of importance when the review ends.
+The maintainer answered nearly all of them on 2026-12-25. The answers are in `maintainer-answers.md` (*Answered 2026-12-25, in the afternoon*), which arrives with the branch `agent-docs`, and are built after it is merged. Still open, the most important first:
 
-- **Fiscal year and partition pickers on pages they don't narrow.** Finance's filter bar says "Showing Projection money only" on the multi-bill list and records, the bill forms, the Budget and FR Report Forms, and shows on pages about one fixed thing (Close FY26 can show FY24 in the picker). Choices: hide the bar on pages that ignore it; make the multi-bill list follow the partition and year; leave. Recommend: hide on forms and records, make the multi-bill list follow. Left as it is.
-- **Events on a paid multi-bill that also have a bill of their own never sent** sit under "Bills made but never sent" on Ready to bill. Take them off, or keep them and say why? Recommend: keep, with a few words. Left.
-- **The admin's funding request page scrolls sideways** (ten columns of lines). Stack the lines, narrow them, or leave, since lines are edited on the site's own page? Recommend: leave. The Description box was made small.
-- **A meeting that has started is under "Past meetings" until it ends**, so someone taking attendance finds it in the wrong half. Show it under "Coming up" until its end? Left.
-- **Bulk add films, step two, on a phone:** the table scrolls sideways in its box and the ticks start off screen. Stack the rows? Left.
-- **Clients or organizations, for a client's own people?** The Home tab is "My organizations" and the help pages say organization; the pages under it say "Client request", "Request a client", "Clients you own or belong to". Recommend: "organization" on everything under /my/, "client" for officers. Left (needs the tab row and help pages).
-- **Owner or person in charge?** One person is called both. Recommend: "Owner" everywhere. "User in charge" is gone.
-- **The 2025 invoice's font:** `font-family: 'Helvetica-Neue', 'Sans-Serif'`. In quotes, 'Sans-Serif' is a font's name and not the generic family, so a server without Helvetica Neue falls back to its default, likely a serif face. Write `sans-serif` unquoted? It changes how every client's invoice looks, and WeasyPrint cannot run on the review machine. Left.
-- **A meeting notice's events table at 360px** wraps a long name a word a line. Drop Services onto a second line? Left.
-- **Edit profile lets an officer save a blank first name**, though a complete profile needs one. Require it? Left.
-- **After a failed save on Edit profile** the title and back link show the unsaved name. Worth fixing? Left.
-- **Form box borders are about 1.3:1 on white**, where 3:1 is asked for a control's edge. Darken inputs and selects only (recommended), darken the border token everywhere, or leave? Left (every form's look).
-- **A table of lines on a touch tablet** scrolls sideways and the remove X starts off screen. Stack up to 992px on touch (recommended), or leave? Left (the layout is documented).
-- **Inline links on touch are 34px**, and the docs say 38px. Raise the padding (recommended) or correct the docs? Left.
-- **The search box says "Search or go" between 992 and 1199px**, cut short. A shorter placeholder at that width? Left.
-- **Dashboard card "Department vs student org"** now has four slices. "Clients by type"? Left.
-- **Import's warning ends "Are you sure you want to proceed?"** though the button says "Import 12 lines". Shorten? Left (the Treasurer's own safeguard).
-- **"Subledger metadata"** heads the editable half of an entry's page. "This entry"? Left.
-- **"Awaiting Payment", "To Be Billed", "No Bill Needed"** are title case against the sentence-case rule. The words are also CSS class slugs and in tests and docs. Change them? Left.
-- **A test's docstring says its amounts "are a real purchase's"** (`finance/tests/test_detail.py`, from before this review). The repository is public. They are three amounts with no name beside them, and changing them changes what the test exercises. Replace them? Left.
-
-- **People in the admin's client, transfer and 2012 event pages are typed ids now.** Found: each drew a menu of every account (470 to 710 KB and about a second a page). Choices: typed ids with Django's lookup, as an event's other people already are (done); autocomplete boxes, which need search fields on the account admin; put the menus back. Recommended: settle it in the admin panel work that follows this review, with the earlier question on typed ids or autocomplete boxes. Meanwhile: typed ids. The site's own client form is untouched.
-- **Admin attachment and notice-send forms list every meeting or notice in one select** (about 100 KB, 0.11 s). Left for the admin panel work.
-- **How long may a queue row wait for its answer?** Found: settling a row had no time limit, so on dead wifi the row stayed busy until a reload, which lost what was typed in the other rows. Now it gives up after 30 seconds and can be sent again. Too short a wait reports a slow save as no answer while it still lands (a second press is then refused by the server with its message). Recommended: keep 30 seconds.
-- **May the ledger's bulk action skip re-checking that unchanged foreign keys still exist?** Five queries an entry of about thirty. The database enforces them anyway, but the view's rule is to validate each row. Recommended: leave it. Nothing was changed.
-- **May the club's website keep an API answer for a minute without asking?** Found: the API now sends an ETag and `Cache-Control: no-cache`, so a caller that has the answer gets a 304 and no body, and never an old one. `max-age=60` would save the request too, but office hours or a canceled event could show a minute late. Recommended: stay with `no-cache`.
-- **Should the weekly billing digest cap or summarize old events?** Found: it lists every event that is paid, or needs no bill, and is still open: several hundred old events, every week. Choices: leave it; list the newest and count the rest; close the old ones once (a data step). Recommended: list the newest and count the rest. Nothing was changed.
-- **Should the pages fetched ahead leave out My events and My workorders?** They take about 0.8 s to build and their links are in every page's top bar, so a rested pointer costs the server that much. They change nothing. Recommended: leave them in until those lists are paged (decided, and being built in another branch), then look again.
-- **A short cache lifetime on the public films page for signed-out visitors?** It is 3 queries and about 25 ms now. Recommended: leave it.
-- **Smaller stored copies of posters?** The stored file (up to 1100 by 1700) is drawn at 40 to 320 px. A thumbnail is a second stored file, a model change and a migration. Recommended: leave it until image weight is a complaint; the posters below the first are now fetched as they come near.
-- **Should the object rules be tried in a fixed order, cheap ones first?** Found: the permission library keeps a model's rules in a set, so their order differs between server processes, and one client's page cost 29 queries in one process and 129 in another. That page now loads the payer's people, so it costs 31 every time (2 more for an officer, who never reaches the rules). A fixed order in `data/backends.py` would make every page's cost the same in every process and changes no answer. Recommended: do it with the next change to the permission layers. Nothing else was changed.
-- **Is "anyone not signed in" the right rule for leaving out the picker files?** The public films page and events list are the only signed-out pages on the full layout, and neither has a picker, a date box or a table of rows; a test fails if either gains one. The other choice is a block each public page empties, which a new page can forget. Recommended: keep the automatic rule.
-- **Officer photos are kept by a browser for an hour, posters for a week.** A replaced photo keeps its file name, so a longer lifetime would show the old face. A new name for each upload would allow a week, but old addresses on the club's website would stop working. Recommended: leave it.
-- **The events list jumps as its rows arrive on a slow line** (a layout shift of 0.11 to 0.25), because the table lays itself out again as rows come in. Fixed column widths would stop it and are a design change; paging the list (decided) may be enough. Nothing was changed.
-- **A finance page no longer keeps a sign-in alive.** Found: every finance page wrote the session to remember the year and side, even when neither had changed, and each write also pushed the sign-in's end out. The write now happens only on a change, so someone who opens nothing but finance pages is signed out 14 days after signing in, as on every other page of the site. Choices: accept it; write once a day to keep the old sliding end; set a session lifetime on purpose. Recommended: accept it.
-- **The rows the permission rules keep are not read again after a change that sends no signal** (`update()`, `bulk_create`, raw SQL). Nothing in the code changes crew, hours, an event's clients or a client's people that way, and the kept rows last one request. `docs/reference/events.rst` says so. A rule for new code, or leave it at the note? Recommended: the note.
-
-- **Workday's fund types are a constant in code** (`events/models.py` `WORKDAY_FUNDS`, eight of them, the choices of an event's and a client's fund), where the rule is that a list people may want to change is rows in the admin. Choices: keep it (WPI's fund types rarely change, and the choices are in committed migrations); make them rows, with a migration and a change in finance. Recommended: keep it unless a ninth has ever been needed. Nothing was changed.
-- **The `ProjectTags` name picker is used by no page.** Every form picks a project from a dropdown. Delete the channel and its tests, or keep it for a picker to come? Kept, and its docstring says so.
-- **Rules that are not forms sit in `finance/billing_forms.py`** (which events can be billed, a client's tally, releasing events and seven more). By finance's own rule they belong in `finance/billing.py`. Both files are being changed on another branch, so nothing was moved. Recommended: move them after the branches are merged.
-- **Split `finance/models.py`?** It is 4,929 lines. Already on the maintainer's list; left for after the merge.
-- **Five Slack settings no code reads** (`SLACK_TARGET_GENERAL`, `_ACTIVE`, `_WEBDEV`, `_TESTING`, `_WEBMASTER`). The comment beside them says they wait for the Slack work. Keep or drop? Kept.
-- **`import_real_events` turns any error from its download into one message.** Narrowing it to network errors would show a developer the real failure. Kept as it is.
-
-- **Two statements in the finance reference that no code can confirm:** "LNL has no SGA budget yet" (Year over year, Known limits) and "The events app holds no bills from before FY25" (Known limits; an earlier review speaks of bills from 2014 and 2015). Keep, reword or drop? Recommended: drop the FY25 line (the comparison it limits moved to analytics) and reword the budget lines once you say whether FY27 has a budget. Nothing changed.
-- **"Filed" in the finance reference's prose** (about six places), though its glossary says the site never says filed. A by-hand pass after the branches are merged? Left.
-- **A help page names a meeting location with an en dash** ("Zoom – Virtual Meeting", `docs/help/meetings/meeting-details.rst`). If the location's real name has a plain hyphen the page should match. Left.
-- **A client asking for several bills in one PDF before approval is refused (403)**, where the event's own page hands that client the quote. No page offers that address to a client. Recommended: leave it. The PDF reference now says what the code does.
-- **Dependabot targets a branch that does not exist** (`.github/dependabot.yml`, `dev`), so it can open no pull request, and CI runs only for `master` and `dev`, so nothing checks `claudes-plan`. Choices: point both at `claudes-plan` until the deploy (recommended), at `master`, or leave. Left as it is.
-- **Six sentences people read were corrected with no test pinning the new words:** two notes on Balances and the Record a balance intro, the purchase order page's note ("the blue button"), the weekly billing digest's "Sent" for "Emailed", and two form messages about a side that can't change here. The API docs page's description now says read-only. Worth a look.
+1. **Undoing a ledger entry in the admin when its amount or its line has changed since.** It is refused, because the site's own pages keep the encumbrance and the line in step and an old version can't. The choices are to keep refusing, or to allow it with a warning. Recommended: keep refusing.
+2. **Putting back an old version of an event that is still open** is refused in the admin, because its parts, crew and prices have a history of their own. The choices are to keep refusing, or to allow it for the event's own fields. Recommended: keep refusing.
+3. **A client whose category decides what it counts as** can have any fund, and its page still says that the two disagree. Recommended: drop the warning there.
+4. **Edit and Services when someone else saved meanwhile.** The page comes back and says what changed, also when nobody touched the same box. It could keep the other person's change without a word there and ask only when two people changed the same box. Confirm and Review would go on telling, since they approve what is on the page. Recommended: do that on Edit and Services.
+5. **Where should Dependabot point?** It names a branch that doesn't exist, so it can open no pull request. The choices are `claudes-plan` until the deploy or `master`. Recommended: `claudes-plan`.
+6. **Smaller ones the maintainer wasn't sure of:** a second survey after an event was put back to Confirmed, a warning on odd dates, a report reminder by email for someone who chose Slack and isn't on it, the price box on a pull list whose lines still have prices, a crew list scheduled after its meeting has started, asking before a crew list with nothing ticked, and showing a meeting under *Coming up* until it ends. Each stays as it is.
 
 ## Fixed
 
-### Sweep 1: UI
+### Sweep 1: UI (85c5b17e)
 
 Eight readers photographed every page of their part at phone and desktop width in both color modes, about 1,500 pictures of some 550 addresses, as a superuser, an officer, a member and signed out, and measured each for sideways scrolling, contrast, tap sizes, unnamed boxes and heading order. They drove what moves (menus, dialogs, pickers, added rows, bad submits) in a real browser on a copy.
 
@@ -170,9 +147,9 @@ Eight readers photographed every page of their part at phone and desktop width i
 - The queue's new *Ready to settle* row dropped its *Maybe encumbered* warning, so a purchase could be settled twice with no hint. The tag stays, and says what to do.
 - The training lists' fix for links that refuse had not reached a meeting's attendance list.
 
-### Sweep 2: Speed
+### Sweep 2: Speed (079d4c69)
 
-Eight readers measured every page of their part on a copy with real amounts of data (queries, time, bytes, and the main pages on a line slowed to 400 kbit and 400 ms), fixed what was slow, and compared every page before and after: about 6,000 answers, as a superuser, an officer, a member, a client and signed out. A second round then made the changes one reader had asked of another's files. Nothing anyone sees or may do was meant to change, and the comparisons found no page, figure, email or saved row that did, apart from what is listed under "What people will notice". Every figure is from SQLite on the review machine. MySQL, the server and real phones were not measured.
+Eight readers measured every page of their part on a copy with real amounts of data (queries, time, bytes, and the main pages on a line slowed to 400 kbit and 400 ms), fixed what was slow, and compared every page before and after: about 6,000 answers, as a superuser, an officer, a member, a client and signed out. A second round then made the changes one reader had asked of another's files. Nothing anyone sees or may do was meant to change, and the comparisons found no page, figure, email or saved row that did, apart from what is listed under "What people will notice". Every figure is from SQLite on the review machine. The server and real phones were not measured.
 
 **Every page**
 
@@ -195,7 +172,7 @@ Eight readers measured every page of their part on a copy with real amounts of d
 
 **Finance**
 
-- **The queue** looks up what a page of lines could be about once, not line by line: 62 queries to 38 on the first page, 4,576 to 3,426 over all 126 pages. Every suggestion for all 1,074 lines on the copy is the same.
+- **The queue** looks up what a page of lines could be about once, not line by line: 62 queries to 38 on the first page, 4,576 to 3,426 over every page. Every suggestion for every line on the copy is the same.
 - **Long lists are sent without the template's indentation:** all the finance pages together are 43.4 MB, down to 29.8 MB; the Events report for every year 1,113 KB to 302 KB; analytics' Event report for ten years 3.4 MB to 0.8 MB.
 - **A long list of events** loads clients, hired gear and bills as plain lists: the Events tab for every year 2.5 s to 1.9 s, its report 0.69 s to 0.45 s.
 - **The dashboard:** 118 queries to 94. **The books download:** 7.0 s to 1.5 s.
@@ -241,7 +218,7 @@ Eight readers measured every page of their part on a copy with real amounts of d
 - A test for the old list addresses had been loosened to "the address holds these words". It checks the exact page and query again.
 - The deploy page's check for the API's 304 used `curl -I`, which asks with HEAD and never gets one, and its keep-alive lines would tie up a worker for each idle browser on Apache's `prefork`.
 
-### Sweep 3: Structure
+### Sweep 3: Structure (2626f77c)
 
 Eight readers read every file of their part, measured every function for length and nesting, searched for repeats and for names nothing uses, and restructured what was hard to read. Each wrote tests that pin what the code did before touching it, then compared old against new on a copy: about 18,600 pages and files, the rows and emails of some 570 saves, jobs and commands, and every finance figure. Nothing people see or do was meant to change. The code as a whole was already in good shape: outside finance no function was longer than 72 lines.
 
@@ -303,7 +280,7 @@ The reviewers then made 175 deliberate one-line mistakes in the moved code, to t
 
 **Left alone:** `reports.work_split` (130 lines) and `activity_trends` (74), settled by an earlier review and now pinned whole by six tests; the long but flat `workflow.move`, `copy_event`, `next_step` and `duties`; finance's money-moving views nested four deep (try, with, for, if); the broad `except` around each scheduled job and email, which is deliberate; the multi-bill invoice's column headings, which would need the 2025 bill's partial in a file with different line endings.
 
-### Sweep 4: Documentation
+### Sweep 4: Documentation (0b05d6a5)
 
 Eight readers checked everything written about the site against the code as it is now: every reference page and help page sentence by sentence, and every docstring and comment in every module, template, stylesheet, script, command and test. About 15,000 claims were looked up. Around 650 were wrong or left something out and are corrected. The help pages were followed on a scratch copy as each kind of person they are written for. Almost everything changed is words; the few changes to code are listed first.
 
@@ -356,7 +333,7 @@ They also sampled about 150 statements nobody had changed and found five wrong, 
 
 **Sent on to later sweeps:** 4 privacy leads to sweep 5 and about 45 places where the docs were right and the code looks wrong to sweep 6 (for example: the yearly workbook's crew-hours and days of notice count differently from the charts; a crew list form shows the meeting notice's 24-hour warning; nobody is emailed about a server error unless Sentry is set up, though the error page says the Webmaster hears).
 
-### Sweep 5: Security
+### Sweep 5: Security (08918018)
 
 **The findings are not in this file.** The repository is public and production still runs the code from before these fixes, so what was found, the steps and the questions are in `deep-review-2026-12-24-2-private.md`, which git never tracks. Read it before merging or deploying. This section says only what was covered and what changes for the people who use the site.
 
@@ -364,7 +341,7 @@ They also sampled about 150 statements nobody had changed and found five wrong, 
 
 **What came of it.** The documented rule held on all but a handful of the pairs. About 40 changes were made, each with a test that the wrong person is refused and the right one still gets in, and each test fails on the code before. 78 tests are new. Most of what was closed needed a permission given by hand, a file made on purpose, or database access; none of it was being used on the copy.
 
-**Checked by two reviewers** who had not seen the work. Each reproduced the findings on the old code and tried to get through every fix by another road. Four fixes did not hold and were mended, two were too strict and were loosened (one would have refused ordinary phone photos), and five more small things were found and fixed. Their comparisons of old against new: 432 pages as an officer, a crew chief and a client have the same statuses and the same query counts; 459,796 permission answers are the same but the ones meant to change; 76,944 past versions in history open exactly as before; a real exported books file and a full year of Workday import to the same rows; the members' calendar is byte for byte the same.
+**Checked by two reviewers** who had not seen the work. Each reproduced the findings on the old code and tried to get through every fix by another road. Four fixes did not hold and were mended, two were too strict and were loosened (one would have refused ordinary phone photos), and five more small things were found and fixed. Their comparisons of old against new: 432 pages as an officer, a crew chief and a client have the same statuses and the same query counts; 459,796 permission answers are the same but the ones meant to change; every past version in history opens exactly as before; a real exported books file and a full year of Workday import to the same rows; the members' calendar is byte for byte the same.
 
 **What people will notice**
 
@@ -380,14 +357,205 @@ They also sampled about 150 statements nobody had changed and found five wrong, 
 
 **Plain bugs fixed on the way:** unticking Staff status in the admin with a mistake elsewhere on the form gave an error page; a charge that took the whole of an encumbrance line did not record the override its part would have; `import_real_events --file` could not read a dump of today's events; the Slack callback and the Snipe client each answered one kind of bad input with an error page.
 
-**Questions.** 21 wait in the private file, most important first. Two are of medium weight (how single sign-on matches an account, and who may change a login), and one list is of things to tidy by hand on production's groups. Nothing was loosened or tightened on a guess.
+**Questions.** They wait in the private file, most important first. Nothing was loosened or tightened on a guess.
 
 **Not checked:** nothing on MySQL (row locks were read, not run; SQLite turns a second writer away by itself); two truly simultaneous requests; a real browser, mail server, Microsoft sign-in, Sentry, Slack or S3; production itself, its groups, its web server and its settings files; known problems in the pinned packages (no audit tool here, and it needs the network); real WeasyPrint. One new test checks a file's mode and runs only on Linux, so CI is the first to run it.
 
 **For the other branch.** `agent-docs` changes some of the same files. The hunks were kept apart from its hunks and new tests went into new files where it edits the old ones. It was told which functions changed, and nothing else.
 
-**Sent on to sweep 6:** about ten plain bugs met on the way (three finance addresses answer an error for an absurdly large id; one bad stored email address stops a meeting's later invites; several GETs change something small and are now fetched ahead).
+**Sent on to sweep 6:** about ten plain bugs met on the way (three finance addresses answer an error for an absurdly large id, and one bad stored email address stops a meeting's later invites).
+
+### Sweep 6: Everything else
+
+Ten readers went through every part once more for what the other sweeps don't look for: wrong figures, paths that end nowhere, odd input, two people at once, dates and clocks, and tests that can't fail. Beside them, four readers compared the code from before this review with the code after sweep 5, two followed whole paths through the site in a browser, and three checked the help, reference and developer pages again. No migration.
+
+**Events**
+
+- **Two people on one page:** Edit, Confirm, Review, Services and a report already handed in notice when someone else saved a change while the page was open. The page comes back unsaved, says what each box holds now and keeps what was typed. Saving again goes through.
+- **Moving an event:** Edit says what is still at the old times (its parts, its crew's call times, the times stagehands gave) and links to each. An event marked Happened that moves to a coming date is offered *Back to confirmed*.
+- **An event ends with its last part.** While strike is still on, the event is in *Upcoming*, is not *Pending billing review*, and Review says it isn't over yet.
+- **A canceled event with costs to bill** says *Canceled* beside its status on the event's page and in lists. It is under *Called off* and not in *Upcoming*.
+- **A client reads sentences of their own** once the event is reviewed: that the bill is being prepared, that it was sent, that the worktag came in, that it is paid. The person who can pay has the *Pay with Workday* button on the event's page.
+- **An old payment link** says that it no longer works, why that may be, and to ask the Treasurer.
+- **A bill that is made and not sent** says so on the event's page.
+- **Reminders:** *Remind* says hours are missing only when they are, and names anyone who can't be reached. The daily job tries such a person again at its next run. Someone who asked for email and Slack gets one email even when Slack is down.
+- **Home** lists what someone signed up for as a stagehand. It asks a crew chief for hours only where the reminders do.
+- **My events and My calls** mark canceled events, and offer *Change or cancel*, *Write report* and *Crew hours* only while they can be used.
+- **Sentences that ask for something** (make a new quote, add people on *Edit crew*) are shown to people who can do it.
+- **Services:** a service someone else booked meanwhile doesn't stop the save. If one was removed, the page says that what was typed for it isn't saved.
+- **The event form:** unticking *Time not known yet* brings back the times typed before, and changing the kind takes back the times the last kind filled in. Both copy buttons on the 2012 form work.
+- **An edit page opened before a cancellation** keeps the reason for it.
+- **The list of events** shows the same status as the event's own page.
+- **Calendar:** *Only ones that need a chief* leaves out called-off events. An invite's times are in UTC, so every calendar program reads them the same. A date in the address that can't be read opens at today.
+- **A film and an ordinary event on one multi-bill:** the purple bar is on a multi-bill only when every event on it is a film, the rule finance's filter already had.
+- **Small things:** *What else they are on that week* stops at Sunday, undoing a costs review keeps who called the event off, accepting a quote for a confirmed event no longer talks of confirming it, and the list of film events to clean up opens in Excel with every letter right.
+
+**Finance**
+
+- **The queue's page failed on MySQL** whenever a line gave a purchase back in full and the site filled in which one. SQLite, which every test runs on, allows that query. It was found by running the whole suite on MariaDB, and a test on SQLite now catches it.
+- **An order's encumbrance divided between funds** on its own page stays one: the new part keeps its purchase order line. The next upload used to take it for missing and encumber it twice.
+- **An encumbrance reopened by an undo or a credit** keeps the day it was made. A bill that belonged to it could be passed over, or one that didn't could be chosen.
+- **Queue:** the dollars on the tile follow the count as rows are settled and undone, and the *Settle* button names what is left on the line.
+- **Entry page:** the amount can be typed with or without its minus, as on the split page. After a failed save the boxes keep what was typed and the rest of the page shows what is saved.
+- **Kind of income:** choosing one with no fund of its own brings back the account's fund.
+- **Tags** say *ISD on 2 bills* and *Number on 2 requests* where a number fits more than one.
+- **Suggestions:** when several lines of a request share a name or a category, none is filled in and the person picks.
+- **Imports:** an amount is read right however the file writes it (a typeset minus, brackets inside a currency sign, an exponent). A row whose date can't be real, or whose amount is too large to keep, is listed as an error and the rest of the file goes in. The banner counts the unmapped categories it doesn't name.
+- **Purchase orders:** a report can be saved with nothing ticked, since its invoice numbers are what match charges later. A line gone from an order is named. A cut in Workday that was left unticked is offered again, unticked. A bill already in the queue when its order was encumbered isn't matched to that encumbrance, and says why. Its line leaves *Match & settle all*.
+- **Undoing a supplier's credit** whose money a later bill has used says how much to take off the encumbrance by hand.
+- **Owed to LNL** names who the bill is to, which on a multi-bill need not be the event's client. The dashboard's two figures follow the side chosen, and both link to the report.
+- **Income by source** on the dashboard counts what SGA returned of money it had taken back, as the reports do.
+- **Balances** for a year that hasn't started are those of its first day.
+- **Billing:** an event in a group offers *Bill with its group*. An event left off its group's bill can still be billed. A multi-bill comes to less than $1,000,000, and a change that would pass it is refused with the total.
+- **A sent multi-bill whose prices moved** says that the invoice keeps its total until someone updates it.
+- **A budget or request form left open** while someone deleted a line says so, and how to go on.
+- **SGA report forms** no longer ask to settle money that SGA took back, which was never going to be on them.
+- **A client whose category says what it counts as** can have any fund. Its page still points out that the two disagree.
+- **Books file:** when a row names a person, event, client or multi-bill that the import can't find, it stops and names it. A damaged number, a missing column or an id that can't be one is listed as a problem, and nothing is half replaced.
+- **Small things:** *Save anyway* pressed twice records one override, a report counts a bill's age from the date on the bill, and a negative *Approved* amount is refused at once.
+
+**People**
+
+- **New member pages** keep what was typed when someone goes back or opens them in a second tab.
+- **People pickers** list Active members first, and show the username beside two people of the same name.
+- **Temp IDs:** a step pressed twice happens once and tells people once. Someone who presses after another officer's answer goes back to the request, which says where it stands. A request says when its card was returned or lost, and says so when nobody holds the position that should be told.
+- **Crew chiefs who need a temp ID:** one whose access was ended early, or who gave the card back, is on the list again, and so is one whose strike is still to come.
+- **Card access:** dropping a renewal that was never sent leaves the access ended, so it can be renewed later.
+- **Radios:** a table left open sees a radio ID that someone else has taken since.
+- **Officers:** a new officer has their own photo or none. A deactivated officer or stand-in is passed over.
+- **Welcome email:** the site says so when the person has no email address and none was sent.
+- **Hours** on a profile show quarters, and a row with no hours in it no longer counts as an event worked.
+- **Slack:** a message from Slack that the site can't read is logged as an error, and Slack doesn't send it again. A welcome or a channel join that Slack refuses is logged too.
+
+**Meetings and projection**
+
+- **Due notices:** one that fails no longer holds up the crew lists due in the same run. One address that can't be written out no longer stops the invites after it.
+- **Crew lists** no longer carry the 24 hours' notice warning, which is about the meeting notice.
+- **A meeting's events** are in one week's list each, never in both.
+- **A film showing made from a series' placeholder** ("CS Social Movie: TBD") lists only that week's nights, and its title is left to type.
+- **Renaming a film** renames the showing rights on its open bills.
+- **The films page** puts a film shown on the evening of December 31 under the right year, and a license runs out by the day here.
+
+**Analytics, bills and emails**
+
+- **One client alone** (`?client=`) counts each event once, however many clients are on it.
+- **The workbook** counts crew-hours and days of notice by the tabs' own rules.
+- **Up to an earlier year:** *To check* stops at that year, *Buy or rent* includes it, links keep it, and the charges page has the menu for it.
+- **Bills:** the printed parts add up to the total. A cent left over from rounding goes to the category with most of that discount, and an SGA-funded bill shows what LNL doesn't charge with its minus. A bill for a 2012 event has no *Pay with Workday* link, since that form is only for newer events.
+- **Letters:** a name somebody typed reads exactly as typed, stars and brackets included.
+- **The email previews** match what is sent.
+- **API:** a notice for every page is classed as one however its target is typed.
+
+**What every page shares**
+
+- **Name pickers:** a name typed and never picked is an error, "Pick one from the list, or clear the box.", with the name still there. Forms used to save without it.
+- **A line someone else removed** says so, and that its red × takes it out.
+- **A form sent back** scrolls to its first error when none is on the screen, which on a phone it often wasn't.
+- **A form sent after signing in again in another tab** gets a page that says to go back and send it once more.
+- **A year typed wrong** is an error beside the date, on calendar notes, copies, meetings and films.
+- **Quick search:** *Go to* finds a page by its tab's name and by its own ("MDC", "Card access", "Upcoming"), and Up from the box goes to the last line.
+- **Pictures:** one with damaged notes inside it uploads, and a 16-bit gray one keeps its grays.
+- **Scheduled jobs** print nothing when there is nothing to say, so cron's mail means something happened.
+- **Home sections:** one that has no row can be given one in the admin.
+
+**Documentation**
+
+- About 6,000 statements on the help, reference and developer pages were checked again. Around 90 were wrong or missing and some 45 were loose. 27 help pages changed, permissions now have the names the admin shows, and nine pictures that no page used are gone.
+- **Deploying:** the page has the steps for a release with many migrations, for backing up the database and putting it back, and for the next release from start to finish. It says which steps have only been tried on a laptop.
+
+**How it was checked**
+
+- **Figures worked out a second way.** One reader wrote the sums again in plain SQL and whole cents, using none of the site's own, and compared about 30,000 finance figures on a copy with invented odd rows added. Another did the same for about 11,000 figures of analytics and the API. Two wrong figures came of it (who owes a shared bill, and income by source). After the fixes everything agrees, but for how one median is rounded. Bills were also added up for 600 invented events, encumbrances for 300 random cases, purchase orders on paper for 17 histories, and the queue after each step of ten random walks (about 2,450 steps).
+- **Old code against new.** Sweeps 1 to 5 were compared with the code before this review on one copy: several thousand pages and answers as up to eight kinds of person, over 2,000 forms sent, and finance's figures, reports, imports and books file. No figure, saved row, email or redirect differs, except where a sweep meant it to. Two faults were found and fixed: a test helper that failed at random when a minute-long cache ran out, and one small fault that this review had brought in. After sweep 6, finance, the bills and the emails were compared again, and each difference was traced to a fix listed above.
+- **Whole paths, walked in a browser with invented people:** an event from request to closed, a film with three nights, a cancellation taken back, a rental, a shared bill, a new member from first sign-in to Active, a change of officers, a meeting with its notices, a client and a request for a temp ID. The walks gave 35 findings. Most are fixed above. The rest are questions, or are for the maintainer to choose.
+- **Damaged files:** about 4,300 broken books files, 27,000 damaged pictures, and Workday files that were empty, had only a header, or were not Workday files at all.
+- **Dates:** the clock set to leap day, both clock changes, midnight, New Year and July 1. Twelve billing tests that failed when a run crossed midnight no longer do.
+- **MariaDB 10.5.** The first sweeps said that no server was on the review machine. There is one. All 218 new migrations went forward on a copy of the real database. About 13,000 pages were opened, all 15 scheduled jobs ran twice, and the finance and books tests chosen for it pass. Check-ins, hours, settling, matching, undoing and replacing the books each came out right when several people did them at once. A backup was put back over a half-migrated database, and every table came back the same. Then the whole suite ran there: beside the queue's fault above, about 30 tests fail for reasons of their own (they expect the first row to be number 1, or look for SQLite's quotes). `docs/develop/contribute.rst` has the command.
+
+**Checked by reviewers who had not seen the work**, one to an area. They ran the new tests on the old code, and tried to break each fix by another road. They then made 274 deliberate one-line mistakes. The tests nearest to the code missed 73 of them. 58 of those now have a test that fails on the mistake. The other 15 change nothing anyone would see, are caught by another app's tests, or are small. 408 tests are new in this sweep. These fixes were wrong or went only part of the way, and are put right:
+
+- A Workday cut left unticked came back ticked, and the page showed the old amount as ordered.
+- Some ways of writing a negative amount were still read as positive.
+- An entry saved against its line's sign could not be saved again.
+- The limit on a multi-bill was asked only when a charge was typed.
+- *Bill with its group* led nowhere for an event left off its group's bill.
+- The books import still left out three kinds of link without saying so.
+- A typed name in a letter still lost some of its signs.
+- The page that notices someone else's change came up when nobody else had made one: after the browser's Back button, or when services were saved or the event confirmed in another tab.
+- A name already in a list of names, picked again, stopped the form from saving.
+- The second officer to answer a temp ID request got the wrong page, not word that it was answered.
+
+**Small choices made on the way**
+
+- **The "changed since you opened it" page** asks once. What a person saved from the same page themselves doesn't count. A report that is still a draft isn't asked about, because its page saves it as it is typed.
+- **A meeting notice or crew list is scheduled at least 15 minutes ahead** of the meeting, because the job runs every 15 minutes and could miss a later one.
+- **Bulk add films** takes a year of dates at a time, since it draws a row for every week.
+- **Changing a meeting's type tells nobody.** Emailing the old and the new list was built and taken out again, because it is mail to whole lists that nobody had asked for. The help page says to tell people yourself.
+- **Someone who chose Slack alone for reminders and isn't on Slack** gets none, and the officer is told. Sending an email instead would change how they asked to be told.
+- **A Workday cut isn't offered** while a charge for the same line waits in the queue. The charge draws on what is encumbered first, and then the cut can be judged.
+- **An unexpected error in a books import** is shown as a problem with the file and is also logged. If a good file is refused, look in the log.
+- **A straight apostrophe in a typed name** stays straight in a letter.
+
+**Not checked:** real WeasyPrint, so look at an SGA-funded bill and a 2025 bill with a discount drawn by CI before the deploy, because their rows changed. The temp ID steps pressed at the same instant on MariaDB. An invite opened in Outlook. Real mail, Slack and Microsoft sign-in. The deploy page's steps on the server.
 
 ## Left alone
 
-To come.
+Found in one of the six sweeps and not changed on purpose. What waits for an answer is under *Questions*, and what waits for the merge with `agent-docs` is at the end of sweep 3.
+
+**Every page**
+
+- **Reloading after *Skip to the page*** opens a record page at its first tab, because the link leaves its mark in the address. The link is plain HTML with no script behind it, and the case is rare.
+- **Printing a record page** prints only the tab that is open. That is what is on the screen.
+- **The gray dash** for "doesn't apply" is fainter than text should be. `DESIGN.md` makes it a mark, not something to read.
+- **The month calendar's entries** are about 20px tall on a touch screen. The calendar library sets that height.
+- **The find box** waits on the browser laying out a long table, not on its script. A faster script was built, measured and undone.
+- **The menu is worked out again on each page.** A copy kept between requests would be wrong after someone's groups change.
+- **The renderer finance uses for long menus** was tried on every form. It gains nothing outside finance and the admin.
+
+**Events**
+
+- **Two clients or two programs can have the same name.** Nothing goes wrong, and two clients may really share a name.
+- **An event with several clients and no payer** goes to the first client by name. The page warns, and naming the payer settles it.
+- **Two tabs of one unfinished report:** the later save wins. The page saves a draft by itself, so a question each time would only be in the way.
+- **Duplicating an event saves its crew one row at a time.** Each save writes the row's history and sends its reminder, which saving them together would skip.
+- **The calendar feed** takes about half a second to build. The time is in the library that writes it, and the answer is kept for 15 minutes.
+
+**Finance**
+
+- **A payment in parts over a shared bill** is split to the cent each time, so one show's share can read a cent more or less. The totals and what is owed are right.
+- **A line settled in another tab** stays in the queue's count until the page is reloaded.
+- **The ledger's download leaves out Services and the receipt,** as the code and the help page say. It has every other column.
+- **A report whose own dates start before the books** has no warning about it. Only a year it is compared with has one, and a test keeps it so.
+- **The note under a row of *Owed to LNL*** gives the event's kind of client, also when someone else pays the bill.
+- **Amounts and dates written in ways Workday doesn't write them** (one bracket missing, `CR` after the number, the day before the month) are read as best they can be. Refusing more shapes risks refusing real rows.
+- **The ledger's bulk change** takes about 30 statements an entry. Most are Django's own checks, and the page's rule is to check every row.
+- **Paid multi-bills are still priced** when the Billing page is drawn. Skipping them would save well under a tenth of a second and add a rule about money.
+- **The queue sends its menus with every row.** Filling them by script would leave them empty for anyone whose scripts don't load.
+- **The admin's page for a funding request** scrolls sideways. Its lines are edited on the site's own page.
+
+**Analytics, bills, emails and the API**
+
+- **An old-style bill** counts gear priced line by line in its total and doesn't list it, and writes a credit as `$ -25.00`. It is for older events, and newer ones have the 2025 bill.
+- **The API isn't paged.** Paging would change the shape that the club's website reads.
+- **The website asks whether an answer is still good** every time (`no-cache`). Letting it keep one for a minute could show a canceled event a minute late.
+- **PDFs** take as long as the library that draws them.
+- ***Add to calendar*** is only in an email's drawn half, not in its plain-text half.
+
+**People, meetings and projection**
+
+- **Officer photos are kept by a browser for an hour only.** A new photo has the old one's address, so a longer time would show the old face.
+- **Posters are sent larger than they are drawn.** A smaller copy means a second stored file and a migration. Posters below the first are fetched as they come near.
+- **The public films page isn't cached.** It is three queries.
+- **Invites to a new meeting go out one by one** while the page waits, so nobody sees who else got one, and the page can say which meetings' invites failed.
+- **A canceled meeting's email** goes to today's subscribers of that kind of meeting, who may not be exactly the people who got the invite. A change to the list between the two is rare.
+
+**The code and the deploy**
+
+- **`reports.work_split` and `activity_trends`** are long and stay whole, settled by an earlier review and pinned by tests.
+- **`workflow.move`, `copy_event`, `next_step` and `duties`** are long and flat, and read better in one piece.
+- **Finance's views that move money** are nested four deep: a try, a transaction, a loop and a condition, each needed.
+- **The broad `except`** around each scheduled job and each email is meant. One that fails must not stop the rest.
+- **The shared bill's invoice** repeats the 2025 bill's column headings. Sharing them would rewrite the whole file for its line endings.
+- **Some migrations can't be undone where there are rows,** in `events` and `devices`. They are committed, so they aren't edited. The way back from such a release is the backup (`docs/develop/deploy.rst`).
+- **A few help texts in the admin** are behind the code, such as the one for Workday imports, which also take .xlsx. Each change is a migration, so they wait for the next one.
+- **Twelve card access tests use dates in the spring of 2030** and will fail once it has passed.

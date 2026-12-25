@@ -13,13 +13,17 @@ from django.urls import reverse
 from data.tests.util import ViewTestCase
 from events.models import BaseEvent, ClientCategory, Organization
 from events.tests.generators import Event2019Factory, OrgFactory
-from finance.models import ClientType, client_type_answer, client_type_for, client_type_for_multibill
+from finance.models import (ClientType, client_type_answer, client_type_for, client_type_for_multibill,
+                            reset_finance_cache)
 
 
 class CountsAsTests(ViewTestCase):
 
     def setUp(self):
         super().setUp()
+        # Finance keeps the categories in memory for a minute, past the end of a test that changes one
+        reset_finance_cache('client_categories')
+        self.addCleanup(reset_finance_cache, 'client_categories')
         self.student, self.department, self.external, self.lnl = (
             ClientCategory.objects.get(counts_as=value) for value in ('student_org', 'department', 'external', 'internal'))
         self.org = OrgFactory.create(name='Example Club', workday_fund=810)

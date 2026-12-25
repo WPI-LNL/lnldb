@@ -33,7 +33,7 @@ from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCat
                             ParsedTransaction, PartitionCode, ProjectTag, RevenueSource,
                             RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayTransaction,
                             check_request_ids)
-from helpers.admin import VersionAdmin
+from helpers.admin import VersionAdmin, cannot_open
 
 
 # ---------------------------------------------------------------------------
@@ -315,6 +315,27 @@ class FundingRequestAdmin(BooksAdmin):
     list_filter = ('kind', 'fiscal_year', 'closed', 'is_projection')
     search_fields = ('name', 'reference')
     inlines = (BudgetCategoryInline, FRLineItemInline)
+    goes_back_with = ('budget_categories', 'line_items')
+
+    def go_back(self, request, version):
+        """
+        A version holds every category and line there was, so one added since goes. The type and the sides are fixed
+        once money is charged, and the form can't check that here: the saved rows are the old ones by then.
+        """
+        now = FundingRequest.objects.filter(pk=version.object_id).first()
+        if now is not None:
+            then = {(row._model, int(row.object_id)): row.field_dict for row in self.own_rows(version)}
+            charged = [(line, then.get((FRLineItem, line.pk)))
+                       for line in now.line_items.filter(allocations__isnull=False).distinct()]
+            if any(old is None for line, old in charged):
+                raise cannot_open("Money is charged to a line added since.")
+            if (any(line.is_projection != old['is_projection'] for line, old in charged)
+                    or now.has_money and any(getattr(now, name) != then[FundingRequest, now.pk][name]
+                                             for name in ('kind', 'is_projection'))):
+                raise cannot_open("Its type or its side has changed since, and money is charged to it.")
+            for rows in (now.line_items, now.budget_categories):
+                rows.exclude(pk__in=[pk for model, pk in then if model is rows.model]).delete()
+        super().go_back(request, version)
 
     def get_queryset(self, request):
         """ The list adds up every request in its one query. A request's own page adds up its own, as it is then. """
@@ -348,6 +369,15 @@ class ProjectTagAdmin(MPTTModelAdmin, VersionAdmin):
     list_filter = ('is_projection', 'archived')
     search_fields = ('name',)
 
+    def go_back(self, request, version):
+        """ The tree's bounds are worked out again, since putting a parent back moves its branch. """
+        [row] = self.own_rows(version)
+        branch = ProjectTag.objects.filter(pk=version.object_id).get_descendants(include_self=True)
+        if branch.filter(pk=row.field_dict['parent_id']).exists():
+            raise cannot_open("Its parent project then is under it now.")
+        super().go_back(request, version)
+        ProjectTag.objects.rebuild()
+
 
 @admin.register(ParsedTransaction)
 class ParsedTransactionAdmin(BooksAdmin):
@@ -367,6 +397,20 @@ class ParsedTransactionAdmin(BooksAdmin):
     raw_id_fields = ('parent_transaction', 'linked_event', 'linked_multibill', 'refund_of', 'created_by')
     list_select_related = ('lnl_spend_category', 'project_tag')
     date_hierarchy = 'effective_date'
+
+    #: What the finance pages change together with the rest of a Workday line, an encumbrance or a request.
+    MONEY = ('parent_transaction_id', 'amount', 'status', 'encumbrance_id', 'po_line_id', 'fr_line_target_id',
+             'funding_request_id', 'refund_of_id')
+
+    def go_back(self, request, version):
+        """ One entry going back would leave the rest of its line or its encumbrance as it is now, and count money twice. """
+        now = ParsedTransaction.objects.filter(pk=version.object_id).first()
+        if now is not None:
+            [row] = self.own_rows(version)
+            if any(getattr(now, name) != row.field_dict[name] for name in self.MONEY):
+                raise cannot_open("Its amount, its status or what it is charged to has changed since. "
+                                  "Change it on the finance pages.")
+        super().go_back(request, version)
 
     def get_exclude(self, request, obj=None):
         """A receipt, its name included, is for whoever may view receipts."""

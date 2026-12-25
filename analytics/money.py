@@ -197,7 +197,7 @@ class Buying:
 def buy_or_rent(loaded, ask):
     """What hiring each type costs in an average whole year, beside what buying it would. A type is here if LNL hired it in
     those years or somebody typed in its price."""
-    whole = [year for year in ask.years if year < ask.fiscal_year]
+    whole = ask.whole_years
     hired = hired_by_type(loaded.charges)
     rows = []
 

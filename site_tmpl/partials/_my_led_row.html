@@ -1,6 +1,6 @@
-{# The date and name of an event someone crew chiefed, in My events' lists. #}{% load projection_marks %}
+{# The date and name of an event someone crew chiefed, in My events' lists. #}{% load projection_marks status_marks %}
 <div class="lnl-row-when"><span class="lnl-day">{{ event.datetime_start|date:"Y" }}</span><span class="lnl-date">{{ event.datetime_start|date:"M j" }}</span></div>
 <div class="lnl-row-main">
     <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ instance|projection_word:films }}
-    <div class="lnl-row-meta">{{ event.location }}</div>
+    <div class="lnl-row-meta">{% if event.cancelled %}{{ event|off_mark }}{{ event.status }} · {% endif %}{{ event.location }}</div>
 </div>
