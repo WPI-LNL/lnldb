@@ -26,13 +26,11 @@
     color: var(--lnl-muted);
 }
 
-/* ---- Persistent top bar --------------------------------------------------- */
+/* ---- Fiscal year and side: a second row of finance's tab bar, in view as the page scrolls ---- */
 .fin-topbar {
-    background: var(--lnl-surface-soft);
-    border: 1px solid var(--lnl-border);
-    border-radius: var(--bs-border-radius);
-    padding: 8px 12px;
-    margin-bottom: 16px;
+    background: var(--bs-tertiary-bg);
+    border-bottom: 1px solid var(--bs-border-color);
+    padding: .5rem 0;
     position: sticky;
     top: 0;
     z-index: 900;
@@ -42,8 +40,11 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 18px;
+    gap: .5rem 18px;
+    padding-left: 1.5rem;   /* in line with the tabs over it and the page under it */
+    padding-right: 1.5rem;
 }
+@media (max-width: 575.98px) { .fin-topbar-inner { padding-left: .75rem; padding-right: .75rem; } }
 
 .fin-topbar-group {
     display: flex;

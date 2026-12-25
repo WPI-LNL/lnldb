@@ -11,7 +11,7 @@ Navigating the Site
 
 The bar across the top of every page lists the parts of the LNLDB you can use: `Home`, `Events`, `People`,
 `Meetings`, `Equipment`, `Projection`, `Finance` and `Analytics`, each shown only if you have access to it. Under it, the part you
-are in has a row of tabs, and its actions (such as `Add event`) on the right. On a phone, the parts are behind the menu button.
+are in has a row of tabs, and its actions (such as `Add event`) on the right. A button for one page only is beside that page's title. On a phone, the parts are behind the menu button.
 
 `Home` shows your own work: the events you are crewing next, the crew chief reports and hours you still owe, your
 next meeting, how many events, hours and General meetings you have this term, and, for officers, what is waiting on

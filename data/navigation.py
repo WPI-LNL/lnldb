@@ -71,7 +71,7 @@ class Link:
     """ One place to go: a named URL (or an outside address) and who may see it. """
 
     def __init__(self, label, url_name=None, perm=None, names=(), paths=(), href=None,
-                 query=None, external=False, icon=None, group=None):
+                 query=None, external=False, icon=None, group=None, actions=()):
         self.label = label
         self.url_name = url_name
         self.perm = perm
@@ -83,6 +83,8 @@ class Link:
         self.external = external
         self.icon = icon
         self.group = group                # views in one group sit together; groups are divided
+        # What there is to do on this page alone, drawn in its page header. What can be done from every tab is the area's.
+        self.actions = list(actions)
 
     def url(self):
         """ Where it goes, or None if its page isn't mounted (some are only with a setting on). """
@@ -103,18 +105,16 @@ class Link:
 
 
 class Tab(Link):
-    """ A tab in an area's tab row. A tab with ``views`` is a family of lists. """
+    """
+    A tab in an area's tab row. A tab with ``views`` is a family of lists, and its ``actions`` are on each of them.
+    """
 
-    def __init__(self, label, url_name=None, perm=None, views=(), actions=None, carry=(), **kwargs):
+    def __init__(self, label, url_name=None, perm=None, views=(), carry=(), **kwargs):
         super().__init__(label, url_name, perm, **kwargs)
         # Filters that stay put when you switch between this tab's views (the
         # dates you chose apply to every list).
         self.carry = tuple(carry)
         self.views = list(views)
-        # The tab's own main action, when it has one, replaces the area's: on the
-        # Clients tab the thing to make is a client, not an event. An empty list
-        # means "no action here"; None means "use the area's".
-        self.actions = actions
         for v in self.views:
             self.names += v.names
 
@@ -135,7 +135,10 @@ class Tab(Link):
 
 
 class Area:
-    """ A part of the site in the top bar, with its tab row. ``paths`` are the address prefixes it covers. """
+    """
+    A part of the site in the top bar, with its tab row. ``paths`` are the address prefixes it covers. Its ``actions``
+    sit in the tab row and are the same on every tab, so nothing there moves as you go from tab to tab.
+    """
 
     def __init__(self, key, label, paths, tabs, actions=(), icon=None, carry=()):
         self.key = key
@@ -248,7 +251,7 @@ AREAS = [
             # Someone who may see clients but not add one asks for one.
             Link('Request a client', 'my:org-request', lambda u: not ADD_CLIENT(u), icon='plus-lg'),
         ]),
-        Tab('Surveys', 'survey-dashboard', 'events.view_posteventsurveyresults', actions=[]),
+        Tab('Surveys', 'survey-dashboard', 'events.view_posteventsurveyresults'),
     ], actions=[
         Link('Add event', 'events:new', 'events.add_raw_event', icon='plus-lg'),
     ]),
@@ -269,17 +272,18 @@ AREAS = [
         # Card access (docs/plans/access.md): who holds each of LNL's levels in WPI's system.
         Tab('Access', paths=('/db/members/access/',), names=('access:*',), views=[
             # Current, ending soon and ended are a Show switch on the Card access page itself.
-            Link('Card access', 'access:list', 'access.view_access', names=('access:new', 'access:edit', 'access:remove')),
+            Link('Card access', 'access:list', 'access.view_access', names=('access:new', 'access:edit', 'access:remove'),
+                 actions=[Link('Add access', 'access:new', 'access.add_access', icon='plus-lg')]),
             # Temp IDs: Active members, officers and alumni ask; exec approve; whoever puts them in marks them (access/tempids.py).
-            Link('Temp IDs', 'access:temp-ids', _sees_temp_ids, names=('access:temp-id*',)),
+            Link('Temp IDs', 'access:temp-ids', _sees_temp_ids, names=('access:temp-id*',),
+                 actions=[Link('Ask for a temp ID', 'access:temp-id-new', _asks_temp_ids, icon='person-badge')]),
             # The physical temp cards LNL keeps, and who has each.
             Link('Temp cards', 'access:temp-cards', 'access.view_tempcard', names=('access:temp-card-*',)),
             # The lockbox: Active members, officers and alumni take rings and bring them back (access/lockbox.py).
             Link('Keys', 'access:keys', 'access.use_keyring', names=('access:key-*',)),
             # Making the SAO's bulk request file, and marking what came of it; the file holds WPI IDs.
             Link('Requests', 'access:requests', 'access.change_access', names=('access:request', 'access:request-file')),
-        ], actions=[Link('Add access', 'access:new', 'access.add_access', icon='plus-lg'),
-                    Link('Ask for a temp ID', 'access:temp-id-new', _asks_temp_ids, icon='person-badge')]),
+        ]),
         # LNL's radios (docs/plans/radios.md): the IDs members' and LNL's radios send, and checking LNL's out of the charger.
         Tab('Radios', paths=('/db/members/mdc/',), names=('accounts:mdc*', 'accounts:radio-*'), views=[
             Link('Radio IDs', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw', 'accounts:mdc_xpr_raw')),
@@ -498,6 +502,16 @@ def _views_row(request, tab, view_name):
     return views
 
 
+def _page_actions(tab, view_name):
+    """ What the open tab and view add to the page header: on their own lists, not on a record or a form under them. """
+    if tab is None:
+        return []
+    here = [link for link in [tab] + tab.views if link.url_name == view_name]
+    if not here:
+        return []
+    return tab.actions + [act for view in here if view is not tab for act in view.actions]
+
+
 def build_shell(request):
     """ Everything the shell draws for this request, already filtered by permission. """
     user = request.user
@@ -514,16 +528,16 @@ def build_shell(request):
             continue
         areas.append(_Item(a.label, tabs[0].url_for(user), active=(a is area), icon=a.icon))
 
-    tabs, views, actions = [], [], []
+    tabs, views = [], []
+
+    def drawn(actions):
+        return [_Item(act.label, act.url(), icon=act.icon) for act in actions if _allowed(user, act.perm)]
+
     if area is not None:
         for t in area.tabs:
             if t.allowed(user):
                 tabs.append(_Item(t.label, _carried(request, area, t.url_for(user)), active=(t is tab),
                                   external=t.external))
-        chosen = tab.actions if (tab is not None and tab.actions is not None) else area.actions
-        for act in chosen:
-            if _allowed(user, act.perm):
-                actions.append(_Item(act.label, act.url(), icon=act.icon))
         if tab is not None and tab.views:
             views = _views_row(request, tab, view_name)
 
@@ -537,7 +551,8 @@ def build_shell(request):
         'area': area,
         'tabs': tabs,
         'views': views,
-        'actions': actions,
+        'actions': drawn(area.actions) if area else [],
+        'page_actions': drawn(_page_actions(tab, view_name)),
         'account': account_links(user),
     }
 
@@ -619,7 +634,7 @@ def destinations(user):
                 # A view called All or Active says nothing alone, so search shows "Members: All".
                 label = v.label if v.label not in ('All', 'Active') else '%s: %s' % (t.label, v.label)
                 add(label, v.url(), a.label, where)
-            for act in (t.actions or ()):
+            for act in t.actions + [act for v in t.visible_views(user) for act in v.actions]:
                 if _allowed(user, act.perm):
                     add(act.label, act.url(), a.label, where, act.icon)
     for link in account_links(user):

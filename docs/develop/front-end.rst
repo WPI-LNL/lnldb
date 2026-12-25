@@ -331,10 +331,11 @@ Block                   What goes in it
                         An event's forms include ``partials/_back_to_event.html``.
 ``page_sub``            Facts about this record or list: its date, place or count. Never what the page is for. What
                         someone has to do or know first is a short paragraph at the top of ``page``.
-``page_actions``        The buttons that do something to this page, the main one first.
+``page_actions``        The buttons that do something to this page, the main one first. A button for a tab or a list in
+                        the menus is its ``actions`` in ``data/navigation.py`` instead, drawn before these.
 ``page_top``            What comes before the header: a warning.
 ``page_head_class``     A class for the header, for the rare page that needs one.
-``page_bar``            A filter bar for a whole area, under the header: finance's fiscal year and side.
+``area_bar``            What narrows every page of an area, joined to its tab row: finance's fiscal year and side.
 ``page``                Everything under the header.
 ======================  =============================================================================================
 
@@ -442,8 +443,8 @@ something a class can say; the exceptions are a table column's width and what a 
   saved lines and no blank ones, or one blank line when nothing is saved. A page of them has Cancel beside Save.
 - **List filters:** a ``form.lnl-filters`` straight after the page header, each filter an ``lnl-filter`` holding a
   ``label`` and its box (a date range is one filter: ``From`` box ``to`` box). Labels are small capitals and there is no
-  box around them. Straight after the header, the header's line moves under the filters, so they are part of it
-  (finance's ``fin-topbar`` in ``page_bar`` too); anywhere else they are a plain row.
+  box around them. Straight after the header, the header's line moves under the filters, so they are part of it;
+  anywhere else they are a plain row.
 - **An event's schedule:** ``events.views.flow.schedule_by_day`` gives the event page its parts day by day (the list a
   phone and a printout show) and the blocks, days and hours of its hour-by-hour grid, which
   ``static/js/event-schedule.js`` draws with FullCalendar in the Schedule tab the first time it is shown. It fetches
@@ -590,7 +591,7 @@ The rest of the phone layout
 Below 576px wide (Bootstrap's ``sm``) the shell and the shared pieces change only where a phone needs it; a desktop
 screen is untouched.
 
-- An area's actions in the tab row keep only their icons, with the name for screen readers and as a tooltip, so the tabs
+- An area's actions in the tab row (the same on every tab) keep only their icons, with the name for screen readers and as a tooltip, so the tabs
   stay readable. Give every area action an ``icon`` in ``data/navigation.py``.
 - On a touch screen a tab or view row hides its scrollbar and fades at its right edge, and ``lnl.js`` scrolls it to the
   open tab, clear of the fade. A record's tabs (``lnl-scroll-tabs``), search's kinds of result (``lnl-scopes``) and

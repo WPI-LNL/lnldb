@@ -1,4 +1,4 @@
-{# Every finance page: the site's page, with the global filter bar under its header. #}
+{# Every finance page: the site's page, with the year and side joined to finance's tab row. #}
 {% extends 'base_admin.html' %}
 {% load static %}
 {% load permissionif %}
@@ -46,10 +46,13 @@
     <script defer src="{% asset 'js/routing.js' %}"></script>
 {% endblock %}
 
-{% block page_bar %}
-    {# ---- Persistent filter bar: fiscal year + Event | Projection partition, under the page's title as every filter bar is ---- #}
-    <div class="fin-topbar {% if print_mode %}d-print-none{% endif %}">
-        <div class="fin-topbar-inner">
+{% block area_bar %}
+    {% comment %}
+        Fiscal year and side hold for every finance page, so they sit with the tabs, over the title. Outside the shell's
+        own header: base.html fetches its links ahead, and these change a choice the site remembers.
+    {% endcomment %}
+    <div class="fin-topbar d-print-none" role="group" aria-label="All of finance">
+        <div class="container-fluid fin-topbar-inner">
             <div class="fin-topbar-group">
                 <span class="fin-topbar-label">Fiscal year</span>
                 <div class="btn-group" role="group">

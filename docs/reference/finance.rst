@@ -307,9 +307,9 @@ Where                                        What it holds
 Page layout
 ~~~~~~~~~~~
 
-Every page extends ``finance/base_finance.html``, which draws the filter bar under
-the site's page header (``page_bar``), as every filter bar on the site sits under
-its title. The billing pages extend ``finance/base_billing.html``, the same page
+Every page extends ``finance/base_finance.html``, which draws the fiscal year and the
+side as a strip joined to finance's tab row, over the title (``area_bar``), since they
+hold for every page. The billing pages extend ``finance/base_billing.html``, the same page
 without the read-only line: they take the events app's *Bill event* permission, so
 whoever reaches one may change it. A page fills in the header's blocks like any other page of the site
 ("Page headers" in ``docs/develop/front-end.rst``): ``page_back`` is the way back

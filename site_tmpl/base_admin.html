@@ -8,9 +8,10 @@
     page_back        the way back to the page above, an lnl-page-back link
     page_title       the title, if the view's h2 is not it
     page_sub         facts about this record or list: its date, place or count
-    page_actions     the buttons that do something to this page
+    page_actions     the buttons that do something to this page. The open tab's own (Add client on Clients) come
+                     first, from data/navigation.py
     page_head_class  a class for the header, for the rare page that needs one
-    page_bar         a filter bar for the whole area, under the header (finance's year and side)
+    area_bar         what narrows every page of the area, joined to its tab row (finance's year and side)
     page             everything under the header
 
     data/tests/test_front_end.py fails on a header written by hand.
@@ -18,6 +19,7 @@
 
 {% block nav %}
     {% include 'admin.nav.html' %}
+    {% block area_bar %}{% endblock %}
 {% endblock %}
 
 {% block content %}
@@ -28,8 +30,7 @@
             <h1 class="lnl-page-title">{% block page_title %}{{ h2 }}{% endblock %}</h1>
             <div class="lnl-page-sub">{% block page_sub %}{% endblock %}</div>
         </div>
-        <div class="lnl-page-actions d-print-none">{% block page_actions %}{% endblock %}</div>
+        <div class="lnl-page-actions d-print-none">{% for act in shell.page_actions %}<a class="btn {% if forloop.first %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ act.url }}"><i class="bi bi-{{ act.icon }}" aria-hidden="true"></i> {{ act.label }}</a>{% endfor %}{% block page_actions %}{% endblock %}</div>
     </div>
-    {% block page_bar %}{% endblock %}
     {% block page %}{% endblock %}
 {% endblock %}

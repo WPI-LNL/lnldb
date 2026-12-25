@@ -929,7 +929,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
    No box: a filter is a field label in small capitals and its control, close together, with more room between one
    filter and the next. Right under the page header (every list but search's), the filters are part of it: the
    header's line moves under them, so the title, its count and what narrows the list read as one block over the
-   table. Finance's year and side bar (fin-topbar) joins the header the same way. */
+   table. */
 .lnl-filters {
     display: flex;
     flex-wrap: wrap;
@@ -950,7 +950,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-filter .form-control { width: auto; }
 .lnl-filter { min-width: 0; max-width: 100%; }
 .lnl-filter :is(.lnl-when-date, input[type="date"]) { flex: 0 1 auto; width: 11.25rem; min-width: 0; }
-.lnl-page-head:has(+ :is(.lnl-filters, .fin-topbar)) { margin-bottom: .75rem; padding-bottom: 0; border-bottom: 0; }
+.lnl-page-head:has(+ .lnl-filters) { margin-bottom: .75rem; padding-bottom: 0; border-bottom: 0; }
 /* The event lists fold their filters behind a Filters button on a phone (lnl-filters-fold). From 768px the
    button is hidden and the filters join the header as above; on a phone the header keeps its own line. On paper neither
    the button nor the filters are drawn, and the header loses its line. */
@@ -966,7 +966,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     .lnl-filters-fold > .lnl-filters > .btn { align-self: flex-start; }
 }
 .lnl-page-head + .lnl-filters-toggle + .lnl-filters-fold > .lnl-filters,
-.lnl-page-head + :is(.lnl-filters, .fin-topbar) {
+.lnl-page-head + .lnl-filters {
     margin-bottom: 1rem;
     padding: 0 0 .75rem;
     border: 0;

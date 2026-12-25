@@ -82,7 +82,6 @@
 <section aria-labelledby="mine">
     <div class="lnl-section-head">
         <h2 class="lnl-section-title" id="mine">Your requests</h2>
-        {% if may_ask %}<a class="btn btn-outline-secondary" href="{% url 'access:temp-id-new' %}">Ask for a temp ID</a>{% endif %}
     </div>
     {% include 'access/_temp_id_rows.html' with rows=mine empty="You haven't asked for a temp ID." %}
 </section>

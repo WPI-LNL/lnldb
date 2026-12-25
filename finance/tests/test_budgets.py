@@ -484,7 +484,7 @@ class FundingPageTests(FinanceViewTestCase):
         self.assertIn('>SGA Funding</a>', content)
         # On the page, not in the finance bar every page shares.
         self.assertIn('lnl-page-actions', content)
-        bar = content.split('fin-topbar-inner')[1].split('lnl-page-head')[0]
+        bar = content.split('lnl-areabar')[1].split('lnl-page-head')[0]
         self.assertNotIn('?kind=budget', bar)
         self.assertIn('?kind=request', content)
         self.assertIn('?kind=budget', content)

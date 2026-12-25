@@ -58,7 +58,7 @@ def _every_url(user):
             continue
         seen.add(_norm(url))
         shell = _shell_for(user, url)
-        todo.extend(i.url for i in shell['tabs'] + shell['views'] + shell['actions'] + shell['areas'])
+        todo.extend(i.url for i in shell['tabs'] + shell['views'] + shell['actions'] + shell['page_actions'] + shell['areas'])
     return seen
 
 
@@ -175,11 +175,37 @@ class ShellTests(TestCase):
         upcoming = [v for v in shell['views'] if v.label == 'Upcoming'][0]
         self.assertEqual(_norm(upcoming.url), _norm(reverse('events:list') + '?status=upcoming'))
 
-    def test_tab_action_replaces_area_action(self):
-        clients = _shell_for(self.admin, reverse('orgs:list'))
-        self.assertEqual([a.label for a in clients['actions']], ['Add client'])
-        events = _shell_for(self.admin, reverse('events:list') + '?status=incoming')
-        self.assertEqual([a.label for a in events['actions']], ['Add event'])
+    def test_an_areas_actions_are_the_same_on_every_tab(self):
+        """ Nothing in the tab row changes as you go from tab to tab. """
+        for area in AREAS:
+            for tab in area.tabs:
+                with self.subTest(area=area.label, tab=tab.label):
+                    shell = _shell_for(self.admin, tab.url_for(self.admin))
+                    self.assertEqual([a.label for a in shell['actions']], [a.label for a in area.actions])
+
+    def test_a_tabs_own_actions_are_in_its_page_header(self):
+        """ On its lists, and not on a record or a form under it. """
+        def labels(address):
+            return [a.label for a in _shell_for(self.admin, address)['page_actions']]
+        self.assertEqual(labels(reverse('orgs:list')), ['Add client'])
+        self.assertEqual(labels(reverse('orgs:add')), [])
+        self.assertEqual(labels(reverse('events:programs')), ['New program', 'New group'])
+        self.assertEqual(labels(reverse('events:list')), [])
+        self.assertEqual(labels(reverse('accounts:officers')), ['Add user'])
+        # A view's own is on that view alone.
+        self.assertEqual(labels(reverse('access:list')), ['Add access'])
+        self.assertEqual(labels(reverse('access:temp-ids')), ['Ask for a temp ID'])
+        self.assertEqual(labels(reverse('access:keys')), [])
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse('orgs:list')).content.decode()
+        self.assertIn('Add client', page.split('lnl-page-actions')[1].split('</div>')[0])
+        self.assertNotIn('Add client', page.split('lnl-area-actions')[1].split('</header>')[0])
+
+    def test_finances_year_and_side_sit_over_the_title(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse('finance:dashboard')).content.decode()
+        self.assertLess(page.index('</header>'), page.index('fin-topbar'))
+        self.assertLess(page.index('fin-topbar'), page.index('lnl-page-head'))
 
     def test_record_page_has_no_list_row(self):
         self.assertEqual(find_tab(find_area('/db/events/view/12/'), '/db/events/view/12/', 'events:detail').label,
@@ -288,7 +314,7 @@ class LinkPermissionTests(TestCase):
                 tab_perms = tab_sets[0] if len(tab_sets) == 1 else ()
                 if tab.url_name:
                     links.append((tab, ()))
-                for link in list(tab.views) + list(tab.actions or ()):
+                for link in tab.views + tab.actions + [act for view in tab.views for act in view.actions]:
                     links.append((link, tab_perms))
         client = Client(raise_request_exception=False)
         refused, n = [], 0

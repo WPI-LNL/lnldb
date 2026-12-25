@@ -248,8 +248,7 @@ def temp_id_list(request):
         'to_approve': to_approve, 'to_put_in': to_put_in, 'to_hand_over': to_hand_over, 'no_cover': no_cover,
         'mine': mine,
         'chiefs': [position for position, _, _ in no_cover or []],
-        'set_up': level is not None, 'office': settings.office,
-        'may_ask': tempids.may_ask(request.user)})
+        'set_up': level is not None, 'office': settings.office})
 
 
 @login_required
