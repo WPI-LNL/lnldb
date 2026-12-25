@@ -809,7 +809,7 @@ def billing_close(request):
             counted(len(closed), "event"), ", ".join(event.event_name for event in closed)))
     _note_saved_past(request, written)
     if coming:
-        messages.warning(request, "Not closed, because %s: %s. Nobody can check in to or out of a closed event. Close %s "
+        messages.warning(request, "Not closed, because %s: %s. Nobody can check in to a closed event. Close %s "
                                   "once %s over, or from its own page."
                          % (("it isn't over yet", ", ".join(coming), "it", "it's") if len(coming) == 1 else
                             ("they aren't over yet", ", ".join(coming), "each", "it's")))
