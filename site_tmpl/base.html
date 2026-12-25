@@ -1,6 +1,12 @@
 {% load static %}
 {% load hijack %}
-{% load lnldb_tags %}
+{% load lnldb_tags %}{% comment %}
+    The frame of every page that is not a full-screen one (base_centered.html): the libraries
+    (partials/_vendor_assets.html), the skip link, the messages, the unfinished-profile notice and the footer.
+    base_admin.html extends it with the bars and the page header, and every page extends that. Blocks: title, extras
+    (more for the head), modals, nav, content and finalsay (after the footer). The client survey's pages pass NO_FOOT
+    to drop the footer, and its form CCSS='survey' for css/survey.css.
+{% endcomment %}
 <!DOCTYPE html>
 <html lang="en">
     <head>

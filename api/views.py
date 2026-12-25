@@ -47,7 +47,8 @@ class Unchanged:
 
 
 def _listed(rows, serializer, nothing):
-    """The rows, serialized, or 204 with ``nothing`` as the reason when there are none."""
+    """The rows, serialized, or 204 when there are none. ``nothing`` says why for whoever reads the code: a 204 goes out
+    with no body, so no caller sees it."""
     if not rows:
         return Response({'204': nothing}, status=status.HTTP_204_NO_CONTENT)
     return Response(serializer(rows, many=True).data)
@@ -65,7 +66,9 @@ def _listed(rows, serializer, nothing):
                 'last_name', OpenApiTypes.STR, OpenApiParameter.QUERY, False, "The last name of the officer"
             ),
             OpenApiParameter(
-                'options', OpenApiTypes.STR, OpenApiParameter.QUERY, False, "Additional fields to include in response",
+                'options', OpenApiTypes.STR, OpenApiParameter.QUERY, False,
+                "Additional fields to include in response, separated by commas: img (the address of the officer's "
+                "picture, or null) and class_year",
                 style='simple'
             )
         ],
@@ -124,10 +127,11 @@ class MeetingViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
         examples=[
             OpenApiExample(
                 'The meetings this term',
-                [{'name': 'General Body Meetings (GBMs)', 'day': 3, 'day_name': 'Wednesday', 'start': '17:00:00',
-                  'end': '18:00:00', 'when': 'Wednesdays, 5 to 6 PM', 'location': 'Room 219',
-                  'building': 'Example Hall', 'term': 'B26', 'term_classes_start': '2026-10-19',
-                  'term_classes_end': '2026-12-11'}],
+                # One row: the reference puts an example of a list endpoint in a list itself
+                {'name': 'General Body Meetings (GBMs)', 'day': 3, 'day_name': 'Wednesday', 'start': '17:00:00',
+                 'end': '18:00:00', 'when': 'Wednesdays, 5 to 6 PM', 'location': 'Room 219',
+                 'building': 'Example Hall', 'term': 'B26', 'term_classes_start': '2026-10-19',
+                 'term_classes_end': '2026-12-11'},
                 summary="/api/v1/meetings",
                 response_only=True
             )
@@ -167,8 +171,10 @@ class HourViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
             ),
             OpenApiParameter("location", OpenApiTypes.STR, OpenApiParameter.QUERY, False,
                              "Where they are held, or part of its name"),
-            OpenApiParameter("start", OpenApiTypes.TIME, OpenApiParameter.QUERY, False, "The start time"),
-            OpenApiParameter("end", OpenApiTypes.TIME, OpenApiParameter.QUERY, False, "The end time")
+            OpenApiParameter("start", OpenApiTypes.TIME, OpenApiParameter.QUERY, False,
+                             "The start time. Alone, only hours that start at exactly this time"),
+            OpenApiParameter("end", OpenApiTypes.TIME, OpenApiParameter.QUERY, False,
+                             "The end time. Alone, only hours that end at exactly this time")
         ],
         responses={
             200: OpenApiResponse(HourSerializer),
@@ -178,7 +184,7 @@ class HourViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
         examples=[
             OpenApiExample(
                 'Example with start and end time',
-                [{'officer': 'President', 'day': 4, 'location': 'Example Office', 'hour_start': '13:30:00', 'hour_end': '15:30:00'}],
+                {'officer': 'President', 'day': 4, 'location': 'Example Office', 'hour_start': '13:30:00', 'hour_end': '15:30:00'},
                 description='If both "start" and "end" are included in the request, the response will contain entries '
                             'that overlap with that time span.',
                 summary="/api/v1/office-hours?start=13:00&end=14:00",
@@ -227,11 +233,12 @@ class NotificationViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
         parameters=[
             OpenApiParameter(
                 'project_id', OpenApiTypes.STR, OpenApiParameter.QUERY, True,
-                "Unique identifier for the application accessing the endpoint"
+                'Unique identifier for the application accessing the endpoint. Only "LNL" is accepted'
             ),
             OpenApiParameter(
                 'page_id', OpenApiTypes.STR, OpenApiParameter.QUERY, True,
-                "Unique identifier assigned to the calling view"
+                "Identifies the calling view: its path, such as /events/index.html, which is what a notification for "
+                "one page is addressed to"
             ),
             OpenApiParameter(
                 'directory', OpenApiTypes.STR, OpenApiParameter.QUERY, False,
@@ -251,7 +258,9 @@ class NotificationViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
                     'message': serializers.CharField()
                 }
             ),
-            204: None
+            204: None,
+            400: OpenApiResponse(description="Bad request: no page_id"),
+            404: OpenApiResponse(description="Not found: no project_id, or one that is not LNL")
         },
         examples=[
             OpenApiExample(
@@ -284,15 +293,18 @@ class EventViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
     serializer_class = EventSerializer
     authentication_classes = []
 
-    # Read-only: new events come through the workorder, not the API.
+    # Read-only: events are made on the site, never through the API.
     @extend_schema(
         operation_id="Events",
         parameters=[
-            OpenApiParameter('id', OpenApiTypes.INT, OpenApiParameter.QUERY, False, "Retrieve an event by its pk value"),
+            OpenApiParameter('id', OpenApiTypes.INT, OpenApiParameter.QUERY, False,
+                             "Retrieve an event by its pk value. Every other filter is then ignored"),
             OpenApiParameter('name', OpenApiTypes.STR, OpenApiParameter.QUERY, False, "Filter by event name"),
             OpenApiParameter('location', OpenApiTypes.STR, OpenApiParameter.QUERY, False, "Filter by location"),
-            OpenApiParameter('start', OpenApiTypes.DATETIME, OpenApiParameter.QUERY, False, "Filter by start time"),
-            OpenApiParameter('end', OpenApiTypes.DATETIME, OpenApiParameter.QUERY, False, "Filter by end time"),
+            OpenApiParameter('start', OpenApiTypes.DATETIME, OpenApiParameter.QUERY, False,
+                             "Filter by start time. Alone, only events that start at exactly this time"),
+            OpenApiParameter('end', OpenApiTypes.DATETIME, OpenApiParameter.QUERY, False,
+                             "Filter by end time. Alone, only events that end at exactly this time"),
         ],
         responses={
             200: EventSerializer,
@@ -302,9 +314,9 @@ class EventViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
         examples=[
             OpenApiExample(
                 'Event',
-                [{"id": 21, "event_name": "Test Event", "description": "A test event", "location": "Library",
-                  "datetime_start": "2021-01-01T04:00:00-0500", "datetime_end": "2021-01-01T06:00:00-0500",
-                  "time_unknown": False}],
+                {"id": 21, "event_name": "Test Event", "description": "A test event", "location": "Library",
+                 "datetime_start": "2021-01-01T04:00:00-0500", "datetime_end": "2021-01-01T06:00:00-0500",
+                 "time_unknown": False},
                 description='If both "start" and "end" are provided, every event that overlaps with that time span is '
                             'returned. With no filter at all, only events that are not over yet are.',
                 response_only=True
@@ -359,15 +371,21 @@ class SitemapViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
                              'Filter by link type. Only redirects are left, so "page" finds nothing.',
                              ['page', 'redirect']),
             OpenApiParameter('category', OpenApiTypes.STR, OpenApiParameter.QUERY, False,
-                             'Filter by sitemap category. Redirects have none, so any category finds nothing.')
+                             'Filter by sitemap category. Only pages had one to filter by, so any category finds '
+                             'nothing, "Redirects" included.')
         ],
         responses={
-            200: OpenApiResponse(RedirectSerializer, description="Ok"),
+            # Written out: the serializer's own fields are the model's, and not the three it answers with.
+            200: OpenApiResponse(inline_serializer('SitemapLink', fields={
+                'title': serializers.CharField(allow_null=True),
+                'path': serializers.CharField(),
+                'category': serializers.CharField()
+            }), description="Ok"),
             204: None
         },
         examples=[
             OpenApiExample(
-                'Redirect', [{"title": "Sharepoint", "path": "drive/", "category": "Redirects"}], response_only=True
+                'Redirect', {"title": "Sharepoint", "path": "drive/", "category": "Redirects"}, response_only=True
             ),
         ]
     )

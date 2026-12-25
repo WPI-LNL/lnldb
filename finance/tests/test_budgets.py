@@ -1072,7 +1072,8 @@ class LargeBudgetTests(FinanceViewTestCase):
 
 
 class SideLockTests(BudgetWorld, TestCase):
-    """ Each entry took its side from its line, so a side with money on it stays put. """
+    """ Each entry took its side from its line, so the box for a side with money on it is locked (moving it with its
+    money is ``finance.corrections.move_side``). """
 
     def setUp(self):
         self.make_world()
@@ -1247,7 +1248,7 @@ class BudgetWordingTests(BudgetWorld, FinanceViewTestCase):
 
 
 class UnapprovedLineTests(BudgetWorld, TestCase):
-    """ Nothing is charged to a pending or denied line, whichever form saves it. """
+    """ The model stops a charge to a pending or denied line, whichever form saves it, until the check is saved past. """
 
     def setUp(self):
         self.make_world()

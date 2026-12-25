@@ -127,8 +127,8 @@ def department_from(value):
 
 def assign(position, person):
     """Give a wanted row to someone. Saving it closes everyone's interest in it. Someone already in the same department
-    of the event's crew keeps their own row there, which takes the wanted one's tier, its role if theirs has none, and
-    its lead tick. Someone on the crew in another department gets the wanted row as a second row."""
+    of the event's crew keeps their own row there, which becomes a chief's if the wanted one is, and takes its role if
+    theirs has none and its lead tick. Someone on the crew in another department gets the wanted row as a second row."""
     theirs = None
     if position.event_id:
         same = position.event.positions.filter(person=person).exclude(pk=position.pk)

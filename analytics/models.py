@@ -1,5 +1,5 @@
-"""What analytics keeps in the database: its two permissions, the days marked on its charts, what charges are for, and
-the reports somebody chose to keep as they stood.
+"""What analytics keeps in the database: its two permissions, the days marked on its charts, what charges are for, what
+an hour of a volunteer's work is valued at, and the reports somebody chose to keep as they stood.
 
 A **charge** is anything on an event or a bill that isn't a service or an extra: a sub-rental, a one-off charge, a charge on
 a multi-bill, a priced line of a pull list. ``ChargeRule`` rows say what each is for, worked out whenever a page needs it

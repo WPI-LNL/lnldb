@@ -75,7 +75,7 @@ def snapshot():
 
 
 def last_kept(graph, app, undone):
-    """The newest migration of an app that is not being undone, or None when all of them are."""
+    """The newest migration of an app that is not being undone, as (app, name). The name is None when all of them are."""
     kept = {key for key in graph.nodes if key[0] == app and key not in undone}
     leaves = [key for key in kept if not any(child.key in kept for child in graph.node_map[key].children)]
     if len(leaves) > 1:

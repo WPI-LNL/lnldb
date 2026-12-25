@@ -7,7 +7,8 @@
     --bs-body-bg-rgb: 28, 28, 28;
 }
 
-/* The title screen and the one-page screens sit in the middle of the window. */
+/* The welcome screen (onboarding.html) sits in the middle of the window, and fades out when Get started is
+   pressed (lnl-leaving). */
 .lnl-centered .lnl-centered-page {
     min-height: 100vh;
     display: flex;

@@ -1,5 +1,6 @@
 // The event form's Kind box, and what follows from it: sub-types of other kinds are hidden, "LNL's own event" is put away
-// for a kind that is never billed, and on a new event the kind's usual place and times are filled in (they come from the
+// for a kind that is never billed, and on a new event the kind's usual place and times are filled in and "LNL's own
+// event" is ticked or not as the kind usually is (they come from the
 // admin; see EventKind). Boxes someone has already changed are left alone. SGA-funded is grayed out while the event is
 // LNL's own, when nobody is billed and it changes nothing.
 document.addEventListener('DOMContentLoaded', function () {

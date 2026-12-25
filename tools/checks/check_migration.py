@@ -5,7 +5,7 @@ Works on scratch databases only. Run it from the top of the repository with your
     python tools/checks/check_migration.py
 
 With no arguments it checks the migrations that are not committed yet. Name some (``finance.0022``) to check those,
-or give ``--base dev`` to check everything the branch adds to ``dev``. It
+or give ``--base claudes-plan`` to check everything the branch adds to it. It
 
 1. fails if a migration that was already committed has been edited, since databases that ran it never run it again.
    A change to comments only is fine, and so is a seed you name with ``--seed-edit`` when a new migration goes with it;

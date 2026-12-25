@@ -927,10 +927,10 @@ class HouseFormatMemoTests(TestCase):
     The memo LNL actually writes, read back into the form.
 
     ``{line description}, {FR line}, {FR code}``: "Velcro restock,
-    consumables, (A.27.16)" -- is one sentence carrying the description, the
+    consumables, (A.27.16)" is one sentence carrying the description, the
     funding request line and the request number. Between them that is the fund,
-    the FR line, the spend category and the description: four of the five boxes
-    on a queue row, filled in from a sentence somebody had already written.
+    the request, its line and the spend category, the four boxes of an expense's
+    queue row, and the description, from a sentence somebody had already written.
     """
 
     def setUp(self):
@@ -1072,7 +1072,7 @@ class HouseFormatMemoTests(TestCase):
 
     def test_the_whole_row_fills_itself_in(self):
         """
-        End to end: the fund, the line, the category and the description, from
+        End to end: the fund, the request, its line and the category, from
         one sentence. The Treasurer reads four boxes instead of filling them.
         """
         form = ReconcileForm(
@@ -1086,7 +1086,7 @@ class HouseFormatMemoTests(TestCase):
                          ['fr_line_target', 'fr_request', 'fund_source', 'lnl_spend_category'])
 
     def test_a_filled_row_submits_as_it_stands(self):
-        """ Open the queue, read the row, press Allocate. """
+        """ Open the queue, read the row, press Settle. """
         txn = self._txn('Velcro restock, consumables, (A.27.16)')
         form = ReconcileForm(parent_transaction=txn, prefix='t')
         data = {'t-%s' % name: str(value) for name, value in form.initial.items()
@@ -1640,7 +1640,7 @@ class AutofillFromExportTests(TestCase):
         self.assertIn('220-FD', self.form().autofilled['fund_source'].reason)
 
     def test_a_filled_form_submits_as_it_stands(self):
-        """ The point of the exercise: open the queue, press Allocate. """
+        """ The point of the exercise: open the queue, press Settle. """
         self.txn = self.legacy_txn()
         form = self.form()
         data = {'t-%s' % name: str(value) for name, value in form.initial.items()
@@ -1842,7 +1842,7 @@ class PartitionDefaultOnFormsTests(TestCase):
         formset = SplitFormSet(data, instance=parent, parent_transaction=parent,
                                prefix='slices')
         self.assertNotIn('is_projection', formset.forms[0].fields,
-                         "the split modal has no room for a column nobody changes")
+                         "the split page has no room for a column nobody changes")
         self.assertTrue(formset.is_valid(), formset.errors)
         entry = formset.save()[0]
         self.assertTrue(entry.is_projection)

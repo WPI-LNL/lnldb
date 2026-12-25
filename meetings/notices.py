@@ -28,8 +28,9 @@ SCHEDULE_BEFORE = datetime.timedelta(hours=32)
 
 
 def offered(meeting, days_after):
-    """The events a notice for this meeting may list: Confirmed or later and not yet billed, from 4 days before the
-    meeting to ``days_after`` days after."""
+    """The events a notice for this meeting may list: Confirmed, Happened or Reviewed, so none still asked for, closed
+    or called off, from 4 days before the meeting to ``days_after`` days after. ``notice_events`` keeps only the Public
+    ones and drops tests."""
     return notice_events(Event2019.objects.filter(
         datetime_start__gte=meeting.datetime - datetime.timedelta(days=DAYS_BEFORE),
         datetime_start__lte=meeting.datetime + datetime.timedelta(days=days_after),
@@ -37,8 +38,9 @@ def offered(meeting, days_after):
 
 
 def warn_if_waiting(request, meetings):
-    """After meetings moved: a warning for each scheduled notice still waiting on one, since its words were written
-    with the old day and time and it still goes at the time it was set for."""
+    """After meetings moved: a warning for each scheduled meeting notice still waiting on one, since its words were
+    written with the old day and time and it still goes at the time it was set for. A waiting crew list gets none: its
+    subject is worked out from the meeting when it goes."""
     for notice in MeetingAnnounce.objects.filter(meeting__in=meetings, send_at__isnull=False).select_related('meeting'):
         messages.warning(request, format_html(
             'A notice for {} is still scheduled, written for the old day and time. '

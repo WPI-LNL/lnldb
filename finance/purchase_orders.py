@@ -1141,7 +1141,7 @@ def build_review(po_file):
     Work out what an upload proposes, without writing anything.
 
     Every open PO line still owed money is either already encumbered (left
-    alone), charged and credited back, taken over by a hand-made encumbrance that
+    alone, changed or released), charged and credited back, taken over by a hand-made encumbrance that
     looks like it, or proposed new: under *Needs you* when its memo doesn't
     say enough to fill it in.
     """
@@ -1559,7 +1559,7 @@ class POMatch:
     The PO line one journal line belongs to.
 
     ``exact`` when the report lists the line's own invoice on that PO line and
-    the memos are the same (decision 4): only then is the encumbrance chosen in
+    the memos are the same: only then is the encumbrance chosen in
     the queue, counted in *Match & settle all*, and guarded against ordinary
     settling. Otherwise it is a PO line with the same supplier and memo whose
     report is older than the invoice, which is offered first and never chosen.
@@ -1724,10 +1724,10 @@ def suggest_po_refund_target(txn):
     lenses billed together can be credited two at a time), so
     :func:`finance.suggestions.suggest_refund_target` can't see it.
     When the report puts the credit exactly on a PO line, the purchases charged
-    to that line are the ones it can give back to. It is filled in when they
+    to that line are the ones it can give back to: those of exactly its amount,
+    or with none of those, the ones it fits in full. It is filled in when they
     are all charged the same way, which is what decides where the money goes
-    back; the newest that the credit fits in full is chosen, preferring one of
-    exactly its amount.
+    back; the newest of them is chosen.
     """
     credit = money(txn.net_amount)
     if credit <= 0 or not invoice_number(txn):

@@ -19,8 +19,8 @@ matched exactly, as Typesense and Algolia do: someone who typed "alden" and has
 Alden Hall wants it, not every Allen.
 
 Names and titles (event name, location, client, crew chiefs; a person's names,
-username and email; a client's names; a meeting's type, date and attachment
-names; a report's crew chief and event) are scored word by word with RapidFuzz
+username and email; a client's names and email; a meeting's type, place, date and
+attachment names; a report's crew chief and event) are scored word by word with RapidFuzz
 in memory, which works the same on SQLite and MySQL. LNL's tables are small
 (thousands of rows), but reading and splitting every name is still most of a
 search's time: about 0.2 seconds for all the kinds on a copy of the real data.
@@ -48,8 +48,8 @@ which part that was, and links to that tab of the record's page.
 How results are ordered
 -----------------------
 Exact name matches first, then matches found only in long text, then close
-matches, which the page marks as such. Within each, the newer event or meeting
-comes first, then the name.
+matches, which the page marks as such, the closer first. Within each, the newer
+event or meeting comes first, then the name.
 
 Who sees what
 -------------
@@ -202,7 +202,8 @@ def record_score(query_words, tokens):
 
 
 def text_matches(qs, query_words, fields):
-    """ Records whose long text holds every word exactly (each word in some field). """
+    """ Records that hold every word exactly, each word in some one of ``fields``: search asks it of long text, and the
+    people pickers of names (``accounts/lookups.py``). """
     if not fields:
         return qs.none()
     for w in query_words:
@@ -500,6 +501,8 @@ def _years_and_months(dt):
 
 
 class Events(Kind):
+    """ Events, found by name, place, client and crew chief, and in their long text. Only those the event lists would
+    show this person (``events.visibility.visible_to``). """
     key, title, noun, icon = 'events', 'Events', 'event', 'calendar-event'
 
     #: Service filter: category name -> the old (pre-2019) event's field for it.
@@ -608,6 +611,8 @@ class Events(Kind):
 
 
 class People(Kind):
+    """ People, found by name, username or the name in their email. Members are found by those with
+    ``accounts.view_member``, and everyone else by those with ``accounts.view_user`` (``visible``). """
     key, title, noun, icon = 'people', 'People', 'person', 'person'
 
     GROUPS = ('Active', 'Officer', 'Associate', 'Away', 'Inactive', 'Alumni')
@@ -675,6 +680,8 @@ class People(Kind):
 
 
 class Clients(Kind):
+    """ Clients, found by name, short name or the name in their email, and in their address (their internal notes too,
+    for those who may read them). Archived clients come after the current ones. """
     key, title, noun, icon = 'clients', 'Clients', 'client', 'building'
 
     def allowed(self, user):
@@ -711,6 +718,8 @@ class Clients(Kind):
 
 
 class Meetings(Kind):
+    """ Meetings, found by type, place, date and the names of their attachments, and in their agenda, minutes and
+    emails. Closed minutes and closed attachments are searched only for those who may open them. """
     key, title, noun, icon = 'meetings', 'Meetings', 'meeting', 'people'
 
     def allowed(self, user):

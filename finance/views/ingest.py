@@ -4,7 +4,8 @@ The *Queue* tab, where bank lines become ledger entries.
 This is the busiest module in the app because it owns the whole intake path:
 uploading a Workday export, confirming it, settling a line (singly or in
 bulk), undoing that, logging an encumbrance and settling it
-against the line that arrives, and a JSON view of one line's suggestions.
+against the line that arrives, checking what a Purchase Order Status report
+would encumber, and a JSON view of one line's suggestions.
 What settling does to an encumbrance is in :mod:`finance.encumbrances`.
 Uploads are two-step by design: the file is parsed and staged first so the
 confirmation page can report an exact row count before anything is written.
@@ -112,7 +113,7 @@ def queue(request):
         # Only ever a shortlist to choose from.
         encumbrances = encumbrance_match_options(txn, pending)
         # A bill the purchase order report puts on a PO line offers that line's
-        # encumbrance first, chosen when the match is exact (decision 4).
+        # encumbrance first, chosen when the match is exact.
         po_match = po_index.match(txn) if txn.net_amount < 0 else None
         if po_match is not None and po_match.open_lines:
             encumbrances = [po_match.option(txn)] + [
@@ -441,7 +442,7 @@ def upload(request):
         'suspect_count': len(result.suspects),
         'more_suspects': max(0, len(result.suspects) - LISTED),
         # Enough of the file to recognize it as the right one, without
-        # reprinting a 253-line export on a confirmation screen.
+        # reprinting a 200-line export on a confirmation screen.
         'preview_rows': [r.preview for r in result.created[:PREVIEW_ROWS]],
         'preview_more': max(0, result.created_count - PREVIEW_ROWS),
         'net_total': sum((r.preview.get('net_amount') or Decimal('0.00')
@@ -791,7 +792,7 @@ def reconcile(request, pk):
     if not form.is_valid():
         return _entry_refused(request, txn, form, posted)
 
-    # The double-count guard (decision 7): a bill the report puts exactly on a
+    # The double-count guard: a bill the report puts exactly on a
     # PO line with money still encumbered is matched, not settled again,
     # unless the Treasurer says this charge isn't that encumbrance.
     guard = guarding_match(txn)

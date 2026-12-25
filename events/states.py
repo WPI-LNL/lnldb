@@ -17,7 +17,8 @@ class State(models.TextChoices):
     CANCELLED = 'cancelled', 'Canceled'    # called off, by either side; the stored value keeps its old spelling
 
 
-#: Before both sides are committed. Officers only, unless one was shown early by hand.
+#: Before both sides are committed. Officers only, unless one was shown early by hand or is kept only for the calendar
+#: (``BaseEvent.follow_kind``).
 UNDECIDED = (State.EXPECTED, State.REQUESTED, State.ACCEPTED)
 #: The ordinary path, in order.
 PATH = (State.EXPECTED, State.REQUESTED, State.ACCEPTED, State.CONFIRMED, State.HAPPENED, State.REVIEWED, State.CLOSED)

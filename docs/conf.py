@@ -1,5 +1,5 @@
-# Sphinx settings for the LNLDB docs, first made by sphinx-quickstart in 2017. Sphinx runs it with docs/ as the current
-# folder. Settings left as comments show Sphinx's defaults.
+"""Sphinx settings for the LNLDB docs, first made by sphinx-quickstart in 2017. Sphinx runs it with docs/ as the current
+folder. Settings left as comments show Sphinx's defaults."""
 import os
 import sys
 import django
@@ -150,6 +150,10 @@ texinfo_documents = [
 
 # Sphinx-issues
 issues_github_path = "WPI-LNL/lnldb"
+
+# Viewcode. Following imports files a module's source page under the first module that shows one of its classes (a
+# view's form_class, say), and then every "[docs]" link on that source page leads to an anchor that isn't there.
+viewcode_follow_imported_members = False
 
 # -- Special Autoprocessing -----------------------------------------------
 

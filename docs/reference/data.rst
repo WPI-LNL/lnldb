@@ -69,7 +69,7 @@ permission. *Groups* only narrows a section in its usual place.
 - **Unpaid bills** (the Treasurer's) counts every bill not yet paid in full and the total owed, and lists the five owed
   longest, from ``finance.calculators.billing_receivables``, as the finance dashboard does. It links to the finance
   Events page filtered to *billed, not received*.
-- **This fiscal year** (the Treasurer's) adds up the year's events from ``finance.calculators.event_pnl_rows`` (each
+- **This fiscal year** (the Treasurer's) adds up the year's events with ``finance.calculators.billing_totals`` (each
   event in the year it ran in, multi-bill shares included): billed, still owed, and *received against bills*, which
   is billed less still owed, so the three always add up. Money received beyond a bill is on the finance pages, not
   here.
@@ -183,4 +183,18 @@ Where files are kept
 Middleware
 ----------
 .. automodule:: data.middleware
+    :members:
+
+-----
+
+Pictures
+--------
+.. automodule:: data.images
+    :members:
+
+-----
+
+Phone numbers
+-------------
+.. automodule:: data.phones
     :members:

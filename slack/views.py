@@ -7,7 +7,7 @@ from django.utils.formats import date_format
 
 from .api import find_user, typed
 
-#: Where the buttons lead. ``events.models.get_host`` won't do: it answers http:// unless SECURE_SSL_REDIRECT is set.
+#: Where the buttons lead. ``events.models.get_host`` won't do: it answers http:// where no HTTPS setting is on.
 SITE = "https://lnl.wpi.edu"
 
 DIVIDER = {"type": "divider"}

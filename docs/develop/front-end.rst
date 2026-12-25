@@ -102,7 +102,7 @@ server does:
   tabs).
 - **Long tables are sent lean.** Wrap the rows of a long table in ``{% lean %}`` ... ``{% endlean %}`` (from
   ``finance_extras``): the template's indentation is dropped once, when the template is read, and it was three fifths
-  of the ledger's page. Every report's rows are lean too (``partials/_report_tables.html``). Never round a ``<pre>``, a ``<textarea>`` or a script, where the spaces are part of the text.
+  of the ledger's page. Every report's rows are lean too (``partials/_report_tables.html``). Never wrap a ``<pre>``, a ``<textarea>`` or a script in it, where the spaces are part of the text.
 - **A calendar comes with its first months.** The page holds what the feed would answer for the month it opens at and
   the one either side (``events.cal.opening``, drawn by ``partials/_calendar.html``), so its events are drawn with the
   page and not one request later.
@@ -127,13 +127,13 @@ Our own styles and scripts
     Adjusts Bootstrap through its CSS variables rather than a Sass build. Its top holds the site's look: the color
     tokens (``--lnl-*``, once per mode, with Bootstrap's own variables pointed at them), the type scale
     (``--lnl-fs-label`` 11px, ``-caption`` 12, ``-body`` 13, ``-panel`` 14, ``-section`` 16, ``-title`` 20, ``-record``
-    26 for an event's name), buttons sized by where they sit (30px, or 24px in a table row, a list row, a card heading
-    or an alert, so ``btn-sm`` and ``btn-lg`` change nothing; larger on a touch screen, see "On a touch screen"), flat
+    26 for an event's name), buttons sized by where they sit (30px, or 24px in a table row, a list row, a card heading,
+    an alert or a section head, so ``btn-sm`` and ``btn-lg`` change nothing; larger on a touch screen, see "On a touch screen"), flat
     alerts, dense tables with column names in small capitals, and quiet panels. Then LNL's navbar colors, the app
     shell, and small classes Bootstrap 5 no longer has:
     ``lnl-form-inline``, ``lnl-check``, ``lnl-tick-tiles`` (a crispy field's ``wrapper_class``: its tick boxes as tiles
     to tap on a phone), ``lnl-has-error``, ``lnl-accordion``, ``lnl-icon-2x`` and ``lnl-icon-4x``.
-    It also gives third-party widgets (jQuery UI, the Markdown editor, the calendar) their dark-mode colors.
+    It also gives third-party widgets (jQuery UI, flatpickr, the Markdown editor, the calendar) their dark-mode colors.
 
 ``static/css/local_styles.css``, ``static/css/finance.css``, ``static/css/centered.css``
     Page styles for the app, for finance and for ``base_centered.html``. ``finance.css`` holds only what no other page
@@ -274,7 +274,7 @@ widget templates (``lnl-picker-one`` and ``lnl-picker-many``, the chips before t
 into an × a keyboard can press and a screen reader names. Keep the ids in those templates as they are:
 ``ajax_select.js`` finds the text box, the hidden value and the list of chosen names by id. ``data.views.lookup`` answers
 the box: nothing for an empty search, and otherwise whatever the lookup channel finds. The people pickers
-(``accounts/lookups.py``) wait for two letters and answer with the first 30 people, Active members first, since one
+(``accounts/lookups.py``) wait for two letters and answer with the first 30 people (``Users`` and ``Attendees`` put Active members first, the members' pickers go by last name), since one
 letter matches most of the club; typing more of the name narrows it. The client pickers (``events/lookups.py``) do the
 same, with the first 30 clients by name. A picker reads only ids from what a form sent
 (``helpers.widgets.pickers_take_only_row_ids``, set for every picker when the site starts): anything else, which takes
@@ -401,12 +401,13 @@ something a class can say; the exceptions are a table column's width and what a 
 
   ``projection_word`` adds the word *Projection* for screen readers. Rows can also be crew chief records, hours,
   reports, dicts with an ``event``, or finance's billing items. Colors: ``--lnl-production``, ``--lnl-projection``
-  (each with ``-bg`` and ``-border``) and ``--lnl-on-partition`` for words on the solid color. A calendar event gets
+  (with ``-bg`` and ``-border``; Event Production's tints are the accent's, ``--lnl-accent-soft`` and ``-border``) and ``--lnl-on-partition`` for words on the solid color. A calendar event gets
   ``cal-projection`` from ``events/cal.py``.
 - **Buttons:** blue (``btn-primary``) for the one main action of a group, ``btn-outline-primary`` (a soft blue, from the
   ``--lnl-edit`` tokens) for changing what is on the page, as on the event page, ``btn-outline-secondary`` for any other
   (the theme gives it a soft gray fill, from the ``--lnl-button-*`` tokens, so it isn't an empty outline),
-  ``btn-link`` for quiet ones, ``btn-link text-danger`` for removing, and solid ``btn-danger`` only on the last step of
+  ``btn-link`` for quiet ones, ``btn-link text-danger`` for removing, ``btn-outline-danger`` (a red tint) for a step
+  that turns something down (*Decline*, *I can't make it*), and solid ``btn-danger`` only on the last step of
   a delete. No green or amber buttons. Size comes from where a button sits, so no ``btn-sm`` or ``btn-lg``. Cancel is
   a gray button beside Save.
 - **Tables of lines:** a formset is drawn with ``{% formset_table formset add_label="Add a rental" name="Name"
@@ -496,6 +497,10 @@ something a class can say; the exceptions are a table column's width and what a 
 - ``FrontEndTests``: Bootstrap 3 or 4 markup, a library loaded from a CDN, a link to ``/assets/``, a static file that
   doesn't exist, a script without ``defer``, an icon missing from the small font, a print layout out of step with
   Bootstrap, and a stylesheet comment that isn't closed.
+- ``FilterButtonTests``: a filter form whose button says *Apply*.
+- ``TemplateCommentTests``: a ``{# #}`` comment that runs onto a second line.
+- ``ShellTests`` (it opens pages): the skip link or the one ``<main>`` going missing, and ``lnl-theme.css`` losing a
+  rule that a phone, a thumb, a printout or a dark page depends on.
 
 A scan can't see everything. It won't notice a new list of events with no Projection bar, or a shadow on a panel.
 

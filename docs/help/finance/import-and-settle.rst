@@ -44,11 +44,12 @@ Import the File
 #. Open the `Queue` tab and click `Import an export`, or click `Import Workday export` at the right of the Finance tabs.
 #. Drop the file onto the box, or click `browse for a file`, then click `Import`. Tick `Preview only` if you just want to
    look at what is in the file.
-#. **Check the confirmation page before going on.** It says how many new lines the file will add to the queue, their
-   dates, and their net total, and lists the first few. It also counts lines already imported, lines it couldn't read,
-   and lines that look a lot like one already in the ledger. If the count or the dates look wrong (last month's file,
-   or the wrong account) click `Cancel` and nothing is saved.
-#. Click `Import`. The new lines appear in the queue.
+#. **Check the confirmation page before going on.** It says how many new lines the file will add to the queue and
+   their net total, and lists the first few with their dates. It also counts lines already imported, lines it couldn't
+   read, and lines that look a lot like one already in the ledger. If the count or the dates look wrong (last month's
+   file, or the wrong account) click `Cancel` and nothing is saved.
+#. Click the blue button, which says how many lines it imports, like `Import 42 lines`. The new lines appear in the
+   queue.
 
 You can drop Workday's **Purchase Order Status** report into the same box, on its own or together with the journal
 export. The journal export is imported first, then the `Purchase orders` page opens to encumber what is still on order;
@@ -154,7 +155,8 @@ Funding Request money with no line, a line SGA hasn't approved yet, or SGA's rei
 it's a slip, change the boxes and settle again. If it's really what happened, tick `Save anyway`, write one line
 under **Why**, and settle. The entry's page then says *Saved despite a check* with your reason, and the **Overrides**
 report lists it. The split page and an entry's own page work the same way. `Settle selected`, for many lines at once,
-never saves past a check: those rows are left in the queue and named, to settle one at a time.
+has no `Save anyway`: what a check stops is left in the queue, to settle one row at a time. Its one way past is the
+`Other year` box, for a line on another year's request.
 
 Tags on a row
 ^^^^^^^^^^^^^
@@ -254,4 +256,4 @@ Check Against Workday
 Once the queue is empty, open the `Balances` tab and record Workday's current balance for each account. If the app's
 figure disagrees, a line is missing or was imported twice. See :doc:`balances`.
 
-`Last Modified: December 24, 2026`
+`Last Modified: December 25, 2026`

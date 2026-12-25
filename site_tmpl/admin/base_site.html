@@ -1,9 +1,10 @@
 {% extends "admin/base.html" %}
 {% comment %}
     LNL's only change to Django's admin: the site name, the black header with gray
-    breadcrumbs and table captions, and lists a finger can work. Everything else is Django's
-    own template, so the admin follows Django upgrades by itself. Copied from Django 5.2's
-    admin/base_site.html; keep it that small.
+    breadcrumbs and table captions, a long name that wraps clear of its buttons, and
+    lists a finger can work. Everything else is Django's own template, so the admin
+    follows Django upgrades by itself. Copied from Django 5.2's admin/base_site.html;
+    keep it that small.
 {% endcomment %}
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}

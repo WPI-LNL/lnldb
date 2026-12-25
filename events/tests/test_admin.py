@@ -1,5 +1,5 @@
-"""Tests of the events pages in the Django admin: an event's history, the visibility column, its bills, the price list an
-event was billed at, and how clients sort."""
+"""Tests of the events pages in the Django admin: an event's history, a visibility picked there, its bills, the price list
+an event was billed at, how clients sort, who may use the actions, and how much an event's rows ask the database."""
 import datetime
 import uuid
 from types import SimpleNamespace
@@ -114,8 +114,8 @@ class EventBillsTests(ViewTestCase):
 
 
 class BilledPricelistTests(ViewTestCase):
-    """ Changing a price list that billed events use changes what those events come to, so it takes a tick, and "Save
-    as new" makes a copy instead. """
+    """ Changing a price list that billed events use leaves what those events come to alone, since their prices froze
+    when they were billed, and "Save as new" makes a copy instead. """
 
     def setUp(self):
         super().setUp()

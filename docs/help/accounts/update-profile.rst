@@ -15,9 +15,9 @@ Log into the LNLDB at `lnl.wpi.edu/db <https://lnl.wpi.edu/db/>`_, click your na
 Editing your profile
 --------------------
 
-Click `Edit profile`. The form is in parts, listed at its left: `Name and login`, `Contact`, `Student` and
-`Membership`. To change a field you can't edit, write to the Secretary at `lnl-s@wpi.edu <mailto:lnl-s@wpi.edu>`_. When
-you're done, click `Save changes`.
+Click `Edit profile`. The form is in parts, listed at its left: `Name and login` and `Contact`, and for LNL members
+`Student` and `Membership` too. To change a field you can't edit, write to the Secretary at
+`lnl-s@wpi.edu <mailto:lnl-s@wpi.edu>`_. When you're done, click `Save changes`.
 
 You can fill in your WPI ID while it's blank. Once it's there, only an officer can change it.
 
@@ -26,4 +26,4 @@ You can fill in your WPI ID while it's blank. Once it's there, only an officer c
     Only officers can edit `Membership`, except your radio ID (`MDC`) and your answer to the repeater guidelines, which
     the Repeater Manager can change too. If yours is wrong, write to the Secretary.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 25, 2026`

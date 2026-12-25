@@ -1,4 +1,5 @@
-"""Projection forms: projectionists, PITs, PIT requests, and adding a term's showings."""
+"""Projection forms: projectionists, PITs, PIT requests, adding a term's showings, and a film showing, the event
+attached to one and a night's MyWPI link."""
 import datetime
 
 from ajax_select.fields import AutoCompleteSelectField, AutoCompleteSelectMultipleField

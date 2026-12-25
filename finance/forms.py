@@ -482,7 +482,7 @@ class MultiBillChoiceIterator(ModelChoiceIterator):
 
 class MultiBillChoiceField(forms.ModelChoiceField):
     """
-    The multi-bill a payment is for, labeled with its name, when it was sent
+    The multi-bill a payment is for, labeled with its name, the date on it
     and what it came to: the three things a Treasurer matches a payment by.
     """
     iterator = MultiBillChoiceIterator
@@ -591,7 +591,7 @@ class WorkdayCSVUploadForm(forms.Form):
 
     def clean_csv_file(self):
         """
-        Reject anything that is obviously not a journal export.
+        Reject anything that is obviously not a Workday export, and more than two files.
 
         The size cap is a sanity check rather than a real limit: a year of
         journal lines is a few hundred kilobytes, so 15 MB means somebody
@@ -690,7 +690,7 @@ class BaseAllocationForm(forms.ModelForm):
         # declared field is added to every subclass whatever its ``Meta.fields``
         # says, and two of the subclasses here leave these out on purpose.
         # An encumbrance has no money to give back and cannot be SGA's payment,
-        # so EncumbranceForm has neither; the split modal has no refund column,
+        # so EncumbranceLineForm has neither; the split form has no refund column,
         # so SplitLineForm has no ``refund_of``.
         field_classes = {'refund_of': RefundTargetChoiceField,
                          'funding_request': FundingRequestChoiceField,
@@ -869,7 +869,7 @@ class BaseAllocationForm(forms.ModelForm):
         extras after every model field, so on a page crispy renders whole,
         the box that narrows the line picker and the one that widens it would
         come out at the bottom of the form, under the receipt. The queue and the
-        split modal place each field by hand, and are unaffected.
+        split form place each field by hand, and are unaffected.
         """
         if 'fr_line_target' not in self.fields:
             return
@@ -1003,7 +1003,7 @@ class BaseAllocationForm(forms.ModelForm):
         """
         Tell routing.js which pre-filled boxes may give way to a chosen line.
 
-        Rule 2 in ``static/js/routing.js`` fills the spend category and project
+        Rule 2 in ``static/js/routing.js`` fills the spend category
         in from whichever FR line is chosen, and it will only ever overwrite a
         box it filled in itself: a value the Treasurer picked by hand survives
         switching lines. A box *this* method filled in belongs in the first
@@ -1014,8 +1014,7 @@ class BaseAllocationForm(forms.ModelForm):
         the award is the same answer from the same place and has to follow the
         line; one read off Workday's category is weaker than the award of the
         line the Treasurer then picks, and must give way to it; otherwise a
-        wrong guess from the export outlives the line that corrects it. The
-        project is never filled in here, so a line's project always lands.
+        wrong guess from the export outlives the line that corrects it.
 
         A filled-in fund is marked whatever answered it, for rule 5: choosing
         the kind of income decides the fund, and a fund nobody chose by hand
@@ -1168,8 +1167,8 @@ class BaseAllocationForm(forms.ModelForm):
                 event.help_text = ("For costs billed straight through to one show, such as a "
                                    "sub-rental or a one-off hire. Leave blank for general "
                                    "club spending.")
-        # direction is None (a brand-new encumbrance with no amount yet): keep
-        # everything and let clean() arbitrate once an amount is typed.
+        # direction is None (no amount typed, no saved entry and no bank line; an
+        # encumbrance line always says expense): keep everything and let clean() arbitrate.
 
         # The cross-year opt-in and the request box are meaningless without the
         # picker they widen and narrow.
@@ -1250,7 +1249,7 @@ class BaseAllocationForm(forms.ModelForm):
             self.instance.parent_transaction = self.parent_transaction
         # Rendering the tick box means a human saw it and the answer stands,
         # including a deliberate "no". A form without it lets the org code
-        # decide, which is what the split modal wants.
+        # decide, which is what the split form wants.
         if 'is_projection' in self.fields:
             self.instance.state_partition()
         self._default_fund_from_source(cleaned)
@@ -1476,8 +1475,9 @@ class ReconcileForm(BaseAllocationForm):
     supplies routing.
     """
     # Every line leaving the queue must at least say which fund the money came
-    # out of or went into. Receipt and explanation are deferred to the Entry
-    # page. A refund names none of its own: it inherits the purchase's.
+    # out of or went into. The receipt is deferred to the Entry page, and so is
+    # the explanation unless counting the line on the other side needs one.
+    # A refund names none of its own: it inherits the purchase's.
     REQUIRED_ON_EXPENSES = ('fund_source',)
     REQUIRED_ON_REVENUE = ('fund_source',)
 
@@ -1883,7 +1883,7 @@ class SplitLineForm(BaseAllocationForm):
 
         Every slice has to run the same way as the line it splits, so the sign
         tells the form nothing it does not already know, and read from what
-        was typed, a cost entered as ``4342.40`` became a revenue row and lost
+        was typed, a cost entered as ``4400.40`` became a revenue row and lost
         its spend category. A refund is the exception, as on a queue row: money
         coming in that belongs on the expense side.
         """
@@ -1915,7 +1915,7 @@ class SplitLineForm(BaseAllocationForm):
         Give the amount the bank line's sign, whichever sign was typed.
 
         Amounts are typed as they read on the receipt, as the encumbrance form
-        takes them; ``-4342.40`` out of habit is the same answer.
+        takes them; ``-4400.40`` out of habit is the same answer.
         """
         amount = self.cleaned_data.get('amount')
         parent = self._parent()
@@ -1949,7 +1949,7 @@ class SplitLineForm(BaseAllocationForm):
         return instance
 
     def __init__(self, *args, **kwargs):
-        """ Mark the amount box so the modal's running total can find it. """
+        """ Mark the amount box so the split form's running total can find it. """
         super().__init__(*args, **kwargs)
         # Shown unsigned, as it is typed: see clean_amount().
         if self.initial.get('amount') is not None:
@@ -2150,7 +2150,7 @@ class BulkSelectionForm(forms.Form):
         Put ``form-control form-control-sm`` (``form-select form-select-sm`` on a
         select) on every visible widget but a tick box.
 
-        The bar these render into is dark and sets ``color: #fff``. A bare
+        The bar these render into is dark and sets a light text color. A bare
         ``<select>`` inherits that color while keeping the browser's own white
         background, so it comes out white on white. ``form-control`` states
         both. These are plain ``Form``\\ s, so they get none of
@@ -2436,7 +2436,7 @@ class FundingRequestForm(forms.ModelForm):
             side = self.fields['is_projection']
             side.disabled = True
             side.help_text = ("Money is charged to it or SGA has paid for it, so its side can't "
-                              "change.")
+                              "change here. Move it from its page, with its entries.")
         self.helper = finance_form_helper()
         # In a grid, so the lines, which are what this page is mostly for, start
         # on the first screen and not under a page of full-width boxes. Each
@@ -2613,7 +2613,7 @@ class BaseFRLineItemFormSet(LinesInlineFormSet):
             side = form.fields['is_projection']
             side.disabled = True
             side.widget.attrs['title'] = ("Money is charged to this line, so its side can't "
-                                          "change.")
+                                          "change here. Move it from the budget's page, with its money.")
 
     @property
     def is_budget(self):
@@ -2626,8 +2626,8 @@ class BaseFRLineItemFormSet(LinesInlineFormSet):
 
     def clean(self):
         """
-        Refuse to delete a line anything is charged to, refuse two budget
-        lines with one Request ID, and number any line that was left without
+        Refuse to delete a line anything is charged to, check two budget
+        lines with one Request ID (finance.checks), and number any line that was left without
         an explicit order.
         """
         super().clean()
@@ -2874,7 +2874,7 @@ class FundTransferForm(forms.ModelForm):
 
     def clean(self):
         """
-        Refuse a fund held in another account, unless it has money in this one.
+        Check a fund held in another account, unless it has money in this one (finance.checks: it can be saved past).
 
         The transfer moves money inside the account it names. A fund held in
         another account has nothing here to move: the transfer would give the

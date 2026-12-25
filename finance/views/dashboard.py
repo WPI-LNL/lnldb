@@ -1,11 +1,12 @@
 """
 The *Dashboard* tab.
 
-This module is deliberately thin. Every number on the page is produced by
-:mod:`finance.calculators`; the view's whole job is to run the active filter
-state through those calculators and reshape the results into the JSON blobs
-Chart.js expects. If a figure looks wrong, the bug is almost certainly in the
-calculator, not here.
+This module is deliberately thin. Nearly every number on the page is produced
+by :mod:`finance.calculators`, and the fund balances by :mod:`finance.balances`;
+the view's job is to run the active filter state through them and reshape the
+results into the JSON blobs Chart.js expects. Only the Revenue and Expenses
+tiles and what waits in the queue are added up here. If another figure looks
+wrong, the bug is almost certainly in the calculator, not here.
 """
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Sum

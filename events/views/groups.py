@@ -1,6 +1,7 @@
 """The pages for Programs and Groups (``events/groups.py`` has the rules). Anyone who can see one of their events can open
-them, and sees only the events they can see. Changing them takes ``events.edit_event_groups``, and reviewing a Group
-for billing takes ``events.review_event``, as reviewing an event does."""
+them, and so can whoever changes them; each sees only the events they can see. Changing them takes
+``events.edit_event_groups``, and reviewing a Group for billing takes ``events.review_event``, as reviewing an event
+does."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
@@ -33,6 +34,7 @@ def program_list(request):
 
 
 def _open(request, model, pk):
+    """The Program or Group, for someone who may open its page (``groups.can_open``). Refuses (403) everyone else."""
     item = get_object_or_404(model, pk=pk)
     if not groups.can_open(request.user, item):
         raise PermissionDenied

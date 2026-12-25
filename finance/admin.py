@@ -8,7 +8,8 @@ suggestion rules, the importer's column aliases, and read-only access to the
 raw bank rows for when something needs to be looked at rather than changed.
 The tables the pages do write (entries, funding requests, balances, transfers)
 are here too, for looking things up and for the rare repair the pages do not
-offer.
+offer. The books file is exported and imported from here as well
+(:class:`BooksTransferAdmin`).
 """
 import tempfile
 
@@ -45,9 +46,9 @@ class VocabularyAdmin(admin.ModelAdmin):
     """
     Shared behavior for the small editable lists (categories, funds, sources).
 
-    Subclasses set ``usage_related_name`` to whichever reverse accessor points
-    back at the rows using them, which is all the "Records using it" column and
-    the delete guard need to work.
+    ``usage_related_name`` is the reverse accessor that points back at the rows
+    using a term (``entries`` for all three), which is all the "Records using it"
+    column and the delete guard need to work.
     """
     list_display = ('name', 'slug', 'sort_order', 'is_active', 'in_use')
     list_editable = ('sort_order', 'is_active')
@@ -133,11 +134,12 @@ class FundSourceAdmin(VocabularyAdmin):
     Which fund paid, and the Workday values that identify it.
 
     Two settings with teeth. ``draws_on`` is what makes the allocation form
-    insist on a funding request line, or a budget line. ``is_default`` is what the
+    ask for a funding request line, or a budget line (a check: it can be saved
+    past with a reason). ``is_default`` is what the
     ingestion queue fills the Fund box in with when neither the memo nor the
     Fund worktag identifies one: both are on the list view, because which
     fund holds which is worth being able to see at a glance rather than by
-    opening three rows.
+    opening each row.
 
     The balance page reads two more: which account each fund is held in, and
     what happens to it at year end. The carry-forward fund held in an account
@@ -491,9 +493,10 @@ class FundTransferAdmin(BooksAdmin):
 @admin.register(FiscalYearClose)
 class FiscalYearCloseAdmin(BooksAdmin):
     """
-    The record of each closed year. Read-only: closing and reopening happen on
-    the balance page, which makes and takes back the year-end transfers with it.
-    A reopened year's close, snapshot and all, stays in the history.
+    The record of each closed year. Nothing is added or edited here: closing and
+    reopening happen on the balance page, which makes and takes back the year-end
+    transfers with it. Deleting one here reopens the year too, since its transfers
+    go with it. A reopened year's close, snapshot and all, stays in the history.
     """
     list_display = ('fiscal_year', 'closed_on', 'closed_by')
     readonly_fields = ('fiscal_year', 'closed_on', 'closed_by', 'snapshot', 'notes')
@@ -517,7 +520,8 @@ class BillingAdmin(BooksAdmin):
 class RuleOverrideAdmin(admin.ModelAdmin):
     """
     Every check someone saved past (finance.checks). Read-only: an override is
-    made by saving anyway on a finance page, and a later save clears it.
+    made by saving anyway on a finance page, and a later save that no longer
+    breaks the rule clears it.
     """
     list_display = ('created_on', 'rule', 'content_type', 'object_id', 'reason', 'created_by',
                     'cleared_on')
@@ -629,7 +633,10 @@ class BooksTransferAdmin(admin.ModelAdmin):
 
 
 class BooksImportForm(forms.Form):
-    """ The choices on the check page: what to do with people this database does not have, and replacing the books. """
+    """
+    The choices on the check page: what to do with people this database does not have, replacing the books, and
+    taking the file's billing.
+    """
     people = forms.ChoiceField(
         label="People this database does not have", initial='stop', widget=forms.RadioSelect,
         choices=(('stop', "Stop, so I can add them first"), ('blank', "Leave those rows with no one"),

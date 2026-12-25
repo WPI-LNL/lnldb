@@ -13,9 +13,9 @@ Writing it
 2. Say how it was set up and roughly with what, what changed or went wrong, and whether it was the size it was booked as.
 3. Click `Submit report`.
 
-What you write is saved as a draft every few seconds, so you can leave and come back. Only you can see a draft, and it
-counts as missing until you submit it. You can change a report at any time afterwards, with `Edit` beside it on the
-event's `Reports` tab. Changes to a submitted report
+What you write is saved as a draft a few seconds after you stop typing, so you can leave and come back. Only you can
+see a draft, and it counts as missing until you submit it. You can change a report at any time afterwards, with `Edit`
+beside it on the event's `Reports` tab. Changes to a submitted report
 aren't saved until you click `Save`, but your browser keeps a copy: if you close the page first, or the save doesn't go
 through, it offers to put them back next time.
 

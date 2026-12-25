@@ -3,8 +3,8 @@ The forms for creating, editing and emailing bills and multi-bills.
 
 Two styles live here. The bill and email forms came from the events app with
 the bills, so they lay themselves out the way the events app's forms do: each
-renders its own ``<form>`` and buttons through crispy, inside the site's
-generic form templates. The multi-bill forms follow :mod:`finance.forms`: their
+renders its own ``<form>`` and buttons through crispy, inside
+``finance/bill_form.html``. The other forms follow :mod:`finance.forms`: their
 templates write the ``<form>`` and the buttons, and the helper comes from
 :func:`finance.forms.finance_form_helper`.
 """
@@ -33,6 +33,8 @@ from finance.models import (ISD_NUMBER_FORMAT, ZERO, Billing, BillingEmail, Mult
 
 
 class CustomOrganizationEmailModelMultipleChoiceField(forms.ModelMultipleChoiceField):
+    """ Each client labeled with the address its copy of the bill goes to. """
+
     def label_from_instance(self, org):
         return '%s (%s)' % (org.name, org.exec_email)
 
@@ -460,6 +462,7 @@ def worktag_prefill(bill, events):
 
 
 def _fund_choices():
+    """ The funds the client's own worktag form offers, after a blank. """
     return [('', '---------')] + list(Event2019._meta.get_field('workday_fund').choices)
 
 

@@ -85,7 +85,7 @@ The button at the end of each row, showing how many entries are linked, opens th
 **The year is the year the show ran.** A late-June show is often billed and paid in July. Every entry linked to the
 event counts toward it, whichever fiscal year the entry itself falls in.
 
-**SGA-funded shows.** From FY27, a show marked *Is SGA-funded* on its event is charged only for its sub-rentals and one-off
+**SGA-funded shows.** From FY27, a show ticked *SGA-funded* on its event is charged only for its sub-rentals and one-off
 charges; any other show is charged in full, whoever the client is. So an SGA-funded show can have costs and a small bill,
 or none, without losing money: whatever it cost that was charged to a funding request shows as paid by SGA and doesn't
 count against the margin. LNL's own money spent on it still counts as a loss.
@@ -133,4 +133,4 @@ see them all in the `Ledger`.
 .. seealso::
     :doc:`/help/events/create-bill` covers creating and sending the bill itself.
 
-`Last Modified: December 22, 2026`
+`Last Modified: December 25, 2026`

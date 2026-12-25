@@ -22,7 +22,11 @@ Who gets what on an event (``BaseEvent``):
 - the client's owner: the same as the client's people. Changing an event's requester or clients is for officers;
 - the LNL contact: view it, and call its rain plan;
 - anyone with hours on it (``hours__user``): view it. They can leave a note about it too (``events.reports.may_note``);
-- the people of the client being billed, and whoever is in charge of it: bill it, edit the client's billing, view it.
+- the people of the client being billed, and whoever is in charge of it: view it, before it is confirmed too. Their
+  ``bill_event`` on it only opens its bill and quote that early (``pdfs.views.check_can_view_bill``) and lists its
+  older quotes and when each bill was sent on the Billing tab, all for those who see its billing details as well;
+  sending a bill asks for it site-wide. ``edit_org_billing`` is listed for them
+  too, but it is a client's permission, so an event's rule is never asked about it and they don't get it.
 
 ``event_images`` comes with several of these and is unused: nothing checks it.
 

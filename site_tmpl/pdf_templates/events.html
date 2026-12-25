@@ -1,4 +1,9 @@
 {% extends "pdf_templates/pdf_base.html" %}
+{% comment %}
+    The workorders of one or more events, drawn by xhtml2pdf (pdfs.views.workorders_data). Each event gets a page
+    (event-body.html) for each category of service it books, or for each service of a 2012 event, or one page when
+    nothing is booked, and then its crew sheet (event-crew-sheet.html) if it has one.
+{% endcomment %}
 
 {% block body %}
 <div>

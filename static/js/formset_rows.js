@@ -1,6 +1,6 @@
 /* Tables of rows to fill in (Django formsets), on every page of the site: the X
    that removes a row, and the button that adds one. An event's services, crew
-   chiefs and charges, a split's entries, a funding request's lines.
+   and charges, a split's entries, a funding request's lines.
 
    Removing. Django deletes a row only if its DELETE box is ticked when the form
    is sent, so the box is still in the row, hidden (partials/_row_remove.html),

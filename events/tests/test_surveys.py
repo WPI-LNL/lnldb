@@ -1,4 +1,5 @@
-"""The post-event survey: who gets it and may answer, what it asks, and old and new answers counting together."""
+"""The post-event survey: who gets it and may answer, what it asks, and old and new answers counting together. Also three
+other scheduled jobs (``OtherJobTests``): the 25Live links, the weekly list to review and the events nobody pays for."""
 import datetime
 from unittest import mock
 

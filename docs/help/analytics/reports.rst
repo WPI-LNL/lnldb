@@ -45,8 +45,8 @@ the events that bar counted, narrowed the way the tab was. A row of *Student org
 its events the same way. An event you can't see is counted and not named.
 
 #. Click a report's name, or `View`.
-#. Pick what it covers from the menus at the top. For *Student organizations and departments* you can type two dates
-   instead of a year, then click `Show`.
+#. Pick what it covers from the menus at the top. For *Student organizations and departments*, *SGA-funded work* and
+   *Events* you can type two dates instead of a year, then click `Show`.
 #. Click `Print`, or `Download CSV` for a file a spreadsheet can open. To save a PDF, print and choose *Save as PDF*.
 
 
@@ -64,7 +64,8 @@ as they were. `As it is now` opens the same report today.
 
 .. note::
     You see your own copies. You see somebody else's only if you can see hidden events and events' billing, because
-    theirs may show both. A copy is renamed or deleted in the admin, under *Kept reports*.
+    theirs may show both. In the admin, under *Kept reports*, a copy can be given a note, which shows under its name
+    here, or deleted.
 
 
 What to Check
@@ -99,4 +100,4 @@ Nothing you change goes back to the site. *Read me* says how the figures are wor
 
 An event you can't see on the site is in the workbook without its name or client, so the totals still hold.
 
-`Last Modified: December 24, 2026`
+`Last Modified: December 25, 2026`

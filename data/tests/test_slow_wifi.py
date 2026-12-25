@@ -1,4 +1,5 @@
-"""What keeps the site light on slow wifi: compressed pages, and styles and scripts a browser may keep."""
+"""What keeps the site light on slow wifi: compressed pages, styles and scripts a browser may keep, and pages fetched
+ahead that are dropped once something is saved."""
 import tempfile
 from unittest import mock
 

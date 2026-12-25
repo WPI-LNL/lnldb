@@ -1,8 +1,9 @@
 """
 Guards for the front end: every page runs on Bootstrap 5, Bootstrap Icons and one copy of
-jQuery, all loaded by ``site_tmpl/partials/_vendor_assets.html``.
+jQuery, all loaded by ``site_tmpl/partials/_vendor_assets.html``, and keeps the site's design rules
+(``DESIGN.md``, ``docs/develop/front-end.rst``) as far as a scan can tell.
 
-These scan the source rather than render pages, so they catch a Bootstrap 3 class pasted into
+Nearly all scan the source rather than render pages, so they catch a Bootstrap 3 class pasted into
 a template nobody happens to open in a test.
 """
 import os
@@ -631,7 +632,7 @@ class ShellTests(TestCase):
         self.assertEqual(len(re.findall(r"fill='%23" + re.findall(r'--lnl-muted:\s*#([0-9a-fA-F]{6})', sheet)[0], sheet)), 2)
 
     def test_a_menus_heading_reads_on_a_dark_menu(self):
-        """ The name over the account menu. Bootstrap's own gray for it is 3.2:1 there, and does not change with the mode. """
+        """ The name over the account menu. Bootstrap's own gray for it is 3.3:1 there, and does not change with the mode. """
         self.assertIn('.dropdown-menu { --bs-dropdown-header-color: var(--bs-secondary-color); }', css('lnl-theme.css'))
         self.assertLess(contrast('#6c757d', '#212529'), 4.5)  # why the rule is there
 
@@ -705,7 +706,7 @@ class TemplateCommentTests(SimpleTestCase):
     """ Django ends a ``{# #}`` comment at the end of its line, and prints one that runs on. """
 
     def test_no_short_comment_runs_onto_another_line(self):
-        # Every template, the emails and PDFs with them.
+        # Every .html template, the emails and PDFs with them.
         found = [str(path) for path in pathlib.Path(TEMPLATES).rglob('*.*ml')
                  if any('{#' in line and '#}' not in line.split('{#')[-1] for line in read(path).splitlines())]
         self.assertEqual(found, [], 'use {% comment %} for a comment of several lines')
@@ -739,7 +740,7 @@ class FormRuleTests(SimpleTestCase):
         """
         A formset of lines is built on data.forms.LinesInlineFormSet or LinesModelFormSet, or a class that mixes in
         SavedLinesFirst, so it opens with its saved lines and no blank ones; one only for adding lines opens with none
-        (extra=0). Finance's tables keep their own blank rows (finance/CLAUDE.md); the calendar notes page is a known
+        (extra=0). Finance's tables keep their own blank rows (finance/forms.py); the calendar notes page is a known
         exception (docs/plans/events-ui.md, follow-ups).
         """
         sources = [(path.replace(os.sep, '/'), text) for path, text in our_python()]

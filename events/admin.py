@@ -19,14 +19,14 @@ def enable_show_in_wo_form(modeladmin, request, queryset):
     queryset.update(show_in_wo_form=True)
 
 
-enable_show_in_wo_form.short_description = "Make locations show up in workorder form"
+enable_show_in_wo_form.short_description = "Offer locations on the event forms"
 
 
 def disable_show_in_wo_form(modeladmin, request, queryset):
     queryset.update(show_in_wo_form=False)
 
 
-disable_show_in_wo_form.short_description = "Make locations NOT show up in Workorder form"
+disable_show_in_wo_form.short_description = "Take locations off the event forms"
 
 
 def enable_setup_only(modeladmin, request, queryset):
@@ -364,8 +364,8 @@ class CalendarNoteAdmin(admin.ModelAdmin):
 
 
 class ReportPromptAdmin(admin.ModelAdmin):
-    """The suggestions listed above the crew chief report box, in order. Changes show at once on the writing page and
-    the officers' form."""
+    """The suggestions listed above the crew chief report box, in order. Changes show at once on the page every report
+    is written on."""
     list_display = ('text', 'order')
     list_editable = ('order',)
 

@@ -1,6 +1,7 @@
 """Tests that work on one event or group reads its rows once, however many there are: the people who asked for a wanted
-row, a copy's crew, the permission rules, the invite, a group's quote, who is on the crew, the survey charts, Home's
-wanted crew, a calendar's first months, the review, the Workday form, the reports owed and the notice of an edit."""
+row, a copy's crew, the permission rules, the invite, a group's quote, who is on the crew, the survey charts, whether a
+reader sees all of a group, Home's wanted crew, a calendar's first months, the review, the Workday form, the reports
+owed and the notice of an edit."""
 from unittest import mock
 
 from django.db import connection

@@ -33,9 +33,9 @@ each day. If the days differ, make a group with an event for each day.
 Copying one to next year
 ------------------------
 
-Open the group and click `Duplicate`. It copies the group and every event in it that wasn't canceled, all moved by the
-same number of days. :doc:`duplicating` explains the choices. If some of its events are hidden from you, someone who can
-see them all has to change it, copy it, or review it for billing.
+Open the group and click `Duplicate`. It copies the group and every event in it that wasn't canceled or declined, all
+moved by the same number of days. :doc:`duplicating` explains the choices. If some of its events are hidden from you,
+someone who can see them all has to change it, copy it, or review it for billing.
 
 Reviewing and billing
 ---------------------

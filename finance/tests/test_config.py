@@ -46,7 +46,7 @@ class FinanceSettingsTests(TestCase):
                          (datetime.date(2025, 9, 1), datetime.date(2026, 8, 31)))
 
     def test_saving_clears_the_cache_by_itself(self):
-        """ Without the signal an admin edit would do nothing until a restart. """
+        """ Without the signal an admin edit would do nothing until the copy expires, a minute later. """
         self.assertEqual(fiscal_year_for(datetime.date(2025, 7, 1)), 2026)   # primes the cache
         config = FinanceSettings.load()
         config.fiscal_year_start_month = 8

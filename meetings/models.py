@@ -28,7 +28,8 @@ def get_default_email():
 def notice_events(events):
     """
     The events a meeting notice may list, soonest first: only Public events, since a notice has a web page anyone can
-    open, and never a test (#732) or one called off or already billed. Used both for the events offered when writing a notice and for the events shown in
+    open, and never a test (#732) or one called off, even one called off whose costs were billed. An event with a bill
+    out, or closed, still passes. Used both for the events offered when writing a notice and for the events shown in
     one already sent.
     """
     return public(events).filter(kind__counts_in_stats=True).order_by('datetime_start')

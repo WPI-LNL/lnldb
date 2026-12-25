@@ -54,7 +54,7 @@
                     <div class="col-sm-6">{{ form.repeat|as_crispy_field }}</div>
                     <div class="col-sm-6 lnl-repeat-until">{{ form.until|as_crispy_field }}</div>
                 </div>
-                {# Drawn by the script below: the dates the repeat makes, each with a box to untick. #}
+                {# Drawn by static/js/meeting-form.js: the dates the repeat makes, each with a box to untick. #}
                 <div class="lnl-repeat-dates" hidden>
                     <p class="lnl-repeat-count"></p>
                     <input type="hidden" name="dates_listed" value="" disabled>

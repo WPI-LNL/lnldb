@@ -34,8 +34,9 @@ def meeting_defaults():
     What a new meeting of each type usually looks like, so a weekly GBM is two
     clicks, not six fields. For each type: the start time, length in minutes and
     room of its most recent meeting, and ``terms``, its weekly meeting in each term
-    from the last one on (``TermMeeting``: the term's days of classes, weekday,
-    start, length and room). The form uses the term the date falls in, if the type
+    whose classes ended no more than 120 days ago or are still to end
+    (``TermMeeting``: the term's days of classes, weekday, start, length and room),
+    earliest first. The form uses the term the date falls in, if the type
     has one there, or between terms the next term, which moves the date to that
     term's first meeting day. With neither it uses the last meeting.
     """

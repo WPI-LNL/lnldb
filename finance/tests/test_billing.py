@@ -144,7 +144,7 @@ class BillingViewTests(ViewTestCase):
         permission = Permission.objects.get(codename="bill_event")
         self.user.user_permissions.add(permission)
 
-        # Will need view_event permission for redirects
+        # Will need view_events permission for redirects
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -154,7 +154,7 @@ class BillingViewTests(ViewTestCase):
         self.assertRedirects(self.client.get(reverse("finance:bill-edit", args=[self.e2.pk, another_bill.pk])),
                              reverse("events:detail", args=[self.e2.pk]))
 
-        # Raise permission denied if for some reason event and bill pks do not match
+        # Not found if the event and bill pks do not match
         self.assertOk(self.client.get(reverse("finance:bill-edit", args=[self.e.pk, another_bill.pk])), 404)
 
         # A paid bill is sent back, saying to mark it unpaid first, and a hand-made POST changes nothing.
@@ -195,7 +195,7 @@ class BillingViewTests(ViewTestCase):
         permission = Permission.objects.get(codename="bill_event")
         self.user.user_permissions.add(permission)
 
-        # Will need view_event permission for redirects
+        # Will need view_events permission for redirects
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -205,7 +205,7 @@ class BillingViewTests(ViewTestCase):
         self.assertRedirects(self.client.get(reverse("finance:bill-delete", args=[self.e2.pk, another_bill.pk])),
                              reverse("events:detail", args=[self.e2.pk]))
 
-        # Raise permission denied if event and bill pks do not match and event is either closed or has been paid
+        # Not found if the event and bill pks do not match
         self.assertOk(self.client.get(reverse("finance:bill-delete", args=[self.e.pk, another_bill.pk])), 404)
 
         bill.date_paid = timezone.localdate()
@@ -385,7 +385,7 @@ class BillingViewTests(ViewTestCase):
         permission = Permission.objects.get(codename="bill_event")
         self.user.user_permissions.add(permission)
 
-        # Will need view_event permission for redirect
+        # Will need view_events permission for redirect
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -424,7 +424,7 @@ class BillingViewTests(ViewTestCase):
         permission = Permission.objects.get(codename="bill_event")
         self.user.user_permissions.add(permission)
 
-        # Will need view_event permission for the redirect
+        # Will need view_events permission for the redirect
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 

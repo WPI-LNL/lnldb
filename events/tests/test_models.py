@@ -215,7 +215,7 @@ class Event2019PropertyTests(TestCase):
         self.assertEqual(self.event.cost_total, 0)
         self.assertFalse(self.event.discount_applied)
         
-        # without both lighting and sound, no discount yet
+        # the discount is on the event but has no percentage on the price list yet, so nothing comes off
         lighting_service = ServiceFactory(category=self.lighting, base_cost=51.35)
         ServiceInstanceFactory(service=lighting_service, event=self.event)
         self.assertEqual(self.event.discount_value, 0)
@@ -224,8 +224,8 @@ class Event2019PropertyTests(TestCase):
         ServiceInstanceFactory(service=self.film_service, event=self.event)
         self.assertEqual(self.event.discount_value, 0)
         self.assertEqual(self.event.cost_total, Decimal('74.67'))
-        
-        # discount should be applied now
+
+        # lighting and sound together would earn the old discount, which never applies on the new system
         sound_service = ServiceFactory(category=self.sound, base_cost=70)
         ServiceInstanceFactory(service=sound_service, event=self.event)
 

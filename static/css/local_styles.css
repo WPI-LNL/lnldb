@@ -3,6 +3,7 @@
    (var(--bs-...)) or the --lnl-* tokens for colors, never fixed hex values, so that dark
    mode works. */
 
+/* A picker's list of matches scrolls inside its own height (set in lnl-theme.css), never sideways. */
 ul.ui-autocomplete {
     overflow-y: auto;
     overflow-x: hidden;
@@ -143,7 +144,7 @@ body>.djhj>.djhj-notification>.djhj-actions>.djhj-button {
    off. */
 @media print { .event-list td[data-col^="datetime"] { white-space: normal; } }
 
-/* The event forms' date rows: the "cascade dates" button floats left of its field (events/forms.py). */
+/* A 2012 event's form (events.forms.InternalEventForm): the "cascade dates" button floats left of its date row. */
 .padleft { margin-left: 65px; }
 .pushdown { margin-top: 5px; }
 
@@ -186,14 +187,16 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
     .lnl-prefs label.form-check { padding-top: .6rem; padding-bottom: .6rem; }
 }
 
-/* Check-in and check-out: one column, boxes big enough for a thumb. */
+/* The open positions board (open_positions_board.html), put on a screen at a general body meeting: large words, in
+   columns, an event never split between two. */
 .lnl-board { column-width: 24rem; column-gap: 2.5rem; font-size: var(--lnl-fs-title); }
 .lnl-board h2 { font-size: var(--lnl-fs-record); margin-bottom: 0; }
 .lnl-board section { break-inside: avoid; margin-bottom: 2rem; }
+/* The handle a booked service is dragged by on the services page (line_order.js), and the service while it moves. */
 .lnl-drag { cursor: grab; touch-action: none; }
 .lnl-dragging { opacity: .6; }
-/* Mostly opened on a phone at the venue: thumb-height buttons, and each event a whole row to tap. Boxes are 16px so
-   a phone doesn't zoom in on them. */
+/* Check-in and check-out: one column, mostly opened on a phone at the venue: thumb-height buttons, and each event a
+   whole row to tap. Boxes are 16px so a phone doesn't zoom in on them. */
 .lnl-checkin-form { max-width: 28rem; }
 .lnl-checkin-menu .btn + .btn { margin-top: .5rem; }
 .lnl-checkin-form .btn { min-height: 3rem; display: inline-flex; align-items: center; justify-content: center; font-size: var(--lnl-fs-panel); }

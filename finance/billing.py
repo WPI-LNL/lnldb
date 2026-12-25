@@ -478,8 +478,8 @@ def _date_from_history(items):
 def _billing_events(user=None):
     """
     Every event that has a stage: of a kind that can be billed, reviewed for
-    billing and not yet closed. Hidden and test events are left out for a
-    ``user`` who may not see them, as every event list does.
+    billing and not yet closed. Events a ``user`` may not see are left out
+    (:func:`events.visibility.visible_to`), as every event list does.
     """
     from events.models import BaseEvent
 
@@ -992,7 +992,7 @@ def digest():
       Each item's ``close_refusal`` says why the Billing page will not close
       it, if it will not.
 
-    Each list is longest-waiting first, and every item has what has been
+    Each list is longest-waiting first, and every item past *Ready to bill* has what has been
     filed against its bill (:func:`attach_payments`). Every fiscal year
     counts: a bill does not stop needing work when the year turns. Test
     events are left out.

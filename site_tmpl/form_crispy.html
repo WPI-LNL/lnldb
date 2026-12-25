@@ -3,7 +3,7 @@
 {% comment %}
     The page for any form that is only a form: the view gives ``form`` and the title as ``msg`` (and a line under it
     as ``sub``), and ``helper`` when the layout is not the form's own (a formset). Cancel goes to ``back_url``, else the record being edited, else the open tab, and the header links back there
-    too (``form_back_link``), named by ``back_label``, the record or the tab.
+    too (``form_back_link``), named by ``back_label``, the record, the tab or a list in the tab's row of views.
     Crispy writes the form tag and loads what the fields need. A form whose layout is in parts (data.forms.Section,
     the client form) has its parts listed at the left, as the event form does. An event's form in parts, with its
     services, extends form_crispy_tabs.html.

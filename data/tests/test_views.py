@@ -1,4 +1,4 @@
-"""The maintenance page, and who finds what on the search page."""
+"""The maintenance page, the footer, what a visitor is sent, who finds what on the search page, and error pages."""
 from django.conf import settings
 from django.contrib.auth.models import Group, Permission
 from django.http import HttpResponse

@@ -19,15 +19,17 @@ Two sources, and the default needs no server access:
 
 * **The public API** (``/api/v1/events``). Anonymous (``EventViewSet`` sets
   ``authentication_classes = []`` and the project declares no default
-  permission class) and pre-filtered to public, confirmed events, so everything it returns is already public. It carries the
-  name, date and location and nothing else. That is exactly the set of fields
-  the memo lookup compares, and it is *not* enough to exercise
+  permission class) and pre-filtered to events marked Public and not called
+  off (``events.visibility.public``), so everything it returns is already
+  public. It carries the name, description, dates and location and nothing
+  else. That covers the fields the memo lookup compares, and it is *not* enough
+  to exercise
   :func:`finance.models.client_type_for`, which reads a client's category and
   ``workday_fund``.
 
-  Mind the date range: with no ``start``/``end`` the endpoint quietly narrows
-  itself to upcoming, unclosed events, which is the opposite of what
-  reconciliation needs. This command always sends an explicit window.
+  Mind the date range: asked with no filter at all, the endpoint quietly narrows
+  itself to events that are not over and not yet reviewed, which is the opposite
+  of what reconciliation needs. This command always sends an explicit window.
 
 * **A ``dumpdata`` export** from the server, via ``--file``. Richer (billing
   org and Workday fund come with it) but it is a dump of live records, so
@@ -43,11 +45,12 @@ Usage::
     python manage.py import_real_events --clear --create    # rebuild
     python manage.py import_real_events -y 2026 --dry-run   # look, write nothing
 
-Everything written is tagged in ``internal_notes`` with :data:`IMPORT_MARKER`
+Every event written is tagged in ``internal_notes`` with :data:`IMPORT_MARKER`
 plus the source event's id, which is what makes a second run a no-op and what
-``--clear`` matches on. Deliberately not tagged ``test_event``:
-:class:`finance.lookups.EventLookup` filters those out, so an event flagged
-that way would be invisible to the picker this exists to feed.
+``--clear`` matches on (a client it makes carries the bare marker in its
+notes). The events are of the default kind, not a test kind:
+:class:`finance.lookups.EventLookup` leaves out kinds that do not count in the
+stats, so a test event would be invisible to the picker this exists to feed.
 """
 import datetime
 import json
@@ -231,7 +234,7 @@ class Command(BaseCommand):
         """
         One API record in the shape :meth:`_import` expects.
 
-        The serializer exposes six fields and no more, so the billing org and
+        The serializer exposes seven fields and no more, so the billing org and
         the Workday fund are absent here: not guessed at. An event
         with no org classifies as neither a student org nor a department, which
         is the honest answer for a row that never carried one.

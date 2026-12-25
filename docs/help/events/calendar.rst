@@ -77,11 +77,12 @@ An event outside the terms typed in so far has no term, so put each year in, E-T
 Office hours
 ------------
 
-Officers set office hours for each term under the account menu's `Office hours`, and get an email on the first day of
-classes of A, B, C and D-Term asking them to. Last term's don't carry over: if you have none yet, `Copy my B26 hours` (or
-whichever term you last had) fills them in to change. Between terms, the page sets the next term's. Your hours show on the
-calendar and the club's website on each day of that term's classes, and only while you're on exec. Anyone still without
-hours a week into the term gets a second email.
+Officers set office hours for each term under the account menu's `Office hours`. Everyone on exec who can set them gets
+an email on the first day of classes of A, B, C and D-Term asking them to. Last term's don't carry over: if you have
+none yet, `Copy my B26 hours` (or whichever term you last had) fills them in to change. Between terms, the page sets the
+next term's. Your hours show on the calendar on each day of that term's classes, and on your profile and the club's
+website for the whole term (between terms, the next term's already), and only while you're on exec. Anyone still
+without hours a week into the term gets a second email.
 
 In your own calendar app
 ------------------------

@@ -1,4 +1,5 @@
-"""The 25Live lookup: it gives up rather than hang, and never stops an event from saving."""
+"""The 25Live lookup: it gives up rather than hang, and whatever goes wrong is one kind of error for the job that asks
+(``events.jobs.find_25live_events``, tested in ``test_surveys.OtherJobTests``)."""
 from unittest import mock
 
 import requests

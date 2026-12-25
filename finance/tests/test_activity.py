@@ -393,10 +393,6 @@ class LoadWorkTests(Catalog, TestCase):
                  event.datetime_start, event.datetime_end, event.time_unknown)
 
 
-# ---------------------------------------------------------------------------
-# The terms of 2025 to 2026, for whoever tests by term
-# ---------------------------------------------------------------------------
-
 class LoadAnyTests(Catalog, TestCase):
     """ Every event and who it was for, for the menus analytics narrows a page by. """
 
@@ -422,6 +418,10 @@ class LoadAnyTests(Catalog, TestCase):
             activity.load_any(clients=False)
         self.assertFalse([query['sql'] for query in asked if 'organization' in query['sql'].lower()])
 
+
+# ---------------------------------------------------------------------------
+# The terms of 2025 to 2026, for whoever tests by term
+# ---------------------------------------------------------------------------
 
 #: Invented days of classes for 2025 to 2026. Migration 0079 seeds A26 on, so
 #: with these every day from A25 has a term.

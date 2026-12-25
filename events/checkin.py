@@ -38,8 +38,9 @@ def _still_on(now):
 
 
 def not_over(events, now=None):
-    """Of these events, the ones still to come, still going, or whose crew can still check out. Closing one would stop that.
-    An event that was called off is over whatever its date."""
+    """Of these events, the ones still to come, still going, or whose crew can still check in. Closing one would stop that:
+    a closed event takes no sign-ups and no check-ins, only check-outs. An event that was called off is over whatever its
+    date."""
     return events.filter(_still_on(now or timezone.now()), costs_billed=False).exclude(state__in=OFF).distinct()
 
 

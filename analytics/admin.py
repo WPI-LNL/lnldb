@@ -41,7 +41,8 @@ class ChargeRuleAdmin(VersionAdmin):
 
 @admin.register(KeptReport)
 class KeptReportAdmin(VersionAdmin):
-    """Reports kept as they stood. They are made on a report's page. Here one can be renamed or deleted."""
+    """Reports kept as they stood. They are made on a report's page. Here one can be given a note or deleted, and
+    nothing else about it changes."""
     list_display = ('title', 'period', 'note', 'kept_on', 'kept_by')
     list_filter = ('slug',)
     readonly_fields = ('slug', 'title', 'period', 'address', 'filename', 'figures', 'kept_on', 'kept_by')

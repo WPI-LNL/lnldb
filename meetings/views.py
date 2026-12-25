@@ -199,7 +199,7 @@ def listattendance(request, page=1):
     # ?page= (the shared pager), or the older /page/N/ address.
     past = context['past'] = Paginator(past_mtgs, 10).get_page(request.GET.get('page') or page)
     # Attendance is counted for the ten meetings shown, not for every meeting there has been. Only the two numbers
-    # come back: the rows themselves, with their minutes, are already on the page.
+    # come back, not each meeting's whole row with its minutes a second time.
     counts = {row['pk']: row for row in Meeting.objects.filter(pk__in=[m.pk for m in past]).order_by().values('pk')
               .annotate(attendees=Count('attendance', distinct=True),
                         active=Count('attendance', filter=Q(attendance__groups__name='Active'), distinct=True))}
@@ -305,7 +305,7 @@ class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteVie
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        # Named as its own page is ("General meeting, Sun, Dec 7, 2026"), not by Meeting.__str__'s ISO date.
+        # Named as its own page is ("General meeting, Mon, Dec 7, 2026"), not by Meeting.__str__'s ISO date.
         context['label'] = _back_to(self.object)['back_label']
         return context
 

@@ -26,8 +26,9 @@
 
 {% block page %}
     {% comment %}
-        One event's entries. Said out loud, because it is the one filter that
-        sets the fiscal year aside; see the event filter in views/ledger.py.
+        One event's entries. Said out loud, because this filter sets the
+        fiscal year aside, as the multi-bill one under it does; see the event
+        filter in views/ledger.py.
     {% endcomment %}
     {% if event_filter %}
         <div class="alert alert-info">

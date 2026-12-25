@@ -53,8 +53,8 @@ def tell_of_charges(event, editor, label):
 
 
 def tell_of_files(event, editor):
-    """Email the VP, the Head Projectionist if it is a film, and the crew chiefs that the event's files changed. The
-    editor hears too, unless they turned off emails about what they do themselves. Every chief hears, whatever fields
+    """Email the VP, the Head Projectionist if it is a film, and the crew chiefs that the event's files changed. A
+    chief who made the change hears too, unless they turned off emails about what they do themselves. Every chief hears, whatever fields
     they follow: files are not one of the fields in Preferences."""
     to = [settings.EMAIL_TARGET_VP_DB]
     if event.has_projection:

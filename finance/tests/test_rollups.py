@@ -2,7 +2,8 @@
 The batch rollups, and the permission wiring a fresh install depends on.
 
 Three things are covered here, and each of them is the kind of defect that
-passes every functional test while being wrong:
+passes every functional test while being wrong (a fourth, small one is at the
+end: an event that cannot be priced is logged):
 
 **Batch figures must equal the per-row ones.** ``FundingRequest.total_awarded``
 and ``ProjectTag.total_cost`` each grew a bulk counterpart so that a page

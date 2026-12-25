@@ -206,10 +206,10 @@ Projects     ``projects/``   Spending by project tag                          ``
 SGA Funding  ``funding/``    Funding requests and budgets: what SGA owes,     ``manage_fundingrequest``
                              each one's lines and burndown, and *New* at
                              the top of the page for either
-Reports      ``reports/``    Nine reports to print or download
+Reports      ``reports/``    Seven reports to print or download
 ===========  ==============  ===============================================  ==========================
 
-Three more pages are reached from those: one bank line
+Among the pages reached from those: one bank line
 (``transaction/<pk>/``, with its split form and undo), one entry
 (``entry/<pk>/``, with its receipt and audit trail), and *Add encumbrance*
 (``encumbrance/new/``; an existing one is changed at ``encumbrance/<pk>/`` and
@@ -287,7 +287,8 @@ Where                                        What it holds
                                              pages and ``billing`` for the bill and multi-bill pages
 :mod:`finance.lookups`                       The event and project autocompletes
 :mod:`finance.admin`, :mod:`finance.apps`    The admin, and the signals that drop cached settings
-``finance/books/``                           The books file: what is in it (``format``), writing one
+``finance/books/``                           The books file: what is in it and the figures an import is
+                                             checked against (``format``), writing one
                                              (``export``), reading one back (``load``) and bringing an
                                              older one up to date (``upgrades``); see *The books file*
 ``finance/management/commands/``             The billing digest, the books file and development tools; see
@@ -378,7 +379,8 @@ Treasurer's questions:
 3. **Where income comes from and what LNL is owed**: revenue sources that
    decide the fund, SGA's payments tied to their request, multi-bills, and
    *Mark bill paid*.
-4. **Reports**, and the two reports priced from the events app.
+4. **Reports**, and the two reports priced from the events app, which analytics
+   has now (*What the work was worth*).
 5. **Older exports**: importing Workday lines from earlier years, every one settled by hand.
 
 The stages were built through forty-one migrations, all against one
@@ -442,6 +444,9 @@ Migration                                   What it does
 ``0023_help_text_wording_5``                Help texts of the column alias, a request's *Closed*
                                             box, and the fund and line of an entry corrected; no
                                             change to the tables
+``0024_help_text_wording_6``                Help text of the student organization fund says it is
+                                            read only when the client's category gives no answer;
+                                            no change to the tables
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on
@@ -511,7 +516,7 @@ refund's entry page shows where it is charged instead of offering the boxes
 
 The purchase, for its part, can't come to less than what has been refunded
 against it, or become money coming in: ``clean()`` refuses the amount, on the
-split page and the entry page alike. Rule 3 is otherwise checked only from the
+split page and the entry page alike. The refund rule (``_check_refund``) is otherwise checked only from the
 refund's side, and splitting the purchase again smaller would have given its
 fund and FR line back more than was spent.
 
@@ -785,7 +790,7 @@ Three things decide where an entry sits, in increasing order of authority:
    the field being passed to the constructor counts as stated, and so does a
    form that renders the tick box, via ``state_partition()``. Everything else
    takes the org code's answer. Without that distinction every slice from the
-   split modal (which has no room for a column nobody usually changes) would
+   split form (which has no room for a column nobody usually changes) would
    land on the Event Production side, with no warning.
 
 .. important::
@@ -908,8 +913,8 @@ well as the importer.
 
    The known limit: an export deliberately narrowed to a single line cannot add
    a *second* copy of a charge already on file: it is indistinguishable from a
-   re-upload. Those rows are reported as duplicates with the held count spelled
-   out. Import the wider export, or log the odd genuine case as an encumbrance.
+   re-upload. Those rows are reported as already imported, with the held count
+   spelled out once the ledger holds more than one copy. Import the wider export, or log the odd genuine case as an encumbrance.
 
 Because a line may have no Operational Transaction at all,
 :attr:`~finance.models.WorkdayTransaction.reference` is what the UI shows: the Operational
@@ -1085,7 +1090,7 @@ told. The box is not saved, because the line already names its request. It
 narrows the line picker to that request's lines (``routing.js``, rule 6), and
 the form refuses a line from a different request
 (:func:`~finance.forms.fr_request_mismatch`). The same box sits beside every
-line picker (the entry page, the encumbrance form, the split modal and the
+line picker (the entry page, the encumbrance form, the split form and the
 queue's bulk bar as well as a queue row) and :func:`~finance.forms.offer_fr_lines`
 fills both in, so a line is picked the same way everywhere. On a saved entry
 the box starts on the request of the line it holds. Finding the line is
@@ -1282,7 +1287,8 @@ reference, recorded at the time, so
 ``FundingRequest.reference`` and offers both the fund and the request line at
 high confidence. On the FY26 export, 18 lines quote a request number.
 
-The funding request line is only offered when the request has exactly one:
+When the memo's words name no line (see *Lookups and guesses*), the line is
+filled in only when the request has exactly one approved line:
 nothing in "(F.26.86)" says which of several lines a purchase belongs to, and
 an arbitrary pick would be worse than no pick.
 
@@ -1835,7 +1841,7 @@ finds the PO line a journal line belongs to. It is *exact*
 (:class:`~finance.purchase_orders.POMatch` ``exact``) only when the report lists
 the line's own invoice on that PO line and the memos are the same, and, where
 one invoice carries the same memo on two lines, the listed amount is the line's
-own (decision 4). An invoice the report doesn't list yet, on an open PO with the
+own. An invoice the report doesn't list yet, on an open PO with the
 same supplier and memo and money encumbered, is a near match. The queue builds
 one index per page; single views use ``POLineIndex.for_transaction``, which
 loads only the PO lines naming the invoice or the memo.
@@ -1851,14 +1857,15 @@ loads only the PO lines naming the invoice or the memo.
   A slice drawn off a line keeps its ``po_line``.
 * *Match & settle all* (``bulk_match_purchase_orders``) takes the exact matches
   the queue listed, re-checks each, and draws them oldest first.
-* **The double-count guard** (decision 7). ``reconcile`` and the split page
+* **The double-count guard.** ``reconcile`` and the split page
   refuse to settle an exact match with money encumbered unless
   ``settle_anyway`` is posted; the override is the revision comment "Settled
   despite open encumbrance on <PO line>". ``bulk_reconcile`` skips such lines
   and names them. Credits are never guarded.
-* **Credits** (decision 10). A credit on a PO line gets *Refund of* from
+* **Credits.** A credit on a PO line gets *Refund of* from
   :func:`~finance.purchase_orders.suggest_po_refund_target`: the purchases
-  charged to that PO line that the credit fits, filled in when they are all
+  charged to that PO line for exactly the credit's amount, or with none of those
+  the ones the credit fits, filled in when they are all
   charged the same way. When the purchase refunded was drawn from an
   encumbrance and the PO is still open,
   :func:`~finance.purchase_orders.give_back_to_encumbrance` puts the credit back
@@ -2014,8 +2021,9 @@ answer every suggestion here is one of:
 * **A resemblance** is only looked for on a line that looks like an event cost
   (the pass-through category, or a memo saying "rental"), and is only ever one
   chip. Events from two months before the charge to one after are scored on the
-  distinctive words their name shares with the memo, with gear the event billed
-  its client for at about this price breaking a tie. The chip is offered only
+  distinctive words their name shares with the memo, with half a word more for
+  an event that billed its client for hired gear and a whole one more when that
+  was at about this price. The chip is offered only
   when one event leads outright: being nearer in date is not evidence of which
   show it was.
 
@@ -2060,7 +2068,7 @@ What each event made or lost
 
 The *Events* page, a panel on each event's Billing tab, and a dashboard list of
 the events that cost more than they brought in all read
-:func:`finance.calculators.event_financials`. Three of its figures are decisions
+:func:`finance.calculators.event_financials`. Four of its figures are decisions
 rather than arithmetic:
 
 **The year is the year the event ran.** All of an event's entries count, in
@@ -2072,8 +2080,8 @@ says so.
 **Billed is the latest bill, not the total.** A second Billing row for one show
 is nearly always the first one corrected. A multi-bill covers several shows
 with one figure, so each show's share is split by what it would have cost alone
-(``cost_total``), evenly if none has a price, with the last show taking the
-rounding so the shares add up to the bill.
+(``cost_total``), evenly if none has a price, with the odd cents going to the
+shows that lost most to rounding so the shares add up to the bill.
 
 **An encumbrance is set aside, not spent.** It is shown beside the cost and left
 out of the margin, which would otherwise report a loss that may never happen.
@@ -2253,7 +2261,8 @@ when it is saved, so it can't change once entries depend on it:
 ``FRLineItem.clean`` and ``FundingRequest.clean`` refuse the change, and the
 forms lock the box (``BaseFRLineItemFormSet.add_fields``,
 ``FundingRequestForm``). Moving the entries instead would reach into settled
-entries in closed years.
+entries in closed years, so it is done only on purpose, with a reason: *Move to
+Projection / Event Production* (see *Ways through*).
 
 **Pickers.** ``open_fr_lines`` offers both kinds; ``FRLineChoiceIterator``
 heads a budget's lines one ``<optgroup>`` per category (``FY27 · Budget ·
@@ -2285,7 +2294,7 @@ ledger's bulk fund bar leaves out every fund that draws on lines.
 SGA's own journal entries tracked to the budget (``_budget_payment``) are the
 deposit, for that year's budget, and money going back, for last year's budget
 while it has money left (unspent money goes back around June 30), else this
-year's. The dashboard's *SGA Funding Burndown* lists budgets after requests;
+year's. The dashboard's *SGA funding burndown* lists budgets after requests;
 the side filter narrows a budget to that side's lines (``LineTotals``). The
 ledger's *SGA line* column shows a budget line as ``4521 Gaff tape`` and SGA's
 payments as *deposit for* or *returned:*.
@@ -2360,7 +2369,8 @@ the client has not paid yet doesn't make Legacy look short. An event is paid for
 on its bill's *Paid on* date: the bill that stands for it, as
 :func:`~finance.calculators.latest_bill` chooses, its own or its multi-bill's.
 An event marked *No bill needed*, or closed unpaid, will never be paid for, so its
-costs move on that day instead (:func:`~finance.balances.event_paid_days`). On
+costs move on that day instead (:func:`~finance.balances.event_paid_days`), and
+a declined event's costs never wait. On
 that day the cost moves into the fund as a transfer. It was spent by the waiting
 row, so the account's *Spent* total counts it once. A cost charged after the
 event was paid for goes straight to the fund. A cost on a fund SGA pays for
@@ -2621,7 +2631,8 @@ the ``finance_multibill_payment_names_only_the_bill`` constraint). The queue
 fills it in when the ISD number the deposit names is recorded on the bill, or
 when the deposit is exactly the bill's amount and the memo names one of the
 bill's shows (:func:`finance.suggestions.suggest_multibill`). When exactly one
-multi-bill sent in the previous year has that amount, it is a chip.
+multi-bill billed in the year before the deposit, or up to a week after it, has
+that amount, it is a chip.
 
 The entry stays one entry, and
 :func:`~finance.calculators.multibill_income` shares it across the bill's
@@ -2976,7 +2987,8 @@ Workday billing info`` (the client's worktag form) or ``Marked entered into
 Workday`` (the old action). Both comments are constants in
 :mod:`finance.billing`. The events app's ``WorkdayEntry`` writes the first, so
 rewording it there would stop the date being found, with no error. An event with no
-such history counts from the bill's last email instead. A correction never
+such history counts from the last step that left a date instead: the worktag
+recorded on the bill, the day the bill was last sent, or the day it was billed. A correction never
 counts from before it was billed. *Days* never goes below zero, and the ISD form stops on a creation date after today (a check).
 
 **Marking a bill paid** is always the Treasurer's, and there are two ways (the
@@ -3310,8 +3322,8 @@ which Excel reads it as Windows-1252 and an en dash arrives as three
 characters.
 
 **The ledger** downloads as well. ``?format=csv`` on the ledger gives every row
-its filters select (not only the page on screen) with every column, whether
-it is showing or not. The Reports tab links to it, below the reports.
+its filters select (not only the page on screen) with every column but Services
+and the receipt, whether it is showing or not. The Reports tab links to it, below the reports.
 
 The Funding Request Report Form
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -3461,8 +3473,8 @@ the code is a starting point rather than a constraint.
 
 Reads that sit on hot paths (the partition lock runs on every save, the fiscal
 year on every row of every page) are cached in module state and dropped by a
-``post_save`` signal (:mod:`finance.apps`). An admin edit that appeared to do
-nothing until the next restart would be a far worse bug than the query it
+``post_save`` or ``post_delete`` signal (:mod:`finance.apps`). An admin edit that appeared to do
+nothing until the copy expired would be a far worse bug than the query it
 saves, so any new cached table must be registered there too. The signal only
 reaches the worker that saved the row. Each of the others keeps its copy for
 up to ``CACHE_SECONDS``, a minute, so an admin edit can take that long to reach
@@ -3475,8 +3487,15 @@ What stays in code, and why:
     ``CheckConstraint`` all branch on ``pending``/``settled``; a third value
     added from the admin would do nothing without code to go with it.
 ``ClientType`` and ``entry_type``
-    Derived from the billing fund and the sign of the amount. Never stored,
+    Derived: the first from the event (its *LNL's own event* tick, its
+    category, its client's category, then the funds;
+    :func:`~finance.models.client_type_answer`), the second from the refund
+    link, the bank line and the sign of the amount. Never stored,
     never chosen: there is nothing to configure.
+``FundingKind`` and ``DrawsOn``
+    A funding request or a budget, and which of the two a fund's spending is
+    charged to lines of. The forms, the SGA Funding pages and
+    ``line_charge_problem()`` branch on them, so a third would need code.
 ``FundBehaviour``
     Carries forward, returns to SGA, or reimbursed after spending. The funds are
     rows; what SGA does with money at June 30 is one of three things, and the
@@ -3685,8 +3704,9 @@ until it does; a change of meaning raises ``VERSION``, with a step in
 **Importing one.** *Books transfers* > *Import a books file*, for a superuser
 with ``transfer_books``; or ``python manage.py finance_books check <file>``, then
 ``import <file>``, for a file too big for the web server to take. The upload
-waits in private storage (``finance/books_staged/``) for a day at most, and is
-deleted once imported.
+waits in private storage (``finance/books_staged/``) and is deleted once
+imported. One left there for more than a day (``STAGING_HOURS``) is deleted
+when the next file is uploaded.
 
 1. **The file is read and checked**: it must be a books file of a format this
    lnldb reads (an older one is upgraded first, a newer one refused), and a CSV
@@ -3715,8 +3735,9 @@ Nothing is guessed:
   start; else the one ``import_real_events`` marked with that id; else exactly
   one event with that name and start. Anything else is listed. The way through
   is the ``target_id`` column of ``events.csv``: write the right event's number
-  there and upload the file again. **A client** is found the same way
-  (``clients.csv``).
+  there and upload the file again. **A client** is the target's client with
+  the same id and name, else exactly one client of that name, and
+  ``clients.csv`` has a ``target_id`` column too.
 * **A person** is found by username. One the target does not have stops the
   import, unless the check page says to leave those rows with no one, or to
   credit them to one named account.
@@ -3731,9 +3752,9 @@ Nothing is guessed:
   free one where it is not; the check says how many. Rows are written without
   the forms' checks or ``save()``, so a row saved past a check loads, with its
   override, and ``created_on`` and the like keep their values. An override on a
-  row the import doesn't write is left out with a warning that quotes it and its
-  reason: a removed Workday line leaves one behind, and so does a bill when the
-  file's billing isn't taken. A refund is
+  row the import doesn't write is left out with a warning. One on a row the file
+  doesn't have, as a removed Workday line leaves behind, is quoted with its
+  reason. One on a bill, when the file's billing isn't taken, is only named. A refund is
   written after what it refunds, since MySQL checks each row's links as it goes.
   The project tree is rebuilt afterwards.
 * **Receipts** come from ``files/`` in the zip, checked against the manifest, and
@@ -3744,8 +3765,8 @@ Nothing is guessed:
   numbers inside a stored row (its own, and its links to Workday lines, funds,
   events, people and the rest) are pointed at the rows here, using the old
   numbers the file carries; a field that no longer exists is left as it is, and a
-  version that cannot be pointed here is kept as it was and counted in the
-  report. History pages already cope with versions that no longer fit
+  version with a link that can't be found here keeps that link's old number and
+  is counted in the report. History pages already cope with versions that no longer fit
   (``RevertError``). Bills' history comes only with their billing (below).
 * **The import is a revision of its own**: everything it wrote is saved in one
   revision, "Imported from <file>", by whoever ran it, so each record's history
@@ -3773,7 +3794,7 @@ day, so the file is right. ``Loader.take_billing`` writes, before the ledger
   id here, and made where there are none. A charge on one of those multi-bills
   that the file does not have is removed. A bill here for another event than the
   file's stops the import, since then this is not a copy. Bills and multi-bills
-  only here (made since the copy) are kept, and listed as a warning;
+  only here (made since the copy) are kept, and counted in a warning;
 * *No bill needed*, matched by event;
 * what billing wrote on each event (worktag, fund, Workday form, who filled it
   in, *entered into Workday*, *LNL's own event*, SGA-funded, when its prices
@@ -3959,7 +3980,7 @@ locally::
 Tests
 -----
 
-``python manage.py test finance`` runs about 2,400 tests across 45 modules (December 2026). The
+``python manage.py test finance`` runs about 2,500 tests across 49 modules (December 2026). The
 module map, and what each one is responsible for, is the docstring of
 :mod:`finance.tests`; the notes here are the things that are not obvious from
 reading it.
@@ -3982,25 +4003,6 @@ of :class:`~finance.models.WorkdayTransaction` is asserted through
 the model, because those are the paths that do not call ``save()``. The
 accounting rules are asserted against the database constraints as well as
 against ``clean()``, for the same reason.
-
-.. note::
-
-   ``finance/tests/__init__.py`` installs one shim before any test runs, and it
-   is worth knowing about because without it a whole area of this app goes
-   untested without anyone noticing.
-
-   ``mptt.models._check_no_testing_generators`` runs on every MPTT model
-   instantiation under ``manage.py test`` and builds its error label with
-   ``call_file.split("/")[-2]``. A Windows path contains no ``/``, so the split
-   yields a one-element list and the guard raises ``IndexError`` from the line
-   that was only ever meant to name a directory, before the test body runs.
-   Setting ``MPTT_ALLOW_TESTING_GENERATORS`` does not help, because the
-   IndexError happens on the line above the one that reads it.
-
-   The shim replaces the guard with a platform-independent version that behaves
-   identically otherwise. It lives in the test package rather than in
-   application code because it exists solely because tests are running, and it
-   can be deleted as soon as django-mptt fixes the split upstream.
 
 Code reference
 --------------

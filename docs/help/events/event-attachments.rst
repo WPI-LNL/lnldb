@@ -22,9 +22,9 @@ The pull list is the gear to bring. Crew chiefs, assigned crew and officers can 
 thing is kept, so whoever is at the office or the booth sees only what to take from there.
 
 - To add a line, type how many and what under the list, pick where it's pulled from, and click `Add`. The place
-  starts at the one you used last.
+  starts at the one the last line was given.
 - Tap a line to tick it off as it comes off the shelf. Tap it again to untick it. Other people's ticks show up on your
-  phone within a few seconds, and straight away when you come back to the page, so you don't need to reload it.
+  phone within ten seconds, and straight away when you come back to the page, so you don't need to reload it.
 - To start from another event's list, such as last year's show, click `Copy from another event`, find it, and click
   `Copy`. Its lines are added unticked, after any you have.
 - To fix or remove lines, click `Fix or remove lines`. It shows the ticks but doesn't change them.

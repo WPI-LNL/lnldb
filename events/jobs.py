@@ -212,7 +212,7 @@ def report_reminders():
 
 @daily('office-hours-reminders', hour=9)
 def office_hours_reminders():
-    """On the first day of classes of A, B, C and D-Term, everyone on exec is asked to set their office hours for it, and
+    """On the first day of classes of A, B, C and D-Term, everyone on exec who can set office hours is asked to set theirs for it, and
     a week later anyone who still has none is asked again (``events/office_hours.py``). By email, since it is part of
     the job."""
     from events.models import Term

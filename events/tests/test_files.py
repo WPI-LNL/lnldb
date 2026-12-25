@@ -1,4 +1,5 @@
-"""Files on an event: links and the pull list."""
+"""Files on an event: links, who may change which, the pull list and copying one, the workorder that ends with it,
+and what a copy of the event keeps."""
 import io
 from unittest import mock
 

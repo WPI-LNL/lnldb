@@ -13,7 +13,7 @@ from django.views.static import was_modified_since
 
 
 def maintenance(request):
-    """Display maintenance page"""
+    """The "down for maintenance" page (``/maintenance/``), open without signing in."""
     context = {'title': 'Down for maintenance', 'noindex': True}
     return render(request, 'maintenance.html', context)
 

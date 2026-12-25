@@ -54,10 +54,10 @@
                     </p>
                     <ul>
                         <li><strong>After encumbrances</strong> is {% if year.year_over %}Closing{% else %}Now{% endif %} + Encumbered: what is left once the purchases logged in advance are charged. For a fund SGA reimburses it is below zero by what SGA will owe.</li>
-                        <li><strong>Event costs awaiting payment</strong>: an expense linked to an event is not taken from Legacy (or any fund that carries forward) until the event is paid for. Until then it waits in a row of its own, and moves into the fund under Transfers on the day the event's bill is marked paid.</li>
+                        <li><strong>Event costs awaiting payment</strong>: an expense linked to an event is not taken from Legacy (or any fund that carries forward) until the event is paid for, marked No bill needed or closed. Until then it waits in a row of its own, and moves into the fund under Transfers on that day.</li>
                         <li><strong>Billed, not paid</strong>: what billed events still owe. It is not cash until it arrives, so it is shown beside the fund it will land in, not counted in it.</li>
-                        <li><strong>Not settled yet</strong>: lines still in the queue. With them, the funds add up to the account's cash.</li>
-                        <li>Balances count every settled line, whichever Projection or Event Production side it was for.</li>
+                        <li><strong>Not settled yet</strong>: what has no entry yet on lines in the queue. With it, the funds add up to the account's cash.</li>
+                        <li>Balances count every entry on a Workday line, Pending ones too, whichever Projection or Event Production side it was for.</li>
                     </ul>
                 </details>
             {% else %}

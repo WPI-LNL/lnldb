@@ -1,4 +1,5 @@
-"""Each term's weekly meetings: how a row reads, the rooms still to book, and a year's terms on the Secretary page."""
+"""Each term's weekly meetings: how a row reads, the rooms still to book, a year's terms on the Secretary page,
+making a term's meetings and moving them when the row changes, and what the welcome email says of them."""
 import datetime
 from unittest import mock
 

@@ -67,7 +67,8 @@ class FormatTests(TestCase):
         self.assertEqual(found, [])
 
     def test_links_point_at_sheets_that_exist_and_come_first(self):
-        """A sheet links only to one before it (or itself), so an import can load them in order."""
+        """A sheet links only to one before it (or itself), so an import can load them in order. An entry's multi-bill
+        is the one link forward: the import finds it among the target's own, or takes billing first."""
         order = [sheet.name for sheet in fmt.SHEETS]
         found = [(sheet.name, col.name) for sheet in fmt.SHEETS for col in sheet.cols if col.how in ('row', 'key')
                  and (col.to not in order or order.index(col.to) > order.index(sheet.name))

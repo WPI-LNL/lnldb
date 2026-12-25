@@ -622,7 +622,7 @@ class StepPageTests(ViewTestCase):
         self.allow('close_event')
         event = event_at(S.REVIEWED, kind=EventKind.objects.get(name='Internal'))
         url = reverse('events:step', args=[event.pk, 'closed'])
-        self.assertContains(self.client.get(url), 'nobody can sign up for it, check in or check out')
+        self.assertContains(self.client.get(url), 'reports and checking out still work')
         self.client.post(url, {'note': ''})
         self.assertEqual(self.state(event), S.REVIEWED)
         self.client.post(url, {'note': 'It moved to another night'})

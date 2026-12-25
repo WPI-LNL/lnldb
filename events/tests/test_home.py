@@ -1,5 +1,6 @@
 """
-Home ("my work", events/home.py): each person sees only what they can act on.
+Home ("my work", events/home.py): each person sees only what they can act on. Also what an event is missing: which
+events need a chief (``lists.needs_chief``), and the sentence and tab flags on the event page (events/progress.py).
 """
 import importlib
 from decimal import Decimal
@@ -158,7 +159,7 @@ class HomeSectionAdminTests(TestCase):
         terms.forget()
 
     def test_every_section_is_seeded(self):
-        self.assertEqual(HomeSection.objects.count(), 11)  # the ten first ones and Radios (data 0028)
+        self.assertEqual(HomeSection.objects.count(), 11)  # the ten first ones and Radios (data 0029)
 
     def test_switched_off_section_is_not_built(self):
         HomeSection.objects.filter(key='term').update(active=False)
@@ -323,7 +324,8 @@ class NewHomeSectionTests(TestCase):
 
 class PresidentAndVPSectionTests(TestCase):
     """ Phase 2 of docs/plans/home-by-role.md: the VP's missing a chief this week and crew wanted, the President's card
-    access. Untied in a fresh database, so each shows to whoever has its page's permission. """
+    access. Untied in a fresh database, so each shows to whoever has its page's permission. Also the Repeater Manager's
+    radios, kept to that group, and the question about the repeater guidelines (docs/plans/radios.md). """
 
     def setUp(self):
         terms.forget()  # see HomeSectionAdminTests.setUp

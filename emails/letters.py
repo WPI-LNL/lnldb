@@ -20,7 +20,8 @@ class Kind:
     """One letter: its key, what it is, the permission that edits it, the placeholders it offers (name to what it
     holds), those it should have, and the words a new install starts from. A ``part`` is drawn inside an email's own
     template with ``{% letter %}`` (``emails/templatetags/letters.py``), and has no subject when ``subject`` is None. One
-    with ``plain`` is a draft an officer finishes before sending, in plain text."""
+    with ``plain`` is a draft an officer finishes before sending, in plain text. ``note`` is what the editor says under
+    the letter's name, and ``sample`` the invented values its preview and test are filled with."""
     key: str
     label: str
     perm: str
@@ -135,7 +136,7 @@ KINDS = {kind.key: kind for kind in (
          body=SURVEY_BODY, part=True, note="Sent to the event's contact once the event has happened, above the button to the survey.",
          sample={'event': 'Spring Fling & Battle of the Bands'}),
     Kind('report-reminder', 'Crew chief report reminder', VP, {'event': "The event's name, or its group's"},
-         subject=None, body=REPORT_BODY, part=True, note="To a crew chief who owes a report, around the button to write it. What "
+         subject=None, body=REPORT_BODY, part=True, note="To a crew chief who owes a report, above the button to write it. What "
                                               "it says about missing hours is written from the event.",
          sample={'event': 'Spring Fling & Battle of the Bands'}),
     Kind('bill', 'Bill', TREASURER,
@@ -144,7 +145,7 @@ KINDS = {kind.key: kind for kind in (
          expected=('pay_link',), subject='Invoice for LNL Services for {event}', body=BILL_BODY, plain=True,
          note="What a bill's subject and message start as. The Treasurer changes them before sending.",
          sample={'client': "Students' Activities Board", 'event': 'Spring Fling & Battle of the Bands',
-                 'pay_link': 'https://lnl.wpi.edu/db/events/1234/worktag/?verification=preview', 'treasurer': 'Riley Moss'}),
+                 'pay_link': 'https://lnl.wpi.edu/db/events/enter-worktag/1234/?verification=preview', 'treasurer': 'Riley Moss'}),
     Kind('multibill', 'Bill for several events', TREASURER,
          dict({'client': "Who the bill is to", 'what': '"your event", or "these 3 events"', 'total': "The bill's total",
                'events': "Each event and its date, one to a line", 'bill': "The bill's name",

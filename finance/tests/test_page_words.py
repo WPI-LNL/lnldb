@@ -3,8 +3,9 @@ What the pages that change the books say afterwards, word for word, and the
 shape of what the queue's script is answered with.
 
 These pin the views as they were before their long functions were taken apart
-(deep review 4, sweep 3), so each passes on the code from before too: a
-restructuring that changes a word, a level or a key fails here.
+(deep review 4, sweep 3), so each passes on the code from before too, but for
+those that say they don't: a restructuring that changes a word, a level or a
+key fails here.
 """
 import datetime
 import json

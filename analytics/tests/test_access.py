@@ -1,4 +1,5 @@
-"""Who opens each address of analytics, and the old addresses of the reports that were finance's."""
+"""Who opens each address of analytics, the old addresses of the reports that were finance's, and what
+``load_analytics_choices`` refuses from a file."""
 import io
 import json
 import os

@@ -322,8 +322,8 @@ class FinanceSettings(models.Model):
 #
 # A handful of settings and vocabularies are consulted on paths hot enough that
 # a query each time would be silly: fiscal_year_for() runs on every row of
-# every page. They are read once, kept here, and dropped by a post_save signal
-# (see finance/apps.py) the moment the admin changes one.
+# every page. They are read once, kept here, and dropped by a post_save or
+# post_delete signal (see finance/apps.py) the moment the admin changes one.
 # ---------------------------------------------------------------------------
 
 _CACHE = {}
@@ -472,17 +472,23 @@ def fiscal_year_choices(back=None, forward=None, also=()):
 # ---------------------------------------------------------------------------
 # Enumerations
 #
-# Only three things stay hard-coded here, and all three are code rather than
+# Only five things stay hard-coded here, and all five are code rather than
 # data:
 #
 # * TransactionStatus is a state machine. ``settle()``, ``clean()`` and a
 #   database CheckConstraint all branch on these two values, so adding a third
 #   from the admin would change nothing without code to go with it.
-# * ClientType is *derived* from the linked event's billing fund. It is never
-#   stored or chosen, so there is nothing to configure.
+# * ClientType is *derived* from the linked event (client_type_answer): its
+#   own tick and category, its client's category, then the Workday fund. It is
+#   never stored or chosen on an entry. Which group a client counts as is data:
+#   the client categories and the student organization fund.
 # * FundBehaviour is what the year-end close and the balance page branch on.
 #   The funds themselves are rows anyone can add; how money in one behaves at
 #   June 30 is one of three things SGA does, and a fourth would need code.
+# * FundingKind and DrawsOn are the two ways SGA grants money line by line,
+#   and which of them a fund's spending names. The forms, the SGA Funding
+#   pages and line_charge_problem() branch on them, so a third would need
+#   code.
 #
 # Everything a Treasurer might reasonably want to add or rename (spend
 # categories, fund sources, revenue sources, auto-suggest rules, the partition
@@ -1325,7 +1331,8 @@ class SuggestionRule(models.Model):
     """
     One "if the Workday line looks like this, suggest that category" rule.
 
-    A rule reads the GL account, the supplier's name or a word in the memo.
+    A rule reads the ledger account, Workday's own spend category, the
+    supplier's or employee's name, or a word in the memo (``FIELD_CHOICES``).
     Those are WPI's chart of accounts and LNL's vendors, which change without
     any code changing, so the rules are rows rather than code.
 
@@ -1606,7 +1613,7 @@ def project_tag_costs(fiscal_year=None):
 
 
 # ---------------------------------------------------------------------------
-# Funding requests (SGA's one-off awards, reimbursed after the spending)
+# Funding requests and budgets (SGA money granted line by line)
 # ---------------------------------------------------------------------------
 
 #: The decimal shape every money annotation in this module declares. Django
@@ -2640,7 +2647,7 @@ class WorkdayTransactionQuerySet(models.QuerySet):
         Annotate the reconciliation state in SQL.
 
         Without this, asking each row whether it is reconciled costs three
-        queries apiece (an aggregate and two exists checks), because aggregates
+        queries apiece (an aggregate and two counts), because aggregates
         ignore ``prefetch_related``. On a few hundred bank lines that alone was
         several hundred queries per dashboard render.
         """
@@ -3998,10 +4005,11 @@ class ParsedTransaction(models.Model):
         """
         The fund, and the funding request line or request that goes with it.
 
-        A fund flagged requires_funding_request is money awarded for a named
-        purpose, so spending from it has to burn down one of that request's
-        lines; every other fund is forbidden from naming one, or an FR's
-        balance would change without any award behind it.
+        A fund that draws on funding requests is money awarded for a named
+        purpose, so spending from it burns down one of a request's lines, and
+        a fund that draws on budgets one of a budget's. Any other fund names
+        no line, or a line's balance would change without any award behind it
+        (:func:`line_charge_problem`).
 
         SGA's own payments into and out of that fund name the request rather
         than a line: what SGA reimbursed, or took back. Without the request a
@@ -4144,7 +4152,7 @@ class ParsedTransaction(models.Model):
         Mark the side as deliberately chosen.
 
         Called by any form that puts the tick box in front of a human. A form
-        that does not render it (the split modal, which has no room for a
+        that does not render it (the split form, which has no room for a
         column nobody usually changes) deliberately does not call this, so
         its slices inherit the account's side instead.
         """
@@ -4210,7 +4218,8 @@ class ParsedTransaction(models.Model):
     @property
     def is_sga_return(self):
         """
-        Money SGA took back for a funding request: a payment it had made twice, say.
+        Money SGA took back for a funding request (a payment it had made twice,
+        say) or a budget (what was unspent at year end).
 
         Filed on the expense side because money left the account, but it is
         not LNL spending anything, so it carries no spend category of its own.
@@ -4323,8 +4332,9 @@ class FundTransfer(models.Model):
     icon = 'arrow-left-right'
 
     #: What prompted it. Opening and year-end transfers are written by their
-    #: own pages, which find and replace them by this; a plain transfer is
-    #: anything a Treasurer records by hand.
+    #: own pages. The opening split finds and replaces its own by this; a
+    #: year's close reaches its own through ``fiscal_year_close``. A plain
+    #: transfer is anything a Treasurer records by hand.
     TRANSFER, OPENING, YEAR_END = 'transfer', 'opening', 'year_end'
     KIND_CHOICES = (
         (TRANSFER, 'Transfer'),
@@ -4543,7 +4553,7 @@ def default_rental_fee_percent():
     The rental fee an event on the default pricelist would pay, as a percent.
 
     15 when no pricelist is marked default, which is the figure
-    ``Event2019.rental_fee_total`` falls back to for an event with none.
+    ``Event2019.rental_fee_percent`` falls back to for an event with none.
     """
     from events.models import Pricelist
 

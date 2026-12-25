@@ -3,8 +3,9 @@
 The rules (``ChargeRule``) are read in order, twice. **The kind** is the first match's that names one, else the kind marked
 for charges no rule places. **The equipment type**, only for a kind that is gear, is the first match's that decides alone.
 With none, the words that match are gathered: one type is the type, and several are a mixed charge, unless the others go
-with the first. A priced line on an event whose kind is priced by its gear is LNL's own gear rented out, whatever it is
-called. What a person said (``ChargeChoice``) comes before all of it. Working this out writes nothing.
+with the first. A charge above zero on an event whose kind is priced by its gear is LNL's own gear rented out, whatever
+it is called, unless it is a sub-rental. What a person said (``ChargeChoice``) comes before all of it. Working this out
+writes nothing.
 
 The Money tab's last two charts (``money.py``), the Charges report and the workbook read these. A person sorts them in
 ``charge_views.py``.

@@ -115,7 +115,8 @@ You often won't have to: if the Workday memo is written as ``what it was, which 
 ``Velcro restock, consumables, (A.27.16)``) the queue fills in the fund, the line and the category for you.
 
 Normally only this year's requests are listed. To charge spending to another year's request (a late invoice, say), tick
-`Charge a different fiscal year` under `More`.
+`Charge another year` under `More`, or on the split page (`Charge a different fiscal year` on an entry's own page,
+`Other year` elsewhere).
 
 To encumber money on a request before the purchase reaches Workday, log it as a purchase in advance; see
 :doc:`encumbrances`.
@@ -307,4 +308,4 @@ saved, so **Projection request** locks once a request has money charged to it or
 line's **Projection** box locks once anything is charged to the line, encumbrances included. To correct one, use the
 button that moves it to the other side with its money; see :doc:`when-things-go-differently`.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 25, 2026`

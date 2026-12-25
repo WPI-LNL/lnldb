@@ -35,9 +35,12 @@ How it works
   It names the file as it was uploaded, as a link to its download page, never by where it is stored, and an empty file
   box keeps the file.
 - **Events in notices** always pass through ``meetings.models.notice_events``, which keeps only Public events that are
-  neither called off nor billed, and drops tests. The notice pickers use it, and so do saved notices when they are
+  not called off (one called off and then billed for its costs still counts as called off), and drops tests. A bill
+  out, or being closed, takes no event out of a notice. The notice pickers use it, and so do saved notices when they are
   drawn again, in the email, on its web version and on the meeting page's *Emails* tab. That page's *Events* tab goes
-  by who is looking instead (``events.visibility.visible_to``).
+  by who is looking instead (``events.visibility.visible_to``). The pickers offer only events that are Confirmed,
+  Happened or Reviewed, from 4 days before the meeting to 9 days after it for a notice and 17 for a crew list
+  (``notices.offered``).
 - **Notices sent now or at a set time** (``meetings/notices.py``): both notice forms have *Send now* and *Schedule*,
   with the time set to 32 hours before the meeting. A scheduled notice keeps its time in ``send_at`` and shows on the
   meeting page as *Scheduled*, with *Edit* and *Cancel*, until the ``send-meeting-notices`` job sends it (within 15

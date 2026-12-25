@@ -3,9 +3,9 @@ Fund balances: what each fund holds, the Workday figures that prove it, and the
 year-end close.
 
 Every figure on these pages is worked out by :mod:`finance.balances`; the views
-here only collect the three things a person has to supply (what Workday says
-an account holds, money moved between funds, and the answers a year-end close
-needs) and write them down.
+here only collect the four things a person has to supply (what Workday says
+an account holds, money moved between funds, what each fund held when the
+books started, and the answers a year-end close needs) and write them down.
 """
 import reversion
 from django.contrib import messages
@@ -128,8 +128,8 @@ def checkpoint_new(request):
         return HttpResponseRedirect(_balances_url(fiscal_year_for(checkpoint.as_of)))
     return _render_form(
         request, form, "Record a Workday balance",
-        "Copy an account's balance out of Workday, with the day it is for. The first one "
-        "entered for an account is where its cash is counted from; every later one checks "
+        "Copy an account's balance out of Workday, with the day it is for. The earliest "
+        "one for an account is where its cash is counted from; every later one checks "
         "that no line is missing from the ledger.",
         current_fiscal_year())
 

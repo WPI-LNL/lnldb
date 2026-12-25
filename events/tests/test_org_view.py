@@ -1,5 +1,5 @@
-"""Tests of the client pages: the list, one client's page and its people, hidden events on it, and handing a client to a
-new owner."""
+"""Tests of the client pages: the list, one client's page and its people, hidden events on it, the officers' form, marking
+its billing as checked, and handing a client to a new owner."""
 import uuid
 from unittest import mock
 
@@ -161,7 +161,7 @@ class OrgViewTest(ViewTestCase):
         self.assertContains(response, self.o1.name)
         self.assertNotContains(response, "Test Event")
 
-        # Will need permission to view events
+        # The client's own people see its events, with no permission
         self.o1.associated_users.add(self.user)
 
         response = self.client.get(reverse("orgs:detail", args=[self.o1.pk]))
@@ -258,13 +258,13 @@ class OrgViewTest(ViewTestCase):
         # successfully created it
 
     def test_edit_org(self):
-        # Will not have view_org permission by permission
+        # Should not have permission by default
         self.assertOk(self.client.get(reverse("orgs:edit", args=[self.o1.pk])), 403)
 
         permission = Permission.objects.get(codename="view_org")
         self.user.user_permissions.add(permission)
 
-        # Will need at least edit_org and transfer_org_ownership
+        # Editing takes edit_org as well. transfer_org_ownership only opens the owner box.
         permission = Permission.objects.get(codename="edit_org")
         self.user.user_permissions.add(permission)
 

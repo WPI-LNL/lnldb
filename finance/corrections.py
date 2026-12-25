@@ -12,7 +12,7 @@ balances*. Two were not, and live here:
   But an import can still be wrong (the wrong file, a line read with its
   columns shifted, one doubled).
   :func:`remove_workday_line` does it from the line's page: its entries are
-  withdrawn the way *Remove entry* withdraws one, then the line goes.
+  withdrawn the way *Remove* on an entry's page withdraws one, then the line goes.
 * **Moving a funding request, or a budget line, to the other side with its
   money.** A side is fixed once money is charged to it, because every entry
   took its side from it. :func:`move_side` moves it and every entry in one step.

@@ -69,7 +69,7 @@ WPI's date, and its note says which date was refused and why (``bulk.settle``). 
 asks WPI to remove it, and *Keep it* puts back WPI's date. Migrations 0018 and 0019 add these and fill them in: access
 that is active or on its way out starts in WPI's system until its end date.
 
-**Remove access**, in Change's header while the access is held and hasn't ended, takes it away early and asks why
+**Remove access**, in Change's header while the access is active or waiting to be sent, takes it away early and asks why
 (``views.access_remove``); the reason goes in its note. Access WPI has becomes *to remove*, for the next request, and
 *Keep it* undoes that until it is sent (``views.access_keep``). Access never sent (*to request*) is removed at once,
 with nothing to send. ``access/removal.py`` holds these rules, and what is held today is ``Access.objects.held()`` for
@@ -133,7 +133,7 @@ allows, and each press asks it again.
 
 Crew chiefs are reminded (``access/reminders.py``). A chief is *covered* for an event when, through its last day,
 they hold a level in **Levels that need no temp ID** (Current Executive Board) or the temp ID level, with access that
-is held or waiting to go in, or have a temp ID asked for, approved or put in for all its days. A temp ID that was put
+is active or waiting to go in, or have a temp ID asked for, approved or put in for all its days. A temp ID that was put
 in stops counting when its access is taken away early. When someone is made
 crew chief of a coming event (``access/signals.py``, once per person and event, as the crew notice is), an Active
 member, officer or alum who isn't covered is told to ask, with a link to the form with the event ticked. It says when it

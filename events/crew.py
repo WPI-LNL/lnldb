@@ -50,7 +50,7 @@ class Call:
     job: str
     start: datetime.datetime
     end: datetime.datetime
-    key: str  # tells it apart from the person's others, for a calendar app
+    key: str  # unused: it told a person's calls apart on their own calendar feed, which is gone (calendar-feed.md)
     note: str = ''
     #: Whether they have a time of their own (a call time, or a stagehand's late arrival), rather than the event's start.
     called: bool = False
@@ -67,8 +67,8 @@ class Call:
 
 def calls_of(user, since):
     """Where a person is expected, soonest first, on events that are going ahead and end after ``since``, their last part
-    (a strike) included: their positions, and what they signed up for where they have no position. ``My calls`` and their
-    calendar feed both show these."""
+    (a strike) included: their positions, and what they signed up for where they have no position. ``My calls`` shows
+    these."""
     going = Q(person=user, event__state__in=REVIEWABLE) & (
         Q(event__datetime_end__gte=since) | Q(event__occurrences__end__gte=since))
     held = Position.objects.filter(going).distinct().select_related('event__location')
@@ -220,7 +220,7 @@ CHIEFS_AND_SERVICES = ('positions__areas__category', 'serviceinstance_set__servi
 
 
 def booked(event):
-    """The departments an event books services in, in the categories' own order. None for a 2012 event."""
+    """The departments an event books services in, in the categories' own order. Empty for a 2012 event."""
     if not isinstance(event, Event2019):
         return []
     return sorted(event.categories, key=lambda category: (category.order, category.name))
@@ -555,6 +555,7 @@ def outside_the_event(event, moment, parts=()):
 
 def can_sign_up(user, event):
     """Signing up as a stagehand says who to expect. It holds nobody to anything, and nobody needs it to turn up. It opens
-    as soon as the person can see the event, and closes once it is over or called off."""
+    as soon as the person can see the event, and closes once it is over or called off. A kind with check-in off
+    (``EventKind.checkin_allowed``) takes no sign-ups."""
     return (event.state in TO_COME and event.kind.checkin_allowed
             and checkin.last_end(event) > timezone.now() and may_check_in(user, event))

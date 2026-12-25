@@ -1,5 +1,6 @@
-"""Tests of a person's own pages under ``/my/``: My events, My organizations and the transfer of one, My workorders, and the
-pages a requester has for their event."""
+"""Tests of a person's own pages under ``/my/``: My events, My calls, My organizations and the transfer of one, My workorders,
+a crew chief's hours and report pages, a client's files and request for a new client, office hours, and the pages a
+requester has for their event."""
 import datetime
 import logging
 from unittest import mock
@@ -118,7 +119,7 @@ class MyViewTest(ViewTestCase):
         self.assertContains(page, '<th class="lnl-num">2.25</th>')
 
     def test_event_files(self):
-        # Will need view_event permission
+        # The event page it leads to takes view_events
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -228,7 +229,7 @@ class MyViewTest(ViewTestCase):
         l2 = ServiceFactory.create(category=category)
         ServiceInstance.objects.create(service=l2, event=self.e3)
 
-        # Check if it is too late
+        # Check that lateness doesn't matter
         self.e.lighting = l1
         self.e.datetime_end = timezone.now() - timezone.timedelta(days=30)
         self.e.save()
@@ -272,7 +273,8 @@ class MyViewTest(ViewTestCase):
                              reverse("my:hours-list", args=[self.e3.pk]))
 
     def test_attach_needs_a_tie_to_the_event(self):
-        # Seeing events is not enough: the page is for the event's client, contact and crew chiefs
+        # Seeing events is not enough: the page is for the event's clients, its requester, whoever entered it and its
+        # crew chiefs
         self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
         self.assertOk(self.client.get(reverse("my:event-attach", args=[self.e.pk])), 403)
         self.assertOk(self.client.post(reverse("my:event-attach", args=[self.e.pk])), 403)
@@ -286,7 +288,7 @@ class MyViewTest(ViewTestCase):
         mark(self.e, closed=True)
         self.e.save()
 
-        # Will need view_event permission for redirect
+        # Will need view_events permission for redirect
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
@@ -322,7 +324,7 @@ class MyViewTest(ViewTestCase):
                              reverse("my:workorders"))
 
     def test_orgs(self):
-        # I see both orgs that I own and orgs I am a member of in My Orgs
+        # I see both orgs that I own and orgs I am a member of in My organizations
         response = self.client.get(reverse("my:orgs"))
         self.assertContains(response, self.org.name)
         self.assertContains(response, self.org2.name)

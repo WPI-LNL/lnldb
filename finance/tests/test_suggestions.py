@@ -5,15 +5,15 @@ The distinction is the whole design of :mod:`finance.suggestions` and is worth
 restating here, because every test below turns on it:
 
 *Lookups* are facts the export states through a table somebody maintains in the
-admin; a Workday spend category mapped to an LNL one, a fund code, a project
-code appearing verbatim. Those fill the form in.
+admin; a Workday spend category mapped to an LNL one, or a fund code. Those
+fill the form in.
 
 *Guesses* are inferences: a word noticed in a memo, an event that ran near the
 accounting date for roughly the right amount. Those are offered as a chip to
 click and never fill anything in, because a pre-selected dropdown gets accepted
 without being read, and that is precisely the wrong thing to do with a guess.
 
-The routing suggestions (spend category, fund, project, funding request) are
+The routing suggestions (spend category, fund, funding request) are
 covered alongside the forms that consume them in ``test_forms``, SGA's payments
 in ``test_revenue_sources``, and the event on an expense in
 ``test_event_costs``. This module covers the parts nothing else reaches:

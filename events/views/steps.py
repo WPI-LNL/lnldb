@@ -2,8 +2,10 @@
 rest. ``events/workflow.py`` decides which moves exist and records them. This module asks for what each needs (a
 reason, who called it off). ``events/notices.py`` says who hears.
 
-Confirming and reviewing have pages of their own, because an officer corrects the event while doing them. Everything
-else is ``step``: one page with the warnings, a box for a reason and a button.
+Confirming and reviewing have pages of their own, because an officer corrects the event while doing them. Declining,
+canceling, reopening and *Not ours* have views of their own too (``denial``, ``cancel``, ``reopen``, ``mark_not_ours``).
+Everything else is ``step``. All but confirming, reviewing and declining draw ``event_step.html``: one page with the
+warnings, a box for a reason and a button.
 """
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required

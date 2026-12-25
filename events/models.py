@@ -5,7 +5,7 @@ An event is a ``BaseEvent`` row with one of two subclasses, through django-polym
 - ``Event2019`` is every event made since the 2019 price list. Its services are ``ServiceInstance`` rows, and it is
   priced from a ``Pricelist`` with extras, fees, discounts and rentals.
 - ``Event`` (shown as "2012 Event") is the model before that. It is kept only so old events still open; nothing makes
-  new ones. Its services are three fixed foreign keys (``lighting``, ``sound``, ``projection``).
+  new ones. Its services are three fixed foreign keys (``lighting``, ``sound``, ``projection``) plus ``otherservices``.
 
 ``BaseEvent.objects`` returns the subclass, so code that reads an event usually doesn't need to know which one it has.
 Code that only works for one (pricing, the Workday fields, check-in) checks ``isinstance(event, Event2019)``.
@@ -853,7 +853,7 @@ class Event(BaseEvent):
     sound_reqs = models.TextField(null=True, blank=True)
     proj_reqs = models.TextField(null=True, blank=True)
 
-    # Not shown on any page.
+    # Any other services, and what the client asked for: listed under Services on the event's page.
     otherservices = models.ManyToManyField('Service', blank=True)
     otherservice_reqs = models.TextField(null=True, blank=True)
     setup_location = models.ForeignKey('Location', on_delete=models.PROTECT, related_name="setuplocation", null=True, blank=True)  # DEPRECATED
@@ -863,7 +863,7 @@ class Event(BaseEvent):
     # Crew, before positions and Hours took over.
     crew_chief = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='crewchiefx')
     crew = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='crewx')
-    # How many services the event has, stored on save so lists can filter on it in SQL.
+    # How many services the event has, stored on save. Unused: nothing reads it any more.
     ccs_needed = models.PositiveIntegerField(default=0, db_index=True)
 
     def save(self, force_insert=False, force_update=False, using=None,
@@ -1314,7 +1314,8 @@ class Event2019(BaseEvent):
 class StatusChange(models.Model):
     """One change of an event's status: who, when, from what, to what, and why. ``events.workflow.move`` writes them, and
     Reopen and Unreview read them to know what to go back to. ``by`` is empty for a scheduled job. ``from_state`` is
-    empty on the entry the migration to statuses gave each event."""
+    empty on the entry the migration to statuses gave each event, unless it was called off: then it is the status it
+    had before."""
     CLIENT, LNL = 'client', 'lnl'
     #: How the note of an entry starts when the upgrade to statuses gave the event its status and no day was on record.
     GIVEN = 'Set by migration'
@@ -1357,8 +1358,9 @@ class Building(models.Model):
 class Location(models.Model):
     """A room or space where an event, a setup or a meeting happens.
 
-    The flags decide which pickers offer it: ``show_in_wo_form`` for event locations, ``setup_only`` for places used
-    only to set up, ``available_for_meetings`` for meetings, and ``holds_equipment`` for where gear is kept.
+    The flags decide which pickers offer it: ``show_in_wo_form`` for event locations, ``setup_only`` for LNL's own
+    rooms (a part of an event, and office hours), ``available_for_meetings`` for meetings, and ``holds_equipment`` for
+    where gear is kept.
     """
     name = models.CharField(max_length=64)
     setup_only = models.BooleanField(default=False)
@@ -1535,7 +1537,8 @@ class Extra(models.Model):
 
     @property
     def formfield(self):
-        """The form field to ask for this extra with (a tuple of one field)."""
+        """Unused: the form field to ask for this extra with (a tuple of one field). The services page makes its own
+        (``forms.ServicesForm``)."""
         if self.checkbox:
             return forms.BooleanField(),
         else:
@@ -1593,7 +1596,7 @@ class Service(models.Model):
     addtl_cost = models.DecimalField(max_digits=8, decimal_places=2)
     category = models.ForeignKey('Category', models.PROTECT)
 
-    # What the service includes, shown to clients when they choose services.
+    # What the service includes, shown under it on the services page and the event's page.
     help_desc = models.TextField("What it includes", null=True, blank=True, help_text="For clients, in plain words.")
 
     # Which event models can book it.
@@ -1866,8 +1869,8 @@ class Quote(models.Model):
 
 
 class ReportPrompt(models.Model):
-    """One suggestion of what to put in a crew chief report, listed above the box on the chief's own page and on the
-    officers' form. Edited in the admin; seeded by migration 0083."""
+    """One suggestion of what to put in a crew chief report, listed above the box on the page every report is written
+    on. Edited in the admin; seeded by migration 0083."""
     text = models.CharField(max_length=200)
     order = models.PositiveSmallIntegerField(default=100, help_text="Lowest first.")
 
@@ -1935,7 +1938,7 @@ class CrewNote(models.Model):
 
 class ClientCategory(models.Model):
     """What sort of client one is, such as a WPI student organization or someone from outside WPI. Edited in the admin,
-    and seeded by migration 0072.
+    and seeded by migrations 0072 and 0100.
 
     Code reads the boxes, never the name. ``counts_as`` is what finance and analytics count its clients' events as
     (``finance.models.client_type_answer``), before any Workday fund: a client can have the student organization fund on
@@ -1972,7 +1975,8 @@ class Organization(models.Model):
     ``user_in_charge`` owns it and ``associated_users`` can act for it. ``workday_fund`` and ``worktag`` are where
     it pays from; finance's billing confirms them with the client for every event. ``category`` says what sort of
     client it is, and ``delinquent`` marks one that owes LNL money (approving its events warns). ``archived`` takes it
-    off the Clients page and the client pickers. ``locked`` makes the name and owner read-only on the client form.
+    off the client pickers and the Clients page, where officers can switch to the archived ones. ``locked`` makes the
+    name and owner read-only on the client form.
     """
     icon = 'mortarboard'
     name = models.CharField(max_length=128, unique=True)
@@ -2013,7 +2017,7 @@ class Organization(models.Model):
 
     @property
     def eventcount(self):
-        """How many events list this client."""
+        """How many events list this client. Unused."""
         return self.events.count()
 
     @property
@@ -2263,7 +2267,7 @@ def attachment_file_name(instance, filename):
 
 class EventAttachment(models.Model):
     """A file on an event, such as a rider, floor plan or audio track, or a link to one kept somewhere else, optionally
-    tagged with the services it is for. ``externally_uploaded`` marks files the client uploaded from their own workorders page.
+    tagged with the services it is for. ``externally_uploaded`` marks files a client added, from either files page.
 
     The file is private: ``events:attachment`` sends it, to those who can see the event."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="attachments")

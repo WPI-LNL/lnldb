@@ -1,7 +1,9 @@
 """Officers' office hours: one set of weekly slots for each of A, B, C and D-Term.
 
-A slot shows only while its officer is on exec (holds an ``accounts.Officer`` position) and only on its term's days of
-classes, so a former officer's hours and last term's hours drop off by themselves. The term being set is the one whose
+A slot shows only while its officer is on exec (holds an ``accounts.Officer`` position). The calendars draw it only on
+its term's days of classes (``between``); the profile page and the club's website show the whole set of the term now
+(``showing``), so between terms they show the next term's already. Either way a former officer's hours and last term's
+hours drop off by themselves. The term being set is the one whose
 classes are on, or between terms the next to start (``events.terms.term_now``): in winter break officers set C-Term's.
 E-Terms have none. Officers are reminded to set them on the first day of classes, and again a week later if they still
 haven't (``events/jobs.py``).

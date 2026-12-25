@@ -1,6 +1,7 @@
 """The checks that open a page about one event: may this person see it, may they change it, and is it closed. Every page
-that changes an event asks ``refuse`` or ``closed`` first, so none forgets that a closed event takes no changes (hours
-and crew chief reports are the exceptions, and don't ask)."""
+that changes an event asks ``refuse`` or ``closed`` first, so none forgets that a closed event takes no changes. The
+exceptions don't ask: hours, checking out, crew chief reports, crew notes, survey answers and what the event counts
+as."""
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseRedirect

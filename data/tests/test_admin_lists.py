@@ -1,4 +1,5 @@
-"""The admin's lists and price list page load what their rows are named after with the rows, not one row at a time."""
+"""The admin's lists, a price list's page and a superuser's page load what their rows are named after with the rows, not
+one row at a time."""
 import datetime
 from itertools import count
 

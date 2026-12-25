@@ -8,8 +8,8 @@
   and ``shown``). The calendar script asks for every kind once a month and does the showing and hiding itself, so each
   event and part also says its ``stage`` (``STAGES``, the colors in the Events menu), its side of the partition, and
   on the members' calendar whether it needs a crew chief.
-- **Invites:** ``generate_ics`` writes a calendar file for given events and attendees, used by crew chief emails and
-  meeting invites.
+- **Invites:** ``generate_ics`` writes a calendar file for given events and attendees, used by the email to someone put
+  on a crew, meeting invites and notices, and the calendar file of one event or meeting.
 
 What goes on each is decided in ``events/entries.py``. Anything that goes on a calendar has the ``cal_*`` methods
 (``cal_name``, ``cal_desc``, ``cal_start``, ``cal_end``, ``cal_location``, ``cal_link``, ``cal_guid``) and ``cal_kind``.
@@ -262,7 +262,8 @@ def public_fields(show, first, last):
 
 
 def everything_fields(user, show, first, last):
-    """What the members' calendar draws for one reader between two moments, of the kinds and stages in ``show``."""
+    """What the members' calendar draws for one reader between two moments, of the kinds in ``show``. The only stage it
+    reads there is the one still being decided, which adds those events; the script hides the other stages itself."""
     day, last_day = first and _day(first), last and _day(last)
     found = (entries.for_exec if UNDECIDED in show else entries.for_members)(user, day, last_day)
     found = [entry for entry in found if last_day is None or _day(entry.cal_start()) <= last_day]

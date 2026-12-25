@@ -1,4 +1,4 @@
-"""A person's own pages, under ``/my/``: workorders, events, crew chief reports, hours, clients, office hours
+"""A person's own pages, under ``/my/``: calls, workorders, events, crew chief reports, hours, clients, office hours
 and the post-event survey."""
 from django.views.generic import RedirectView
 from django.conf.urls import include
@@ -28,7 +28,8 @@ urlpatterns = [
     re_path(r'^events/', include([
         re_path(r'^$', views.my.myevents, name="events"),
 
-        # Crew chief versions of pages that also exist under /db/events/. Could be merged with those.
+        # A crew chief's pages for one event, some of which also exist under /db/events/ and could be merged with
+        # those. A person's own hours on it (share-hours) and the client's survey are here too.
         re_path(r'^(?P<eventid>[0-9]+)/files/$', views.my.eventfiles, name="event-files"),
         re_path(r'^(?P<eventid>[0-9]+)/report/$', views.reports.my_report, name="report"),
         re_path(r'^group/(?P<group_id>[0-9]+)/report/$', views.reports.my_group_report, name="group-report"),

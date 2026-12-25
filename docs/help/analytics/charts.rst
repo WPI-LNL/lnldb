@@ -19,8 +19,8 @@ out, except where a chart says it shows what is booked.
 How a Tab Works
 ---------------
 
-- **The three figures at the top** are this fiscal year so far. Under each is the same figure for the same dates last
-  year.
+- **The figures at the top** (three, or four on *Money*) are this fiscal year so far. Under each is the same figure
+  for the same dates last year.
 - **The menus at the top** change every chart on the tab. A menu on a chart changes only that chart. The page changes as
   soon as you pick something.
 - **Years** sets how many fiscal years are shown. On *Overview* it is on the first chart, the only one it changes.
@@ -119,11 +119,11 @@ Nobody is named here.
 - **Crew-hours by term** has the hours people worked, by department. Under *Count* you can see how many people worked,
   or what the hours are worth. That is the hours at what an hour of a volunteer's work is valued at. Nobody is paid it.
   An officer types the hourly value in the admin, under *Volunteer hour values*, with the day it starts from.
-- **Projectionist training** shows how many Projectionist in Training levels were passed each year, by level.
 - **How the work is shared** has how many people did a little and how many did a lot.
 - **Who stays** follows the people who started each year: the share of them who worked again one, two or more years on.
 - **New people** has how many worked, and were crew chief, for the first time.
 - **Events with a crew chief** shows how many events had one and how many had none.
+- **Projectionist training** shows how many Projectionist in Training levels were passed each year, by level.
 - **Crew chief reports** shows how many are written and how many are missing.
 
 An hours entry more than three days longer than its event is taken for a typing mistake and left out. The *To check*
@@ -155,8 +155,9 @@ Things That Look Odd
 - **The rental fee seems too low** in older years. Events on the original 15% discount were never charged one.
 - **A dashed line with a number** marks a day that explains a change, such as a new price list. The words under the
   chart say what it is. They are added in the admin, under *Milestones*.
-- **Who stays and New people don't change** with the menus at the top. They follow people through every event.
+- **Who stays, New people and Projectionist training aren't narrowed** by the menus at the top: only *Years* and
+  *Up to* change them. The first two follow people through every event, and a training level isn't an event's.
 - **A yellow line at the top saying something "is not a choice here"** means the link you followed asked for something
-  that isn't there any more, such as a building that was renamed. The page shows everything for that menu.
+  that isn't there any more, such as a building that was deleted. The page shows that menu's first choice.
 
-`Last Modified: December 24, 2026`
+`Last Modified: December 25, 2026`

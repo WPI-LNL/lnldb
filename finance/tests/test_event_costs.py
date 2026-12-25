@@ -86,7 +86,7 @@ class ExactExpenseEventTests(TestCase):
         self.assertEqual(suggestion.value, self.drag.pk)
 
     def test_the_house_format_description_matches(self):
-        """ ``{description}, {FR line}, {FR code}`` -- the description is the name. """
+        """ ``{description}, {FR line}, {FR code}``: the description is the name. """
         suggestion = suggest_expense_event(
             expense_line('Drag Show, Event - Sub-Rental, (A.26.16)'))
         self.assertEqual(suggestion.value, self.drag.pk)

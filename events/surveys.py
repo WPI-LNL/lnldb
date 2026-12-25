@@ -1,7 +1,7 @@
 """The survey a client gets after an event: who may answer it, what it asks, and what the answers come to.
 
-The questions are rows (``SurveyQuestion``), edited in the admin. Each rating counts towards one of the dashboard's four
-scores (VP, crew, price list, LNL) on the scale it was answered on, 0 to 4. Answers from before questions were rows are
+The questions are rows (``SurveyQuestion``), edited in the admin. A rating counts towards the one of the dashboard's four
+scores (VP, crew, price list, LNL) that its ``area`` names, or towards none, on the scale it was answered on, 0 to 4. Answers from before questions were rows are
 in ``PostEventSurvey``, one column per question. A question that carries on an old one names its column, so both count
 together here and nothing had to be copied.
 """

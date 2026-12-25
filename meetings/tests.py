@@ -82,7 +82,7 @@ class MeetingsViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("meetings:att-dl", args=[self.meeting.pk, self.attachment.pk])))
 
-        # If attachment event id does not match event id, throw permission denied
+        # A file of another meeting is refused
         self.assertOk(self.client.get(reverse("meetings:att-dl", args=[self.meeting2.pk, self.attachment.pk])), 403)
 
         self.attachment.private = True
@@ -114,11 +114,11 @@ class MeetingsViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="edit_mtg")
         self.user.user_permissions.add(permission)
 
-        # Will also need view_mtg permissions for redirect
+        # The meeting's page, where it goes next, takes view_mtg_attendance
         permission = Permission.objects.get(codename="view_mtg_attendance")
         self.user.user_permissions.add(permission)
 
-        # Check that if attachment event id does not match event id we throw permission denied
+        # A file of another meeting is refused
         self.assertOk(self.client.post(reverse("meetings:att-rm", args=[self.meeting2.pk, self.attachment.pk])), 403)
 
         # A closed one also takes view_mtg_closed
@@ -137,13 +137,13 @@ class MeetingsViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="edit_mtg")
         self.user.user_permissions.add(permission)
 
-        # Will also need view_mtg permissions for redirect
+        # The meeting's page, where it goes next, takes view_mtg_attendance
         permission = Permission.objects.get(codename="view_mtg_attendance")
         self.user.user_permissions.add(permission)
 
         self.assertOk(self.client.get(reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk])))
 
-        # If attachment event id does not match event id throw permission denied
+        # A file of another meeting is refused
         self.assertOk(self.client.get(reverse("meetings:att-edit", args=[self.meeting2.pk, self.attachment.pk])), 403)
 
         path = models.mtg_attachment_file_name(self, "TotallyAFile.png")
@@ -253,7 +253,7 @@ class MeetingsViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="edit_mtg")
         self.user.user_permissions.add(permission)
 
-        # Will need view_mtg permission on redirect as well
+        # The meeting's page, where it goes next, takes view_mtg_attendance
         permission = Permission.objects.get(codename="view_mtg_attendance")
         self.user.user_permissions.add(permission)
 
@@ -358,7 +358,7 @@ class MeetingsViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="create_mtg")
         self.user.user_permissions.add(permission)
 
-        # Will need view_mtg permission on redirect as well
+        # The meeting's page, where it goes next, takes view_mtg_attendance
         permission = Permission.objects.get(codename="view_mtg_attendance")
         self.user.user_permissions.add(permission)
 
@@ -390,7 +390,7 @@ class MeetingsViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="send_mtg_notice")
         self.user.user_permissions.add(permission)
 
-        # Will also need view_mtg permission for redirect
+        # The meeting's page, where it goes next, takes view_mtg_attendance
         permission = Permission.objects.get(codename="view_mtg_attendance")
         self.user.user_permissions.add(permission)
 
@@ -416,7 +416,7 @@ class MeetingsViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="send_mtg_notice")
         self.user.user_permissions.add(permission)
 
-        # Will also need view_mtg permission on redirect
+        # The meeting's page, where it goes next, takes view_mtg_attendance
         permission = Permission.objects.get(codename="view_mtg_attendance")
         self.user.user_permissions.add(permission)
 
@@ -433,14 +433,14 @@ class MeetingsViewTest(ViewTestCase):
                              reverse("meetings:detail", args=[self.meeting.pk]) + "#emails")
 
     def test_download_invite(self):
-        # Only for those who may open the meeting
+        # Only for those with view_mtg, which the meeting's files take too
         self.assertOk(self.client.get(reverse("meetings:invite", args=[self.meeting.pk])), 403)
         self.user.user_permissions.add(Permission.objects.get(codename="view_mtg"))
         resp = self.client.get(reverse("meetings:invite", args=[self.meeting.pk]))
         self.assertEqual(resp.get('Content-Disposition'), "attachment; filename=invite.ics")
 
     def test_delete_event(self):
-        # By default, user should not have permission to delete an event
+        # By default, user should not have permission to delete a meeting
         self.assertOk(self.client.get(reverse("meetings:delete", args=[self.meeting.pk])), 403)
 
         permission = Permission.objects.get(codename="edit_mtg")
@@ -1021,8 +1021,8 @@ class MeetingEmailTest(ViewTestCase):
 
 
 class ScheduledNoticeTest(ViewTestCase):
-    """Notices sent at a set time, the warning for General and Exec, and the nudge to the Secretary (Phase 4 of
-    docs/plans/emails.md)."""
+    """Notices sent at a set time, the warning for a type of meeting that needs 24 hours' notice (General and Exec
+    as seeded), and the nudge to the Secretary (Phase 4 of docs/plans/emails.md)."""
 
     def setUp(self):
         super().setUp()

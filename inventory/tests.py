@@ -1,4 +1,5 @@
-"""The Snipe-IT client: what it answers when Snipe can't be reached."""
+"""The Snipe-IT client: what it answers when Snipe can't be reached, and that what is typed stays one part of the
+address it asks for."""
 from unittest import mock
 
 import requests

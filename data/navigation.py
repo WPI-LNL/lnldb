@@ -31,7 +31,7 @@ from helpers.challenges import is_officer_or_superuser
 
 def _has(user, perm):
     """
-    ``user.has_perm(perm)``, asked once for a request. The map names about thirty permissions some 140 times, and each
+    ``user.has_perm(perm)``, asked once for a request. The menus ask about thirty permissions some 140 times, and each
     ask goes through every sign-in backend again, which was a third of the menus' own time. The answers are kept on
     the user object, which lasts one request, beside the permissions Django keeps there.
     """
@@ -180,7 +180,9 @@ def _load_groups(user):
 # Grouped by the job each serves. "Coming up" is what crew and chiefs check (and
 # so is where the Events tab opens); "By stage" follows an event's life from
 # request to close, left to right, which is the officers' approval and billing
-# work; "All" is the archive. Needs a chief sits with Coming up because looking
+# work; "All" is the archive and the lists that cut across stages. The names are
+# for this comment only: on the page a line divides the groups, with no heading.
+# Needs a chief sits with Coming up because looking
 # for an event to chief is a crew member's question, not a stage.
 # What each holds is in events/lists.py. Each asks for the permission its list does,
 # so nobody is shown a list that then refuses them.
@@ -250,7 +252,7 @@ AREAS = [
     ], actions=[
         Link('Add event', 'events:new', 'events.add_raw_event', icon='plus-lg'),
     ]),
-    Area('people', 'People', paths=('/db/members/', '/email/', '/slack/moderate/'), tabs=[
+    Area('people', 'People', paths=('/db/members/', '/email/'), tabs=[
         Tab('Members', perm=PEOPLE_PERM, views=MEMBER_VIEWS, paths=('/db/members/',), actions=[
             Link('Add user', 'accounts:add', 'accounts.add_user', icon='person-plus')]),
         Tab('Training', 'members:training:list', 'members.view_training',
@@ -354,7 +356,7 @@ AREAS = [
         Tab('Reports', 'finance:reports', 'finance.view_subledger',
             names=('finance:report', 'finance:budget-report-save')),
     ], actions=[
-        # The Treasurer's weekly job, and the one way in for someone who may
+        # The Treasurer's monthly job, and the one way in for someone who may
         # import but not settle (they cannot see the Queue tab). The import box
         # is on the queue page, which checks view_subledger.
         Link('Import Workday export', 'finance:queue',

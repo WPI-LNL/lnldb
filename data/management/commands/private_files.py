@@ -5,8 +5,9 @@ private folder has been checked. ``docs/develop/deploy.rst`` ("Private files") h
   files uploaded since.
 - ``check`` opens every row's file from the folder the site uses now, and lists any that are missing.
 - ``delete-public`` deletes the copies left in the public folder, each only if the private copy is identical.
-- ``orphans`` lists attachments and finance's files (``FOLDERS``) in either folder that no row points at. It deletes
-  nothing.
+- ``orphans`` lists the files under the private folders (``FOLDERS``: attachments, event documents, card access request
+  files and finance's files), in the public place or the private one, that no row points at. An import or a books file
+  that is waiting to be confirmed has no row yet, so it is listed too. It deletes nothing.
 """
 import filecmp
 import os

@@ -1,6 +1,6 @@
 # Projection by kind: every movie is projection, and only movies
 
-Branch: `claudes-plan`. Status: **Phase 1 built 2026-12-16 and reviewed by the maintainer the same day.** The cleanup command is written before the deploy and run on production after it (`deploy.md`). The services page warns when an Event books projection (2026-12-17).
+Branch: `claudes-plan`. Status: **Phase 1 built 2026-12-16 and reviewed by the maintainer the same day.** The cleanup command was written 2026-12-17 (`manage.py projection_cleanup`) and is run on production after the deploy (`deploy.md`). The services page warns when an Event books projection (2026-12-17).
 
 ## What was asked
 Everything the Head Projectionist cares about should be a Movie, not an event of any kind that happens to book a projection service. Today "projection" is a mix of the kind and the services, and the filters that follow from it are hard to reason about.

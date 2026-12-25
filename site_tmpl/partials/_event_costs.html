@@ -1,7 +1,7 @@
 {% load finance_extras %}
 {% comment %}
     "Costs from finance": what an event or a group has cost, read from the subledger. Display only. Takes `costs`
-    (finance.calculators.costs_of).
+    (finance.calculators.costs_of), and `several` on a group's page, where each entry names its event.
 {% endcomment %}
 {% if costs %}
     <div class="lnl-section-head"><h2 class="lnl-section-title">Costs from finance</h2></div>

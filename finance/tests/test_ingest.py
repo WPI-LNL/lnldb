@@ -467,7 +467,7 @@ class EncumbranceViewTests(FinanceViewTestCase):
         self.assertFalse(ParsedTransaction.objects.exists())
 
     def test_lines_can_go_to_different_funds(self):
-        """ One order, part out of Legacy and part out of the SGA budget. """
+        """ One order in two lines, each naming its own fund. Both name Legacy here: the SGA budget would need a budget line. """
         self._post(reverse('finance:encumbrance-new'), lines=[
             {'amount': '300.00', 'description': 'Lights',
              'fund_source': str(fund('legacy').pk),
@@ -1518,7 +1518,7 @@ class EncumbranceDrawdownTests(FinanceViewTestCase):
     def test_a_line_much_larger_than_the_reservation_is_only_partly_covered(self):
         """
         A $1,000 encumbrance is not evidence about a $5,000 charge. Swallowing
-        the difference would charge the budget line $4,000 nobody encumbered.
+        the difference would charge the request's line $4,000 nobody encumbered.
         """
         txn = self.bank_line('SINV-BIG', '-5000.00')
         self.match(txn, self.encumbrance)
@@ -1890,7 +1890,7 @@ class UndoingAMatchTests(FinanceViewTestCase):
         self.assertContains(response, 'The money that came from an encumbrance goes back on it.')
 
     # -- one entry at a time -------------------------------------------------
-    # Remove, on the entry's page, and the split's Del box deleted the entry
+    # Remove, on the entry's page, and the split's X deleted the entry
     # outright, taking the encumbered money with it. They put it back too.
 
     def test_removing_the_entry_puts_it_back_as_undo_does(self):

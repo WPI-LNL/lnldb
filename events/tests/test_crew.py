@@ -82,7 +82,7 @@ class PositionTests(Categories, TestCase):
         first = type(first).objects.get(pk=first.pk)  # an account remembers its answers for the length of a request
         self.assertFalse(first.has_perm('events.assign_positions', self.event))
 
-    def test_named_crew_see_the_event_and_are_not_in_charge(self):
+    def test_assigned_crew_see_the_event_and_are_not_in_charge(self):
         chief, engineer = person(), person()
         self.event.set_visibility('involved')
         self.event.save()
@@ -170,7 +170,7 @@ class PositionTests(Categories, TestCase):
                 crew_row(event=self.event, tier='chief', person=person(email='cc@example.com'))
         self.assertEqual(len(self.event.chiefs), 1)
 
-    def test_named_crew_get_the_workorder_too(self):
+    def test_assigned_crew_get_the_workorder_too(self):
         mail.outbox = []
         with self.captureOnCommitCallbacks(execute=True):
             position = crew_row(event=self.event, roles=['A1'], person=person(email='a1@example.com'))
@@ -715,7 +715,7 @@ class ForgottenTests(Categories, ViewTestCase):
         self.assertEqual(self.client.post(self.url, {'hours_general': hours, 'long_stay': 'on'}).status_code, 302)
         self.assertEqual(Hours.objects.get().hours, Decimal(hours))
 
-    def test_a_lead_answers_for_them(self):
+    def test_someone_who_can_change_its_hours_answers_for_them(self):
         jobs.close_check_ins()
         helper = person()
         CrewAttendanceRecord.objects.update(user=helper)

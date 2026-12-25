@@ -2,7 +2,7 @@
 {% load crispy_forms_tags finance_extras %}
 {% comment %}
     Making an estimate or a quote for an event or a group (events/views/documents.py). It only shows first when
-    something is wrong with the price; otherwise the button on the event or group makes it in one click.
+    something is wrong with the price or it comes to $0; otherwise the button on the event or group makes it in one click.
 {% endcomment %}
 
 {% block title %}Make {{ kind.label|lower }} | Lens and Lights at WPI{% endblock %}

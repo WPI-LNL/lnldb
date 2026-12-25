@@ -141,7 +141,7 @@ class WritingTests(ViewTestCase):
         self.assertContains(self.client.get(self.url), 'data-autosave="server"')
 
     def test_one_an_officer_added_in_your_name_is_yours_to_change(self):
-        # Officers who weren't crew chiefs add their own reports on the officers' page; the Edit beside it leads here
+        # Officers who weren't crew chiefs add their own reports with Add report; the Edit beside it leads here
         CCReport.objects.create(event=self.event, crew_chief=self.user, report=WORDS, draft=False)
         self.assertContains(self.client.get(self.url), 'data-autosave="local"')
 

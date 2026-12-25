@@ -25,7 +25,7 @@ from . import graph
 NAME_FIELDS = ('username', 'first_name', 'nickname', 'last_name')
 #: Members of these groups may look people up.
 LOOKUP_GROUPS = ('Alumni', 'Active', 'Officer')
-#: The most people a picker answers with, Active members first. Typing more of the name narrows it.
+#: The most people a picker answers with. Typing more of the name narrows it.
 LIMIT = 30
 #: A picker waits for this many characters, in the browser and here: one letter matches most of the club.
 MIN_LENGTH = 2

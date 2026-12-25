@@ -9,7 +9,7 @@ calendars, as they are public dates. There are three audiences:
   calendar-feed.md``). An event stays once it has been billed and closed, so it doesn't vanish from a subscriber's
   calendar days after it happened; one called off leaves it.
 - ``for_members``: every event shown to members, meetings and notes. That takes in one LNL isn't doing but keeps on the
-  calendar, one an officer showed early, and one that was called off, marked as canceled.
+  calendar, one an officer showed early, and one that was canceled, marked as canceled. A declined one is left out.
 - ``for_exec``: the same with events still being decided and ones kept hidden, for who may see those.
 
 Office hours are apart (``hours``): there are several every day of every week, and they would bury the rest.

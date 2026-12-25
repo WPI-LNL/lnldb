@@ -223,7 +223,8 @@ def check_form(form, field, rule, message, fingerprint='', record=None):
 def note_override(record, rule, message, fingerprint, reason):
     """
     A check the page already lets through its own way (the *Charge a
-    different fiscal year* tick, the partition's reason box, *Settle anyway*)
+    different fiscal year* tick, the partition's reason box, *Settle anyway*,
+    a multi-bill's *Bill these together* tick)
     noted so :func:`record_overrides` records it like any other, with
     ``reason`` as its reason. Once recorded for this value, it isn't again.
     """

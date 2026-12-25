@@ -851,7 +851,7 @@ class NoBillNeededTests(ViewTestCase):
         resp = self.client.get(reverse('finance:no-bill-needed', args=[sga.pk]))
         self.assertEqual(resp.context['form'].initial['reason'], NoBillNeeded.SGA_FUNDED)
         self.assertContains(resp, 'Filled in: the event is marked SGA-funded')
-        self.assertFalse(NoBillNeeded.objects.exists())  # only ever saved by the Treasurer
+        self.assertFalse(NoBillNeeded.objects.exists())  # opening the form saves nothing
 
     def test_a_reason_the_treasurer_changed_is_theirs(self):
         """ Undoing the review deletes only what the site decided by itself. """

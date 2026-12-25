@@ -1,6 +1,6 @@
 # Analytics
 
-Status: **every phase is built (2026-12-24). Phase 1 is merged into `claudes-plan`. The rest is on the branch `analytics-phases` and waits for the maintainer's review.** `docs/reference/analytics.rst` says how it works today. This file has why it is so, and what each phase asked for before it was built: where the two differ, Progress says what changed. It holds everything from the three earlier plans (see "Where this plan came from").
+Status: **every phase is built (2026-12-24) and merged into `claudes-plan`: Phase 1 in 1536f8c8, the rest from the branch `analytics-phases` in f14d2cea. The rest waits for the maintainer's review.** `docs/reference/analytics.rst` says how it works today. This file has why it is so, and what each phase asked for before it was built: where the two differ, Progress says what changed. It holds everything from the three earlier plans (see "Where this plan came from").
 
 The real figures, events and clients behind this are in a private addendum, `docs/plans/event-analytics-private.md`, kept out of git through `.git/info/exclude`. The repository is public: nothing from the addendum goes into this file, a migration, a fixture, a test, a commit message or a pull request. A worktree doesn't contain it, so read the main clone's copy. Its phase numbers and decision numbers are those of the earlier versions. Only Phases 4, 8 and 9 below needed it.
 

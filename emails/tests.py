@@ -168,6 +168,24 @@ class EmailLookTests(SimpleTestCase):
         html = render_to_string('emails/email_generic.html', {'subject': 'Hi', 'body': '<b>bold</b> & co'})
         self.assertIn('&lt;b&gt;bold&lt;/b&gt; &amp; co', html)
 
+    def test_the_plain_message_sample_is_a_notice_the_site_sends(self):
+        """The preview lists what the site sends, and nobody emails a client that their event was declined
+        (events/notices.py), so the sample is the crew's notice, in the notice's own words."""
+        from django.utils.formats import date_format
+        from events.notices import NOTICES
+        sample, event = previews.SAMPLES['generic'], previews._event()
+        words = {'event': event.event_name, 'when': date_format(event.datetime_start, 'l, F j, Y'), 'status': '',
+                 'by': '', 'reason': ''}
+        self.assertIn((sample.subject, sample.context()['body'].split('\n')[0]),
+                      [(notice.subject.format(**words), notice.body.format(**words)) for notice in NOTICES])
+
+    def test_the_billing_digest_sample_has_every_list_and_the_subject_they_give(self):
+        from finance.management.commands.billing_digest import LISTS, subject_for
+        sample = previews.SAMPLES['billing-digest']
+        found = sample.context()
+        self.assertEqual([key for key, _ in LISTS if not found.get(key)], [])
+        self.assertEqual(sample.subject, subject_for(found))
+
     def test_the_welcome_greets_by_nickname_or_first_name(self):
         _, html, text = previews.build('welcome')
         self.assertIn('Hi Jordan,', text)
@@ -245,6 +263,11 @@ class LetterTests(SimpleTestCase):
 
     def test_a_name_with_a_bar_reads_as_typed(self):
         self.assertIn('Dance | Drama', letters.to_html(letters.escape_markdown('Dance | Drama')))
+
+    def test_the_bill_samples_pay_link_is_the_one_its_button_has(self):
+        link = reverse('events:worktag-form', args=[1234]) + '?verification=preview'
+        self.assertTrue(letters.KINDS['bill'].sample['pay_link'].endswith(link))
+        self.assertIn(link + '"', previews.build('bill')[1])
 
     def test_the_meeting_notice_preview_uses_the_letter(self):
         subject, html, text = previews.build('meeting-notice', ('{meeting_type} soon', 'Come on {date}.'))
