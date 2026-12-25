@@ -129,7 +129,7 @@ def project_explorer(request, pk=None):
 
 
 @login_required
-@permission_required('finance.manage_projecttag', raise_exception=True)
+@permission_required(('finance.view_subledger', 'finance.manage_projecttag'), raise_exception=True)
 def project_edit(request, pk=None):
     """
     Create or rename a project tag.
@@ -209,7 +209,7 @@ def budget_groups(budget, lines):
 
 
 @login_required
-@permission_required('finance.view_fundingrequest', raise_exception=True)
+@permission_required(('finance.view_subledger', 'finance.view_fundingrequest'), raise_exception=True)
 def funding_list(request):
     """
     The SGA Funding tab: what SGA owes, every funding request for the
@@ -252,7 +252,7 @@ def funding_list(request):
 
 
 @login_required
-@permission_required('finance.view_fundingrequest', raise_exception=True)
+@permission_required(('finance.view_subledger', 'finance.view_fundingrequest'), raise_exception=True)
 def funding_detail(request, pk):
     """
     One funding request or budget, line by line, with the entries charged to
@@ -410,7 +410,7 @@ def category_blocks(formset, categories):
 
 
 @login_required
-@permission_required('finance.manage_fundingrequest', raise_exception=True)
+@permission_required(('finance.view_subledger', 'finance.manage_fundingrequest'), raise_exception=True)
 @locks_books
 def funding_edit(request, pk=None):
     """

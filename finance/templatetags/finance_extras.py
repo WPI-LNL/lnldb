@@ -399,12 +399,18 @@ def billing_next_step(context, event):
 
     The stage comes from :mod:`finance.billing`, the same place the Billing
     page reads it, so the two cannot disagree. So do what an unpaid bill has
-    received and still owes.
+    received and still owes. Above it, for a closed event too, are the checks
+    its latest bill was saved past.
     """
-    from finance.billing import attach_payments, item_for_event
+    from finance.billing import attach_payments, attach_unconfirmed, item_for_event
+    from finance.calculators import latest_bill
+    from finance.checks import overrides_for
 
     item = item_for_event(event)
     if item is not None:
         attach_payments([item])
+        attach_unconfirmed([item])
+    bill = item.bill if item is not None else latest_bill(event)
     return {'item': item, 'event': event, 'request': context.get('request'),
+            'overrides': overrides_for([bill]) if bill is not None else [],
             'csrf_token': context.get('csrf_token')}

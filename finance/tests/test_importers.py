@@ -192,7 +192,7 @@ class ImportTests(TestCase):
     def test_journal_entry_line_without_an_operational_transaction_imports(self):
         """
         Every journal entry line in a real export has a blank Operational
-        Transaction. Rejecting them cost 26 of 314 lines on the FY26 file.
+        Transaction. Rejecting them would lose every one.
         """
         result = import_workday_export(upload(JOURNAL_ENTRY_ROW))
         self.assertEqual(result.error_count, 0)
@@ -206,14 +206,14 @@ class ImportTests(TestCase):
         """
         Regression: csv.Sniffer guessed doublequote=False on the real FY26
         export, so RFC-4180's "" escape stopped working and a memo reading
-        'Planar 22" touchscreen' came back with a stray quote on the end. Two
-        lines in 314, silently.
+        'Acme 20" monitor' came back with a stray quote on the end,
+        silently.
         """
         row = EXPENSE_ROW.replace('Lighting order',
-                                  '"Planar 22"" touchscreen for DiGiCo Q225"')
+                                  '"Acme 20"" monitor for sound board"')
         import_workday_export(upload(row))
         txn = WorkdayTransaction.objects.get(operational_transaction='OT-1001')
-        self.assertEqual(txn.journal_line_memo, 'Planar 22" touchscreen for DiGiCo Q225')
+        self.assertEqual(txn.journal_line_memo, 'Acme 20" monitor for sound board')
 
     def test_tab_separated_files_still_work(self):
         """ Only the delimiter is sniffed now, so this has to keep working. """
@@ -246,8 +246,8 @@ class ImportIdentityTests(TestCase):
     What counts as "the same line", against the shapes a real export contains.
 
     Operational Transaction was the duplicate guard until it turned out not to
-    identify anything: on the FY26 226-AG export it discarded 131 of 314 lines
-    as duplicates and errored on 26 more for having none at all.
+    identify anything: it discarded every line of a document but the first
+    as a duplicate, and errored on those with none at all.
     """
 
     def test_one_invoice_many_lines_all_import(self):
@@ -759,9 +759,9 @@ class NearDuplicateTests(TestCase):
     def test_journal_entries_sharing_a_date_and_amount_are_not_flagged(self):
         """
         A journal line names neither document nor person, so date-and-amount is
-        all there is to match on, and one real October journal in this ledger
-        holds four separate $100 projector rentals. Matching on that would cry
-        wolf on every one of them.
+        all there is to match on, and one journal can hold several projector
+        rentals at one price. Matching on that would cry wolf on every one of
+        them.
         """
         other = JOURNAL_ENTRY_ROW.replace('401234: 11x17 posters for LNL',
                                           '401299: Posters for the film series')

@@ -57,7 +57,7 @@ class OddWorld:
 
     def make_odd_world(self):
         # -- SGA Funding --------------------------------------------------
-        self.unnumbered = FundingRequest.objects.create(name='A24 Films', reference='?.%s.X' % yy(),
+        self.unnumbered = FundingRequest.objects.create(name='Indie Films', reference='?.%s.X' % yy(),
                                                         fiscal_year=year())
         self.another = FundingRequest.objects.create(name='Also unnumbered', reference='F.%s.X' % yy(),
                                                      fiscal_year=year(), is_projection=True)
@@ -114,6 +114,13 @@ class OddWorld:
         Billing.objects.filter(pk=self.odd_isd_bill.pk).update(isd_number='ISD-7', isd_amount=Decimal('80.00'),
                                                                isd_entered_on=days_ago(2))
         lnl, soccomm = OrgFactory.create(name='LNL'), OrgFactory.create(name='SocComm')
+        # Closed from the Billing page with nothing received for it, on a worktag nobody confirmed.
+        self.unpaid = show('Closed unpaid')
+        self.unpaid_bill = bill(self.unpaid, '90.00', paid_days_ago=2)
+        Billing.objects.filter(pk=self.unpaid_bill.pk).update(worktag_charged='1234-CC')
+        overridden(self.unpaid_bill, 'worktag-unconfirmed')
+        overridden(self.unpaid_bill, 'closed-money-owed')
+        type(self.unpaid).objects.filter(pk=self.unpaid.pk).update(state='closed')
         self.films = multibill([show('Film 1', soccomm), show('Film 2', lnl)], soccomm, emailed_days_ago=1)
         self.films.isd_number, self.films.isd_amount = '26110001-ISD', Decimal('300.00')
         self.films.save()

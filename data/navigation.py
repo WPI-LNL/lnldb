@@ -335,7 +335,8 @@ AREAS = [
             names=('finance:checkpoint-*', 'finance:transfer-*',
                    'finance:opening-balances', 'finance:close-year', 'finance:reopen-year')),
         Tab('Projects', 'finance:projects', 'finance.view_subledger', names=('finance:project*',)),
-        Tab('SGA Funding', 'finance:fr-list', 'finance.view_fundingrequest', names=('finance:fr-*',)),
+        Tab('SGA Funding', 'finance:fr-list', all_of('finance.view_subledger', 'finance.view_fundingrequest'),
+            names=('finance:fr-*',)),
         Tab('Reports', 'finance:reports', 'finance.view_subledger',
             names=('finance:report', 'finance:budget-report-save')),
     ], actions=[

@@ -330,8 +330,7 @@ SECTIONS = (
      "pay, or ask procurement to close the purchase orders listed."),
 )
 
-#: How close a hand-made encumbrance's amount must be to a PO's to replace it:
-#: the same tolerance an encumbrance stretches by when its charge arrives.
+#: How close a hand-made encumbrance's amount must be to a PO's to replace it.
 ADOPT_TOLERANCE = Decimal('0.25')
 
 #: Words too common in memos and descriptions to say two of them are the same order.

@@ -1834,7 +1834,7 @@ class SplitLineForm(BaseAllocationForm):
 
         Every slice has to run the same way as the line it splits, so the sign
         tells the form nothing it does not already know, and read from what
-        was typed, a cost entered as ``4342.40`` became a revenue row and lost
+        was typed, a cost entered as ``4400.40`` became a revenue row and lost
         its spend category. A refund is the exception, as on a queue row: money
         coming in that belongs on the expense side.
         """
@@ -1866,7 +1866,7 @@ class SplitLineForm(BaseAllocationForm):
         Give the amount the bank line's sign, whichever sign was typed.
 
         Amounts are typed as they read on the receipt, as the encumbrance form
-        takes them; ``-4342.40`` out of habit is the same answer.
+        takes them; ``-4400.40`` out of habit is the same answer.
         """
         amount = self.cleaned_data.get('amount')
         parent = self._parent()

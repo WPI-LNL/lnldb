@@ -323,7 +323,7 @@ def _sort_uploads(request, files):
 
 
 @login_required
-@permission_required('finance.import_workdaytransaction', raise_exception=True)
+@permission_required(('finance.view_subledger', 'finance.import_workdaytransaction'), raise_exception=True)
 @require_POST
 def upload(request):
     """
@@ -441,7 +441,7 @@ def upload(request):
         'suspect_count': len(result.suspects),
         'more_suspects': max(0, len(result.suspects) - LISTED),
         # Enough of the file to recognize it as the right one, without
-        # reprinting a 253-line export on a confirmation screen.
+        # reprinting a 200-line export on a confirmation screen.
         'preview_rows': [r.preview for r in result.created[:PREVIEW_ROWS]],
         'preview_more': max(0, result.created_count - PREVIEW_ROWS),
         'net_total': sum((r.preview.get('net_amount') or Decimal('0.00')
@@ -453,7 +453,7 @@ def upload(request):
 
 
 @login_required
-@permission_required('finance.import_workdaytransaction', raise_exception=True)
+@permission_required(('finance.view_subledger', 'finance.import_workdaytransaction'), raise_exception=True)
 @require_POST
 def upload_confirm(request):
     """ Second half of an import: the Treasurer said yes, so write the rows. """

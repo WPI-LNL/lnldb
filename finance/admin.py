@@ -542,9 +542,10 @@ class BooksTransferAdmin(admin.ModelAdmin):
     """
     The log of books file exports and imports, and the pages that do both (``finance/books/``).
 
-    Read-only: a row is written by an export or an import. Both need ``finance.transfer_books``, which the Officer
-    group holds; an import also needs a superuser.
+    Read-only: a row is written by an export or an import. Both need ``finance.transfer_books`` and
+    ``finance.view_subledger``, which the Officer group holds; an import also needs a superuser.
     """
+    TRANSFER = ('finance.view_subledger', 'finance.transfer_books')
     list_display = ('at', 'direction', 'file_name', 'by', 'with_files', 'format_version', 'release')
     list_filter = ('direction',)
     readonly_fields = ('direction', 'by', 'at', 'file_name', 'sha256', 'format_version', 'release', 'with_files',
@@ -561,10 +562,10 @@ class BooksTransferAdmin(admin.ModelAdmin):
         return False
 
     def has_view_permission(self, request, obj=None):
-        return request.user.has_perm('finance.transfer_books') or super().has_view_permission(request, obj)
+        return request.user.has_perms(self.TRANSFER) or super().has_view_permission(request, obj)
 
     def has_module_permission(self, request):
-        return request.user.has_perm('finance.transfer_books') or super().has_module_permission(request)
+        return request.user.has_perms(self.TRANSFER) or super().has_module_permission(request)
 
     def get_urls(self):
         return [path('export/', self.admin_site.admin_view(self.export_view), name='finance_bookstransfer_export'),
@@ -576,7 +577,7 @@ class BooksTransferAdmin(admin.ModelAdmin):
         Ask whether to put the receipts and the history in, then send the books file. Only someone who may see
         receipts can put them in.
         """
-        if not request.user.has_perm('finance.transfer_books'):
+        if not request.user.has_perms(self.TRANSFER):
             raise PermissionDenied
         may_have_files = request.user.has_perm('finance.view_subledger_receipts')
         if request.method == 'POST':
@@ -595,7 +596,7 @@ class BooksTransferAdmin(admin.ModelAdmin):
         Upload a books file, read the check, choose what to do about anything it found, then import. The upload waits
         in private storage between the steps (``finance/books/load.py``, ``stage``), and is deleted once imported.
         """
-        if not (request.user.is_superuser and request.user.has_perm('finance.transfer_books')):
+        if not (request.user.is_superuser and request.user.has_perms(self.TRANSFER)):
             raise PermissionDenied
         from finance.books import load
         context = {**self.admin_site.each_context(request), 'opts': self.model._meta, 'title': "Import a books file",

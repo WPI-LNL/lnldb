@@ -30,7 +30,7 @@ Paid, or needing no bill, and still open. Close them from the Billing page:
 {{ base }}{% url 'finance:billing' %}?stage=paid&fy=all
 {{ base }}{% url 'finance:billing' %}?stage=no-bill-needed&fy=all
 {% for item in to_close %}
-- {{ item.name }}: {% if item.stage == 'paid' %}paid {{ item.bill.date_paid|date:"M j, Y" }}{% else %}no bill needed ({{ item.no_bill.get_reason_display }}){% endif %}.{% if item.close_refusal %} Not closed from the Billing page, because {{ item.close_refusal }}.{% endif %}{% endfor %}
+- {{ item.name }}: {% if item.stage == 'paid' %}paid {{ item.bill.date_paid|date:"M j, Y" }}{% else %}no bill needed ({{ item.no_bill.get_reason_display }}){% endif %}.{% if item.close_refusal %} {% if item.owed and not item.not_over %}Closing it asks why:{% else %}Not closed from the Billing page, because{% endif %} {{ item.close_refusal }}.{% endif %}{% endfor %}
 {% endif %}
 How many days a bill waits before it is listed here is set in the admin, under Finance Configuration.
 {% endautoescape %}

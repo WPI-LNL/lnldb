@@ -19,7 +19,7 @@ from events import terms
 from events.models import Category, EventKind, Organization
 from finance.models import money
 from finance.reports import csv_cell
-from finance.views.reports import csv_response
+from finance.downloads import csv_response
 
 from . import charts, clients, crew, overview, timing
 from . import money as money_tab

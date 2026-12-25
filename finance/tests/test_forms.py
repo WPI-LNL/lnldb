@@ -698,9 +698,9 @@ class EventLinkedExpenseTests(TestCase):
     """
 
     def setUp(self):
-        self.event = Event2019Factory.create(event_name='Pan Asian Semi Formal')
+        self.event = Event2019Factory.create(event_name='Paper Lantern Semi Formal')
         self.txn = bank(op='Supplier Invoice: 26000006-SINV', amount='-2105.00',
-                        line_memo='Equipment rental for Pan Asian')
+                        line_memo='Equipment rental for Paper Lantern')
 
     def _form(self, **overrides):
         data = {
@@ -810,7 +810,7 @@ class FundingRequestFromMemoTests(TestCase):
 
     def test_the_reference_is_found_in_the_memo(self):
         from finance.suggestions import funding_request_references
-        self.assertEqual(funding_request_references('Truman Show Film Rights (F.26.6)'),
+        self.assertEqual(funding_request_references('Lantern Show Film Rights (F.26.6)'),
                          ['F.26.6'])
         self.assertEqual(funding_request_references('A.26.115 Club Sweatshirts'), ['A.26.115'])
         self.assertEqual(funding_request_references('SGA FR F.25.33 was double paid'),
@@ -823,7 +823,7 @@ class FundingRequestFromMemoTests(TestCase):
 
     def test_the_request_is_matched(self):
         from finance.suggestions import suggest_funding_request
-        found, line = suggest_funding_request(self._txn('Truman Show Film Rights (F.26.6)'))
+        found, line = suggest_funding_request(self._txn('Lantern Show Film Rights (F.26.6)'))
         self.assertEqual(found, self.fr)
         self.assertEqual(line, self.line)
 
@@ -831,7 +831,7 @@ class FundingRequestFromMemoTests(TestCase):
         from finance.suggestions import suggest_funding_request
         FRLineItem.objects.create(funding_request=self.fr, name='Publicity',
                                   amount_awarded=Decimal('500.00'))
-        found, line = suggest_funding_request(self._txn('Truman Show (F.26.6)'))
+        found, line = suggest_funding_request(self._txn('Lantern Show (F.26.6)'))
         self.assertEqual(found, self.fr)
         self.assertIsNone(line, "nothing in the memo says which of two lines it is")
 
@@ -848,14 +848,14 @@ class FundingRequestFromMemoTests(TestCase):
 
     def test_the_match_drives_the_fund_source(self):
         from finance.suggestions import suggest_all
-        payload = suggest_all(self._txn('Truman Show Film Rights (F.26.6)'))
+        payload = suggest_all(self._txn('Lantern Show Film Rights (F.26.6)'))
         self.assertEqual(payload['fund_source'].value, fund('sga_fr').pk)
         self.assertEqual(payload['fund_source'].confidence, 'high')
         self.assertIn('F.26.6', payload['fund_source'].reason)
 
     def test_the_match_drives_the_fr_line(self):
         from finance.suggestions import suggest_all
-        payload = suggest_all(self._txn('Truman Show Film Rights (F.26.6)'))
+        payload = suggest_all(self._txn('Lantern Show Film Rights (F.26.6)'))
         self.assertEqual(payload['fr_line_target'].value, self.line.pk)
         self.assertEqual(payload['fr_line_target'].confidence, 'high')
 
@@ -867,7 +867,7 @@ class FundingRequestFromMemoTests(TestCase):
         """
         from finance.suggestions import suggest_all
         FundSource.objects.filter(draws_on=DrawsOn.REQUEST).update(is_active=False)
-        payload = suggest_all(self._txn('Truman Show Film Rights (F.26.6)'))
+        payload = suggest_all(self._txn('Lantern Show Film Rights (F.26.6)'))
         self.assertIsNone(payload['fund_source'])
 
     def test_without_a_reference_810_falls_back_to_the_accounts_own_money(self):
@@ -1320,7 +1320,7 @@ class DescriptionFromMemoTests(TestCase):
 
 class VendorGuessworkRemovedTests(TestCase):
     """
-    "Supplier contains barbizon -> Consumables" was a guess about what a vendor
+    "Supplier contains stagecraft -> Consumables" was a guess about what a vendor
     usually sells. The rules that map Workday's own accounting codes remain.
     """
 
@@ -1337,7 +1337,7 @@ class VendorGuessworkRemovedTests(TestCase):
     def test_a_known_supplier_no_longer_decides_the_category(self):
         from finance.suggestions import suggest_spend_category
         txn = bank(op='OT-BARB', amount='-100.00', line_memo='')
-        txn.supplier = 'Barbizon Lighting'
+        txn.supplier = 'Stagecraft Lighting'
         txn.worktags_json = {}
         self.assertIsNone(suggest_spend_category(txn))
 
@@ -1353,10 +1353,10 @@ class VendorGuessworkRemovedTests(TestCase):
         from finance.models import SuggestionRule
         from finance.suggestions import suggest_spend_category
         SuggestionRule.objects.create(
-            match_field='supplier', match_mode='contains', pattern='barbizon',
+            match_field='supplier', match_mode='contains', pattern='stagecraft',
             spend_category=category('consumables'), confidence='high', priority=1)
         txn = bank(op='OT-BARB2', amount='-100.00', line_memo='')
-        txn.supplier = 'Barbizon Lighting'
+        txn.supplier = 'Stagecraft Lighting'
         txn.worktags_json = {}
         self.assertEqual(suggest_spend_category(txn).value, category('consumables').pk)
 
@@ -1458,7 +1458,7 @@ class MatchModeTests(TestCase):
 
 class SeededChartOfAccountsTests(TestCase):
     """
-    The seeded rules come from real 226-AG exports, FY18 to FY26. What
+    The seeded rules cover the codes 226-AG exports use. What
     matters is the precedence: Workday's own Spend Category is the finest code
     in the file and has to outrank the ledger account it sits under.
     """
@@ -1717,7 +1717,7 @@ class AutofillFundingRequestTests(TestCase):
             name='A Term Films', reference='F.26.6', fiscal_year=2026)
         self.line = FRLineItem.objects.create(
             funding_request=self.fr, name='Film Rights', amount_awarded=Decimal('5000.00'))
-        self.txn = bank(op='OT-FR', amount='-1100.00', line_memo='Truman Show rights (F.26.6)',
+        self.txn = bank(op='OT-FR', amount='-1100.00', line_memo='Lantern Show rights (F.26.6)',
                         worktags={'fund': '810-FD Agency'})
 
     def test_the_fund_and_the_line_are_both_selected(self):
@@ -1736,7 +1736,7 @@ class AutofillFundingRequestTests(TestCase):
     def test_an_ambiguous_request_fills_the_fund_and_request_but_not_the_line(self):
         FRLineItem.objects.create(funding_request=self.fr, name='Publicity',
                                   amount_awarded=Decimal('500.00'))
-        txn = bank(op='OT-FR2', amount='-1100.00', line_memo='Truman Show (F.26.6)',
+        txn = bank(op='OT-FR2', amount='-1100.00', line_memo='Lantern Show (F.26.6)',
                    worktags={'fund': '810-FD Agency'})
         form = ReconcileForm(parent_transaction=txn, prefix='t')
         self.assertEqual(form.initial['fund_source'], fund('sga_fr').pk)
@@ -1967,7 +1967,7 @@ class EncumbranceEventTests(TestCase):
     """
 
     def setUp(self):
-        self.event = Event2019Factory(event_name='Pan Asian Festival')
+        self.event = Event2019Factory(event_name='Paper Lantern Festival')
 
     def _data(self, **overrides):
         data = {

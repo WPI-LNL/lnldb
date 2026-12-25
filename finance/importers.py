@@ -625,7 +625,7 @@ def _read_csv(raw):
     #
     # The sniffer's whole dialect can say
     # doublequote=False, which breaks the RFC-4180 "" escape: a memo reading
-    # Planar 22" touchscreen  comes back with a stray quote on the end, and
+    # Acme 20" monitor  comes back with a stray quote on the end, and
     # nothing on screen suggests it.
     try:
         delimiter = csv.Sniffer().sniff(text[:8192], delimiters=',\t;').delimiter
@@ -919,7 +919,7 @@ def stage_upload(file_obj):
     """
     Park an upload where the confirmation step can pick it up again.
 
-    The count in "you are about to add 253 lines" can only come from parsing
+    The count in "you are about to add 200 lines" can only come from parsing
     the file, and the file is gone by the time the Treasurer answers: a browser
     will not re-submit an ``<input type=file>`` it never kept. So the bytes are
     written to the file store under an unguessable name and the parse runs

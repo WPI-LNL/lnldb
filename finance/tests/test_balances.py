@@ -246,7 +246,7 @@ class SGAReferenceTests(TestCase):
     def test_a_question_mark_ending_a_word_is_not_a_reference(self):
         self.assertEqual(funding_request_references('Paid?.27.5'), [])
 
-    # -- a request SGA never numbered (the A24 Films request) --------------
+    # -- a request SGA never numbered (the Indie Films request) --------------
 
     def test_an_unknown_number_is_accepted_as_question_mark_or_x(self):
         for written, saved in (('?.25.X', '?.25.X'), ('?.25.?', '?.25.?'), ('f.25.x', 'F.25.X'),
@@ -395,13 +395,13 @@ class NearMissReferenceTests(TestCase):
 
 class UnnumberedRequestQueueTests(TestCase):
     """
-    A request SGA never numbered, saved as ?.25.X: the A24 Films request.
+    A request SGA never numbered, saved as ?.25.X: the Indie Films request.
     The queue finds it from a memo that writes the number either way, offers
     it as nobody's near miss, and fills in nothing when two share the number.
     """
 
     def setUp(self):
-        self.request = FundingRequest.objects.create(name='A24 Films', reference='?.25.X',
+        self.request = FundingRequest.objects.create(name='Indie Films', reference='?.25.X',
                                                      fiscal_year=2025)
         self.rights = FRLineItem.objects.create(
             funding_request=self.request, name='Film Rights', amount_awarded=Decimal('3000.00'))
@@ -440,12 +440,12 @@ class UnnumberedRequestQueueTests(TestCase):
         self.assertIsNone(found['fr_line_target'])
         self.assertIsNone(found['unknown_request'])
         self.assertIn('2 requests share', found['warning'])
-        self.assertIn('A24 Films', found['warning'])
+        self.assertIn('Indie Films', found['warning'])
         self.assertIn('C25 Films', found['warning'])
 
     def test_sgas_payment_for_it_names_it(self):
         from finance.tests.test_revenue_sources import sga_line
-        txn = sga_line('?.25.X A24 Films', '3000.00', date=datetime.date(2025, 1, 10))
+        txn = sga_line('?.25.X Indie Films', '3000.00', date=datetime.date(2025, 1, 10))
         found = suggest_all(txn)
         self.assertEqual(found['funding_request'].value, self.request.pk)
         self.assertEqual(found['warning'], '')
@@ -478,8 +478,8 @@ class FundSuggestionTests(TestCase):
     def test_a_reimbursement_lands_in_the_funding_request_fund(self):
         # SGA pays with a journal entry naming nobody; see is_sga_transfer.
         txn = WorkdayTransaction.objects.create(
-            accounting_date=datetime.date(2026, 6, 12), net_amount=Decimal('10837.59'),
-            memo='F.26.86 Film Posters and Concessions',
+            accounting_date=datetime.date(2026, 6, 12), net_amount=Decimal('10500.25'),
+            memo='F.26.86 Film Posters and Popcorn',
             worktags_json={'student_organization': MAIN,
                            'journal': '26060012-JE - Worcester Polytechnic Institute'})
         suggestion = suggest_all(txn)['fund_source']
@@ -1059,7 +1059,7 @@ class BilledUnpaidTests(LedgerFixture, TestCase):
 CHECK = {'ledger_account': '59500:Other Income', 'revenue_category': 'Other Income - General'}
 
 
-def check_line(date=datetime.date(2025, 10, 20), amount='228.05', memo='Hill House Rental',
+def check_line(date=datetime.date(2025, 10, 20), amount='210.05', memo='Boat House Rental',
                **worktags):
     """ A line off the export of Workday's YTD Revenue column. """
     return line(date, amount, memo, **dict(CHECK, **worktags))
@@ -1085,7 +1085,7 @@ class RevenueExportLineTests(LedgerFixture, TestCase):
         """
         check_line()
         statement = self.account_statement()
-        self.assertEqual(statement.opening_cash, Decimal('9771.95'))
+        self.assertEqual(statement.opening_cash, Decimal('9789.95'))
         self.assertEqual(statement.closing_cash, Decimal('9500.00'))
 
     def test_counted_on_from_the_opening_a_check_raises_the_cash(self):
@@ -1094,27 +1094,27 @@ class RevenueExportLineTests(LedgerFixture, TestCase):
         check_line()
         statement = self.account_statement()
         self.assertEqual(statement.opening_cash, Decimal('10000.00'))
-        self.assertEqual(statement.closing_cash, Decimal('9728.05'))
+        self.assertEqual(statement.closing_cash, Decimal('9710.05'))
 
     def test_an_unsettled_check_is_in_no_fund_and_a_settled_one_is(self):
         check = check_line()
         statement = self.account_statement()
-        self.assertEqual(statement.unfiled_closing, Decimal('28.05'))
+        self.assertEqual(statement.unfiled_closing, Decimal('10.05'))
         self.assertEqual(statement.out_of_balance, Decimal('0.00'))
 
         filed(check, 'legacy', non_event_revenue_type=revenue_source('cash_deposits'))
         statement = self.account_statement()
         self.assertEqual(statement.unfiled_closing, Decimal('-200.00'))
         self.assertEqual(row_for(balances.statement(FY26), '226-AG', 'legacy').received,
-                         Decimal('1228.05'))
+                         Decimal('1210.05'))
         self.assertEqual(statement.out_of_balance, Decimal('0.00'))
 
     def test_a_check_linked_to_an_event_pays_its_bill(self):
         """ Why it comes in as a line: a typed total could not pay a bill. """
-        show = Event2019Factory.create(event_name='Hill House Wedding Rental')
+        show = Event2019Factory.create(event_name='Boat House Wedding Rental')
         Billing.objects.create(event=show, date_billed=datetime.date(2025, 10, 1),
-                               amount=Decimal('228.05'))
-        self.assertEqual(self.account_statement().billed, Decimal('228.05'))
+                               amount=Decimal('210.05'))
+        self.assertEqual(self.account_statement().billed, Decimal('210.05'))
         filed(check_line(), 'legacy', linked_event=show)
         self.assertEqual(self.account_statement().billed, Decimal('0.00'))
 
@@ -1138,7 +1138,7 @@ class BalancePageTests(LedgerFixture, FinanceViewTestCase):
         check_line()
         self.grant('view_subledger', 'import_workdaytransaction')
         response = self.client.get(reverse('finance:balances'), {'fy': FY26})
-        self.assertNotContains(response, 'Hill House Rental')
+        self.assertNotContains(response, 'Boat House Rental')
         self.assertNotContains(response, 'YTD Revenue')
         self.assertNotContains(response, reverse('finance:upload'))
 

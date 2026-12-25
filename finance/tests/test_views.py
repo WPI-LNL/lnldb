@@ -158,9 +158,31 @@ class PermissionTests(FinanceViewTestCase):
             'Dashboard', 'Ledger', 'Events', 'Balances', 'Projects', 'SGA Funding', 'Reports'])
 
     def test_sga_funding_asks_for_what_its_page_checks(self):
-        """ The funding request pages check view_fundingrequest, so the ledger permission alone doesn't show it. """
+        """ The funding request pages check view_fundingrequest and view_subledger, so the tab needs both. """
         self.grant('view_subledger')
         self.assertNotIn('SGA Funding', self.finance_menu())
+        self.grant('view_fundingrequest')
+        self.assertIn('SGA Funding', self.finance_menu())
+        self.user.user_permissions.remove(Permission.objects.get(codename='view_subledger'))
+        self.client.force_login(get_user_model().objects.get(pk=self.user.pk))
+        self.assertNotContains(self.client.get(reverse('accounts:me'), follow=True), reverse('finance:fr-list'))
+
+    def test_every_finance_page_needs_view_subledger(self):
+        """ Importing, closing a year, projects and funding requests need it as well as their own permission. """
+        self.grant('import_workdaytransaction', 'close_fiscalyear', 'manage_projecttag', 'view_fundingrequest',
+                   'manage_fundingrequest')
+        project = ProjectTag.objects.create(name='Console')
+        request = FundingRequest.objects.create(name='A Term Films', reference='F.26.6', fiscal_year=2026)
+        pages = [reverse('finance:' + name, args=args) for name, args in (
+            ('upload', []), ('upload-confirm', []), ('close-year', [2026]), ('reopen-year', [2026]),
+            ('project-new', []), ('project-edit', [project.pk]), ('fr-list', []), ('fr-detail', [request.pk]),
+            ('fr-new', []), ('fr-edit', [request.pk]), ('fr-move-side', [request.pk]),
+            ('budget-report-save', [request.pk]))]
+        for page in pages:
+            self.assertEqual((self.client.get(page).status_code, self.client.post(page).status_code), (403, 403), page)
+        self.grant('view_subledger')
+        for page in pages:
+            self.assertNotEqual(self.client.get(page).status_code, 403, page)
 
     def test_finance_menu_adds_what_the_treasurer_can_do(self):
         self.grant('view_subledger', 'view_fundingrequest', 'edit_subledger', 'import_workdaytransaction')

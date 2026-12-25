@@ -8,10 +8,12 @@ The arithmetic, and the three decisions inside it, live in
 :func:`finance.calculators.event_pnl_rows`.
 """
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.paginator import Paginator
 from django.shortcuts import render
 
 from finance.calculators import EVENT_FLAGS, event_pnl_rows, event_pnl_totals
 from finance.filters import filter_context, get_filter_state
+from finance.views.shared import ROWS_PAGE
 
 
 @login_required
@@ -24,6 +26,7 @@ def event_pnl(request):
     by default: until the queue's revenue is filed that is most of the year, and
     the events that cost money are what this page is for. ``?flag=<key>`` shows
     only the events carrying one of :data:`~finance.calculators.EVENT_FLAGS`.
+    The rows are paged; the totals and each flag's count are of every one.
     """
     state = get_filter_state(request)
     show_all = request.GET.get('show') == 'all'
@@ -39,11 +42,13 @@ def event_pnl(request):
     flag_counts = {key: sum(1 for r in rows if key in r['flag_keys']) for key in EVENT_FLAGS}
     if flag:
         rows = [r for r in rows if flag in r['flag_keys']]
+    page = Paginator(rows, ROWS_PAGE).get_page(request.GET.get('page'))
 
     context = {
         'h2': "Events",
         'fin_page': 'events',
-        'rows': rows,
+        'page': page,
+        'rows': page.object_list,
         'totals': totals,
         'show_all': show_all,
         'active_flag': flag,

@@ -1,0 +1,26 @@
+{# Close events from the Billing page with money still owed on them: how much, and why to close them anyway. #}
+{% extends 'finance/base_billing.html' %}
+
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
+
+{% block page %}
+    <div class="row">
+        <div class="col-md-7">
+            <div class="card">
+                <div class="card-body">
+                    <form method="post" action="{% url 'finance:billing-close' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ cancel_url }}">
+                        {% for item in items %}<input type="hidden" name="close" value="{{ item.key }}">{% endfor %}
+                        {% include 'finance/partials/_override_box.html' %}
+                        <p class="text-body-secondary">If the money is in Workday, settle it in the queue instead. Closing locks each event and is hard to undo.</p>
+                        <div class="text-end">
+                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
+                            <button type="submit" class="btn btn-primary">Close</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

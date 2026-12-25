@@ -622,7 +622,7 @@ class OwedToLNLTests(CacheResetMixin, TestCase):
     def test_sga_is_owed_per_request_aged_from_the_oldest_unpaid_spending(self):
         row = section(self.report, 'SGA: funding requests').rows[0].cells
         self.assertEqual((row['who'], row['what'], row['charged'], row['paid'], row['owed']),
-                         ('SGA', 'F.26.86 Film Posters and Concessions', Decimal('1000.00'),
+                         ('SGA', 'F.26.86 Film Posters and Popcorn', Decimal('1000.00'),
                           Decimal('400.00'), Decimal('600.00')))
         self.assertEqual((row['since'], row['days'], row['age']),
                          (datetime.date(2026, 6, 1), 122, 'Over 90 days'))
@@ -675,7 +675,7 @@ class OwedToLNLTests(CacheResetMixin, TestCase):
         spend(films, '75.00', datetime.date(2026, 6, 10))
         rows = {row.cells['what']: row for row in section(owed_to_lnl(today=TODAY), 'SGA: funding requests').rows}
         self.assertTrue(rows['F.26.7 Film rights'].projection)
-        self.assertFalse(rows['F.26.86 Film Posters and Concessions'].projection)
+        self.assertFalse(rows['F.26.86 Film Posters and Popcorn'].projection)
         page = render_to_string('partials/_report_tables.html', {'report': owed_to_lnl(today=TODAY)})
         marked = [line for line in page.split('<tr')[1:] if line.startswith(' class="lnl-row-projection')]
         self.assertEqual(len(marked), 1)

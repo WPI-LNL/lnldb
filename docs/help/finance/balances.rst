@@ -10,7 +10,8 @@ Workday's figure. At the end of June it is also where the fiscal year is closed.
     **Permission Required:** Edit subledger, Close fiscal year
 
     Recording Workday balances, opening balances and transfers needs permission to edit the subledger. Closing and
-    reopening a year needs permission to close fiscal years. Officers have both.
+    reopening a year needs permission to close fiscal years, and both need the ledger permission (View subledger).
+    Officers have all three.
 
 -----
 

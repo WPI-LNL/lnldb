@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from finance.reports import as_csv
-from finance.views.reports import csv_response, file_response
+from finance.downloads import csv_response, file_response
 
 from .charts import YEARS, asked, not_choices, span
 from .models import KeptReport

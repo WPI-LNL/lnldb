@@ -469,7 +469,7 @@ class AdminImportTests(ImportFixture, TestCase):
 
     def test_only_a_superuser_with_the_permission_may_import(self):
         officer = UserFactory.create(username='officer', is_staff=True, is_superuser=False)
-        officer.user_permissions.add(Permission.objects.get(codename='transfer_books'))
+        officer.user_permissions.add(*Permission.objects.filter(codename__in=('view_subledger', 'transfer_books')))
         self.client.force_login(officer)
         self.assertEqual(self.client.get(self.url).status_code, 403)
         self.assertEqual(self.upload().status_code, 403)

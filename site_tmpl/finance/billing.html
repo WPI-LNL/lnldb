@@ -212,14 +212,14 @@
         <div class="card">
             {% if can_close %}
             <div class="card-body py-2 d-md-none d-print-none">
-                <label class="form-check mb-0"><input type="checkbox" class="form-check-input fin-close-all"> <span class="form-check-label">Tick every event</span></label>
+                <label class="form-check mb-0"><input type="checkbox" class="form-check-input fin-close-all"> <span class="form-check-label">Tick every event{% if page.has_other_pages %} on this page{% endif %}</span></label>
             </div>
             {% endif %}
             <div class="lnl-table-wrap">
                 <table class="table table-hover lnl-table lnl-stack-table">
                     <thead>
                     <tr>
-                        {% if can_close %}<th style="width:1%;"><input type="checkbox" class="fin-close-all" aria-label="Tick every event"></th>{% endif %}
+                        {% if can_close %}<th style="width:1%;"><input type="checkbox" class="fin-close-all" aria-label="Tick every event{% if page.has_other_pages %} on this page{% endif %}"></th>{% endif %}
                         <th>Event</th>
                         <th>Client</th>
                         <th>Event date</th>
@@ -236,7 +236,7 @@
                             {% if can_close %}
                                 <td data-col="tick">
                                     {% if item.close_refusal %}
-                                        <input type="checkbox" disabled title="Not closed here: {{ item.close_refusal }}" aria-label="{{ item.name }} cannot be closed here">
+                                        <input type="checkbox" disabled title="{% if item.owed and not item.not_over %}Closed on its own{% else %}Not closed here{% endif %}: {{ item.close_refusal }}" aria-label="{{ item.name }} cannot be ticked">
                                     {% else %}
                                         <input type="checkbox" name="close" value="{{ item.key }}" form="fin-close-form" aria-label="Close {{ item.name }}">
                                     {% endif %}
@@ -272,6 +272,7 @@
                 </table>
             </div>
         </div>
+        {% if page.has_other_pages %}{% pager page %}{% endif %}
         {% if can_close %}
             <div class="text-end d-print-none mb-4">
                 <button type="submit" form="fin-close-form" class="btn btn-primary" data-confirm="Close the ticked events? Closing locks each event and is hard to undo.">Close ticked events</button>
@@ -282,14 +283,14 @@
         <div class="card">
             {% if can_close %}
             <div class="card-body py-2 d-md-none d-print-none">
-                <label class="form-check mb-0"><input type="checkbox" class="form-check-input fin-close-all"> <span class="form-check-label">Tick every bill</span></label>
+                <label class="form-check mb-0"><input type="checkbox" class="form-check-input fin-close-all"> <span class="form-check-label">Tick every bill{% if page.has_other_pages %} on this page{% endif %}</span></label>
             </div>
             {% endif %}
             <div class="lnl-table-wrap">
                 <table class="table table-hover lnl-table lnl-stack-table">
                     <thead>
                     <tr>
-                        {% if can_close %}<th style="width:1%;"><input type="checkbox" class="fin-close-all" aria-label="Tick every bill"></th>{% endif %}
+                        {% if can_close %}<th style="width:1%;"><input type="checkbox" class="fin-close-all" aria-label="Tick every bill{% if page.has_other_pages %} on this page{% endif %}"></th>{% endif %}
                         <th>Bill</th>
                         <th>Client</th>
                         {% if stage == 'create-isd' %}
@@ -319,7 +320,7 @@
                             {% if can_close %}
                                 <td data-col="tick">
                                     {% if item.close_refusal %}
-                                        <input type="checkbox" disabled title="Not closed here: {{ item.close_refusal }}" aria-label="{{ item.name }} cannot be closed here">
+                                        <input type="checkbox" disabled title="{% if item.owed and not item.not_over %}Closed on its own{% else %}Not closed here{% endif %}: {{ item.close_refusal }}" aria-label="{{ item.name }} cannot be ticked">
                                     {% else %}
                                         <input type="checkbox" name="close" value="{{ item.key }}" form="fin-close-form" aria-label="Close {{ item.name }}">
                                     {% endif %}
@@ -342,7 +343,7 @@
                                     {% endif %}
                                 </td>
                                 <td data-label="Worktag" class="text-nowrap">
-                                    {{ item.worktag }}
+                                    {{ item.worktag }}{% if item.worktag_unconfirmed %} <span class="lnl-tag lnl-tag-warn">Not confirmed</span>{% endif %}
                                     <button type="button" class="btn btn-link fin-copy" data-copy="{{ item.worktag }}">Copy</button>
                                     {% if item.worktag_disagrees %}
                                         <br><span class="lnl-tag lnl-tag-warn" title="You recorded {{ item.bill.worktag_charged }} on the bill; the client's form says {{ item.client_worktag.0 }}">Form says {{ item.client_worktag.0 }}</span>
@@ -392,7 +393,7 @@
                                             <span class="text-body-secondary" title="Marked entered into Workday before ISD numbers were recorded">not recorded</span>
                                         {% endif %}
                                     </td>
-                                    <td data-label="Worktag" class="text-nowrap">{{ item.worktag|or_dash }}{% if item.fund %} <small class="text-body-secondary">{{ item.fund }}</small>{% endif %}</td>
+                                    <td data-label="Worktag" class="text-nowrap">{{ item.worktag|or_dash }}{% if item.fund %} <small class="text-body-secondary">{{ item.fund }}</small>{% endif %}{% if item.worktag_unconfirmed %}<br><span class="lnl-tag lnl-tag-warn">Not confirmed</span>{% endif %}</td>
                                 {% endif %}
                                 {% if stage == 'paid' %}
                                     <td data-label="Paid" class="text-nowrap">
@@ -402,7 +403,7 @@
                                             {% comment %}
                                                 Marked paid, but the payments received through Workday come to
                                                 less than the bill: money still owed, as the Owed to LNL
-                                                report counts it, so it is not closed from here.
+                                                report counts it, so closing it asks why.
                                             {% endcomment %}
                                             <br><span class="lnl-tag lnl-tag-warn" title="Marked paid, but the payments received come to {{ item.received|money }} of the {{ item.amount|money }} billed">{{ item.owed|money }} not received</span>
                                         {% endif %}
@@ -435,7 +436,7 @@
                                     <a href="{{ item.paid_url }}?next={{ here|urlencode }}" class="btn btn-primary" title="The payments received for it cover it">Mark paid…</a>
                                 {% endif %}
                                 {% if stage == 'waiting-on-client' %}
-                                    <a href="{{ item.worktag_url }}?next={{ here|urlencode }}" class="btn btn-outline-secondary" title="The client sent the worktag by email">Enter worktag</a>
+                                    <a href="{{ item.worktag_url }}?next={{ here|urlencode }}" class="btn btn-outline-secondary" title="The client sent the worktag by email, or you are going ahead without it">Enter worktag</a>
                                     {% if item.is_multibill %}
                                         <a href="{% url 'finance:multibill-email' item.bill.pk %}" class="btn btn-outline-secondary">Email again</a>
                                     {% else %}
@@ -461,6 +462,8 @@
                                     <a href="{{ item.isd_url }}?next={{ here|urlencode }}" class="btn btn-link">Change</a>
                                 {% elif stage == 'waiting-on-approval' %}
                                     <a href="{{ item.isd_url }}?next={{ here|urlencode }}" class="btn btn-link">{% if item.bill.isd_number %}Change ISD{% else %}Record ISD{% endif %}</a>
+                                {% elif stage == 'paid' and can_close and item.owed and not item.not_over %}
+                                    <button type="submit" form="fin-close-form" name="only" value="{{ item.key }}" class="btn btn-outline-secondary" title="Money is still owed, so it asks why">Close…</button>
                                 {% elif stage == 'paid' and can_close and not item.close_refusal %}
                                     <button type="submit" form="fin-close-form" name="only" value="{{ item.key }}" class="btn btn-outline-secondary"
                                             data-confirm="Close {% if item.is_multibill %}the events on {% endif %}{{ item.name }}? Closing locks {% if item.is_multibill %}each{% else %}the{% endif %} event and is hard to undo.">Close</button>
@@ -479,14 +482,15 @@
                 </table>
             </div>
         </div>
+        {% if page.has_other_pages %}{% pager page %}{% endif %}
         {% if stage == 'paid' and can_close %}
             <div class="text-end d-print-none mb-3">
                 <button type="submit" form="fin-close-form" class="btn btn-primary" data-confirm="Close the ticked events? Closing locks each event and is hard to undo.">Close ticked events</button>
             </div>
             <p class="text-body-secondary">
                 Closing a multi-bill's row closes each of its events. A bill with less received in Workday than it was
-                billed for is not closed here: settle the payment in the queue, or close the event from its own page.
-                Nor is an event that isn't over yet.
+                billed for can't be ticked: settle the payment in the queue, or <em>Close…</em> it and say why. An event
+                that isn't over yet is not closed here.
             </p>
         {% elif stage == 'create-isd' %}
             <p class="text-body-secondary">

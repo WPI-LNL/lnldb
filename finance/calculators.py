@@ -35,11 +35,12 @@ logger = logging.getLogger(__name__)
 # A colorblind-safe qualitative ramp for anything open-ended: clients and
 # projects cycle through it by rank. Spend categories carry their own color on
 # the SpendCategory row so the Treasurer can recolor a slice from the admin,
-# and it stays the same slice on every chart.
+# and it stays the same slice on every chart. No purple: it means Projection
+# (DESIGN.md, "The two sides").
 # ---------------------------------------------------------------------------
 
 SERIES_COLORS = (
-    '#4E79A7', '#F28E2B', '#59A14F', '#E15759', '#B07AA1',
+    '#4E79A7', '#F28E2B', '#59A14F', '#E15759', '#8A8D2F',
     '#76B7B2', '#EDC948', '#9C755F', '#FF9DA7', '#86BCB6',
 )
 
@@ -53,7 +54,7 @@ FALLBACK_COLOR = '#BAB0AC'
 CLIENT_TYPE_COLORS = {
     ClientType.STUDENT_ORG: '#59A14F',
     ClientType.DEPARTMENT: '#4E79A7',
-    ClientType.INTERNAL: '#B07AA1',
+    ClientType.INTERNAL: '#8A8D2F',
     ClientType.UNKNOWN: FALLBACK_COLOR,
 }
 
@@ -1192,7 +1193,7 @@ def event_billing_kept(fiscal_year=None, is_projection=None):
     """
     Event billing, and how much of it LNL kept after passing hired gear through.
 
-    A show that hires a $26,000 video wall bills its client for it, and that
+    A show that hires a $20,000 video wall bills its client for it, and that
     money goes straight back out to the rental house. Counted as revenue it
     makes LNL look like a much bigger business than it is, so the dashboard
     sets every cost filed to the pass-through category against the billing.

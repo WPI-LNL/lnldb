@@ -167,7 +167,7 @@ what they cover rather than alphabetically.
 ``test_billing_closing``
     The end of billing: closing events from the Billing page's Paid and No
     bill needed tabs, one row or ticked together, as the event page's Close
-    button does, and refusing while money is still owed; and the weekly
+    button does, and asking why while money is still owed; and the weekly
     digest the ``billing_digest`` command emails the Treasurer, with the
     limits it reads from Finance Configuration.
 

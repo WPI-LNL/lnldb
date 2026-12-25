@@ -156,7 +156,7 @@ On a calendar the fill is the event's status, so projection is the same purple b
 
 The Analytics charts take their series colors from the `--lnl-chart-*` tokens in a fixed order (`analytics.charts.COLORS`), blue then brown, with red after them because finance uses it for money out. `--lnl-chart-5` is never one of them, because it reads as purple beside a film's series, which is `--lnl-projection`. Gray (`--lnl-chart-quiet`, darker on a dark page) means last year, or something that can't be placed: *Not classified*, *No term*, *Nothing booked*, hours under no department. Events still to come are faint, nearer the page than what has happened: `--lnl-chart-booked`, and `--lnl-chart-unsure` for the ones not confirmed yet. A heatmap, and bands that are a scale, take shades of one blue, `--lnl-heat-0` to `-5`, which run from pale to dark on a light page and from dark to light on a dark one.
 
-Some places keep other colors on purpose. Service categories, spend categories and quick links take colors that officers set in the admin. Finance's own charts have a palette in Python with a purple in it, which breaks the rule above and is to be fixed. A card in finance's queue has a green or red left edge for money in or out, so its account tag shows the side instead.
+Some places keep other colors on purpose. Service categories, spend categories and quick links take colors that officers set in the admin. Finance's own charts have a palette in Python (`finance/calculators.py`), with no purple in it. A card in finance's queue has a green or red left edge for money in or out, so its account tag shows the side instead.
 
 ### Other colors
 

@@ -45,7 +45,7 @@ class CheckMechanismTests(TestCase):
         self.user = get_user_model().objects.create_user('treasurer', password='x')
 
     def odd_request(self, reference='FILM-FR'):
-        return FundingRequest(name='A24 Films', reference=reference, fiscal_year=year())
+        return FundingRequest(name='Indie Films', reference=reference, fiscal_year=year())
 
     def test_an_odd_number_is_a_check_not_a_plain_refusal(self):
         with self.assertRaises(ValidationError) as caught:
@@ -144,7 +144,7 @@ class CheckMechanismTests(TestCase):
 def request_post(**overrides):
     """ What the page sends for a new funding request with one line. """
     data = {
-        'kind': 'request', 'name': 'A24 Films', 'reference': 'FILM-FR', 'fiscal_year': str(year()),
+        'kind': 'request', 'name': 'Indie Films', 'reference': 'FILM-FR', 'fiscal_year': str(year()),
         'date_submitted': '', 'date_approved': '', 'closed': '', 'notes': '',
         'owed_at_books_start': '',
         'line_items-TOTAL_FORMS': '1', 'line_items-INITIAL_FORMS': '0',
@@ -341,7 +341,7 @@ class OverridesReportTests(FinanceViewTestCase):
     def setUp(self):
         super().setUp()
         self.grant('view_subledger', 'view_fundingrequest', 'manage_fundingrequest')
-        request = FundingRequest.objects.create(name='A24 Films', reference='?.%s.X' % yy(),
+        request = FundingRequest.objects.create(name='Indie Films', reference='?.%s.X' % yy(),
                                                 fiscal_year=year())
         self.live = RuleOverride.objects.create(record=request, rule='reference-format',
                                                 message='Odd number', fingerprint='X',

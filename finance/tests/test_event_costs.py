@@ -17,6 +17,7 @@ Three layers, tested from the bottom up:
 """
 import datetime
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.test import TestCase
@@ -52,7 +53,7 @@ def expense_line(memo, amount='-100.00', date=datetime.date(2025, 10, 10), **wor
     """ An unsaved bank line, which is all the suggesters read. """
     return WorkdayTransaction(
         operational_transaction='Supplier Invoice: 25100001-SIN', accounting_date=date,
-        net_amount=Decimal(amount), supplier='Gateway Productions', memo=memo,
+        net_amount=Decimal(amount), supplier='Riverside Productions', memo=memo,
         worktags_json=dict(worktags))
 
 
@@ -122,10 +123,10 @@ class ExactExpenseEventTests(TestCase):
         self.assertIsNone(suggest_expense_event(expense_line('Drag queen makeup')))
 
     def test_an_event_named_with_its_term_matches_too(self):
-        """ lnldb names some shows "Goat Talent C26" and some "Pan Asian Festival". """
-        goat = make_event('Goat Talent C26', when(2026, 1, 31))
+        """ lnldb names some shows "Winter Talent C26" and some "Paper Lantern Festival". """
+        goat = make_event('Winter Talent C26', when(2026, 1, 31))
         suggestion = suggest_expense_event(
-            expense_line('DT projector rental (Goat Talent C26)', date=datetime.date(2026, 2, 10)))
+            expense_line('DT projector rental (Winter Talent C26)', date=datetime.date(2026, 2, 10)))
         self.assertEqual(suggestion.value, goat.pk)
 
 
@@ -164,8 +165,8 @@ class GuessedExpenseEventTests(TestCase):
     """ A rental memo written as prose can only be guessed against an event. """
 
     def setUp(self):
-        self.festival = make_event('Pan Asian Festival', when(2026, 4, 25))
-        self.memo = 'WPI Pan Asian Festival lighting and sound rental'
+        self.festival = make_event('Paper Lantern Festival', when(2026, 4, 25))
+        self.memo = 'WPI Paper Lantern Festival lighting and sound rental'
         self.date = datetime.date(2026, 5, 1)
 
     def _suggest(self, memo=None, amount='-26242.55', spend_category=None):
@@ -205,10 +206,10 @@ class GuessedExpenseEventTests(TestCase):
 
     def test_an_ordinary_purchase_is_not_guessed_at(self):
         """ No "rental" and no pass-through category: nothing says it was one show's. """
-        self.assertIsNone(self._suggest('Gaff tape for Pan Asian Festival'))
+        self.assertIsNone(self._suggest('Gaff tape for Paper Lantern Festival'))
 
     def test_the_pass_through_category_is_enough_to_guess(self):
-        suggestion = self._suggest('Gateway Productions Pan Asian Festival',
+        suggestion = self._suggest('Riverside Productions Paper Lantern Festival',
                                    spend_category=passthrough_suggestion())
         self.assertEqual(suggestion.value, self.festival.pk)
 
@@ -255,7 +256,7 @@ def bank(op, amount, date=datetime.date(2025, 10, 10), org=None):
         worktags['student_organization'] = org
     return WorkdayTransaction.objects.create(
         operational_transaction=op, accounting_date=date, net_amount=Decimal(amount),
-        supplier='Gateway Productions', worktags_json=worktags)
+        supplier='Riverside Productions', worktags_json=worktags)
 
 
 def revenue(event, amount, op, date=datetime.date(2025, 10, 20), **kwargs):
@@ -277,7 +278,7 @@ class EventFinancialsTests(TestCase):
     """ One show's figures, and the decisions inside them. """
 
     def setUp(self):
-        self.event = make_event('Pan Asian Festival', when(2025, 10, 4))
+        self.event = make_event('Paper Lantern Festival', when(2025, 10, 4))
 
     def test_received_costs_and_margin(self):
         revenue(self.event, '5000.00', 'R1')
@@ -458,7 +459,7 @@ class EventPnlPageTests(FinanceViewTestCase):
 
     def setUp(self):
         super().setUp()
-        self.event = make_event('Pan Asian Festival', when(2025, 10, 4))
+        self.event = make_event('Paper Lantern Festival', when(2025, 10, 4))
         revenue(self.event, '1000.00', 'R1')
         cost(self.event, '-3000.00', 'C1')
 
@@ -468,9 +469,26 @@ class EventPnlPageTests(FinanceViewTestCase):
     def test_it_lists_the_event_and_its_margin(self):
         self.grant('view_subledger')
         response = self.client.get(reverse('finance:events') + '?fy=2026')
-        self.assertContains(response, 'Pan Asian Festival')
+        self.assertContains(response, 'Paper Lantern Festival')
         self.assertContains(response, '($2,000.00)')
         self.assertContains(response, 'Cost LNL more than it brought in')
+
+    def test_the_rows_are_paged_and_the_totals_are_not(self):
+        self.grant('view_subledger')
+        revenue(make_event('Talent Show', when(2025, 11, 1)), '900.00', 'R2')
+        revenue(make_event('Film Night', when(2025, 11, 8)), '100.00', 'R3')
+        address = reverse('finance:events') + '?fy=2026'
+        whole = self.client.get(address)
+        self.assertNotContains(whole, 'lnl-pager')
+        with mock.patch('finance.views.events.ROWS_PAGE', 2):
+            first, last = self.client.get(address), self.client.get(address + '&page=2')
+        self.assertContains(first, 'lnl-pager')
+        self.assertEqual((len(first.context['rows']), len(last.context['rows'])), (2, 1))
+        self.assertEqual([row['event'] for row in [*first.context['rows'], *last.context['rows']]],
+                         [row['event'] for row in whole.context['rows']])
+        for page in (first, last):
+            self.assertEqual(page.context['totals'], whole.context['totals'])
+            self.assertEqual(page.context['flag_options'], whole.context['flag_options'])
 
     def test_a_flag_narrows_the_table_but_not_the_totals(self):
         self.grant('view_subledger')
@@ -533,7 +551,7 @@ class EventPageFinancePanelTests(FinanceViewTestCase):
         for codename in ('view_events', 'view_event_billing'):
             self.user.user_permissions.add(
                 Permission.objects.get(codename=codename, content_type__app_label='events'))
-        self.event = make_event('Pan Asian Festival', when(2025, 10, 4))
+        self.event = make_event('Paper Lantern Festival', when(2025, 10, 4))
         cost(self.event, '-3000.00', 'C1')
 
     def _get(self):
@@ -577,7 +595,7 @@ class QueueEventTests(FinanceViewTestCase):
     def _line(self, op, memo):
         return WorkdayTransaction.objects.create(
             operational_transaction=op, accounting_date=datetime.date(2025, 10, 10),
-            net_amount=Decimal('-100.00'), supplier='Gateway Productions', memo=memo,
+            net_amount=Decimal('-100.00'), supplier='Riverside Productions', memo=memo,
             worktags_json={'ledger_account': '71500:Rent - Equipment',
                            'spend_category': 'Rent - Equipment'})
 
@@ -603,8 +621,8 @@ class QueueEventTests(FinanceViewTestCase):
 
     def test_a_guess_is_a_chip_aimed_at_the_event_picker(self):
         """ queue.js finds the picker's hidden input from the chip's target. """
-        festival = make_event('Pan Asian Festival', when(2025, 10, 5))
-        txn = self._line('Q3', 'WPI Pan Asian Festival lighting and sound rental')
+        festival = make_event('Paper Lantern Festival', when(2025, 10, 5))
+        txn = self._line('Q3', 'WPI Paper Lantern Festival lighting and sound rental')
         row, response = self._row(txn)
         self.assertNotIn('linked_event', row['form'].autofilled)
         self.assertContains(response, 'data-target="id_txn%s-linked_event_text"' % txn.pk)

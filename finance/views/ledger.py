@@ -30,13 +30,13 @@ from django.views.decorators.http import require_POST
 
 import reversion
 from finance.checks import record_overrides
+from finance.downloads import csv_response
 from finance.filters import FilterState, back_to, filter_context, get_filter_state
 from finance.forms import BulkActionForm
 from finance.locks import locks_books
 from finance.models import (FundSource, MultiBilling, ParsedTransaction, ProjectTag, SpendCategory,
                             TransactionStatus, money)
 from finance.reports import Period, csv_cell
-from finance.views.reports import csv_response
 from finance.views.shared import EDIT_BOOKS, say_form_errors, say_refused
 
 #: The columns that start hidden, by their ``data-col`` in the template. The

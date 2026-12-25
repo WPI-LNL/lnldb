@@ -5,8 +5,8 @@ The end of billing: closing events from the Billing page, and the weekly digest.
   or ticked together, exactly as the event page's Close button does, by the
   same permission. A multi-bill's row closes each of its open events. An
   event money is still owed on (marked paid, with less filed from Workday
-  than was billed) is refused; a bill from before the books start has
-  nothing filed to count, and is not.
+  than was billed) is a check, saved past with a reason; a bill from before
+  the books start has nothing filed to count, and is closed as it is.
 * **The digest.** What the ``billing_digest`` command emails the Treasurer:
   bills the client has not answered and ISDs not yet approved, past the days
   set in Finance Configuration, and events ready to close.
@@ -14,6 +14,7 @@ The end of billing: closing events from the Billing page, and the weekly digest.
 import datetime
 from decimal import Decimal
 from io import StringIO
+from unittest import mock
 
 from django.conf import settings
 from django.core import mail
@@ -26,7 +27,7 @@ from reversion.models import Version
 from events.models import BaseEvent
 from events.tests.generators import OrgFactory
 from finance import billing
-from finance.models import FinanceSettings, NoBillNeeded
+from finance.models import FinanceSettings, NoBillNeeded, RuleOverride
 from finance.tests.test_bill_payments import filed, payment, recorded
 from finance.tests.test_billing_page import bill, days_ago, multibill, show
 from finance.tests.test_revenue_sources import CacheResetMixin
@@ -52,7 +53,7 @@ def no_bill(event, user=None):
 # ---------------------------------------------------------------------------
 
 class CloseTests(CacheResetMixin, FinanceViewTestCase):
-    """ The Paid and No bill needed tabs close events, and refuse while money is owed. """
+    """ The Paid and No bill needed tabs close events, and ask why while money is owed. """
 
     def setUp(self):
         super().setUp()
@@ -110,18 +111,53 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
         self.assertContains(response, 'Closed 2 events: Film 1, Film 2.')
         self.assertTrue(all(BaseEvent.objects.get(pk=film.pk).closed for film in films))
 
-    def test_money_still_owed_is_refused(self):
-        gala = self.paid('Spring Gala')
-        response = self.close('e%s' % gala.pk)
-        self.assertContains(response, 'Not closed, because money is still owed. Spring Gala: none of the $500.00 '
-                                      'billed has been received. Settle the payment in the queue')
-        self.assertFalse(BaseEvent.objects.get(pk=gala.pk).closed)
+    def anyway(self, response, reason='Written off'):
+        return {'override-tokens': response.context['override'].initial['tokens'],
+                'override-confirm': 'on', 'override-reason': reason}
 
-    def test_part_filed_is_refused_with_what_is_missing(self):
+    def test_money_still_owed_asks_why(self):
+        gala = self.paid('Spring Gala')
+        key = 'e%s' % gala.pk
+        first = self.close(key)
+        self.assertContains(first, 'Spring Gala still has $500.00 owed: none of the $500.00 billed has been received.')
+        self.assertContains(first, 'Save anyway')
+        self.assertFalse(BaseEvent.objects.get(pk=gala.pk).closed)
+        # Ticked with no reason closes nothing, and asks for one.
+        self.assertContains(self.close(key, **self.anyway(first, reason='')), 'Say why, to save anyway.')
+        self.assertFalse(BaseEvent.objects.get(pk=gala.pk).closed)
+        self.assertFalse(RuleOverride.objects.exists())
+
+        response = self.close(key, **self.anyway(first))
+        self.assertContains(response, 'Closed 1 event: Spring Gala.')
+        gala = BaseEvent.objects.get(pk=gala.pk)
+        self.assertEqual((gala.closed, gala.closed_change.by), (True, self.user))
+        override = RuleOverride.objects.get()
+        self.assertEqual((override.rule, override.fingerprint, override.reason, override.created_by, override.record),
+                         ('closed-money-owed', '500.00', 'Written off', self.user, gala.billings.get()))
+        # The event's Billing tab goes on saying so.
+        self.assertContains(self.client.get(reverse('events:detail', args=[gala.pk])), 'Saved despite a check')
+
+    def test_part_filed_says_what_is_missing(self):
         gala = self.paid('Spring Gala', received='200.00')
         response = self.close('e%s' % gala.pk)
-        self.assertContains(response, 'Spring Gala: $300.00 of the $500.00 billed has not been received')
+        self.assertContains(response, 'Spring Gala still has $300.00 owed: $300.00 of the $500.00 billed has not been '
+                                      'received.')
         self.assertFalse(BaseEvent.objects.get(pk=gala.pk).closed)
+
+    def test_a_reason_covers_only_the_amount_that_was_shown(self):
+        gala = self.paid('Spring Gala', received='200.00')
+        first = self.close('e%s' % gala.pk)
+        filed(gala, '100.00', days_ago(1))
+        again = self.close('e%s' % gala.pk, **self.anyway(first))
+        self.assertContains(again, 'Spring Gala still has $200.00 owed')
+        self.assertFalse(BaseEvent.objects.get(pk=gala.pk).closed)
+
+    def test_marked_unpaid_again_the_reason_is_no_longer_needed(self):
+        gala = self.paid('Spring Gala')
+        self.close('e%s' % gala.pk, **self.anyway(self.close('e%s' % gala.pk)))
+        BaseEvent.objects.filter(pk=gala.pk).update(state='reviewed')
+        self.client.post(reverse('finance:bill-unpaid', args=[gala.pk, gala.billings.get().pk]))
+        self.assertIsNotNone(RuleOverride.objects.get().cleared_on)
 
     def test_overpaid_is_closed(self):
         gala = self.paid('Spring Gala', received='520.00')
@@ -133,12 +169,14 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
         self.close('e%s' % old.pk)
         self.assertTrue(BaseEvent.objects.get(pk=old.pk).closed)
 
-    def test_the_rest_are_closed_when_one_is_refused(self):
+    def test_the_rest_are_closed_when_one_is_asked_about(self):
         gala = self.paid('Spring Gala')
         ball = self.paid('Winter Ball', received='500.00')
         response = self.close('e%s' % gala.pk, 'e%s' % ball.pk)
         self.assertContains(response, 'Closed 1 event: Winter Ball.')
-        self.assertContains(response, 'Not closed, because money is still owed. Spring Gala')
+        self.assertContains(response, 'Spring Gala still has $500.00 owed')
+        self.assertContains(response, 'name="close" value="e%s"' % gala.pk)
+        self.assertNotContains(response, 'name="close" value="e%s"' % ball.pk)
         self.assertEqual(list(BaseEvent.objects.filter(state='closed')), [BaseEvent.objects.get(pk=ball.pk)])
 
     def test_an_event_that_is_not_over_is_refused(self):
@@ -191,13 +229,16 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
         self.grant()
         self.assertEqual(self.client.post(self.url, {'only': 'e%s' % gala.pk}).status_code, 403)
 
-    def test_the_paid_tab_offers_close_except_where_money_is_owed(self):
+    def test_the_paid_tab_offers_no_tick_where_money_is_owed(self):
         gala = self.paid('Spring Gala', received='500.00')
         ball = self.paid('Winter Ball', received='200.00')
         response = self.client.get(self.paid_tab)
         self.assertContains(response, 'name="close" value="e%s"' % gala.pk)
         self.assertContains(response, 'name="only" value="e%s"' % gala.pk)
-        self.assertNotContains(response, 'value="e%s"' % ball.pk)
+        self.assertNotContains(response, 'name="close" value="e%s"' % ball.pk)
+        self.assertContains(response, '<button type="submit" form="fin-close-form" name="only" value="e%s" class="btn '
+                                      'btn-outline-secondary" title="Money is still owed, so it asks why">Close…'
+                                      '</button>' % ball.pk, html=True)
         self.assertContains(response, '$300.00 not received')
         self.assertContains(response, 'Close the ticked events')
         # Paid, so not offered Mark paid again, though what was filed covers it.
@@ -210,6 +251,20 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
         self.assertContains(response, 'name="only" value="e%s"' % rehearsal.pk)
         self.assertContains(response, 'Close the ticked events')
         self.assertContains(response, reverse('finance:no-bill-needed-undo', args=[rehearsal.pk]))
+
+    def test_a_long_tab_is_paged_and_counts_every_row(self):
+        for number in range(3):
+            no_bill(show('Rehearsal %s' % number, start=days_ago(5)), self.user)
+        tab = reverse('finance:billing') + '?stage=no-bill-needed&fy=all'
+        self.assertNotContains(self.client.get(tab), 'lnl-pager')
+        with mock.patch('finance.views.billing.ROWS_PAGE', 2):
+            first, last = self.client.get(tab), self.client.get(tab + '&page=2')
+        self.assertContains(first, 'No bill needed <span class="lnl-count">3</span>')
+        self.assertContains(first, 'lnl-pager')
+        self.assertContains(first, 'Tick every event on this page')
+        self.assertEqual((len(first.context['rows']), len(last.context['rows'])), (2, 1))
+        names = [item.name for item in first.context['rows']] + [item.name for item in last.context['rows']]
+        self.assertEqual(sorted(names), ['Rehearsal 0', 'Rehearsal 1', 'Rehearsal 2'])
 
     def test_the_reasons_are_the_real_ones_only(self):
         """ A radio list with a dash in it opens with the dash chosen. """

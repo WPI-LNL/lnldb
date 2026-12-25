@@ -1,13 +1,14 @@
 """The dashboard's figures (finance.calculators), against numbers small enough to add up by hand."""
+import colorsys
 import datetime
 from decimal import Decimal
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from events.tests.generators import (CategoryFactory, Event2019Factory, OrgFactory, ServiceFactory,
                                      ServiceInstanceFactory)
-from finance.calculators import (cash_flow_by_month, client_type_breakdown, project_composition,
-                                 revenue_by_client, revenue_rows, service_mix, spend_by_category)
+from finance.calculators import (CLIENT_TYPE_COLORS, SERIES_COLORS, cash_flow_by_month, client_type_breakdown,
+                                 project_composition, revenue_by_client, revenue_rows, service_mix, spend_by_category)
 from finance.models import ClientType, ParsedTransaction, ProjectTag, WorkdayTransaction
 from finance.tests.util import category, fund, revenue_source
 
@@ -31,6 +32,15 @@ def slice_(parent, amount, date=None, **kwargs):
     return ParsedTransaction.objects.create(
         parent_transaction=parent, amount=Decimal(amount),
         effective_date=date or parent.accounting_date, **kwargs)
+
+
+class ChartColorTests(SimpleTestCase):
+    def test_no_chart_color_is_purple(self):
+        """ Purple means Projection everywhere on the site (DESIGN.md, "The two sides"). """
+        for color in (*SERIES_COLORS, *CLIENT_TYPE_COLORS.values()):
+            hue, _, saturation = colorsys.rgb_to_hls(*(int(color[at:at + 2], 16) / 255 for at in (1, 3, 5)))
+            self.assertFalse(250 < hue * 360 < 330 and saturation > 0.15, color)
+        self.assertEqual(len(set(SERIES_COLORS)), len(SERIES_COLORS))
 
 
 class SpendByCategoryTests(TestCase):

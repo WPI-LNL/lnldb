@@ -82,7 +82,7 @@ class FormMixin:
         storage.enable()
         self.addCleanup(storage.disable)
         self.fr = FundingRequest.objects.create(
-            name='Film Posters and Concessions', reference='F.27.16', fiscal_year=2027,
+            name='Film Posters and Popcorn', reference='F.27.16', fiscal_year=2027,
             date_approved=datetime.date(2026, 9, 3))
         self.posters = FRLineItem.objects.create(funding_request=self.fr, name='Posters',
                                                  amount_awarded=Decimal('300.00'), sort_order=1)
@@ -226,7 +226,7 @@ class GatherTests(FormMixin, CacheResetMixin, TestCase):
     def test_spending_in_the_queue_that_quotes_the_request(self):
         velcro = supplier_line('Velcro, consumables, (F.27.16)', '-25.00')
         supplier_line('Tape, consumables, (F.27.161)', '-10.00')
-        sga_line('F.27.16 Film Posters and Concessions', '120.00')
+        sga_line('F.27.16 Film Posters and Popcorn', '120.00')
         self.assertEqual(gather(self.fr).unsettled, [velcro])
 
     def test_spending_in_the_queue_that_quotes_an_unnumbered_request(self):
@@ -255,7 +255,7 @@ class ReportTests(FormMixin, CacheResetMixin, TestCase):
         self.buy(self.posters, '120.00', 10, receipt=('posters.pdf', pdf()))
         report = fr_report_form(self.fr)
         self.assertEqual(report.title, 'Funding Request Report Form')
-        self.assertEqual(report.period, 'FY27 · F.27.16 Film Posters and Concessions')
+        self.assertEqual(report.period, 'FY27 · F.27.16 Film Posters and Popcorn')
         self.assertEqual([section.title for section in report.sections], ['Posters', 'Concessions'])
         posters = report.sections[0]
         self.assertEqual(posters.rows[0].cells['receipt'], 1)
@@ -369,7 +369,7 @@ class PDFTests(FormMixin, CacheResetMixin, TestCase):
         self.assertIn('page 1 of 2', receipts[2])
         self.assertIn('page 2 of 2', receipts[3])
         breakdown = ' '.join(page.extract_text() for page in pages[:-4])
-        for words in ('F.27.16', 'Film Posters and Concessions', 'Posters', 'Concessions',
+        for words in ('F.27.16', 'Film Posters and Popcorn', 'Posters', 'Concessions',
                       '$195.00'):
             self.assertIn(words, breakdown)
 
@@ -450,7 +450,7 @@ class ReportFormPageTests(FormMixin, CacheResetMixin, FinanceViewTestCase):
         self.assertOk(response)
         self.assertEqual(response.context['fr'], self.fr)
         self.assertEqual([fr.name for fr in response.context['fr_choices']],
-                         ['Absent', 'Film Posters and Concessions'])
+                         ['Absent', 'Film Posters and Popcorn'])
         self.assertContains(response, 'Spent, of $300.00 approved')
 
     def test_a_request_from_another_year_is_offered_when_asked_for(self):

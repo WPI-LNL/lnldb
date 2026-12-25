@@ -67,6 +67,7 @@ RULES = {
     'po-double-count': "Settled despite an open purchase order encumbrance",
     # Billing.
     'worktag-format': "Worktag not in Workday's format",
+    'worktag-unconfirmed': "Worktag not confirmed with the client",
     'isd-format': "ISD number not in Workday's format",
     'isd-twice': "One ISD recorded on two bills",
     'isd-after-today': "ISD created after the day it was recorded",
@@ -76,6 +77,7 @@ RULES = {
     'percent-range': "Fee or discount beyond 100%",
     'rental-credit': "Sub-rental entered as a credit",
     'mixed-clients': "One multi-bill for different clients",
+    'closed-money-owed': "Closed with money still owed",
     # Balances.
     'transfer-fund-elsewhere': "Transfer names a fund held in another account",
     # Ways through a fixed rule (finance.corrections), recorded the same way.
@@ -84,10 +86,10 @@ RULES = {
 }
 
 #: Checks about a moment rather than a state: charging a line nobody had
-#: approved, or settling past an open encumbrance. A later save doesn't trip
-#: them again (the entry is already on the line, the charge already settled)
-#: and that is no reason to call the override no longer needed.
-ONE_OFF_RULES = frozenset(('line-not-approved', 'po-double-count', 'side-moved'))
+#: approved, settling past an open encumbrance, or closing an event still
+#: owed for. A later save doesn't trip them again (the entry is already on the
+#: line, the charge already settled) and that is no reason to call the override no longer needed.
+ONE_OFF_RULES = frozenset(('line-not-approved', 'po-double-count', 'side-moved', 'closed-money-owed'))
 
 #: Checks a page lets through with a box it already had (note_override),
 #: so a save past one isn't news to whoever ticked it.

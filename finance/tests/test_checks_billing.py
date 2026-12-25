@@ -54,13 +54,13 @@ class BillChecksTests(SaveAnywayMixin, FinanceViewTestCase):
         self.isd_url = reverse('finance:bill-isd', args=[self.gala.pk, self.bill.pk])
 
     def isd_data(self, number, **extra):
-        data = {'worktag': '1234-CC', 'fund': '110', 'amount': '250.00', 'entered_on': TODAY.isoformat(),
+        data = {'confirmed': 'on', 'worktag': '1234-CC', 'fund': '110', 'amount': '250.00', 'entered_on': TODAY.isoformat(),
                 'isd_number': number}
         data.update(extra)
         return data
 
     def test_an_odd_worktag_saved_anyway(self):
-        data = {'worktag': 'GRANT-2026', 'fund': '110'}
+        data = {'worktag': 'GRANT-2026', 'fund': '110', 'confirmed': 'on'}
         first = self.client.post(self.worktag_url, data)
         self.assertContains(first, "This isn't how it normally goes")
         response = self.client.post(self.worktag_url, dict(data, **self.anyway(first, 'Grant worktag')),
@@ -79,18 +79,65 @@ class BillChecksTests(SaveAnywayMixin, FinanceViewTestCase):
         self.assertContains(self.client.get(self.isd_url), 'Saved despite a check')
 
     def test_a_worktag_put_right_clears_it(self):
-        data = {'worktag': 'GRANT-2026', 'fund': '110'}
+        data = {'worktag': 'GRANT-2026', 'fund': '110', 'confirmed': 'on'}
         first = self.client.post(self.worktag_url, data)
         self.client.post(self.worktag_url, dict(data, **self.anyway(first)))
-        self.client.post(self.worktag_url, {'worktag': '1234-CC', 'fund': '110'})
+        self.client.post(self.worktag_url, {'worktag': '1234-CC', 'fund': '110', 'confirmed': 'on'})
         self.assertEqual(self.rules_on(self.bill), [])
         self.assertIsNotNone(RuleOverride.objects.get().cleared_on)
+
+    def test_a_worktag_the_client_has_not_confirmed(self):
+        data = {'worktag': '1234-cc', 'fund': '110'}
+        first = self.client.post(self.worktag_url, data)
+        self.assertContains(first, "The client hasn&#x27;t confirmed 1234-CC.")
+        self.bill.refresh_from_db()
+        self.assertIsNone(self.bill.worktag_charged or None)
+        self.client.post(self.worktag_url, dict(data, **self.anyway(first, 'Same as every month')))
+        self.bill.refresh_from_db()
+        self.assertEqual(self.bill.worktag_charged, '1234-CC')
+        self.assertEqual(self.rules_on(self.bill), ['worktag-unconfirmed'])
+        # Said wherever the worktag is: the Billing page's row and the event's own page.
+        tab = reverse('finance:billing') + '?fy=all&stage='
+        self.assertContains(self.client.get(tab + 'create-isd'), 'Not confirmed')
+        self.grant('view_event_billing')
+        event_page = self.client.get(reverse('events:detail', args=[self.gala.pk]))
+        self.assertContains(event_page, "The client hasn't confirmed the worktag 1234-CC")
+        self.assertContains(event_page, 'Same as every month')
+        # The row's own Record ISD doesn't ask again, and the ISD keeps the tag.
+        response = self.client.post(self.isd_url, self.isd_data('25000001-ISD', confirmed=''))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.rules_on(self.bill), ['worktag-unconfirmed'])
+        self.assertContains(self.client.get(tab + 'waiting-on-approval'), 'Not confirmed')
+        # Confirmed after all.
+        self.client.post(self.worktag_url, dict(data, confirmed='on'))
+        self.assertEqual(self.rules_on(self.bill), [])
+        self.assertNotContains(self.client.get(tab + 'waiting-on-approval'), 'Not confirmed')
+
+    def test_an_isd_on_a_worktag_nobody_confirmed_asks_too(self):
+        first = self.client.post(self.isd_url, self.isd_data('25000001-ISD', confirmed=''))
+        self.assertContains(first, "The client hasn&#x27;t confirmed 1234-CC.")
+        self.bill.refresh_from_db()
+        self.assertIsNone(self.bill.isd_number)
+
+    def test_a_worktag_from_the_clients_form_needs_no_tick(self):
+        self.gala.worktag = '1234-CC'
+        self.gala.save()
+        self.assertEqual(self.client.post(self.worktag_url, {'worktag': '1234-CC', 'fund': '110'}).status_code, 302)
+        self.assertFalse(RuleOverride.objects.exists())
+
+    def test_an_odd_worktag_nobody_confirmed_is_one_page(self):
+        data = {'worktag': 'GRANT-2026', 'fund': '110'}
+        first = self.client.post(self.worktag_url, data)
+        self.assertEqual([tripped.rule for tripped in first.context['override'].checks],
+                         ['worktag-format', 'worktag-unconfirmed'])
+        self.client.post(self.worktag_url, dict(data, **self.anyway(first)))
+        self.assertEqual(self.rules_on(self.bill), ['worktag-format', 'worktag-unconfirmed'])
 
     def test_the_worktag_form_leaves_the_isd_checks_alone(self):
         first = self.client.post(self.isd_url, self.isd_data('ISD-7'))
         self.client.post(self.isd_url, dict(self.isd_data('ISD-7'), **self.anyway(first)))
         self.assertEqual(self.rules_on(self.bill), ['isd-format'])
-        self.client.post(self.worktag_url, {'worktag': '1234-CC', 'fund': '110'})
+        self.client.post(self.worktag_url, {'worktag': '1234-CC', 'fund': '110', 'confirmed': 'on'})
         self.assertEqual(self.rules_on(self.bill), ['isd-format'])
 
     def test_an_isd_after_today_saved_anyway_then_removed(self):
@@ -158,7 +205,7 @@ class OneISDOnTwoBillsTests(SaveAnywayMixin, FinanceViewTestCase):
                          self.isd_data('250.00'))
 
     def isd_data(self, amount):
-        return {'worktag': '1234-CC', 'fund': '110', 'amount': amount, 'entered_on': TODAY.isoformat(),
+        return {'confirmed': 'on', 'worktag': '1234-CC', 'fund': '110', 'amount': amount, 'entered_on': TODAY.isoformat(),
                 'isd_number': '25000001-ISD'}
 
     def save_on_both(self):
