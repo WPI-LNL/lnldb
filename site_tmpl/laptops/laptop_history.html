@@ -1,4 +1,5 @@
 {% extends 'base_admin.html' %}
+{% load lnldb_tags %}
 
 {% block title %}Laptop History: {{ laptop }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'laptops:list' %}">&larr; Laptops</a>{% endblock %}
@@ -6,6 +7,7 @@
 {% block page_sub %}{{ laptop }}{% endblock %}
 
 {% block page %}
+    {% include 'partials/_find_form.html' with label="Find a person" placeholder="Find a person" %}
     <ul class="list-group">
         {% for retrieval in retrievals %}
             <li class="list-group-item">
@@ -13,7 +15,8 @@
                 {% if retrieval.admin %}Administrator{% else %}User{% endif %} password retrieved by {{ retrieval.user }}
             </li>
         {% empty %}
-            <li class="list-group-item">No lookups yet.</li>
+            <li class="list-group-item">{% if request.GET.q %}No matches.{% else %}No lookups yet.{% endif %}</li>
         {% endfor %}
     </ul>
+    {% pager retrievals %}
 {% endblock %}

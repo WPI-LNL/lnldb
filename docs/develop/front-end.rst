@@ -488,7 +488,9 @@ something a class can say; the exceptions are a table column's width and what a 
 A scan can't see everything. It won't notice a new list of events with no Projection bar, or a shadow on a panel.
 
 Lists that can be long carry a find box: ``<input data-lnl-find="#table-id">`` hides the rows that don't match as you
-type (``static/js/lnl.js``). Without JavaScript every row stays on screen.
+type (``static/js/lnl.js``). Without JavaScript every row stays on screen. A list in pages asks the server instead, so
+it looks through every page: ``partials/_find_form.html`` sends ``?q=``, and the view narrows its rows by it
+(``data.search.text_matches``).
 
 The event list
 --------------
@@ -586,8 +588,7 @@ Confirm step and a 2012 event's edit form, which add an event's services after t
 (the event page), the list at the left for editing one.
 
 A long form is one page in sections instead (``lnl-form-section``, an ``h2.lnl-section-title`` each), as on the meeting
-form (``meeting_form.html``) and the event form (``event_form.html``). The event form adds two pieces a long form can
-use:
+form (``meeting_form.html``) and the event form (``event_form.html``). Both use two pieces any long form can:
 
 - ``lnl-form-with-nav`` around a ``nav.lnl-form-nav`` and the form: from 992px up, the list of sections stays at the
   left, each link a ``data-section`` naming its section's id, with an ``lnl-tag-danger`` saying how many boxes need

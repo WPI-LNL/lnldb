@@ -1,10 +1,15 @@
 """The laptop pages: who may open the list, the passwords and the log, and that each look at a password is logged."""
+import importlib
 import logging
+from io import StringIO
 
-from django.contrib.auth.models import Permission
+from django.apps import apps
+from django.contrib.auth.models import Group, Permission
+from django.core.management import call_command
 from django.urls.base import reverse
 
 from data.tests.util import ViewTestCase
+from events.tests.generators import UserFactory
 from . import models
 
 
@@ -42,6 +47,33 @@ class LaptopTestCase(ViewTestCase):
         self.assertOk(resp)
         self.assertContains(resp, "Administrator password retrieved by")
         self.assertOk(self.client.get(reverse("laptops:history", args=[self.retired.pk])), 404)
+
+    def test_the_log_comes_in_pages_and_finds_a_person_on_any(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="view_laptop_history"))
+        url = reverse("laptops:history", args=[self.laptop.pk])
+        first = models.LaptopPasswordRetrieval.objects.create(
+            laptop=self.laptop, user=UserFactory.create(first_name="Zoe", last_name="Zimmer"), admin=False)
+
+        def add(n):
+            for _ in range(n):
+                models.LaptopPasswordRetrieval.objects.create(
+                    laptop=self.laptop, user=UserFactory.create(first_name="Extra", last_name="Person"), admin=False)
+        self.assertQueriesHold(url, add)
+        add(50)
+        page = self.client.get(url)
+        self.assertEqual((len(page.context['retrievals']), page.context['retrievals'].paginator.num_pages), (50, 2))
+        self.assertNotContains(page, "Zimmer")
+        self.assertEqual(list(self.client.get(url, {'q': 'zoe zim'}).context['retrievals']), [first])
+
+    def test_active_members_may_see_the_admin_password(self):
+        grant = importlib.import_module('devices.migrations.0015_active_members_see_the_admin_password').grant_to_active
+        grant(apps, None)  # no Active group: nothing to do
+        active = Group.objects.create(name="Active")
+        for _ in range(2):  # safe to run again
+            grant(apps, None)
+        self.assertEqual([permission.codename for permission in active.permissions.all()], ['retrieve_admin_password'])
+        call_command('loaddata', 'fixtures/groups.json', stdout=StringIO())
+        self.assertTrue(Group.objects.get(name="Active").permissions.filter(codename='retrieve_admin_password').exists())
 
     def test_laptop_user_password(self):
         url = reverse("laptops:user-password", args=[self.laptop.pk])
