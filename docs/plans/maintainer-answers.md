@@ -143,6 +143,8 @@ The questions of the fourth deep review (`deep-review-2026-12-24-2.md`). **Nothi
 
 **Code and the deploy**
 
+- **Seeded data stays in the migrations for now.** Taking it out is the long-term plan before the merge to `master`, but the fixtures come first: their structure (perhaps JSON, as in production), how they are filled, and how sensitive data is kept apart (perhaps two or three sets by sensitivity). None of that is decided, so remove no seeds.
+- **The admin is to be clean, powerful, easy to use and in control of everything.** Nothing is hardcoded without a really good reason. The review's session does this work, and takes the names read by code with it.
 - Close the site in Apache while the deploy migrates.
 - *Build:* object rules in a fixed order, cheapest first; the rules in `finance/billing_forms.py` moved to `billing.py`; docutils and Pillow updated with the next round; the `ProjectTags` picker and the five Slack settings no code reads removed.
 - **Not decided:** where Dependabot should point. To check in the database: whether the meeting location in `docs/help/meetings/meeting-details.rst` really has a long dash.
