@@ -11,8 +11,8 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.models import Officer
-from projection.models import FilmShowing, Night
+from accounts.models import MembershipSettings, Officer
+from projection.models import FilmShowing, Night, PITLevel
 from data.models import HomeSection
 from events import home, terms
 from events.models import CCReport, Category, CrewAttendanceRecord, EventKind, Hours
@@ -249,13 +249,18 @@ class NewHomeSectionTests(TestCase):
         self.now = timezone.now()
         self.general = MeetingType.objects.get_or_create(name='General')[0]
         self.exec_board = MeetingType.objects.get_or_create(name='Exec')[0]
+        MembershipSettings.objects.update_or_create(pk=1, defaults={'meeting_type': self.general})
 
-    def test_next_meeting_defaults_to_general(self):
+    def test_next_meeting_defaults_to_the_kind_that_keeps_a_member_active(self):
         Meeting.objects.create(meeting_type=self.general, datetime=self.now + timedelta(days=3))
         Meeting.objects.create(meeting_type=self.exec_board, datetime=self.now + timedelta(days=2))
         Meeting.objects.create(meeting_type=self.general, datetime=self.now + timedelta(days=30))
         rows = [s for s in home.build(_member()) if s.key == 'meeting'][0].rows
         self.assertEqual([r['meeting'].meeting_type for r in rows], [self.general])
+        for kind, shown in ((self.exec_board, [self.exec_board]), (None, [self.exec_board, self.general])):
+            MembershipSettings.objects.update(meeting_type=kind)
+            rows = [s for s in home.build(_member()) if s.key == 'meeting'][0].rows
+            self.assertEqual([r['meeting'].meeting_type for r in rows], shown)
 
     def test_next_meeting_follows_the_kinds_you_attend(self):
         user = _member()
@@ -588,8 +593,12 @@ class SecretarySectionTests(TestCase):
 
     def test_active_status_counts_come_from_the_dashboard(self):
         counts = _section(self.secretary, 'membership').counts
+        self.assertNotIn('Waiting on PIT1', [label for label, n, url in counts])  # no PIT is asked for
+        MembershipSettings.objects.update_or_create(pk=1, defaults={
+            'activation_level': PITLevel.objects.create(name_short='P1', name_long='PIT1', ordering=0)})
+        counts = _section(self.secretary, 'membership').counts
         self.assertEqual([label for label, n, url in counts],
-                         ['To activate', 'Waiting on PIT 1', 'Missing a required category', 'To deactivate',
+                         ['To activate', 'Waiting on PIT1', 'Missing a required category', 'To deactivate',
                           'To associate', 'On Away'])
         self.assertEqual({url for label, n, url in counts}, {reverse('accounts:secretary_dashboard')})
 

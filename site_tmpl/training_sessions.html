@@ -1,23 +1,17 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
 {% comment %}
-    Every training session, newest first (members.views.session_list).
+    Every training session, newest first, in pages (members.views.session_list).
 {% endcomment %}
 {% block title %}Training sessions | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Training sessions{% endblock %}
 {% block page_sub %}Every training recorded, newest first{% endblock %}
 
 {% block page %}
-<div class="lnl-filters d-print-none">
-    <div class="lnl-filter flex-grow-1">
-        <label for="sessions-find" class="visually-hidden">Find a session</label>
-        <input id="sessions-find" class="form-control lnl-find" type="search" placeholder="Find a type, date or trainer"
-               data-lnl-find="#sessions-table" autocomplete="off">
-    </div>
-</div>
+{% include 'partials/_find_form.html' with label="Find a session" placeholder="Find a type, date or trainer" %}
 {% if sessions %}
 <div class="lnl-table-wrap">
-<table class="table table-hover align-middle lnl-table lnl-stack-table" id="sessions-table">
+<table class="table table-hover align-middle lnl-table lnl-stack-table">
     <thead><tr>
         <th>Date</th>
         <th>Type</th>
@@ -38,7 +32,8 @@
     </tbody>
 </table>
 </div>
+{% pager sessions %}
 {% else %}
-    <p class="lnl-empty-state">No trainings recorded yet.</p>
+    <p class="lnl-empty-state">{% if request.GET.q %}No matches.{% else %}No trainings recorded yet.{% endif %}</p>
 {% endif %}
 {% endblock %}

@@ -24,8 +24,8 @@ A record is shown as:
 
 - **Valid**: not revoked, and the expiry date hasn't passed (a training is still valid on its expiry day).
 - **Expired**: the expiry date has passed.
-- **Revoked**: taken away, usually because safety procedures weren't followed. A revoked record shows who revoked it,
-  when and why.
+- **Revoked**: taken away, usually because safety procedures weren't followed. A revoked record shows who revoked it
+  and when. The person, and officers who manage trainings, also see why.
 
 If someone has been trained in the same thing more than once, the lists show the record that counts: a valid one over
 an expired or revoked one, and the one that lasts longest.
@@ -49,7 +49,8 @@ Select `People` > `Training` from the navigation bar. The row of views under the
 - **Authorized for CPD**: the list given to Campus Police of who may call in for LNL and who may work above the Alden
   stage.
 
-Use the search box above either of the first two to find a person, type or date.
+Use the search box above either of the first two to find a person, type or date. On `Sessions`, click `Find`: it looks
+through every page of the list.
 
 You can also see someone's trainings on their profile page, under `Trainings`.
 
@@ -93,7 +94,8 @@ Change a Training Session
 
 Open the session (from `Sessions`, or from the training's link on someone's profile). From its page you can:
 
-- **Edit** the type, date, trainer, notes and default expiry. A new default expiry also goes to everyone who still had
+- **Edit** the date, trainer, notes and default expiry. A session's type is shown but can't be changed here: if it was
+  recorded under the wrong one, write to the `Webmaster <mailto:lnl-w@wpi.edu>`_, who can change it. A new default expiry also goes to everyone who still had
   the old one, unless you untick the box that says so; anyone whose expiry was changed on its own keeps theirs.
 - **Add people** who were trained in the session but left off.
 - **Remove** someone from the session who was recorded in it by mistake. To end someone's training, expire or revoke

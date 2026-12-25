@@ -4,8 +4,9 @@ LNL's are checked out of the multi unit charger (MUC) and back, as key rings are
 (``access/lockbox.py``). Checking out or in ticks the radios in the charger; a hand-off happens away from
 it, so it checks nothing. LNL's radios have no owner, so nobody is told of a move and nothing is sent however long one
 is out (R3). A radio not ticked shows *Missing* until a later check ticks it, and the Repeater Manager group is told the
-first time a check finds it missing, each in the ways they chose in Preferences, as the lockbox tells exec (R9)."""
+first time a check finds it missing, each in the ways they chose in Preferences, as the lockbox tells the President (R9)."""
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
@@ -25,6 +26,10 @@ GROUPS = ('Active', 'Officer', 'Alumni')
 MANAGERS = 'Repeater Manager'
 
 
+#: What someone whose repeater access was revoked is told where they would agree to the guidelines or use a radio.
+REVOKED = "Your repeater access was revoked. Ask the Repeater Manager."
+
+
 def may_hold(user):
     """Whether they may take one of LNL's radios or be handed one: Active, an officer or an alum, and agreed to the
     repeater guidelines (R13)."""
@@ -32,7 +37,10 @@ def may_hold(user):
 
 
 def record_agreement(user, answer):
-    """Save someone's answer to the repeater guidelines: ``User.AGREED`` (dated today) or ``User.NOT_NOW``."""
+    """Save someone's answer to the repeater guidelines: ``User.AGREED`` (dated today) or ``User.NOT_NOW``. Someone
+    whose access was revoked can't answer again: the Repeater Manager gives it back on their profile."""
+    if user.repeater_agreement == user.REVOKED:
+        raise PermissionDenied(REVOKED)
     user.repeater_agreement = answer
     user.repeater_agreed_on = timezone.localdate() if answer == user.AGREED else None
     user.save(update_fields=['repeater_agreement', 'repeater_agreed_on'])
@@ -178,6 +186,9 @@ def decide(radio, by, approve, note=''):
     and for a transfer the new owner too."""
     radio = Radio.objects.select_for_update().get(pk=radio.pk)
     owner, to = radio.owner, radio.transfer_to
+    taker = to or owner
+    if approve and taker.repeater_agreement == taker.REVOKED:
+        raise ValueError("%s's repeater access is revoked." % taker)
     if radio.status == Radio.ASKED:
         radio.status = Radio.ACTIVE if approve else Radio.TURNED_DOWN
         kind = RadioChange.APPROVED if approve else RadioChange.TURNED_DOWN

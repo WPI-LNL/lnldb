@@ -7,10 +7,10 @@ from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import PermissionDenied
 from django.utils.translation import gettext_lazy as _
 
-from helpers.admin import ReadOnlyAdmin
+from helpers.admin import ReadOnlyAdmin, VersionAdmin
 
 from . import graph
-from .models import User, Officer, ProfilePhoto, Radio, RadioChange, RadioMove
+from .models import User, MembershipSettings, Officer, ProfilePhoto, Radio, RadioChange, RadioMove
 
 
 class MemberChangeForm(UserChangeForm):
@@ -22,9 +22,9 @@ class MemberChangeForm(UserChangeForm):
 
 class MemberAdmin(UserAdmin):
     """People in the admin. Superuser status and single permissions are read-only here; superusers change those on
-    the Superusers page. Only a superuser changes or deletes a superuser, and ``User.may_change_login`` says whose
-    username, email and password anyone else may change. Groups and staff status take ``accounts.change_membership``, as
-    groups do on the profile."""
+    the Superusers page. Only a superuser adds someone here, or changes or deletes a superuser. ``User.may_change_login``
+    says whose username and email anyone else may change, and ``User.may_set_password`` whose password. Groups and staff
+    status take ``accounts.change_membership``, as groups do on the profile."""
     form = MemberChangeForm
     readonly_fields = ["is_superuser", "user_permissions"]
 
@@ -47,6 +47,16 @@ class MemberAdmin(UserAdmin):
             fields += ['groups', 'is_staff']
         return fields
 
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is None or request.user.may_set_password(obj):
+            return fieldsets
+        return [(name, {**options, 'fields': [field for field in options['fields'] if field != 'password']})
+                for name, options in fieldsets]
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
     def has_change_permission(self, request, obj=None):
         return super().has_change_permission(request, obj) and self._not_above(request, obj)
 
@@ -59,7 +69,7 @@ class MemberAdmin(UserAdmin):
 
     def user_change_password(self, request, id, form_url=''):
         person = self.get_object(request, unquote(id))  # as Django's page finds them
-        if person is not None and not request.user.may_change_login(person):
+        if person is not None and not request.user.may_set_password(person):
             raise PermissionDenied
         return super().user_change_password(request, id, form_url)
 
@@ -129,6 +139,14 @@ class OfficerAdmin(admin.ModelAdmin):
         if db_field.name == 'img':  # a photo is named after its officer
             kwargs['queryset'] = ProfilePhoto.objects.select_related('officer')
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+@admin.register(MembershipSettings)
+class MembershipSettingsAdmin(VersionAdmin):
+    """The one row of membership settings (``MembershipSettings`` says what each is for)."""
+
+    def has_add_permission(self, request):
+        return not MembershipSettings.objects.exists() and super().has_add_permission(request)
 
 
 @admin.register(Radio)

@@ -4,11 +4,13 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.perms import open_profiles
@@ -99,11 +101,18 @@ def enter_training(request):
 @permission_required('members.view_training', raise_exception=True)
 @require_GET
 def session_list(request):
-    """ Every training session, newest first """
+    """ Every training session, newest first, in pages. ``?q=`` keeps those with every word in what their row shows. """
     # A query with an aggregate ignores Meta.ordering, so the order is given again here
     sessions = Training.objects.select_related('training_type', 'trainer').annotate(
-        people=Count('trainees')).order_by('-date', '-recorded_on')
-    return render(request, 'training_sessions.html', {'sessions': sessions})
+        people=Count('trainees')).order_by('-date', '-recorded_on', '-pk')
+    words = request.GET.get('q', '').lower().split()
+    if words:  # against the dates as they are written, which the database can't do
+        def text(session):
+            days = (date_format(day) for day in (session.date, session.expiration_date) if day)
+            return ' '.join((str(session.training_type), str(session.trainer or ''), *days)).lower()
+        sessions = [session for session in sessions if all(word in text(session) for word in words)]
+    return render(request, 'training_sessions.html', {
+        'sessions': Paginator(sessions, 50).get_page(request.GET.get('page'))})
 
 
 @login_required
@@ -116,6 +125,8 @@ def session_detail(request, pk):
                                                                                  'person__first_name')
     people = [trainee.person for trainee in trainees] + [training.trainer]
     return render(request, 'training_session.html', {'training': training, 'trainees': trainees,
+                                                     'tells_why': [trainee for trainee in trainees
+                                                                   if trainee.tells_why(request.user)],
                                                      'opens': open_profiles(request.user, people),
                                                      'today': timezone.localdate()})
 

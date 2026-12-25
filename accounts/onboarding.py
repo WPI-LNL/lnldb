@@ -57,7 +57,7 @@ class OnboardingUserInfoForm(forms.ModelForm):
             Row(Div('first_name', css_class='col-sm-6'), Div('last_name', css_class='col-sm-6')),
             'nickname',
             'email',
-            _section('Student information'),
+            _section('WPI information'),
             Row(Div('class_year', css_class='col-sm-4')),
             Row(*(Div(name, css_class='col-sm-6') for name in ('student_id', 'wpibox') if name in self.fields)),
         )
@@ -115,11 +115,12 @@ def new_member_welcome(request):
 
 class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
     """The new member wizard: their details, their contact information, then the repeater guidelines, which someone
-    who has already agreed doesn't see. Someone whose profile is locked is sent back to Home, and so is anyone not in
+    who has already agreed, or whose access was revoked, doesn't see. Someone whose profile is locked is sent back to Home, and so is anyone not in
     LNL: the profile form keeps class year, WPI box and WPI ID to members, and the guidelines are theirs to answer."""
     template_name = 'onboarding.html'
     form_list = [OnboardingUserInfoForm, OnboardingContactInfoForm, RepeaterAgreementForm]
-    condition_dict = {'2': lambda wizard: not wizard.request.user.repeater_ok}
+    condition_dict = {'2': lambda wizard: not wizard.request.user.repeater_ok
+                      and wizard.request.user.repeater_agreement != wizard.request.user.REVOKED}
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated and request.user.locked:

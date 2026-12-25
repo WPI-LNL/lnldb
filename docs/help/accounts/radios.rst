@@ -12,6 +12,9 @@ Agree to the repeater guidelines
 Before you use a radio, read the LNL Repeater Guidelines and say whether you agree. You are asked when you set up your
 profile, and at the top of Home until you answer. If you chose `Not now`, open `Checkout` and click `Read and agree`.
 
+The Repeater Manager can revoke someone's repeater access. If yours is revoked, you can't borrow or add a radio, and
+only the Repeater Manager can give it back, so ask them.
+
 Borrow a radio
 --------------
 
@@ -52,6 +55,8 @@ For the Repeater Manager
   someone an ID, open their profile, click `Edit profile` and type it in `MDC`, under `Membership`. `Download for
   radios` has the files for the programming software. `Members` keeps the list, and the files you download, to `Active
   and officers` or `Alumni`, once you click `Show`. LNL's own radios are always in them.
+- To take someone's repeater access away, open their profile, click `Edit profile` and set `Repeater guidelines` to
+  `Revoked`. To give it back, choose another answer there. **Radio IDs** lists everyone whose access is revoked.
 - **Checkout** has `Edit radios`, for adding LNL's radios and ticking the ones that `Can be checked out`.
 
 `Last Modified: December 22, 2026`

@@ -56,8 +56,6 @@ URGENT_HORIZON = datetime.timedelta(days=7)
 MEETING_HORIZON = datetime.timedelta(days=14)
 #: Meetings attended this far back tell which kinds of meeting someone goes to.
 MEETING_HISTORY = datetime.timedelta(days=180)
-#: The meeting type that counts toward staying active (accounts.membership.membership_changes).
-GENERAL_MEETING = 'General'
 
 
 class Section:
@@ -275,24 +273,26 @@ def _checkin(user, now):
 def _next_meetings(user, now):
     """
     Meetings in the next two weeks of the kinds this person goes to: the types they attended in the last six
-    months, or General meetings for someone who hasn't been to one yet.
+    months, or for someone who hasn't been to one yet the kind that keeps a member Active (``MembershipSettings``).
     """
+    from accounts.models import MembershipSettings
     from meetings.models import Meeting
     types = set(Meeting.objects.filter(attendance=user, datetime__gte=now - MEETING_HISTORY)
                 .values_list('meeting_type_id', flat=True))
     meetings = Meeting.objects.filter(datetime__gte=now - datetime.timedelta(hours=1),
                                       datetime__lte=now + MEETING_HORIZON)\
         .select_related('meeting_type', 'location').order_by('datetime')
+    if not types:
+        types = {MembershipSettings.load().meeting_type_id} - {None}
     if types:
         meetings = meetings.filter(meeting_type_id__in=types)
-    else:
-        meetings = meetings.filter(meeting_type__name=GENERAL_MEETING)
     return list(meetings[:2])
 
 
 def _this_term(user, now):
-    """ This person's events crewed, hours and General meetings in the current WPI term (``events/terms.py``), or
-    ``(None, [])`` when no term typed in covers today. """
+    """ This person's events crewed, hours and meetings of the kind that keeps a member Active (``MembershipSettings``;
+    General) in the current WPI term (``events/terms.py``), or ``(None, [])`` when no term typed in covers today. """
+    from accounts.models import MembershipSettings
     from events.terms import term_for
     from meetings.models import Meeting
     term = term_for(timezone.localdate(now))
@@ -302,13 +302,15 @@ def _this_term(user, now):
     hours = user.hours.filter(event__datetime_start__gte=start, event__datetime_start__lte=now)
     events = hours.values('event').distinct().count()
     total = hours.aggregate(n=Sum('hours'))['n'] or 0
-    meetings = Meeting.objects.filter(attendance=user, meeting_type__name=GENERAL_MEETING,
-                                      datetime__gte=start, datetime__lte=now).count()
+    kind = MembershipSettings.load().meeting_type
+    meetings = Meeting.objects.filter(attendance=user, datetime__gte=start, datetime__lte=now)
+    if kind:
+        meetings = meetings.filter(meeting_type=kind)
     profile = reverse('accounts:me')
     return term, [
         ('Events crewed', events, reverse('my:events')),
         ('Hours', float(total), profile),
-        ('General meetings', meetings, profile),
+        ('%s meetings' % kind if kind else 'Meetings', meetings.count(), profile),
     ]
 
 
@@ -578,10 +580,12 @@ def _for_secretary(user, now, allowed):
     if allowed('membership') and user.has_perm('accounts.change_membership'):
         from accounts.membership import membership_changes
         changes = membership_changes()
+        level = changes['rules'].activation_level
         url = reverse('accounts:secretary_dashboard')
         yield Section('membership', 'Active status changes', note='Suggested on the Secretary dashboard', counts=[
             (label, len(changes[key]), url) for label, key in (
-                ('To activate', 'members_to_activate'), ('Waiting on PIT 1', 'members_waiting_on_pit1'),
+                ('To activate', 'members_to_activate'),
+                *([('Waiting on %s' % level.name_long, 'members_waiting_on_pit')] if level else []),
                 ('Missing a required category', 'members_missing_categories'),
                 ('To deactivate', 'members_to_deactivate'), ('To associate', 'members_to_associate'),
                 ('On Away', 'members_on_away'))])

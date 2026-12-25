@@ -88,6 +88,15 @@
                 {% endfor %}
             </ul>
         </section>
+        {% if revoked %}
+        <section class="lnl-section mt-4" aria-labelledby="revoked">
+            <h2 class="lnl-section-title" id="revoked">Repeater access revoked <span class="lnl-count">{{ revoked|length }}</span></h2>
+            <p class="lnl-empty mb-2">Give it back on their profile.</p>
+            <ul class="lnl-links">
+                {% for user in revoked %}<li><a href="{% url 'accounts:detail' user.pk %}">{{ user }}</a></li>{% endfor %}
+            </ul>
+        </section>
+        {% endif %}
         </div>
     {% endpermission %}
 </div>

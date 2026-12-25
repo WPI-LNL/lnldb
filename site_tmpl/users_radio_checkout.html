@@ -15,7 +15,9 @@
 {% endblock %}
 
 {% block page %}
-{% if not request.user.repeater_ok %}
+{% if request.user.repeater_agreement == request.user.REVOKED %}
+    <div class="alert alert-warning" role="alert">Your repeater access was revoked. Ask the Repeater Manager.</div>
+{% elif not request.user.repeater_ok %}
     <div class="alert alert-info" role="alert">
         To check out a radio, first agree to the LNL Repeater Guidelines. <a href="{% url 'accounts:radio-agreement' %}">Read and agree</a>
     </div>

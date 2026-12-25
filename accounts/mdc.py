@@ -54,6 +54,11 @@ def not_agreed():
     return _members().filter(repeater_agreement='')
 
 
+def revoked():
+    """Everyone whose repeater access the Repeater Manager revoked."""
+    return get_user_model().objects.filter(repeater_agreement=get_user_model().REVOKED)
+
+
 def shared_mdcs():
     """Each MDC that more than one member or radio has, as ``(mdc, [names])``. Radios can't tell them apart."""
     holders = {}
