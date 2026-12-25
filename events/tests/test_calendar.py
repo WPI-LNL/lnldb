@@ -202,6 +202,28 @@ class CalendarTests(ViewTestCase):
     def rows(self, name, *args, **ask):
         return json.loads(self.client.get(reverse(name, args=args), ask).content)
 
+    def test_a_calendar_page_comes_with_its_first_months(self):
+        """The months the page opens on are in the page, as the feed would answer for them, so the first drawing waits
+        for no second request. The script uses them only when they were asked for the choices it would ask for."""
+        self.allow('view_events')
+        day = timezone.localtime(self.start).date()
+        pages = (('events:calendar', 'cal:api-everything', 'everything'), ('cal:list', 'cal:api-public', 'public'))
+        for page, feed, which in pages:
+            response = self.client.get(reverse(page), {'date': day.isoformat()})
+            came = response.context['opening']
+            self.assertContains(response, '<script id="lnl-calendar-opening" type="application/json">', count=1)
+            self.assertEqual(came['show'], sorted(choice for choice, _, _ in cal.offered(self.user, which)))
+            first, last = (cal._month(day.year, day.month, by) for by in (-1, 1))
+            self.assertEqual((came['first'], came['last']), ('%04d-%02d' % first, '%04d-%02d' % last))
+            ask = {'start': came['first'] + '-01', 'end': '%04d-%02d-01' % cal._month(day.year, day.month, 2),
+                   'show': ','.join(came['show'])}
+            self.assertEqual(came['entries'], json.loads(self.client.get(reverse(feed), ask).content))
+            self.assertIn('Gala', {entry['title'] for entry in came['entries']})
+        # A day that isn't one opens on today, and December's months run into the next year.
+        self.assertEqual(self.client.get(reverse('events:calendar'), {'date': 'soon'}).status_code, 200)
+        self.assertEqual([cal._month(2026, 12, by) for by in (-1, 1, 2)], [(2026, 11), (2027, 1), (2027, 2)])
+        self.assertEqual(cal._month(2027, 1, -1), (2026, 12))
+
     def test_what_each_calendar_offers(self):
         def chips(which):
             return {kind: on for kind, _, on in cal.offered(self.user, which)}

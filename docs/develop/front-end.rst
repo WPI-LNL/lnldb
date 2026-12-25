@@ -85,6 +85,15 @@ server does:
   browser never has to ask again for one it has. Always name a file with ``{% static %}`` (or finance's
   ``{% asset %}``), never by its address.
 - **Pages are compressed** (``data.middleware.CompressTextMiddleware``).
+- **A page is fetched as the pointer reaches its link.** ``base.html`` gives the browser a list of links it may fetch
+  ahead (``<script type="speculationrules">``): the menus and tabs in the header, the way back, and a record's name in
+  a list (an event, a client, a member, a meeting). On a poor connection the page is then there by the press. Chrome
+  and Edge do it, and other browsers ignore the list. Only add a link that is safe to ask for unasked: never a download
+  or a PDF, which would be made for nothing, and never a link whose address changes a choice the site remembers (the
+  fiscal year, the partition), which would change it without a press.
+- **A calendar comes with its first months.** The page holds what the feed would answer for the month it opens at and
+  the one either side (``events.cal.opening``, drawn by ``partials/_calendar.html``), so its events are drawn with the
+  page and not one request later.
 - **A form is sent once.** After a press on Save, the same form ignores another for six seconds (``lnl.js``, "Sent
   once"), because on slow wifi a second press is the natural thing to do.
 
@@ -431,7 +440,8 @@ something a class can say; the exceptions are a table column's width and what a 
   modals block, which only the Calendar page has (it gives the feed's address). The view gives the page
   ``calendar_show`` from ``events.cal.chips(request, which)``, where ``which`` names an entry of ``events.cal.CALENDARS``
   (the kinds that calendar offers and the ones on at first), and its feed reads ``cal.shown(request, which)``: a new
-  calendar adds an entry there. The script asks the feed for whole months with every chip's kind in ``?show=`` and keeps
+  calendar adds an entry there, and passes ``opening`` (``cal.opening(request, which)``) so the page comes with its first
+  months. The script asks the feed for whole months with every chip's kind in ``?show=`` and keeps
   them, so the Show filter, the side and the views never wait on the server; a feed must send every kind asked for and
   the marks the script narrows by (``kind``, and ``projection``, ``stage`` and ``needsChief`` on events and parts). A
   calendar that isn't drawn from a feed (the Schedule tab) builds on ``lnlCalendar.options``, so every calendar has the

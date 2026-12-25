@@ -331,7 +331,8 @@ A few rules:
   a routine upgrade.
 - If a newer version of something breaks the site, hold it in ``constraints.txt`` with a comment saying what breaks
   and what would let the hold go.
-- The debug toolbar loads only when it is installed and ``DEBUG`` is on, so it never runs in production.
+- The debug toolbar loads only when it is installed, ``DEBUG`` is on and the environment has ``DEBUG_TOOLBAR=1``, so
+  it never runs in production. It is off unless asked for because it makes every page take two to three times as long.
 
 
 Documentation

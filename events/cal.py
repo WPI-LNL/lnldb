@@ -232,19 +232,7 @@ class PublicFacingCalJsonView(View):
     http_method_names = ['get']
 
     def get(self, request, *args, **kwargs):
-        show = shown(request, 'public')
-        events = public(BaseEvent.objects.filter(datetime_end__gte=timezone.now()).exclude(state__in=LOCKED))
-        first, last = asked_for(request)
-        found = entries.with_occurrences(_between(events, first, last)) + terms.calendar_entries(first, last)
-        if 'meeting' in show:
-            # From today on, as its events drop off once they end.
-            today = timezone.localdate()
-            day, last_day = max(first and _day(first) or today, today), last and _day(last)
-            found += entries.meetings(day, last_day, public=True)
-        notes = CalendarNote.objects.filter(audience=Visibility.PUBLIC)
-        return HttpResponse(json.dumps(
-            _fields(_only(found, show), public=True) + (_note_fields(notes, first, last) if 'academic' in show else [])),
-            content_type=JSON)
+        return HttpResponse(json.dumps(public_fields(shown(request, 'public'), *asked_for(request))), content_type=JSON)
 
 
 class EverythingCalJsonView(LoginRequiredMixin, View):
@@ -256,15 +244,54 @@ class EverythingCalJsonView(LoginRequiredMixin, View):
     def get(self, request):
         if not request.user.has_perm('events.view_events'):
             raise PermissionDenied
-        show = shown(request, 'everything')
-        first, last = asked_for(request)
-        day, last_day = first and _day(first), last and _day(last)
-        found = (entries.for_exec if UNDECIDED in show else entries.for_members)(request.user, day, last_day)
-        found = [entry for entry in found if last_day is None or _day(entry.cal_start()) <= last_day]
-        if 'hours' in show:
-            found += entries.hours(request.user, day, last_day)
-        return HttpResponse(json.dumps(_fields(_only(found, show), edit_notes=request.user.has_perm('events.change_calendarnote'),
-                                               chiefs=True)), content_type=JSON)
+        return HttpResponse(json.dumps(everything_fields(request.user, shown(request, 'everything'), *asked_for(request))),
+                            content_type=JSON)
+
+
+def public_fields(show, first, last):
+    """What the public calendar draws between two moments, of the kinds in ``show``."""
+    events = public(BaseEvent.objects.filter(datetime_end__gte=timezone.now()).exclude(state__in=LOCKED))
+    found = entries.with_occurrences(_between(events, first, last)) + terms.calendar_entries(first, last)
+    if 'meeting' in show:
+        # From today on, as its events drop off once they end.
+        today = timezone.localdate()
+        day, last_day = max(first and _day(first) or today, today), last and _day(last)
+        found += entries.meetings(day, last_day, public=True)
+    notes = CalendarNote.objects.filter(audience=Visibility.PUBLIC)
+    return _fields(_only(found, show), public=True) + (_note_fields(notes, first, last) if 'academic' in show else [])
+
+
+def everything_fields(user, show, first, last):
+    """What the members' calendar draws for one reader between two moments, of the kinds and stages in ``show``."""
+    day, last_day = first and _day(first), last and _day(last)
+    found = (entries.for_exec if UNDECIDED in show else entries.for_members)(user, day, last_day)
+    found = [entry for entry in found if last_day is None or _day(entry.cal_start()) <= last_day]
+    if 'hours' in show:
+        found += entries.hours(user, day, last_day)
+    return _fields(_only(found, show), edit_notes=user.has_perm('events.change_calendarnote'), chiefs=True)
+
+
+def _month(year, month, by):
+    """A month as ``(year, month)``, moved by some months."""
+    year, month = divmod(year * 12 + month - 1 + by, 12)
+    return year, month + 1
+
+
+def opening(request, which):
+    """The months a calendar's page comes with, so its first drawing waits for no second request: what the feed would
+    answer for the month the page opens at (``?date=``, or today) and the month either side, which is all a month's grid
+    touches. It is asked as the script asks, for every choice the reader is offered, and says so (``show``), so the
+    script uses it only when that is what it would have asked for. Any other month it asks the feed for, as before."""
+    try:
+        day = datetime.date.fromisoformat(request.GET.get('date', '')[:10])
+    except ValueError:
+        day = timezone.localdate()
+    first, last, after = (_month(day.year, day.month, by) for by in (-1, 1, 2))
+    show = sorted(choice for choice, _, _ in offered(request.user, which))
+    between = [moment_from('%04d-%02d-01' % month) for month in (first, after)]
+    found = everything_fields(request.user, set(show), *between) if which == 'everything' else \
+        public_fields(set(show), *between)
+    return {'first': '%04d-%02d' % first, 'last': '%04d-%02d' % last, 'show': show, 'entries': found}
 
 
 def _only(found, show):

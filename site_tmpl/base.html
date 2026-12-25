@@ -35,6 +35,18 @@
         </script>
         {% endif %}
 
+        {% comment %}
+            A page is fetched as the pointer reaches its link, so it is here by the press (front-end.rst, "Light on slow
+            wifi"). Only links that are safe to ask for unasked: the menus, the tabs, the way back and a record in a list.
+            Never a download, and never a link that changes a choice the site remembers. Browsers without it do nothing.
+        {% endcomment %}
+        <script type="speculationrules">
+        {"prefetch": [{"eagerness": "moderate", "where": {"and": [{"href_matches": "/*"}, {"or": [
+            {"selector_matches": ".lnl-shell a:not([target]), a.lnl-page-back"},
+            {"and": [{"selector_matches": ".lnl-table a"},
+                     {"href_matches": ["/db/events/view/:id/", "/db/clients/:id/", "/db/members/:id/detail/", "/db/meetings/:id/"]}]}
+        ]}]}}]}
+        </script>
         {% include "partials/_icons.html" %}
         {% block extras %}
         {% endblock %}
