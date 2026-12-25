@@ -63,24 +63,14 @@
             <h2 class="lnl-section-title">People</h2>
             <ul class="list-unstyled">
                 <li><b>
-                    {% permission request.user has 'accounts.view_member' %}
-                        <a class="d-block d-lg-inline py-2 py-lg-0" href="{% url 'accounts:detail' org.user_in_charge.pk %}">
-                    {% endpermission %}
+                    {% if org.user_in_charge.pk in opens %}<a class="d-block d-lg-inline py-2 py-lg-0" href="{% url 'accounts:detail' org.user_in_charge.pk %}">{% endif %}
                     {{ org.user_in_charge }} <span class="lnl-tag">Owner</span>
-                    {% permission request.user has 'accounts.view_member' %}
-                        </a>
-                    {% endpermission %}
+                    {% if org.user_in_charge.pk in opens %}</a>{% endif %}
                 </b></li>
                 {% permission request.user has 'events.list_org_members' of org %}
                 {% for u in org.associated_users.all %}{% if u != org.user_in_charge %}
                     <li>
-                        {% permission request.user has 'accounts.view_member' %}
-                            <a class="d-block d-lg-inline py-2 py-lg-0" href="{% url 'accounts:detail' u.pk %}">
-                        {% endpermission %}
-                        {{ u }}
-                        {% permission request.user has 'accounts.view_member' %}
-                            </a>
-                        {% endpermission %}
+                        {% if u.pk in opens %}<a class="d-block d-lg-inline py-2 py-lg-0" href="{% url 'accounts:detail' u.pk %}">{{ u }}</a>{% else %}{{ u }}{% endif %}
                     </li>
                 {% endif %}{% endfor %}
                 {% endpermission %}

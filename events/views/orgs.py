@@ -20,6 +20,7 @@ from django.views.generic import CreateView
 from reversion.models import Version
 import reversion
 
+from accounts.perms import open_profiles
 from emails.generators import generate_transfer_email
 from events import clients
 from events.forms import (ExternalOrgUpdateForm, IOrgForm, IOrgVerificationForm, OrgXFerForm)
@@ -147,6 +148,7 @@ def orgdetail(request, org_id):
     page = Paginator(events.order_by('-datetime_start', '-pk'), 50).get_page(request.GET.get('page'))
     page.object_list = with_2012(page.object_list)
     context['events'] = page
+    context['opens'] = open_profiles(request.user, [org.user_in_charge, *org.associated_users.all()])
     return render(request, 'org_detail.html', context)
 
 

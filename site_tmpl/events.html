@@ -119,17 +119,11 @@
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-cc">
                                 {% if event.crew_chief.all %}
                                 {% for cc in event.crew_chief.all %}
-                                    {% permission request.user has 'accounts.view_member' %}
-                                        <a href="{% url 'accounts:detail' cc.id %}">
-                                    {% endpermission %}
-                                    {{ cc }}{% permission request.user has 'accounts.view_member' %}</a>{% endpermission %}{% if not forloop.last %},{% endif %}
+                                    {% person_link cc opens %}{% if not forloop.last %},{% endif %}
                                 {% endfor %}
                                 {% elif event.chiefs %}
                                     {% for lead in event.chiefs %}
-                                        {% permission request.user has 'accounts.view_member' %}
-                                            <a href="{% url 'accounts:detail' lead.person.id %}">
-                                        {% endpermission %}
-                                        {{ lead.person }}{% permission request.user has 'accounts.view_member' %}</a>{% endpermission %}{% if lead.lead_label %} <span class="text-body-secondary">({{ lead.lead_label }})</span>{% endif %}{% if not forloop.last %},{% endif %}
+                                        {% person_link lead.person opens %}{% if lead.lead_label %} <span class="text-body-secondary">({{ lead.lead_label }})</span>{% endif %}{% if not forloop.last %},{% endif %}
                                     {% endfor %}
                                 {% else %}
                                     {{ None|or_dash }}
@@ -138,11 +132,7 @@
 
                         {% elif field.name == 'lnl_contact' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-lnl_contact">
-                                {% if event.lnl_contact %}{% permission request.user has 'accounts.view_member' %} 
-                                    <a href="{% url "accounts:detail" event.lnl_contact.id %}">
-                                {% endpermission %}{% endif %}
-                                {{ event.lnl_contact|or_dash }}
-                                {% if event.lnl_contact %}{% permission request.user has 'accounts.view_member' %} </a>{% endpermission %}{% endif %}
+                                {% person_link event.lnl_contact opens %}
                             </td>
                         {% elif field.name == 'datetime_start' and event.time_unknown %}
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="datetime_start">{{ event.datetime_nice }}</td>

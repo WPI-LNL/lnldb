@@ -35,7 +35,7 @@
                 </tr>
                 <tr>
                     <th>Event contact name</th>
-                    <td>{% if object.contact %}<a href="{% url 'accounts:detail' object.contact.id %}">{{ object.contact.get_full_name }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                    <td>{% person_link object.contact %}</td>
                 </tr>
                 <tr>
                     <th>Event contact phone</th>
@@ -59,7 +59,7 @@
                 </tr>
                 <tr>
                     <th>Submitted by</th>
-                    <td><a href="{% url 'accounts:detail' object.submitted_by.id %}">{{ object.submitted_by.get_full_name }}</a></td>
+                    <td>{% person_link object.submitted_by %}</td>
                 </tr>
                 <tr>
                     <th>Submitted on</th>

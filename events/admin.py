@@ -261,8 +261,25 @@ class EventSubtypeInline(admin.TabularInline):
     extra = 0
 
 
-class EventKindAdmin(admin.ModelAdmin):
+class KeepsLastMixin:
+    """Refuses to delete the last row the site can't do without: one of those ``needed`` picks out, called
+    ``needed_name``. Deleting it is refused where Django refuses a row still in use, on the row's own page and when
+    several are ticked."""
+    needed = {}
+    needed_name = ''
+
+    def get_deleted_objects(self, objs, request):
+        deleted, counts, lacking, protected = super().get_deleted_objects(objs, request)
+        rows = self.model.objects.filter(**self.needed)
+        going = rows.filter(pk__in=[row.pk for row in objs])
+        if going and not rows.exclude(pk__in=going).exists():
+            protected = [*protected, "%s: the site needs %s" % (', '.join(map(str, going)), self.needed_name)]
+        return deleted, counts, lacking, protected
+
+
+class EventKindAdmin(KeepsLastMixin, admin.ModelAdmin):
     """Kinds of event: what each can do, who sees one by default, and what a new one is filled in with."""
+    needed, needed_name = {'client_facing': True}, 'one kind that is client facing'
     list_display = ('name', 'order', 'active', 'billable', 'needs_crew', 'default_visibility')
     inlines = [EventSubtypeInline]
     fieldsets = (
@@ -283,15 +300,14 @@ class GroupAdmin(VersionAdmin):
     search_fields = ['name']
 
 
-class LocationRoleAdmin(admin.ModelAdmin):
+class LocationRoleAdmin(KeepsLastMixin, admin.ModelAdmin):
     """What a place can be to an event: main, rain, load-in and so on."""
+    needed, needed_name = {'purpose': models.LocationRole.Purpose.MAIN}, 'one role for where the event happens'
     list_display = ('name', 'order', 'purpose')
 
 
 class SurveyAnswersAdmin(ReadOnlyAdmin):
-    """What clients answered on the survey: read here, never added or changed. Unlike the other logs, a row can still
-    be deleted by someone with the permission, as it always could."""
-    has_delete_permission = admin.ModelAdmin.has_delete_permission
+    """What clients answered on the survey: read here, never added, changed or deleted."""
     list_select_related = ('event', 'person')  # a row is named after both
 
 

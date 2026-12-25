@@ -19,8 +19,9 @@ from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
 
+from accounts.perms import open_profiles
 from data.dates import day_end, midnight
-from events import cal, reports, terms
+from events import cal, crew, reports, terms
 from events.lists import LISTS, RENAMED, TASKS
 from events.models import BaseEvent, EventOccurrence, projection_filter, with_2012, with_bills
 from events.states import LOCKED
@@ -126,11 +127,15 @@ def event_list(request):
     # How many filters narrow the list, for the phone's Filters button: a term counts once, else each date
     filters_on = (1 if term else bool(request.GET.get('from')) + bool(request.GET.get('to'))) \
         + (request.GET.get('projection') in ('hide', 'only'))
+    page = paginate_helper(events, request.GET.get('page'), sort)
     return _remember_projection(request, render(request, 'events.html', {
         'filters_on': filters_on,
+        # Whose name is a link to their profile
+        'opens': crew.open_chiefs(request.user, page)
+        | open_profiles(request.user, [event.lnl_contact for event in page]),
         'h2': which.title, 'cols': which.columns, 'hidden_cols': which.hidden, 'list_key': key,
         'terms': terms.all_terms(), 'term': request.GET.get('term', '').strip().upper() if term else '',
-        'events': paginate_helper(events, request.GET.get('page'), sort),
+        'events': page,
         'pdfurl_workorders': reverse('events:pdf-multi'), 'pdfurl_bills': reverse('events:bill-pdf-multi')}))
 
 

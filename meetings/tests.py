@@ -1070,6 +1070,20 @@ class ScheduledNoticeTest(ViewTestCase):
         for wanted in ('Write meeting notice', edit):
             self.assertNotContains(self.client.get(page), wanted)
 
+    def test_a_crew_chief_on_the_events_tab_is_linked_only_to_a_profile_that_opens(self):
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_mtg_attendance', 'view_events', 'view_member')))
+        member, former = UserFactory.create(), UserFactory.create()
+        member.groups.add(Group.objects.get_or_create(name='Active')[0])
+        event = Event2019Factory.create(event_name='Gala', state='confirmed', datetime_start=self.meeting.datetime,
+                                        datetime_end=self.meeting.datetime + datetime.timedelta(hours=1))
+        for person in (member, former):
+            LeadFactory.create(event=event, crew_chief=person)
+        page = self.client.get(reverse('meetings:detail', args=[self.meeting.pk]))
+        self.assertContains(page, str(former))
+        self.assertContains(page, reverse('accounts:detail', args=[member.pk]))
+        self.assertNotContains(page, reverse('accounts:detail', args=[former.pk]))
+
     def test_the_events_tab_folds_a_description_from_a_button_so_the_rows_links_work(self):
         self.kept.description = 'Bring gloves.'
         self.kept.save()
