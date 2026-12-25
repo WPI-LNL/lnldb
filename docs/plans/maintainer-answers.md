@@ -1,6 +1,6 @@
 # The maintainer's answers
 
-Asked 2026-12-24 and 25, while the agent files were checked against the code. Status: **answers recorded, and built 2026-12-25** ([maintainer-changes.md](maintainer-changes.md)), except the names read by code, the last section and what is marked *By hand*. Where an answer here differs from an older plan, a review or the code, this one is newer and wins.
+Asked 2026-12-24 and 25, while the agent files were checked against the code. Status: **answers recorded, and built 2026-12-25** ([maintainer-changes.md](maintainer-changes.md)), except the section *Answered 2026-12-25, in the afternoon*, the names read by code, the last section and what is marked *By hand*. Where an answer here differs from an older plan, a review or the code, this one is newer and wins.
 
 *Change* means the code did something else when this was asked, and what follows it is how it was then. It has been changed since. *Keep* means the code is right and must not be "fixed". Answers about security are in a private file, not here.
 
@@ -92,6 +92,60 @@ Asked 2026-12-24 and 25, while the agent files were checked against the code. St
 - By hand, production: old events with a second bill never marked paid (mark or delete it), events that end before they start, extras entered twice, a negative hours row, accounts with no email and an impossible class year.
 - Before the deploy, open in a browser: multi-bill charges, Keys and Radio checkout, Billing, the meeting form.
 - **The rest of `deep-review-2026-12-21-2.md`'s questions:** its suggestion to keep what is built is approved. So are those of `deep-review.md` that no line here names.
+
+## Answered 2026-12-25, in the afternoon
+
+The questions of the fourth deep review (`deep-review-2026-12-24-2.md`). **Nothing in this section was built when it was written.** The session that ran the review builds it, after this branch is merged into `claudes-plan`. *Build* is a change; *Keep* means the code is right.
+
+**Events**
+
+- *Build:* moving an event on Edit moves its parts and its crew's call times by the same number of days, and says so.
+- *Build:* everyone on its crew and signed up for it hears that an event moved, not only its chiefs.
+- *Build:* a client reads words of its own before the review too, never the officers' to-dos.
+- *Build:* *Upcoming* leaves out every canceled and declined event. They are under *Called off*.
+- *Build:* the payer's people see an event's billing and quote on the site.
+- **Not decided** (the maintainer wasn't sure): a second survey after an event put back to Confirmed; a warning on odd dates; a report reminder by email for someone who chose Slack and isn't on it; the price box on a pull list whose lines still have prices.
+
+**People and meetings**
+
+- *Build:* a deactivated account counts nowhere: not toward quorum, in the pickers, as an event's chief or for reminders. The quorum figure changes that day.
+- *Build:* wherever two people can edit one record, the page warns that it changed since it was opened, as an event's pages do. Minutes, profiles and ledger entries are the known ones.
+- *Build:* moving or deleting a meeting whose notice went out warns, with a link to write a new one.
+- *Build:* changing a meeting's type offers, with a box to tick, an email to the new type's list and a cancellation to the old one's.
+- *Build:* a trainee sees, changes and cancels their open PIT requests, and the other side is emailed about a cancellation.
+- *Build:* a warning when someone gets an officer title without the Officer group. A first name is required on Edit profile, and a failed save doesn't show the unsaved name in the title.
+- *Build:* what Outlook wants in a calendar invite (`SEQUENCE`, `ORGANIZER`), with the crew invites, after a test send.
+- *Build:* *Add to calendar* on a public notice works for anyone, signed in or not.
+- `edit_mdc` is for both Officer and the Repeater Manager. *Build:* give it to existing databases' Officer group.
+- Card access that was removed is not offered again on the site. *Keep.*
+- **Not decided:** scheduling a crew list after its meeting has started; asking before a crew list with nothing ticked; showing a meeting under *Coming up* until it ends.
+
+**Finance**
+
+- *Build,* each a check that can be saved past: a reason for a bill below zero, a question before billing a canceled or unreviewed event, and a word that a second *New bill* replaces the first.
+- *Build:* billing freezes which kinds of service a discount covers. Bills from before prices were kept stay as they are.
+- *Build:* no year or side picker on forms and records it doesn't change, and the multi-bill list follows it.
+- *Build:* a few words on events of a paid multi-bill that also have an unsent bill of their own.
+- *Build:* the weekly billing digest lists the newest open events and counts the rest.
+- *Build:* Billing lists canceled events with costs nobody has billed.
+- *Build:* Balances says how much is encumbered with no fund, with a link.
+- *Build:* a warning when a new encumbrance matches one already there. It can be saved anyway.
+- *Build:* Workday's fund types become rows edited in the admin.
+- A queue row waits 30 seconds. *Keep.* No sentence on paying in a 2012 event's bill email. *Keep.*
+- LNL has no SGA budget yet; one could come in FY28. Drop the reference's line that the events app holds no bills from before FY25.
+
+**Words and looks**
+
+- *Build:* "organization" on a client's own pages and "client" on officers'. "Owner", never "person in charge".
+- *Build:* sentence case for *Awaiting payment*, *To be billed* and *No bill needed*; *Clients by type* on the dashboard; *This entry* for *Subledger metadata*; no "Are you sure you want to proceed?" on the import's warning.
+- *Build:* darker borders on inputs and selects only; tables of lines stack on a touch tablet, and *Bulk add films* and a notice's events on a phone; links 38px tall on touch; the 2025 invoice's font, after looking at a bill drawn by CI.
+- Anything else in the review's layout list that makes a page easier to use may be done without asking.
+
+**Code and the deploy**
+
+- Close the site in Apache while the deploy migrates.
+- *Build:* object rules in a fixed order, cheapest first; the rules in `finance/billing_forms.py` moved to `billing.py`; docutils and Pillow updated with the next round; the `ProjectTags` picker and the five Slack settings no code reads removed.
+- **Not decided:** where Dependabot should point. To check in the database: whether the meeting location in `docs/help/meetings/meeting-details.rst` really has a long dash.
 
 ## For the other developer
 
