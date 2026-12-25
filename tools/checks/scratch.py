@@ -32,6 +32,8 @@ OUTSIDE_SERVICES = (
     'SENTRY_DSN', 'SNIPE_URL', 'SNIPE_API_KEY', 'EMAIL_URL', 'WPI_SMTP_USERNAME', 'SENDGRID_USERNAME',
     'MAILGUN_SMTP_LOGIN', 'GRAPH_API_AUTHORITY', 'GRAPH_API_CLIENT_ID', 'GRAPH_API_SECRET', 'GRAPH_API_ENDPOINT',
     'SLACK_BOT_TOKEN', 'SLACK_SIGNING_SECRET',
+    # Uploads would go to the bucket, a page's browser to Google or to the login picture's site, and the wizard to WPI
+    'AWS_ACCESS_KEY_ID', 'GA_ID', 'LOGIN_BACKGROUND', 'STUDENT_AUTO_ID',
 )
 
 

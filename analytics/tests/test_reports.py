@@ -421,6 +421,38 @@ class PageTests(PageShows, ViewTestCase):
         other.user_permissions.add(*Permission.objects.filter(codename__in=('view_hidden_event', 'view_event_billing')))
         self.assertEqual(self.client.get(reverse('analytics:kept', args=[copy.pk])).status_code, 200)
 
+    def test_the_admin_shows_a_kept_copys_figures_to_whoever_may_read_it_on_the_site(self):
+        from analytics.models import KeptReport
+        copy = KeptReport.objects.create(slug='events', title='Events', period='FY27', filename='events-fy27.csv',
+                                         figures='Event,Service value\nInvented Gala,400.00\n', kept_by=self.user)
+        page = reverse('admin:analytics_keptreport_change', args=[copy.pk])
+        other = UserFactory.create(is_superuser=False, is_staff=True)
+        other.user_permissions.add(*Permission.objects.filter(codename__in=('view_keptreport', 'change_keptreport')))
+        self.client.force_login(other)
+        # Somebody else can still give it a note or delete it, without its figures.
+        response = self.client.get(page)
+        self.assertContains(response, 'events-fy27.csv')
+        self.assertNotContains(response, 'Invented Gala')
+        other.user_permissions.add(*Permission.objects.filter(codename__in=('view_hidden_event', 'view_event_billing')))
+        self.assertContains(self.client.get(page), 'Invented Gala')
+        # Its keeper reads it whatever else they may see.
+        self.user.is_staff = True
+        self.user.save()
+        self.allow('view_keptreport')
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(page), 'Invented Gala')
+
+    def test_the_admins_list_of_kept_copies_is_narrowed_by_what_it_shows(self):
+        from analytics.models import KeptReport
+        KeptReport.objects.create(slug='events', title='Events', period='FY27', filename='events-fy27.csv',
+                                  figures='Event,Service value\nInvented Gala,400.00\n', kept_by=self.user)
+        self.user.is_staff = True
+        self.user.save()
+        self.allow('view_keptreport')
+        copies = reverse('admin:analytics_keptreport_changelist')
+        self.assertContains(self.client.get(copies, {'slug': 'events'}), 'FY27')
+        self.assertEqual(self.client.get(copies, {'figures__contains': 'Gala'}).status_code, 400)
+
     def test_hired_gear_says_how_often_and_who_paid(self):
         from events.models import Event2019
         self.allow('view_analytics')

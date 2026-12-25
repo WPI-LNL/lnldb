@@ -235,7 +235,7 @@ class LetterTests(SimpleTestCase):
         self.assertNotIn('javascript:', html)
 
     def test_only_the_sites_own_html_is_in_a_letter(self):
-        html = letters.to_html('![x](y\\"class=big//) and ![Plan](https://a.example/b.png)')
+        html = letters.to_html('![x](y.png\\"class=big//) and ![Plan](https://a.example/b.png)')
         self.assertNotIn('class=', html)
         self.assertEqual(html.count('<img'), 1)
 

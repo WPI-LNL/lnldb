@@ -29,3 +29,19 @@ class SnipeClientTests(SimpleTestCase):
                          lambda: api.checkin('7/x', accessory=True)):
                 with self.assertRaises(ValueError):
                     call()
+            # Only dots would be folded into the part before, so nothing is asked
+            asked.reset_mock()
+            for tag in ('..', '.', ''):
+                self.assertEqual(api.get_item_info(tag)['status'], 'error')
+            asked.assert_not_called()
+            api.get_item_info('..a')
+            self.assertEqual(asked.call_args.args[1], 'https://snipe.example/api/v1/hardware/bytag/..a')
+
+    @override_settings(SNIPE_URL='https://snipe.example/', SNIPE_API_KEY='key')
+    def test_an_answer_that_is_not_snipes_json_is_an_error_and_not_a_crash(self):
+        for text in ('<html>Sign in</html>', '', '[1, 2]', 'null'):
+            with mock.patch('requests.request', return_value=mock.Mock(status_code=200, text=text)):
+                self.assertEqual(api.api_request('GET', '/users')['status'], 'error')
+                self.assertEqual(api.get_item_info('LNL 12')['status'], 'error')
+        with mock.patch('requests.request', return_value=mock.Mock(status_code=200, text='{"rows": []}')):
+            self.assertEqual(api.api_request('GET', '/users'), {'rows': [], 'status': 'OK'})

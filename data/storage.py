@@ -116,9 +116,9 @@ class PrivateFileField(models.FileField):
 
 
 def random_file_name(filename):
-    """A stored name nobody can guess, keeping the file's extension. Save the name people know beside it."""
-    extension = os.path.splitext(filename)[1].lower()[:10]
-    return get_random_string(32) + extension
+    """A stored name nobody can guess, with nothing of the name it was uploaded under: a web server goes by a file's
+    extension, and these files are only ever sent by a view, under a name the row keeps. Save that name beside it."""
+    return get_random_string(32)
 
 
 def delete_files_with_rows(model, field_name):

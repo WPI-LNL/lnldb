@@ -12,13 +12,32 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 WEBP_QUALITY = 80
 #: The only kinds of picture kept or decoded here. A form's own image check still reads the header of any kind first.
 FORMATS = ('JPEG', 'PNG', 'WEBP', 'GIF')
+#: The most pixels a picture may have, wide times high. A file that is small on the disk can hold far more, and reading
+#: it takes four bytes of the server's memory for each. A phone's 50 or 64 megapixel photo is under this (the largest
+#: are 8192 by 6144 and 9248 by 6936).
+MOST_PIXELS = 65_000_000
+TOO_MANY_PIXELS = "That picture has too many pixels. Use one under %d megapixels." % (MOST_PIXELS // 1_000_000)
+
+
+def _opened(data):
+    """The picture in ``data``, opened and not yet read: its header only. None if it has more than ``MOST_PIXELS``."""
+    try:
+        image = Image.open(BytesIO(data), formats=FORMATS)
+    except Image.DecompressionBombError:
+        return None
+    if image.width * image.height > MOST_PIXELS:
+        image.close()
+        return None
+    return image
 
 
 def compress(data, max_size):
     """The picture in ``data`` as WebP bytes, no larger than ``max_size`` (width, height), or None if it is not
-    one of ``FORMATS``."""
+    one of ``FORMATS`` or has more than ``MOST_PIXELS``."""
     try:
-        image = Image.open(BytesIO(data), formats=FORMATS)
+        image = _opened(data)
+        if image is None:
+            return None
         image = ImageOps.exif_transpose(image)
     except (UnidentifiedImageError, OSError):
         return None
@@ -31,20 +50,25 @@ def compress(data, max_size):
 
 
 def a_picture_we_keep(upload):
-    """Refuse a new upload that is not one of ``FORMATS``. A file already stored is not read again."""
+    """Refuse a new upload that is not one of ``FORMATS``, or has more than ``MOST_PIXELS``. A file already stored is
+    not read again."""
     if upload and not upload._committed:
         upload.open('rb')
         try:
-            Image.open(BytesIO(upload.read()), formats=FORMATS).close()
+            image = _opened(upload.read())
         except (UnidentifiedImageError, OSError):
             raise ValidationError("Use a JPEG, PNG, WebP or GIF picture.")
         finally:
             upload.seek(0)
+        if image is None:
+            raise ValidationError(TOO_MANY_PIXELS)
+        image.close()
 
 
 class CompressedImageField(models.ImageField):
     """An image field that compresses each new upload with ``compress`` before it is stored. Only ``FORMATS`` are
-    read: a form refuses anything else, and a save from code stores it as it came."""
+    read, and none with more than ``MOST_PIXELS``: a form refuses anything else, and a save from code stores it as it
+    came."""
     default_validators = [a_picture_we_keep]
 
     def __init__(self, *args, max_size=(1600, 1600), **kwargs):

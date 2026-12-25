@@ -632,7 +632,9 @@ class PasswordSetView(mixins.LoginRequiredMixin, mixins.SetFormMsgMixin, generic
         return kwargs
 
     def dispatch(self, request, pk, *args, **kwargs):
-        self.user = get_object_or_404(get_user_model(), pk=int(pk))
+        # Nothing about an account is said to someone who hasn't signed in; the mixin sends them to sign in.
+        if request.user.is_authenticated:
+            self.user = get_object_or_404(get_user_model(), pk=int(pk))
         return super().dispatch(request, pk, *args, **kwargs)
 
 

@@ -275,6 +275,48 @@ class ClientSortingTests(ViewTestCase):
             self.assertEqual(self.client.get(address).status_code, status)
 
 
+class WhoOpensAnEventTests(ViewTestCase):
+    """An event's admin pages show all of it, so they take seeing all of it on the site as well as the admin's own
+    permission. A crew chief report that isn't handed in is its author's alone there too."""
+    SITE = ('view_hidden_event', 'event_view_sensitive', 'view_event_billing')
+
+    def allow(self, *codenames):
+        from django.contrib.auth.models import Permission
+        self.user.user_permissions.add(*Permission.objects.filter(content_type__app_label='events', codename__in=codenames))
+
+    def test_an_events_pages_take_seeing_all_of_it_on_the_site(self):
+        event = Event2019Factory.create(event_name='Invented Banquet', visibility='officers', internal_notes='Invented note')
+        pages = (reverse('admin:events_baseevent_changelist'), reverse('admin:events_event2019_change', args=[event.pk]),
+                 reverse('admin:events_baseevent_history', args=[event.pk]))
+        for missing in self.SITE:
+            self.user.user_permissions.clear()
+            self.allow('view_baseevent', 'view_event2019', 'change_baseevent', 'change_event2019',
+                       *(name for name in self.SITE if name != missing))
+            for page in pages:
+                self.assertEqual(self.client.get(page).status_code, 403, (missing, page))
+        self.allow(*self.SITE)
+        for page in pages:
+            self.assertContains(self.client.get(page), 'Invented', msg_prefix=page)
+        self.user.user_permissions.clear()
+        self.allow(*self.SITE)  # and never without the admin's own permission
+        self.assertEqual(self.client.get(pages[0]).status_code, 403)
+
+    def test_a_report_not_handed_in_is_its_authors_alone(self):
+        from events.models import CCReport
+        author, event = UserFactory.create(), Event2019Factory.create(event_name='Invented Banquet')
+        draft = CCReport.objects.create(event=event, crew_chief=author, report='Half written', draft=True)
+        handed_in = CCReport.objects.create(event=event, crew_chief=UserFactory.create(), report='All went well')
+        mine = CCReport.objects.create(event=event, crew_chief=self.user, report='Mine so far', draft=True)
+        self.allow('view_ccreport', 'change_ccreport')
+
+        listed = self.client.get(reverse('admin:events_ccreport_changelist'))
+        self.assertEqual({report.pk for report in listed.context['cl'].result_list}, {handed_in.pk, mine.pk})
+        self.assertContains(self.client.get(reverse('admin:events_ccreport_change', args=[handed_in.pk])), 'All went well')
+        self.assertContains(self.client.get(reverse('admin:events_ccreport_change', args=[mine.pk])), 'Mine so far')
+        self.assertNotContains(self.client.get(reverse('admin:events_ccreport_change', args=[draft.pk]), follow=True),
+                               'Half written')
+
+
 class EventRowsTests(ViewTestCase):
     """ An event's page in the admin reads each row's menus once, however many rows the event has. Each row asked
     the database several times. """

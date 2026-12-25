@@ -142,7 +142,8 @@ class CCRDelete(SetFormMsgMixin, HasPermOrTestMixin, LoginRequiredMixin, DeleteV
     perms = 'events.delete_ccreport'
 
     def dispatch(self, request, *args, **kwargs):
-        if get_object_or_404(BaseEvent, pk=kwargs['event']).closed:
+        # Nothing about the event is said to someone who hasn't signed in; the mixins send them to sign in.
+        if request.user.is_authenticated and get_object_or_404(BaseEvent, pk=kwargs['event']).closed:
             raise PermissionDenied
         return super().dispatch(request, *args, **kwargs)
 

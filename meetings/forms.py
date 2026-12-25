@@ -7,6 +7,7 @@ from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Button, Layout, Submit
 from django import forms
+from django.core.files.uploadedfile import UploadedFile
 from django.db.models import OuterRef, Q, Subquery
 from django.urls.base import reverse
 from django.utils import timezone
@@ -246,6 +247,14 @@ class MtgAttachmentEditForm(forms.ModelForm):
                         data_confirm="Delete this file for good?", data_confirm_danger="")  # lnl.js asks
         delete.input_type = 'submit'
         self.helper.add_input(delete)
+
+    def clean_file(self):
+        """A replacement can be as large as a file added on the meeting's form, and no larger."""
+        file = self.cleaned_data.get('file')
+        most = MeetingAdditionForm.base_fields['attachments'].maximum_file_size
+        if isinstance(file, UploadedFile) and file.size > most:
+            raise forms.ValidationError("That file is too large. The most is %d MB." % (most // 1024 // 1024))
+        return file
 
     class Meta:
         model = MtgAttachment

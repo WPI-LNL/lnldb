@@ -1,4 +1,6 @@
 """Shared pieces of the Django admin."""
+import json
+
 import reversion
 from django.contrib import admin, messages
 from django.shortcuts import redirect
@@ -19,11 +21,19 @@ class ReadOnlyAdmin(admin.ModelAdmin):
 
 
 def _readable(version):
-    """Whether a saved version is of a model that is still here, under the name it was saved with. Bills were saved as
+    """Whether a saved version is of a model that is still here, under the name it was saved with, and holds its own
+    record and nothing else: a version shows and reverts only the record it is a version of. Bills were saved as
     ``events.billing`` before they moved to finance."""
     model = version._model
-    return (model is not None and reversion.is_registered(model)
-            and '"model": "%s"' % model._meta.label_lower in version.serialized_data)
+    if model is None or not reversion.is_registered(model):
+        return False
+    try:
+        rows = json.loads(version.serialized_data)
+    except ValueError:
+        return False
+    return isinstance(rows, list) and bool(rows) and all(
+        isinstance(row, dict) and row.get('model') == model._meta.label_lower
+        and str(row.get('pk')) == version.object_id for row in rows)
 
 
 class VersionAdmin(ReversionAdmin):

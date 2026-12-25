@@ -108,6 +108,16 @@ class SlackAPITests(ViewTestCase):
         # A signed request replayed later than Slack allows (five minutes)
         self.assertOk(signed_post(self.client, event_info, timestamp=int(time.time()) - 600), 403)
 
+    def test_a_timestamp_that_cannot_be_read_is_refused(self):
+        # Whatever the timestamp header holds, a request that isn't Slack's is refused, never an error page.
+        event_info = {"type": "event_callback", "event": {"type": "team_join", "user": {"id": "UABCD1234"}}}
+        with mock.patch('slack.api.slack_post') as post:
+            for timestamp in ('9' * 400, 'soon', '', '1e400', '-' + '9' * 400):
+                self.assertOk(signed_post(self.client, event_info, timestamp=timestamp), 403)
+            post.assert_not_called()
+            self.assertOk(signed_post(self.client, event_info), 200)  # Slack's own still gets in
+            post.assert_called_once()
+
     @override_settings(SLACK_SIGNING_SECRET='')
     def test_everything_is_refused_until_the_secret_is_set(self):
         validation_info = {"type": "url_verification", "challenge": "abc"}

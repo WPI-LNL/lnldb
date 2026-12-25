@@ -219,10 +219,17 @@ _STYLES = {'p': 'margin:0 0 16px;', 'ul': _LIST, 'ol': _LIST, 'h1': _HEADING, 'h
            'a': 'color:#0b57d0;'}
 
 
+def _with_the_site(text):
+    """Markdown with the site's address put before a link or a picture typed without one, such as ``[the calendar](/list)``:
+    a mail client has no site to open it on."""
+    from data.templatetags.lnldb_tags import get_base_url
+    return re.sub(r'\]\(/(?!/)', lambda match: '](%s/' % get_base_url({}), text)
+
+
 def to_html(text):
     """Markdown to an email's HTML: what was typed as HTML is shown as text, bare links and addresses are links, and each
     block has its style written on it (E2)."""
-    html = render(text, 'email')
+    html = render(_with_the_site(text), 'email')
     return re.sub(r'<(%s)\b' % '|'.join(_STYLES), lambda m: '<%s style="%s"' % (m.group(1), _STYLES[m.group(1)]), html)
 
 
@@ -231,7 +238,7 @@ def to_text(text):
     def link(match):
         label, url = match.group(1), match.group(2)
         return url if label in url else '%s (%s)' % (label, url)
-    text = re.sub(r'\[([^\]]+)\]\(([^)\s]+)\)', link, text)
+    text = re.sub(r'\[([^\]]+)\]\(([^)\s]+)\)', link, _with_the_site(text))
     text = re.sub(r'\*\*(.+?)\*\*', r'\1', text)
     # A web address keeps its underscores
     text = re.sub(r'(https?://\S+)|(?<!\w)__(.+?)__(?!\w)', lambda match: match.group(1) or match.group(2), text)

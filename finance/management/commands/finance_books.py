@@ -80,7 +80,9 @@ class Command(BaseCommand):
         output = options['output'] or file_name()
         if os.path.exists(output):
             raise CommandError("%s is already there. Move it, or name another file with --output." % output)
-        with open(output, 'w+b') as out:
+        # The file is the books, so only the account that made it can read it.
+        made = os.open(output, os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0), 0o600)
+        with os.fdopen(made, 'w+b') as out:
             done = write_books(out, by=by, with_files=not options['without_files'], name=os.path.basename(output),
                                with_history=not options['without_history'])
         self.stdout.write("Wrote %s: %s rows in %s files. SHA-256 %s." % (

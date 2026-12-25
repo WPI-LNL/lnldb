@@ -266,7 +266,8 @@ in, less the rows the Crew tab leaves out (``reports.hours_on``).
 A report shows more to a reader who may see hidden events or events' billing, and a copy is what its keeper saw, so it
 is opened by its keeper or by somebody with both permissions (``KeptReport.may_read``). It keeps the tables, not the
 headline figures or the warnings. In the admin a copy is given a note, which the list shows under its title, or
-deleted. Nothing else about it can be changed.
+deleted. Nothing else about it can be changed, its figures show there only to somebody who may read it on the site, and
+the admin's list can't be narrowed by them.
 
 *Events* is the list behind a figure (``reports.events_report``). It is the one report marked ``narrowed`` in
 ``REPORTS``: it takes the menus of a tab, by the same names in the address (``views.narrowed``), so it counts the events

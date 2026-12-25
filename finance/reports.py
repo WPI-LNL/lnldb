@@ -1208,14 +1208,18 @@ def _unsettled_warning(lines, what):
                'it' if one else 'them', 'it' if one else 'they'))
 
 
-def _unusable_receipt(receipt, line=None):
-    """ The warning that a receipt is a kind of file the PDF can't take, led by its budget ``line`` when it has one. """
-    words = ("receipt %s (%s) can't go into the PDF, which takes %s. Attach it again as a PDF or a JPEG, or send it "
-             "to SGA as a separate file." % (receipt.number, receipt.name, RECEIPT_TYPES))
+def _unusable_receipt(receipt, line=None, name_files=True):
+    """
+    The warning that a receipt is a kind of file the PDF can't take, led by its budget ``line`` when it has one. The
+    file's name is for whoever may view uploaded receipts (``name_files``); anyone else is told its number.
+    """
+    named = '%s (%s)' % (receipt.number, receipt.name) if name_files else receipt.number
+    words = ("receipt %s can't go into the PDF, which takes %s. Attach it again as a PDF or a JPEG, or send it "
+             "to SGA as a separate file." % (named, RECEIPT_TYPES))
     return '%s: %s' % (line.label, words) if line is not None else words[:1].upper() + words[1:]
 
 
-def _fr_warnings(fr, form):
+def _fr_warnings(fr, form, name_files=True):
     """ Everything that would get an item of the request refused, or leave one off the form. """
     warnings = []
     if form.missing:
@@ -1236,7 +1240,7 @@ def _fr_warnings(fr, form):
                         "on the request's Edit page.")
     for receipt in form.receipts:
         if not receipt.kind:
-            warnings.append(_unusable_receipt(receipt))
+            warnings.append(_unusable_receipt(receipt, name_files=name_files))
         if receipt.from_encumbrance:
             warnings.append(
                 "Receipt %s was attached to the encumbrance the purchase was logged as, which "
@@ -1256,7 +1260,7 @@ def _fr_warnings(fr, form):
     return warnings
 
 
-def fr_report_form(fr):
+def fr_report_form(fr, name_files=True):
     """
     The breakdown SGA asks for before it pays a request back: every purchase
     charged to the request, line by line, with the number of the receipt
@@ -1268,6 +1272,9 @@ def fr_report_form(fr):
     that may be a quote, spending still in the queue, and a request missing
     the number or the approval date SGA's form asks for. It warns and never
     leaves anything out: what to send is the Treasurer's decision.
+
+    ``name_files`` is whether the reader may view uploaded receipts. Without it
+    a warning names a receipt by its number and not by its file.
     """
     form = frrf.gather(fr)
     columns = _purchase_columns(Column('amount', 'Amount', Column.MONEY))
@@ -1307,7 +1314,7 @@ def fr_report_form(fr):
         "Funding Request Report Form.",
     ]
     return Report('fr-report-form', 'Funding Request Report Form', fr.short_label, '',
-                  form.file_part, columns, sections, stats, notes, _fr_warnings(fr, form))
+                  form.file_part, columns, sections, stats, notes, _fr_warnings(fr, form, name_files))
 
 
 def _budget_line_section(item):
@@ -1333,7 +1340,7 @@ def _budget_line_section(item):
         'group': item.group}))
 
 
-def _budget_warnings(form):
+def _budget_warnings(form, name_files=True):
     """ Everything that would get one of the budget's payment requests refused, or leave one unmade. """
     warnings = []
     if form.unspent:
@@ -1371,7 +1378,7 @@ def _budget_warnings(form):
     for item in form.lines:
         for receipt in item.receipts:
             if not receipt.kind:
-                warnings.append(_unusable_receipt(receipt, item.line))
+                warnings.append(_unusable_receipt(receipt, item.line, name_files))
         if item.line.amount_awarded is not None and item.sga > item.line.amount_awarded:
             warnings.append("Spending on %s is %s over what SGA approved for it."
                             % (item.line.label, _dollars(item.sga - item.line.amount_awarded)))
@@ -1383,7 +1390,7 @@ def _budget_warnings(form):
     return warnings
 
 
-def budget_report_form(budget, form=None):
+def budget_report_form(budget, form=None, name_files=True):
     """
     SGA's proof of spending for a budget: one payment request for each line
     item, with what SGA's form asks for (what it was used for, SGA money
@@ -1395,7 +1402,7 @@ def budget_report_form(budget, form=None):
     :func:`finance.brf.gather` decides what is on it. Lines nothing was bought
     on come first, as a warning: SGA cuts a line with no payment request from
     next year's budget. Like the FR Report Form it warns and leaves nothing
-    out.
+    out, and ``name_files`` is whether the reader may view uploaded receipts.
     """
     form = form or brf.gather(budget)
     columns = _purchase_columns(
@@ -1448,7 +1455,7 @@ def budget_report_form(budget, form=None):
         % RECEIPT_TYPES,
     ]
     return Report('budget-report-form', 'Budget Report Form', budget.name, '',
-                  form.file_part, columns, sections, stats, notes, _budget_warnings(form))
+                  form.file_part, columns, sections, stats, notes, _budget_warnings(form, name_files))
 
 
 # ---------------------------------------------------------------------------

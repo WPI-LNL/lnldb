@@ -81,6 +81,17 @@ REPLACE_WORDS = 'replace the books'
 STAGING_DIR = 'finance/books_staged'
 STAGING_HOURS = 24
 
+#: The most a books file is read: its sheets, manifest and totals together once unpacked, and any one stored file.
+#: Real books are a small part of this.
+MAX_SHEETS_BYTES = 200 * 1024 * 1024
+MAX_STORED_BYTES = 200 * 1024 * 1024
+
+#: Where finance keeps its files in the private store. A stored file named anywhere else is not one of the books'.
+OWN_FILES = 'finance/'
+
+#: What ``Loader.rewrite`` says of a past version that is not a row of its own record, which is left out.
+NOT_ITS_OWN = 'not its own'
+
 
 class Options:
     """
@@ -130,7 +141,15 @@ class BooksFile:
         self.sha256 = fmt.file_sha256(fileobj)
         try:
             self.zip = zipfile.ZipFile(fileobj)
-            self.manifest = json.loads(self.zip.read(fmt.MANIFEST))
+            if sum(info.file_size for info in self.zip.infolist()
+                   if not info.filename.startswith(fmt.FILES)) > MAX_SHEETS_BYTES:
+                self.manifest = None
+                report.problems.append("This file's sheets unpack to more than %s MB, far more than the books hold, so "
+                                       "it was not read." % (MAX_SHEETS_BYTES // (1024 * 1024)))
+                return
+            self.manifest = json.loads(self.member(fmt.MANIFEST))
+            if not isinstance(self.manifest, dict):
+                raise ValueError
         except (zipfile.BadZipFile, KeyError, ValueError):
             self.manifest = None
             report.problems.append("This is not a books file: it is not a zip with a manifest.json in it.")
@@ -142,6 +161,10 @@ class BooksFile:
             self.manifest = None
             return
         version = self.manifest.get('format_version')
+        if isinstance(version, int) and version < 1:
+            report.problems.append("This is not a books file: its manifest gives no format version this lnldb knows.")
+            self.manifest = None
+            return
         if not isinstance(version, int) or version > fmt.VERSION:
             report.problems.append(
                 "This file was made by a newer lnldb (books format %s). This one reads up to format %s: update it "
@@ -156,16 +179,23 @@ class BooksFile:
                     report.problems.append("%s is listed in the manifest but missing from the zip." % sheet.name)
                 self.sheets[sheet.name], self.headers[sheet.name] = [], sheet.columns
                 continue
-            self.read_sheet(sheet, self.zip.read(sheet.name), listed)
+            self.read_sheet(sheet, self.member(sheet.name), listed)
         if len(self.sheets) < len(fmt.SHEETS):
             self.manifest = None  # one could not be read, so there is nothing to check the rest against
             return
         self.sheets = upgrade(self.sheets, version, fmt.VERSION)
         self.totals = []
         if fmt.TOTALS in names:
-            self.totals = list(csv.DictReader(io.StringIO(self.zip.read(fmt.TOTALS).decode('utf-8-sig'))))
-        else:
-            report.warnings.append("The file has no totals.csv, so the import cannot check its figures.")
+            self.totals = list(csv.DictReader(io.StringIO(self.member(fmt.TOTALS).decode('utf-8-sig'))))
+        if not self.totals:
+            report.warnings.append("The file has no totals.csv, or it is empty, so the import cannot check its "
+                                   "figures.")
+
+    def member(self, name):
+        """One file of the zip, read a piece at a time, so that no more of it is unpacked than the size it gives for
+        itself: the size the limits above go by."""
+        with self.zip.open(name) as packed:
+            return b''.join(iter(lambda: packed.read(1024 * 1024), b''))
 
     def read_sheet(self, sheet, data, listed):
         """One sheet's rows and column names, from its bytes, with what is odd about it reported: changed since the
@@ -194,7 +224,11 @@ class BooksFile:
         """A stored file's bytes, or None if the zip does not have it. Checked against the manifest's SHA-256."""
         path = fmt.FILES + name
         try:
-            data = self.zip.read(path)
+            if self.zip.getinfo(path).file_size > MAX_STORED_BYTES:
+                self.report.problems.append("%s is larger than %s MB, so it was not read." % (
+                    path, MAX_STORED_BYTES // (1024 * 1024)))
+                return None
+            data = self.member(path)
         except KeyError:
             return None
         expected = self.manifest.get('stored_files', {}).get(path)
@@ -216,6 +250,8 @@ class Loader:
         self.keys = defaultdict(dict)    # sheet name -> {slug or code: target id}
         self.users, self.events, self.clients, self.multibills = {}, {}, {}, {}
         self.saved_files = []
+        # Named by a row and not in the zip. Billing's kept invoices are read before the rows are.
+        self.missing_files = []
         self.write_files = False
         self.keep = None
         self.loaded = LOADED + (TAKEN if options.take_billing else [])
@@ -474,7 +510,12 @@ class Loader:
     def file(self, field, name):
         """A stored file from the zip, saved into the target's storage, and the name it was saved under. A check saves
         nothing and gives the name back. A file the zip does not have keeps its name if the target's storage already
-        has it and the books are not being replaced; otherwise the row has none, and the file is noted as missing."""
+        has it and the books are not being replaced; otherwise the row has none, and the file is noted as missing.
+        Only a name inside finance's own folder is one of the books' files: any other stops the import."""
+        if not name.startswith(OWN_FILES) or '..' in name.split('/') or '\\' in name:
+            self.report.problems.append("%r is not the name of one of finance's stored files, which are all under "
+                                        "%s." % (name, OWN_FILES))
+            return ''
         data = self.books.stored(name)
         if data is None:
             if not self.options.replace and field.storage.exists(name):
@@ -506,7 +547,6 @@ class Loader:
 
     def load_rows(self):
         """Every row sheet, in order, written as it is: no form's checks, and timestamps kept."""
-        self.missing_files = []
         for name in LOADED:
             sheet = fmt.BY_NAME[name]
             if name == 'projects.csv':
@@ -835,7 +875,7 @@ class Loader:
                                       comment=row.get('comment', '')))
             following += 1
         Revision.objects.bulk_create(revisions, batch_size=500)
-        versions, kept_as_it_was, older_names = [], 0, 0
+        versions, kept_as_it_was, older_names, not_their_own = [], 0, 0, 0
         types = {}
         for v in wanted:
             sheet = fmt.BY_NAME[v['record_file']]
@@ -844,7 +884,10 @@ class Loader:
             if sheet.name not in types:
                 types[sheet.name] = ContentType.objects.get_for_model(sheet.model, for_concrete_model=False)
             new_id = self.ids[sheet.name][_int(v['record_id'])]
-            data, rewritten = self.rewrite(v['data'], v['format'], people)
+            data, rewritten = self.rewrite(v['data'], v['format'], people, sheet.model)
+            if rewritten == NOT_ITS_OWN:
+                not_their_own += 1
+                continue
             older_names += rewritten is None
             kept_as_it_was += rewritten is False
             if _int(v['revision']) not in made:
@@ -862,24 +905,37 @@ class Loader:
         if kept_as_it_was:
             self.report.notes.append("%s past versions could not have their row numbers pointed here, and are kept as "
                                      "they were." % kept_as_it_was)
+        if not_their_own:
+            self.report.warnings.append("%s past versions hold something other than a row of their own record, and "
+                                        "were left out." % not_their_own)
 
-    def rewrite(self, text, form, people):
+    def rewrite(self, text, form, people, own):
         """A stored row with its own id and its links pointed at the rows here. Returns the text and True if every link
         was pointed here; False if one could not be, which keeps the number it had while the rest are still pointed
-        here (a row that is not JSON, or of a model the import did not load, is kept as it is); or None if it is of a
-        model that no longer goes by that name, which is kept as it is."""
+        here (a row that does not read as JSON is kept as it is); None if it is of a model that no longer goes by that
+        name, which is kept as it is; or ``NOT_ITS_OWN`` if it is not a row of ``own``, the model of the record it is
+        filed under, and nothing else: a record's history holds only that record."""
         if form != 'json':
-            return text, False
+            return text, NOT_ITS_OWN
         try:
             data = json.loads(text)
         except ValueError:
             return text, False
-        whole = True
+        if not isinstance(data, list) or not data or not all(isinstance(obj, dict) for obj in data):
+            return text, NOT_ITS_OWN
+        named = []
         for obj in data:
             try:
-                model = apps.get_model(obj['model'])
-            except (LookupError, KeyError, ValueError):
-                return text, None
+                named.append(apps.get_model(obj['model']))
+            except (LookupError, KeyError, ValueError, AttributeError, TypeError):
+                named.append(None)
+        if any(model is not None and model is not own for model in named):
+            return text, NOT_ITS_OWN
+        if None in named:
+            return text, None
+        whole = True
+        for obj in data:
+            model = own
             sheet = fmt.BY_MODEL.get(model)
             if sheet is None or sheet.name not in self.ids:
                 return text, False
@@ -930,9 +986,13 @@ class Loader:
     # -- after ----------------------------------------------------------------------------------------------------------
     def check_figures(self):
         """The figures in totals.csv against what was loaded. Counts and sums must match; Balances are reported."""
-        wanted = {(r['figure'], r['of']): r['value'] for r in self.books.totals}
+        wanted = {(r.get('figure'), r.get('of')): r.get('value') for r in self.books.totals}
         if not wanted:
             return
+        uncounted = [name for name in self.loaded if ('rows', name) not in wanted]
+        if uncounted:
+            self.report.warnings.append("totals.csv has no count of rows for %s, so those could not be checked." %
+                                        ', '.join(uncounted))
         back = {new: old for old, new in self.ids['funding_request_lines.csv'].items()}
         now = {}
         for name in self.loaded:

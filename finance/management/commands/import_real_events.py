@@ -33,9 +33,10 @@ Two sources, and the default needs no server access:
 
 * **A ``dumpdata`` export** from the server, via ``--file``. Richer (billing
   org and Workday fund come with it) but it is a dump of live records, so
-  rows flagged ``sensitive`` are skipped, ``internal_notes`` is discarded
-  rather than copied, and every user foreign key is repointed at one local
-  account. No production user rows are ever read or written.
+  only events anyone may see come in (Public, and not a test: :func:`_hidden`),
+  ``internal_notes`` is discarded rather than copied, and every user foreign
+  key is repointed at one local account. No production user rows are ever
+  read or written.
 
 Usage::
 
@@ -64,10 +65,10 @@ from django.db.models import ProtectedError
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from events.models import (BaseEvent, Building, Event2019, Location, Organization,
+from events.models import (BaseEvent, Building, Event2019, EventKind, Location, Organization,
                            ServiceInstance)
 from events.visibility import Visibility
-from events.states import NOT_OFF, State
+from events.states import NOT_OFF, OFF, State
 from finance.models import (ParsedTransaction, WorkdayTransaction, current_fiscal_year,
                             fiscal_year_bounds)
 from finance.suggestions import event_name_from_transaction
@@ -95,6 +96,28 @@ DEFAULT_BASE_URL = 'https://lnl.wpi.edu'
 #: imported room name rarely matches one we already have. Rather than guess,
 #: park the unknown ones here so they are obvious and easy to sweep up.
 IMPORTED_BUILDING = ('Imported', 'IMP')
+
+
+def _hidden(fields, kinds):
+    """
+    Whether a dumped event stays out of a development database: anything but a
+    Public event, and any test. ``kinds`` is the dump's event kinds by id.
+
+    A dump from before events had a visibility has ``sensitive``,
+    ``test_event`` and ``approved`` instead, and what became Public was an
+    approved event that was neither of the first two. A row that says neither
+    way is left out too: what can't be told to be public isn't taken to be.
+    """
+    if 'visibility' in fields:
+        return (fields['visibility'] != Visibility.PUBLIC
+                or (kinds.get(fields.get('kind')) or {}).get('purpose') == EventKind.Purpose.TEST)
+    return (fields.get('sensitive') is not False or bool(fields.get('test_event'))
+            or fields.get('approved') is False)
+
+
+def _called_off(fields):
+    """ Whether a dumped event was canceled or declined, in today's fields or the older ``cancelled``. """
+    return fields.get('state') in OFF or bool(fields.get('costs_billed')) or bool(fields.get('cancelled'))
 
 
 class Command(BaseCommand):
@@ -290,6 +313,7 @@ class Command(BaseCommand):
         extra = by_model.get('events.event2019', {})
         locations = by_model.get('events.location', {})
         orgs = by_model.get('events.organization', {})
+        kinds = by_model.get('events.eventkind', {})
         if not base:
             raise CommandError(
                 'No events.baseevent rows in that file. A complete export needs both '
@@ -303,10 +327,10 @@ class Command(BaseCommand):
         rows = []
         skipped_sensitive = 0
         for pk, fields in base.items():
-            # These two are the whole of the privacy filter on this path: an
-            # event nobody outside it should know about does not belong in a
-            # development database at all, marker or no marker.
-            if fields.get('sensitive') or fields.get('test_event'):
+            # The whole of the privacy filter on this path: an event not
+            # everyone may know about does not belong in a development
+            # database at all, marker or no marker.
+            if _hidden(fields, kinds):
                 skipped_sensitive += 1
                 continue
             location = locations.get(fields.get('location')) or {}
@@ -326,12 +350,12 @@ class Command(BaseCommand):
                 # of) and a mismatch here would misclassify.
                 'workday_fund': ((extra.get(pk) or {}).get('workday_fund')
                                  or org.get('workday_fund')),
-                'cancelled': bool(fields.get('cancelled')),
+                'cancelled': _called_off(fields),
             })
 
         if skipped_sensitive:
             self.stdout.write(self.style.WARNING(
-                'Skipped %d sensitive or test event(s).' % skipped_sensitive))
+                'Skipped %d event(s) that are not public, or are tests.' % skipped_sensitive))
         return rows
 
     # -- import -------------------------------------------------------------

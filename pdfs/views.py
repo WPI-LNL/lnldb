@@ -412,11 +412,14 @@ def generate_event_bill_pdf_multi(request, ids=None):
         check_can_view_bill(request.user, event)
     load_bills(events)
 
+    from events.views.documents import can_read  # here, because that module's imports lead back to this one
     writer, added = PdfWriter(), set()
     for event in events:
         sent = sent_to_client(request.user, event)
         if sent is None:
             writer.append(generate_event_bill_pdf_standalone(event, request=request, return_stream=True))
+        elif not can_read(request.user, sent):  # a group's document has a rule of its own
+            raise PermissionDenied
         elif sent.pk not in added:  # a group's is one document for all of its events
             added.add(sent.pk)
             with sent.file.open('rb') as stored:

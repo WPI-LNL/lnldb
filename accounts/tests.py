@@ -1093,6 +1093,11 @@ class AccountsTestCase(ViewTestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 302)
         self.assertIn('?next=' + url, response.url)
+        # Whoever the address names, an account or nobody at all
+        for address in (url, reverse("accounts:password", args=[self.user.pk + 1000])):
+            for ask in (self.client.get, self.client.post):
+                self.assertRedirects(ask(address), reverse("accounts:login") + "?next=" + address,
+                                     fetch_redirect_response=False)
 
     def test_password_set_view(self):
         self.setup()
@@ -2004,6 +2009,16 @@ class AdminTestCase(ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
         self.assertEqual(self.change(member, groups=[officer.pk], is_staff='on'), 302)
         self.assertEqual((member.is_staff, list(member.groups.all())), (True, [officer]))
+
+    def test_a_staff_accounts_page_comes_back_with_its_mistake(self):
+        # Unticking Staff status with a mistake elsewhere draws the page again, the login fields still read only.
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=("view_user", "change_user", "change_membership")))
+        staff = UserFactory.create(username='staff', email='own@example.com', is_superuser=False, is_staff=True)
+        self.assertEqual(self.change(staff, is_staff='', class_year='soon', username='renamed'), 200)
+        self.assertEqual((staff.username, staff.is_staff), ('staff', True))
+        self.assertEqual(self.change(staff, is_staff=''), 302)  # and without the mistake it still saves
+        self.assertFalse(staff.is_staff)
 
     def test_a_wpi_id_is_on_one_account(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "change_user")))

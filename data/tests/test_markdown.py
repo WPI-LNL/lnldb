@@ -76,6 +76,17 @@ class MarkdownTests(SimpleTestCase):
                 self.assertNotIn('<img', render('![Plot](https://%s/b.png)' % host, style))
             self.assertIn('<img', render('![Plot](https://%s/b.png)' % settings.ALLOWED_HOSTS[0], style))
 
+    def test_only_a_picture_file_of_this_site_is_shown_as_a_picture(self):
+        for style in STYLES:
+            for src in ('/media/films/poster.png', '/assets/img/crew.JPG', 'https://%s/media/a.webp' % settings.ALLOWED_HOSTS[0],
+                        '/media/films/caf%C3%A9.png'):
+                self.assertIn('<img src="%s"' % src, render('![Poster](%s)' % src, style))
+            for src in ('/db/events/', '/db/events/?projection=only', '/db/finance/?fy=2019&x=.png', '/logout/', 'poster',
+                        '/db/events/%3Fx=.png', '/db/events/%23.png'):
+                html = render('![Poster](%s)' % src, style)
+                self.assertNotIn('<img', html)
+                self.assertIn('>Poster</a>', html)
+
     def test_typed_html_is_shown_as_text(self):
         for style in STYLES:
             self.assertIn('&lt;b&gt;hi&lt;/b&gt;', render('<b>hi</b>', style))
@@ -96,7 +107,7 @@ class MarkdownTests(SimpleTestCase):
             self.assertNotIn('<blockquote>', html)
 
     def test_templates_use_it(self):
-        html = Template('{% load markdown_deux_tags %}{{ text|markdown }}').render(Context({'text': '![x](y\\"class=big//)'}))
+        html = Template('{% load markdown_deux_tags %}{{ text|markdown }}').render(Context({'text': '![x](y.png\\"class=big//)'}))
         self.assertEqual(attributes(html), {'src', 'alt'})
         self.assertEqual(render(None), '')
 

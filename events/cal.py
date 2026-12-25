@@ -301,10 +301,12 @@ def _only(found, show):
     return [entry for entry in found if entry.cal_kind in show]
 
 
-def _cal_classes(event, films):
+def _cal_classes(event, films, plain=False):
     """The CSS classes that color a calendar event: its status, and the purple bar if its id is in ``films``. One LNL isn't
-    doing isn't waiting for anything, whatever status it was left at."""
-    return 'cal-status-' + ('other' if event.not_ours else slugify(event.status)) + (' cal-projection' if event.pk in films else '')
+    doing isn't waiting for anything, whatever status it was left at. ``plain`` colors it as confirmed whatever it has
+    become since, for the public calendar (``_event_fields``)."""
+    status = 'other' if event.not_ours else 'confirmed' if plain else slugify(event.status)
+    return 'cal-status-' + status + (' cal-projection' if event.pk in films else '')
 
 
 def _iso(moment):
@@ -346,7 +348,7 @@ def _fields(found, public=False, edit_notes=False, chiefs=False):
     out = []
     for entry in found:
         if isinstance(entry, (BaseEvent, EventOccurrence)):
-            out.append(_event_fields(entry, about))
+            out.append(_event_fields(entry, about, public))
         elif isinstance(entry, CalendarNote):
             url = reverse('events:calendar-note', args=[entry.pk]) if edit_notes else ''
             out.append(_drawn(entry, entry.cal_name(), url, classes=' cal-note'))
@@ -372,13 +374,14 @@ def _drawn(entry, title, url, description=None, classes='', all_day=False):
         'start': _iso(start), 'end': _iso(entry.cal_end()), 'kind': entry.cal_kind}
 
 
-def _event_fields(entry, about):
+def _event_fields(entry, about, public=False):
     """An event, or one part of one. They share ``together``, their group's when the event is in one, so the calendar can
     mark them as one. A part carries its own name and its event's, an event how many parts it shows, and the tooltip
     starts with what each goes with.
 
     For the partition switch a film and its parts say ``projection`` (``projection_filter``'s Projection side; every
-    other event is Event Production's). Each says its ``stage``, which the Events menu ticks."""
+    other event is Event Production's). Each says its ``stage``, which the Events menu ticks: on the ``public``
+    calendar one of ``PUBLIC_STAGES``, and its color with it."""
     is_part = isinstance(entry, EventOccurrence)
     event = entry.event if is_part else entry
     count, group = about.parts.get(event.pk, 0), about.groups.get(event.group_id)
@@ -392,10 +395,13 @@ def _event_fields(entry, about):
         goes_with.append('In %s' % group)
     if goes_with:
         description = ' · '.join(goes_with) + '\n' + description
+    stage = stage_of(event)
+    # Where an event is with its review and its bill is for members: to a visitor it stays confirmed
+    plain = public and stage not in PUBLIC_STAGES
     fields = _drawn(entry, entry.cal_name(), reverse('events:detail', args=[event.pk]), description,
-                    ' ' + _cal_classes(event, about.films), all_day=not is_part and event.time_unknown)
+                    ' ' + _cal_classes(event, about.films, plain), all_day=not is_part and event.time_unknown)
     fields['together'] = 'group-%d' % event.group_id if event.group_id else 'event-%d' % event.pk
-    fields['stage'] = stage_of(event)
+    fields['stage'] = 'confirmed' if plain else stage
     if event.pk in about.wanting:
         fields['needsChief'] = True
     if event.pk in about.films:

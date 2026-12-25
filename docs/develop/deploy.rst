@@ -43,7 +43,10 @@ Three more are optional: ``EMAIL_TIMEOUT``, how many seconds to wait for a mail 
 ``STUDENT_AUTO_ID=True``, which fills in WPI IDs from WPI's directory; and ``GA_ID``, the site's Google Analytics number.
 
 ``SENTRY_DSN`` sends error reports to Sentry. Set it: without it a server error is only written to the server's log and
-nobody is told, though the error page says the Webmaster has been informed.
+nobody is told, though the error page says the Webmaster has been informed. A report carries who was signed in (their
+id, username and email), what the form they sent held, the values the code had at that moment and the last few
+database queries. Sentry's own list leaves out whatever is named like a password, a key or a token, and nothing else,
+so keep the Sentry project one that only the Webmaster can open.
 
 Signing in through Microsoft (``SAML2_ENABLED``) has two more, which are right as they are unless WPI's setup changes:
 
@@ -82,8 +85,8 @@ To move a server's files, as the user that owns the site, with a folder outside 
     python manage.py private_files orphans          # files no row points at, to look through by hand
 
 Each file keeps its path, so no row changes, and going back before ``delete-public`` is only taking the line out of
-``.env``. Open an event's file, a meeting's file and a receipt on the site before deleting the public copies.
-``orphans`` looks in all five private folders (``eventuploads``, ``eventdocuments``, ``meeting_uploads``,
+``.env``. A row whose stored name is not a path inside the folder is listed and left alone. Open an event's file, a
+meeting's file and a receipt on the site before deleting the public copies. ``orphans`` looks in all five private folders (``eventuploads``, ``eventdocuments``, ``meeting_uploads``,
 ``access-requests`` and ``finance``).
 
 Private folders

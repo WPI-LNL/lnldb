@@ -368,6 +368,15 @@ class ParsedTransactionAdmin(BooksAdmin):
     list_select_related = ('lnl_spend_category', 'project_tag')
     date_hierarchy = 'effective_date'
 
+    def get_exclude(self, request, obj=None):
+        """A receipt, its name included, is for whoever may view receipts."""
+        return () if request.user.has_perm('finance.view_subledger_receipts') else ('receipt_file',)
+
+    def lookup_allowed(self, lookup, value, request):
+        """Nor can anyone else narrow the list by it."""
+        return (not lookup.startswith('receipt_file') or request.user.has_perm('finance.view_subledger_receipts')) \
+            and super().lookup_allowed(lookup, value, request)
+
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         """ A request's line and a PO's are named after it too, so it is loaded with them. """
         named_after = {'fr_line_target': 'funding_request', 'po_line': 'purchase_order'}.get(db_field.name)

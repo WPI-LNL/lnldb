@@ -20,8 +20,8 @@ def api_request(method, endpoint, data=None):
     ``SNIPE_URL`` has to end with a slash: the address is ``SNIPE_URL`` + ``api/v1`` + ``endpoint``.
 
     The answer always has ``status``: ``OK`` with what Snipe sent, or ``error`` with ``messages`` when a setting is
-    missing, Snipe can't be reached within ``TIMEOUT``, it answers anything but 200, or it says so itself. Nothing
-    is raised for those.
+    missing, Snipe can't be reached within ``TIMEOUT``, it answers anything but 200 or something that isn't its JSON,
+    or it says so itself. Nothing is raised for those.
     """
 
     if not settings.SNIPE_URL:
@@ -39,7 +39,12 @@ def api_request(method, endpoint, data=None):
         return {"status": "error", "messages": "Snipe could not be reached"}
 
     if response.status_code == 200:
-        data = json.loads(response.text)
+        try:
+            data = json.loads(response.text)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):  # a sign-in page, or anything else that isn't Snipe's API
+            return {"status": "error", "messages": "Snipe's answer could not be read"}
         if data.get('status', 'OK') == 'error':
             return data
         data['status'] = 'OK'
@@ -63,8 +68,11 @@ def get_item_info(tag):
     """Details of an item in LNL's inventory, an asset or an accessory, by its asset tag (a string): Snipe's answer
     with ``resource_type`` (``asset`` or ``accessory``) and ``rental_cost`` added. A tag starting ``LNLACC`` is an
     accessory, whose number is its Snipe ID and whose rental cost is kept in its order number. An asset's is its
-    ``Rental Price`` custom field. An accessory Snipe gives an error for comes back as that error, without them."""
+    ``Rental Price`` custom field. An accessory Snipe gives an error for comes back as that error, without them, and a
+    tag of nothing but dots is an error without asking Snipe."""
 
+    if not str(tag).strip('.'):  # nothing, or only dots, which an address folds into the part before it
+        return {"status": "error", "messages": "That is not an asset tag"}
     match = re.match('LNLACC([0-9]+)', tag)
     if match:
         # Item is an accessory

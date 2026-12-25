@@ -110,9 +110,11 @@ A view asks ``request.user.has_perm('events.edit_event_text', event)``. The back
 
 - Django's ``ModelBackend`` answers only the global question, so it says no to anything with an object.
   ``data.backends.SignInLimitBackend`` before it answers the same, and is there for signing in: ten wrong passwords for a
-  username from one address, and that address waits 15 minutes.
+  username from one address, and that address waits 15 minutes. The counts have a cache of their own
+  (``CACHES['tries']``).
 - ``data.backends.PermissionShimBackend`` answers the object question with the global permission. This is what lets
-  an officer pass an object check for every event.
+  an officer pass an object check for every event. It also ends the question there when a permission that has object
+  rules is asked of another model's object, so an event's rules are only ever asked about an event.
 - django-permission's backend answers from the object rules.
 
 So ``has_perm(perm, obj)`` is true for anyone with the global permission or tied to that object, and

@@ -178,6 +178,9 @@ def draw_from_encumbrance(entry, txn, user, stretch=True, limit=None):
     entry.description = _matched_description(txn)
     entry.full_clean()
     entry.save()
+    # On its bank line the entry can count on the other side from its account, for the reason
+    # written on the encumbrance. That is recorded here, as it is for a slice above.
+    record_overrides([entry], '', user, rules=())
     return draw, True
 
 

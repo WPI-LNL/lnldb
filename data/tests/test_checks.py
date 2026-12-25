@@ -1,4 +1,6 @@
 """Tests for the parts of tools/checks that keep it away from real databases, and that read migrations and paths."""
+import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -46,6 +48,21 @@ class ScratchDatabaseTests(SimpleTestCase):
     def test_nothing_outside_is_reachable(self):
         env = scratch.django_env('folder', 'sqlite:///x.db')
         self.assertEqual({env[name] for name in scratch.OUTSIDE_SERVICES}, {''})
+
+    def test_a_check_keeps_its_files_and_pages_on_this_machine(self):
+        """Whatever a developer's environment or .env names: no bucket, no outside script, picture or directory."""
+        theirs = {'AWS_ACCESS_KEY_ID': 'a-key', 'AWS_SECRET_ACCESS_KEY': 'a-secret',
+                  'AWS_STORAGE_BUCKET_NAME': 'a-bucket', 'AWS_S3_REGION_NAME': 'us-east-1', 'GA_ID': 'UA-0',
+                  'LOGIN_BACKGROUND': 'https://example.com/a.jpg', 'STUDENT_AUTO_ID': 'True'}
+        with mock.patch.dict(os.environ, theirs):
+            env = scratch.django_env('folder', 'sqlite:///x.db')
+        show = ('from lnldb import settings as s; '
+                'print([[s.STORAGES[k]["BACKEND"] for k in ("default", "private")], '
+                '[bool(s.GA_ID), bool(s.LOGIN_BACKGROUND), s.SYNC_STUDENT_ID]])')
+        loaded = subprocess.run([sys.executable, '-c', show], env=env, cwd=scratch.ROOT, capture_output=True, text=True)
+        self.assertEqual(loaded.stdout.strip(), str([
+            ['django.core.files.storage.FileSystemStorage', 'data.storage.PrivateStorage'], [False, False, False]]),
+            loaded.stderr)
 
 
 class CheckMigrationTests(SimpleTestCase):
