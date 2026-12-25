@@ -58,7 +58,7 @@ def remove_line(request, pk):
 
 
 @login_required
-@permission_required('finance.view_fundingrequest', raise_exception=True)
+@permission_required(('finance.view_subledger', 'finance.view_fundingrequest'), raise_exception=True)
 @locks_books
 def move_to_other_side(request, pk, line_pk=None):
     """ Move a funding request, or a budget's line, to the other side with every entry on it. """

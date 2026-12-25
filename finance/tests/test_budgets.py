@@ -1048,7 +1048,7 @@ class LargeBudgetTests(FinanceViewTestCase):
     """ Django refuses more than 1000 fields by default; a budget can run past that. """
 
     def test_a_hundred_lines_half_on_projection_save(self):
-        self.grant('view_fundingrequest', 'manage_fundingrequest')
+        self.grant('view_subledger', 'view_fundingrequest', 'manage_fundingrequest')
         budget = make_budget()
         data = {'kind': 'budget', 'name': budget.name, 'fiscal_year': str(year()),
                 'line_items-TOTAL_FORMS': '100', 'line_items-INITIAL_FORMS': '100',

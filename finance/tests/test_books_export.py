@@ -1,6 +1,6 @@
 """
 The books file's export (``finance/books/``): nothing in finance is left out by accident, the file holds what it says,
-the same books make the same CSVs, and only those with ``transfer_books`` can take a copy.
+the same books make the same CSVs, and only those with ``transfer_books`` and ``view_subledger`` can take a copy.
 """
 import csv
 import datetime
@@ -261,7 +261,7 @@ class AdminExportTests(BooksFixture, TestCase):
         self.build()
         self.officer = UserFactory.create(username='officer', is_staff=True, is_superuser=False)
         self.officer.user_permissions.add(*Permission.objects.filter(
-            codename__in=('transfer_books', 'view_subledger_receipts')))
+            codename__in=('view_subledger', 'transfer_books', 'view_subledger_receipts')))
         self.url = reverse('admin:finance_bookstransfer_export')
 
     def test_someone_without_the_permission_cannot_export(self):
@@ -269,6 +269,14 @@ class AdminExportTests(BooksFixture, TestCase):
         self.client.force_login(staff)
         self.assertEqual(self.client.get(self.url).status_code, 403)
         self.assertEqual(self.client.post(self.url, {'with_files': '1'}).status_code, 403)
+        self.assertFalse(BooksTransfer.objects.exists())
+
+    def test_it_needs_the_ledger_permission_too(self):
+        staff = UserFactory.create(username='staff', is_staff=True, is_superuser=False)
+        staff.user_permissions.add(Permission.objects.get(codename='transfer_books'))
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.client.post(self.url).status_code, 403)
         self.assertFalse(BooksTransfer.objects.exists())
 
     def test_the_permission_exports_and_logs_who(self):

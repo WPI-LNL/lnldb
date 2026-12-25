@@ -294,7 +294,7 @@ def opening_balances(request):
 # ---------------------------------------------------------------------------
 
 @login_required
-@permission_required('finance.close_fiscalyear', raise_exception=True)
+@permission_required(('finance.view_subledger', 'finance.close_fiscalyear'), raise_exception=True)
 @locks_books
 def close_year(request, fiscal_year):
     """
@@ -367,7 +367,7 @@ def close_year(request, fiscal_year):
 
 
 @login_required
-@permission_required('finance.close_fiscalyear', raise_exception=True)
+@permission_required(('finance.view_subledger', 'finance.close_fiscalyear'), raise_exception=True)
 @require_POST
 @locks_books
 def reopen_year(request, fiscal_year):
