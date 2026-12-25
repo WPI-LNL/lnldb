@@ -10,6 +10,8 @@ Everything built so far is merged into `claudes-plan` and pushed (as of 2026-12-
 
 | Plan | What it is | Where it stands |
 |---|---|---|
+| [maintainer-answers.md](maintainer-answers.md) | The maintainer's latest decisions on how work is done, every area and every page, newer than any plan or review here, and the questions saved for the other developer | Answered 2026-12-24 and 25 |
+| [maintainer-changes.md](maintainer-changes.md) | Building those answers: events, finance, people and what every page shares | Under way on `agent-docs` |
 | [deploy.md](deploy.md) | The road map from `claudes-plan` to production: polish, a test server like production, the work before the deploy (collapsed migrations, reference data out of migrations, fixtures, clients, files, cron, the static website, the finance books), the checks on the day, and the cleanup after | Stage 1 done 2026-12-17: review, the permission audit (pages and forms), the bug sweep and the email refresh. Stage 2 waits for the maintainer's features |
 | [access.md](access.md) | Card access levels and who holds them, the SAO's bulk request form, temp ID requests with approval and the advisor's queue, physical temp cards, and the lockbox's key rings | Done 2026-12-18; the UI pass waiting for review |
 | [finance-books-transfer.md](finance-books-transfer.md) | Export the finance books as a zip of CSV files and import them into empty books from the Django admin, with a format kept apart from the models so old files keep loading | Phases 1 to 4 built. Decided 2026-12-17: production keeps its bills, so the move imports only the laptop's books, without `--take-billing`. Left: a rehearsal on a MariaDB copy of production, the move after the deploy, then the feature is removed |

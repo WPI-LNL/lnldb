@@ -157,7 +157,7 @@ Then open http://localhost:8100. The server only shows the last build, so after 
 
 `docs/develop/contribute.rst` has the full rules. The ones that catch people most:
 
-- **Branches:** branch from `dev` and open the pull request into `dev`. `master` is production and only receives `dev`.
+- **Branches:** branch from `claudes-plan` and open the pull request into it. `master` is production, and gets `claudes-plan` in one deploy.
 - **Migrations:** never edit a migration that has been committed, because people migrate their own databases as soon as a commit lands. Add a new one. Every migration has to work on MySQL and roll back.
 - **Reference data:** changing seeded data (categories, groups and the like) takes two changes: the seed, so new installs are right, and a data migration for existing databases.
 - **Packages:** `requirements.txt` and `requirements_server.txt` are generated. Change the lists in `requirements/` and regenerate both; "Dependencies" in `contribute.rst` has the commands.

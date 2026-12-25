@@ -11,7 +11,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 - **The migrations are collapsed before the deploy**, into a set that goes from what production runs (`master`) to the final `claudes-plan`. Not yet: the code has to settle first. Until then the rule stands that a committed migration is never edited.
 - **Reference data comes out of migrations.** Seeds move to fixtures or a load command, so a migration only changes the schema (and moves rows production already has). This replaces the part of `dev-data.md` that put groups and their permissions in migrations; that plan is rewritten when this starts.
 - **Two sets of development data**: a sanitized one for any developer, and an unsanitized one for exec only. Dillan may have started on this; ask before planning it.
-- **Statuses say Paid when any bill is paid** (`BaseEvent.paid`), kept as it is. Finance's own pages go by the latest bill (`calendars.md`, Follow-ups).
+- **Statuses say Paid by the latest bill** (changed 2026-12-24, `maintainer-answers.md`; until then, when any bill was paid). Finance's own pages always went by the latest bill (`calendars.md`, Follow-ups).
 - **No role-specific permissions.** Permissions go on the Officer group; there are no per-officer groups such as Treasurer.
 
 ## Stage 1: stable and polished (done 2026-12-17)

@@ -68,6 +68,8 @@ Each has a test unless it is only words, a script or a sort order.
 
 ## Questions for the maintainer
 
+**Answered 2026-12-24 and 25:** see `maintainer-answers.md`.
+
 Each has the choice I'd make first. The ones about who may see or do what are in the private file.
 
 ### Records to put right by hand

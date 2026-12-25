@@ -24,6 +24,8 @@ uv run --no-project --python <venv python> --with playwright tools/checks/check_
 - Leave out the slash at the start of each path. Git Bash rewrites it.
 - `--as <username>` signs in as someone else, and `--as anonymous` as nobody. The default is the first superuser, who sees everything. If the change depends on permissions, check again as someone with fewer.
 - `--size phone` or `--theme dark` narrows it while you fix one thing. Run all four combinations at the end.
+- `--db <file>` picks the database it copies. In a worktree with none, it copies the main checkout's, whose migrations may not match your branch.
+- A picture stops at 4,000 pixels. For the rest of a longer page, open it on a record or a filter with less on it.
 - No database to copy? See `docs/develop/dev-data.rst`.
 
 It takes a few seconds per picture. For many pages, run it in the background.
@@ -40,7 +42,7 @@ It takes a few seconds per picture. For many pages, run it in the background.
 
 A `PROBLEM` line may have been there before your change. To find out, run the check in a clean checkout of the base branch, and say which it was.
 
-The script doesn't click or submit anything. If the change is in a form or a menu, say that part was not checked here, and cover it with a test.
+The script doesn't click or submit anything. If the change is in a form or a menu, say that part was not checked here, and cover it with a test. A page used on a phone (`PRODUCT.md` lists them) has to look good there; finance and analytics only have to hold together.
 
 ## 4. Finish
 

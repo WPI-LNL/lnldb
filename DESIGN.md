@@ -42,7 +42,7 @@ typography:
   title:
     fontSize: "1.4286rem"
     fontWeight: 600
-    lineHeight: 1.3
+    lineHeight: 1.25
   section:
     fontSize: "1.1429rem"
     fontWeight: 600
@@ -119,12 +119,12 @@ LNLDB is a working tool. Officers open it many times a day to find an event, a p
 
 - Color always means something. A page with nothing to say in color is gray, white and blue links.
 - One mark per meaning, the same on every page. A person who learns it in finance can read it in events.
-- Every page works in light and dark mode.
+- Every page works in light and dark mode. The new member welcome is dark only.
 - Navigation, headers, tables, tags and buttons are shared pieces. A page does not draw its own version.
 
 ## Colors
 
-The hex values above are light mode. Dark mode has its own value for every token, in the `[data-bs-theme="dark"]` block of `lnl-theme.css`.
+The hex values above are light mode. Dark mode's values are in the `[data-bs-theme="dark"]` block of `lnl-theme.css`. A token that isn't there (the navbar, the yellow, most chart colors, a calendar's statuses) is the same in both.
 
 ### The two sides
 
@@ -135,7 +135,7 @@ LNL's work has two sides, and university rules keep their money apart. Each has 
 | Event Production | Blue | `--lnl-production` | #31708f | #7cbbe0 |
 | Projection | Purple | `--lnl-projection` | #6f42c1 | #c3aef0 |
 
-Each has a `-bg` and a `-border` token for tints. Words on the solid color use `--lnl-on-partition`: white in light mode and near-black in dark mode, where the two colors are pale.
+Projection's tints are `--lnl-projection-bg` and `-border`. Event Production's are the accent's, `--lnl-accent-soft` and `-border`, since the two share a value. Words on the solid color use `--lnl-on-partition`: white in light mode and near-black in dark mode, where the two colors are pale.
 
 There are three ways to show a side, and no others:
 
@@ -156,14 +156,14 @@ On a calendar the fill is the event's status, so projection is the same purple b
 
 The Analytics charts take their series colors from the `--lnl-chart-*` tokens in a fixed order (`analytics.charts.COLORS`), blue then brown, with red after them because finance uses it for money out. `--lnl-chart-5` is never one of them, because it reads as purple beside a film's series, which is `--lnl-projection`. Gray (`--lnl-chart-quiet`, darker on a dark page) means last year, or something that can't be placed: *Not classified*, *No term*, *Nothing booked*, hours under no department. Events still to come are faint, nearer the page than what has happened: `--lnl-chart-booked`, and `--lnl-chart-unsure` for the ones not confirmed yet. A heatmap, and bands that are a scale, take shades of one blue, `--lnl-heat-0` to `-5`, which run from pale to dark on a light page and from dark to light on a dark one.
 
-Two places keep other colors on purpose. The service mix chart uses chart colors that officers set in the admin. A card in finance's queue has a green or red left edge for money in or out, so its account tag shows the side instead.
+Some places keep other colors on purpose. Service categories, spend categories and quick links take colors that officers set in the admin. Finance's own charts have a palette in Python with a purple in it, which breaks the rule above and is to be fixed. A card in finance's queue has a green or red left edge for money in or out, so its account tag shows the side instead.
 
 ### Other colors
 
 - **Action blue** (#0d6efd, Bootstrap's primary): links and the one main button of a group. It is not Event Production's blue. Its tint (`--lnl-edit`, with `-bg` and `-border`) is the Edit button.
 - **Accent** (`--lnl-accent`): information, a selected row, "waiting" statuses. It has the same value as Event Production's blue. Use the `--lnl-production` name when the color means the side, so either can change without the other.
 - **Green, amber, red** (`--lnl-ok`, `--lnl-warn`, `--lnl-alert`): done or paid, needs attention, wrong or overdue. Each has `-bg` and `-border`.
-- **LNL yellow** (`--lnl-yellow`, #ffe303) on near-black (`--lnl-navbar`, #1c1c1c): the navbar and the underline of the open tab. Nowhere else in the members' pages. The underline is a darker gold in light mode (`--lnl-tab-line`), where the yellow can't be seen on white.
+- **LNL yellow** (`--lnl-yellow`, #ffe303 today; the maintainer has decided on one yellow, #FFF204, for the site and its emails) on near-black (`--lnl-navbar`, #1c1c1c): the navbar and the underline of the open tab. Nowhere else in the members' pages. The underline is a darker gold in light mode (`--lnl-tab-line`), where the yellow can't be seen on white.
 - **Neutrals:** `--lnl-text`, `--lnl-text-soft` and `--lnl-muted` for words, `--lnl-surface` to `--lnl-surface-tint` for backgrounds. `--lnl-faint` is for marks that say nothing on their own and never for words.
 
 **The Contrast Rule.** Any color that carries words is at least 4.5:1 against what it sits on, in both modes.
@@ -188,6 +188,10 @@ The pixel sizes above are for a reader who has changed nothing. In the styleshee
 
 Headings, buttons and labels are in sentence case. Names keep their capitals: LNL, SGA, Workday, Event Production, Projection.
 
+### Words on a page
+
+Status lines, tags and empty states are the fewest true words: *No crew yet*, not a sentence about what crew are and how to add them. The line under a title gives facts about the record, never what the page is for. *CC* is fine for members. A warning keeps its consequence, however short it gets, and pages for clients and the public may be friendlier.
+
 ## Layout
 
 Every members' page has the same frame: the navbar of areas, the open area's tabs, sometimes a row of views, then the page header with its title on the left and its actions on the right. The tab row is for going somewhere. The page header is for doing something.
@@ -198,20 +202,20 @@ Below 768px the event list becomes a stack of labeled lines. Tabs and views scro
 
 ## Elevation & Depth
 
-The site is flat. Panels are told apart by a 1px border and a slightly different background. Only things that float over the page (menus, dialogs, tooltips) have a shadow, and it is Bootstrap's.
+The site is flat. Panels are told apart by a 1px border and a slightly different background. Only things that float over the page have a shadow: menus, dialogs and tooltips (Bootstrap's), the search box's list and the bar for ticked rows. A queue card has one under the pointer.
 
 ## Shapes
 
-Corners are nearly square: 3px on buttons, boxes and tags. The one round shape is the pill on the open view.
+Corners are nearly square: 3px on buttons, boxes and tags. Round is for the pill on the open view, a count beside a tab's name, and marks as small as a dot.
 
 ## Components
 
 - **Page header:** the way back, the title, a line of facts, and the actions on the right, over a thin line as wide as the page. `base_admin.html` draws it on every page.
 - **Panels:** a white box with a thin border, for a group of things that belong together. Its heading is a row: the title at the left, and a quiet note, a link or a compact button at the right.
 - **Stat tiles:** a label in small capitals, a figure, and a line of context under it. Red and green figures are money out and money in, or a bad and a good result.
-- **Buttons:** blue for the one main action of a group, soft blue for changing what is on the page (*Edit*, *Edit schedule*, *Add report*), soft gray for any other, a link for quiet ones, a red link for removing, and solid red only on the last step of a delete. The gray one has a fill, a border and full-strength semibold words, never an empty outline, which looks thin and unfinished. A button says what it does (*Save changes*, *Send*, *Mark as reviewed*, *Add the films*), never *Submit*, *Update* or *Yes!*. The button that applies a filter says *Show* on every page. Size comes from where the button sits: 30px, or 24px in a table row, a list row, a card heading or an alert. On a touch screen those are 44px and 38px, big enough for a thumb.
-- **Tables and row lists:** column names in small capitals on a gray band, and every second row lightly tinted. Filling a whole row with color is for a problem (an expired or delinquent record), never for a category.
-- **A record's tabs:** the event page's. Every tab starts with a section heading, its Edit button at the right. A tab's name can carry a count of what is in it, or an amber tag for what is missing (*4 needed*, *1 due*), never both.
+- **Buttons:** blue for the one main action of a group, soft blue for changing what is on the page (*Edit*, *Edit schedule*, *Add report*), soft gray for any other, and a link for quiet ones. Red has three strengths: a link removes one thing from a list, a tinted button turns something down (*Decline*), and solid is the last step of anything hard to take back. Finance's Edit buttons are still gray and are to follow. The gray one has a fill, a border and full-strength semibold words, never an empty outline, which looks thin and unfinished. A button says what it does (*Save changes*, *Send*, *Mark as reviewed*, *Add the films*), never *Submit*, *Update* or *Yes!*. The button that applies a filter says *Show*, unless another word fits better for a reason, as *Find* does where the page looks for something to add. Size comes from where the button sits: 30px, or 24px in a table row, a list row, a card heading or an alert. On a touch screen those are 44px and 38px, big enough for a thumb.
+- **Tables and row lists:** column names in small capitals on a gray band, and every second row lightly tinted. Filling a whole row with color is for a problem (an expired or delinquent record), never for a category. A list that keeps growing has the shared pager, and its search box looks through every row on the server, not only the page in sight.
+- **A record's tabs:** the event page's. Every tab starts with a section heading, its Edit button at the right. A tab's name can carry a count of what is in it, or an amber tag for what is missing (*chief needed*, *1 due*, *2 not back*), never both.
 - **A folded section:** a part of a form whose defaults are nearly always right (the event form's Billing), closed under one line that says what it holds, with *Change* to open it. It opens by itself when something in it is wrong.
 - **What happens next:** one sentence under an event's facts, tinted in its status label's color, with an icon.
 - **Tags:** small, square and tinted by meaning. The event status label has the same shape.
@@ -222,7 +226,7 @@ Corners are nearly square: 3px on buttons, boxes and tags. The one round shape i
 - **Asking first:** one dialog in the site's look, for anything that is hard to take back: the question in plain words, then Cancel (which has the focus) and a button that names the action, red for a removal. Never the browser's own popup.
 - **An event's schedule:** its own start and end at the top, then its parts hour by hour on a calendar grid: one column for each day it runs (a week at most, then arrows), only the hours that have something in them, each part a block in the accent tint with its times, its name and its place when it isn't the event's, and the event's own run a gray shading behind them, said in a line under the grid. Parts at the same time sit side by side. *Week* and *Month* show the whole week or month around it instead. A phone and a printout get the parts listed day by day.
 - **A calendar:** one piece on every calendar (`lnl-calendar.js`), the same week from Monday, button words and clock. The members have one calendar, the Calendar tab; an event list has no calendar of its own to switch to. Under the header is one control, *Show*: a chip for each kind, with a tick box and a sample of that kind, so it is the key to the kinds; *Events* is a split chip whose menu is one list of tick boxes, never a menu in a menu: where the events stand, each in its status color, so the menu is the key to the colors and the members' calendar has no other (*Not confirmed yet* for exec only); their occurrences and *Only ones that need a chief*; and the partition switch. The side and the chief box are said on the chip in quieter words (*Events Projection · Need a chief*), so they are never hidden. The public calendar, with no stages to choose, keeps the key under it. Every choice in it is drawn at once, with no new page, and keeps your place: the week at the top stays put, another view opens on the day you are looking at (today if it is in sight), and *Week* on the hour you had. Solid means an event, in its status color, so LNL's work is found first. An occurrence (a load in, a rehearsal) is a light tint of its event's color, edged in it, and says its own name and then its event's (*Load in · VOX Mean Girls*); an event that has occurrences is a band over them, in the all-day row on *Week* so it doesn't cover their hours. A meeting has no fill, a gray edge and the people icon. Office hours (a door) and academic dates (a mortarboard: WPI's terms and breaks and the notes officers type) have no box and quieter words. A break, or any academic date of several days, is a shade of fine diagonal lines over its days (unlike a weekend's flat gray), its name small on the first day of each week of it, behind the events and taking no row; a list can't shade, so there it is one line on its first day in sight, naming its days. Pointing at or focusing an event with occurrences, an occurrence, or an event in a group outlines everything that goes with it, and its tooltip starts by saying what that is. Things at the same time sit side by side. One LNL isn't doing is a gray outline with quiet words, never a color that means something else. A phone gets a list with no filled rows, at its full length on the page: the color is in each dot, a ring for an occurrence or one LNL isn't doing, and dashed for one called off. The ticks are remembered in the browser. The public calendar's key shows only the colors a public event can have.
-- **Tables of lines to fill in** (Edit crew, Edit schedule, rentals): the saved lines and no blank ones under them, with *Add* under the table to make one. Boxes at a table row's size, a date and its time on one line, a yes or no as a switch, and several boxes to tick folded into one line that says what is ticked (*All occurrences*, *2 of 7*) and opens a menu of them like the Columns menu. The menu floats over the table, so opening it never moves a column. No stripes: the boxes already mark each row. Cancel beside Save.
+- **Tables of lines to fill in** (Edit crew, Edit schedule, rentals): the saved lines and no blank ones under them, or one blank line when nothing is saved, with *Add* under the table. Boxes at a table row's size, a date and its time on one line, a yes or no as a switch, and several boxes to tick folded into one line that says what is ticked (*All occurrences*, *2 of 7*) and opens a menu of them like the Columns menu. The menu floats over the table, so opening it never moves a column. No stripes: the boxes already mark each row. Cancel beside Save.
 - **Dates and times:** the box shows the date the way a page writes it (*Thu, Aug 13, 2026*) or the time (*1:00 PM*), with a calendar or clock icon. It opens the site's own calendar, drawn like the site's other menus: a plain title (*December 2026*) between two chevrons, weekday names in small capitals, square days at a table's size, today outlined, the chosen day in action blue, a quiet *Clear* and a small gray *Today* at its foot. The year can be typed over. A phone keeps its own picker.
 - **Pickers:** a field that takes one name shows it inside the box, with an × to change it. A field that takes several shows each as a gray chip with its own ×, above a box that says *Add another*. The two never look alike, so nobody has to guess which a field takes, and an empty one says so too: *Type to search* or *Type to add one or more*.
 - **Empty values:** a gray dash for nothing here. Never `None` or `N/A`, and no heading over nothing.
@@ -232,14 +236,14 @@ Corners are nearly square: 3px on buttons, boxes and tags. The one round shape i
 
 Neither can read the site's stylesheets, so each family has one base that holds its look, and a new one starts from that base. They are always light, and they write their own colors: black and grays on white.
 
-**Emails** all extend `site_tmpl/emails/email_base.html`: a black band with *WPI Lens and Lights* in yellow at the top, the message on white, and a black footer with *Contact us* (and *Unsubscribe* on the meeting notice). The text is 15px Helvetica or Arial in near-black under a 20px title, and links are one blue, underlined. Styles are written inline on each element, because mail clients drop style sheets, so an email builds itself from the shared pieces in `site_tmpl/emails/parts/` (title, heading, button, the event's details) rather than writing its own. One yellow button for the one thing the reader is asked to do, and only that. No pictures or anything else loaded from another site. Every email has a plain-text part with the same words and the links written out. The message is at most 680px across, and narrower on a phone. Its yellow (#ffff00) is brighter than the site's. That is how it has always been, not a rule. Officers can see every email with invented data under People, *Emails*. `docs/reference/emails.rst`, "Email layout", has the rules that keep it working in Outlook.
+**Emails** all extend `site_tmpl/emails/email_base.html`: a black band with *WPI Lens and Lights* in yellow at the top, the message on white, and a black footer with *Contact us* (and *Unsubscribe* on the meeting notice). The text is 15px Helvetica or Arial in near-black under a 20px title, and links are one blue, underlined. Styles are written inline on each element, because mail clients drop style sheets, so an email builds itself from the shared pieces in `site_tmpl/emails/parts/` (title, heading, button, the event's details) rather than writing its own. One yellow button for the one thing the reader is asked to do, and only that. No pictures or anything else loaded from another site. Every email has a plain-text part with the same words and the links written out. The message is at most 680px across, and narrower on a phone. Its yellow (#ffff00) is to become the site's one yellow, #FFF204. Officers can see every email with invented data under People, *Emails*. `docs/reference/emails.rst`, "Email layout", has the rules that keep it working in Outlook.
 
 **PDFs** come in three families:
 
 | Family | Base | For |
 |---|---|---|
-| Invoices | `site_tmpl/pdf_templates/invoice-2025-style.html`, included by the event and multi-bill invoices | Clients |
-| Workorders, older bills, the projectionist list | `site_tmpl/pdf_templates/pdf_base.html` | Crew and clients |
+| Invoices, quotes, estimates and a group's document | `site_tmpl/pdf_templates/invoice-2025-style.html`, included by each | Clients |
+| Workorders, older bills, the projectionist list | `site_tmpl/pdf_templates/pdf_base.html` | Crew, and clients for the older bills |
 | SGA's report forms | `site_tmpl/finance/frrf_pdf.html` and `site_tmpl/finance/brf_pdf.html`, each on its own | SGA |
 
 The LNL logo is on every bill and report form. Gray bands mark headings and every second row of an invoice, and green italics mark what SGA pays for, with the words beside it. Nothing else is colored. Invoices write a credit as `-$25.00`, and SGA's forms show positive figures, as SGA's own do; the parentheses finance uses are for its pages only.

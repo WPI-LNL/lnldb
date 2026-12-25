@@ -20,14 +20,16 @@ From the top of the repository, with your virtualenv's Python (`.venv/bin/python
 
 ```bash
 <venv python> tools/checks/check_migration.py                          # migrations not committed yet
-<venv python> tools/checks/check_migration.py --base dev               # everything this branch adds to dev
+<venv python> tools/checks/check_migration.py --base claudes-plan      # everything this branch adds to claudes-plan
 <venv python> tools/checks/check_migration.py finance.0022             # one by name
 <venv python> tools/checks/check_migration.py --seed-edit finance.0002 # after editing a seed on purpose
 ```
 
+With no arguments it sees only migrations git doesn't have yet; once yours is committed, name it or use `--base`. `--db <file>` picks the database it copies.
+
 ## 3. Run it on MySQL
 
-Production is MariaDB, where a table change can't be undone if the migration fails halfway. The migration isn't done until it has passed there. `docs/develop/dev-data.rst` explains how to set up a local MariaDB, and how the webmaster can give you a copy of production to load.
+Production is MariaDB, where a table change can't be undone if the migration fails halfway, so keep changes to tables and changes to rows in separate migrations (the script warns about a mixed one). The migration isn't done until it has passed there. `docs/develop/dev-data.rst` explains how to set up a local MariaDB, and how the webmaster can give you a copy of production to load.
 
 ```bash
 uv run --no-project --python <venv python> --with mysqlclient tools/checks/check_migration.py \

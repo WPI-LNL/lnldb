@@ -6,9 +6,10 @@ Then read what your change touches:
 
 | Working on | Read |
 |---|---|
-| One of `events/`, `finance/`, `analytics/`, `accounts/`, `members/`, `meetings/` or `data/` | The `CLAUDE.md` in that folder |
+| Any app but `inventory` and `helpers` | The `CLAUDE.md` in its folder |
 | Anything a person sees: a page, an email, a PDF | `PRODUCT.md` (who it is for), `DESIGN.md` (what it looks like and why), `docs/develop/front-end.rst` (which class, tag or template draws it) |
-| How an app works | `docs/reference/<app>.rst` |
+| Anything the maintainer may already have decided | `docs/plans/maintainer-answers.md` |
+| How an app works | `docs/reference/<app>.rst` (the API's is `docs/api/overview.rst`) |
 | Finding your way around | `docs/develop/architecture.rst` |
 | A large change, or one already under way | `docs/plans/README.md` |
 

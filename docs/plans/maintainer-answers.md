@@ -1,0 +1,108 @@
+# The maintainer's answers
+
+Asked 2026-12-24 and 25, while the agent files were checked against the code. Status: **answers recorded, nothing built.** Where an answer here differs from an older plan, a review or the code, this one is newer and wins.
+
+*Change* means the code does something else today and has to follow. *Keep* means the code is right and must not be "fixed". Answers about security are in a private file, not here.
+
+## How work is done
+
+- **Branches come off `claudes-plan` and go back into it.** There is no `dev` branch. What follows the deploy isn't decided.
+- **CI runs only for `master` and `dev`,** so nothing checks `claudes-plan`. Keep; agents run the full suite themselves.
+- **Never commit without being asked,** each time. The migrations are collapsed once before the deploy, when the maintainer asks, and never otherwise.
+- **The maintainer is the current Webmaster.** Finance's rules change through them too; they speak with the Treasurer.
+- **A plan file is for work that takes several sessions or has decisions to record.** One phase at a time unless asked for more.
+- **Several sessions work here at once:** each takes a worktree of its own.
+- **No hardcoded vocabularies,** still. A list found in code is a debt to fix, not an exception. *Change:* the group names, the PIT short names, the service category names and the membership numbers read by code.
+- **Real data:** rooms, services and types may be real. Prices, people, clients, events and money never are, nor anything that seems sensitive.
+- **Permissions go on the Officer group.** No groups for elected offices. The helper-role groups stay and hold less than Officer.
+- **After the deploy:** a client request form, equipment checkout through Snipe-IT, and more Slack.
+
+## Events
+
+- **Paid goes by the latest bill everywhere.** *Change:* an event's status (`BaseEvent.paid`) says Paid when any bill is paid. This replaces the decisions of 2026-12-16 and 21. First put right the old events with an unpaid second bill (*By hand*, below), or they turn unpaid.
+- **Checking out of a closed event is allowed,** so hours aren't lost. Checking in isn't. Keep the code; the warning on Close says otherwise (*change* its words).
+- **Reprice is for officers.** *Change:* a crew chief can do it.
+- **A crew chief who isn't Active, Alumni or Officer** can be saved past a warning. *Change:* refused today. Whether Associates may be crew chiefs, use the people pickers or hold a radio or key ring is open: the maintainer is asking the other developer.
+- **Typed hours and crew chief reports are in the event's history.** *Change.* Sign-ups needn't be.
+- **Only a film is Projection's.** Keep.
+- **Anyone who can sign in may check in to a Public event,** since new people aren't members yet. Keep.
+- **The site emails a client nothing about a confirmation, a decline or a cancellation, and no quotes.** It makes the quote; a person sends it. Keep, and don't build drafts.
+- **Only LNL cancels an event.** *Change:* a client can cancel their own until it starts.
+- **Every chief owes a report, lead or not;** one for the group when chief of a group; none for a kind that needs none. *Lead* is only a label. Keep.
+- **2012 events can be edited, never made.** Keep.
+- **Edit emails:** *change.* The VP's list hears of big changes at once (date, place, charges, a cancellation) and of the rest in one daily summary, and nobody is emailed about their own edit. File changes still go to every chief.
+- **A multi-day event is usually a group billed on one multi-bill,** but a group can also have several bills, for different clients. Don't assume one bill per group.
+- **Setup and Strike stay public** once confirmed, as they are set. Links on the public calendar stay, though they lead a visitor to the login page. Keep.
+- **The Workorder PDF button on My workorders goes.** *Change:* a client is offered it and refused.
+- **The calendar's box says *Canceled*,** not *Canceled or declined*. *Change.*
+
+## Finance
+
+- **Only an open request fills from the memo.** A closed one gives a warning. Keep.
+- **Legacy money on the Projection side** needs only the note and the ledger's badge. Keep.
+- **An encumbrance stretches by up to 10% of the charge.** *Change:* `suggestions.ENCUMBRANCE_CLOSE_ENOUGH` is 25%. It also decides which encumbrances a queue row warns about, so split the two or check that use.
+- **Fixed rules, not checks:** an event in a group, on a multi-bill or marked No bill needed gets no bill of its own, and a paid bill is marked unpaid before it is edited. Keep.
+- **Closing from the Billing page while money is owed** can be saved past with a reason. *Change:* refused today.
+- **An event that needs no bill closes itself; a paid one waits for a person.** Keep.
+- **Confirming the worktag can be skipped with a reason.** *Change:* never skippable today.
+- **SGA-funded shows pay for rentals and one-offs only, with no rental fee,** and everyone else pays in full, whatever kind of client. It goes by the event because a student organization can hold an event SGA says LNL has to charge for, and because the bylaw that stops LNL charging (campus-wide service neutrality) could be amended. Keep.
+- **Event costs wait on every fund that carries forward,** Legacy and the Mandatory Transfer. Keep.
+- **Forecasting may come back, and so may an expense linked to a multi-bill.** Don't build either unasked. Still rejected: automatic history, a separate revenue section, typed expected income, and an extra bill for added charges.
+- **Finance looks like the rest of the site.** `DESIGN.md` decides, not rules of its own. *Change:* its Edit buttons are gray and should be soft blue, and its charts use a purple.
+- **An invoice carries no date to pay by,** and *Money in* may go below zero in a month SGA took money back. Keep.
+
+## Analytics
+
+- `view_analytics` is enough to see billed amounts. Keep.
+- No forecasting unless asked. A small chart that helps the task at hand may be proposed and added. Film attendance waits.
+
+## People, meetings and access
+
+- **Membership numbers** (Active: 5 events, 3 meetings and PIT 1 in 17 weeks; Inactive: under 4 hour entries and under 4 General meetings in 8 weeks) are right and become settings. *Change.*
+- **The Django admin is the way through** for the odd case: it may revoke with no reason or move a member's radio with no log. Keep.
+- **A session's training type** changes in the admin and not on the site. *Change:* it is the other way round.
+- **A typed WPI ID has nine digits.** *Change* on Edit profile; the directory may still hand over fewer.
+- **Active members may see a laptop's administrator password.** *Change:* the help page and the seeded groups say officers only.
+- **New meeting types start on the public calendar,** 24 hours' notice covers General and Exec and only warns, and notices have public pages. Keep.
+- **The CPD authorization page is open to any signed-in account.** Keep.
+- **A missing key ring emails the President's list,** lnl-p@wpi.edu, because the President is in charge of keys and card access. *Change:* it goes to exec's list.
+- **An office hours reminder whose email fails is tried again,** and changing a weekly meeting already made offers its new end time. *Change.*
+- **The admin refuses to delete the last main location role or the last client-facing event kind.** *Change.*
+- ***Complete* on a PIT request doesn't ask first.** Keep.
+- **`lnl.wpi.edu/crew`** is a redirect on the server to `/db/events/crew/self-service/`. That address must keep working.
+
+## Pages
+
+- **On-page text is terse:** status lines, badges and empty states in the fewest true words. *CC* is fine for members. A warning keeps its consequence, and public pages stay friendlier.
+- **Long lists are paged, and their search box looks through every row on the server.** *Change:* All members (which until now was to stay on one page), My workorders, finance's Events tab, Billing's *Paid* and *No bill needed*, a laptop's look-up log, training sessions and Unaffiliated members.
+- **Red:** a link removes a row, a tinted button turns something down, a solid one is the last step of anything hard to take back.
+- **A filter's button says *Show*** unless another word fits better for a reason, as *Find* does where the page looks for something to add.
+- **Phones:** the pages used on phones are Home, events, calendar, crew, meetings, trainings, profiles, projection and films. Finance and analytics needn't be polished for one.
+- **On a phone the calendar opens as the list.** *Change.*
+- **The Hall of shame stays unlinked,** for those who know its address. Keep.
+- **Files are *Files* everywhere,** never *Attachments*. *Change.* The Secretary's lists of people go by surname. *Change.*
+- **LNL's yellow is #FFF204,** everywhere. *Change:* the site has #ffe303 and emails #ffff00.
+- **The meeting form lists its sections at the left** like every long form. *Change.*
+- *Change:* fourteen page subtitles that say what the page is for; profile links that refuse the reader; a tag's note that opens only on hover; *Student ID* in the admin and *Student information* in the wizard (*WPI ID*, *WPI information*); two *Email client* buttons on a multi-bill; *(license expired)* beside alumni on the projectionist PDF; no icon for crew chief reports in search; the footer's Help link (to the user guides); survey answers that can be deleted in the admin.
+
+## Code
+
+- *Change:* jQuery UI cut down to Autocomplete; Google Analytics out of the docs; the typed `https://lnl.wpi.edu` links in `meetings/views.py` and `projection/views.py`; `csv_response` out of a finance view; `User.owns` and `User.orgs` with watson; the author line in `events/tests/__init__.py`; real figures and names in finance's docs and comments replaced by invented ones.
+- By hand, development databases: the old analytics tables.
+- By hand, production: old events with a second bill never marked paid (mark or delete it), events that end before they start, extras entered twice, a negative hours row, accounts with no email and an impossible class year.
+- Before the deploy, open in a browser: multi-bill charges, Keys and Radio checkout, Billing, the meeting form.
+- **The rest of `deep-review-2026-12-21-2.md`'s questions:** its suggestion to keep what is built is approved. So are those of `deep-review.md` that no line here names.
+
+## For the other developer
+
+The maintainer wasn't sure of these and asked to save them. Nobody has decided them, so ask before building on any.
+
+1. **Associates:** may they be crew chiefs, past a warning, be found in the people pickers, or hold a radio or key ring?
+2. **Charges:** crew chiefs can change an event's. Should only officers?
+3. **Slack uploads:** move to Slack's new upload method (`files_upload_v2`), since Slack is ending the one the site uses?
+4. **The largest files:** split finance's and events' models and forms, one at a time?
+5. **CI:** run the tests on MariaDB, what production runs? `deploy.md` says yes (2026-12-17).
+6. **A profile's Slack part:** load it after the page, since it asks Slack twice?
+7. **Crew invites** (`crew-invites.md`): its eight questions. Only the sixth is answered, above.
+8. **Event series** (`event-series.md`): its five questions.
+9. **Development data** (`dev-data.md`): who runs the export, the Webmaster on the server or the maintainer on a copy? Which rooms and services count as in use is decided from the first export.

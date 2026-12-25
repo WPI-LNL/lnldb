@@ -78,6 +78,8 @@ Security findings are in `deep-review-2026-12-21-2-private.md`, which git does n
 
 ## Questions
 
+**Answered 2026-12-24 and 25:** see `maintainer-answers.md`.
+
 One list, most important first. Each says what was found, the choices, the one I'd take and what was done in the meantime. The area and sweep are in parentheses.
 
 1. **Real figures in the public finance docs** (finance, sweep 4). The finance reference page and a few comments quote line counts from the club's real FY26 Workday export and name a product memo and a caterer. No person, client or dollar amount is named. The Fixed lists below quoted row counts measured on the copy of the database, and those have been put in plain words. Keep them, or replace them with round wording ("about one line in three") and an invented memo. I'd replace them, because the repository is public and the root CLAUDE.md asks for invented figures. Nothing was changed.

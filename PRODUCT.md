@@ -7,10 +7,12 @@
 web
 
 ## Users
-Primarily LNL (Lens and Lights, WPI's student lighting and sound club) members and officers running the club day to day: events and crew, meetings, and the Treasurer's finance work. Campus groups who ask LNL for events (workorders, bills) and visitors to the public pages are secondary audiences.
+Members and officers of LNL (Lens and Lights, WPI's student lighting and sound club), equally: officers run the club here, and members sign up, check in, and look up events, meetings and trainings. Secondary: clients, the campus groups LNL works for, who see their own events, quotes and bills and answer a survey; and visitors to the few public pages.
 
 ## Product Purpose
-LNLDB is the club's internal database and website: it takes event requests, tracks events from request to billing, staffs crew, records meetings and equipment, and keeps the club's books. Success is officers getting their routine work done quickly and correctly without spreadsheets on the side.
+LNLDB is the club's internal database and website: it tracks events from request to billing, staffs crew, records meetings, trainings, card access, radios and shared laptops, and keeps the club's books. Success is routine work done quickly and correctly, with no spreadsheet on the side.
+
+Officers enter event requests themselves today. A form for clients to ask on, and equipment inventory and checkout through Snipe-IT, are planned for after the deploy.
 
 ## Operating Context
 - Server-rendered Django 5.2 app (Python 3.12), MySQL (MariaDB) in production, SQLite locally.
@@ -19,7 +21,7 @@ LNLDB is the club's internal database and website: it takes event requests, trac
 ## Capabilities and Constraints
 - UI stays on Bootstrap 5.3.9 with Bootstrap Icons, rendered by Django templates. The whole app is on this base, in light and dark mode (`docs/plans/bootstrap5.md`).
 - The UI and UX overhaul was done in parts (`docs/plans/ui-overhaul.md`, `ui-overhaul-2.md`, `ui-cleanup.md`, `events-ui.md`), and layouts can still change: an intuitive, working layout comes before looks.
-- Phones are a target (decided 2026-12-17). Every members' page has to look clean at phone width, with nothing overlapping or squeezed. A page may be rearranged for a phone, but it keeps the desktop page's look and does the same things, and a phone change never alters the desktop page.
+- Phones are a target. Every members' page has to work at phone width with nothing overlapping, and the ones people use on a phone are polished for it: Home, events, the calendar, crew, meetings, trainings, profiles, projection and films. Finance and analytics are desk work and only have to hold together. A page may be rearranged for a phone, but it keeps the desktop page's look and does the same things, and a phone change never alters the desktop page.
 
 ## Brand Commitments
 The club's name is Lens and Lights (LNL). No other brand rules have been made binding.
@@ -29,6 +31,6 @@ Real club data exists only in production and in a local copy of it; public scree
 
 ## Product Principles
 - Intuitive and functional first, attractive second.
-- Officers' routine tasks come first: the app is a working tool.
+- Routine tasks come first, an officer's or a member's: the app is a working tool.
 - Correctness of records (events, bills, money) outranks visual change.
 - Consistency across modules: one look and one set of patterns, built on Bootstrap 5.

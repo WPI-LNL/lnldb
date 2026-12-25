@@ -9,8 +9,8 @@ Large changes are built one phase at a time, with a review after each. This take
 
 ## 1. Find the phase
 
-- The plan is the one the developer named, or the one `docs/plans/README.md` lists as under way. If more than one could be meant, ask.
-- Read all of it: the goal, the decisions, the phases and Progress. Then check Progress against `git log` and the code, since a plan can be behind.
+- The plan is the one the developer named, or the one `docs/plans/README.md` lists as under way (some with nothing built yet, *Plan only*, are filed under Waiting for review). If more than one could be meant, ask.
+- Read all of it: the goal, the decisions, the phases and Progress. `docs/plans/maintainer-answers.md` may have newer decisions, which win, and questions still open. Then check Progress against `git log` and the code, since a plan can be behind.
 - The next phase is the first one not built. If the phase before it is still waiting for review, say so and ask before building on it.
 - Read the `CLAUDE.md` of each area it touches, and `PRODUCT.md` and `DESIGN.md` if anyone will see the result.
 
@@ -18,7 +18,7 @@ Large changes are built one phase at a time, with a review after each. This take
 
 In a few lines, say what the phase will change and what it leaves for later. Ask about anything the plan leaves open that the developer has to decide, all in one go. Don't reopen a decision the plan records. If the code has made one impossible, stop and explain.
 
-If nothing is open, start building. Check `git status` first, and don't mix the phase with someone else's uncommitted work. On `master` or `dev`, make a branch.
+If nothing is open, start building. Check `git status` first, and don't mix the phase with someone else's uncommitted work. Work on a branch off `claudes-plan`, in a worktree of your own if another session is using the checkout.
 
 ## 3. Build only this phase
 
