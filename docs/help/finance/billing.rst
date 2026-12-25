@@ -138,9 +138,13 @@ The bill's email links to a form where the client sends the worktag and fund to 
 moves to *Create ISD* by itself.
 
 If the client replies by email instead, click `Enter worktag` on the *Waiting on client* tab and type what they sent.
-The form starts with the worktag on file for that client from their last bill, if there is one, and says so: confirm it
-with the client before you rely on it. A multi-bill has no form for the client, so its worktag is always entered this
-way.
+The form starts with the worktag on file for that client from their last bill, if there is one, and says so. Confirm the
+worktag with the client for every event, then tick `The client confirmed this worktag`. A multi-bill has no form for the
+client, so its worktag is always entered this way.
+
+To go ahead before the client confirms it, leave the box unticked and save. The page stops and asks: tick `Save anyway`
+and write one line under **Why**. The Billing page and the event's `Billing` tab then say *Not confirmed* beside the
+worktag. When the client does confirm it, open `Enter worktag` or `Change ISD` again, tick the box and save.
 
 
 Create the ISD
@@ -162,7 +166,8 @@ amount on the row, dated today, moves the bill to *Waiting on approval*, and sto
 record anything different, such as another amount or an earlier day, click `Change` for the whole form.
 
 An ISD number normally pays one bill, so the page stops on one that is already on another bill. It also stops on a
-worktag or an ISD number that doesn't look like Workday's, and on an ISD created after today. If it's a typo, fix it.
+worktag or an ISD number that doesn't look like Workday's, on a worktag the client hasn't confirmed, and on an ISD
+created after today. If it's a typo, fix it.
 If it's really what happened (Workday paid two bills with one ISD, say) tick `Save anyway`, write one line under
 **Why**, and save. The bill's ISD page then shows *Saved despite a check* with your reason, and it is on the
 **Overrides** report.
@@ -242,7 +247,7 @@ Closing an event is the last step. It locks the event, so nothing on it can be c
 Reopening it needs the *Reopen* permission, which officers have.
 
 On the *Paid* and *No bill needed* tabs, click `Close` beside an event, or tick several and click `Close ticked
-events`. The box at the top of the table ticks them all. This does exactly what the `Close` button on the event's page
+events`. The box at the top of the table ticks every one on the page; a long tab has a hundred to a page. This does exactly what the `Close` button on the event's page
 does, recording who closed it and when. Closing a multi-bill's row closes every event on it that is still open.
 
 .. caution::
@@ -250,15 +255,15 @@ does, recording who closed it and when. Closing a multi-bill's row closes every 
 
     Officers have it. Without it, the tabs show no `Close` buttons.
 
-**An event with money still owed is not closed here.** A bill can be marked paid with less received in Workday than it
+**An event with money still owed asks why.** A bill can be marked paid with less received in Workday than it
 was billed for: the money hasn't arrived, or it has arrived and isn't settled yet. The *Paid* tab tags that bill *$...
-not received*, and gives it no `Close` button or tick box. Settle the payment in the queue, and it can be closed. If it
-was paid some other way that will never reach Workday, close the event from its own page. A bill for an event from
-before the books start is closed as it is, because its payments were never imported. These are the same figures as the
-*Owed to LNL* report, which would otherwise be the only place still showing the debt.
+not received*, and it can't be ticked with the others. Settle the payment in the queue, and it can be closed like any
+other. If it was paid some other way that will never reach Workday, click its `Close…`: the page says how much is owed,
+and closes the event once you tick `Save anyway` and say why. After that only the *Owed to LNL* report shows the debt. A
+bill for an event from before the books start is closed as it is, because its payments were never imported.
 
-**Nor is an event that isn't over yet**, such as Sunday's showing when its group was reviewed on Saturday. Closing it
-would stop its crew checking in and out. Close it once it's over, or from its own page if you have to.
+**An event that isn't over yet is not closed here**, such as Sunday's showing when its group was reviewed on Saturday.
+Closing it would stop its crew checking in and out. Close it once it's over, or from its own page if you have to.
 
 
 The Weekly Digest
@@ -272,8 +277,8 @@ Once a week the site emails you, at lnl-t@wpi.edu, what is ready to bill and the
   from the *Waiting on client* tab: the digest only reminds you, and never emails a client.
 - **Waiting on approval** 21 days or more since the ISD was created. Check the ISD in Workday, or ask the client to
   approve it.
-- **Ready to close:** events paid, or needing no bill, that are still open. Any that can't be closed from the Billing
-  page because money is still owed say so.
+- **Ready to close:** events paid, or needing no bill, that are still open. Any with money still owed, or that aren't
+  over, say so.
 
 Every line links to its event or multi-bill. Every fiscal year counts, and test events are left out. When nothing is on
 any of the lists, no email is sent. To change the 14 and 21 days, see :doc:`settings`. The digest is sent on

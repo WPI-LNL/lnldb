@@ -74,7 +74,7 @@ def isd_line(memo, amount, date=datetime.date(2026, 5, 15)):
                        'ledger_account': '70050:Internal Service Provider Revenue'})
 
 
-def make_request(reference='F.26.86', name='Film Posters and Concessions', fiscal_year=2026,
+def make_request(reference='F.26.86', name='Film Posters and Popcorn', fiscal_year=2026,
                  **kwargs):
     """ A request with one line, which is all spending against it needs. """
     request = FundingRequest.objects.create(name=name, reference=reference,
@@ -388,7 +388,7 @@ class AwaitingSGATests(CacheResetMixin, TestCase):
     def test_the_picker_says_what_is_owed(self):
         spend(self.request, '100.00', datetime.date(2025, 9, 1))
         self.assertEqual(self.request.picker_label,
-                         'FY26 · F.26.86 Film Posters and Concessions — awaiting $100.00 from SGA')
+                         'FY26 · F.26.86 Film Posters and Popcorn — awaiting $100.00 from SGA')
 
 
 class ReceivableTests(CacheResetMixin, TestCase):
@@ -445,7 +445,7 @@ class ReimbursementSuggestionTests(CacheResetMixin, TestCase):
         self.request = make_request()
 
     def test_all_three_are_filled_in(self):
-        txn = sga_line('F.26.86 Film Posters and Concessions', '10837.59')
+        txn = sga_line('F.26.86 Film Posters and Popcorn', '10500.25')
         form = ReconcileForm(parent_transaction=txn, prefix='t')
         self.assertEqual(form.initial['non_event_revenue_type'],
                          revenue_source('sga_fr_reimbursement').pk)
@@ -456,7 +456,7 @@ class ReimbursementSuggestionTests(CacheResetMixin, TestCase):
     def test_a_closed_request_is_still_found(self):
         self.request.closed = True
         self.request.save()
-        txn = sga_line('F.26.86 Film Posters and Concessions', '10837.59')
+        txn = sga_line('F.26.86 Film Posters and Popcorn', '10500.25')
         self.assertEqual(suggest_all(txn)['funding_request'].value, self.request.pk)
 
     def test_a_request_lnldb_lacks_is_offered_to_add(self):
@@ -469,7 +469,7 @@ class ReimbursementSuggestionTests(CacheResetMixin, TestCase):
                           'fiscal_year': 2026})
 
     def test_another_bodys_letter_is_a_chip_not_a_fill(self):
-        txn = sga_line('A.26.86 Film Posters and Concessions', '500.00')
+        txn = sga_line('A.26.86 Film Posters and Popcorn', '500.00')
         found = suggest_all(txn)
         self.assertEqual(found['funding_request'].source, GUESS)
         self.assertEqual(found['near_miss'], self.request)
@@ -502,7 +502,7 @@ class SGAReturnSuggestionTests(CacheResetMixin, TestCase):
     def setUp(self):
         super().setUp()
         self.request = make_request(reference='F.25.33', name='Gear', fiscal_year=2025)
-        self.txn = sga_line('SGA FR F.25.33 was doubled paid to 226-AG', '-15000.00',
+        self.txn = sga_line('SGA FR F.25.33 was paid twice', '-15000.00',
                             date=datetime.date(2025, 7, 1))
 
     def test_the_request_and_fund_are_filled_and_nothing_else(self):
@@ -534,7 +534,7 @@ class ReconcileFormTests(CacheResetMixin, TestCase):
     def setUp(self):
         super().setUp()
         self.request = make_request()
-        self.txn = sga_line('F.26.86 Film Posters and Concessions', '500.00')
+        self.txn = sga_line('F.26.86 Film Posters and Popcorn', '500.00')
 
     def test_the_fund_is_taken_from_the_source_when_left_blank(self):
         budget = FundingRequest.objects.create(kind='budget', fiscal_year=2026,
@@ -576,7 +576,7 @@ class SplitTests(CacheResetMixin, TestCase):
 
     def test_a_split_reimbursement_keeps_its_request(self):
         request = make_request()
-        txn = sga_line('F.26.86 Film Posters and Concessions', '700.00')
+        txn = sga_line('F.26.86 Film Posters and Popcorn', '700.00')
         data = {'slices-TOTAL_FORMS': '2', 'slices-INITIAL_FORMS': '0',
                 'slices-MIN_NUM_FORMS': '0', 'slices-MAX_NUM_FORMS': '1000'}
         for index, amount in enumerate(('400.00', '300.00')):
@@ -602,8 +602,8 @@ class EventBillingSuggestionTests(CacheResetMixin, TestCase):
         self.assertTrue(suggest_all(txn)['needs_event'])
 
     def test_one_naming_a_known_event_does_not(self):
-        make_event('Pan Asian Festival', when(2026, 4, 25))
-        txn = isd_line('Lens and Lights Services for Pan Asian Festival D26', '300.00')
+        make_event('Paper Lantern Festival', when(2026, 4, 25))
+        txn = isd_line('Lens and Lights Services for Paper Lantern Festival D26', '300.00')
         found = suggest_all(txn)
         self.assertFalse(found['needs_event'])
         self.assertIsNone(found['revenue_source'])
@@ -653,7 +653,7 @@ class RevenueBySourceTests(CacheResetMixin, TestCase):
     """ Income by kind, with money SGA took back netted off reimbursements. """
 
     def test_event_billing_and_each_source(self):
-        event = make_event('Pan Asian Festival', when(2026, 4, 25))
+        event = make_event('Paper Lantern Festival', when(2026, 4, 25))
         event_income(event, '1000.00')
         request = make_request()
         reimburse(request, '400.00')
@@ -670,7 +670,7 @@ class BillingKeptTests(CacheResetMixin, TestCase):
     """ Hired-in gear billed to a client goes straight back out. """
 
     def test_passed_through_costs_come_off_the_billing(self):
-        event = make_event('Pan Asian Festival', when(2026, 4, 25))
+        event = make_event('Paper Lantern Festival', when(2026, 4, 25))
         event_income(event, '1000.00')
         rental = supplier_line('Video wall rental', '-600.00', date=datetime.date(2026, 4, 20))
         ParsedTransaction.objects.create(
@@ -840,7 +840,7 @@ class QueuePageTests(CacheResetMixin, FinanceViewTestCase):
 
     def test_a_known_request_is_filled_in(self):
         request = make_request()
-        sga_line('F.26.86 Film Posters and Concessions', '10837.59')
+        sga_line('F.26.86 Film Posters and Popcorn', '10500.25')
         response = self.client.get(reverse('finance:queue'), {'fy': 'all'})
         self.assertContains(response, 'Reimburses request')
         self.assertContains(response, 'Memo quotes %s' % request.reference)

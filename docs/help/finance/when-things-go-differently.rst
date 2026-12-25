@@ -63,11 +63,13 @@ An encumbrance's lines are checked the same way.
 In Billing:
 
 - a worktag or ISD number that doesn't look like Workday's
+- a worktag the client hasn't confirmed
 - an ISD already on another bill
 - an ISD created, or a bill sent or paid, after today
 - a bill sent before it was made
 - a multi-bill fee or discount beyond 100%
 - a rental priced below zero
+- closing an event with money still owed on it
 
 On Balances, a transfer naming a fund held in another account.
 
@@ -108,7 +110,6 @@ An event marked No bill needed billed                   Undo No bill needed firs
 A transfer made by Opening balances or a year-end       Change it on that page, or reopen the year.
 close
 A transfer dated before the books start                 Use `Opening balances` instead.
-Closing events while money is still owed                Close the event from its own page.
 ======================================================  ===============================================================
 
 

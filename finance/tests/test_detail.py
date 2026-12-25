@@ -132,7 +132,7 @@ class TransactionDetailTests(FinanceViewTestCase):
 
     def _incurred_for_an_event(self):
         from events.tests.generators import Event2019Factory
-        event = Event2019Factory(event_name='Pan Asian Festival')
+        event = Event2019Factory(event_name='Paper Lantern Festival')
         entry = ParsedTransaction.objects.create(
             parent_transaction=self.txn, amount=Decimal('-1000.00'), fund_source=fund('legacy'),
             lnl_spend_category=category('event_subrental'), linked_event=event,
@@ -258,9 +258,9 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
     """
     A split saved on this page, then the line in the queue.
 
-    The amounts are a real purchase's: one Workday line of $7,324.72, two
-    thirds from a funding request and the rest from Legacy. In floating point
-    -4342.40 + -2982.32 is -7324.719999999999, and SQLite keeps money as
+    One Workday line of $6,600.72, two thirds from a funding request and the
+    rest from Legacy. The amounts are picked for their cents: in floating point
+    -4400.40 + -2200.32 is -6600.719999999999, and SQLite keeps money as
     floating point, so a balance checked in SQL saw a cent's fraction left over
     that nothing on the page could show.
     """
@@ -270,7 +270,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
     def setUp(self):
         super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
-        self.txn = self.make_txn(op='OT-D95', amount='-7324.72')
+        self.txn = self.make_txn(op='OT-D95', amount='-6600.72')
 
     def _queue(self):
         return self.client.get(reverse('finance:queue'), {'fy': 'all'})
@@ -280,7 +280,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
 
     def test_saving_a_balanced_split_takes_the_line_out_of_the_queue(self):
         """ The split cannot be saved unless it balances, so there is nothing left to settle. """
-        self._split('-4342.40', '-2982.32')
+        self._split('-4400.40', '-2200.32')
         self.assertEqual(set(self.txn.slices.values_list('status', flat=True)),
                          {TransactionStatus.SETTLED})
         self.assertFalse(self._in_queue())
@@ -289,7 +289,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
 
     def test_the_settle_is_in_each_entrys_history(self):
         """ Settled as it is saved, and the history says so, under the split's comment. """
-        self._split('-4342.40', '-2982.32')
+        self._split('-4400.40', '-2200.32')
         for entry in self.txn.slices.all():
             version, = Version.objects.get_for_object(entry)
             self.assertEqual(version.field_dict['status'], TransactionStatus.SETTLED)
@@ -300,7 +300,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
         from django.contrib.auth.models import Permission
         self.user.user_permissions.remove(Permission.objects.get(codename='settle_subledger'))
         self.client.force_login(get_user_model().objects.get(pk=self.user.pk))
-        self._split('-4342.40', '-2982.32')
+        self._split('-4400.40', '-2200.32')
         self.assertEqual(set(self.txn.slices.values_list('status', flat=True)),
                          {TransactionStatus.PENDING})
         self.assertTrue(self._in_queue())
@@ -319,7 +319,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
 
     def test_marking_it_settled_takes_the_line_out_of_the_queue(self):
         """ Slices left Pending, by whoever could not settle, settled from the page later. """
-        for amount in ('-4342.40', '-2982.32'):
+        for amount in ('-4400.40', '-2200.32'):
             ParsedTransaction.objects.create(
                 parent_transaction=self.txn, amount=Decimal(amount), fund_source=fund('legacy'),
                 lnl_spend_category=category('consumables'), effective_date=self.txn.accounting_date)
@@ -329,7 +329,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
 
     def test_the_queue_will_not_file_a_balanced_line_a_second_time(self):
         """ With nothing left to file, the queue used to file the whole line again. """
-        self._split('-4342.40', '-2982.32')
+        self._split('-4400.40', '-2200.32')
         response = self.client.post(reverse('finance:reconcile', args=[self.txn.pk]), {
             'txn%s-fund_source' % self.txn.pk: fund('legacy').pk,
             'txn%s-lnl_spend_category' % self.txn.pk: category('consumables').pk,
@@ -341,13 +341,13 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
 
     def test_a_settled_split_can_be_split_again(self):
         """ Settling is not a lock: the Treasurer can still move money between the slices. """
-        self._split('-4342.40', '-2982.32')
+        self._split('-4400.40', '-2200.32')
         first, second = list(self.txn.slices.order_by('pk'))
         data = {
             'slices-TOTAL_FORMS': '2', 'slices-INITIAL_FORMS': '2',
             'slices-MIN_NUM_FORMS': '0', 'slices-MAX_NUM_FORMS': '1000',
         }
-        for index, (entry, amount) in enumerate(((first, '-4000.00'), (second, '-3324.72'))):
+        for index, (entry, amount) in enumerate(((first, '-4000.00'), (second, '-2600.72'))):
             data.update({
                 'slices-%s-id' % index: str(entry.pk),
                 'slices-%s-amount' % index: amount,
@@ -358,7 +358,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
         response = self.client.post(self._url(), data, follow=True)
         self.assertContains(response, 'Split saved')
         self.assertEqual(sorted(self.txn.slices.values_list('amount', flat=True)),
-                         [Decimal('-4000.00'), Decimal('-3324.72')])
+                         [Decimal('-4000.00'), Decimal('-2600.72')])
         self.assertFalse(self._in_queue())
 
     def _resplit(self, rows):
@@ -385,24 +385,24 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
         settle could unsettle a line by changing a description, which Undo,
         Remove and the bulk bar all refuse them.
         """
-        self._split('-4342.40', '-2982.32')
+        self._split('-4400.40', '-2200.32')
         first, second = list(self.txn.slices.order_by('pk'))
         self.revoke('settle_subledger')
-        response = self._resplit([(first, '4000.00', 'Lamps'), (second, '3324.72', second.description)])
+        response = self._resplit([(first, '4000.00', 'Lamps'), (second, '2600.72', second.description)])
         self.assertContains(response, 'stays settled')
         self.assertEqual(sorted(self.txn.slices.values_list('amount', flat=True)),
-                         [Decimal('-4000.00'), Decimal('-3324.72')])
+                         [Decimal('-4000.00'), Decimal('-2600.72')])
         self.assertEqual(set(self.txn.slices.values_list('status', flat=True)),
                          {TransactionStatus.SETTLED})
         self.assertFalse(self._in_queue())
 
     def test_a_row_added_without_the_settle_permission_waits_to_be_settled(self):
         """ Only what was settled stays settled; the new row is for someone who can settle. """
-        self._split('-4342.40', '-2982.32')
+        self._split('-4400.40', '-2200.32')
         first, second = list(self.txn.slices.order_by('pk'))
         self.revoke('settle_subledger')
-        response = self._resplit([(first, '4342.40', first.description), (second, '2000.00', 'Cable'),
-                                  (None, '982.32', 'Tape')])
+        response = self._resplit([(first, '4400.40', first.description), (second, '2000.00', 'Cable'),
+                                  (None, '200.32', 'Tape')])
         self.assertContains(response, 'Settled entries stay settled')
         statuses = dict(self.txn.slices.values_list('description', 'status'))
         self.assertEqual(statuses['Cable'], TransactionStatus.SETTLED)

@@ -534,13 +534,13 @@ class CreditTests(POQueueTestCase):
         self.assertEqual(self.encumbered(), Decimal('0.00'))
 
     def test_a_credit_gives_back_no_more_than_its_bill_drew(self):
-        """ A $60 bill on $50 encumbered stretches; only the $50 came from the encumbrance. """
-        bill = self.journal_line('Supplier Invoice: 2-SINV', '-60.00')
+        """ A $55 bill on $50 encumbered stretches; only the $50 came from the encumbrance. """
+        bill = self.journal_line('Supplier Invoice: 2-SINV', '-55.00')
         self.match(bill)
         drawn = bill.slices.get()
-        credit = self.journal_line('Supplier Invoice Adjustment: 3-SINV', '60.00')
+        credit = self.journal_line('Supplier Invoice Adjustment: 3-SINV', '55.00')
         refund = ParsedTransaction.objects.create(
-            parent_transaction=credit, amount=Decimal('60.00'), refund_of=drawn,
+            parent_transaction=credit, amount=Decimal('55.00'), refund_of=drawn,
             effective_date=credit.accounting_date, fund_source=drawn.fund_source,
             fr_line_target=drawn.fr_line_target, lnl_spend_category=drawn.lnl_spend_category)
         amount, header = give_back_to_encumbrance(refund)

@@ -172,7 +172,7 @@ When SGA Pays LNL Back
 ----------------------
 
 SGA's reimbursement arrives as a journal entry with nobody's name on it and the request number in the memo, such as
-``F.26.86 Film Posters and Concessions``. The queue recognizes it and fills in the source (`SGA Funding Request
+``F.26.86 Film Posters and Popcorn``. The queue recognizes it and fills in the source (`SGA Funding Request
 Reimbursement`), the fund (`SGA Funding Request`) and the request it repays (`Reimburses request`). Check them and settle
 the line.
 

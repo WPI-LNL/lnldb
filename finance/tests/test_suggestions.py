@@ -109,8 +109,8 @@ class MemoFormatTests(TestCase):
 
     def test_a_reference_written_inline_still_leaves_a_description(self):
         """ The other common shape: no line named, number in the sentence. """
-        fields = parse_memo('Truman Show Film Rights (F.26.6)')
-        self.assertEqual(fields.description, 'Truman Show Film Rights')
+        fields = parse_memo('Lantern Show Film Rights (F.26.6)')
+        self.assertEqual(fields.description, 'Lantern Show Film Rights')
         self.assertEqual(fields.line_hint, '')
         self.assertEqual(fields.reference, 'F.26.6')
 
@@ -135,9 +135,9 @@ class MemoFormatTests(TestCase):
         Several shows run repeatedly and are told apart by a date in brackets.
         Only a segment that actually carried a request number is de-bracketed.
         """
-        fields = parse_memo('Lens and Lights Services for Live at the CC Window (Apr 27) D26')
+        fields = parse_memo('Lens and Lights Services for Live at the Side Window (Apr 27) D26')
         self.assertEqual(fields.description,
-                         'Lens and Lights Services for Live at the CC Window (Apr 27) D26')
+                         'Lens and Lights Services for Live at the Side Window (Apr 27) D26')
 
     def test_an_empty_memo_yields_nothing_rather_than_failing(self):
         fields = parse_memo('')
@@ -166,14 +166,14 @@ class EventNameFromMemoTests(TestCase):
 
     Every memo here has the shape of a real ISD memo, because the point of
     this parser is that it survives how people actually write rather than
-    how the format is described. The event names are public ones, as the
-    site's public API lists them; anything else is invented.
+    how the format is described. The names are invented, or public ones the
+    site's own API lists.
     """
 
     def test_the_house_format(self):
         self.assertEqual(
-            event_name_from_memo('Lens and Lights Services for Pan Asian Festival D26'),
-            'Pan Asian Festival')
+            event_name_from_memo('Lens and Lights Services for Paper Lantern Festival D26'),
+            'Paper Lantern Festival')
 
     def test_the_verb_is_matched_case_insensitively(self):
         """ "services" and "Services" both turn up, sometimes in the same export. """
@@ -182,14 +182,14 @@ class EventNameFromMemoTests(TestCase):
 
     def test_the_abbreviated_prefix(self):
         self.assertEqual(
-            event_name_from_memo('LNL Services for C26 CS Social Movies'),
-            'CS Social Movies')
+            event_name_from_memo('LNL Services for C26 Chess Social Movies'),
+            'Chess Social Movies')
 
     def test_a_term_code_before_the_name_is_removed(self):
         """ The code moves around; it is stripped wherever it sits. """
         self.assertEqual(
-            event_name_from_memo('LNL Services for C26 CS Social Movies'),
-            'CS Social Movies')
+            event_name_from_memo('LNL Services for C26 Chess Social Movies'),
+            'Chess Social Movies')
 
     def test_a_term_code_inside_the_name_is_removed(self):
         self.assertEqual(
@@ -210,8 +210,8 @@ class EventNameFromMemoTests(TestCase):
         """
         self.assertEqual(
             event_name_from_memo(
-                'Lens and Lights Services for Live at the CC Window (Apr 27) D26'),
-            'Live at the CC Window (Apr 27)')
+                'Lens and Lights Services for Live at the Side Window (Apr 27) D26'),
+            'Live at the Side Window (Apr 27)')
 
     def test_a_name_with_no_term_code_survives_intact(self):
         self.assertEqual(
@@ -220,10 +220,10 @@ class EventNameFromMemoTests(TestCase):
 
     def test_a_journal_entry_memo_yields_nothing(self):
         """ SGA money quotes a request number; it is not event billing. """
-        self.assertEqual(event_name_from_memo('F.26.86 Film Posters and Concessions'), '')
+        self.assertEqual(event_name_from_memo('F.26.86 Film Posters and Popcorn'), '')
 
     def test_arbitrary_prose_yields_nothing(self):
-        self.assertEqual(event_name_from_memo('Q225 lighting console software'), '')
+        self.assertEqual(event_name_from_memo('Lighting console software'), '')
 
     def test_an_empty_memo_yields_nothing(self):
         self.assertEqual(event_name_from_memo(''), '')
@@ -245,8 +245,8 @@ class EventNameFromTransactionTests(TestCase):
             accounting_date=SEP, net_amount=Decimal('500.00'), memo=memo)
 
     def test_a_bare_name_on_an_isd_is_read(self):
-        self.assertEqual(event_name_from_transaction(self._isd('BRASA Carnival C26')),
-                         'BRASA Carnival')
+        self.assertEqual(event_name_from_transaction(self._isd('Winter Carnival C26')),
+                         'Winter Carnival')
 
     def test_the_prefixed_form_still_wins_on_an_isd(self):
         txn = self._isd('Lens and Lights services for Drag Show D26')

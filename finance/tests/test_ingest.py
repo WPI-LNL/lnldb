@@ -1089,11 +1089,20 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
 
     def test_an_under_estimate_grows(self):
         """ Nothing is left over, so no remainder row is written. """
-        txn = self.make_txn(op='OT-ENC8', amount='-260.00')
+        txn = self.make_txn(op='OT-ENC8', amount='-215.00')
         entry = self.encumber('-200.00')
         self.match(txn, entry)
         self.assertEqual(ParsedTransaction.objects.count(), 1)
-        self.assertEqual(self.line.spent, Decimal('260.00'))
+        self.assertEqual(self.line.spent, Decimal('215.00'))
+
+    def test_it_grows_by_a_tenth_of_the_charge_and_no_more(self):
+        """ $180 is a tenth short of $200, and stretches; a cent less and it covers only itself. """
+        self.match(self.make_txn(op='OT-ENC81', amount='-200.00'), self.encumber('-180.00'))
+        self.assertEqual(self.line.spent, Decimal('200.00'))
+        short = self.make_txn(op='OT-ENC82', amount='-200.00')
+        self.match(short, self.encumber('-179.99'))
+        self.assertEqual(self.line.spent, Decimal('379.99'))
+        self.assertEqual(WorkdayTransaction.objects.get(pk=short.pk).unallocated_amount, Decimal('-20.01'))
 
     def test_the_message_names_both_figures(self):
         txn = self.make_txn(op='OT-ENC9', amount='-203.55')
@@ -1334,7 +1343,7 @@ class WholeEncumbranceMatchingTests(FinanceViewTestCase):
 
     def test_only_the_last_line_stretches(self):
         """
-        $480 is within a quarter of $500, so on its own it would stretch over the
+        $480 is within a tenth of $500, so on its own it would stretch over the
         whole charge and leave the $20 line encumbered for money already spent.
         """
         big = self.line('-480.00', 'Console')

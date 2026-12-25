@@ -113,8 +113,8 @@ def summed_money(column):
     ``Sum(column)`` in whole cents, and ``$0.00`` over no rows, for the SQL side.
 
     The same float noise :func:`money` strips from a total read into Python
-    breaks a total *compared in SQL*: SQLite adds -4342.40 and -2982.32 to
-    -7324.719999999999, which is not the -7324.72 the bank line holds, so a
+    breaks a total *compared in SQL*: SQLite adds -4400.40 and -2200.32 to
+    -6600.719999999999, which is not the -6600.72 the bank line holds, so a
     split that balanced on the page never left the queue. Rounded here, the
     database compares cents with cents. MySQL's DECIMAL sums exactly already.
     """
@@ -1711,7 +1711,7 @@ class FundingRequestQuerySet(models.QuerySet):
 #: letter. That is still the request's number (it is what SGA's own memos
 #: quote) so it is accepted as written, and names no body.
 #:
-#: SGA has also approved a request without ever numbering it (the A24 Films
+#: SGA has also approved a request without ever numbering it (a film
 #: request), and LNL's own records write the missing number as ``X``. So
 #: either part may be ``?`` or ``X`` (:data:`UNKNOWN_PARTS`) meaning "SGA
 #: never said": ``?.25.X``. The year is never unknown; it is the request's own

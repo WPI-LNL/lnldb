@@ -115,7 +115,8 @@ The Worktag and the ISD
 
 A multi-bill has no form for the client, so the worktag always comes back by email. Click `Enter worktag` on the bill's
 page, or on its row on the Billing page, and type it in. The form starts with the worktag on file for the client from
-their last bill, if there is one: confirm it with them.
+their last bill, if there is one. Confirm it with them, then tick `The client confirmed this worktag`; to go ahead
+without that, save and say why.
 
 Then create the ISD in Workday and click `Record ISD` with the number Workday gives it. That marks every event on the
 bill entered into Workday. The bill's page shows the worktag and the ISD once they are recorded. See

@@ -184,7 +184,7 @@ def _without_reference(segment):
     One comma-separated segment with any request number taken out of it.
 
     Brackets go with it, but only on a segment that actually carried a
-    reference: "Live at the CC Window (Apr 27)" is a name with a date in it and
+    reference: "Live at the Side Window (Apr 27)" is a name with a date in it and
     the brackets are part of how the show is told from the other four of it.
     """
     if not FR_REFERENCE.search(segment or ''):
@@ -245,7 +245,7 @@ def parse_memo(text):
 
     * the full format above, which yields all three fields;
     * a description with the request number written into it
-      (``Truman Show Film Rights (F.26.6)``) which yields a description and a
+      (``Lantern Show Film Rights (F.26.6)``) which yields a description and a
       reference and leaves the line to be worked out another way;
     * anything else at all, which is a description.
 
@@ -916,8 +916,8 @@ def _budget_payment(txn, fields):
 # SGA's own payments
 #
 # SGA moves money with a journal entry: no supplier, no employee, and a memo
-# quoting the request; "F.26.86 Film Posters and Concessions" coming in as a
-# reimbursement, "SGA FR F.25.33 was doubled paid to 226-AG" going out when SGA
+# quoting the request; "F.26.86 Film Posters and Popcorn" coming in as a
+# reimbursement, "SGA FR F.25.33 was paid twice" going out when SGA
 # takes back a payment it made twice. That shape is what separates SGA paying
 # for a request from LNL spending on one: a supplier's credit quotes the request
 # too ("Solder wick, Consumables, (A.27.16)"), and it is a refund.
@@ -1317,14 +1317,14 @@ def suggest_fund_source(txn, funding_request=None, reference=''):
 #: LNL invoices departments (and, before FY27, student orgs) through ISDs, and
 #: the memo is written to a house format: the words "Lens and Lights services
 #: for" and then the event, spelled the way it is spelled in lnldb because
-#: whoever raised the ISD copied it from there. Real examples, unedited::
+#: whoever raised the ISD copied it from there. Such as::
 #:
-#:     Lens and Lights services for Pan Asian Festival D26
-#:     Lens and Lights Services for Live at the CC Window (Apr 27) D26
-#:     LNL Services for C26 CS Social Movies
+#:     Lens and Lights services for Paper Lantern Festival D26
+#:     Lens and Lights Services for Live at the Side Window (Apr 27) D26
+#:     LNL Services for C26 Chess Social Movies
 #:
 #: Whoever raises the ISD sometimes skips the preamble and writes the event
-#: alone; "BRASA Carnival C26", "VOX Into the Woods A25". That shape is
+#: alone; "Winter Carnival C26", "Drama Club Revue A25". That shape is
 #: handled too, but only on a document Workday itself calls an Internal Service
 #: Delivery, and only when the name matches an event exactly. See
 #: :func:`event_name_from_transaction`.
@@ -1372,8 +1372,8 @@ def event_name_from_transaction(txn):
        preamble is itself the evidence that what follows is an event, so this
        is read off any line that carries it.
 
-    2. The event alone, ``"BRASA Carnival C26"``. There is nothing in the text
-       to distinguish that from any other short memo: "Q225 lighting console
+    2. The event alone, ``"Winter Carnival C26"``. There is nothing in the text
+       to distinguish that from any other short memo: "Lighting console
        software" is the same shape and is not an event, so it is only read
        off a document Workday calls an Internal Service Delivery, which is LNL
        invoicing somebody and is therefore about work LNL did.
@@ -1520,7 +1520,7 @@ def suggest_bill_by_isd(txn):
 # says which show, but not in a house format. Rental invoices are written by
 # whoever placed the order, so the event turns up in brackets ("DT projector
 # rental (Drag Show D25)"), as the whole description ("Equipment rental for
-# Touch of Africa event") or folded into prose ("WPI Pan Asian Festival
+# Night of Stars event") or folded into prose ("WPI Paper Lantern Festival
 # lighting and sound rental"). The first two can be matched exactly; the third
 # can only be guessed at.
 
@@ -1618,7 +1618,7 @@ def event_names_in_expense_memo(txn):
     parked; then the house-format description; then the memo whole. Each is
     offered with its term code stripped, as :func:`event_name_from_memo` does,
     and as written, because lnldb names some shows with the term and some
-    without: ``Goat Talent C26`` sits beside ``Pan Asian Festival``.
+    without: ``Winter Talent C26`` sits beside ``Paper Lantern Festival``.
     """
     memo = txn.journal_line_memo or txn.memo or ''
     pieces = re.findall(r'\(([^()]+)\)', memo)
@@ -2279,11 +2279,12 @@ ENCUMBRANCE_LOOKAHEAD_DAYS = 30
 #: is still offered in the picker (a badly estimated match is still a match,
 #: and only a person can tell) but a $900 encumbrance and a $12 charge should
 #: not put a warning on each other, or the warning stops being read.
-#:
-#: It is also how far an encumbrance stretches over a charge bigger than it
-#: (see :func:`finance.encumbrances.encumbrance_draw`). Stretching is never
-#: silent: any charge over what was encumbered is reported as a warning.
 ENCUMBRANCE_CLOSE_ENOUGH = Decimal('0.25')
+
+#: How far an encumbrance stretches over a charge bigger than it, as a fraction
+#: of the charge (see :func:`finance.encumbrances.encumbrance_draw`). Stretching
+#: is never silent: any charge over what was encumbered is reported as a warning.
+ENCUMBRANCE_STRETCH = Decimal('0.10')
 
 
 def encumbrance_match_score(entry, txn):
@@ -2304,7 +2305,7 @@ def encumbrance_match_score(entry, txn):
     1. **What it fails to cover**, ignoring a shortfall small enough that the
        encumbrance will stretch over it; see
        :func:`finance.encumbrances.draw_from_encumbrance`, which does the
-       stretching, and :data:`ENCUMBRANCE_CLOSE_ENOUGH`, which bounds it.
+       stretching, and :data:`ENCUMBRANCE_STRETCH`, which bounds it.
     2. **Whether the payee is named** in what somebody typed.
     3. **How much would be left over**, so the tightest sufficient encumbrance
        is offered ahead of a larger one that would also do.
@@ -2320,7 +2321,7 @@ def encumbrance_match_score(entry, txn):
     uncovered = max(target - reserved, ZERO)
     # A shortfall this small is the estimate being an estimate, and the draw
     # will cover the line anyway, so it is not held against the match.
-    if uncovered <= target * ENCUMBRANCE_CLOSE_ENOUGH:
+    if uncovered <= target * ENCUMBRANCE_STRETCH:
         uncovered = ZERO
     surplus = max(reserved - target, ZERO)
 

@@ -4,7 +4,8 @@ What Each Event Made or Lost (Treasurer)
 
 The `Events` tab answers the question that comes up after every big show: *did we come out ahead?* For each event it
 sets what was billed and received against what the show cost LNL (above all the gear hired in for it) and flags the
-ones that lost money or haven't been paid.
+ones that lost money or haven't been paid. A year with many events is split into pages of a hundred; the totals and the
+counts beside each flag are always of every event.
 
 It only knows what you tell it. A cost counts against a show once it is linked to that show, so the job is mostly
 making sure hired gear and payments are linked to the right event.
@@ -43,7 +44,7 @@ Link a Payment to Its Show
 --------------------------
 
 A department's payment arrives as an Internal Service Delivery whose memo names the show, for example
-``Lens and Lights services for Pan Asian Festival D26``. The queue fills in `Link to event` from it.
+``Lens and Lights services for Paper Lantern Festival D26``. The queue fills in `Link to event` from it.
 
 **One payment for several shows.** A payment for a bill that covered several shows (a multi-bill) is linked to the
 bill: pick it under `or multi-bill`, in place of an event. The queue fills it in when the bill's ISD number is recorded,

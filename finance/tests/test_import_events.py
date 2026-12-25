@@ -24,7 +24,7 @@ from finance.management.commands.import_real_events import IMPORT_MARKER, import
 from finance.models import ParsedTransaction, WorkdayTransaction
 
 
-def api_row(source_id=1, name='BRASA Carnival C26', location='Odeum'):
+def api_row(source_id=1, name='Winter Carnival C26', location='Odeum'):
     """ One record shaped like the ``/api/v1/events`` response. """
     start = timezone.now() - datetime.timedelta(days=30)
     return {
@@ -63,7 +63,7 @@ class ImportFromApiShapeTests(TestCase):
 
     def test_creates_the_event(self):
         self._run([api_row()])
-        event = BaseEvent.objects.get(event_name='BRASA Carnival C26')
+        event = BaseEvent.objects.get(event_name='Winter Carnival C26')
         self.assertEqual((event.state, event.visibility), ('closed', 'public'))
         self.assertIn(IMPORT_MARKER, event.internal_notes)
 
@@ -74,14 +74,14 @@ class ImportFromApiShapeTests(TestCase):
         """
         self._run([api_row()])
         self.assertTrue(BaseEvent.objects.filter(
-            event_name='BRASA Carnival C26', kind__counts_in_stats=True).exists())
+            event_name='Winter Carnival C26', kind__counts_in_stats=True).exists())
 
     def test_running_twice_imports_once(self):
         """ The marker carries the source id precisely so a re-run is a no-op. """
         rows = [api_row()]
         self._run(rows)
         self._run(rows)
-        self.assertEqual(BaseEvent.objects.filter(event_name='BRASA Carnival C26').count(), 1)
+        self.assertEqual(BaseEvent.objects.filter(event_name='Winter Carnival C26').count(), 1)
 
     def test_reuses_a_location_of_the_same_name(self):
         """ An existing room is matched case-insensitively rather than duplicated. """

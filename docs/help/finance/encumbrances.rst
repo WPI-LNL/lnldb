@@ -189,8 +189,8 @@ other settled line; the encumbrance keeps its own description for whatever is st
 
 - **The charge is smaller** than what was encumbered: the line takes what it needs and the rest stays encumbered, ready
   for the next charge. A rental invoiced in parts works this way.
-- **The charge is a little larger** (up to a third more): the encumbrance stretches to cover it and closes. The extra
-  is charged to the same fund and funding request line as the encumbrance.
+- **The charge is a little larger** (the encumbrance is short by up to 10% of the charge): the encumbrance stretches to
+  cover it and closes. The extra is charged to the same fund and funding request line as the encumbrance.
 - **The charge is a lot larger:** the encumbrance covers only what it was for, and the rest of the line stays in the
   queue for you to settle separately.
 

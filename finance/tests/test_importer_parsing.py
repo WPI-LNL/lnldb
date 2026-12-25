@@ -237,12 +237,12 @@ class TableReadingTests(TestCase):
         """
         Only the delimiter is sniffed, never the whole dialect: the sniffer
         guessed ``doublequote=False`` on the real FY26 export and a memo
-        reading ``Planar 22" touchscreen`` came back with a stray quote.
+        reading ``Acme 20" monitor`` came back with a stray quote.
         """
         header, rows = self._csv(
             'Accounting Date,Credit Minus Debit,Operational Transaction,Journal Line Memo\n'
-            '09/15/2025,(40.00),OT-1,"Planar 22"" touchscreen"\n')
-        self.assertIn('Planar 22" touchscreen', rows[0][1])
+            '09/15/2025,(40.00),OT-1,"Acme 20"" monitor"\n')
+        self.assertIn('Acme 20" monitor', rows[0][1])
 
     def test_an_empty_file_says_so(self):
         with self.assertRaises(ImportError_) as caught:

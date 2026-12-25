@@ -60,3 +60,4 @@ Asked 2026-12-25. Status: **under way,** on `agent-docs` (off `claudes-plan`). W
 ## Progress
 
 - 2026-12-25: agent files corrected, seven new ones, this plan written.
+- 2026-12-25: phase 2 built.
