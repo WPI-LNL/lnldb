@@ -272,12 +272,13 @@ STATICFILES_FINDERS = (
     'django.contrib.staticfiles.finders.AppDirectoriesFinder',
 )
 
-_tmpl_loaders = [
+# A template is read and parsed once, then kept, with DEBUG on as well: a page includes dozens of them, and parsing them
+# again for every request was a third of an event page's time on a dev server. runserver lets go of them when a
+# template is saved, so an edit still shows at the next reload (with --noreload it needs a restart).
+_tmpl_loaders = [('django.template.loaders.cached.Loader', [
     'django.template.loaders.filesystem.Loader',
     'django.template.loaders.app_directories.Loader',
-]
-if not DEBUG:
-    _tmpl_loaders = [('django.template.loaders.cached.Loader', _tmpl_loaders)]
+])]
 
 TEMPLATES = [{
     'BACKEND': 'django.template.backends.django.DjangoTemplates',
@@ -305,8 +306,10 @@ TEMPLATES = [{
 FORM_RENDERER = 'django.forms.renderers.TemplatesSetting'
 
 # The debug toolbar is a development tool: it loads only where it is installed
-# (requirements.txt, not requirements_server.txt) and DEBUG is on.
-USE_DEBUG_TOOLBAR = DEBUG and importlib.util.find_spec('debug_toolbar') is not None
+# (requirements.txt, not requirements_server.txt), DEBUG is on and DEBUG_TOOLBAR=1 asks for it.
+# It is off unless asked for because it makes every page take two to three times as long.
+USE_DEBUG_TOOLBAR = (DEBUG and env.bool('DEBUG_TOOLBAR', default=False)
+                     and importlib.util.find_spec('debug_toolbar') is not None)
 DEBUG_TOOLBAR_CONFIG = {
     'SHOW_TOOLBAR_CALLBACK': lambda x: DEBUG and x.META['SERVER_NAME'] != "testserver",
     'IS_RUNNING_TESTS': False

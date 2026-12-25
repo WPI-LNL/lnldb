@@ -158,7 +158,7 @@ def public_facing(request):
                           'serviceinstance_set__service__category')
     return render(request, "events_public.html", {
         'h2': "Active events", 'events': events, 'bootcal_endpoint': reverse('cal:api-public'),
-        'calendar_show': cal.chips(request, 'public'),
+        'calendar_show': cal.chips(request, 'public'), 'opening': cal.opening(request, 'public'),
         'calendar_key': cal.color_key(cal.PUBLIC_STAGES)})
 
 
@@ -187,4 +187,5 @@ def calendar(request):
         # What the Events menu narrows the events to, on the chip itself, so it is never hidden in the menu
         # (lnl-calendar.js says it the same way as the menu changes)
         'events_note': ' · '.join(word for word in (side, 'Need a chief' if chief else '') if word),
-        'endpoint': reverse('cal:api-everything'), 'calendar_show': show}))
+        'endpoint': reverse('cal:api-everything'), 'calendar_show': show,
+        'opening': cal.opening(request, 'everything')}))

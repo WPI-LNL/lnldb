@@ -13,7 +13,8 @@
    filter link brings you back where you were.
 
    Every change is drawn at once. The feed is asked for a month at a time, with every kind and stage the reader may see,
-   and kept; the months either side are asked for ahead. So its Show filter (partials/_calendar_show.html), the stages,
+   and kept; the months either side are asked for ahead. The month the page opens at and the one either side come with
+   the page itself, so the first drawing asks for nothing. So its Show filter (partials/_calendar_show.html), the stages,
    Only ones that need a chief and the partition switch in the Events menu, and moving between views only draw again what
    is here, by the kind, stage, needsChief and side (projection) marks the feed puts on each entry. The address keeps each
    choice (?show=, ?projection=), the links in the page's .lnl-filters bar keep the address's, and the side is
@@ -181,6 +182,17 @@
         var caches = {};  // for each feed (the members' calendar, a list): a month (2026-12) and the promise of its entries
         function months() { return caches[feed.href] || (caches[feed.href] = {}); }
 
+        // The months the page came with (events.cal.opening), which the first drawing then has no request to wait for.
+        // Only when they were asked for the choices this page's boxes are, as ask() below would have.
+        var came = document.getElementById('lnl-calendar-opening');
+        if (came) {
+            var opening = JSON.parse(came.textContent);
+            if (opening.show.join() === boxes.map(function (box) { return box.value; }).sort().join()) {
+                var cameWith = Promise.resolve(opening.entries);
+                for (var month = opening.first; month <= opening.last; month = step(month, 1)) { months()[month] = cameWith; }
+            }
+        }
+
         // Asks the feed for every kind from the first month to the end of the last. One that fails is asked again.
         function ask(first, last) {
             var url = new URL(feed.href);
@@ -331,6 +343,18 @@
             }
         }
 
+        // How wide a day is, measured once for everything drawn in one go. Each measuring lays the whole calendar out
+        // again, and a year has a stretch in most of its weeks.
+        var measured = null;
+        function dayWidth() {
+            if (measured === null) {
+                var day = el.querySelector('.fc-daygrid-day, .fc-timegrid-col:not(.fc-timegrid-axis)');
+                measured = day ? day.offsetWidth : 0;
+                window.requestAnimationFrame(function () { measured = null; });
+            }
+            return measured;
+        }
+
         var phone = window.innerWidth < 765;  // opens on a list of days, with a List button to come back to it
         var first = VIEWS.indexOf(asked.get('calview')) !== -1 ? asked.get('calview') : (phone ? 'listMonth' : 'dayGridMonth');
         var LOADING = 'Loading…', failed = false;
@@ -403,8 +427,7 @@
                 var props = info.event.extendedProps, key = props.together;
                 // A stretch's name keeps to its first day, short of the day's number, and says itself in full on hover.
                 if (info.el.classList.contains('cal-stretch')) {
-                    var day = el.querySelector('.fc-daygrid-day, .fc-timegrid-col:not(.fc-timegrid-axis)');
-                    if (day) { info.el.style.setProperty('--lnl-cal-day', day.offsetWidth + 'px'); }
+                    if (dayWidth()) { info.el.style.setProperty('--lnl-cal-day', dayWidth() + 'px'); }
                     info.el.setAttribute('title', info.event.title);
                     var link = info.el.querySelector('a.lnl-cal-words');
                     if (link) {

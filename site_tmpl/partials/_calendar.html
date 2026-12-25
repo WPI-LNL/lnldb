@@ -3,6 +3,8 @@
     calendar goes, with:
       feed   the address of its JSON feed (events/cal.py), without ?show=
       list   (optional) where a "List" button goes; "#event-list" jumps down the page
+    When the view passes opening (events.cal.opening), the calendar's first months come with the page and the script
+    draws them without asking the feed.
     The key to the colors goes under it when the view passes calendar_key (events.cal.color_key); the members' calendar
     passes none, because its Events menu is the key.
     The page also puts partials/_calendar_show.html in its .lnl-filters bar, straight after the header, and a
@@ -11,5 +13,6 @@
 {% endcomment %}
 <script defer src="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %}"></script>
 <script defer src="{% static 'js/lnl-calendar.js' %}"></script>
+{% if opening %}{{ opening|json_script:"lnl-calendar-opening" }}{% endif %}
 <div class="lnl-calendar" data-lnl-calendar="{{ feed }}"{% if list %} data-lnl-calendar-list="{{ list }}"{% endif %}></div>
 {% if calendar_key %}{% include 'partials/_calendar_key.html' %}{% endif %}
