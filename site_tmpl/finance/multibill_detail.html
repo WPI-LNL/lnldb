@@ -22,7 +22,7 @@
         <a href="{% url 'finance:multibill-paid' bill.pk %}" class="btn {% if can_change and bill.worktag_charged and not bill.isd_number %}btn-outline-secondary{% else %}btn-primary{% endif %}">Mark paid…</a>
     {% endif %}
     {% if can_change %}
-        <a href="{% url 'finance:multibill-edit' bill.pk %}" class="btn btn-outline-secondary"><span class="bi bi-pencil"></span> Edit</a>
+        <a href="{% url 'finance:multibill-edit' bill.pk %}" class="btn btn-outline-primary"><span class="bi bi-pencil"></span> Edit</a>
         <a href="{% url 'finance:multibill-charge-new' bill.pk %}" class="btn btn-outline-secondary"><span class="bi bi-plus-lg"></span> Add a charge</a>
     {% endif %}
     <a href="{% url 'finance:multibill-email' bill.pk %}" class="btn btn-outline-secondary">Email client</a>
@@ -202,12 +202,11 @@
     <div class="card">
         <div class="card-header">
             <span>Emails sent</span>
-            <span class="d-print-none">
-                {% if not bill.date_paid and not has_closed_events %}
+            {% if not bill.date_paid and not has_closed_events %}
+                <span class="d-print-none">
                     <a href="{% url 'finance:multibill-sent' bill.pk %}" class="btn btn-outline-secondary" title="It reached the client some other way, such as by hand">{% if bill.sent_on %}Change sent date{% else %}Mark sent…{% endif %}</a>
-                {% endif %}
-                <a href="{% url 'finance:multibill-email' bill.pk %}" class="btn btn-outline-secondary">Email client</a>
-            </span>
+                </span>
+            {% endif %}
         </div>
         {% if bill.sent_on %}
             <div class="card-body">

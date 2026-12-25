@@ -125,7 +125,7 @@ class SiteTodayTests(FinanceViewTestCase):
         made = bill(gala, '250.00', emailed_days_ago=4)
         entered_on = TODAY + datetime.timedelta(days=30)
         self.client.post(reverse('finance:bill-isd', args=[gala.pk, made.pk]), {
-            'worktag': '1234-CC', 'fund': '110', 'amount': '250.00', 'isd_number': '25000001-ISD',
+            'worktag': '1234-CC', 'fund': '110', 'confirmed': 'on', 'amount': '250.00', 'isd_number': '25000001-ISD',
             'entered_on': entered_on.isoformat()})
         made.refresh_from_db()
         self.assertEqual(made.isd_entered_on, entered_on)

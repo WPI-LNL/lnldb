@@ -17,7 +17,7 @@
         </a>
     {% endpermission %}
     {% permission request.user has 'finance.manage_fundingrequest' %}
-        <a href="{% url 'finance:fr-edit' fr.pk %}" class="btn btn-outline-secondary"><span class="bi bi-pencil"></span> Edit</a>
+        <a href="{% url 'finance:fr-edit' fr.pk %}" class="btn btn-outline-primary"><span class="bi bi-pencil"></span> Edit</a>
     {% endpermission %}
 {% endblock %}
 

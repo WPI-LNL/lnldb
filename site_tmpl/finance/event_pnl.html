@@ -171,6 +171,7 @@
                 </tbody>
             </table>
         </div>
+        {% if page.has_other_pages %}<div class="card-body">{% pager page %}</div>{% endif %}
         {% elif active_flag %}
             {# The year has events, and none of them carries the flag chosen. #}
             <div class="lnl-empty-state"><span class="bi bi-inbox"></span>No events like that.</div>

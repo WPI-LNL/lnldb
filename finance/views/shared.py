@@ -6,6 +6,9 @@ from django.contrib import messages
 
 from finance.forms import bulk_refusal
 
+#: Rows on one page of the Events tab, and of Billing's *Paid* and *No bill needed*.
+ROWS_PAGE = 100
+
 #: Changing the books takes reading them too: every page that edits shows what it edits.
 EDIT_BOOKS = ('finance.view_subledger', 'finance.edit_subledger')
 #: The same for settling.

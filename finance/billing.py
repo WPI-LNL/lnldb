@@ -58,7 +58,7 @@ from events.states import LOCKED, State
 from finance.calculators import bill_payments, days_owed, latest_bill, latest_bills, received_by_event
 from finance.models import (ZERO, Billing, MultiBilling, books_start_date, client_of, dollars, finance_settings,
                             local_day,
-                            NoBillNeeded, fiscal_year_for, money, no_bill_needed_for)
+                            NoBillNeeded, RuleOverride, fiscal_year_for, money, no_bill_needed_for)
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +116,9 @@ class BillItem:
     ``received``, ``owed``, ``days_owed`` and ``last_payment`` are what has
     been filed against the bill, filled in by :func:`attach_payments`; ``None``
     until then, and for a bill whose payments were never imported. ``not_over``
-    says one of its events isn't over yet (:func:`attach_closing`).
+    says one of its events isn't over yet (:func:`attach_closing`), and
+    ``worktag_unconfirmed`` that the Treasurer went ahead without the client
+    confirming the worktag (:func:`attach_unconfirmed`).
     """
 
     def __init__(self, stage, events, bill=None, since=None, not_sent=False, no_bill=None):
@@ -128,6 +130,7 @@ class BillItem:
         self.no_bill = no_bill
         self.received = self.owed = self.days_owed = self.last_payment = None
         self.not_over = False
+        self.worktag_unconfirmed = False
 
     def __repr__(self):
         return '<BillItem %s: %s>' % (self.stage, self.name)
@@ -823,18 +826,37 @@ def attach_payments(items, today=None, paid=False):
         item.last_payment = max(days) if days else None
 
 
+def attach_unconfirmed(items):
+    """
+    Say of each item whether its bill's worktag was recorded without the
+    client confirming it (the ``worktag-unconfirmed`` check, saved past), in
+    one query for them all. Not once the client has sent the same one.
+    """
+    kinds = {model: ContentType.objects.get_for_model(model).pk for model in (Billing, MultiBilling)}
+    charged = [item for item in items if item.bill is not None and item.bill.worktag_charged]
+    if not charged:
+        return
+    skipped = set(RuleOverride.objects.filter(
+        rule='worktag-unconfirmed', cleared_on__isnull=True, content_type__in=kinds.values(),
+        object_id__in={item.bill.pk for item in charged}).values_list('content_type_id', 'object_id', 'fingerprint'))
+    for item in charged:
+        worktag = item.bill.worktag_charged
+        item.worktag_unconfirmed = (kinds[type(item.bill)], item.bill.pk, worktag) in skipped \
+            and item.client_worktag[0].upper() != worktag
+
+
 # ---------------------------------------------------------------------------
 # Closing
 #
 # Closing an event is the last step: it locks the event and takes it off every
 # working list. Besides the event page's Close button, the Billing page closes
 # events from its Paid and No bill needed tabs, one at a time or ticked
-# together, and does exactly what that button does. Unlike the button, it will
-# not close an event money is still owed on: a bill marked paid that the
-# payments received through Workday do not cover stays open, because closing it
-# would hide the debt everywhere but the Owed to LNL report. Nor will it
-# close one that isn't over, such as a showing reviewed early with its group,
-# because nobody can check in to or out of a closed event.
+# together, and does exactly what that button does. An event money is still
+# owed on (a bill marked paid that the payments received through Workday do not
+# cover) is a check, closed-money-owed: closing it hides the debt everywhere
+# but the Owed to LNL report, so it takes a reason. One that isn't over, such
+# as a showing reviewed early with its group, is not closed from here, because
+# nobody can check in to or out of a closed event.
 # ---------------------------------------------------------------------------
 
 #: The stages the Billing page closes events from.
@@ -869,11 +891,12 @@ def attach_closing(items):
 
 def close_refusal(item):
     """
-    Why the Billing page will not close ``item``, as a phrase, or ``None``
-    when it will: its money first (:func:`money_refusal`), then an event that
-    isn't over. The item needs :func:`attach_closing`.
+    Why ``item`` isn't simply ready to close, as a phrase, or ``None`` when it
+    is: an event that isn't over, which the Billing page never closes, then its
+    money (:func:`money_refusal`), which the page can be told to close past.
+    The item needs :func:`attach_closing`.
     """
-    return money_refusal(item) or ("it isn't over yet" if item.not_over else None)
+    return "it isn't over yet" if item.not_over else money_refusal(item)
 
 
 def money_refusal(item):
@@ -895,11 +918,17 @@ def money_refusal(item):
     return None
 
 
+def money_owed_check(item):
+    """ What the ``closed-money-owed`` check says about an item :func:`money_refusal` stops. """
+    return ("%s still has %s owed: %s. Once it's closed, only the Owed to LNL report shows that."
+            % (item.name, dollars(item.owed), money_refusal(item)))
+
+
 def money_left(event):
     """
     What is still to do about a reviewed event's money, as a sentence, or
     ``None`` when its bill is settled or it needs none. The event page's own
-    Close says it and asks why, where the Billing page's refuses.
+    Close says it and asks why.
     """
     item = item_for_event(event)
     if item is None:

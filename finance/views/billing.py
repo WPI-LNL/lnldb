@@ -18,7 +18,7 @@ links to it there.
 Either kind of bill is marked paid through one form, *Mark paid* (see
 *Marking a bill paid* below), unless settling its payment in the queue
 already did. The Billing page then closes the events, one at a time or ticked
-together, as long as no money is still owed on them.
+together. One with money still owed on it takes a reason.
 """
 from collections import OrderedDict
 
@@ -48,23 +48,24 @@ from events.documents import keep
 from events.models import BaseEvent, Document
 from events.states import LOCKED
 from finance.billing import (CLOSABLE, CREATE_ISD, NO_BILL_NEEDED, PAID, READY, STAGE_HELP, STAGES,
-                             WAITING_ON_APPROVAL, WAITING_ON_CLIENT, BillItem, attach_closing, attach_payments, billing_items,
+                             WAITING_ON_APPROVAL, WAITING_ON_CLIENT, BillItem, attach_closing, attach_payments,
+                             attach_unconfirmed, billing_items,
                              by_stage, closable_items, close_item, event_item, filter_items, load_shown,
-                             money_refusal, ready_sections, sent_on)
+                             money_owed_check, money_refusal, ready_sections, sent_on)
 from finance.billing_forms import (BillingEmailForm, BillingForm, BillingUpdateForm, BillISDForm, BillPaidForm,
                                    BillSentForm, BillWorktagForm, MultiBillChargeForm, MultiBillForm, MultiBillingEmailForm,
                                    NoBillNeededForm, bill_events, clear_isd, client_tally, release_events,
                                    set_entered_into_workday)
 from finance.calculators import bill_payments, latest_bill
 from finance.checks import (OverrideForm, acknowledge, clear_overrides, overrides_for, record_overrides,
-                            saved_past, stopped_page)
+                            saved_past, stopped_page, trip)
 from finance.filters import back_to, filter_context, get_filter_state
 from finance.locks import lock_books, locks_books
 from finance.multibill_invoice import (get_multibill_data, invoice_total, multibill_invoice_name,
                                        multibill_invoice_pdf)
 from finance.models import (Billing, BillingEmail, MultiBilling, MultiBillingCharge, MultiBillingEmail,
                             NoBillNeeded, books_start_date, dollars, money, no_bill_needed_for)
-from finance.views.shared import counted
+from finance.views.shared import ROWS_PAGE, counted
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
 from pdfs.views import generate_event_bill_pdf_standalone
@@ -724,7 +725,8 @@ def billing_page(request):
     The filter bar's fiscal year narrows the rows to events that started in
     it, and each tab says how many more are waiting in other years, because a
     bill does not stop needing work when the year turns. The partition keeps
-    film showings (Projection) apart from everything else.
+    film showings (Projection) apart from everything else. *Paid* and *No bill
+    needed* hold years of events, so they are paged; every count is of all of them.
     """
     stage = request.GET.get('stage')
     if stage not in STAGES:
@@ -736,16 +738,21 @@ def billing_page(request):
     tabs = [{'stage': key, 'label': label, 'count': len(this_year[key]),
              'elsewhere': len(all_years[key]) - len(this_year[key])}
             for key, label in STAGES.items()]
-    rows = this_year[stage]
+    rows, page = this_year[stage], None
+    elsewhere = len(all_years[stage]) - len(rows)
+    if stage in CLOSABLE:
+        page = Paginator(rows, ROWS_PAGE).get_page(request.GET.get('page'))
+        rows = page.object_list
     load_shown(rows)
     if stage in (WAITING_ON_CLIENT, CREATE_ISD, WAITING_ON_APPROVAL):
         attach_payments(rows)
+        attach_unconfirmed(rows)
     elif stage in CLOSABLE:
         # Whether each can be closed: nothing still owed, and over.
         attach_closing(rows)
     context = _billing_context(
         request, h2="Billing", stage=stage, stage_label=STAGES[stage], stage_help=STAGE_HELP[stage], tabs=tabs,
-        rows=rows, elsewhere=len(all_years[stage]) - len(rows), here=request.get_full_path(),
+        rows=rows, page=page, elsewhere=elsewhere, here=request.get_full_path(),
         can_close=stage in CLOSABLE and request.user.has_perm('events.close_event'))
     if stage == READY:
         context['ready'] = ready_sections(rows)
@@ -764,10 +771,11 @@ def billing_close(request):
     (``close``). A multi-bill's row closes each of its events still open.
 
     Each event is closed exactly as the event page's Close button closes it,
-    by the same permission, and named "Closed" in its history. A row with
-    money still owed on it, or with an event that isn't over, is refused (see
-    :func:`finance.billing.close_refusal`), and so is one no longer at either
-    stage: marked unpaid, or closed since the page was drawn.
+    by the same permission, and named "Closed" in its history. A row with an
+    event that isn't over is left alone, and so is one no longer at either
+    stage: marked unpaid, or closed since the page was drawn. One with money
+    still owed on it is a check: the rest are closed, and a page says how much
+    is owed and asks why to close it anyway.
     """
     back = back_to(request, billing_url(PAID))
     keys = list(OrderedDict.fromkeys(request.POST.getlist('only') or request.POST.getlist('close')))
@@ -776,25 +784,30 @@ def billing_close(request):
         return HttpResponseRedirect(back)
     items = {item.key: item for item in closable_items(request.user)}
     set_revision_comment("Closed", None)
-    closed, refused, coming, gone = [], [], [], 0
+    posted = _override_posted(request, [items[key].bill for key in keys if key in items and items[key].bill])
+    closed, stopped, checks, written, coming, gone = [], [], [], [], [], 0
     for key in keys:
         item = items.get(key)
-        owed = money_refusal(item) if item is not None else None
         if item is None:
             gone += 1
-        elif owed:
-            refused.append("%s: %s" % (item.name, owed))
-        elif item.close_refusal:
+            continue
+        if item.not_over:
             coming.append(item.name)
-        else:
-            closed.extend(close_item(item, request.user))
+            continue
+        if money_refusal(item):
+            tripped = trip('closed-money-owed', money_owed_check(item), item.bill, item.owed)
+            if tripped is not None:
+                stopped.append(item)
+                checks.append(tripped)
+                continue
+        closed.extend(close_item(item, request.user))
+        if item.bill is not None:
+            written.extend(record_overrides([item.bill], posted.reason_given, request.user,
+                                            rules=('closed-money-owed',)))
     if closed:
         messages.success(request, "Closed %s: %s." % (
             counted(len(closed), "event"), ", ".join(event.event_name for event in closed)))
-    if refused:
-        messages.error(request, "Not closed, because money is still owed. %s. Settle the payment in the queue, "
-                                "or, if it was paid some other way, close the event from its own page."
-                       % ". ".join(refused))
+    _note_saved_past(request, written)
     if coming:
         messages.warning(request, "Not closed, because %s: %s. Nobody can check in to or out of a closed event. Close %s "
                                   "once %s over, or from its own page."
@@ -803,6 +816,12 @@ def billing_close(request):
     if gone:
         messages.warning(request, "%s no longer paid or needing no bill, or already closed, so %s left alone."
                          % (counted(gone, "row was", "rows were"), "it was" if gone == 1 else "they were"))
+    if stopped:
+        override = posted.for_page(checks)
+        override.missing_reason = bool(posted.ticked_without_reason)
+        return render(request, 'finance/close_owed.html', _billing_context(
+            request, h2="Close with money still owed?", items=stopped, override=override, fixes_needed=False,
+            cancel_url=back))
     return HttpResponseRedirect(back)
 
 
@@ -1159,7 +1178,7 @@ def _mark_unpaid(request, bill):
     bill.date_paid = None
     bill.paid_note = ''
     bill.save(update_fields=['date_paid', 'paid_note'])
-    clear_overrides(bill, BillPaidForm.RULES)
+    clear_overrides(bill, BillPaidForm.RULES + ('closed-money-owed',))
     name = _bill_name(bill)
     messages.success(request, "%s is unpaid again." % capfirst(name))
     return HttpResponseRedirect(back_to(request, back))

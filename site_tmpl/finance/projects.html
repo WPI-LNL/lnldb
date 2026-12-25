@@ -104,7 +104,7 @@
                                 <span class="bi bi-printer"></span> Print
                             </a>
                             {% permission request.user has 'finance.manage_projecttag' %}
-                                <a href="{% url 'finance:project-edit' selected.pk %}" class="btn btn-outline-secondary"><span class="bi bi-pencil"></span> Edit</a>
+                                <a href="{% url 'finance:project-edit' selected.pk %}" class="btn btn-outline-primary"><span class="bi bi-pencil"></span> Edit</a>
                             {% endpermission %}
                         </span>
                     </div>

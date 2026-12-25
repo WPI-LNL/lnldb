@@ -82,7 +82,7 @@
         {% for item in to_close %}
         <tr>
             <td valign="top" style="padding:8px 8px 8px 0; border-bottom:1px solid #d9d9d9;"><a href="{{ base }}{{ item.url }}">{{ item.name }}</a></td>
-            <td valign="top" style="padding:8px 0 8px 8px; border-bottom:1px solid #d9d9d9;">{% if item.stage == 'paid' %}Paid {{ item.bill.date_paid|day }}{% else %}No bill needed: {{ item.no_bill.get_reason_display }}{% endif %}{% if item.close_refusal %}<br><span style="font-size:13px; color:#555555;">Not closed from the Billing page, because {{ item.close_refusal }}.</span>{% endif %}</td>
+            <td valign="top" style="padding:8px 0 8px 8px; border-bottom:1px solid #d9d9d9;">{% if item.stage == 'paid' %}Paid {{ item.bill.date_paid|day }}{% else %}No bill needed: {{ item.no_bill.get_reason_display }}{% endif %}{% if item.close_refusal %}<br><span style="font-size:13px; color:#555555;">{% if item.owed and not item.not_over %}Closing it asks why:{% else %}Not closed from the Billing page, because{% endif %} {{ item.close_refusal }}.</span>{% endif %}</td>
         </tr>
         {% endfor %}
     </table>

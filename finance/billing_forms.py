@@ -25,7 +25,7 @@ from django.utils.html import format_html
 
 from events.models import BaseEvent, Event2019, Organization
 from events.states import State
-from finance.checks import check_form, note_override, trip
+from finance.checks import check_form, note_override, stored_overrides, trip
 from finance.forms import finance_form_helper
 from finance.models import (ISD_NUMBER_FORMAT, ZERO, Billing, BillingEmail, MultiBilling, MultiBillingCharge,
                             MultiBillingEmail, NoBillNeeded, default_rental_fee_percent, money,
@@ -467,11 +467,17 @@ class BillWorktagForm(forms.Form):
     """
     The worktag and fund to charge, for a client who replied to the bill by
     email. Saving it moves the bill to *Create ISD*.
+
+    The worktag is confirmed with the client for every event, so one that came
+    neither through the client's form nor with *The client confirmed this
+    worktag* ticked is a check: the Treasurer can go ahead by saying why.
     """
+    #: Before the worktag, whose check reads it.
+    confirmed = forms.BooleanField(required=False, label="The client confirmed this worktag")
     worktag = forms.CharField(max_length=20, help_text="Such as 1234-CC.")
     fund = forms.TypedChoiceField(coerce=int, choices=(), label="Funding source")
 
-    RULES = ('worktag-format',)
+    RULES = ('worktag-format', 'worktag-unconfirmed')
 
     def __init__(self, *args, bill=None, events=(), **kwargs):
         super().__init__(*args, **kwargs)
@@ -489,14 +495,33 @@ class BillWorktagForm(forms.Form):
         self.helper.layout = Layout(*self.layout_fields())
 
     def layout_fields(self):
-        return ['worktag', 'fund']
+        return ['worktag', 'fund', 'confirmed']
 
     def clean_worktag(self):
         worktag = re.sub(r'\s+', '', self.cleaned_data['worktag']).upper()
+        # Both added rather than raised, so one page shows them together.
         if not WORKTAG_FORMAT.fullmatch(worktag):
-            _raise_check('worktag-format', "%s doesn't look like a worktag. Worktags normally look like "
-                                           "1234-CC or 123-AG." % worktag, self.bill, worktag)
+            check_form(self, 'worktag', 'worktag-format',
+                       "%s doesn't look like a worktag. Worktags normally look like 1234-CC or 123-AG." % worktag,
+                       worktag, record=self.bill)
+        if not self._client_confirmed(worktag):
+            check_form(self, 'worktag', 'worktag-unconfirmed',
+                       "The client hasn't confirmed %s. A worktag is normally confirmed for every event, even one "
+                       "already on file." % worktag, worktag, record=self.bill)
         return worktag
+
+    def _client_confirmed(self, worktag):
+        """
+        Whether the client gave ``worktag``: ticked here, sent through the
+        bill's form, or recorded on the bill before and not as unconfirmed.
+        """
+        if self.cleaned_data.get('confirmed'):
+            return True
+        if not isinstance(self.bill, MultiBilling) and self.events:
+            if (getattr(self.events[0], 'worktag', None) or '').upper() == worktag:
+                return True
+        return (self.bill.worktag_charged == worktag
+                and not stored_overrides(self.bill).filter(rule='worktag-unconfirmed').exists())
 
     def save(self, user=None):
         bill = self.bill
@@ -521,7 +546,7 @@ class BillISDForm(BillWorktagForm):
     isd_number = forms.CharField(max_length=20, label="ISD number", help_text="Such as 25000001-ISD.")
     entered_on = forms.DateField(label="Created in Workday on", widget=forms.DateInput(attrs={'type': 'date'}))
 
-    RULES = ('worktag-format', 'isd-format', 'isd-twice', 'isd-after-today')
+    RULES = BillWorktagForm.RULES + ('isd-format', 'isd-twice', 'isd-after-today')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -532,9 +557,10 @@ class BillISDForm(BillWorktagForm):
             self.initial.setdefault('entered_on', bill.isd_entered_on or timezone.localdate())
         if bill.isd_amount is None:
             self.fields['amount'].help_text = "Filled in: what the client was billed."
+        self.fields['confirmed'].help_text = "Only for a worktag that isn't already on the bill or in the client's form."
 
     def layout_fields(self):
-        return ['isd_number', 'worktag', 'fund', 'amount', 'entered_on']
+        return ['isd_number', 'worktag', 'fund', 'confirmed', 'amount', 'entered_on']
 
     def clean_entered_on(self):
         entered_on = self.cleaned_data['entered_on']

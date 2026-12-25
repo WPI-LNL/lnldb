@@ -122,6 +122,14 @@ class ReachTests(SimpleTestCase):
         self.assertEqual(first_link, 'finance:multibill-isd')
         self.assertLess(actions.rindex('btn-primary'), actions.index('finance:multibill-edit'))
 
+    def test_a_multi_bill_offers_email_client_once(self):
+        self.assertEqual(dict(templates())['multibill_detail.html'].count('finance:multibill-email'), 1)
+
+    def test_edit_buttons_are_the_sites_soft_blue(self):
+        for path, page in templates():
+            for style in re.findall(r'class="btn ([^"]*)"><span class="bi bi-pencil"></span> Edit</a>', page):
+                self.assertEqual(style, 'btn-outline-primary', path)
+
     def test_the_funding_lines_dropdowns_are_the_sites(self):
         from finance.forms import FRLineItemForm
         self.assertIn('form-select', FRLineItemForm.Meta.widgets['lnl_spend_category'].attrs['class'])

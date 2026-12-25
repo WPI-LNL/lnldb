@@ -676,8 +676,8 @@ class WorktagAndISDTests(ViewTestCase):
         self.isd_url = reverse('finance:bill-isd', args=[self.gala.pk, self.bill.pk])
 
     def isd(self, number, url=None, **extra):
-        data = {'worktag': '1234-CC', 'fund': '110', 'amount': '250.00', 'entered_on': TODAY.isoformat(),
-                'isd_number': number}
+        data = {'worktag': '1234-CC', 'fund': '110', 'confirmed': 'on', 'amount': '250.00',
+                'entered_on': TODAY.isoformat(), 'isd_number': number}
         data.update(extra)
         return self.client.post(url or self.isd_url, data)
 
@@ -691,7 +691,7 @@ class WorktagAndISDTests(ViewTestCase):
         self.assertEqual((resp.context['form'].initial['worktag'], resp.context['form'].initial['fund']),
                          ('5555-DE', 110))
         self.assertContains(resp, 'Filled in: on file for Admissions from their last bill. Confirm it with them.')
-        resp = self.client.post(self.worktag_url, {'worktag': ' 1234-cc ', 'fund': '810'})
+        resp = self.client.post(self.worktag_url, {'worktag': ' 1234-cc ', 'fund': '810', 'confirmed': 'on'})
         self.assertRedirects(resp, reverse('finance:billing') + '?stage=create-isd')
         self.bill.refresh_from_db()
         self.assertEqual((self.bill.worktag_charged, self.bill.fund_charged, self.bill.worktag_entered_on),
@@ -705,7 +705,7 @@ class WorktagAndISDTests(ViewTestCase):
             self.assertContains(self.client.get(url), 'on file for Stage &lt;b&gt;&amp;&lt;/b&gt; Screen from their')
 
     def test_a_worktag_that_does_not_look_like_one_is_a_check(self):
-        resp = self.client.post(self.worktag_url, {'worktag': 'spring budget', 'fund': '110'})
+        resp = self.client.post(self.worktag_url, {'worktag': 'spring budget', 'fund': '110', 'confirmed': 'on'})
         self.assertContains(resp, "SPRINGBUDGET doesn&#x27;t look like a worktag. Worktags normally look like "
                                   "1234-CC or 123-AG.")
         self.assertContains(resp, 'name="override-confirm"')
@@ -753,7 +753,8 @@ class WorktagAndISDTests(ViewTestCase):
         bulk = multibill(films, soccomm, emailed_days_ago=2)
         resp = self.client.get(reverse('finance:multibill-worktag', args=[bulk.pk]))
         self.assertEqual(resp.context['form'].initial['worktag'], '4242-CC')
-        self.client.post(reverse('finance:multibill-worktag', args=[bulk.pk]), {'worktag': '4242-CC', 'fund': '810'})
+        self.client.post(reverse('finance:multibill-worktag', args=[bulk.pk]),
+                         {'worktag': '4242-CC', 'fund': '810', 'confirmed': 'on'})
         self.assertEqual(item(films[0]).stage, billing.CREATE_ISD)
         self.isd('25090200-ISD', url=reverse('finance:multibill-isd', args=[bulk.pk]), worktag='4242-CC',
                  fund='810', amount='300.00')
