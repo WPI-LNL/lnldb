@@ -10,6 +10,7 @@ import datetime
 
 import reversion
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.urls import reverse
@@ -23,7 +24,7 @@ class AccessReason(models.Model):
     access held for it is suggested. Edited in the admin."""
     GRADUATION, NEXT_YEAR, NEVER, TYPED = 'graduation', 'next-year', 'never', 'typed'
     ENDS = (
-        (GRADUATION, "May 31 of their graduation year"),
+        (GRADUATION, "A set day in their graduation year"),
         (NEXT_YEAR, "A set day next year"),
         (NEVER, "Never (no end date)"),
         (TYPED, "Typed in each time"),
@@ -34,10 +35,10 @@ class AccessReason(models.Model):
                             help_text="How the end date is suggested. It can always be changed.")
     month = models.PositiveSmallIntegerField(null=True, blank=True,
                                              validators=[MinValueValidator(1), MaxValueValidator(12)],
-                                             help_text="For a set day next year: the month, 1 to 12.")
+                                             help_text="For a set day: the month, 1 to 12.")
     day = models.PositiveSmallIntegerField(null=True, blank=True,
                                            validators=[MinValueValidator(1), MaxValueValidator(31)],
-                                           help_text="For a set day next year: the day. 31 means the month's last.")
+                                           help_text="For a set day: the day. 31 means the month's last.")
     order = models.PositiveSmallIntegerField(default=100, help_text="Lowest first.")
 
     class Meta:
@@ -46,18 +47,26 @@ class AccessReason(models.Model):
     def __str__(self):
         return self.name
 
+    def clean(self):
+        if self.ends in (self.GRADUATION, self.NEXT_YEAR) and not self.month:
+            # Not on the month's box: the admin's list edits the order without one, and would crash
+            raise ValidationError("Give the month, or it can suggest no date.")
+
+    def _set_day(self, year):
+        """Its month and day in ``year``."""
+        return datetime.date(year, self.month, min(self.day or 31, calendar.monthrange(year, self.month)[1]))
+
     def suggest_end(self, person, today):
-        """The end date this reason suggests for ``person``, or None: never, typed, no class year to go by, or a
-        graduation already past."""
+        """The end date this reason suggests for ``person``, or None: never, typed, no month set, no class year to go
+        by, or a graduation already past."""
+        if not self.month:
+            return None
         if self.ends == self.GRADUATION:
             # A class year no date can hold, saved before the forms checked it, suggests nothing
             year = person.class_year if person.class_year and person.class_year <= datetime.MAXYEAR else None
-            graduation = datetime.date(year, 5, 31) if year else None
+            graduation = self._set_day(year) if year else None
             return graduation if graduation and graduation >= today else None
-        if self.ends == self.NEXT_YEAR and self.month:
-            year = today.year + 1
-            return datetime.date(year, self.month, min(self.day or 31, calendar.monthrange(year, self.month)[1]))
-        return None
+        return self._set_day(today.year + 1) if self.ends == self.NEXT_YEAR else None
 
 
 class AccessLevel(models.Model):
@@ -392,6 +401,9 @@ class TempCardLog(models.Model):
     class Meta:
         ordering = ('-on', '-pk')
 
+    def __str__(self):
+        return '%s: %s' % (self.card, self.get_state_display())
+
 
 class KeyRing(models.Model):
     """A ring of keys in the lockbox, belonging to a person; its keys and seal are in the wiki. Nobody holding it means
@@ -441,6 +453,9 @@ class BoxEvent(models.Model):
         ordering = ('-on', '-pk')
         verbose_name = 'lockbox log entry'
         verbose_name_plural = 'lockbox log'
+
+    def __str__(self):
+        return '%s: %s' % (self.ring, self.get_kind_display())
 
     @property
     def item(self):

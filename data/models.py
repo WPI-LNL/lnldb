@@ -46,6 +46,7 @@ class GlobalPerms(models.Model):
         )
 
 
+@reversion.register()
 class ResizedRedirect(models.Model):
     """An old address and where it now goes, edited in the admin (*Redirects*). A blank new address answers 410
     Gone. Ones marked for the sitemap are listed in the API's sitemap for the club's website."""
@@ -80,6 +81,7 @@ class ResizedRedirect(models.Model):
             raise ValidationError('A name is required to include this redirect in the sitemap')
 
 
+@reversion.register()
 class Notification(models.Model):
     """A notice for the club's website (read through the API): an alert or notification, shown on one page, a
     folder of pages, or every page (``All``), until it expires."""

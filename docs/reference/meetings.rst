@@ -48,7 +48,8 @@ How it works
   Happened or Reviewed, from 4 days before the meeting to 9 days after it for a notice and 17 for a crew list
   (``notices.offered``).
 - **Notices sent now or at a set time** (``meetings/notices.py``): both notice forms have *Send now* and *Schedule*,
-  with the time set to 32 hours before the meeting. A scheduled notice keeps its time in ``send_at`` and shows on the
+  with the time set to 8 hours before the notice its type needs (``notices.default_send_at``: 32 hours before the
+  meeting for 24 hours' notice, and for a type that needs none). A scheduled notice keeps its time in ``send_at`` and shows on the
   meeting page as *Scheduled*, with *Edit* and *Cancel*, until the ``send-meeting-notices`` job sends it (within 15
   minutes of its time). The job first takes it off the list (``send_at`` emptied), so a run cut short can't send it
   twice, and puts it back if sending fails; the rest that are due, notices and crew lists alike, still go in that
@@ -60,7 +61,7 @@ How it works
   job could miss, or after it starts is refused. A crew list may be set for after its meeting, and is tried for a day past
   its time instead (``notices.last_try``). One with no events ticked asks first, with a box to send it anyway. A notice goes with the events that were
   ticked, as they are when it sends; to change which, edit it. A crew list's ``sent_at`` is when it went, and a meeting
-  notice's sends are in ``AnnounceSend``. The time starts blank when 32 hours before the meeting has passed. Moving a
+  notice's sends are in ``AnnounceSend``. The time starts blank when that has passed. Moving a
   meeting (*Edit*, or moving a term's meetings) doesn't change a waiting notice, which was written with the old day and
   time, so it warns with a link to the notice (``notices.warn_after_moving``). One that already went out can't be changed, so
   moving its meeting warns with a link to write a new one, and the meeting's delete page says the same first
@@ -73,13 +74,19 @@ How it works
 - **A new notice's defaults:** it goes to the mailing list ticked *Default* in the admin
   (``TargetEmailList.is_default``, LNL General Body; ticking one unticks the other); the events from the meeting on start ticked and those before it
   don't; each event is offered with its day before its name, since a film's nights share a name; and a meeting notice's
-  subject and message start from its letter (:doc:`emails`). Lists are made only in the admin, never by code.
-- **24 hours' notice:** the bylaws ask for a meeting notice at least 24 hours before General and Exec meetings, the
-  types with ``MeetingType.notice_required`` (*Needs 24 hours' notice* in the admin). A notice for one that goes out
-  later is saved and sent with a warning, never refused. A crew list is not that notice, and often goes after the
-  meeting: its form and page say nothing of the 24 hours. 48 hours before such a meeting with no meeting notice written
+  subject and message start from its letter (:doc:`emails`). Lists are made only in the admin, never by code. Ticking
+  *Default* on one there unticks it on the one before.
+- **Hours of notice:** the bylaws ask for a meeting notice so many hours before some types of meeting:
+  ``MeetingType.notice_hours`` (*Hours of notice* in the admin, blank for none), 24 for General and Exec. Every sentence
+  about it reads the type's number (``MeetingType.notice_words``). A notice for one that goes out later is saved and
+  sent with a warning, never refused. A crew list is not that notice, and often goes after the meeting: its form and
+  page say nothing of it. A day before the notice has to go (48 hours before the meeting, for 24), if none is written
   or scheduled, the ``nudge-meeting-notices`` job emails the Secretary's list (``EMAIL_TARGET_S``) once
-  (``Meeting.notice_nudged``), and again if the meeting is put off to more than 48 hours away.
+  (``Meeting.notice_nudged``), and again if the meeting is put off past that. ``notices.without_notice`` finds those
+  meetings, for the job and for Home.
+- **In the admin,** notices, crew lists and the log of sends are read only: one added there would look sent and never
+  go. A meeting's type, day and room are found by typing them. A meeting has no old versions to put back, since one
+  would keep a copy of closed minutes; its type and the mailing lists have.
 - **Active members**: the meeting page says "N of M active members came" once someone has signed in, and the list has
   an Active members column.
   "Active" means someone is in the Active group *today*, because group history is not kept. A name in the list of who

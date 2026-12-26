@@ -28,7 +28,8 @@ club. The Secretary usually does.
    - **Message:** the email's body. Say when the meeting is and how to get there.
    - **Email to:** the list to send it to. It starts on LNL General Body.
    - **Events:** the events the notice lists. Those from the meeting on start ticked; untick any to leave out.
-   - **Send at:** for `Schedule`, when it goes, at least 15 minutes before the meeting. It starts at 32 hours before.
+   - **Send at:** for `Schedule`, when it goes, at least 15 minutes before the meeting. It starts at 8 hours
+     before the notice has to go (32 hours before the meeting, for 24 hours' notice).
 
 .. image:: ../../_static/img/meetings/email-form.png
     :align: center
@@ -41,10 +42,11 @@ club. The Secretary usually does.
 .. note::
     The bylaws ask for a notice at least 24 hours before General and Exec meetings. If a meeting of either has no
     notice 48 hours before, the Secretary's list gets an email reminder. A notice that goes out later than 24 hours
-    before still sends, with a warning.
+    before still sends, with a warning. How many hours each kind of meeting needs is `Hours of notice` on its meeting
+    type in the admin; the reminder and the time to send follow it.
 
 The crew list can be scheduled the same way. Its button, `Write crew list`, shows on the `Emails` tab once the meeting
-has an email, sent or scheduled. The 24 hours are asked of the notice only, so a crew list sent late has no warning,
+has an email, sent or scheduled. The hours are asked of the notice only, so a crew list sent late has no warning,
 and it can be scheduled for after the meeting. If you tick no events, the page asks before it sends.
 
 .. tip::

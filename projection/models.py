@@ -38,6 +38,7 @@ def holding(projectionists, *levels):
     return projectionists.filter(pitinstances__pit_level__name_short__in=levels, pitinstances__valid=True).distinct()
 
 
+@reversion.register()
 class Projectionist(models.Model):
     """A member's projection record: their license and the PIT levels they have passed. A page that shows their levels
     prefetches ``pitinstances__pit_level``."""
@@ -94,6 +95,7 @@ class Projectionist(models.Model):
         )
 
 
+@reversion.register()
 class PITLevel(models.Model):
     """A Projectionist in Training (PIT) level, in order (``ordering``). Edited in the admin."""
     name_short = models.CharField(max_length=3)
@@ -116,6 +118,8 @@ class PitInstance(models.Model):
 
     class Meta:
         verbose_name = 'PIT record'
+    def __str__(self):
+        return '%s: %s' % (self.projectionist, self.pit_level)
 
 
 class PitRequest(models.Model):

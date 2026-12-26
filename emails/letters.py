@@ -1,4 +1,4 @@
-"""Letters: the emails whose words officers edit on the site (``emails.Letter``), and what code keeps for each.
+"""Letters: the emails, and the Slack welcome, whose words officers edit on the site (``emails.Letter``), and what code keeps for each.
 
 Code decides when a letter is sent, what it knows and who may edit it, so each kind is listed here with its
 placeholders and the wording a new install starts from. The words are data. A body is Markdown with placeholders such as
@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 from django.utils import timezone
 from django.utils.safestring import SafeString, mark_safe
+from django.utils.text import get_text_list
 
 from data.markdown import render
 
@@ -21,7 +22,8 @@ class Kind:
     """One letter: its key, what it is, the permission that edits it, the placeholders it offers (name to what it
     holds), those it should have, and the words a new install starts from. A ``part`` is drawn inside an email's own
     template with ``{% letter %}`` (``emails/templatetags/letters.py``), and has no subject when ``subject`` is None. One
-    with ``plain`` is a draft an officer finishes before sending, in plain text. ``note`` is what the editor says under
+    with ``plain`` is a draft an officer finishes before sending, in plain text, and one with ``slack`` a Slack message in
+    Slack's own formatting. ``note`` is what the editor says under
     the letter's name, and ``sample`` the invented values its preview and test are filled with."""
     key: str
     label: str
@@ -34,6 +36,7 @@ class Kind:
     sample: dict = field(default_factory=dict)
     plain: bool = False
     part: bool = False
+    slack: bool = False
 
 
 WELCOME_BODY = """Hi {first_name},
@@ -51,7 +54,7 @@ Thanks for coming to your first LNL event or meeting. Here's how to find your wa
 
 **LNLDB**: our member website and database, https://lnl.wpi.edu/db, has every event's details and the meetings.
 
-**Active membership**: active members can be crew chiefs and vote at meetings. To become one, attend 3 meetings and work 5 events, with at least one sound, one lighting and one projection event among them. Before your first projection event, write to our Head Projectionist at lnl-hp@wpi.edu to book a projection booth training (PIT1).
+**Active membership**: active members can be crew chiefs and vote at meetings. To become one, attend {meetings_needed} and work {events_needed}{kinds_needed}. Before your first projection event, write to our Head Projectionist at lnl-hp@wpi.edu to book a projection booth training (PIT1).
 
 **Event sign-in**: sign in and out of events at https://lnl.wpi.edu/crew so they count towards becoming active.
 
@@ -64,6 +67,28 @@ Questions? Write to our Secretary at lnl-s@wpi.edu. See you soon!
 
 Secretary
 WPI Lens and Lights"""
+
+SLACK_WELCOME_BODY = """We use Slack for most day-to-day talk. A few things to get you started:
+
+---
+
+*Default channels*
+
+• #general: LNL news for the whole club.
+
+• #random: anything off-topic.
+
+• #work-announcements: setups and strikes.
+
+---
+
+*Tips*
+
+>*Reply in threads.* It keeps everyone's notifications down.
+
+>Mention someone to get their attention, such as @lnl for the LNL Laptop.
+
+>To reach everyone in a channel, use @here; save @channel for what can't wait."""
 
 NOTICE_BODY = """Hi all,
 
@@ -118,12 +143,21 @@ _TREASURER = {'treasurer': "Your name, as the Treasurer sending it"}
 KINDS = {kind.key: kind for kind in (
     Kind('welcome', 'Welcome to a new member', 'accounts.change_membership',
          {'first_name': "Their nickname, or their first name if they have none",
-          'meetings': "This term's meetings with a public name, each with its day, time and room, one to a line"},
+          'meetings': "This term's meetings with a public name, each with its day, time and room, one to a line",
+          'meetings_needed': "How many meetings make someone active, such as 3 meetings (Membership settings)",
+          'events_needed': "How many events make someone active, such as 5 events (Membership settings)",
+          'kinds_needed': '", with at least one lighting and one sound event among them", from the categories ticked '
+                          'Required for activation, or nothing when none is'},
          expected=('first_name', 'meetings'), subject='Welcome to LNL!', body=WELCOME_BODY,
          note="Sent when someone becomes an associate member, with a copy to the Secretary.",
          sample={'first_name': 'Jordan', 'meetings': ['**General Body Meetings (GBMs)**: Wednesdays, 5 to 6 PM in Campus '
                                                       'Center 219', '**Exec meetings**: Mondays, 6 to 7 PM, room to be '
-                                                                     'announced']}),
+                                                                     'announced'],
+                 'meetings_needed': '3 meetings', 'events_needed': '5 events',
+                 'kinds_needed': ', with at least one lighting and one sound event among them'}),
+    Kind('slack-welcome', 'Slack welcome message', 'accounts.change_membership', {},
+         subject='Welcome to the LNL Slack!', body=SLACK_WELCOME_BODY, slack=True,
+         note="Sent on Slack to whoever joins the workspace, above a button to the help pages."),
     Kind('meeting-notice', 'Meeting notice, the words it starts with', 'meetings.send_mtg_notice',
          {'meeting_type': "The meeting's type, such as General", 'date': "Its day, such as Wednesday, January 14",
           'time': "When it starts, such as 5 PM", 'place': "Its room, or a room to be announced"},
@@ -260,11 +294,29 @@ def text_of(body, values):
     return fill(to_text(fill(body, ours)), {name: value for name, value in values.items() if name not in ours})
 
 
+def _count(number, what):
+    return '%d %s%s' % (number, what, '' if number == 1 else 's')
+
+
+def activation_values():
+    """The welcome letter's words for what makes someone active: the numbers of the Membership settings, and the
+    categories of service ticked *Required for activation*."""
+    from accounts.models import MembershipSettings
+    from events.models import Category
+    rules = MembershipSettings.load()
+    # A name in capitals, such as DJ, stays so
+    kinds = ['one %s' % (name if name.isupper() else name.lower())
+             for name in Category.objects.filter(required_for_activation=True).values_list('name', flat=True)]
+    return {'meetings_needed': _count(rules.activation_meetings, 'meeting'),
+            'events_needed': _count(rules.activation_events, 'event'),
+            'kinds_needed': ', with at least %s event among them' % get_text_list(kinds, 'and') if kinds else ''}
+
+
 def welcome_values(person, meetings):
     """The welcome letter's placeholders for ``person``, with ``meetings`` from ``meetings.terms.public_meetings``."""
     lines = ['**%s**: %s%s' % (m.meeting_type.public_name, m.when, ' in %s' % m.where if m.where else
                                ', room to be announced') for m in meetings]
-    return {'first_name': person.nickname or person.first_name,
+    return {**activation_values(), 'first_name': person.nickname or person.first_name,
             'meetings': lines or mark_safe("The days, times and rooms are on our website at https://lnl.wpi.edu/contact.")}
 
 

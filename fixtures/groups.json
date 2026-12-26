@@ -196,6 +196,11 @@
         "laptop"
       ],
       [
+        "view_letter",
+        "emails",
+        "letter"
+      ],
+      [
         "add_event_report",
         "events",
         "baseevent"

@@ -2,7 +2,7 @@
   {
     "fields": {
       "name": "General",
-      "notice_required": true
+      "notice_hours": 24
     },
     "model": "meetings.meetingtype",
     "pk": 1
@@ -10,7 +10,7 @@
   {
     "fields": {
       "name": "Exec",
-      "notice_required": true
+      "notice_hours": 24
     },
     "model": "meetings.meetingtype",
     "pk": 2

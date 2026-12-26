@@ -5,25 +5,45 @@ from django.contrib.admin.models import LogEntry
 from django.contrib.redirects.models import Redirect as BaseRedirect
 from django.contrib.sites.models import Site
 from django import forms
+from django.conf import settings
 from django.db.models import Case, IntegerField, When
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
 
-from helpers.admin import OneRowMixin, OrderedListAdmin, ReadOnlyAdmin
+from helpers.admin import OneRowMixin, OrderedListAdmin, ReadOnlyAdmin, VersionAdmin
 
 from .jobs import HEARTBEAT, all_jobs, quiet_since
 from .models import (HOME_ROLE_PLACE, HOME_SECTIONS, HOME_SECTION_PLACES, HomeSection, JobRun, Notification, QuickLink,
                      ResizedRedirect)
 
 
-class RedirectAdmin(admin.ModelAdmin):
+class RedirectAdmin(VersionAdmin):
     """Old addresses and where they go. Replaces Django's own redirects admin."""
+    list_display = ('old_path', 'new_path', 'name', 'sitemap')
+    list_filter = ('sitemap',)
+    search_fields = ('old_path', 'new_path', 'name')
+    fields = ('old_path', 'new_path', 'name', 'sitemap', 'site')
+
+    def get_changeform_initial_data(self, request):
+        return {'site': settings.SITE_ID, **super().get_changeform_initial_data(request)}
 
 
 admin.site.unregister(BaseRedirect)
 admin.site.register(ResizedRedirect, RedirectAdmin)
-admin.site.register(Notification)
+
+
+@admin.register(Notification)
+class NotificationAdmin(VersionAdmin):
+    """Notices for the club's website."""
+    list_display = ('title', 'target', 'format', 'type', 'expires', 'showing')
+    list_filter = ('format', 'type', 'expires')
+    search_fields = ('title', 'message', 'target')
+    ordering = ('-expires',)
+
+    @admin.display(boolean=True, description='Showing')
+    def showing(self, notice):
+        return notice.expires > timezone.now()
 
 
 class QuickLinkForm(forms.ModelForm):
@@ -42,7 +62,8 @@ class QuickLinkAdmin(OrderedListAdmin):
     form = QuickLinkForm
     list_display = ('name', 'swatch', 'url', 'seen_by', 'order', 'active')
     list_filter = ('active', 'groups')
-    filter_horizontal = ('groups',)
+    search_fields = ('name', 'url')
+    autocomplete_fields = ('groups',)
     fields = ('name', 'url', 'icon', 'colour', 'order', 'active', 'groups')
 
     def get_queryset(self, request):
@@ -60,7 +81,7 @@ class QuickLinkAdmin(OrderedListAdmin):
 
 
 @admin.register(HomeSection)
-class HomeSectionAdmin(admin.ModelAdmin):
+class HomeSectionAdmin(VersionAdmin):
     """
     Home's sections: shown or not, their order within their place, and which groups, officer positions or role groups
     see them. The sections themselves are code (events/home.py), so there is one row per section and none is deleted
@@ -71,8 +92,12 @@ class HomeSectionAdmin(admin.ModelAdmin):
     list_display_links = ('__str__',)
     list_editable = ('order', 'active')
     list_filter = ('active', 'groups', 'positions', 'role_groups')
-    filter_horizontal = ('groups', 'positions', 'role_groups')
-    fields = ('key', 'active', 'order', 'groups', 'positions', 'role_groups')
+    autocomplete_fields = ('groups', 'positions', 'role_groups')
+    fieldsets = (
+        (None, {'fields': ('key', 'active', 'order')}),
+        ('Who sees it', {'fields': ('groups',)}),
+        ("Whose own it is, in a block at the top", {'fields': ('positions', 'role_groups')}),
+    )
     readonly_fields = ('key',)
 
     def get_queryset(self, request):
@@ -131,6 +156,8 @@ class JobRunAdmin(ReadOnlyAdmin):
     """When each scheduled job last ran, and what it said. To read; the jobs are in code (data/jobs.py)."""
     list_display = ('name', 'due', 'started', 'went_well', 'message')
     fields = ('name', 'started', 'finished', 'failed', 'message')
+    list_filter = ('failed',)
+    search_fields = ('name', 'message')
 
     @admin.display(description='Due')
     def due(self, record):

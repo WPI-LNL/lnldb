@@ -1,13 +1,19 @@
 """The emails (docs/reference/emails.rst): every template renders and keeps the layout rules, the letters officers
 edit, and the preview page."""
+from importlib import import_module
+
 from data.tests.util import ViewTestCase
-from django.contrib.auth.models import Permission
+from django.apps import apps
+from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.template.loader import render_to_string
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from django.urls import reverse
 from . import generators
+from .models import Letter
+from accounts.models import MembershipSettings
+from events.models import Category
 from events.tests.generators import Event2019Factory
 from finance.models import Billing
 import logging
@@ -86,7 +92,7 @@ class SubjectTests(SimpleTestCase):
         self.assertEqual(mail.outbox[0].subject, 'Canceled: Client show')
 
 
-class EmailLookTests(SimpleTestCase):
+class EmailLookTests(TestCase):
     """Every email renders on the shared base, its text part is real text, and nothing is loaded from elsewhere."""
 
     def test_every_email_template_has_a_sample(self):
@@ -274,6 +280,55 @@ class LetterTests(SimpleTestCase):
         subject, html, text = previews.build('meeting-notice', ('{meeting_type} soon', 'Come on {date}.'))
         self.assertEqual(subject, 'General soon')
         self.assertIn('Come on Wednesday, January 14.', text)
+
+
+class WelcomeNumbersTests(TestCase):
+    """What makes someone active, in the welcome letter, follows the settings that decide it."""
+
+    def says(self):
+        subject, body = letters.words('welcome')
+        text = letters.context(body, letters.welcome_values(
+            previews.Person(first_name='Jo', last_name='Lee', nickname=''), []))['letter_text']
+        return text[text.index('attend '):].split('.')[0]
+
+    def test_the_numbers_and_categories_are_the_settings_own(self):
+        rules = MembershipSettings.load()
+        rules.activation_meetings, rules.activation_events = 3, 5
+        rules.save()
+        Category.objects.update(required_for_activation=False)
+        self.assertEqual(self.says(), 'attend 3 meetings and work 5 events')
+        for name in ('Lighting', 'DJ', 'Sound'):
+            Category.objects.update_or_create(name=name, defaults={'required_for_activation': True})
+        rules.activation_meetings, rules.activation_events = 1, 7
+        rules.save()
+        words = self.says()
+        self.assertTrue(words.startswith('attend 1 meeting and work 7 events, with at least one '), words)
+        for name in ('one lighting', 'one DJ', 'one sound'):
+            self.assertIn(name, words)
+        self.assertTrue(words.endswith(' event among them'), words)
+
+    def test_a_saved_letter_changes_only_where_it_has_the_old_sentence(self):
+        change = import_module('emails.migrations.0011_welcome_numbers_and_slack_welcome')
+        welcome, slack = Letter.objects.filter(key='welcome'), Letter.objects.filter(key='slack-welcome')
+        for before, after in (('To join, %s Bye' % change.OLD, 'To join, %s Bye' % change.NEW),
+                              ('Attend 4 meetings.', 'Attend 4 meetings.')):
+            welcome.update(body=before)
+            slack.update(subject='Our own')
+            change.forward(apps, None)
+            self.assertEqual((welcome.get().body, slack.get().subject), (after, 'Our own'))
+            change.back(apps, None)
+            self.assertEqual((welcome.get().body, slack.exists()), (before, False))
+            change.forward(apps, None)
+        self.assertEqual((slack.get().subject, slack.get().body), letters.words('slack-welcome'))
+        self.assertEqual(slack.get().body, letters.SLACK_WELCOME_BODY)
+
+    def test_officers_may_see_the_list_and_no_longer_once_rolled_back(self):
+        change = import_module('emails.migrations.0011_welcome_numbers_and_slack_welcome')
+        officer = Group.objects.create(name='Officer')
+        change.let_officers_look(apps, None)
+        self.assertEqual([p.codename for p in officer.permissions.all()], ['view_letter'])
+        change.stop_them(apps, None)
+        self.assertFalse(officer.permissions.exists())
 
 
 class EmailPreviewPageTests(ViewTestCase):

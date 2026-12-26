@@ -22,7 +22,7 @@ from .models import Access, AccessLevel, AccessReason, TempCard, TempIDRequest, 
 
 class SuggestedEndTests(ViewTestCase):
     def test_a_class_year_no_date_can_hold_suggests_nothing(self):
-        reason = AccessReason.objects.create(name='Member', ends=AccessReason.GRADUATION)
+        reason = AccessReason.objects.create(name='Member', ends=AccessReason.GRADUATION, month=5, day=31)
         today = datetime.date(2030, 4, 1)
         suggested = [reason.suggest_end(SimpleNamespace(class_year=year), today) for year in (None, 2031, 9999, 20310)]
         self.assertEqual(suggested, [None, datetime.date(2031, 5, 31), datetime.date(9999, 5, 31), None])

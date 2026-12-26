@@ -87,6 +87,7 @@ def _letter(key):
 
 SAMPLES = {sample.key: sample for sample in (
     Sample('welcome', _letter('welcome'), 'emails/email_letter', 'Welcome to LNL!'),
+    Sample('slack-welcome', _letter('slack-welcome'), 'emails/email_generic', 'Welcome to the LNL Slack!'),
     Sample('crew-chief', _letter('crew-chief'), 'emails/email_ccadd', "You're a crew chief",
            lambda: {'event': _event(), 'is_new_cc': True,
                     'position': NS(is_chief=True, departments='Lighting', job='Crew chief',

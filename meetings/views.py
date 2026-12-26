@@ -406,8 +406,9 @@ def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
             else:
                 _send_now(request, notice, send, when)
             if model is MeetingAnnounce and notices.is_late(meeting, when):  # the bylaws ask it of the notice only
-                messages.warning(request, "This goes out less than 24 hours before the meeting. The bylaws ask for "
-                                          "a meeting notice at least 24 hours before.")
+                hours = meeting.meeting_type.notice_words
+                messages.warning(request, "This goes out less than %s before the meeting. The bylaws ask for "
+                                          "a meeting notice at least %s before." % (hours, hours))
             return HttpResponseRedirect(reverse('meetings:detail', args=(meeting.id,)) + "#emails")
     else:
         form = form_class(meeting, instance=notice)

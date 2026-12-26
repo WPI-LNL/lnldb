@@ -1121,7 +1121,7 @@ class ScheduledNoticeTest(ViewTestCase):
     def setUp(self):
         super().setUp()
         from events.tests.generators import Event2019Factory
-        self.gbm = models.MeetingType.objects.create(name='GBM', notice_required=True)
+        self.gbm = models.MeetingType.objects.create(name='GBM', notice_hours=24)
         self.meeting = models.Meeting.objects.create(datetime=timezone.now() + timezone.timedelta(days=3),
                                                      meeting_type=self.gbm)
         self.recipient = models.TargetEmailList.objects.create(name="News", email="news@example.com")
@@ -1152,8 +1152,26 @@ class ScheduledNoticeTest(ViewTestCase):
     def test_the_form_asks_for_24_hours_only_of_a_type_that_needs_them(self):
         from meetings.forms import AnnounceSendForm
         self.assertIn('24 hours', AnnounceSendForm(self.meeting).fields['send_at'].help_text)
-        self.gbm.notice_required = False
+        self.gbm.notice_hours = None
         self.assertEqual(AnnounceSendForm(self.meeting).fields['send_at'].help_text, 'For Schedule.')
+
+    def test_a_type_that_asks_for_72_hours_is_held_to_them(self):
+        from meetings import notices
+        from meetings.forms import AnnounceSendForm
+        self.gbm.notice_hours = 72
+        self.gbm.save()
+        self.meeting.datetime = timezone.now() + timezone.timedelta(hours=97)
+        self.meeting.save()
+        field = AnnounceSendForm(self.meeting).fields['send_at']
+        self.assertEqual(field.initial, self.meeting.datetime - timezone.timedelta(hours=80))
+        self.assertIn('72 hours', field.help_text)
+        self.assertEqual(self.run_jobs()[1], '')  # an hour early for the reminder, a day before it is due
+        self.meeting.datetime -= timezone.timedelta(hours=2)
+        self.meeting.save()
+        self.run_jobs()
+        self.assertIn('72 hours', mail.outbox[0].body)
+        self.assertFalse(notices.is_late(self.meeting, self.meeting.datetime - timezone.timedelta(hours=73)))
+        self.assertContains(self.post(when=self.meeting.datetime - timezone.timedelta(hours=71)), '72 hours')
 
     def test_a_scheduled_notice_waits_then_goes_once(self):
         self.post()
@@ -1399,7 +1417,7 @@ class ScheduledNoticeTest(ViewTestCase):
         late = self.meeting.datetime - timezone.timedelta(hours=20)
         self.assertContains(self.post(when=late), 'less than 24 hours')
         self.assertTrue(models.MeetingAnnounce.objects.exists())
-        self.gbm.notice_required = False
+        self.gbm.notice_hours = None
         self.gbm.save()
         self.assertNotContains(self.post(when=late), 'less than 24 hours')
 

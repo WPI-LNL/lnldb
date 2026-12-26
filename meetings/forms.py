@@ -282,7 +282,7 @@ class MtgAttachmentEditForm(forms.ModelForm):
 
 class _SentNowOrLater(forms.ModelForm):
     """What both notices share: the events offered, and *Send now* or *Schedule* for a time (E15 in
-    ``docs/plans/emails.md``). A new one's time is 32 hours before the meeting. ``before_meeting`` says whether it has to
+    ``docs/plans/emails.md``). A new one's time is ``notices.default_send_at``. ``before_meeting`` says whether it has to
     go before the meeting starts."""
     days_after = None
     before_meeting = True
@@ -300,9 +300,10 @@ class _SentNowOrLater(forms.ModelForm):
         if not offered:
             self.fields['events'].help_text = "None around this meeting."  # not a heading over nothing
         self.fields['send_at'].initial = self.instance.send_at or notices.default_send_at(meeting)
-        # A tick on the type in the admin, so not named here. The bylaws ask it of the meeting notice, not a crew list.
-        if meeting.meeting_type.notice_required and self._meta.model is MeetingAnnounce:
-            self.fields['send_at'].help_text += " This meeting needs its notice at least 24 hours before."
+        # Set on the type in the admin. The bylaws ask it of the meeting notice, not a crew list.
+        if meeting.meeting_type.notice_hours is not None and self._meta.model is MeetingAnnounce:
+            self.fields['send_at'].help_text += " This meeting needs its notice at least %s before." \
+                % meeting.meeting_type.notice_words
         if not self.instance.pk:
             self.fields['email_to'].initial = get_default_email()
             # The Secretary rarely lists events from before the meeting, so only those from it on start ticked.

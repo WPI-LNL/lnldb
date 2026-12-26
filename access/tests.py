@@ -33,7 +33,7 @@ def reason(name, ends, **kwargs):
 class SuggestedEndTests(TestCase):
     def setUp(self):
         self.student = UserFactory.create(is_superuser=False, class_year=2032)
-        self.graduation = reason('Former Exec', AccessReason.GRADUATION)
+        self.graduation = reason('Former Exec', AccessReason.GRADUATION, month=5, day=31)
         self.february = reason('Current Exec', AccessReason.NEXT_YEAR, month=2, day=31)
         self.never = reason('Advisor', AccessReason.NEVER)
         self.typed = reason('Interim', AccessReason.TYPED)
@@ -55,6 +55,28 @@ class SuggestedEndTests(TestCase):
             with self.subTest(wrong), self.assertRaises(ValidationError):
                 AccessReason(name='Wrong', ends=AccessReason.NEXT_YEAR, **{'month': 2, 'day': 1, **wrong}).full_clean()
 
+    def test_the_reasons_there_were_kept_may_31(self):
+        from importlib import import_module
+        from django.apps import apps
+        # What they held was never read, so it is written over; the other kinds keep theirs
+        AccessReason.objects.update(month=2, day=3)
+        import_module('access.migrations.0023_graduation_month_and_day').may_31(apps, None)
+        self.graduation.refresh_from_db()
+        self.february.refresh_from_db()
+        self.assertEqual([(r.month, r.day) for r in (self.graduation, self.february)], [(5, 31), (2, 3)])
+
+    def test_a_graduation_reason_uses_its_own_month_and_day(self):
+        december = reason('Winter graduate', AccessReason.GRADUATION, month=12, day=15)
+        self.assertEqual(december.suggest_end(self.student, TODAY), datetime.date(2032, 12, 15))
+        alum = UserFactory.create(is_superuser=False, class_year=TODAY.year)
+        self.assertEqual(december.suggest_end(alum, TODAY), datetime.date(2030, 12, 15))
+
+    def test_a_set_day_needs_its_month(self):
+        for ends in (AccessReason.GRADUATION, AccessReason.NEXT_YEAR):
+            with self.subTest(ends), self.assertRaises(ValidationError):
+                AccessReason(name='No month', ends=ends).full_clean()
+        AccessReason(name='No month', ends=AccessReason.NEVER).full_clean()
+
     def test_several_reasons_take_the_latest_and_never_wins(self):
         self.assertEqual(suggest_end([self.february, self.graduation], self.student, TODAY), datetime.date(2032, 5, 31))
         self.assertIsNone(suggest_end([self.graduation, self.never], self.student, TODAY))
@@ -66,7 +88,7 @@ class AccessPageTests(ViewTestCase):
         super().setUp()
         self.office = AccessLevel.objects.create(name='Student Org - Example - Office', short_name='Office Group')
         self.board = AccessLevel.objects.create(name='Student Org - Example - Board', short_name='Current Exec Board')
-        self.former = reason('Former Exec', AccessReason.GRADUATION)
+        self.former = reason('Former Exec', AccessReason.GRADUATION, month=5, day=31)
         self.current = reason('Current Exec', AccessReason.NEXT_YEAR, month=2, day=31)
         self.typed = reason('Interim', AccessReason.TYPED)
         self.never = reason('Advisor', AccessReason.NEVER)

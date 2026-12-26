@@ -19,8 +19,10 @@ How it works
 - **Letters** (``letters.py``) are the emails whose words officers change on the site: the welcome email; the words a
   new meeting notice starts with (``meetings.forms``); the first-time crew chief's resources, the survey's subject and
   opening line and the report reminder's paragraphs, which are *parts* drawn inside their own templates with ``{% letter
-  %}`` (``templatetags/letters.py``); and the plain-text drafts a bill starts from, for one event and for several
-  (``finance.views.billing``). Each kind is listed in code with its label, the permission that edits it, its
+  %}`` (``templatetags/letters.py``); the plain-text drafts a bill starts from, for one event and for several
+  (``finance.views.billing``); and the message Slack sends someone who joins (:doc:`slack`). The welcome email says what
+  makes someone active with placeholders filled from the Membership settings and the categories *Required for
+  activation* (``letters.activation_values``), so it can't disagree with them. Each kind is listed in code with its label, the permission that edits it, its
   placeholders and the wording a new install starts from; the words are a ``Letter`` row, kept by django-reversion.
   ``letters.words`` reads the row, or the starting wording if there is none, so a letter always goes. A body is Markdown
   with placeholders such as ``{first_name}``, filled by ``letters.fill`` and never by Django's templates; a list fills
@@ -40,6 +42,7 @@ How it works
   doesn't already show (``views.letter_draft``,
   ``static/js/letter-editor.js``), *Send me a test* to your own address, and the history with *Put this one back*.
   Placeholders a letter doesn't have, or ones it should have and lacks, stop the save until *Save anyway* is ticked.
+  The admin lists the letters too (``emails.view_letter``), to read only, each leading to that page.
   Help: :doc:`/help/accounts/edit-emails`.
 
 Email layout

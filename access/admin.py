@@ -18,6 +18,8 @@ class AccessLevelAdmin(KeepsMixin, VersionAdmin):
         settings = TempIDSettings.load()
         named = {settings.level, settings.office, *settings.covering.all()}
         return ['%s: the temp ID settings name it' % level for level in rows if level in named]
+    list_editable = ('order',)
+    search_fields = ('short_name', 'name')
 
 
 @admin.register(AccessReason)
@@ -28,44 +30,87 @@ class AccessReasonAdmin(KeepsMixin, VersionAdmin):
 
     def kept(self, rows):
         return ['%s: the temp ID settings name it' % reason for reason in rows if reason == TempIDSettings.load().reason]
+    list_editable = ('order',)
+    list_filter = ('ends',)
+    search_fields = ('name',)
 
 
 @admin.register(Access)
 class AccessAdmin(VersionAdmin):
     list_display = ('person', 'level', 'ends', 'status', 'in_wpi', 'wpi_ends')
-    list_filter = ('level', 'status')
-    search_fields = ('person__first_name', 'person__last_name', 'person__username')
-    raw_id_fields = ('person',)
+    list_filter = ('level', 'status', 'in_wpi', 'ends')
+    search_fields = ('person__first_name', 'person__last_name', 'person__nickname', 'person__username', 'note')
+    autocomplete_fields = ('person',)
+    fieldsets = (
+        (None, {'fields': ('person', 'level', 'reasons', 'ends', 'status', 'note')}),
+        ("What WPI's system has", {'fields': ('in_wpi', 'wpi_ends')}),
+    )
+
+    def get_queryset(self, request):
+        # Named by its person and level, here and in the lists other forms pick one from
+        return super().get_queryset(request).select_related('person', 'level')
 
 
 class RequestLineInline(admin.TabularInline):
     model = RequestLine
     extra = 0
-    raw_id_fields = ('access',)
+    autocomplete_fields = ('access',)
+
+    def get_queryset(self, request):
+        # Each line is headed by its person and level
+        return super().get_queryset(request).select_related('access__person', 'access__level')
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'access':
+            kwargs['queryset'] = Access.objects.select_related('person', 'level')
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 @admin.register(AccessRequest)
 class AccessRequestAdmin(VersionAdmin):
     """Requests are made on the Requests page; this is for repairs."""
-    list_display = ('made_on', 'made_by')
+    list_display = ('made_on', 'made_by', 'asks')
+    list_filter = ('made_on',)
+    search_fields = ('made_by__first_name', 'made_by__last_name', 'lines__access__person__first_name',
+                     'lines__access__person__last_name')
     inlines = (RequestLineInline,)
     goes_back_with = ('lines',)
-    raw_id_fields = ('made_by',)
+    autocomplete_fields = ('made_by',)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related('lines')
+
+    @admin.display(description='Lines')
+    def asks(self, made):
+        return len(made.lines.all())
 
 
 @admin.register(TempIDSettings)
 class TempIDSettingsAdmin(OneRowMixin, VersionAdmin):
     """The one row of temp ID settings (``TempIDSettings`` says what each is for)."""
     filter_horizontal = ('told_of_requests', 'told_to_put_in', 'covering')
+    fieldsets = (
+        ('What a temp ID is', {'fields': ('level', 'reason', 'days_before', 'days_after')}),
+        ('Who is told', {'fields': ('told_of_requests', 'told_to_put_in')}),
+        ('Who needs none', {'fields': ('covering', 'office')}),
+        ('Physical cards', {'fields': ('card_reminder_days',)}),
+    )
 
 
 @admin.register(TempIDRequest)
 class TempIDRequestAdmin(VersionAdmin):
     """Requests are made and answered on the Temp IDs page; this is for repairs."""
     list_display = ('person', 'starts', 'ends', 'status', 'asked_on')
-    list_filter = ('status',)
-    search_fields = ('person__first_name', 'person__last_name', 'person__username')
-    raw_id_fields = ('person', 'asked_by', 'decided_by', 'put_in_by', 'access', 'events')
+    list_filter = ('status', 'physical', 'starts')
+    search_fields = ('person__first_name', 'person__last_name', 'person__nickname', 'person__username')
+    autocomplete_fields = ('person', 'asked_by', 'decided_by', 'put_in_by', 'access')
+    raw_id_fields = ('events',)
+    save_on_top = True
+    fieldsets = (
+        (None, {'fields': ('person', 'starts', 'ends', 'events', 'why', 'physical', 'asked_by')}),
+        ('The answer', {'fields': ('status', 'decided_by', 'decided_on', 'declined_because')}),
+        ('Put in', {'fields': ('put_in_by', 'put_in_on', 'access', 'card')}),
+    )
 
 
 class TempCardLogInline(admin.TabularInline):
@@ -73,6 +118,12 @@ class TempCardLogInline(admin.TabularInline):
     extra = 0
     readonly_fields = ('on', 'by', 'state', 'holder')
     can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('by', 'holder')
 
 
 @admin.register(TempCard)
@@ -82,7 +133,7 @@ class TempCardAdmin(VersionAdmin):
     list_display = ('label', 'number', 'wpi_id', 'state', 'holder', 'since')
     list_select_related = ('holder',)
     list_filter = ('state',)
-    search_fields = ('label', 'number', 'wpi_id')
+    search_fields = ('label', 'number', 'wpi_id', 'holder__first_name', 'holder__last_name')
     readonly_fields = ('state', 'holder', 'since', 'reminded_on')
     inlines = (TempCardLogInline,)
 
@@ -94,7 +145,8 @@ class KeyRingAdmin(VersionAdmin):
     list_display = ('label', 'order', 'owner', 'holder', 'remind_days')
     list_editable = ('order',)
     list_select_related = ('owner', 'holder')
-    raw_id_fields = ('owner',)
+    search_fields = ('label', 'owner__first_name', 'owner__last_name', 'holder__first_name', 'holder__last_name')
+    autocomplete_fields = ('owner',)
     readonly_fields = ('holder', 'since', 'reminded_on')
 
 
@@ -103,4 +155,5 @@ class BoxEventAdmin(ReadOnlyAdmin):
     """The lockbox log, to read only: it can't be edited (A11)."""
     list_display = ('on', 'kind', 'ring', 'by', 'to')
     list_select_related = ('ring', 'by', 'to')
-    list_filter = ('kind', 'ring')
+    list_filter = ('kind', 'ring', 'on')
+    search_fields = ('ring__label', 'by__first_name', 'by__last_name', 'to__first_name', 'to__last_name')

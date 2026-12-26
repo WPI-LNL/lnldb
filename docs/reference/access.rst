@@ -26,8 +26,9 @@ Who holds what
 An **access** row (``Access``) is one person on one level (one row per person and level), with:
 
 - its **reasons** (``AccessReason``): Current Exec, Former Exec, Advisor and so on, entered in the admin. Each says how
-  an end date is suggested: May 31 of the person's graduation year (their class year), a set day next year (Current
-  Exec: February's last day), never, or typed in each time.
+  an end date is suggested: a set day in the person's graduation year (their class year, May 31 for the reasons there
+  were in 2026), a set day next year (Current Exec: February's last day), never, or typed in each time. The day is the
+  reason's own month and day, and a reason with a set day can't be saved without its month.
 - its **end date**. Left blank on the form, it is worked out from the reasons (``models.suggest_end``): none if any
   reason never ends, otherwise the latest any reason suggests. If none can suggest one (typed in, no class year, or
   already graduated), the form asks for it. It is blank only when a reason never ends, which is the advisor's case;

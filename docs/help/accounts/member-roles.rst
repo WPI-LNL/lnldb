@@ -25,6 +25,10 @@ the foot of the screen.
     status` on their page there.
 
 .. note::
+    Someone who has been on a crew can't be deleted in the admin, or their events would lose them. Untick `Active` on
+    their page there instead.
+
+.. note::
     An `Officer title` alone gives no officer permissions. Tick `Officer` under `Groups` too; the page warns you when it
     isn't.
 

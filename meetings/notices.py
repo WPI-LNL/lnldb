@@ -5,6 +5,7 @@ from email.encoders import encode_base64
 from email.mime.base import MIMEBase
 
 from django.contrib import messages
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
@@ -15,17 +16,18 @@ from events.cal import generate_ics
 from events.models import Event2019
 from events.states import State
 
-from .models import AnnounceSend, CCNoticeSend, MeetingAnnounce, notice_events
+from .models import AnnounceSend, CCNoticeSend, MeetingAnnounce, MeetingType, notice_events
 
 #: How many days before the meeting both kinds of notice offer events from, and how many days after it each does.
 DAYS_BEFORE = 4
 NOTICE_DAYS, CREW_LIST_DAYS = 9, 17
-#: The bylaws ask for a meeting notice at least this long before the meeting.
-BYLAWS_NOTICE = datetime.timedelta(hours=24)
-#: The Secretary is nudged this long before a meeting that still has no notice (``meetings/jobs.py``).
-NUDGE_BEFORE = datetime.timedelta(hours=48)
-#: A new scheduled notice goes this long before the meeting, leaving 8 hours to spare.
-SCHEDULE_BEFORE = datetime.timedelta(hours=32)
+#: The Secretary is nudged about a meeting with no notice (``meetings/jobs.py``) this long before the notice its type
+#: needs (``MeetingType.notice_hours``).
+NUDGE_AHEAD = datetime.timedelta(hours=24)
+#: A new scheduled notice goes this long before that, to spare.
+SCHEDULE_AHEAD = datetime.timedelta(hours=8)
+#: What a scheduled notice's time is worked out from for a type of meeting that needs none.
+USUAL_NOTICE = datetime.timedelta(hours=24)
 #: A crew list the mail server won't take is tried again for this long after the time it was to go.
 CREW_LIST_TRIES = datetime.timedelta(days=1)
 #: The job that sends scheduled notices runs every this many minutes (``meetings/jobs.py``), so one can go this late.
@@ -71,22 +73,37 @@ def warn_after_moving(request, meetings):
             reverse('meetings:email-edit', args=[notice.meeting_id, notice.pk])))
 
 
+def notice_needed(meeting_type):
+    """How long before a meeting of this type its notice should go."""
+    return USUAL_NOTICE if meeting_type.notice_hours is None else datetime.timedelta(hours=meeting_type.notice_hours)
+
+
+def without_notice(meetings, now, ahead=datetime.timedelta(0)):
+    """Those of a queryset of meetings still to come that need a notice and have none written or scheduled: the ones
+    near enough for the nudge, or within ``ahead`` if that is further."""
+    near = Q(pk__in=[])
+    for kind in MeetingType.objects.filter(notice_hours__isnull=False):
+        near |= Q(meeting_type=kind, datetime__lte=now + max(ahead, notice_needed(kind) + NUDGE_AHEAD))
+    return meetings.filter(near, datetime__gt=now, meetingannounce__isnull=True)
+
+
 def default_send_at(meeting):
-    """When a new notice is scheduled for unless changed: 32 hours before the meeting, or nothing if that has passed."""
-    when = meeting.datetime - SCHEDULE_BEFORE
+    """When a new notice is scheduled for unless changed: 8 hours before it has to go, or nothing if that has passed."""
+    when = meeting.datetime - notice_needed(meeting.meeting_type) - SCHEDULE_AHEAD
     return when if when > timezone.now() else None
 
 
 def nudge_again(meeting):
-    """A meeting put off to beyond the nudge's 48 hours is nudged about again when it comes near. Doesn't save."""
-    if meeting.datetime > timezone.now() + NUDGE_BEFORE:
+    """A meeting put off to beyond the nudge's time is nudged about again when it comes near. Doesn't save."""
+    if meeting.datetime > timezone.now() + notice_needed(meeting.meeting_type) + NUDGE_AHEAD:
         meeting.notice_nudged = False
 
 
 def is_late(meeting, when):
-    """Whether a notice going out at ``when`` misses the 24 hours the bylaws ask for, for a type of meeting that needs
-    them (seeded for General and Exec, a tick on the type in the admin)."""
-    return meeting.meeting_type.notice_required and meeting.datetime - when < BYLAWS_NOTICE
+    """Whether a notice going out at ``when`` misses the hours the bylaws ask for, for a type of meeting that needs
+    them (24, seeded for General and Exec, and set on the type in the admin)."""
+    kind = meeting.meeting_type
+    return kind.notice_hours is not None and meeting.datetime - when < notice_needed(kind)
 
 
 def calendar_part(calendar, method):

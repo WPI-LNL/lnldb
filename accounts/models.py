@@ -322,6 +322,9 @@ class RadioChange(Model):
         verbose_name = "member radio log entry"
         verbose_name_plural = "member radio log"
 
+    def __str__(self):
+        return '%s: %s' % (self.radio, self.get_kind_display())
+
 
 @reversion.register()
 class RadioMove(Model):
@@ -344,6 +347,9 @@ class RadioMove(Model):
         ordering = ('-on', '-pk')
         verbose_name = 'radio log entry'
         verbose_name_plural = 'radio log'
+
+    def __str__(self):
+        return '%s: %s' % (self.radio, self.get_kind_display())
 
     @property
     def item(self):
@@ -394,6 +400,7 @@ class MembershipSettings(Model):
         return cls.objects.select_related('activation_level', 'meeting_type').get_or_create(pk=1)[0]
 
 
+@reversion.register()
 class Officer(Model):
     """An officer position, such as Treasurer, and who holds it. The club's website reads these through the API."""
     user = OneToOneField(User, on_delete=SET_NULL, blank=True, null=True, related_name="exec_position")

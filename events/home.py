@@ -167,8 +167,8 @@ def _crew_wanted(user):
     return rows
 
 
-#: How far ahead the Secretary's meeting notices look (the nudge email goes at 48 hours), and how far back attendance
-#: and minutes still to do are listed. Both only for meeting types that need notice (General and Exec).
+#: How far ahead the Secretary's meeting notices look (or as far as the nudge email, if that is further), and how far
+#: back attendance and minutes still to do are listed. Both only for meeting types that need notice (General and Exec).
 NOTICE_AHEAD = datetime.timedelta(days=7)
 MEETING_LOOKBACK = datetime.timedelta(days=30)
 
@@ -178,10 +178,10 @@ def _secretarys_meetings(now):
     written or scheduled (``nudge-meeting-notices``' rule, further ahead), and from the last 30 days with nobody marked
     present, or with no open minutes. """
     from meetings.models import Meeting
-    meetings = Meeting.objects.filter(meeting_type__notice_required=True).select_related('meeting_type', 'location')
+    from meetings.notices import without_notice
+    meetings = Meeting.objects.filter(meeting_type__notice_hours__isnull=False).select_related('meeting_type', 'location')
     past = meetings.filter(datetime__gte=now - MEETING_LOOKBACK, datetime__lt=now).order_by('-datetime')
-    return (meetings.filter(datetime__gt=now, datetime__lte=now + NOTICE_AHEAD, meetingannounce__isnull=True)
-            .order_by('datetime'),
+    return (without_notice(meetings, now, NOTICE_AHEAD).order_by('datetime'),
             past.filter(attendance__isnull=True),
             past.filter(Q(minutes__isnull=True) | Q(minutes='')))
 

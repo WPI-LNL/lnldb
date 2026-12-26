@@ -96,6 +96,12 @@ without ``accounts.change_membership``, and only a superuser may add, change or 
 Taking someone out of the Officer group on their profile takes it away again, unless they are a superuser, and says so;
 it can be ticked again in the admin.
 
+In the admin, people are found by name, nickname, username, email, WPI ID or radio ID, and wherever a person is asked
+for, a name is typed. Someone who has crewed (hours, a place on a crew, a check-in or a report, ``admin.who_crewed``)
+can't be deleted by anyone, because the events' crews would lose them: their page says so, and *Active* is unticked
+instead. People have no old versions to put back, since each would copy their details, and every sign-in would make one;
+*History* still says who changed what. Groups, officer positions, radios and the membership settings do have them.
+
 *Impersonate* on a profile lets a superuser act as that person. ``accounts/acting.py`` writes it to the admin's log when
 it begins and when it ends, by *stop impersonating* or by logging out: who, as whom and when. A superuser reads it under
 *Log entries* in the admin, or in that person's *History* there; the log is read only. Someone who goes on from one

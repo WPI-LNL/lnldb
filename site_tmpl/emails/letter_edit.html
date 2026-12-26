@@ -18,7 +18,7 @@
             {% if show_anyway %}{{ form.anyway|as_crispy_field }}{% endif %}
             <div class="d-flex gap-2">
                 <button class="btn btn-primary" type="submit" name="save">Save changes</button>
-                <button class="btn btn-outline-secondary" type="submit" name="test">Send me a test</button>
+                {% if not kind.slack %}<button class="btn btn-outline-secondary" type="submit" name="test">Send me a test</button>{% endif %}
                 <a class="btn btn-outline-secondary" href="{% url 'emails:preview' kind.key %}">Cancel</a>
             </div>
         </form>
@@ -30,7 +30,7 @@
         {% endif %}
     </div>
     <div class="col-lg-6">
-        <h2 class="lnl-section-title">As it would be sent, with invented names</h2>
+        <h2 class="lnl-section-title">{% if kind.slack %}Its words, as typed{% else %}As it would be sent, with invented names{% endif %}</h2>
         <iframe class="lnl-email-frame" id="letter-preview" name="letter-preview" src="{% url 'emails:preview-html' kind.key %}" title="Preview"></iframe>
     </div>
 </div>

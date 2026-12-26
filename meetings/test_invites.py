@@ -114,7 +114,7 @@ class CrewListNoticeTests(ViewTestCase):
 
     def setUp(self):
         super().setUp()
-        self.kind = MeetingType.objects.create(name='GBM', notice_required=True)
+        self.kind = MeetingType.objects.create(name='GBM', notice_hours=24)
         self.meeting = Meeting.objects.create(meeting_type=self.kind, datetime=timezone.now() + datetime.timedelta(hours=5))
         self.to = TargetEmailList.objects.create(name='News', email='news@example.com')
         for codename in ('send_mtg_notice', 'view_mtg_attendance'):

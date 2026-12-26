@@ -43,7 +43,8 @@ outside LNL never see quick links. ``QuickLink.objects.visible_to(user)`` applie
 
 A full address (``https://...``) opens in a new tab; a page on the LNLDB (``/db/...``) opens in place. The color
 tints the chip behind the icon and is mixed toward the text color for the icon, so any color stays readable in
-light and dark mode. Links are edited only in the Django admin; Home has no button for it. Migration
+light and dark mode. Links are edited only in the Django admin; Home has no button for it. An old version of a link, a Home section, a
+redirect or a website notice can be put back from its *History* there. Migration
 ``data/migrations/0011_quicklink.py`` seeded the links Home used to have written into its template.
 
 Home sections
@@ -115,8 +116,8 @@ permission. *Groups* only narrows a section in its usual place.
 - **Not on the films page yet** (the Head Projectionist's) lists coming film showings with a Public night but
   *Advertise* unticked. A members-only showing has no Public night, so it isn't listed.
 
-- **Meeting notices to write** (the Secretary's) lists meetings in the next week of a type that needs notice
-  (General and Exec) with no notice written or scheduled: the ``nudge-meeting-notices`` email's rule, further ahead.
+- **Meeting notices to write** (the Secretary's) lists meetings in the next week (further, for a type that needs
+  longer notice) of a type that needs notice (General and Exec) with no notice written or scheduled: the ``nudge-meeting-notices`` email's rule, further ahead.
   Each has *Write notice*.
 - **Attendance to record** and **Minutes to write** (the Secretary's) list meetings of those types from the last 30
   days with nobody marked present, or with no open minutes, each with a button to the meeting's edit page.

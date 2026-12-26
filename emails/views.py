@@ -134,6 +134,9 @@ class LetterForm(forms.Form):
         if kind.plain:
             self.fields['body'].widget = forms.Textarea(attrs={'rows': 18})
             self.fields['body'].help_text = "Plain text, as the email starts before it is sent."
+        elif kind.slack:
+            self.fields['body'].widget = forms.Textarea(attrs={'rows': 18})
+            self.fields['body'].help_text = "Slack's formatting: *bold*, _italic_, > for a quote. A line of --- draws a line."
 
     def clean(self):
         data = super().clean()

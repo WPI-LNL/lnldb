@@ -1940,8 +1940,10 @@ class AdminTestCase(ViewTestCase):
                 models.ProfilePhoto.objects.create(officer=person, img='officers/%s.jpg' % person.username)
         self.assertQueriesHold(url, add)
         page = self.client.get(url)
-        self.assertNotContains(page, '<select name="user"')  # typed as an id, where it listed everyone
-        self.assertContains(page, 'name="user" value="%d"' % holder.pk)
+        # Picked by typing a name: the box holds only who has it now
+        box = str(page.context['adminform'].form['user'])
+        self.assertInHTML('<option value="%d" selected>Pat Holder</option>' % holder.pk, box)
+        self.assertNotIn('Extra', box)
         self.assertContains(page, '<option value="%d">Extra Person</option>' % models.ProfilePhoto.objects.last().pk)
         self.assertQueriesHold(reverse('admin:accounts_officer_changelist'), lambda n: [
             models.Officer.objects.create(title='Position', user=UserFactory.create()) for _ in range(n)])

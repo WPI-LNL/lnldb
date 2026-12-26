@@ -20,7 +20,7 @@ from meetings.models import AnnounceSend, CCNoticeSend, Meeting, MeetingAnnounce
 
 class DueNoticeTests(TestCase):
     def setUp(self):
-        self.kind = MeetingType.objects.create(name='GBM', notice_required=True)
+        self.kind = MeetingType.objects.create(name='GBM', notice_hours=24)
         self.meeting = Meeting.objects.create(meeting_type=self.kind, datetime=timezone.now() + datetime.timedelta(days=3))
         self.to = TargetEmailList.objects.create(name='News', email='news@example.com')
         self.due = timezone.now() - datetime.timedelta(minutes=1)
@@ -116,7 +116,7 @@ class OfferedEventsTests(TestCase):
 
 class NudgeTests(TestCase):
     def setUp(self):
-        kind = MeetingType.objects.create(name='GBM', notice_required=True)
+        kind = MeetingType.objects.create(name='GBM', notice_hours=24)
         self.meeting = Meeting.objects.create(meeting_type=kind, datetime=timezone.now() + datetime.timedelta(hours=40))
 
     def test_a_nudge_that_can_not_be_sent_is_tried_again(self):

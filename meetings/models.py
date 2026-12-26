@@ -12,6 +12,7 @@ from django.utils.formats import date_format
 
 import reversion
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django_extensions.db.models import TimeStampedModel
 
 from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
@@ -55,7 +56,7 @@ class Meeting(models.Model):
         help_text="The term's weekly meeting this was made from, if it was made in bulk (meetings/terms.py).")
     notice_nudged = models.BooleanField(
         default=False, editable=False,
-        help_text="The Secretary was told this meeting had no notice 48 hours before it (meetings/jobs.py).")
+        help_text="The Secretary was told this meeting had no notice (meetings/jobs.py).")
 
     @property
     def name(self):
@@ -106,7 +107,7 @@ class Meeting(models.Model):
         return reverse('meetings:detail', args=[self.id])
 
     def __str__(self):
-        return "Meeting for %s" % self.datetime.astimezone(timezone.get_current_timezone()).date()
+        return self.name
 
     class Meta:
         ordering = ('-datetime',)
@@ -158,6 +159,9 @@ class MtgAttachment(TimeStampedModel):
         """The name the file downloads as."""
         return self.original_name or os.path.basename(self.file.name)
 
+    def __str__(self):
+        return self.name
+
     def private_file_url(self):
         return reverse('meetings:att-dl', args=[self.meeting_id, self.pk]) if self.meeting_id else ''
 
@@ -191,7 +195,11 @@ class MeetingAnnounce(models.Model):
         return with_2012(notice_events(self.events).select_related('location').prefetch_related(
             'serviceinstance_set__service__category'))
 
+    def __str__(self):
+        return self.subject
 
+
+@reversion.register()
 class TargetEmailList(models.Model):
     """A mailing list a notice can go to, such as LNL General Body."""
     name = models.CharField(max_length=16)
@@ -211,7 +219,9 @@ class TargetEmailList(models.Model):
         """One default: ticking this one takes it from whichever had it."""
         with transaction.atomic():
             if self.is_default:
-                TargetEmailList.objects.filter(is_default=True).exclude(pk=self.pk).update(is_default=False)
+                for other in TargetEmailList.objects.filter(is_default=True).exclude(pk=self.pk):
+                    other.is_default = False
+                    other.save()  # one by one, so it is in the history
             super().save(*args, **kwargs)
 
 
@@ -224,7 +234,11 @@ class AnnounceSend(models.Model):
     class Meta:
         verbose_name = 'sent meeting notice'
 
+    def __str__(self):
+        return str(self.announce)
 
+
+@reversion.register()
 class MeetingType(models.Model):
     """A kind of meeting, such as General or Exec. Archived types are no longer offered. People choose which types
     send them calendar invites. A type with a public name is one the club's website and the welcome email tell people
@@ -242,17 +256,21 @@ class MeetingType(models.Model):
         default=True, verbose_name="On the public calendar",
         help_text="Its meetings show on the public calendar and in the public calendar feed, with their time and room. "
                   "Untick to keep them to members.")
-    notice_required = models.BooleanField(
-        default=False, verbose_name="Needs 24 hours' notice",
-        help_text="The bylaws ask for a meeting notice at least 24 hours before each of its meetings. The Secretary is "
-                  "reminded 48 hours before one with no notice, and warned when a notice would go out later than 24 hours "
-                  "before.")
+    notice_hours = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1)], verbose_name="Hours of notice",
+        help_text="How long before each of its meetings the bylaws ask for a notice. The Secretary is reminded a day "
+                  "before that. Blank for none.")
 
     class Meta:
         ordering = ['public_order', 'name']
 
     def __str__(self):
         return self.name
+
+    @property
+    def notice_words(self):
+        """The notice it needs as people say it: 24 hours, 1 hour. Only for a type that needs one."""
+        return '%d hour%s' % (self.notice_hours, '' if self.notice_hours == 1 else 's')
 
 
 @reversion.register()
@@ -326,6 +344,8 @@ class CCNoticeSend(models.Model):
 
     class Meta:
         verbose_name = 'crew list notice'
+    def __str__(self):
+        return self.subject
 
     @property
     def subject(self):

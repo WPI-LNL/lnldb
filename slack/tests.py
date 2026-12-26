@@ -16,6 +16,7 @@ from data.tests.util import ViewTestCase
 from django.utils import timezone
 from django.shortcuts import reverse
 
+from emails.models import Letter
 from events.tests.generators import LeadFactory, Event2019Factory, LocationFactory, CategoryFactory, ServiceFactory
 from events.models import ServiceInstance
 from . import api, views
@@ -71,6 +72,15 @@ class SlackAPITests(ViewTestCase):
         }
 
         self.assertOk(signed_post(self.client, event_info))
+
+    def test_the_welcome_says_what_officers_wrote(self):
+        kinds = [block['type'] for block in views.welcome_message()]
+        self.assertEqual(kinds, ['header'] + ['section', 'divider'] * 3 + ['actions'])
+        Letter.objects.filter(key='slack-welcome').update(subject='Hello', body='*One*\r\n---\r\n' + 'x' * 3001)
+        blocks = views.welcome_message()
+        self.assertEqual(blocks[0]['text']['text'], 'Hello')
+        self.assertEqual([block['text']['text'] for block in blocks if block['type'] == 'section'],
+                         ['*One*', 'x' * 3000, 'x'])  # Slack refuses a message with a longer part
 
     def test_an_event_sent_again_after_a_slow_answer_is_not_handled_twice(self):
         event_info = {"type": "event_callback", "event": {"type": "team_join", "user": {"id": "UABCD1234"}}}

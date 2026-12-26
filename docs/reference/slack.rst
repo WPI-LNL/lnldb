@@ -14,6 +14,10 @@ answered, so nobody is welcomed twice; one sent again after an error is handled.
 (not JSON, or missing the part an event should have) is answered 200, because Slack sends again whatever gets any other
 answer, and logged as an error. So is a welcome or a join that Slack refuses.
 
+The welcome is the ``slack-welcome`` letter (:doc:`emails`), whose words officers change under People, *Emails*:
+``slack.views.welcome_message`` makes its subject the heading, draws a line at each ``---`` and adds the button to the
+help pages. Its body is in Slack's own formatting, sent as typed.
+
 When ``SLACK_AUTO_JOIN`` is on (it is off unless the server sets it), the bot joins each new public channel as it is
 made (``slack.api.handle_event``).
 

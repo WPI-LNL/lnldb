@@ -17,7 +17,8 @@ How trainings work
 - When a person has several records of one type, ``current_standing`` picks the one that counts: a valid record beats
   an invalid one; among valid ones, no expiry beats the latest expiry; among invalid ones, the most recent session.
   The training lists and the authorization page all use it.
-- All three models are registered with django-reversion, so changes made through the site keep a history.
+- All three models are registered with django-reversion, so changes made through the site keep a history. In the admin a
+  session's old version is put back with its people, by whoever may read why a training was revoked and the notes.
 
 Pages and who can use them
 --------------------------

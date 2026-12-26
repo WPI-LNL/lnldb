@@ -227,8 +227,8 @@ ended (the server restarted) is marked as failed too, with "Did not finish."
      - Every 15 minutes
      - ``meetings/jobs.py``
    * - ``nudge-meeting-notices``
-     - Emails the Secretary's list about a General or Exec meeting (a type that needs 24 hours' notice) 48 hours away
-       with no notice written or scheduled, once per meeting
+     - Emails the Secretary's list about a General or Exec meeting (a type with *Hours of notice*) a day before its
+       notice has to go, 48 hours before the meeting for 24, with none written or scheduled, once per meeting
      - Every 15 minutes
      - ``meetings/jobs.py``
    * - ``mark-events-happened``

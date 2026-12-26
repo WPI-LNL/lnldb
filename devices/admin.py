@@ -28,7 +28,13 @@ class LaptopForm(forms.ModelForm):
 
 @admin.register(models.Laptop)
 class LaptopAdmin(admin.ModelAdmin):
+    """The shared laptops. They have no versions to go back to, which would keep every old password."""
     form = LaptopForm
+    list_display = ('name', 'description', 'retired')
+    list_editable = ('retired',)
+    list_filter = ('retired',)
+    search_fields = ('name', 'description')
+    ordering = ('retired', 'name')
 
     def has_delete_permission(self, request, obj=None):
         """A laptop whose passwords were looked up can't be deleted, since the log of who looked would go with it.

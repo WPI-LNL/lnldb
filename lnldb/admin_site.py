@@ -55,6 +55,7 @@ SECTIONS = (
         'meetings.TermMeeting',
         'meetings.MtgAttachment',
         'meetings.TargetEmailList',
+        'emails.Letter',
     )),
     ('Projection', (
         'projection.FilmShowing',

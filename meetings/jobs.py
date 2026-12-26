@@ -1,5 +1,5 @@
 """The meetings app's scheduled jobs (``data/jobs.py`` runs them): notices sent at their set time, and the Secretary
-nudged when a meeting has no notice 48 hours before it."""
+nudged when a meeting has no notice a day before it has to go."""
 from itertools import chain
 
 from django.conf import settings
@@ -61,11 +61,10 @@ def send_meeting_notices():
 
 @every('nudge-meeting-notices', minutes=15)
 def nudge_meeting_notices():
-    """The Secretary is emailed about a meeting 48 hours away with no notice written or scheduled, once per meeting.
-    Only meetings of a type that needs 24 hours' notice (seeded for General and Exec), as the bylaws ask."""
-    now = timezone.now()
-    due = Meeting.objects.filter(datetime__gt=now, datetime__lte=now + notices.NUDGE_BEFORE, notice_nudged=False,
-                                 meetingannounce__isnull=True, meeting_type__notice_required=True)
+    """The Secretary is emailed about a meeting with no notice written or scheduled a day before the notice has to go,
+    once per meeting. Only meetings of a type that needs one (``MeetingType.notice_hours``), as the bylaws ask."""
+    due = notices.without_notice(Meeting.objects.filter(notice_nudged=False).select_related('meeting_type'),
+                                 timezone.now())
 
     def nudge(meeting):
         if not Meeting.objects.filter(pk=meeting.pk, notice_nudged=False).update(notice_nudged=True):
@@ -77,7 +76,8 @@ def nudge_meeting_notices():
             DefaultLNLEmailGenerator(
                 subject='No notice yet for %s' % meeting.name, to_emails=[settings.EMAIL_TARGET_S],
                 body="%s is on %s, and no meeting notice has been written or scheduled for it. The bylaws ask for "
-                     "one at least 24 hours before.\n\nWrite it: %s" % (meeting.name, when, link)).send()
+                     "one at least %s before.\n\nWrite it: %s" % (
+                         meeting.name, when, meeting.meeting_type.notice_words, link)).send()
         except Exception:
             Meeting.objects.filter(pk=meeting.pk).update(notice_nudged=False)
             raise

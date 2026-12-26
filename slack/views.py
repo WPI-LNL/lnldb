@@ -1,9 +1,13 @@
 """Slack messages, as Block Kit blocks: the welcome message, crew chief and report notifications, and event
 edit notices. Each function returns the blocks; ``slack.api.slack_post`` sends them. A block's ``mrkdwn`` text holds what
 people typed only through ``typed``."""
+import re
+
 from django.shortcuts import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
+
+from emails import letters
 
 from .api import find_user, typed
 
@@ -11,6 +15,9 @@ from .api import find_user, typed
 SITE = "https://lnl.wpi.edu"
 
 DIVIDER = {"type": "divider"}
+
+#: The longest header and section Slack takes; it refuses a whole message over either.
+HEADER_MAX, SECTION_MAX = 150, 3000
 
 
 def _header(text):
@@ -35,22 +42,17 @@ def _buttons(*buttons):
 
 def welcome_message():
     """
-    Blocks for the Welcome Message. This message will be displayed to new users joining the Slack workspace.
-    Check a change in the Block Kit Builder (https://app.slack.com/block-kit-builder).
+    Blocks for the message to someone who joins the Slack workspace: the ``slack-welcome`` letter officers edit
+    (``emails/letters.py``), a line drawn at each ``---``, and a button to the help pages.
     """
-    return [
-        _header("Welcome to the LNL Slack!"),
-        _section("We use Slack for most day-to-day talk. A few things to get you started:"),
-        DIVIDER,
-        _section("*Default channels*\n\n• #general: LNL news for the whole club.\n\n• #random: anything "
-                 "off-topic.\n\n• #work-announcements: setups and strikes."),
-        DIVIDER,
-        _section("*Tips*\n\n>*Reply in threads.* It keeps everyone's notifications down.\n\n>Mention "
-                 "someone to get their attention, such as @lnl for the LNL Laptop.\n\n>To reach everyone in a "
-                 "channel, use @here; save @channel for what can't wait."),
-        DIVIDER,
-        _buttons(_button("Need help?", "/help", "welcome-help", primary=True)),
-    ]
+    subject, body = letters.words('slack-welcome')
+    blocks = [_header(' '.join(subject.split())[:HEADER_MAX])]
+    for part in re.split(r'^[ \t]*-{3,}[ \t]*$', body.replace('\r\n', '\n'), flags=re.M):
+        text = part.strip()
+        for start in range(0, len(text), SECTION_MAX):
+            blocks.append(_section(text[start:start + SECTION_MAX]))
+        blocks.append(DIVIDER)
+    return blocks + [_buttons(_button("Need help?", "/help", "welcome-help", primary=True))]
 
 
 def cc_add_notification(position):

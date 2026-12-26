@@ -1,4 +1,5 @@
-"""Admin for people, groups, superusers, officer positions, radios and the two radio logs."""
+"""Admin for people, groups, superusers, officer positions, radios and the two radio logs. People have no versions to go
+back to: one would copy everything about a person at each sign-in, and outlive their account."""
 from django.contrib import admin
 from django.contrib.admin.models import LogEntry
 from django.contrib.admin.utils import unquote
@@ -6,8 +7,10 @@ from django.contrib.auth.admin import GroupAdmin, UserAdmin
 from django.contrib.auth.forms import UserChangeForm
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import PermissionDenied
-from django.utils.translation import gettext_lazy as _
+from django.db.models import Count, Exists, OuterRef, Q
+from django.urls import reverse
 
+from events.models import CCReport, CrewAttendanceRecord, Event, Hours, Position
 from helpers.admin import KeepsMixin, OneRowMixin, ReadOnlyAdmin, VersionAdmin
 
 from . import graph
@@ -15,8 +18,32 @@ from .acting import BEGAN, ENDED
 from .models import User, MembershipSettings, Officer, ProfilePhoto, Radio, RadioChange, RadioMove
 
 
+def who_crewed(people):
+    """Those of a queryset of people who have been on a crew, by any record of it, old or new."""
+    records = [Hours.objects.filter(user=OuterRef('pk')), Position.objects.filter(person=OuterRef('pk')),
+               CrewAttendanceRecord.objects.filter(user=OuterRef('pk')), CCReport.objects.filter(crew_chief=OuterRef('pk')),
+               Event.crew_chief.through.objects.filter(user=OuterRef('pk')),
+               Event.crew.through.objects.filter(user=OuterRef('pk'))]
+    found = Q()
+    for rows in records:
+        found |= Q(Exists(rows))
+    return people.filter(found)
+
+
 class MemberChangeForm(UserChangeForm):
     """A person's admin page, checking their WPI ID as the profile form does."""
+
+    class Meta(UserChangeForm.Meta):
+        model = User
+        help_texts = {
+            'is_active': "Untick when they leave for good. Nothing they did is lost.",
+            'is_staff': "May open this admin site.",
+            'groups': "What they are, and what they may do.",
+            'mdc': "Their radio ID.",
+            'away_exp': "When Away ends.",
+            'locked': "They can't edit their own profile.",
+            'onboarded': "They have been through the welcome pages.",
+        }
 
     def clean_student_id(self):
         return graph.typed_wpi_id(self.instance, self.cleaned_data['student_id'])
@@ -26,22 +53,41 @@ class MemberAdmin(KeepsMixin, UserAdmin):
     """People in the admin. Superuser status and single permissions are read-only here; superusers change those on
     the Superusers page. Only a superuser adds someone here, changes a username, or changes or deletes a superuser.
     ``User.may_change_login`` says whose email anyone else may change, and ``User.may_set_password`` whose password.
-    Groups and staff status take ``accounts.change_membership``, as groups do on the profile. Someone who
-    has acted as another person can't be deleted, since the log of it would go with them."""
+    Groups and staff status take ``accounts.change_membership``, as groups do on the profile. Nobody who has crewed can be
+    deleted, since the events' crews would lose them, nor someone who has acted as another person, since the log of it
+    would go with them: they are deactivated instead."""
     form = MemberChangeForm
     instead = "Untick Active on their page instead: they can't log in, and their records stay."
-    readonly_fields = ["is_superuser", "user_permissions"]
+    readonly_fields = ["is_superuser", "user_permissions", "deleting"]
+    list_display = ('username', 'first_name', 'last_name', 'email', 'in_groups', 'class_year', 'is_active', 'is_staff')
+    search_fields = ('username', 'first_name', 'last_name', 'nickname', 'email', 'student_id', 'mdc')
+    filter_horizontal = ()
+    autocomplete_fields = ('groups',)
+    save_on_top = True
 
     fieldsets = (
         (None, {'fields': ('username', 'password')}),
-        (_('Personal info'), {'fields': ('first_name', 'last_name', 'nickname', 'email')}),
-        (_('Permissions'), {'fields': ('is_active', 'is_staff', 'is_superuser',
-                                       'groups', 'user_permissions')}),
-        (_('Important dates'), {'fields': ('last_login', 'date_joined', 'away_exp')}),
-        ('Other', {
-            'fields': ['addr', 'mdc', 'wpibox', 'phone', 'class_year', 'student_id', 'locked', 'onboarded']
-        })
+        ('Name', {'fields': ('first_name', 'last_name', 'nickname', 'pronouns')}),
+        ('Contact', {'fields': ('email', 'phone', 'addr', 'wpibox')}),
+        ('Membership', {'fields': ('groups', 'class_year', 'student_id', 'mdc', 'away_exp', 'onboarded', 'locked')}),
+        ('Access to the site', {'fields': ('is_active', 'deleting', 'is_staff', 'is_superuser', 'user_permissions')}),
+        ('Dates', {'fields': ('last_login', 'date_joined')}),
     )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related('groups')
+
+    @admin.display(description='Groups')
+    def in_groups(self, person):
+        return ', '.join(sorted(group.name for group in person.groups.all()))
+
+    @admin.display(description='Deleting')
+    def deleting(self, person):
+        why = self.kept([person])
+        return "Not possible. %s. Untick Active instead." % '. '.join(why) if why else "Possible: they have never crewed."
+
+    def view_on_site(self, person):
+        return reverse('accounts:detail', args=[person.pk])
 
     def get_readonly_fields(self, request, obj=None):
         fields = list(super().get_readonly_fields(request, obj))
@@ -81,8 +127,10 @@ class MemberAdmin(KeepsMixin, UserAdmin):
 
     def kept(self, rows):
         acted = LogEntry.objects.filter(user__in=rows, change_message__in=(BEGAN, ENDED)).values('user')
-        return ['%s: the log says they acted as someone else, and it would go with them' % person
-                for person in User.objects.filter(pk__in=acted)]
+        crewed = who_crewed(User.objects.filter(pk__in=[row.pk for row in rows]))
+        return [*('%s has crewed' % person for person in crewed),
+                *('%s: the log says they acted as someone else, and it would go with them' % person
+                  for person in User.objects.filter(pk__in=acted))]
 
     @staticmethod
     def _not_above(request, person):
@@ -105,7 +153,9 @@ class SuperuserAdmin(admin.ModelAdmin):
     """Superuser status and single permissions, for superusers only. Nobody can change their own status, so a
     superuser can't lock themselves out by mistake."""
     list_display = ("username", "email", "first_name", "last_name", "is_superuser")
-    list_filter = ("is_staff", "is_superuser")
+    list_filter = ("is_superuser", "is_staff")
+    search_fields = MemberAdmin.search_fields
+    ordering = ('-is_superuser', 'last_name', 'first_name')  # those with it first
     filter_horizontal = ("user_permissions",)
 
     fields = ["is_superuser", "user_permissions"]
@@ -131,9 +181,17 @@ admin.site.unregister(Group)
 
 
 @admin.register(Group)
-class SiteGroupAdmin(GroupAdmin):
+class SiteGroupAdmin(VersionAdmin, GroupAdmin):
     """Groups, which only a superuser may add, change or delete: the code finds them by name, and their permissions
     decide what everyone in them can do. Others with ``auth.change_group`` may look."""
+    list_display = ('name', 'people')
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(people=Count('user'))
+
+    @admin.display(description='People', ordering='people')
+    def people(self, group):
+        return group.people
 
     def has_add_permission(self, request):
         return request.user.is_superuser
@@ -149,12 +207,14 @@ admin.site.register(User, MemberAdmin)
 
 
 @admin.register(Officer)
-class OfficerAdmin(admin.ModelAdmin):
-    """Officer positions and who holds each. The holder is typed as an id or picked with the magnifying glass, since
-    a list of everyone makes the page slow."""
-    list_display = ('title', 'user')
-    list_select_related = ('user',)
-    raw_id_fields = ('user',)
+class OfficerAdmin(VersionAdmin):
+    """Officer positions and who holds each."""
+    list_display = ('title', 'user', 'stands_in_for', 'order')
+    list_editable = ('order',)
+    list_select_related = ('user', 'stands_in_for')
+    ordering = ('order', 'title')
+    search_fields = ('title', 'user__first_name', 'user__last_name', 'user__nickname')
+    autocomplete_fields = ('user', 'stands_in_for')
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == 'img':  # a photo is named after its officer
@@ -172,19 +232,31 @@ class OfficerAdmin(admin.ModelAdmin):
 @admin.register(MembershipSettings)
 class MembershipSettingsAdmin(OneRowMixin, VersionAdmin):
     """The one row of membership settings (``MembershipSettings`` says what each is for)."""
+    fieldsets = (
+        ('To become Active', {'fields': ('activation_events', 'activation_meetings', 'activation_weeks',
+                                         'activation_level')}),
+        ('To stay Active', {'fields': ('inactive_hours', 'inactive_meetings', 'meeting_type', 'inactive_weeks')}),
+    )
 
 
 @admin.register(Radio)
-class RadioAdmin(admin.ModelAdmin):
+class RadioAdmin(VersionAdmin):
     """Every radio, LNL's own and members'. LNL's are usually edited on the Checkout page's *Edit radios*, which checks
     for a shared MDC, and members add theirs on *My radios*. Who has a radio changes only through the Checkout page, so
     each move is logged."""
     list_display = ('__str__', 'owner', 'status', 'mdc', 'checkout', 'holder', 'notes')
     list_filter = ('status', 'checkout')
-    search_fields = ('name', 'mdc', 'serial', 'manufacturer', 'radio_model')
+    search_fields = ('name', 'mdc', 'serial', 'manufacturer', 'radio_model', 'owner__first_name', 'owner__last_name',
+                     'holder__first_name', 'holder__last_name')
     list_select_related = ('owner', 'holder')
-    raw_id_fields = ('owner', 'transfer_to')
+    autocomplete_fields = ('owner', 'transfer_to')
     readonly_fields = ('holder', 'since')
+    fieldsets = (
+        (None, {'fields': ('name', 'status', 'notes')}),
+        ("LNL's own", {'fields': ('mdc', 'checkout', 'holder', 'since')}),
+        ("A member's", {'fields': ('owner', 'transfer_to', 'needs_help')}),
+        ('The radio itself', {'fields': ('manufacturer', 'radio_model', 'serial')}),
+    )
 
     def get_deleted_objects(self, objs, request):
         # Deleting a radio here is the deliberate way to take it and its logs away, listed on the confirmation page;
@@ -194,9 +266,14 @@ class RadioAdmin(admin.ModelAdmin):
         return deleted, counts, {name for name in needed if name not in logs}, protected
 
 
+LOG_SEARCH = ('radio__name', 'radio__manufacturer', 'radio__radio_model', 'by__first_name', 'by__last_name',
+              'to__first_name', 'to__last_name')
+
+
 @admin.register(RadioChange)
 class RadioChangeAdmin(ReadOnlyAdmin):
     """The member radio log, to read only: it can't be edited."""
+    search_fields = LOG_SEARCH
     list_display = ('on', 'kind', 'radio', 'by', 'to')
     list_select_related = ('radio', 'by', 'to')
     list_filter = ('kind',)
@@ -205,6 +282,7 @@ class RadioChangeAdmin(ReadOnlyAdmin):
 @admin.register(RadioMove)
 class RadioMoveAdmin(ReadOnlyAdmin):
     """The radio log, to read only: it can't be edited."""
+    search_fields = LOG_SEARCH
     list_display = ('on', 'kind', 'radio', 'by', 'to')
     list_select_related = ('radio', 'by', 'to')
     list_filter = ('kind', 'radio')

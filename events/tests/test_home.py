@@ -566,8 +566,8 @@ class SecretarySectionTests(TestCase):
     def setUp(self):
         terms.forget()  # see HomeSectionAdminTests.setUp
         self.now = timezone.now()
-        self.general = MeetingType.objects.create(name='Example general', notice_required=True)
-        self.informal = MeetingType.objects.create(name='Example informal', notice_required=False)
+        self.general = MeetingType.objects.create(name='Example general', notice_hours=24)
+        self.informal = MeetingType.objects.create(name='Example informal', notice_hours=None)
         self.secretary = _member('send_mtg_notice', 'edit_mtg', 'change_membership')
 
     def _meeting(self, days, kind=None, **fields):
@@ -582,6 +582,9 @@ class SecretarySectionTests(TestCase):
         self._meeting(3, self.informal)
         self._meeting(10)
         self.assertEqual(_section(self.secretary, 'notices').rows, [due])
+        # A type that needs longer notice is listed as early as its reminder goes
+        MeetingType.objects.filter(pk=self.general.pk).update(notice_hours=240)
+        self.assertEqual(len(_section(self.secretary, 'notices').rows), 2)
 
     def test_attendance_and_minutes_from_the_last_30_days(self):
         bare = self._meeting(-2)

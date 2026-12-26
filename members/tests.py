@@ -45,10 +45,11 @@ class TrainingTests(ViewTestCase):
         asked()  # the first look fills Django's own caches
         two = asked()
         add(3)
-        self.assertEqual(asked() - two, 3)  # one more for each trainee, the name beside their id box, and no more
+        self.assertEqual(asked() - two, 3)  # one more for each trainee, the name in their box, and no more
+        UserFactory.create(last_name='Nobody')
         page = self.client.get(url)
-        self.assertContains(page, '<option', count=2)  # the type's, blank and the one there is; people are typed by id
-        self.assertContains(page, 'name="trainer" value="%d"' % self.user.pk)
+        self.assertNotContains(page, 'Nobody')  # people are picked by typing a name
+        self.assertContains(page, '<option value="%d" selected>' % self.user.pk)
         self.assertQueriesHold(reverse('admin:members_training_changelist'), lambda n: [
             models.Training.objects.create(training_type=self.training_type, date=timezone.localdate(), trainer=self.user,
                                            recorded_by=self.user) for _ in range(n)])
