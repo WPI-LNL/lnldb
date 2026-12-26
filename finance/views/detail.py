@@ -51,13 +51,13 @@ SHOWN_INLINE = ('application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'imag
 
 
 @login_required
-@permission_required('finance.view_subledger_receipts', raise_exception=True)
+@permission_required(('finance.view_subledger', 'finance.view_subledger_receipts'), raise_exception=True)
 @never_cache
 def receipt(request, kind, pk):
     """
-    An entry's or an encumbrance's receipt, for whoever may view uploaded
-    receipts. Every link to a receipt comes here (models.ReceiptFieldFile), so
-    the permission is checked on the file and not only on the link to it.
+    An entry's or an encumbrance's receipt, for whoever may see the books and
+    view uploaded receipts. Every link to a receipt comes here (models.ReceiptFieldFile), so
+    both are checked on the file and not only on the link to it.
     """
     model = RECEIPT_HOLDERS.get(kind)
     if model is None:

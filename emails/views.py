@@ -57,6 +57,16 @@ def _officers_only(request):
         raise PermissionDenied
 
 
+def _may_edit(request, key):
+    return key in letters.KINDS and request.user.has_perm(letters.KINDS[key].perm)
+
+
+def _preview_allowed(request, key):
+    """Officers may look at every email, and whoever may edit a letter at that one."""
+    if not _may_edit(request, key):
+        _officers_only(request)
+
+
 @login_required
 def preview_list(request):
     """Every email the site sends, each opened with invented data. Nothing is sent."""
@@ -73,21 +83,21 @@ def preview_list(request):
 @login_required
 def preview(request, key):
     """One email: its subject, the HTML as a mail client shows it, and the plain-text part."""
-    _officers_only(request)
+    _preview_allowed(request, key)
     if key not in previews.SAMPLES:
         raise Http404
     subject, _, text = previews.build(key, _saved(key))
     label = previews.SAMPLES[key].label
-    kind = letters.KINDS.get(key)
     return render(request, 'emails/preview.html', {'key': key, 'label': label, 'subject': subject, 'text': text,
-                                                   'may_edit': kind and request.user.has_perm(kind.perm)})
+                                                   'may_edit': _may_edit(request, key),
+                                                   'may_list': is_officer_or_superuser(request.user)})
 
 
 @login_required
 def preview_html(request, key):
     """The HTML alone, for the preview's frame. ``?nostyle=1`` drops the <style> block, as some versions of Outlook
     and Gmail do, to show what the inline styles hold up on their own."""
-    _officers_only(request)
+    _preview_allowed(request, key)
     if key not in previews.SAMPLES:
         raise Http404
     _, html, _ = previews.build(key, _saved(key))

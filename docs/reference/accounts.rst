@@ -78,23 +78,29 @@ groups, away date and officer title, and ``accounts.edit_mdc`` for the radio ID 
 Someone with only the last two gets only those fields. A locked person (``User.locked``) can change nothing of their
 own, on the profile or in onboarding.
 
-Usernames and emails are how people log in, so ``User.may_change_login`` asks more of them, on the site and in the
-admin:
+Usernames and emails are how people log in, so more is asked of them, on the site and in the admin. Only a superuser
+changes a username, even their own. ``User.may_change_login`` says whose email someone may change:
 
 - everyone may change their own;
 - a superuser may change anyone's;
-- someone else with ``accounts.change_user`` may change a member's or a client's, but not those of a superuser, an
-  officer or another staff account.
+- someone else with ``accounts.change_user`` may change a member's or a client's, but not that of a superuser, an
+  officer, another staff account or anyone with an LNLDB password, since *Forgot password?* writes to it. The profile
+  form says so under the box.
 
 A password is stricter: only the person themselves or a superuser sets one (``User.may_set_password``), on the site and
-in the admin. On the profile form only a superuser changes a username; in the admin, whoever may change that person's
-login does. Changing another person's email on that form also takes ``accounts.change_user``.
+in the admin.
 
 In the admin, only a superuser uses *Add user*, and only a superuser may change, deactivate or delete a superuser. Groups and staff status are read only there
 without ``accounts.change_membership``, and only a superuser may add, change or delete a group itself (whoever has
 ``auth.change_group`` may look). Django's admin needs staff status, which is ticked there by hand for each officer.
 Taking someone out of the Officer group on their profile takes it away again, unless they are a superuser, and says so;
 it can be ticked again in the admin.
+
+*Impersonate* on a profile lets a superuser act as that person. ``accounts/acting.py`` writes it to the admin's log when
+it begins and when it ends, by *stop impersonating* or by logging out: who, as whom and when. A superuser reads it under
+*Log entries* in the admin, or in that person's *History* there; the log is read only. Someone who goes on from one
+person to another is named as themselves throughout. A login that runs out, or one replaced by another login, has no row
+for its end.
 
 A profile shows someone's phone number, address and WPI box to themselves, to whoever has ``accounts.view_user``, and,
 for people in LNL, to whoever may open the profile. People of the same client see each other's profile without them.
@@ -389,6 +395,14 @@ Terms and meetings
 WPI directory
 -------------
 .. automodule:: accounts.graph
+    :members:
+    :undoc-members:
+
+-----
+
+Acting as someone
+-----------------
+.. automodule:: accounts.acting
     :members:
     :undoc-members:
 

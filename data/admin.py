@@ -1,11 +1,15 @@
-"""Admin for Home's quick links and sections, redirects, website notices and the scheduled jobs' log."""
+"""Admin for Home's quick links and sections, redirects, website notices, the scheduled jobs' log
+and the admin's own log."""
 from django.contrib import admin, messages
+from django.contrib.admin.models import LogEntry
 from django.contrib.redirects.models import Redirect as BaseRedirect
 from django import forms
 from django.db.models import Case, IntegerField, When
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
+
+from helpers.admin import ReadOnlyAdmin
 
 from .jobs import HEARTBEAT, all_jobs, quiet_since
 from .models import (HOME_ROLE_PLACE, HOME_SECTIONS, HOME_SECTION_PLACES, HomeSection, JobRun, Notification, QuickLink,
@@ -146,6 +150,19 @@ class JobRunAdmin(admin.ModelAdmin):
     def changelist_view(self, request, extra_context=None):
         warn_if_jobs_stopped(request)
         return super().changelist_view(request, extra_context)
+
+
+@admin.register(LogEntry)
+class LogEntryAdmin(ReadOnlyAdmin):
+    """What was changed in the admin, by whom, and who acted as whom (``accounts/acting.py``). For superusers, since it
+    names records of every kind."""
+    list_display = ('action_time', 'user', 'object_repr', 'get_change_message', 'action_flag', 'content_type')
+    list_filter = ('action_time', 'action_flag')
+    list_select_related = ('user', 'content_type')
+    search_fields = ('object_repr', 'change_message', 'user__username', 'user__first_name', 'user__last_name')
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
 
 
 def index(request, extra_context=None, _index=admin.site.index):

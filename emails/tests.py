@@ -322,6 +322,20 @@ class LetterEditorTests(ViewTestCase):
         self.assertEqual(self.client.get(reverse('emails:letter-edit', args=['bill'])).status_code, 403)
         self.assertEqual(self.client.get(reverse('emails:letter-edit', args=['nothing'])).status_code, 404)
 
+    def test_whoever_may_edit_a_letter_may_look_at_it(self):
+        self.user.groups.clear()
+        pages = [reverse('emails:' + name, args=['welcome']) for name in ('preview', 'preview-html')]
+        for page in pages:
+            self.assertOk(self.client.get(page), 403)
+        self.may_edit()
+        for page in pages + [self.url]:
+            self.assertOk(self.client.get(page))
+        self.assertNotContains(self.client.get(pages[0]), 'class="lnl-page-back"')  # the list is the officers'
+        self.assertOk(self.client.get(reverse('emails:preview-list')), 403)
+        for key in ('meeting-notice', 'transfer', 'nothing'):  # another letter, not a letter, no email
+            for name in ('preview', 'preview-html'):
+                self.assertOk(self.client.get(reverse('emails:' + name, args=[key])), 403)
+
     def test_the_list_shows_a_letters_saved_subject(self):
         from emails.models import Letter
         Letter.objects.filter(key='welcome').update(subject='Hello {first_name}')

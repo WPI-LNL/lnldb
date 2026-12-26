@@ -42,7 +42,8 @@ To check                                3, 5 or 10 years       Records that are 
 
 You rarely open *Events* from this list. Click a year or a term on a chart, or under *Show figures*, and it opens on
 the events that bar counted, narrowed the way the tab was. A row of *Student organizations and departments* leads to
-its events the same way. An event you can't see is counted and not named.
+its events the same way. An event you can't see is counted and not named. Narrowed to one client, the list has only the
+events you can see.
 
 #. Click a report's name, or `View`.
 #. Pick what it covers from the menus at the top. For *Student organizations and departments*, *SGA-funded work* and

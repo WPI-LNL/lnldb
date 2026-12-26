@@ -457,7 +457,7 @@ class ReceiptNameInTheAdminTests(test_brf.BudgetFormMixin, FinanceViewTestCase):
         entry.save()
         self.user.is_staff = True
         self.user.save()
-        self.grant('change_parsedtransaction')
+        self.grant('change_parsedtransaction', 'view_hidden_event', 'event_view_sensitive', 'view_event_billing')
         page = reverse('admin:finance_parsedtransaction_change', args=[entry.pk])
         entries = reverse('admin:finance_parsedtransaction_changelist')
         self.assertNotContains(self.client.get(page), 'tape.docx')

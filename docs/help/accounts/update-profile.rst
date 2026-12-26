@@ -19,7 +19,8 @@ Click `Edit profile`. The form is in parts, listed at its left: `Name and login`
 `Student` and `Membership` too. To change a field you can't edit, write to the Secretary at
 `lnl-s@wpi.edu <mailto:lnl-s@wpi.edu>`_. When you're done, click `Save changes`.
 
-You can fill in your WPI ID while it's blank. Once it's there, only an officer can change it.
+You can fill in your WPI ID while it's blank. Once it's there, only an officer can change it. Only the Webmaster
+changes a username.
 
 
 .. note::

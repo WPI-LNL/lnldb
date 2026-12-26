@@ -372,11 +372,24 @@ def stretches(ask, followed=()):
 def narrowing(ask, since=None):
     """What narrows every load on a page, as filters on events: the partition switch, a building, a kind of event, SGA
     funding, and the events ``_kept`` by the choices only code can read. They cut the events before any chart sees them,
-    so no chart knows about them. ``since`` is the first day the caller reads, or None for any day: ``_kept`` then reads
-    no event older than the page does."""
+    so no chart knows about them. One client's are only those the reader may see (``only_visible``). ``since`` is the
+    first day the caller reads, or None for any day: ``_kept`` then reads no event older than the page does."""
     found = _asked_of_the_database(ask)
     kept = _kept(ask, found, since)
     return found if kept is None else [*found, Q(pk__in=kept)]
+
+
+def only_visible(ask):
+    """What keeps a page narrowed to one client to the events its reader may see, as a list of filters on events. Every
+    figure there is that client's, so a total would name whose a hidden event is. Empty on any other page, and for
+    somebody who may see every event."""
+    if ask.client is None or _sees_every_event(ask.user):
+        return []
+    return [Q(pk__in=visible_to(ask.user, BaseEvent.objects.order_by()).values('pk'))]
+
+
+#: What the foot of a page kept to them says.
+ONLY_VISIBLE_NOTE = "Narrowed to one client, this counts only the events you can see."
 
 
 def is_narrowed(ask):
@@ -394,7 +407,7 @@ def _asked_of_the_database(ask):
     if ask.client is not None:
         # Asked of the clients' own table: joined to the events, one billed to this client came once for each client on it.
         on = BaseEvent.org.through.objects.filter(organization=ask.client).values('baseevent')
-        found.append(Q(billing_org=ask.client) | Q(pk__in=on))
+        found += [Q(billing_org=ask.client) | Q(pk__in=on), *only_visible(ask)]
     if FUNDING.of(ask) != 'all':
         # Only a 2019 event has the box, and this is asked of 2012 ones too.
         funded = Q(pk__in=Event2019.objects.filter(is_sga_funded=True).values('pk'))
@@ -471,9 +484,13 @@ def visible(user, events):
     return set(visible_to(user, BaseEvent.objects.filter(pk__in=events)).values_list('pk', flat=True))
 
 
+def _sees_every_event(user):
+    return user is None or user.has_perm('events.view_hidden_event')
+
+
 def seen_by(user, work):
     """The ids of these shows this person may see the client of, or None for every one."""
-    if user is None or user.has_perm('events.view_hidden_event'):
+    if _sees_every_event(user):
         return None
     return visible(user, [item.event.pk for item in work])
 

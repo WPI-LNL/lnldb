@@ -127,11 +127,12 @@ class User(AbstractUser):
             return has_perm
 
     def may_change_login(self, person):
-        """Whether this user may change someone's username or email: their own, or that of anyone who isn't a
-        superuser, an officer or another staff account. A superuser may change anyone's. The profile form and the
-        admin both ask this. A password is stricter: ``may_set_password``."""
+        """Whether this user may change someone's email, which *Forgot password?* writes to: their own, or that of
+        anyone who isn't a superuser, an officer or another staff account and has no LNLDB password. A superuser may
+        change anyone's. The profile form and the admin both ask this. Only a superuser changes a username, and a
+        password has ``may_set_password``."""
         return self.is_superuser or self == person or not (
-            person.is_superuser or person.is_staff or is_officer(person))
+            person.is_superuser or person.is_staff or person.has_usable_password() or is_officer(person))
 
     def may_set_password(self, person):
         """Whether this user may set someone's password: their own, or anyone's for a superuser. The password page and

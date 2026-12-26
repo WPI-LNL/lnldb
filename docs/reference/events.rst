@@ -619,7 +619,8 @@ Permissions come from two places, and most views check both:
   sends no signal, so code that changes an event's crew, clients or hours that way must not ask the same event object
   afterwards: load the event again.
 
-The Django admin's event pages show all of an event, so they open only for someone who holds
+The Django admin's event pages show all of an event, and its pages of hours, reports, quotes, extras and survey answers
+name the events they are about, so they open only for someone who holds
 ``view_hidden_event``, ``event_view_sensitive`` and ``view_event_billing`` as well as the admin's own permission
 for the model (``admin.SeesAllOfAnEvent``). Officers hold all three.
 

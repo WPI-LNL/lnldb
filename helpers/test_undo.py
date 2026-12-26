@@ -243,7 +243,8 @@ class BooksUndoTests(GoesBack):
         ParsedTransaction.objects.filter(pk=entry.pk).update(description='Rope', receipt_file='finance/receipts/new.pdf')
         self.user.is_superuser = False
         self.user.save()
-        self.user.user_permissions.add(Permission.objects.get(codename='change_parsedtransaction'))
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=[
+            'change_parsedtransaction', 'view_hidden_event', 'event_view_sensitive', 'view_event_billing']))
         self.assertEqual(self.go_back(version), '')
         entry = ParsedTransaction.objects.get(pk=entry.pk)
         self.assertEqual((entry.description, entry.receipt_file.name), ('Kites', 'finance/receipts/new.pdf'))

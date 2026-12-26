@@ -43,7 +43,7 @@ from finance.books import format as fmt
 from finance.books.upgrades import upgrade
 from finance.locks import lock_books
 from finance.management.commands.import_real_events import imported_as
-from finance.models import BooksTransfer, fiscal_year_for
+from finance.models import BooksTransfer, ReceiptFileField, fiscal_year_for, is_web_page
 
 #: What has to be empty before an import, unless the books are replaced. Reference data and bills may be there: a new
 #: install seeds the first, and production has the second.
@@ -280,6 +280,7 @@ class Loader:
         self.saved_files = []
         # Named by a row and not in the zip. Billing's kept invoices are read before the rows are.
         self.missing_files = []
+        self.web_pages = []
         self.write_files = False
         self.keep = None
         self.loaded = LOADED + (TAKEN if options.take_billing else [])
@@ -563,18 +564,19 @@ class Loader:
         """A stored file from the zip, saved into the target's storage, and the name it was saved under. A check saves
         nothing and gives the name back. A file the zip does not have keeps its name if the target's storage already
         has it and the books are not being replaced; otherwise the row has none, and the file is noted as missing.
+        A receipt that is a web page is kept, and noted.
         Only a name inside finance's own folder is one of the books' files: any other stops the import."""
         if not name.startswith(OWN_FILES) or '..' in name.split('/') or '\\' in name:
             self.report.problems.append("%r is not the name of one of finance's stored files, which are all under "
                                         "%s." % (name, OWN_FILES))
             return ''
         data = self.books.stored(name)
-        if data is None:
-            if not self.options.replace and field.storage.exists(name):
-                return name
+        if data is None and (self.options.replace or not field.storage.exists(name)):
             self.missing_files.append(name)
             return ''
-        if not self.write_files:
+        if isinstance(field, ReceiptFileField) and is_web_page(name):
+            self.web_pages.append(name)
+        if data is None or not self.write_files:
             return name
         saved = field.storage.save(name, ContentFile(data))
         self.saved_files.append((field.storage, saved))
@@ -612,6 +614,9 @@ class Loader:
         if self.missing_files:
             self.report.warnings.append("%s receipts or kept invoices are not in the file, so their rows have none: "
                                         "%s." % (len(self.missing_files), ', '.join(self.missing_files)))
+        if self.web_pages:
+            self.report.warnings.append("Receipts that are web pages: %s. They are kept. Save each as a PDF and attach "
+                                        "that in its place." % ', '.join(self.web_pages))
 
     def load_sheet(self, sheet):
         """One sheet's rows, each with its id here (``number``), written in one go, then given the file's timestamps."""

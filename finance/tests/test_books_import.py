@@ -16,6 +16,7 @@ from unittest import mock
 import reversion
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
@@ -92,6 +93,27 @@ class RoundTripTests(ImportFixture, TestCase):
     def setUp(self):
         self.build()
         self.books = exported()
+
+    def test_a_receipt_that_is_a_web_page_is_kept_and_said(self):
+        def said(report):
+            return [warning for warning in report.warnings if 'web pages' in warning]
+        self.assertEqual(said(load.check(self.books, load.Options(replace=True))), [])
+        self.cost.receipt_file.save('order.html', ContentFile(b'<p>order</p>'))
+        name = self.cost.receipt_file.name
+        books = exported()
+        emptied()
+        self.new_store()
+        [warning] = said(load.check(books, load.Options()))
+        self.assertIn(name, warning)
+        report, log = load.load(books, load.Options())
+        self.assertIsNotNone(log, report.as_json())
+        self.assertEqual(said(report), [warning])
+        with ParsedTransaction.objects.get(pk=self.cost.pk).receipt_file.open('rb') as receipt:
+            self.assertEqual(receipt.read(), b'<p>order</p>')
+        # So is one the zip leaves out and the store here already has.
+        books = exported(with_files=False)
+        emptied()
+        self.assertEqual(said(load.check(books, load.Options())), [warning])
 
     def test_what_comes_back_exports_the_same_file(self):
         emptied()

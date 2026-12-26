@@ -18,7 +18,8 @@ other emails can be looked at but not changed here.
     **Permission Required:** Change the group membership of a user (the welcome email), Send meeting notices manually
     (the meeting notice), Confirm an event (the Vice President's) or Send bills and mark event paid (the Treasurer's)
 
-    The `Edit` button shows only on the letters you may change.
+    The `Edit` button shows only on the letters you may change. The `Emails` tab is for officers. Anyone else who may
+    change a letter can open that letter and its preview, but not the list.
 
 **To change a letter:**
 

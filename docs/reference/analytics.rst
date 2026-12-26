@@ -76,6 +76,11 @@ filters on the load (``charts.narrowing``), so they cut the events before any ch
 it has on file, and only one with an event in it is offered. The two charts of *Crew* that follow people through every
 event, and *Projectionist training*, aren't narrowed, and say so.
 
+Narrowed to one client, a tab and the *Events* report count only the events the reader may see
+(``charts.only_visible``): every chart, tile, CSV and charge, and when the client was new. Every figure there is that
+client's, so a total of every event would say whose the hidden ones are. The foot of the page says so whether or not
+any were left out, and never how many. Somebody with ``view_hidden_event`` gets every event.
+
 Who an event counts as being for, what it booked and who its client is are things only code can say
 (``finance.activity.Work``). For those, ``narrowing`` reads the events once without their prices
 (``finance.activity.load_any``) and keeps the ids that pass. It reads none older than the page does (``since``, the first
@@ -257,7 +262,7 @@ opens all of them. The first two were finance's, so ``finance.view_subledger`` o
 
 No report names an event the reader can't see, or its client. In *Event activity*, *Student organizations and
 departments*, *SGA-funded work*, *Events* and *Clients*, what those events come to is on one line without a name, so the
-totals still hold.
+totals still hold. *Events* narrowed to one client has no such line and leaves them out of its total.
 
 *SGA-funded work* (``reports.sga_report``) is every SGA-funded event of a period (``Work.is_sga_funded``, the box on the
 event) by client. *Charged* is ``Work.charged``, *Not charged* the full price less that, and crew-hours the hours typed
@@ -377,8 +382,9 @@ Rules every chart keeps
   stack would add up to more events than there were. Service value by service does add up, so it is stacked.
 - A figure for part of a term or a year says so (*B26 so far*). The tiles and the bars beside last year compare it with
   the same dates of last year. A chart of terms or years shows it beside whole ones, which is why it is labeled.
-- No chart names an event or a person. The totals count every event. A chart that names clients counts only the events
-  the reader may see (``events.visibility.visible_to``) and says how many it left out.
+- No chart names an event or a person. The totals count every event, but on a page narrowed to one client. A chart
+  that names clients counts only the events the reader may see (``events.visibility.visible_to``) and says how many it
+  left out.
 - Under each chart, *Show figures* opens a table of the same numbers and a link to them as a CSV file. A chart on a
   canvas can't be read aloud or copied, so the table is how a screen reader or a spreadsheet gets them.
 

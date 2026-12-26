@@ -214,9 +214,13 @@ class VisibilityByHand:
 
 
 class SeesAllOfAnEvent:
-    """An event's admin pages show all of it: a hidden event, its internal notes and who pays. So they open only for
-    someone who may see all of that on the site, as well as holding the admin's own permission."""
+    """An event's admin pages show all of it: a hidden event, its internal notes and who pays. So do the pages of rows
+    that name their event. They open only for someone who may see all of that on the site, as well as holding the
+    admin's own permission."""
     SEES_ALL = ('events.view_hidden_event', 'events.event_view_sensitive', 'events.view_event_billing')
+
+    def has_add_permission(self, request):
+        return request.user.has_perms(self.SEES_ALL) and super().has_add_permission(request)
 
     def has_view_permission(self, request, obj=None):
         return request.user.has_perms(self.SEES_ALL) and super().has_view_permission(request, obj)
@@ -373,7 +377,7 @@ class LocationRoleAdmin(KeepsLastMixin, admin.ModelAdmin):
     list_display = ('name', 'order', 'purpose')
 
 
-class SurveyAnswersAdmin(ReadOnlyAdmin):
+class SurveyAnswersAdmin(SeesAllOfAnEvent, ReadOnlyAdmin):
     """What clients answered on the survey: read here, never added, changed or deleted."""
     list_select_related = ('event', 'person')  # a row is named after both
 
@@ -504,9 +508,10 @@ class ExtraAdmin(admin.ModelAdmin):
 
 
 def by_number(*names):
-    """Admin options that ask for these by number, with a look-up beside the box: a menu of every event there is takes
-    the page minutes. The list names its rows after them, so they are loaded with it."""
-    return type('ByNumberAdmin', (admin.ModelAdmin,), {'raw_id_fields': names, 'list_select_related': names})
+    """Admin options for rows on an event that ask for these by number, with a look-up beside the box: a menu of every
+    event there is takes the page minutes. The list names its rows after them, so they are loaded with it."""
+    return type('ByNumberAdmin', (SeesAllOfAnEvent, admin.ModelAdmin),
+                {'raw_id_fields': names, 'list_select_related': names})
 
 
 class ReportAdmin(by_number('event', 'group', 'crew_chief')):
@@ -517,7 +522,7 @@ class ReportAdmin(by_number('event', 'group', 'crew_chief')):
         return reports if request.user.is_superuser else reports.exclude(Q(draft=True) & ~Q(crew_chief=request.user))
 
 
-class ExtraInstanceAdmin(admin.ModelAdmin):
+class ExtraInstanceAdmin(SeesAllOfAnEvent, admin.ModelAdmin):
     """An extra on an event. The list shows its price, which only the event itself can tell: loaded by a join, a 2019
     event would come without its price list."""
     raw_id_fields = ('event',)

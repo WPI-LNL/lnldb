@@ -11,7 +11,7 @@ from finance.models import fiscal_year_for
 
 from . import charts
 from .charts import (BARS, COLORS, COUNTED_NOTE, GRAY, HEAT, STACKED, YEARS, Answer, Chart, Series, day_of, during,
-                     in_years, none_seen, served, span, tile, year_labels, year_spans)
+                     in_years, none_seen, only_visible, served, span, tile, year_labels, year_spans)
 
 TITLE = 'Clients'
 #: How many clients and buildings a chart names.
@@ -41,14 +41,15 @@ def load(ask):
 
 def first_years(ask):
     """The fiscal year of each client's first event on file, by its id, as the one billed or as a client on it. Two
-    queries, for every client there is: naming the ones wanted took the database ten times as long. A page asks once."""
+    queries, for every client there is: naming the ones wanted took the database ten times as long. A page asks once.
+    Narrowed to one client, the first is among the events the reader may see, as every figure there is."""
     if ask.first_years is not None:
         return ask.first_years
     held = Q(WENT_AHEAD, kind__counts_in_stats=True, datetime_start__lte=timezone.now())
     first = {}
     for field in ('billing_org', 'org'):
-        for pk, start in (BaseEvent.objects.filter(held, **{field + '__isnull': False}).order_by().values(field)
-                          .annotate(first=Min('datetime_start')).values_list(field, 'first')):
+        for pk, start in (BaseEvent.objects.filter(held, *only_visible(ask), **{field + '__isnull': False})
+                          .order_by().values(field).annotate(first=Min('datetime_start')).values_list(field, 'first')):
             if pk not in first or start < first[pk]:
                 first[pk] = start
     ask.first_years = {pk: fiscal_year_for(day_of(start)) for pk, start in first.items()}

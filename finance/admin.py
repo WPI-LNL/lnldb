@@ -26,6 +26,7 @@ from django.forms.models import BaseInlineFormSet
 from django.utils.html import format_html
 from mptt.admin import MPTTModelAdmin
 
+from events.admin import SeesAllOfAnEvent
 from finance.importers import COLUMN_ALIASES
 from finance.locks import locks_books
 from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCategory, ColumnAlias, FinanceSettings,
@@ -380,7 +381,7 @@ class ProjectTagAdmin(MPTTModelAdmin, VersionAdmin):
 
 
 @admin.register(ParsedTransaction)
-class ParsedTransactionAdmin(BooksAdmin):
+class ParsedTransactionAdmin(SeesAllOfAnEvent, BooksAdmin):
     """
     Raw access to ledger entries, for repairs the finance pages will not do.
 
@@ -566,7 +567,7 @@ class FiscalYearCloseAdmin(BooksAdmin):
 # keep their history now, so the admin shows it. Each event's own admin page
 # lists its bills too.
 @admin.register(Billing)
-class BillingAdmin(BooksAdmin):
+class BillingAdmin(SeesAllOfAnEvent, BooksAdmin):
     """ Bills for one event. The event is typed as a number, since a dropdown would list every event there is. """
     list_select_related = ('event',)
     raw_id_fields = ('event',)

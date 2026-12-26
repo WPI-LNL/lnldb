@@ -76,7 +76,7 @@ in the ``unsub`` block.
 - **Email addresses are** ``mailto:`` links. The opt-out link is ``https://lnl.wpi.edu/legal/opt-out``. It must not
   have a trailing slash, because the version with the slash is a broken page (#995).
 
-**The preview**, under People, *Emails* (``/email/preview/``, any officer or superuser), draws every email with
+**The preview**, under People, *Emails* (``/email/preview/``, any officer or superuser; whoever may edit a letter also opens that letter's own preview), draws every email with
 invented data from ``emails/previews.py``: the HTML in a frame, a link to it without its ``<style>`` block (what a
 client that drops it shows), and the text part. Nothing is sent. A new template named
 ``site_tmpl/emails/email_*.html`` needs a sample there, or ``emails.tests`` fails (the Treasurer's billing digest, in

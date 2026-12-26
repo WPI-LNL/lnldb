@@ -4,7 +4,7 @@
     plain-text part that clients without HTML show.
 {% endcomment %}
 {% block title %}{{ label }} | Emails | Lens and Lights at WPI{% endblock %}
-{% block page_back %}<a class="lnl-page-back" href="{% url 'emails:preview-list' %}">&larr; Emails</a>{% endblock %}
+{% block page_back %}{% if may_list %}<a class="lnl-page-back" href="{% url 'emails:preview-list' %}">&larr; Emails</a>{% endif %}{% endblock %}
 {% block page_title %}{{ label }}{% endblock %}
 {% block page_sub %}Subject: {{ subject }}{% endblock %}
 {% block page_actions %}

@@ -13,6 +13,9 @@ Log in with your WPI Microsoft account, click your name at the top right, choose
 In the `Name and login` part, click `Set an LNLDB password`, enter the password twice and click `Set password`. If you already have one, it asks for the old one first. It needs at least 8 characters, and can't be only
 numbers, a common password such as "password123", or close to your name, username or email address.
 
+Once you have one, only you or the Webmaster can change the email on your profile, because `Forgot password?` writes to
+it. So keep it up to date.
+
 .. seealso::
     `Update my profile <https://lnl.wpi.edu/me>`_
 
@@ -26,4 +29,4 @@ after ten emails. Both work again within 15 minutes.
 
 If you're locked out or can't sign in, write to the `Webmaster <mailto:lnl-w@wpi.edu>`_.
 
-`Last Modified: December 21, 2026`
+`Last Modified: December 25, 2026`

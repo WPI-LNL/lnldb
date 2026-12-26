@@ -3675,8 +3675,8 @@ Permissions
     Read-only access to the funding request list and detail pages, with
     ``view_subledger``. Django creates this one automatically.
 ``view_subledger_receipts``
-    See the receipt attached to an entry, on its page or in the ledger's
-    *Receipt* column (not offered without it), and download the Funding
+    With ``view_subledger``, see the receipt attached to an entry, on its
+    page or in the ledger's *Receipt* column (not offered without it), and download the Funding
     Request Report Form's PDF, which has the receipts in it. Separate from
     ``view_subledger`` because a receipt is a scan of somebody's purchase,
     which is a narrower thing to hand out than a ledger row. Exporting the
@@ -3687,7 +3687,7 @@ Permissions
     The check is on the file, not only on the link. Every link to a receipt,
     the one above the upload box included, goes to the receipt page
     (``finance:receipt``, ``/db/finance/receipts/<entry|encumbrance>/<pk>/``),
-    which checks this permission and then sends the file: the receipt fields
+    which checks both permissions and then sends the file: the receipt fields
     are ``models.ReceiptFileField``, whose ``url`` is that page. PDFs and
     pictures open in the browser; any other file type downloads. Nothing
     finance sends as a file (a receipt, a report's PDF, zip or CSV) may be kept
@@ -3927,7 +3927,8 @@ Nothing is guessed:
   are saved into private storage. A receipt the file left out leaves its row with
   none, and the report lists them, unless the books aren't being replaced and the
   store here already has a file of that name. A row can only name a file in finance's own
-  folder of the store (``finance/``): any other name stops the import.
+  folder of the store (``finance/``): any other name stops the import. A receipt that is a web page or a script, by its
+  name as for an upload (``models.is_web_page``), is kept with a warning that names it.
 * **History** comes with each record: its past versions are attached to its id
   here, in revisions of their own with their dates, people and comments. The row
   numbers inside a stored row (its own, and its links to Workday lines, funds,

@@ -11,7 +11,7 @@ from analytics.tests.util import PageShows, new_client
 from analytics.views import TABS
 from data.navigation import AREAS
 from data.tests.util import ViewTestCase
-from events.models import BaseEvent, Hours, Position, ServiceInstance
+from events.models import BaseEvent, Hours, Position, Rental, ServiceInstance
 from events.tests.generators import BuildingFactory, LocationFactory, UserFactory
 from finance.tests.test_activity import show, when
 
@@ -130,6 +130,55 @@ class TabTests(PageShows, ViewTestCase):
             response = self.client.get(address(key), {'building': hall.building.pk, 'funding': 'other'})
             self.assertContains(response, '<option value="%d" selected>Example Hall</option>' % hall.building.pk)
             self.assertContains(response, '<option value="other" selected>Not SGA-funded</option>')
+
+    def test_one_clients_pages_are_the_same_with_and_without_the_events_the_reader_cant_see(self):
+        early = self.book(show('Quiet Lunch', when(2024, 9, 10), self.department, sensitive=True), self.s2)
+        for event in (early, self.hidden):
+            Hours.objects.create(event=event, user=UserFactory.create(), hours=3)
+            Position.objects.create(event=event, person=UserFactory.create(), tier=Position.CHIEF)
+            Rental.objects.create(event=event, name='Truss', cost=100, quantity=1)
+        params = {'client': self.department.pk, 'years': '5'}
+        addresses = [address(key) for key in TABS] + [
+            '%s?csv=%s' % (address(key), chart.key) for key, tab in TABS.items() for chart in tab.CHARTS] + [
+            reverse('analytics:report', args=['events']), reverse('analytics:report', args=['events']) + '?format=csv']
+
+        def said(stats):
+            return [(stat.label, stat.value, stat.sub) for stat in stats]
+
+        def pages():
+            found = {}
+            for url in addresses:
+                path, _, own = url.partition('?')
+                response = self.client.get(path, {**params, **dict([own.split('=')] if own else [])})
+                self.assertOk(response)
+                context = response.context
+                if context is None:
+                    found[url] = response.content
+                elif 'report' in context:
+                    found[url] = said(context['report'].stats), [
+                        (row.cells, row.url) for section in context['report'].sections for row in [*section.rows, section.total]]
+                else:
+                    found[url] = said(context['tiles']), [(card['title'], card['answer']) for card in context['cards']]
+                if context is not None:
+                    self.assertEqual(charts.ONLY_VISIBLE_NOTE in response.content.decode(), not sees_all, url)
+            return found
+        sees_all = False
+        seen = pages()
+        self.assertEqual(seen[address('overview')][0][0][1], 0)
+        self.assertNotIn(charts.ONLY_VISIBLE_NOTE, self.client.get(address('overview')).content.decode())
+        self.allow('view_hidden_event')
+        sees_all = True
+        everything = pages()
+        self.assertEqual(everything[address('overview')][0][0][1], 1)
+        for key in TABS:
+            self.assertNotEqual(seen[address(key)], everything[address(key)], key)
+        # Another client's now, so they stay in the charts that follow people through every event.
+        for event in (early, self.hidden):
+            event.org.clear()
+            BaseEvent.objects.filter(pk=event.pk).update(billing_org=new_client())
+        without = pages()
+        for url in addresses:
+            self.assertEqual(seen[url], without[url], url)
 
     def test_a_milestone_is_on_every_chart_of_terms_or_years_that_has_its_day(self):
         Milestone.objects.create(day=datetime.date(2026, 7, 1), label='New price list', notes='Kept to the admin')

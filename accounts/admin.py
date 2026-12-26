@@ -1,5 +1,6 @@
 """Admin for people, groups, superusers, officer positions, radios and the two radio logs."""
 from django.contrib import admin
+from django.contrib.admin.models import LogEntry
 from django.contrib.admin.utils import unquote
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
 from django.contrib.auth.forms import UserChangeForm
@@ -22,9 +23,9 @@ class MemberChangeForm(UserChangeForm):
 
 class MemberAdmin(UserAdmin):
     """People in the admin. Superuser status and single permissions are read-only here; superusers change those on
-    the Superusers page. Only a superuser adds someone here, or changes or deletes a superuser. ``User.may_change_login``
-    says whose username and email anyone else may change, and ``User.may_set_password`` whose password. Groups and staff
-    status take ``accounts.change_membership``, as groups do on the profile."""
+    the Superusers page. Only a superuser adds someone here, changes a username, or changes or deletes a superuser.
+    ``User.may_change_login`` says whose email anyone else may change, and ``User.may_set_password`` whose password.
+    Groups and staff status take ``accounts.change_membership``, as groups do on the profile."""
     form = MemberChangeForm
     readonly_fields = ["is_superuser", "user_permissions"]
 
@@ -47,7 +48,9 @@ class MemberAdmin(UserAdmin):
             if not hasattr(obj, '_login_locked'):
                 obj._login_locked = not request.user.may_change_login(obj)
             if obj._login_locked:
-                fields += ['username', 'email']
+                fields.append('email')
+        if not request.user.is_superuser:
+            fields.append('username')
         if not request.user.has_perm('accounts.change_membership'):
             fields += ['groups', 'is_staff']
         return fields
@@ -67,6 +70,11 @@ class MemberAdmin(UserAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return super().has_delete_permission(request, obj) and self._not_above(request, obj)
+
+    def get_deleted_objects(self, objs, request):
+        # What they did in the admin goes with them, and its log can't be deleted on its own (data/admin.py).
+        deleted, counts, needed, protected = super().get_deleted_objects(objs, request)
+        return deleted, counts, needed - {LogEntry._meta.verbose_name}, protected
 
     @staticmethod
     def _not_above(request, person):

@@ -150,6 +150,7 @@ Things That Look Odd
 - **Fewer clients than you expect** at the top: LNL's own events and events with no client count as events, not as
   clients.
 - **A client seems to be missing** if you can't see its events. The line under the chart says how many were left out.
+- **One client's page counts only the events you can see.** The foot of the page says so.
 - **A mark with no bar** in *The typical event* means at least half the events came to the same price, as films do.
 - **A group missing from The typical event** had fewer than five events with a price. It is under *Show figures*.
 - **The rental fee seems too low** in older years. Events on the original 15% discount were never charged one.

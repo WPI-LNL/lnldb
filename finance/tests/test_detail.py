@@ -886,8 +886,12 @@ class ReceiptPageTests(FinanceViewTestCase):
         self.grant('view_subledger', 'edit_subledger')
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
-    def test_the_receipt_permission_opens_it_in_the_browser(self):
+    def test_nor_is_the_receipt_permission(self):
         self.grant('view_subledger_receipts')
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_both_open_it_in_the_browser(self):
+        self.grant('view_subledger', 'view_subledger_receipts')
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'application/pdf')
@@ -895,13 +899,13 @@ class ReceiptPageTests(FinanceViewTestCase):
         self.assertEqual(b''.join(response.streaming_content), b'%PDF-1.4 receipt')
 
     def test_a_file_that_is_not_a_document_or_picture_is_downloaded(self):
-        self.grant('view_subledger_receipts')
+        self.grant('view_subledger', 'view_subledger_receipts')
         self.entry.receipt_file.save('receipt.html', ContentFile(b'<script>alert(1)</script>'), save=True)
         response = self.client.get(self.url)
         self.assertTrue(response['Content-Disposition'].startswith('attachment'))
 
     def test_an_encumbrance_quote(self):
-        self.grant('view_subledger_receipts')
+        self.grant('view_subledger', 'view_subledger_receipts')
         encumbrance = Encumbrance.objects.create(description='Truss order')
         encumbrance.receipt_file.save('quote.pdf', ContentFile(b'%PDF-1.4 quote'), save=True)
         url = reverse('finance:receipt', args=['encumbrance', encumbrance.pk])
@@ -909,7 +913,7 @@ class ReceiptPageTests(FinanceViewTestCase):
         self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_nothing_attached_or_the_file_gone(self):
-        self.grant('view_subledger_receipts')
+        self.grant('view_subledger', 'view_subledger_receipts')
         bare = ParsedTransaction.objects.create(
             parent_transaction=self.entry.parent_transaction, amount=Decimal('-1.00'),
             effective_date=self.entry.effective_date, fund_source=fund('legacy'),
@@ -924,7 +928,7 @@ class ReceiptPageTests(FinanceViewTestCase):
         self.assertContains(response, 'href="%s"' % self.url)
 
     def test_no_browser_keeps_a_copy(self):
-        self.grant('view_subledger_receipts')
+        self.grant('view_subledger', 'view_subledger_receipts')
         self.assertIn('no-store', self.client.get(self.url)['Cache-Control'])
 
     def test_a_report_sent_as_a_file_is_not_kept_either(self):

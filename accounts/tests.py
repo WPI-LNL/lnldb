@@ -4,6 +4,7 @@ from django import test
 from django.apps import apps
 from django.test.client import RequestFactory
 from django.urls.base import reverse
+from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import Group, Permission
@@ -188,10 +189,11 @@ class AccountsTestCase(ViewTestCase):
         self.setup()
         self.associate.user_set.add(self.user)
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("change_user", "view_user")))
-        officer, staff, member = (UserFactory.create(is_superuser=False, email='own@example.com', is_staff=staff)
+        officer, staff, member = (UserFactory.create(is_superuser=False, email='own@example.com', is_staff=staff, password=None)
                                   for staff in (False, True, False))
         self.officer.user_set.add(officer)
         self.user2.email = 'own@example.com'
+        self.user2.set_unusable_password()
         self.user2.save()
         for person, email in ((self.user2, 'own@example.com'), (officer, 'own@example.com'),
                               (staff, 'own@example.com'), (member, 'new@example.com')):
@@ -199,6 +201,30 @@ class AccountsTestCase(ViewTestCase):
             self.assertEqual((person.email, person.first_name), (email, 'Pat'))  # the rest is still saved
         self.edit(self.user, email='mine@example.com')
         self.assertEqual(self.user.email, 'mine@example.com')
+
+    def test_an_email_with_an_lnldb_password_is_its_persons_or_a_superusers_to_change(self):
+        self.setup()
+        self.associate.user_set.add(self.user)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("change_user", "view_user", "view_member")))
+        why = "Only they or the Webmaster can change it."
+        wpi = UserFactory.create(is_superuser=False, email='own@example.com', password=None)  # made by a WPI login
+        local = UserFactory.create(is_superuser=False, email='own@example.com')
+        self.assertNotContains(self.client.get(reverse("accounts:update", args=[wpi.pk])), why)
+        self.edit(wpi, email='new@example.com')
+        self.assertEqual(wpi.email, 'new@example.com')
+        self.assertContains(self.client.get(reverse("accounts:update", args=[local.pk])), why)
+        # Back with something to fix, the page still holds the email that is saved
+        page = self.edit(local, email='new@example.com', class_year='soon')
+        self.assertContains(page, 'own@example.com')
+        self.assertNotContains(page, 'new@example.com')
+        self.edit(local, email='new@example.com', phone='5085550199')
+        self.assertEqual((local.email, local.phone), ('own@example.com', '(508) 555-0199'))
+        self.client.force_login(local)
+        self.edit(local, email='mine@example.com')
+        self.assertEqual(local.email, 'mine@example.com')
+        self.client.force_login(UserFactory.create())
+        self.edit(local, username=local.username, email='new@example.com')
+        self.assertEqual(local.email, 'new@example.com')
 
     def test_someone_who_changes_only_radio_ids_or_groups_gets_only_those_fields(self):
         self.setup()
@@ -1939,7 +1965,6 @@ class AdminTestCase(ViewTestCase):
         self.assertEqual(send(boss), (403, False))
         self.assertEqual(send(member), (403, False))
         self.assertNotIn('password', boxes(member))
-        self.assertIn('username', boxes(member))
         self.assertIn('password', boxes(self.user))
         self.client.force_login(boss)
         self.assertIn('password', boxes(member))
@@ -1990,9 +2015,10 @@ class AdminTestCase(ViewTestCase):
 
     def test_an_officers_login_is_theirs_or_a_superusers_to_change(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "change_user")))
-        officer = UserFactory.create(username='officer', email='own@example.com', is_superuser=False, is_staff=True)
-        member = UserFactory.create(username='member', is_superuser=False)
-        for person, login in ((officer, ('officer', 'own@example.com')), (member, ('renamed', 'new@example.com'))):
+        officer = UserFactory.create(username='officer', email='own@example.com', is_superuser=False, is_staff=True,
+                                     password=None)
+        member = UserFactory.create(username='member', is_superuser=False, password=None)
+        for person, login in ((officer, ('officer', 'own@example.com')), (member, ('member', 'new@example.com'))):
             self.assertEqual(self.change(person, username='renamed', email='new@example.com'), 302)
             self.assertEqual((person.username, person.email, person.first_name), (*login, 'Pat'))
         password = {'password1': 'Quite-long-1', 'password2': 'Quite-long-1', 'usable_password': 'true'}
@@ -2000,6 +2026,49 @@ class AdminTestCase(ViewTestCase):
             for number in (person.pk, '%d_0A' % person.pk):  # however the address writes it
                 url = reverse('admin:auth_user_password_change', args=[number])
                 self.assertEqual(self.client.post(url, password).status_code, status)
+
+    def test_only_a_superuser_changes_a_username(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "change_user")))
+        member = UserFactory.create(username='member', is_superuser=False, password=None)
+        for person in (member, self.user):  # their own too
+            name = person.username
+            self.assertEqual(self.change(person, username='renamed'), 302)
+            self.assertEqual((person.username, person.first_name), (name, 'Pat'))
+        self.client.force_login(UserFactory.create(is_staff=True))
+        self.assertEqual(self.change(member, username='renamed'), 302)
+        self.assertEqual(member.username, 'renamed')
+
+    def test_an_email_with_an_lnldb_password_is_its_persons_or_a_superusers_to_change(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "change_user")))
+        member = UserFactory.create(username='member', email='own@example.com', is_superuser=False)
+        # Back with a mistake elsewhere, the page still shows the email that is saved, and then the rest saves
+        page = self.client.post(reverse('admin:accounts_user_change', args=[member.pk]), {
+            'username': 'member', 'email': 'new@example.com', 'class_year': 'soon'})
+        self.assertContains(page, 'own@example.com')
+        self.assertNotContains(page, 'new@example.com')
+        self.assertEqual(self.change(member, email='new@example.com', class_year='2030'), 302)
+        self.assertEqual((member.email, member.class_year), ('own@example.com', 2030))
+        self.assertEqual(self.change(self.user, email='mine@example.com'), 302)
+        self.assertEqual(self.user.email, 'mine@example.com')
+        self.client.force_login(UserFactory.create(is_staff=True))
+        self.assertEqual(self.change(member, email='new@example.com'), 302)
+        self.assertEqual(member.email, 'new@example.com')
+
+    def test_a_superuser_adds_someone_with_a_username_and_email(self):
+        self.client.force_login(UserFactory.create(is_staff=True))
+        url = reverse('admin:accounts_user_add')
+        self.assertContains(self.client.get(url), 'name="username"')
+        self.client.post(url, {'username': 'newcomer', 'usable_password': 'false'})
+        person = models.User.objects.get(username='newcomer')
+        self.assertEqual(self.change(person, email='new@example.com'), 302)
+        self.assertEqual(person.email, 'new@example.com')
+
+    def test_someone_with_a_log_in_the_admin_can_be_deleted(self):
+        boss, member = UserFactory.create(is_staff=True), UserFactory.create()
+        LogEntry.objects.log_actions(member.pk, [boss], CHANGE, 'Changed something.')
+        self.client.force_login(boss)
+        self.client.post(reverse('admin:accounts_user_delete', args=[member.pk]), {'post': 'yes'})
+        self.assertFalse(models.User.objects.filter(pk=member.pk).exists())
 
     def test_groups_and_staff_status_need_change_membership(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "change_user")))

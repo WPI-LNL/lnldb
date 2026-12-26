@@ -246,8 +246,8 @@ class UserEditForm(SinceOpened, FieldAccessForm):
     - the person themselves, unless their account is locked: their name, email and contact details, WPI box, class year,
       nickname and pronouns, and their WPI ID while it is blank;
     - someone with ``accounts.change_user``: another person's name, contact details, WPI box, class year and WPI ID,
-      and their email when ``User.may_change_login`` allows it (a superuser's or an officer's is theirs or a superuser's
-      to change);
+      and their email when ``User.may_change_login`` allows it (a superuser's, an officer's or that of anyone with an LNLDB
+      password is theirs or a superuser's to change);
     - ``accounts.change_membership``: groups, away date and officer title;
     - ``accounts.edit_mdc``: the radio ID and the repeater guidelines answer (the Repeater Manager), but not a locked
       person's own, nor their own answer once it is Revoked.
@@ -292,6 +292,8 @@ class UserEditForm(SinceOpened, FieldAccessForm):
         if request_user != instance_user and not request_user.has_perm('accounts.change_user', instance_user):
             for name in [name for name, field in self.fields.items() if field.disabled]:
                 del self.fields[name]
+        if request_user != instance_user and 'email' in self.fields and self.fields['email'].disabled:
+            self.fields['email'].help_text = "Only they or the Webmaster can change it."
 
     def clean_student_id(self):
         """One ID, one account, and nine digits as typed (a number would drop its leading zeros). The directory's can be

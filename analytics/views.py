@@ -171,7 +171,7 @@ def page(request, key):
         'title': tab.TITLE,
         'cards': cards,
         'tiles': tab.tiles(loaded, ask),
-        'notes': tab.NOTES,
+        'notes': (*tab.NOTES, charts.ONLY_VISIBLE_NOTE) if charts.only_visible(ask) else tab.NOTES,
         'selects': selects,
         'more': more,
         'more_open': any(select.chosen != select.options[0][0] for select in more),

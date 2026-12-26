@@ -197,8 +197,8 @@ class PageTests(PageShows, ViewTestCase):
                          [2, 1, 1, 0, 0])
         self.assertEqual(events(kind=EventKind.for_purpose(EventKind.Purpose.FILM).pk), 1)
         self.assertEqual(events(service=Category.objects.get(name='Sound').pk), 1)
-        self.assertEqual(events(client=self.department.pk), 1)
-        self.assertEqual(events(client=self.department.pk, type='student_org'), 0)
+        self.assertEqual(events(client=self.student.pk), 3)
+        self.assertEqual(events(client=self.student.pk, type='internal'), 1)
         # The tiles and the other tabs follow, and the menus are open when one is narrowing the page.
         response = self.get(type='department')
         self.assertContains(response, '<details class="lnl-more-filters" open>')
