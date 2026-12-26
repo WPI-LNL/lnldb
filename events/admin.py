@@ -482,7 +482,7 @@ class BaseEventAdmin(SeesAllOfAnEvent, EventVersionAdmin, PolymorphicParentModel
     """The admin's event list. Opening an event shows the admin for its own model, 2012 or 2019."""
     child_models = models.Event, models.Event2019
     kept_by = {**EventVersionAdmin.kept_by, 'event__crew': "crew", 'event__crew_chief': "crew chiefs"}  # a 2012 event's
-    list_display = ('name', 'starts', 'clients', 'place', 'kind', 'state', 'visibility')
+    list_display = ('name', 'starts', 'state', 'clients', 'place', 'kind', 'visibility')
     # shortcut: no jump by year (``date_hierarchy``): on a MySQL without its time zone tables it finds nothing
     list_filter = (('datetime_start', StartsFilter), 'state', 'kind', LooksLikeAnotherKind, 'visibility')
     list_select_related = ('kind', 'location')
