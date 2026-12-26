@@ -149,6 +149,13 @@ The questions of the fourth deep review (`deep-review-2026-12-24-2.md`). **Nothi
 - *Build:* object rules in a fixed order, cheapest first; the rules in `finance/billing_forms.py` moved to `billing.py`; docutils and Pillow updated with the next round; the `ProjectTags` picker and the five Slack settings no code reads removed.
 - **Not decided:** where Dependabot should point. To check in the database: whether the meeting location in `docs/help/meetings/meeting-details.rst` really has a long dash.
 
+## Answered 2026-12-25, in the evening
+
+- *Build:* undoing a ledger entry in the admin when its amount or Workday line has changed since is allowed, with a warning that its encumbrance and line then have to be put right by hand.
+- Putting back an old version of an event that still exists stays refused in the admin. *Keep.* A deleted event can still be recovered.
+- *Build:* a client's page no longer warns whenever its category and its funding disagree. The maintainer's words: "Yes I want a warning when we charge a student org". Read as a warning only when a client that counts as a student organization would be charged.
+- *Build:* on Edit and Services, a save is stopped only when someone else has changed the same box since the page was opened. Confirm and Review still tell of every change.
+
 ## For the other developer
 
 The maintainer wasn't sure of these and asked to save them. Nobody has decided them, so ask before building on any.
