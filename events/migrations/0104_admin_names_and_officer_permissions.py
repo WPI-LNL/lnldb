@@ -1,4 +1,4 @@
-"""Officers can do everything the AVP can (docs/plans/admin.md, A2), so the Officer group gets every permission the AVP
+"""Officers can do everything the AVP can, so the Officer group gets every permission the AVP
 group holds. ``approve_event`` is called what the code has called it since 0027: Django names a permission once, when it
 makes it. The models get clearer names in the admin, which changes nothing in the database.
 

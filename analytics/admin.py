@@ -59,10 +59,9 @@ class KeptReportAdmin(VersionAdmin):
     """Reports kept as they stood. They are made on a report's page. Here one can be given a note or deleted, and
     nothing else about it changes. Its figures show only to whoever may read the copy on the site."""
     list_display = ('title', 'period', 'note', 'kept_on', 'kept_by')
-    list_filter = ('slug',)
+    list_filter = ('slug', 'kept_on')
     list_select_related = ('kept_by',)
     search_fields = ('title', 'period', 'note')
-    date_hierarchy = 'kept_on'
     readonly_fields = ('slug', 'title', 'period', 'address', 'filename', 'figures', 'kept_on', 'kept_by')
 
     def has_add_permission(self, request):

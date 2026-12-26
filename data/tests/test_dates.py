@@ -4,6 +4,8 @@ import pathlib
 import re
 
 from django.conf import settings
+from django.contrib import admin
+from django.db.models import DateTimeField
 from django.test import SimpleTestCase
 from django.utils import timezone
 
@@ -28,4 +30,10 @@ class DayTests(SimpleTestCase):
                  for path in (root / app).rglob('*.py')
                  if not {'tests', 'migrations'} & set(path.parts) and path.name != 'tests.py'
                  and re.search(r'__date(__(gte?|lte?|range|in)\b|\s*=)', path.read_text(encoding='utf-8'))]
+        self.assertEqual(found, [])
+
+    def test_no_admin_list_steps_through_dates_by_a_time(self):
+        """ There Django's date links raise an error as soon as the list holds a row. ``list_filter`` works either way. """
+        found = [str(model_admin) for model, model_admin in admin.site._registry.items() if model_admin.date_hierarchy
+                 and isinstance(model._meta.get_field(model_admin.date_hierarchy), DateTimeField)]
         self.assertEqual(found, [])

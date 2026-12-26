@@ -812,7 +812,6 @@ class RuleOverrideAdmin(ReadOnlyAdmin):
     list_select_related = ('content_type', 'created_by')
     list_filter = ('rule', ('cleared_on', admin.EmptyFieldListFilter), 'created_on')
     search_fields = ('reason', 'message')
-    date_hierarchy = 'created_on'
     readonly_fields = ('content_type', 'object_id', 'rule', 'message', 'fingerprint', 'reason',
                        'created_by', 'created_on', 'cleared_on')
 
