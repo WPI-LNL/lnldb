@@ -178,7 +178,7 @@ class ImportBannerTests(FinanceViewTestCase):
         page = self.client.post(reverse('finance:upload-confirm'), follow=True)
         said = [str(message) for message in page.context['messages'] if 'No spend category rule' in str(message)]
         self.assertEqual(len(said), 1, page.context['messages'])
-        self.assertIn('under Spend Category Suggestion Rules in the admin', said[0])  # the name the admin shows
+        self.assertIn('under Spend category suggestion rules in the admin', said[0])  # the name the admin shows
         self.assertEqual(said[0].count('(1 line)'), 8)
         self.assertTrue(said[0].endswith('and 2 more'), said[0])
 

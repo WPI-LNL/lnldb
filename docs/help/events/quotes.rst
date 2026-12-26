@@ -66,6 +66,13 @@ If it says a discount or fee has no percentage
 The event's price list is missing that discount or fee, so it counts for nothing. Add it to the price list in the admin
 (this takes the *Can change pricelist* permission), or take it off the event.
 
+Next year's prices
+------------------
+
+In the admin, open `Price lists`, tick this year's, pick `Start next year's list from this one` and click `Go`. Change the
+prices on the page that opens. New events use it once you tick `Used for new events`. Events already on this year's list
+stay on it.
+
 What the client needs
 ---------------------
 

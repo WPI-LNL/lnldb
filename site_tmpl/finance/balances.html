@@ -77,7 +77,7 @@
                     {{ year.unassigned_lines }} imported line{{ year.unassigned_lines|pluralize }}
                     carr{{ year.unassigned_lines|pluralize:"ies,y" }} no account code that lnldb knows, so
                     {{ year.unassigned_lines|pluralize:"it is,they are" }} left out of every balance here.
-                    Add the code under Partition Codes in the admin.
+                    Add the code under Partition codes in the admin.
                 </div>
             {% endif %}
             {% if year.encumbered_no_fund %}
@@ -382,7 +382,7 @@
             <div class="lnl-empty-state">
                 <span class="bi bi-inbox"></span>
                 <strong>No account has any money in FY{{ short }} yet.</strong>
-                <div>Set which account each fund is held in under Fund Sources in the admin.</div>
+                <div>Set which account each fund is held in under Fund sources in the admin.</div>
             </div>
         {% endif %}
     {% endfor %}

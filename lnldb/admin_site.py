@@ -6,6 +6,7 @@ test fails until it is. A list shows only to whoever may open it, whatever is wr
 from urllib.parse import urlsplit
 
 from django.contrib import admin
+from django.contrib.admin.views.autocomplete import AutocompleteJsonView
 from django.contrib.contenttypes.views import shortcut
 from django.http import HttpResponseRedirect
 from django.urls import path, reverse
@@ -166,6 +167,15 @@ ON_THE_SITE = (
 )
 
 
+class Picker(AutocompleteJsonView):
+    """What a box offers as someone types. A list may say more about each there than its name (``name_in_pickers``), such
+    as a room's building."""
+
+    def serialize_result(self, obj, to_field_name):
+        name = getattr(self.model_admin, 'name_in_pickers', str)
+        return {**super().serialize_result(obj, to_field_name), 'text': name(obj)}
+
+
 class LNLAdminSite(admin.AdminSite):
     site_header = site_title = 'LNLDB admin'
     index_title = 'Admin'
@@ -205,6 +215,9 @@ class LNLAdminSite(admin.AdminSite):
         last = [self._section('Changed on the site', on_the_site)] if on_the_site else []
         return super().index(request, {'app_list': first + last + sections, 'front_page': bool(sections),
                                        **(extra_context or {})})
+
+    def autocomplete_view(self, request):
+        return Picker.as_view(admin_site=self)(request)
 
     def get_urls(self):
         # Before Django's own, which has the same name.

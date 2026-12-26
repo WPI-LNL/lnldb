@@ -1205,7 +1205,7 @@ def record_free_event(event, user, note=''):
 # What the billing_digest command emails the Treasurer each week: events ready
 # to bill, bills the client has not answered, ISDs not yet approved, and events
 # ready to close.
-# How long is too long is set in Finance Configuration. The digest only says
+# How long is too long is set in Finance configuration. The digest only says
 # who is due a reminder. Emailing a client again stays a button the Treasurer
 # presses, because the Treasurer confirms every worktag personally.
 # ---------------------------------------------------------------------------

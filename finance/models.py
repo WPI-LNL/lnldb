@@ -297,8 +297,8 @@ class FinanceSettings(models.Model):
                   "suggested first. Matches already made stay as they are.")
 
     class Meta:
-        verbose_name = "Finance Configuration"
-        verbose_name_plural = "Finance Configuration"
+        verbose_name = "finance configuration"
+        verbose_name_plural = "finance configuration"
 
     def __str__(self):
         return "Finance configuration"
@@ -957,8 +957,8 @@ class SpendCategory(Vocabulary):
 
     class Meta(Vocabulary.Meta):
         abstract = False
-        verbose_name = "LNL Spend Category"
-        verbose_name_plural = "LNL Spend Categories"
+        verbose_name = "LNL spend category"
+        verbose_name_plural = "LNL spend categories"
 
 
 @reversion.register()
@@ -1005,7 +1005,7 @@ class FundSource(Vocabulary):
 
     class Meta(Vocabulary.Meta):
         abstract = False
-        verbose_name = "Fund Source"
+        verbose_name = "fund source"
 
     @property
     def requires_funding_request(self):
@@ -1057,7 +1057,7 @@ class WorkdayFund(models.Model):
 
     class Meta:
         ordering = ('sort_order', 'number')
-        verbose_name = "Workday Fund"
+        verbose_name = "Workday fund"
 
     def __str__(self):
         return '%s (%s-FD)' % (self.name, self.number)
@@ -1181,7 +1181,7 @@ class RevenueSource(Vocabulary):
 
     class Meta(Vocabulary.Meta):
         abstract = False
-        verbose_name = "Non-Event Revenue Source"
+        verbose_name = "non-event revenue source"
 
     @property
     def repays_funding_requests(self):
@@ -1288,7 +1288,7 @@ class PartitionCode(models.Model):
 
     class Meta:
         ordering = ('code',)
-        verbose_name = "Partition Code"
+        verbose_name = "partition code"
 
     def __str__(self):
         return "%s → %s%s" % (
@@ -1338,7 +1338,7 @@ class ServiceColor(models.Model):
 
     class Meta:
         ordering = ('category__name',)
-        verbose_name = "Service Color"
+        verbose_name = "service color"
 
     def __str__(self):
         return "%s → %s" % (self.category, self.color)
@@ -1374,8 +1374,8 @@ class ColumnAlias(models.Model):
 
     class Meta:
         ordering = ('canonical', 'alias')
-        verbose_name = "CSV Column Alias"
-        verbose_name_plural = "CSV Column Aliases"
+        verbose_name = "CSV column alias"
+        verbose_name_plural = "CSV column aliases"
 
     def __str__(self):
         return "%s → %s" % (self.alias, self.canonical)
@@ -1467,7 +1467,7 @@ class SuggestionRule(models.Model):
 
     class Meta:
         ordering = ('priority', 'pk')
-        verbose_name = "Spend Category Suggestion Rule"
+        verbose_name = "spend category suggestion rule"
 
     def __str__(self):
         return "%s %s %r → %s" % (
@@ -1566,7 +1566,7 @@ class ProjectTag(MPTTModel):
         order_insertion_by = ['name']
 
     class Meta:
-        verbose_name = "Project Tag"
+        verbose_name = "project tag"
         # Django supplies add/change/delete/view_projecttag automatically.
         permissions = (
             ('manage_projecttag', 'Create and edit project tags'),
@@ -1955,7 +1955,7 @@ class FundingRequest(models.Model):
 
     class Meta:
         ordering = ('-fiscal_year', 'name')
-        verbose_name = "Funding Request"
+        verbose_name = "funding request"
         # Django supplies add/change/delete/view_fundingrequest automatically.
         permissions = (
             ('manage_fundingrequest', 'Create and edit funding requests'),
@@ -2406,8 +2406,8 @@ class BudgetCategory(models.Model):
 
     class Meta:
         ordering = ('sort_order', 'name', 'pk')
-        verbose_name = "Budget Category"
-        verbose_name_plural = "Budget Categories"
+        verbose_name = "budget category"
+        verbose_name_plural = "budget categories"
         constraints = [
             models.UniqueConstraint(fields=('funding_request', 'name'),
                                     name='finance_budget_category_name_unique'),
@@ -2490,7 +2490,7 @@ class FRLineItem(models.Model):
 
     class Meta:
         ordering = ('sort_order', 'pk')
-        verbose_name = "Funding Request Line Item"
+        verbose_name = "funding request line item"
 
     def __str__(self):
         return "%s – %s" % (self.funding_request.name, self.name)
@@ -2864,7 +2864,7 @@ class WorkdayTransaction(AccountLine, models.Model):
 
     class Meta:
         ordering = ('-accounting_date', '-pk')
-        verbose_name = "Workday Transaction"
+        verbose_name = "Workday transaction"
         permissions = (
             ('import_workdaytransaction', 'Import Workday CSV exports'),
         )
@@ -3154,7 +3154,7 @@ class PurchaseOrder(models.Model):
 
     class Meta:
         ordering = ('-document_date', '-number')
-        verbose_name = "Purchase Order"
+        verbose_name = "purchase order"
 
     def __str__(self):
         return "%s %s" % (self.supplier, self.number) if self.supplier else self.number
@@ -3213,7 +3213,7 @@ class PurchaseOrderLine(AccountLine, models.Model):
 
     class Meta:
         ordering = ('purchase_order', 'line_number')
-        verbose_name = "Purchase Order Line"
+        verbose_name = "purchase order line"
         constraints = (
             models.UniqueConstraint(fields=('purchase_order', 'line_number'),
                                     name='finance_po_line_once'),
@@ -3643,8 +3643,8 @@ class ParsedTransaction(models.Model):
 
     class Meta:
         ordering = ('-effective_date', '-pk')
-        verbose_name = "Subledger Entry"
-        verbose_name_plural = "Subledger Entries"
+        verbose_name = "subledger entry"
+        verbose_name_plural = "subledger entries"
         permissions = (
             ('view_subledger', 'View the financial subledger'),
             ('edit_subledger', 'Create and edit subledger entries'),
@@ -4388,7 +4388,7 @@ class BalanceCheckpoint(models.Model):
 
     class Meta:
         ordering = ('account__code', '-as_of')
-        verbose_name = "Workday Balance"
+        verbose_name = "Workday balance"
         constraints = (
             # Two figures for one account on one day cannot both be right.
             models.UniqueConstraint(fields=('account', 'as_of'),
@@ -4447,7 +4447,7 @@ class FundTransfer(models.Model):
 
     class Meta:
         ordering = ('-date', '-pk')
-        verbose_name = "Fund Transfer"
+        verbose_name = "fund transfer"
         constraints = (
             models.CheckConstraint(condition=Q(amount__gt=0),
                                    name='finance_transfer_amount_positive'),
@@ -4496,7 +4496,7 @@ class FiscalYearClose(models.Model):
 
     class Meta:
         ordering = ('-fiscal_year',)
-        verbose_name = "Fiscal Year Close"
+        verbose_name = "fiscal year close"
         permissions = (
             ('close_fiscalyear', 'Close a fiscal year and record its year-end transfers'),
         )
@@ -4705,6 +4705,7 @@ class MultiBilling(ISDRecord):
 
     class Meta:
         db_table = 'events_multibilling'
+        verbose_name = 'multi-bill'
         ordering = ('-date_billed', 'date_paid')
 
     @property
@@ -4803,7 +4804,7 @@ class MultiBillingCharge(models.Model):
 
     class Meta:
         ordering = ('pk',)
-        verbose_name = "Multi-bill charge"
+        verbose_name = "multi-bill charge"
         constraints = (
             models.CheckConstraint(
                 condition=(Q(kind='percent', percent__isnull=False, unit_price__isnull=True)
@@ -4879,6 +4880,7 @@ class MultiBillingEmail(models.Model):
 
     class Meta:
         db_table = 'events_multibillingemail'
+        verbose_name = 'multi-bill email'
 
 
 delete_files_with_rows(MultiBillingEmail, 'invoice')
@@ -4917,8 +4919,8 @@ class NoBillNeeded(models.Model):
         help_text="Recorded by the site, not chosen by the Treasurer.")
 
     class Meta:
-        verbose_name = "No bill needed"
-        verbose_name_plural = "No bill needed"
+        verbose_name = "no bill needed"
+        verbose_name_plural = "no bill needed"
         constraints = (
             models.CheckConstraint(condition=~Q(reason='other') | ~Q(note=''),
                                    name='finance_no_bill_needed_other_has_a_note'),
@@ -4977,7 +4979,7 @@ class RuleOverride(models.Model):
 
     class Meta:
         ordering = ('-created_on', '-pk')
-        verbose_name = "Override"
+        verbose_name = "override"
         indexes = [models.Index(fields=('content_type', 'object_id'),
                                 name='finance_override_record')]
 
@@ -5012,8 +5014,8 @@ class BooksTransfer(models.Model):
     decisions = models.JSONField(default=dict, blank=True, help_text="For an import: what was decided on the check page.")
 
     class Meta:
-        verbose_name = 'Books transfer'
-        verbose_name_plural = 'Books exports and imports'
+        verbose_name = 'books transfer'
+        verbose_name_plural = 'books exports and imports'
         ordering = ('-at', '-pk')
         permissions = (
             ('transfer_books', 'Export the books file, or import one (with superuser)'),

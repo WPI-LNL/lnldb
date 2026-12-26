@@ -6,7 +6,7 @@ left of something, works out a figure from it and writes that. Two people doing 
 same figure, and the second would write over the first. So a change takes the lock here before it reads anything, and
 whoever comes second waits the moment the first takes, then reads what the first left.
 
-There is one lock for the whole of the books, on the Finance Configuration row, and not one for each row a change
+There is one lock for the whole of the books, on the Finance configuration row, and not one for each row a change
 touches. Which rows those are is only known once some are read (a credit reaches its purchase, that purchase's
 encumbrance and the bills a payment covered), and with a single lock two people can never each hold what the other waits
 for. The cost is that changes to the books queue behind each other, which a club with one Treasurer doesn't notice.

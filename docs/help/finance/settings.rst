@@ -23,17 +23,17 @@ most likely to need:
 ==================================  ===================================================================================
 Table                               What it holds
 ==================================  ===================================================================================
-Finance Configuration               The handful of settings below.
-Workday Funds                       The Workday funds a client can pay from, and which mark a student organization
+Finance configuration               The handful of settings below.
+Workday funds                       The Workday funds a client can pay from, and which mark a student organization
                                     (below).
-LNL Spend Categories                LNL's own spending categories.
-Spend Category Suggestion Rules     Which Workday code or wording fills in which spend category.
-Fund Sources                        The funds (Legacy, SGA Budget, SGA Funding Request, SGA Mandatory Transfer) and
+LNL spend categories                LNL's own spending categories.
+Spend category suggestion rules     Which Workday code or wording fills in which spend category.
+Fund sources                        The funds (Legacy, SGA Budget, SGA Funding Request, SGA Mandatory Transfer) and
                                     how each one behaves.
-Non-Event Revenue Sources           The kinds of income that aren't event billing, and the fund each goes into.
-Partition Codes                     The two accounts, 226-AG and 315-AG, and which side each starts on.
-CSV Column Aliases                  Other names for Workday's columns, for when Workday renames one.
-Service Colors                      The color of each service on the dashboard's charts. One without a row takes the next free color.
+Non-event revenue sources           The kinds of income that aren't event billing, and the fund each goes into.
+Partition codes                     The two accounts, 226-AG and 315-AG, and which side each starts on.
+CSV column aliases                  Other names for Workday's columns, for when Workday renames one.
+Service colors                      The color of each service on the dashboard's charts. One without a row takes the next free color.
 Books exports and imports           Every copy of the books taken, and the button that takes one (below). It is under
                                     **Finance records**.
 ==================================  ===================================================================================
@@ -46,7 +46,7 @@ A change there that moves a closed year's figures, a balance or a bill already s
 so. Every table keeps its history: open a row and click `History` to see who changed it, and to put an old version back.
 
 
-Finance Configuration
+Finance configuration
 ---------------------
 
 ==================================================  ===================================================================
@@ -69,7 +69,7 @@ Billing digest: waiting on approval after (days)    How long after an ISD was cr
 ==================================================  ===================================================================
 
 
-Workday Funds
+Workday funds
 -------------
 
 These are the funds the worktag forms offer: the client's page, the bill's worktag form and the bill itself. Each has
@@ -110,7 +110,7 @@ Suggestion Rules
 When an import warns that **no spend category rule covers** a Workday category, add a rule and every line with that
 category (in the queue now and in every future import) fills itself in.
 
-#. Under `Spend Category Suggestion Rules`, click `Add`.
+#. Under `Spend category suggestion rules`, click `Add`.
 #. **Match field:** usually *Workday's own spend category*.
 #. **Match how:** *Is exactly*.
 #. **Pattern:** the Workday category exactly as the warning wrote it.

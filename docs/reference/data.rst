@@ -25,8 +25,14 @@ here. ``helpers/admin.py`` holds what the lists share:
 - ``OneRowMixin``: a page of settings. Its link opens the form, and the row can't be deleted or added twice.
 - ``OrderedListAdmin``: a list with an order and an *Active* tick, both changed in the list.
 - ``KeepsMixin``: refuses to delete a row the site needs, from its page and from the list. ``kept`` gives the reasons and
-  ``instead`` what to do. ``KeepsPurposeMixin`` keeps every row with a ``purpose``.
+  ``instead`` what to do. ``kept_by`` names the relations whose rows a deletion would take along or empty, such as an
+  event's crew. ``KeepsPurposeMixin`` keeps every row with a ``purpose``.
+- ``PicksMixin``: ``autocomplete_fields`` for whoever may open the list they search. Anyone else gets the plain menu, or a
+  box for the number where the field is in ``raw_id_fields``.
 - ``flag_action``: sets a field on the ticked rows and records each one, which ``queryset.update`` doesn't.
+
+A list that sets ``name_in_pickers(row)`` says what its rows are called in those pickers, such as an event's name with its
+date. No picker has the icon that deletes what is picked, and in a list pickers have no icons (``base_site.html``).
 
 The same test opens every list, add page and change page as a superuser, an officer and the AVP, and checks that no list
 asks the database more as it grows. Officers hold every permission the AVP does (``fixtures/groups.json`` and migration

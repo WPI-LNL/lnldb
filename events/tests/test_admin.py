@@ -1,5 +1,5 @@
-"""Tests of the events pages in the Django admin: an event's history, a visibility picked there, its bills, the price list
-an event was billed at, how clients sort, who may use the actions, and how much an event's rows ask the database."""
+"""Tests of the events pages in the Django admin: an event's history, a visibility picked there, its bills, adding one,
+price lists and next year's, how clients sort, who may use the actions, and how much an event's rows ask the database."""
 import datetime
 import uuid
 from types import SimpleNamespace
@@ -7,6 +7,7 @@ from unittest import mock
 
 import reversion
 from django.contrib.admin import site
+from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db import connection
 from django.test import SimpleTestCase
@@ -16,11 +17,15 @@ from django.utils import timezone
 from reversion.models import Version
 
 from data.tests.util import ViewTestCase
-from events.models import (CCReport, Event, Event2019, EventAttachment, EventKind, Extra, ExtraInstance, Hours,
-                           LocationRole, OrganizationTransfer, PostEventSurvey, Pricelist, Quote, ServiceInstance, ServicePrice, StatusChange, SurveyResponse)
-from events.tests.generators import (crew_row, Event2019Factory, EventFactory, CategoryFactory, OrgFactory, ServiceFactory,
-                                     UserFactory)
-from finance.models import Billing
+from events.admin import next_years
+from events.models import (Building, CCReport, Discount, DiscountPrice, Document, Event, Event2019, EventAttachment,
+                           EventDiscount, EventFee, EventGroup, EventKind, Extra, ExtraInstance, ExtraPrice, Fee, FeePrice,
+                           Hours, LocationRole, OfficeHour, OrganizationTransfer, Position, PostEventSurvey, Pricelist,
+                           PullItem, Quote, ServiceInstance, ServicePrice, StatusChange, SurveyResponse, Term)
+from events.tests.generators import (crew_row, Event2019Factory, EventFactory, CategoryFactory, LocationFactory, OrgFactory,
+                                     ServiceFactory, UserFactory)
+from finance.models import Billing, MultiBilling
+from meetings.models import MeetingType, TermMeeting
 
 
 class EventAdminHistoryTests(ViewTestCase):
@@ -162,6 +167,210 @@ class BilledPricelistTests(ViewTestCase):
         self.assertEqual(Pricelist.objects.get(name="FY28").serviceprice_set.get().cost, 120)
 
 
+class NextYearsPricesTests(ViewTestCase):
+    """ Next year's price list starts as a copy of this year's, and one page changes every price of a service. """
+
+    def setUp(self):
+        super().setUp()
+        self.user.is_superuser = True
+        self.user.save()
+        self.this_year = Pricelist.objects.create(name='FY27', is_default_pricelist=True, rental_fee_percentage=12)
+        self.service, category = ServiceFactory.create(longname='Example rig'), CategoryFactory.create()
+        self.price = ServicePrice.objects.create(pricelist=self.this_year, service=self.service, cost=100)
+        ExtraPrice.objects.create(pricelist=self.this_year, cost=5,
+                                  extra=Extra.objects.create(name='Hazer', cost=1, category=category))
+        self.fee, self.discount = Fee.objects.create(name='Example fee'), Discount.objects.create(name='Example discount')
+        FeePrice.objects.create(pricelist=self.this_year, fee=self.fee, percent=10)
+        DiscountPrice.objects.create(pricelist=self.this_year, discount=self.discount, percent=20)
+
+    def start(self, *lists):
+        return self.client.post(reverse('admin:events_pricelist_changelist'), {
+            'action': 'start_next_year', '_selected_action': [each.pk for each in lists]}, follow=True)
+
+    def test_it_has_every_price_and_new_events_wait_for_it(self):
+        self.start(self.this_year)
+        new = Pricelist.objects.get(name='FY28')
+        self.assertEqual((new.is_default_pricelist, new.rental_fee_percentage), (False, 12))
+        self.assertEqual([new.serviceprice_set.get().cost, new.extraprice_set.get().cost,
+                          new.feeprice_set.get().percent, new.discountprice_set.get().percent], [100, 5, 10, 20])
+        self.price.refresh_from_db()
+        self.assertEqual((self.price.pricelist, self.this_year.serviceprice_set.count()), (self.this_year, 1))
+
+    def test_one_there_already_is_opened_and_not_made_twice(self):
+        there = Pricelist.objects.create(name='FY28')
+        self.assertContains(self.start(self.this_year), 'There is a FY28 already')
+        self.assertFalse(there.serviceprice_set.exists())
+        self.assertContains(self.start(self.this_year, there), 'Tick the one list')
+        self.assertEqual(Pricelist.objects.count(), 2)
+
+    def test_what_the_next_one_is_called(self):
+        self.assertEqual([next_years(name) for name in ('FY27', 'FY99', '2026-09', 'Outside clients')],
+                         ['FY28', 'FY100', '2026-10', 'Copy of Outside clie'])
+
+    def test_the_lists_say_what_things_cost_now(self):
+        self.assertContains(self.client.get(reverse('admin:events_service_changelist')), '$100')
+        self.assertContains(self.client.get(reverse('admin:events_fee_changelist')), '10%')
+
+    def test_a_row_says_what_it_prices_and_asks_no_more_as_the_list_grows(self):
+        url = reverse('admin:events_pricelist_change', args=[self.this_year.pk])
+        self.assertContains(self.client.get(url), 'name="serviceprice_set-0-service" value="%d">Example rig' % self.service.pk)
+        self.assertQueriesHold(url, lambda rows: [ServicePrice.objects.create(
+            pricelist=self.this_year, service=ServiceFactory.create(), cost=1) for _ in range(rows)])
+
+    def test_a_services_page_changes_its_price_and_its_history_puts_it_back(self):
+        url = reverse('admin:events_service_change', args=[self.service.pk])
+
+        def save(cost):
+            answer = self.client.post(url, {
+                'longname': 'Example rig', 'category': self.service.category_id, 'base_cost': 0, 'enabled_event2019': 'on',
+                'serviceprice_set-TOTAL_FORMS': 1, 'serviceprice_set-INITIAL_FORMS': 1,
+                'serviceprice_set-0-id': self.price.pk, 'serviceprice_set-0-service': self.service.pk,
+                'serviceprice_set-0-pricelist': self.this_year.pk, 'serviceprice_set-0-cost': cost,
+                'prompts-TOTAL_FORMS': 0, 'prompts-INITIAL_FORMS': 0})
+            self.assertEqual(answer.status_code, 302)
+            self.price.refresh_from_db()
+            return self.price.cost
+        self.assertEqual((save(120), save(150)), (120, 150))
+        first = Version.objects.get_for_object(self.service).last()
+        page = self.client.get(reverse('admin:events_service_revision', args=[self.service.pk, first.pk]))
+        prices = next(found for found in page.context['inline_admin_formsets'] if found.opts.model is ServicePrice)
+        self.assertEqual(prices.formset.forms[0]['cost'].value(), 120)
+
+    def test_a_fee_or_discount_an_event_has_is_kept(self):
+        event = Event2019Factory.create()
+        EventFee.objects.create(event=event, fee=self.fee)
+        EventDiscount.objects.create(event=event, discount=self.discount)
+        for row in (self.fee, self.discount):
+            page = self.client.post(reverse('admin:events_%s_delete' % row._meta.model_name, args=[row.pk]), {'post': 'yes'})
+            self.assertContains(page, 'Leave it off the next price list')
+            self.assertTrue(type(row).objects.filter(pk=row.pk).exists())
+
+
+    def test_a_price_events_still_go_by_is_kept(self):
+        """ On the list's page and on the service's: with it gone, the event would come to less without a word. """
+        event = Event2019Factory.create(pricelist=self.this_year)
+        line = ServiceInstance.objects.create(event=event, service=self.service)
+        listed = {'name': 'FY27', 'rental_fee_percentage': 12}
+        for name in ('extraprice', 'feeprice', 'discountprice'):
+            listed.update({name + '_set-TOTAL_FORMS': 0, name + '_set-INITIAL_FORMS': 0})
+        service = {'longname': 'Example rig', 'category': self.service.category_id, 'base_cost': 0,
+                   'prompts-TOTAL_FORMS': 0, 'prompts-INITIAL_FORMS': 0}
+        gone = {'serviceprice_set-TOTAL_FORMS': 1, 'serviceprice_set-INITIAL_FORMS': 1,
+                'serviceprice_set-0-id': self.price.pk, 'serviceprice_set-0-service': self.service.pk,
+                'serviceprice_set-0-pricelist': self.this_year.pk, 'serviceprice_set-0-cost': 100,
+                'serviceprice_set-0-DELETE': 'on'}
+        pages = ((reverse('admin:events_pricelist_change', args=[self.this_year.pk]), listed),
+                 (reverse('admin:events_service_change', args=[self.service.pk]), service))
+        for page, data in pages:
+            self.assertContains(self.client.post(page, {**data, **gone}), 'Example rig is on events that go by its price on FY27')
+            self.assertTrue(ServicePrice.objects.exists())
+        line.frozen_unit_price = 100
+        line.save()
+        self.assertEqual(self.client.post(pages[0][0], {**listed, **gone}).status_code, 302)
+        self.assertFalse(ServicePrice.objects.exists())
+
+
+class ClientPageTests(ViewTestCase):
+    """ A client's notes and what it pays from, in the admin, for whoever sees them on the site. """
+
+    def test_what_someone_may_not_see_is_left_off_and_kept(self):
+        client = OrgFactory.create(name='Example Club', notes='Pays late', worktag='1234-CC', delinquent=True)
+        self.user.is_superuser = False
+        self.user.save()
+        self.user.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label='events', codename__in=['view_organization', 'change_organization']))
+        page = reverse('admin:events_organization_change', args=[client.pk])
+        clients = reverse('admin:events_organization_changelist')
+        data = {'name': 'Renamed Club', 'exec_email': 'club@example.com', 'phone': '5085550100', 'address': '-',
+                'user_in_charge': client.user_in_charge_id, 'associated_users': str(self.user.pk),
+                'notes': 'x', 'worktag': '9999-CC', 'workday_fund': ''}
+
+        def boxes():
+            return set(self.client.get(page).context['adminform'].form.fields) & {
+                'notes', 'delinquent', 'worktag', 'workday_fund'}
+        self.assertEqual(boxes(), set())
+        self.assertNotContains(self.client.get(page), 'Pays late')
+        self.assertNotContains(self.client.get(clients, {'q': '1234-CC'}), 'Example Club')
+        answer = self.client.post(page, data)
+        self.assertEqual(answer.status_code, 302, answer.context and answer.context['adminform'].form.errors)
+        client.refresh_from_db()
+        self.assertEqual((client.name, client.notes, client.worktag, client.delinquent),
+                         ('Renamed Club', 'Pays late', '1234-CC', True))
+
+        def give(name):
+            self.user.user_permissions.add(Permission.objects.get(codename=name, content_type__app_label='events'))
+        give('view_org_notes')
+        self.assertEqual(boxes(), {'notes', 'delinquent'})
+        give('show_org_billing')
+        self.assertContains(self.client.get(page), '1234-CC')
+        self.assertEqual(boxes(), {'notes', 'delinquent'})  # to read
+        give('edit_org_billing')
+        self.assertEqual(boxes(), {'notes', 'delinquent', 'worktag', 'workday_fund'})
+        self.assertContains(self.client.get(clients, {'q': '1234-CC'}), 'Renamed Club')
+
+
+class AddedInTheAdminTests(ViewTestCase):
+    """ An event added in the admin starts as one added on the site does. """
+
+    def setUp(self):
+        super().setUp()
+        self.user.is_superuser = True
+        self.user.save()
+
+    def test_only_a_current_event_is_added_and_it_starts_as_the_sites_do(self):
+        listed = Pricelist.objects.create(name='FY27', is_default_pricelist=True)
+        kind, place = EventKind.for_purpose(EventKind.Purpose.DEFAULT), LocationFactory.create()
+        page = self.client.get(reverse('admin:events_baseevent_add'), follow=True)
+        self.assertContains(page, 'Add 2019 event')
+        self.assertEqual(self.client.get(reverse('admin:events_event_add')).status_code, 403)
+        data = {'event_name': 'Invented Banquet', 'kind': kind.pk, 'visibility': 'officers', 'location': place.pk,
+                'datetime_start_0': '2026-09-05', 'datetime_start_1': '18:00', 'datetime_end_0': '2026-09-05',
+                'datetime_end_1': '20:00'}
+        for inline in page.context['inline_admin_formsets']:
+            prefix = inline.formset.prefix
+            data.update({prefix + '-TOTAL_FORMS': 0, prefix + '-INITIAL_FORMS': 0})
+        answer = self.client.post(reverse('admin:events_baseevent_add') + page.redirect_chain[-1][0], data)
+        self.assertEqual(answer.status_code, 302, answer.context and answer.context['adminform'].form.errors)
+        event = Event2019.objects.get()
+        self.assertEqual((event.submitted_by, event.pricelist, event.uses_new_discounts), (self.user, listed, True))
+        self.assertTrue(event.submitted_ip)
+
+    def test_the_crew_is_shown_with_its_departments_and_changed_on_the_event(self):
+        event = Event2019Factory.create()
+        crew_row(event=event, person=self.user)
+        page = self.client.get(reverse('admin:events_event2019_change', args=[event.pk]))
+        crew = next(found for found in page.context['inline_admin_formsets'] if found.opts.model is Position)
+        self.assertEqual((crew.has_add_permission, crew.has_change_permission), (False, False))
+        self.assertContains(page, reverse('events:detail', args=[event.pk]) + '#crew')
+
+
+class PickersTests(ViewTestCase):
+    """ What a box offers as a name is typed. """
+
+    def test_a_place_comes_with_its_building_and_an_event_with_its_day(self):
+        self.user.is_superuser = True
+        self.user.save()
+        building = Building.objects.create(name='Invented Hall', shortname='IH')
+        LocationFactory.create(name='Lounge', building=building)
+        Event2019Factory.create(event_name='Invented Banquet',
+                                datetime_start=timezone.make_aware(datetime.datetime(2026, 9, 5, 18)))
+
+        def offered(app, model, field, term):
+            answer = self.client.get(reverse('admin:autocomplete'), {
+                'app_label': app, 'model_name': model, 'field_name': field, 'term': term})
+            return [found['text'] for found in answer.json()['results']]
+        self.assertEqual(offered('events', 'event2019', 'location', 'invented'), ['Lounge, Invented Hall'])
+        self.assertEqual(offered('finance', 'billing', 'event', 'banquet'), ['Invented Banquet, Sept. 5, 2026'])
+
+    def test_someone_who_may_not_see_the_people_types_a_number(self):
+        event = Event2019Factory.create()
+        self.user.user_permissions.add(*Permission.objects.filter(content_type__app_label='events', codename__in=[
+            'view_hidden_event', 'event_view_sensitive', 'view_event_billing', 'change_event2019']))
+        page = self.client.get(reverse('admin:events_event2019_change', args=[event.pk]))
+        self.assertContains(page, '<input type="text" name="contact"')
+        self.assertContains(page, '<select name="group"')
+
+
 class KeptRowsTests(ViewTestCase):
     """ What the site can't do without, and what clients answered, stay in the admin. """
 
@@ -178,6 +387,87 @@ class KeptRowsTests(ViewTestCase):
         else:
             self.client.post(reverse(name + 'delete', args=[row.pk]), {'post': 'yes'})
         return not type(row).objects.filter(pk=row.pk).exists()
+
+    def keeps(self, row, *reasons):
+        """Neither way of deleting it works, and its page says why."""
+        page = self.client.post(reverse('admin:events_%s_delete' % row._meta.model_name, args=[row.pk]), {'post': 'yes'})
+        for reason in reasons:
+            self.assertContains(page, reason)
+        self.assertFalse(self.delete(row))
+        self.assertFalse(self.delete(row, several=True))
+
+    def test_a_client_with_events_or_bills(self):
+        booked, payer, billed, default = (OrgFactory.create(name=name) for name in ('Booked', 'Payer', 'Billed', 'Default'))
+        Event2019Factory.create().org.add(booked)
+        Event2019Factory.create(billing_org=payer)
+        MultiBilling.objects.create(org=billed, date_billed=datetime.date(2026, 9, 5), amount=10)
+        EventKind.objects.update(default_payer=default)
+        for client in (booked, payer, billed, default):
+            with self.subTest(client=client):
+                self.keeps(client, 'Archive it instead.')
+        self.assertTrue(self.delete(OrgFactory.create(name='Spare')))
+
+    def test_an_event_somebody_worked_on_or_that_was_quoted(self):
+        def event():
+            return Event2019Factory.create()
+        crewed, worked, reported, quoted, old, billed = event(), event(), event(), event(), EventFactory.create(), event()
+        crew_row(event=crewed, person=self.user)
+        Hours.objects.create(event=worked, user=self.user, hours=2, category=CategoryFactory.create())
+        CCReport.objects.create(event=reported, crew_chief=self.user, report='It went well.')
+        Document.objects.create(event=quoted, kind=Document.Kind.QUOTE, version=1, total=10)
+        old.crew.add(self.user)
+        Billing.objects.create(event=billed, date_billed=datetime.date(2026, 9, 5), amount=10)
+        for row in (crewed, worked, reported, quoted, old, billed):
+            with self.subTest(row=row):
+                self.keeps(row, 'Cancel it on its own page instead.')
+                self.client.post(reverse('admin:events_baseevent_changelist'), {
+                    'action': 'delete_selected', '_selected_action': [row.pk], 'post': 'yes'})
+                self.assertTrue(type(row).objects.filter(pk=row.pk).exists())
+        self.assertTrue(self.delete(event()))
+
+    def test_a_group_with_a_report_crew_or_a_quote(self):
+        reported, crewed, quoted = (EventGroup.objects.create(name=name) for name in ('One', 'Two', 'Three'))
+        CCReport.objects.create(group=reported, crew_chief=self.user, report='It went well.')
+        crew_row(group=crewed, person=self.user)
+        Document.objects.create(group=quoted, kind=Document.Kind.QUOTE, version=1, total=10)
+        for group in (reported, crewed, quoted):
+            with self.subTest(group=group):
+                self.keeps(group, 'Take its events out of it')
+        self.assertTrue(self.delete(EventGroup.objects.create(name='Spare')))
+
+    def test_what_events_booked(self):
+        old, now, extra = ServiceFactory.create(), ServiceFactory.create(), Extra.objects.create(
+            name='Mirror ball', cost=5, desc='-', category=CategoryFactory.create())
+        EventFactory.create().otherservices.add(old)
+        event = Event2019Factory.create()
+        ServiceInstance.objects.create(event=event, service=now)
+        ExtraInstance.objects.create(event=event, extra=extra, quant=1)
+        self.keeps(old, 'Untick Offered instead')
+        self.keeps(now, 'Untick Offered instead')
+        self.keeps(extra, 'Tick Retired instead')
+        self.assertTrue(self.delete(ServiceFactory.create()))
+
+    def test_a_place_a_building_a_term_and_a_price_list(self):
+        held, stored, default = (LocationFactory.create(name=name) for name in ('Office', 'Store', 'Hall'))
+        term = Term.objects.create(year=2031, term='A', classes_start=datetime.date(2031, 8, 25),
+                                   classes_end=datetime.date(2031, 10, 10))
+        TermMeeting.objects.create(term=term, day=3, start=datetime.time(17), end=datetime.time(18),
+                                   meeting_type=MeetingType.objects.create(name='Example meeting'))
+        OfficeHour.objects.create(officer=self.user, location=held, day=1, hour_start=datetime.time(12),
+                                  hour_end=datetime.time(13), term=Term.objects.create(
+                                      year=2031, term='B', classes_start=datetime.date(2031, 10, 20),
+                                      classes_end=datetime.date(2031, 12, 12)))
+        PullItem.objects.create(event=Event2019Factory.create(), source=stored, item='Cable')
+        EventKind.objects.update(default_location=default)
+        for place in (held, stored, default):
+            with self.subTest(place=place):
+                self.keeps(place, 'Untick what it is offered for instead')
+        self.keeps(held.building, 'Move its places')
+        self.keeps(term, 'Change its dates instead')
+        listed = Pricelist.objects.create(name='FY31')
+        Event2019Factory.create(pricelist=listed)
+        self.keeps(listed, 'leave this one')
+        self.assertTrue(self.delete(LocationFactory.create(name='Spare')))
 
     def test_the_last_main_role_and_the_last_client_facing_kind(self):
         for model, only, name in ((LocationRole, {'purpose': 'main'}, {'name': 'Only'}),
@@ -249,16 +539,14 @@ class ClientSortingTests(ViewTestCase):
         self.assertEqual(set(Organization.objects.filter(pk__in=[first.pk, second.pk])
                              .values_list('category', flat=True)), {category.pk})
 
-    def test_an_events_people_are_asked_for_by_number_and_not_in_a_menu_of_every_account(self):
+    def test_an_events_people_are_picked_by_typing_and_not_in_a_menu_of_every_account(self):
         from events.tests.generators import UserFactory
         someone = UserFactory.create(first_name='Invented', last_name='Bystander')
         for event, name in ((Event2019Factory.create(), 'events_event2019'), (EventFactory.create(), 'events_event')):
             page = self.client.get(reverse('admin:%s_change' % name, args=[event.pk]))
-            for field in ('submitted_by', 'contact', 'lnl_contact', 'hours-0-user'):
-                self.assertContains(page, '<input type="text" name="%s"' % field)
-                self.assertNotContains(page, '<select name="%s"' % field)
-            if name == 'events_event2019':
-                self.assertNotContains(page, str(someone))
+            for field in ('submitted_by', 'contact', 'lnl_contact', 'user'):
+                self.assertContains(page, 'data-field-name="%s"' % field)
+            self.assertNotContains(page, str(someone))
 
     def test_an_officer_with_the_admin_may_say_what_a_category_counts_as(self):
         from importlib import import_module
@@ -383,7 +671,7 @@ class EventRowsTests(ViewTestCase):
         self.assertNotIn('JOIN', files[0])
 
     def test_a_row_with_a_person_asks_only_who_they_are(self):
-        """ A person asked for by number has their name beside the box, which is the one look-up a row. """
+        """ The box shows the name of who is picked, which is the one look-up a row. The crew is only shown. """
         def asked():
             with CaptureQueriesContext(connection) as queries:
                 self.assertOk(self.client.get(self.url))
@@ -398,9 +686,9 @@ class EventRowsTests(ViewTestCase):
         asked()  # the first look fills Django's own caches
         two = asked()
         add(3)
-        self.assertEqual(asked() - two, 2 * 3)
+        self.assertEqual(asked() - two, 3)
 
-    def test_people_are_asked_for_by_number_on_a_client_a_transfer_and_a_2012_events_crew(self):
+    def test_people_are_picked_by_typing_on_a_client_a_transfer_and_a_2012_events_crew(self):
         owner, member = UserFactory.create(), UserFactory.create()
         someone = UserFactory.create(first_name='Invented', last_name='Bystander')
         org = OrgFactory.create(name='Invented Club', user_in_charge=owner)
@@ -414,9 +702,8 @@ class EventRowsTests(ViewTestCase):
             self.assertEqual(page.status_code, 200, name)
             self.assertNotContains(page, str(someone))
 
-        # Typed as numbers with commas between them, a client's people are saved as they were from the menu
         saved = self.client.post(reverse('admin:events_organization_change', args=[org.pk]), {
-            'name': 'Invented Club', 'phone': '(508) 555-0100', 'exec_email': 'club@example.com', 'email_exec': 'on',
-            'user_in_charge': owner.pk, 'associated_users': '%d,%d' % (member.pk, someone.pk)})
+            'name': 'Invented Club', 'phone': '(508) 555-0100', 'exec_email': 'club@example.com',
+            'user_in_charge': owner.pk, 'associated_users': [member.pk, someone.pk]})
         self.assertEqual(saved.status_code, 302, saved.context and saved.context['adminform'].form.errors)
         self.assertEqual(set(org.associated_users.all()), {member, someone})

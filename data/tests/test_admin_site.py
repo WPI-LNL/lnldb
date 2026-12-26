@@ -117,7 +117,8 @@ class EveryPageTests(ViewTestCase):
                         # The one-row pages lead on without asking, and the form they lead to asks.
                         if not allowed and status == 302:
                             continue
-                        self.assertEqual(self.client.get(url).status_code, status if allowed else 403)
+                        # Adding an event leads on to the one kind of event that is added.
+                        self.assertEqual(self.client.get(url, follow=status == 200).status_code, status if allowed else 403)
 
     def test_no_list_asks_more_as_it_grows(self):
         self.sign_in('superuser')

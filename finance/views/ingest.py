@@ -256,8 +256,8 @@ def _report_import(request, result, dry_run=False):
     if unmapped:
         messages.warning(
             request,
-            "No spend category rule covers %s. Add one under Spend Category Suggestion "
-            "Rules in the admin and those lines will fill themselves in: %s"
+            "No spend category rule covers %s. Add one under Spend category suggestion "
+            "rules in the admin and those lines will fill themselves in: %s"
             % ("these Workday categories" if len(unmapped) > 1 else "this Workday category",
                name_a_few(("%s (%s line%s)" % (name, count, '' if count == 1 else 's')
                            for name, count in unmapped), PREVIEW_ROWS)))

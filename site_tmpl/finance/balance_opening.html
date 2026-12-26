@@ -81,7 +81,7 @@
                             {% for account in skipped %}{{ account.code }}{% if not forloop.last %}, {% endif %}{% endfor %}
                             ha{{ skipped|pluralize:"s,ve" }} no carry-forward fund held in
                             {{ skipped|pluralize:"it,them" }}, so there is nothing for the rest to belong to.
-                            Set one under Fund Sources in the admin.
+                            Set one under Fund sources in the admin.
                         </p>
                     {% endif %}
                 </div>

@@ -539,3 +539,6 @@ class UserPreferences(Model):
     meeting_invites_all = BooleanField(
         default=False, help_text='Calendar invites for every kind of meeting, new kinds too, whatever is ticked.'
     )
+
+    class Meta:
+        verbose_name_plural = 'user preferences'

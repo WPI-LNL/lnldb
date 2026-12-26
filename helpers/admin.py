@@ -71,16 +71,30 @@ class OneRowMixin:
         return False
 
 
+class PicksMixin:
+    """``autocomplete_fields`` for whoever may see the list a name is looked up in. For anyone else the box is a number if
+    it is in ``raw_id_fields`` too, else a menu. Goes before the admin or inline class."""
+
+    def get_autocomplete_fields(self, request):
+        return [name for name in super().get_autocomplete_fields(request) if self.admin_site.get_model_admin(
+            self.model._meta.get_field(name).related_model).has_view_permission(request)]
+
+
 class KeepsMixin:
     """Refuses to delete a row the site can't do without, on its own page and when several are ticked, and says why
     where Django lists what still uses a row. Goes before the admin class."""
 
     #: What to do instead. Shown above the reasons, Django's own (a ``PROTECT`` key) included.
     instead = ''
+    #: What keeps a row besides, where deleting it would take that along or empty a box: the relation's name in a filter,
+    #: and what the row has then.
+    kept_by = {}
 
     def kept(self, rows):
         """Why some of these can't go, a line for each."""
-        return ()
+        ticked = self.model._base_manager.filter(pk__in=[row.pk for row in rows]) if self.kept_by else ()
+        return ['%s has %s' % (row, words) for relation, words in self.kept_by.items()
+                for row in ticked.filter(**{relation + '__isnull': False}).distinct()]
 
     def get_deleted_objects(self, objs, request):
         deleted, counts, lacking, protected = super().get_deleted_objects(objs, request)
@@ -96,7 +110,8 @@ class KeepsPurposeMixin(KeepsMixin):
     instead = "Give its purpose to another first, and empty it here."
 
     def kept(self, rows):
-        return ['%s: the site uses it for "%s"' % (row, row.get_purpose_display()) for row in rows if row.purpose]
+        return [*super().kept(rows),
+                *('%s: the site uses it for "%s"' % (row, row.get_purpose_display()) for row in rows if row.purpose)]
 
 
 def last_of(rows, **needed):

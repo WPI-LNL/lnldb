@@ -755,7 +755,7 @@ class BaseEvent(PolymorphicModel):
         raise NotImplementedError('You did not implement eventcount in your subclass!')
 
     class Meta:
-        verbose_name = 'Event'
+        verbose_name = 'event'
         permissions = (
             ("view_events", "Show an event that isn't hidden"),
             ("add_raw_event", "Use the editor to create an event"),
@@ -1064,7 +1064,7 @@ class Event(BaseEvent):
         return {service.category for service in self.eventservices}
 
     class Meta:
-        verbose_name = '2012 Event'
+        verbose_name = '2012 event'
 
 
 # do not use ignore_duplicates=True because it does not follow relations (and is slow)
@@ -1333,7 +1333,7 @@ class Event2019(BaseEvent):
                 for category in sorted(self.categories, key=lambda c: (c.order, c.name))]
 
     class Meta:
-        verbose_name = '2019 Event'
+        verbose_name = '2019 event'
 
 
 class StatusChange(models.Model):
@@ -1388,9 +1388,9 @@ class Location(models.Model):
     where gear is kept.
     """
     name = models.CharField(max_length=64)
-    setup_only = models.BooleanField(default=False)
-    show_in_wo_form = models.BooleanField(default=True, verbose_name="Event Location")
-    available_for_meetings = models.BooleanField(default=False)
+    setup_only = models.BooleanField("LNL's own", default=False, help_text="Offered for office hours and setups.")
+    show_in_wo_form = models.BooleanField(default=True, verbose_name="for events", help_text="Offered for events.")
+    available_for_meetings = models.BooleanField("for meetings", default=False, help_text="Offered for meetings.")
     holds_equipment = models.BooleanField(default=False)
 
     building = models.ForeignKey(Building, on_delete=models.CASCADE)
@@ -1457,7 +1457,7 @@ def _on_list(event, prices, **item):
 class EventFee(models.Model):
     """A fee on an event, with its percentage and what it covers once the event's prices are frozen."""
     event = models.ForeignKey(Event2019, on_delete=models.CASCADE, db_column='event2019_id', related_name='fee_rows')
-    fee = models.ForeignKey('Fee', on_delete=models.CASCADE)
+    fee = models.ForeignKey('Fee', on_delete=models.PROTECT)
     frozen_percent = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, editable=False)
     frozen_categories = models.JSONField(null=True, blank=True, editable=False,
                                          help_text="The categories it covered then, their names by their ids.")
@@ -1492,7 +1492,7 @@ class EventDiscount(models.Model):
     ones came from what is booked, and go when it no longer earns them (``pricing.apply_automatic_discounts``)."""
     event = models.ForeignKey(Event2019, on_delete=models.CASCADE, db_column='event2019_id',
                               related_name='discount_rows')
-    discount = models.ForeignKey('Discount', on_delete=models.CASCADE)
+    discount = models.ForeignKey('Discount', on_delete=models.PROTECT)
     frozen_percent = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, editable=False)
     frozen_categories = models.JSONField(null=True, blank=True, editable=False,
                                          help_text="The categories it covered then, their names by their ids.")
@@ -1569,6 +1569,10 @@ class ExtraInstance(models.Model):
         return "%s ($%s)" % (self.extra.name, self.cost)
 
 
+#: What a price kept on the service or extra itself is for.
+NO_LIST = "Only used when an event's price list doesn't price it."
+
+
 class Extra(models.Model):
     """Something a client can add to a service at a price, for example a mirror ball or an extra microphone.
 
@@ -1576,12 +1580,12 @@ class Extra(models.Model):
     instead of a quantity.
     """
     name = models.CharField(max_length=64)
-    cost = models.DecimalField(max_digits=8, decimal_places=2)
-    desc = models.TextField()
+    cost = models.DecimalField("price with no price list", max_digits=8, decimal_places=2, help_text=NO_LIST)
+    desc = models.TextField("description")
     services = models.ManyToManyField('Service')
     category = models.ForeignKey('Category', on_delete=models.PROTECT)
-    disappear = models.BooleanField(default=False, help_text="Disappear this extra instead of disable")
-    checkbox = models.BooleanField(default=False, help_text='A tick box instead of a number.')
+    disappear = models.BooleanField("retired", default=False, help_text="No longer offered. Events that have it keep it.")
+    checkbox = models.BooleanField("yes or no", default=False, help_text='A tick box instead of a number.')
 
     def __str__(self):
         return self.name
@@ -1663,17 +1667,18 @@ class Service(models.Model):
 
     ``base_cost`` is the price when the event has no price list, or its list has no price for this service.
     """
-    longname = models.CharField(max_length=64)
-    base_cost = models.DecimalField(max_digits=8, decimal_places=2)
-    addtl_cost = models.DecimalField(max_digits=8, decimal_places=2)
+    longname = models.CharField("name", max_length=64)
+    base_cost = models.DecimalField("price with no price list", max_digits=8, decimal_places=2, default=0, help_text=NO_LIST)
+    #: Unused.
+    addtl_cost = models.DecimalField(max_digits=8, decimal_places=2, default=0)
     category = models.ForeignKey('Category', models.PROTECT)
 
     # What the service includes, shown under it on the services page and the event's page.
     help_desc = models.TextField("What it includes", null=True, blank=True, help_text="For clients, in plain words.")
 
     # Which event models can book it.
-    enabled_event2012 = models.BooleanField(default=False, verbose_name='Enabled for 2012 Events')
-    enabled_event2019 = models.BooleanField(default=True, verbose_name='Enabled for 2019 Events')
+    enabled_event2012 = models.BooleanField(default=False, verbose_name='offered on 2012 events')
+    enabled_event2019 = models.BooleanField(default=True, verbose_name='offered', help_text="Untick to retire it. Events that have it keep it.")
 
     def __str__(self):
         return self.longname
@@ -1728,8 +1733,11 @@ class Pricelist(models.Model):
     fees = models.ManyToManyField(Fee, through="FeePrice", related_name="pricelists")
     discounts = models.ManyToManyField(Discount, through="DiscountPrice", related_name="pricelists")
     extras = models.ManyToManyField(Extra, through="ExtraPrice", related_name="pricelists")
-    rental_fee_percentage = models.DecimalField(default=15, max_digits=8, decimal_places=2)
-    is_default_pricelist = models.BooleanField(default=False)
+    rental_fee_percentage = models.DecimalField(
+        "rental fee (%)", default=15, max_digits=8, decimal_places=2,
+        help_text="Added to gear hired from outside, on lines ticked for it.")
+    is_default_pricelist = models.BooleanField(
+        "used for new events", default=False, help_text="One list at a time: ticking this takes it from the other.")
 
     class Meta:
         verbose_name = 'price list'
@@ -2130,8 +2138,7 @@ class Organization(models.Model):
 
     class Meta:
         ordering = ['name']
-        verbose_name = "Client"
-        verbose_name_plural = "Clients"
+        verbose_name = "client"
         permissions = (('view_org', 'See an Organization\'s basic properties'),
                        ('list_org_events', 'View an Org\'s non-hidden events'),
                        ('list_org_hidden_events', 'View an Org\'s hidden events'),
@@ -2510,6 +2517,9 @@ class EventArbitrary(models.Model):
     key_value = models.DecimalField(max_digits=8, decimal_places=2)
     key_quantity = models.PositiveSmallIntegerField(default=1)
 
+    class Meta:
+        verbose_name = 'one-off charge'
+
     @property
     def totalcost(self):
         """Unit price times quantity."""
@@ -2773,7 +2783,7 @@ class OfficeHour(models.Model):
         permissions = (
             ('manage_hours', 'Manage Office Hours'),
         )
-        verbose_name = "Office Hour"
+        verbose_name = "office hour"
 
 
 class CrewAttendanceRecord(models.Model):

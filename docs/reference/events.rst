@@ -538,6 +538,13 @@ freeze takes today's price until the next quote or bill, and the Billing tab nam
 or days from the dates again, a typed number included.
 ``manage.py price_drift`` lists the billed events that had moved away from their bill before prices were frozen.
 
+**Price lists in the admin** (*Prices and services*). A price list's page has every service, extra, fee and discount with
+its price, by category. *Start next year's list from this one*, an action on the list of price lists, copies them all
+into a new list named for the next year ("FY27" gives "FY28") and opens it. The new list is used only once *Used for new
+events* is ticked, which takes the tick from the old one, and it isn't made twice. A service, extra, fee or discount shows its price on each list, and its list has *Price now*, from the list used
+for new events. To retire a service or an extra, untick *Offered*. To retire a fee or a discount, leave it off the next
+list (a discount also needs its required categories emptied).
+
 **A price that can't be worked out says so.** A fee or discount with no percentage on the event's price list, or services or extras
 booked with no price list, shows an error on the Billing tab (``pricing.problems``). Making a quote or reviewing the event then
 needs a reason.
@@ -627,6 +634,21 @@ The Django admin's event pages show all of an event, and its pages of hours, rep
 name the events they are about, so they open only for someone who holds
 ``view_hidden_event``, ``event_view_sensitive`` and ``view_event_billing`` as well as the admin's own permission
 for the model (``admin.SeesAllOfAnEvent``). Officers hold all three.
+
+An event's admin form shows the status without changing it, and lists the crew with a link to the event's *Crew* tab. A
+new event added there starts as one made on the site does (``making.prepare`` and ``settle``). A 2012 event can't be
+added. A client's notes, whether it owes LNL money, its fund and its worktag take the same permissions there as on the
+client form.
+
+**What the admin won't delete,** because something else would go with it or lose what it says, with what to do instead:
+
+- An event with crew, stagehands, hours, a report, a quote or a bill: cancel it. An empty one can go.
+- A group with a report, crew or a quote. A program or a group with events.
+- A client with events, or that pays for any, or has a bill: archive it.
+- A service, extra, fee or discount that an event has, and a price that events on the list still go by (ones not quoted or
+  billed). A price list that an event has.
+- A place with office hours, gear on a pull list or events, one a kind starts with, and a building with places.
+- A term with its weekly meetings set, or with office hours.
 
 The ties, in short:
 

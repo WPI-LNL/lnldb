@@ -1537,7 +1537,7 @@ turns. A page that changes money starts by taking one lock
 then works from what the first left: the encumbrance's new balance, or a line
 with nothing left to settle, which is refused in words.
 
-* **It is one lock for all of the books**, on the Finance Configuration row. A
+* **It is one lock for all of the books**, on the Finance configuration row. A
   change finds the rows it touches as it goes (a credit leads to its purchase,
   then to the purchase's encumbrance, then to the bills a payment covered), and
   with a lock on each of those, two people could each hold what the other waits
@@ -1680,7 +1680,7 @@ estimate noise, and it should be seen every time rather than absorbed unnoticed.
 
 How far an encumbrance stretches is not how near one must be for the queue row
 to warn that it is there. That is ``encumbrance_close_enough``, a quarter to start,
-because a warning about one that turns out not to fit costs a glance. Both are percents in *Finance Configuration*. What a
+because a warning about one that turns out not to fit costs a glance. Both are percents in *Finance configuration*. What a
 match drew is stored on its entries, so changing either figure changes no match
 already made.
 
@@ -3233,7 +3233,7 @@ waiting on the client at least
 ISDs waiting on approval at least ``digest_approval_days`` (21) days since
 they were created, and events at *Paid* or *No bill needed*, saying which
 the page will not close, or will ask why. That last list names the ten newest
-(``DIGEST_TO_CLOSE``) and counts the rest. The two limits are in *Finance Configuration*.
+(``DIGEST_TO_CLOSE``) and counts the rest. The two limits are in *Finance configuration*.
 Every fiscal year counts, test
 events are left out, and hidden ones are kept: the Treasurer bills them, and
 every bill email is already copied to that address. Nothing is sent when
@@ -3811,8 +3811,8 @@ Setting up a new install
    suggestion rules. All of it can be edited in the admin afterwards.
 2. Load ``fixtures/groups.json`` with the other fixtures. It is what gives
    Officers the finance permissions; see *Who holds them*.
-3. In the admin, open *Finance lists and settings* > *Finance Configuration* and check
-   the month the fiscal year starts, and in *Workday Funds* that 810 is
+3. In the admin, open *Finance lists and settings* > *Finance configuration* and check
+   the month the fiscal year starts, and in *Workday funds* that 810 is
    marked as student organizations'.
 4. **Import as far back as you mean to settle.** The books start on the first
    day of the fiscal year of the earliest line on file, and every imported line
@@ -4077,7 +4077,7 @@ fault. Its links use the first host in ``ALLOWED_HOSTS``, so that should be
 the site's own address.
 
 How many days a bill waits before it is listed is the Treasurer's, in
-*Finance Configuration*: 14 days waiting on the client and 21 waiting on
+*Finance configuration*: 14 days waiting on the client and 21 waiting on
 approval to start.
 
 Changing reference data
@@ -4138,7 +4138,7 @@ with it.
 **A field the queue fills in** goes through :mod:`finance.suggestions`, and has
 to decide whether it is a lookup or a guess; see *Lookups and guesses*.
 
-**A column in a Workday export** that Workday renames needs a *CSV Column Alias*
+**A column in a Workday export** that Workday renames needs a *CSV column alias*
 in the admin, not code. A column nobody has seen before is kept on the line as a
 worktag, and the import says so.
 

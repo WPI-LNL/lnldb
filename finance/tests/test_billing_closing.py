@@ -9,7 +9,7 @@ The end of billing: closing events from the Billing page, and the weekly digest.
   the books start has nothing filed to count, and is closed as it is.
 * **The digest.** What the ``billing_digest`` command emails the Treasurer:
   what is ready to bill, bills the client has not answered and ISDs not yet
-  approved past the days set in Finance Configuration, and events ready to close.
+  approved past the days set in Finance configuration, and events ready to close.
 """
 import datetime
 from decimal import Decimal
@@ -278,7 +278,7 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
 # ---------------------------------------------------------------------------
 
 class DigestTests(CacheResetMixin, TestCase):
-    """ What the digest lists, by the limits in Finance Configuration. """
+    """ What the digest lists, by the limits in Finance configuration. """
 
     def setUp(self):
         super().setUp()

@@ -5,26 +5,35 @@ Day-to-day work happens in the site; the admin is for reference data (price list
 repairs.
 """
 import datetime
+import re
 
 from django import forms
 from django.contrib import admin, messages
-from django.db.models import Q
+from django.core.exceptions import PermissionDenied
+from django.db.models import Count, Max, Min, OuterRef, Q, Subquery, TextField
+from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.formats import date_format
+from django.utils.html import format_html
 from polymorphic.admin import PolymorphicChildModelAdmin, PolymorphicParentModelAdmin
 
 from finance.models import Billing
-from helpers.admin import (KeepsMixin, KeepsPurposeMixin, OldRecordAdmin, OneRowMixin, ReadOnlyAdmin, VersionAdmin,
-                           cannot_open, flag_action, last_of)
+from helpers.admin import (KeepsMixin, KeepsPurposeMixin, OldRecordAdmin, OneRowMixin, PicksMixin, ReadOnlyAdmin,
+                           VersionAdmin, cannot_open, flag_action, last_of)
 from . import models
 from .fields import WorkdayFundField, keep_fund
+from .making import default_pricelist, prepare, settle
 
 
-class Rows(admin.TabularInline):
+class Rows(PicksMixin, admin.TabularInline):
     """Rows under an event or a price list. What a row's ``menus`` offer is read once for the page, not once a row, and
     what a row is ``named_after`` (the fields its ``__str__`` reads) comes with the rows. Each row
     asked the database several times, so an event with a long crew took seconds to open."""
+    extra = 0
     menus = ()
     named_after = ()
+    formfield_overrides = {TextField: {'widget': forms.Textarea(attrs={'rows': 2, 'cols': 30})}}
 
     def get_queryset(self, request):
         # Only when it names something: with no names, select_related brings every row's event, kind, place and people
@@ -51,13 +60,14 @@ def bill_page(bill):
     return reverse('events:detail', args=[bill.event_id]) + '#billing'
 
 
-class EventBillingInline(Rows):
-    """An event's bills, to read only: they are changed on the site's bill pages, which make finance's checks."""
-    model = Billing
-    extra = 0
+def crew_page(row):
+    """Where an event's crew is changed: the Crew tab of the event's page."""
+    return reverse('events:detail', args=[row.event_id]) + '#crew'
+
+
+class ReadRows(Rows):
+    """Rows that are only shown, because the site's own pages change them."""
     can_delete = False
-    named_after = ('event',)
-    view_on_site = staticmethod(bill_page)
 
     def has_add_permission(self, request, obj=None):
         return False
@@ -66,17 +76,30 @@ class EventBillingInline(Rows):
         return False
 
 
-class PositionInline(Rows):
+class EventBillingInline(ReadRows):
+    """An event's bills: the site's bill pages make finance's checks."""
+    model = Billing
+    named_after = ('event',)
+    view_on_site = staticmethod(bill_page)
+
+
+class PositionInline(ReadRows):
+    """An event's crew: its crew page gives each person a department and says who may be a chief."""
     model = models.Position
-    raw_id_fields = ['person']
-    fields = ('tier', 'person', 'role', 'call_time')
-    extra = 0
+    verbose_name_plural = 'crew'
+    fields = ('tier', 'person', 'departments', 'role', 'call_time')
+    readonly_fields = ('departments',)
     named_after = ('person',)
+    view_on_site = staticmethod(crew_page)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related('areas__category')
 
 
 class EventAttachmentInline(Rows):
     model = models.EventAttachment
     verbose_name, verbose_name_plural = 'file', 'files'
+    fields = ('attachment', 'link', 'note', 'for_service')
     menus = ('for_service',)
 
     def get_queryset(self, request):
@@ -85,7 +108,7 @@ class EventAttachmentInline(Rows):
 
 class EventHoursInline(Rows):
     model = models.Hours
-    raw_id_fields = ['user']
+    autocomplete_fields = raw_id_fields = ('user',)
     menus = ('category', 'service')
     named_after = ('event', 'user')
 
@@ -96,13 +119,14 @@ FROZEN_PERCENT = ['frozen_percent']
 
 class ServiceInstanceInline(Rows):
     model = models.ServiceInstance
+    verbose_name, verbose_name_plural = 'service', 'services'
     menus = ('service',)
     named_after = ('service', 'event')
 
 
 class EventFeeInline(Rows):
     model = models.EventFee
-    extra = 0
+    verbose_name, verbose_name_plural = 'fee', 'fees'
     readonly_fields = FROZEN_PERCENT
     menus = ('fee',)
     named_after = ('fee', 'event')
@@ -110,61 +134,138 @@ class EventFeeInline(Rows):
 
 class EventDiscountInline(Rows):
     model = models.EventDiscount
-    extra = 0
+    verbose_name, verbose_name_plural = 'discount', 'discounts'
     readonly_fields = FROZEN_PERCENT
     menus = ('discount',)
     named_after = ('discount', 'event')
 
 
-class ServicePriceInline(Rows):
-    """Prices on a price list, as the three after it are. Each line is named after the list and what it prices."""
+class InWords(forms.Widget):
+    """A choice that is made, as words."""
+
+    def __init__(self, words):
+        super().__init__()
+        self.words = words
+
+    def render(self, name, value, attrs=None, renderer=None):
+        return format_html('<input type="hidden" name="{}" value="{}">{}', name, value, self.words)
+
+
+class PriceForm(forms.ModelForm):
+    """One price. What it is of can't be changed once it is there: a menu in each row made the page slow, and a slip
+    easy."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            for name, field in self.fields.items():
+                if isinstance(field, forms.ModelChoiceField):
+                    field.widget = InWords(getattr(self.instance, name))
+
+
+class PriceFormSet(forms.BaseInlineFormSet):
+    """Prices. One that events still go by can't be deleted: they would change to the price with no list, often nothing,
+    without a word. ``booked`` says where such a thing is on an event."""
+    booked = None
+
+    def clean(self):
+        super().clean()
+        rows, thing, frozen, event = self.booked
+        for form in self.initial_forms:
+            price = form.instance
+            if self._should_delete_form(form) and rows.objects.filter(**{
+                    thing: getattr(price, thing), frozen: None, event + '__pricelist': price.pricelist_id}).exists():
+                raise forms.ValidationError("%s is on events that go by its price on %s. Change the price, or leave it off "
+                                            "the next list." % (getattr(price, thing), price.pricelist))
+
+
+def prices_of(rows, thing, frozen, event):
+    return type('PriceFormSet', (PriceFormSet,), {'booked': (rows, thing, frozen, event)})
+
+
+class PriceRows(Rows):
+    """Prices, on a price list's page or on the page of what they are for. ``thing`` is what they price. Their title is
+    left out (``untitled``, in ``base_site.html``): it only says both again."""
+    form = PriceForm
+    classes = ('untitled',)
+    thing = price = None
+    unit = '$%.2f'
+
+
+class ServicePriceInline(PriceRows):
     model = models.ServicePrice
+    formset = prices_of(models.ServiceInstance, 'service', 'frozen_unit_price', 'event__event2019')
     menus = ('service',)
-    named_after = ('pricelist', 'service')
+    thing, price = 'service', 'cost'
+    fields = ('category', 'service', 'cost')
+    readonly_fields = ('category',)
+    named_after = ('pricelist', 'service__category')
+    ordering = ('service__category__order', 'service__category__name', 'service__longname')
+
+    def category(self, row):
+        return getattr(row, self.thing).category
 
 
-class ExtraPriceInline(Rows):
+class ExtraPriceInline(ServicePriceInline):
     model = models.ExtraPrice
+    formset = prices_of(models.ExtraInstance, 'extra', 'frozen_unit_price', 'event__event2019')
     menus = ('extra',)
-    named_after = ('pricelist', 'extra')
+    thing = 'extra'
+    fields = ('category', 'extra', 'cost')
+    named_after = ('pricelist', 'extra__category')
+    ordering = ('extra__category__order', 'extra__category__name', 'extra__name')
 
 
-class FeePriceInline(Rows):
+class FeePriceInline(PriceRows):
     model = models.FeePrice
+    formset = prices_of(models.EventFee, 'fee', 'frozen_percent', 'event')
     menus = ('fee',)
+    thing, price, unit = 'fee', 'percent', '%g%%'
     named_after = ('pricelist', 'fee')
+    ordering = ('fee__name',)
 
 
-class DiscountPriceInline(Rows):
+class DiscountPriceInline(PriceRows):
     model = models.DiscountPrice
+    formset = prices_of(models.EventDiscount, 'discount', 'frozen_percent', 'event')
     menus = ('discount',)
+    thing, price, unit = 'discount', 'percent', '%g%%'
     named_after = ('pricelist', 'discount')
+    ordering = ('discount__name',)
+
+
+def on_each_list(rows):
+    """The same prices seen from what they are for: a row for each price list, the newest first. A new service starts
+    with a row for the list new events use, so its price is typed with it."""
+    class OnEachList(rows):
+        verbose_name, verbose_name_plural = 'price', 'price on each list'
+        menus = ('pricelist',)
+        fields = ('pricelist', rows.price)
+        readonly_fields = ()
+        named_after = ('pricelist', rows.thing)
+        ordering = ('-pricelist',)
+
+        def get_extra(self, request, obj=None, **kwargs):
+            return 0 if obj else 1
+
+        def formfield_for_foreignkey(self, db_field, request, **kwargs):
+            field = super().formfield_for_foreignkey(db_field, request, **kwargs)
+            field.initial, field.label = default_pricelist(), "Price list"
+            return field
+    return OnEachList
 
 
 class EventOccurrenceInline(Rows):
     model = models.EventOccurrence
+    verbose_name, verbose_name_plural = 'part', 'parts, such as setup'
     menus = ('location',)
     named_after = ('event',)
 
 
-#: Shown, never edited: the status changes on the event's own page, which checks the move and logs it.
-STATUS_FIELDS = ['state']
-#: Asked for by number, with a look-up beside the box: a menu of every account in each made the page slow.
-PEOPLE = ['submitted_by', 'contact', 'lnl_contact']
-
-
-class StatusChangeInline(Rows):
-    """The status log, to read."""
+class StatusChangeInline(ReadRows):
+    """The status log."""
     model = models.StatusChange
-    extra = 0
-    can_delete = False
     named_after = ('event', 'by')
-
-    def has_add_permission(self, request, obj=None):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
 
 
 class VisibilityByHand:
@@ -195,9 +296,16 @@ class SeesAllOfAnEvent:
         return request.user.has_perms(self.SEES_ALL) and super().has_delete_permission(request, obj)
 
 
-class EventVersionAdmin(VersionAdmin):
+class EventVersionAdmin(KeepsMixin, VersionAdmin):
     """An event's history is to read. A version holds none of its crew, services or log, so only a deleted event is put
-    back, and the page says what doesn't come with it."""
+    back, and the page says what doesn't come with it. One that somebody worked on, or that has a quote or a bill, can't be
+    deleted, since those would go with it."""
+    instead = "Cancel it on its own page instead."
+    kept_by = {
+        'positions': "crew", 'signups': "stagehands", 'hours': "hours", 'ccreport': "a crew chief report",
+        'documents': "a quote or another document", 'quotes': "an old quote", 'billings': "a bill",
+        'multibillings': "a multi-bill",
+    }
     goes_back_with = ('extrainstance_set', 'arbitraryfees')
 
     def go_back(self, request, version):
@@ -209,15 +317,65 @@ class EventVersionAdmin(VersionAdmin):
                                   "Its crew, services, bills, files and log don't.")
 
 
-class EventAdmin(SeesAllOfAnEvent, VisibilityByHand, PolymorphicChildModelAdmin, EventVersionAdmin):
+class EventForm(forms.ModelForm):
+    """Either event's page, with plain names on its boxes."""
+
+    class Meta:
+        labels = {
+            'event_name': "Name", 'subtype': "Sub-type", 'org': "Clients", 'lnl_contact': "LNL contact",
+            'datetime_start': "Starts", 'datetime_end': "Ends", 'pricelist': "Price list",
+            'is_sga_funded': "SGA-funded", 'workday_form_comments': "Client's comments for Workday",
+            'reference_code': "Reference code", 'event_id': "Event ID", 'submitted_by': "Entered by",
+            'cancelled_reason': "Why it was canceled", 'uses_new_discounts': "Discounts from its price list",
+            'lighting_reqs': "Lighting details", 'sound_reqs': "Sound details", 'proj_reqs': "Projection details",
+            'otherservices': "Other services", 'otherservice_reqs': "Other details", 'ccs_needed': "Crew chiefs needed",
+            'datetime_setup_start': "Setup starts", 'crew_chief': "Crew chiefs",
+        }
+
+
+class AnyEventAdmin(PicksMixin, SeesAllOfAnEvent, VisibilityByHand, PolymorphicChildModelAdmin, EventVersionAdmin):
+    """What the pages of a 2019 and a 2012 event share. The status is shown and never edited: it changes on the event's
+    own page, which checks the move and logs it."""
+    form = EventForm
     # django-polymorphic's child admin picks its own history templates, ending in Django's,
     # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
     object_history_template = "reversion/object_history.html"
-    inlines = [PositionInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline, StatusChangeInline]
-    filter_horizontal = ('org',)
+    save_on_top = True
     search_fields = ['event_name']
-    readonly_fields = ['submitted_on', *STATUS_FIELDS]
-    raw_id_fields = [*PEOPLE, 'crew', 'crew_chief']
+    readonly_fields = ('submitted_on', 'submitted_ip', 'state')
+    autocomplete_fields = ('org', 'billing_org', 'contact', 'lnl_contact', 'location', 'group', 'program', 'submitted_by')
+    raw_id_fields = ('contact', 'lnl_contact', 'submitted_by')
+
+    WHAT = (None, {'fields': ('event_name', ('kind', 'subtype'), 'state', 'org', 'billing_org', ('contact', 'lnl_contact'))})
+    WHEN = ('When and where', {'fields': (
+        'location', ('datetime_start', 'datetime_end'), 'time_unknown', 'datetime_setup_complete', 'description')})
+    WHO = ('Who sees it, and notes', {'fields': ('visibility', 'internal_notes')})
+    PART_OF = ('Program and group', {'fields': (('program', 'group'),)})
+    RECORD = ('How it came in', {'classes': ('collapse',), 'fields': (
+        'submitted_by', 'submitted_on', 'submitted_ip', 'cancelled_reason')})
+
+
+class EventAdmin(AnyEventAdmin):
+    """An event from 2012, which can be put right and never made."""
+    inlines = [PositionInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline,
+               StatusChangeInline]
+    autocomplete_fields = (*AnyEventAdmin.autocomplete_fields, 'setup_location', 'crew', 'crew_chief')
+    raw_id_fields = (*AnyEventAdmin.raw_id_fields, 'crew', 'crew_chief')
+    filter_horizontal = ('otherservices',)
+    fieldsets = (
+        AnyEventAdmin.WHAT, AnyEventAdmin.WHEN,
+        ('Setup', {'fields': (('setup_location', 'datetime_setup_start'),)}),
+        ('Services', {'fields': (
+            'lighting', 'lighting_reqs', 'sound', 'sound_reqs', 'projection', 'proj_reqs', 'otherservices',
+            'otherservice_reqs')}),
+        ('Crew', {'fields': ('ccs_needed', 'crew_chief', 'crew')}),
+        ('Billing', {'fields': ('lnl_own', 'billed_in_bulk', 'payment_amount')}),
+        AnyEventAdmin.WHO, AnyEventAdmin.PART_OF, AnyEventAdmin.RECORD)
+
+    kept_by = {**AnyEventAdmin.kept_by, 'crew': "crew", 'crew_chief': "crew chiefs"}
+
+    def add_view(self, request, form_url='', extra_context=None):
+        raise PermissionDenied
 
 
 class PaysFrom(forms.ModelForm):
@@ -229,16 +387,45 @@ class PaysFrom(forms.ModelForm):
         keep_fund(self)
 
 
-class Event2019Admin(SeesAllOfAnEvent, VisibilityByHand, PolymorphicChildModelAdmin, EventVersionAdmin):
-    form = PaysFrom
-    # django-polymorphic's child admin picks its own history templates, ending in Django's,
-    # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
-    object_history_template = "reversion/object_history.html"
-    inlines = [ServiceInstanceInline, EventFeeInline, EventDiscountInline, PositionInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline, StatusChangeInline]
-    filter_horizontal = ('org',)
-    search_fields = ['event_name']
-    readonly_fields = ['submitted_on', *STATUS_FIELDS]
-    raw_id_fields = [*PEOPLE, 'workday_entered_by']
+class Event2019Form(PaysFrom, EventForm):
+    """A current event's page."""
+
+    class Meta(EventForm.Meta):
+        pass
+
+
+class Event2019Admin(AnyEventAdmin):
+    """A current event. One added here starts as one added on the site does (``events/making.py``)."""
+    form = Event2019Form
+    inlines = [ServiceInstanceInline, EventFeeInline, EventDiscountInline, PositionInline, EventHoursInline,
+               EventAttachmentInline, EventBillingInline, EventOccurrenceInline, StatusChangeInline]
+    readonly_fields = (*AnyEventAdmin.readonly_fields, 'prices_frozen_on')
+    autocomplete_fields = (*AnyEventAdmin.autocomplete_fields, 'workday_entered_by')
+    raw_id_fields = (*AnyEventAdmin.raw_id_fields, 'workday_entered_by')
+    fieldsets = (
+        AnyEventAdmin.WHAT, AnyEventAdmin.WHEN,
+        ('Prices and billing', {'fields': (
+            ('pricelist', 'prices_frozen_on'), 'is_sga_funded', 'lnl_own', 'billed_in_bulk')}),
+        ('Workday', {'fields': (('workday_fund', 'worktag'), 'workday_form_comments',
+                                'entered_into_workday', 'workday_entered_by')}),
+        AnyEventAdmin.WHO, AnyEventAdmin.PART_OF,
+        ("Client's survey", {'fields': ('send_survey', 'survey_sent')}),
+        ('25Live', {'fields': (('reference_code', 'event_id'),)}),
+        AnyEventAdmin.RECORD)
+
+    def get_fieldsets(self, request, obj=None):
+        """A new one has no record yet: who enters it and from where is filled in."""
+        return super().get_fieldsets(request, obj) if obj else self.fieldsets[:-1]
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            prepare(obj, request.user, request.META.get('REMOTE_ADDR'))
+        super().save_model(request, obj, form, change)
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        if not change:
+            settle(form.instance, request.user, group=form.instance.group)
 
 
 class LooksLikeAnotherKind(admin.SimpleListFilter):
@@ -285,12 +472,49 @@ def change_kind(kind):
     return action
 
 
+class StartsFilter(admin.DateFieldListFilter):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.title = 'start'
+
+
 class BaseEventAdmin(SeesAllOfAnEvent, EventVersionAdmin, PolymorphicParentModelAdmin):
     """The admin's event list. Opening an event shows the admin for its own model, 2012 or 2019."""
     child_models = models.Event, models.Event2019
-    list_display = ('event_name', 'kind', 'state', 'visibility', 'datetime_start')
-    list_filter = ('state', 'kind', LooksLikeAnotherKind, 'visibility')
-    search_fields = ['event_name']
+    kept_by = {**EventVersionAdmin.kept_by, 'event__crew': "crew", 'event__crew_chief': "crew chiefs"}  # a 2012 event's
+    list_display = ('name', 'starts', 'clients', 'place', 'kind', 'state', 'visibility')
+    # shortcut: no jump by year (``date_hierarchy``): on a MySQL without its time zone tables it finds nothing
+    list_filter = (('datetime_start', StartsFilter), 'state', 'kind', LooksLikeAnotherKind, 'visibility')
+    list_select_related = ('kind', 'location')
+    search_fields = ['event_name', 'org__name', 'location__name']
+    search_help_text = "By name, client or place."
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related('org')
+
+    @admin.display(description='Name', ordering='event_name')
+    def name(self, event):
+        return event.event_name
+
+    @admin.display(description='Starts', ordering='datetime_start')
+    def starts(self, event):
+        return event.datetime_start
+
+    @admin.display(description='Place', ordering='location__name')
+    def place(self, event):
+        return str(event.location)  # as words it wraps, and a link's text wouldn't
+
+    @admin.display(description='Clients')
+    def clients(self, event):
+        return ', '.join(org.name for org in event.org.all())
+
+    def name_in_pickers(self, event):
+        return '%s, %s' % (event, date_format(timezone.localtime(event.datetime_start), 'N j, Y'))
+
+    def get_child_type_choices(self, request, action):
+        """Only a current event is added."""
+        old = models.Event._meta.verbose_name
+        return [choice for choice in super().get_child_type_choices(request, action) if action != 'add' or choice[1] != old]
 
     def get_actions(self, request):
         actions = super().get_actions(request)
@@ -306,11 +530,14 @@ class EventSubtypeInline(admin.TabularInline):
     extra = 0
 
 
-class EventKindAdmin(KeepsPurposeMixin, admin.ModelAdmin):
+class EventKindAdmin(KeepsPurposeMixin, VersionAdmin):
     """Kinds of event: what each can do, who sees one by default, and what a new one is filled in with."""
     instead = "Give its purpose to another kind first, or untick Active to stop offering it."
     list_display = ('name', 'order', 'active', 'billable', 'needs_crew', 'default_visibility')
+    list_editable = ('order', 'active')
+    list_filter = ('active',)
     inlines = [EventSubtypeInline]
+    goes_back_with = ('subtypes',)
     fieldsets = (
         (None, {'fields': ('name', 'order', 'active', 'purpose'),
                 'description': "Each purpose belongs to one kind. Choosing one here takes it from the kind that had it."}),
@@ -337,14 +564,38 @@ class EventRulesAdmin(OneRowMixin, VersionAdmin):
     )
 
 
-class GroupAdmin(VersionAdmin):
+class GroupAdmin(PicksMixin, VersionAdmin):
     """Programs and groups, for repairs. The site's own pages copy a group's payer and place onto its events."""
     search_fields = ['name']
 
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(Count('events', distinct=True))
 
-class LocationRoleAdmin(KeepsMixin, admin.ModelAdmin):
+    @admin.display(description='Events', ordering='events__count')
+    def event_count(self, row):
+        return row.events__count
+
+
+class ProgramAdmin(GroupAdmin):
+    list_display = ('name', 'lnl_contact', 'default_payer', 'funding_request', 'event_count', 'created_on')
+    list_select_related = ('lnl_contact', 'default_payer')
+    autocomplete_fields = ('lnl_contact', 'default_payer')
+    raw_id_fields = ('lnl_contact',)
+
+
+class EventGroupAdmin(KeepsMixin, GroupAdmin):
+    instead = "Take its events out of it and leave it."
+    kept_by = {'ccreport': "a crew chief report", 'positions': "crew", 'documents': "a quote or another document"}
+    list_display = ('name', 'program', 'payer', 'location', 'lnl_own', 'event_count', 'created_on')
+    list_filter = ('lnl_own', 'program')
+    list_select_related = ('program', 'payer', 'location')
+    autocomplete_fields = ('program', 'payer', 'location')
+
+
+class LocationRoleAdmin(KeepsMixin, VersionAdmin):
     """What a place can be to an event: main, rain, load-in and so on."""
     list_display = ('name', 'order', 'purpose')
+    list_editable = ('order',)
     instead = "Give its purpose to another role first."
 
     def kept(self, rows):
@@ -354,23 +605,29 @@ class LocationRoleAdmin(KeepsMixin, admin.ModelAdmin):
 
 class SurveyAnswersAdmin(SeesAllOfAnEvent, ReadOnlyAdmin):
     """What clients answered on the survey: read here, never added, changed or deleted."""
-    list_select_related = ('event', 'person')  # a row is named after both
+    list_display = ('event', 'person')
+    list_select_related = ('event', 'person')
+    search_fields = ('event__event_name', 'person__first_name', 'person__last_name')
 
 
-class SurveyQuestionAdmin(admin.ModelAdmin):
+class SurveyQuestionAdmin(KeepsMixin, VersionAdmin):
     """The post-event survey's questions. One that has been answered keeps its wording and type."""
-    list_display = ('text', 'type', 'area', 'active', 'order')
-    list_editable = ('active', 'order')
+    list_display = ('text', 'type', 'area', 'category', 'order', 'active')
+    list_editable = ('order', 'active')
     list_filter = ('active', 'area')
+    list_select_related = ('category',)
+    search_fields = ('text', 'short_label')
+    instead = "Untick Active instead, and it is no longer asked."
 
     def get_readonly_fields(self, request, obj=None):
         answered = obj is not None and (obj.old_field or obj.answers.exists())
         return ('text', 'type', 'choices') if answered else ()
 
 
-class CalendarNoteAdmin(admin.ModelAdmin):
+class CalendarNoteAdmin(VersionAdmin):
     """Academic days and other notes that only show on calendars."""
     list_display = ('title', 'start', 'end', 'audience')
+    search_fields = ('title',)
     list_filter = ('audience',)
     date_hierarchy = 'start'
     actions = ['copy_to_next_year']
@@ -388,52 +645,161 @@ class CalendarNoteAdmin(admin.ModelAdmin):
         messages.success(request, "Copied %d notes a year forward. Check their dates against WPI's calendar." % made)
 
 
-class ReportPromptAdmin(admin.ModelAdmin):
+class ReportPromptAdmin(VersionAdmin):
     """The suggestions listed above the crew chief report box, in order. Changes show at once on the page every report
     is written on."""
     list_display = ('text', 'order')
     list_editable = ('order',)
 
 
-class OfficeHourAdmin(admin.ModelAdmin):
+class OfficeHourAdmin(PicksMixin, admin.ModelAdmin):
     """Every officer's office hours, by term. Officers set their own on the Office hours page."""
     list_display = ('officer', 'term', 'day', 'hour_start', 'hour_end', 'location')
-    list_filter = ('term',)
+    list_filter = ('term__year', 'term__term', 'day')
     list_select_related = ('officer', 'term', 'location')
     search_fields = ('officer__first_name', 'officer__last_name', 'officer__username')
+    autocomplete_fields = ('officer', 'location')
     raw_id_fields = ('officer',)
 
 
-class TermAdmin(admin.ModelAdmin):
+class TermAdmin(KeepsMixin, VersionAdmin):
     """WPI's terms, typed in once a year from its academic calendar. Which term each day counts in, breaks included, is
     worked out from these (``events/terms.py``)."""
     list_display = ('code', 'term', 'year', 'classes_start', 'classes_end', 'counts_from')
     list_filter = ('year', 'term')
     ordering = ('-classes_start',)
+    instead = "Change its dates instead."
+    kept_by = {'meetings': "its weekly meetings set"}
 
 
-class PricelistAdmin(admin.ModelAdmin):
+def next_years(name):
+    """What the list after this one is called: FY28 after FY27, and a copy where the name ends in no number."""
+    number = re.search(r'\d+$', name)
+    if number is None:
+        return ('Copy of %s' % name)[:20]
+    return (name[:number.start()] + str(int(number[0]) + 1).zfill(len(number[0])))[-20:]
+
+
+class PricelistAdmin(KeepsMixin, VersionAdmin):
     """A price list with its prices for services, extras, fees and discounts on one page. A change reaches the events on
     the list whose prices aren't frozen yet: ones not quoted or billed."""
+    list_display = ('name', 'is_default_pricelist', 'rental_fee_percentage', 'event_count', 'used')
     inlines = [ServicePriceInline, ExtraPriceInline, FeePriceInline, DiscountPriceInline]
+    goes_back_with = ('serviceprice_set', 'extraprice_set', 'feeprice_set', 'discountprice_set')
     search_fields = ['name']
-    save_as = True
+    save_as = save_on_top = True
+    actions = ['start_next_year']
+    instead = "Events are priced from it. Make another list the one used for new events, and leave this one."
+    fieldsets = ((None, {
+        'fields': ('name', 'is_default_pricelist', 'rental_fee_percentage'),
+        'description': "A new price reaches the events on this list that aren't quoted or billed yet. For next year, "
+                       "start a new list from the list of price lists instead."}),)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(
+            Count('event2019'), first=Min('event2019__datetime_start'), last=Max('event2019__datetime_start'))
+
+    @admin.display(description='Events', ordering='event2019__count')
+    def event_count(self, pricelist):
+        return pricelist.event2019__count
+
+    @admin.display(description='Used for events in', ordering='last')
+    def used(self, pricelist):
+        """The months of its first and last events."""
+        months = [date_format(timezone.localtime(day), 'M Y') for day in (pricelist.first, pricelist.last) if day]
+        return ' to '.join(dict.fromkeys(months))
+
+    @admin.action(description="Start next year's list from this one", permissions=['add'])
+    def start_next_year(self, request, queryset):
+        """A copy with every price, open to be changed. New events stay on the old one until it is ticked."""
+        if len(queryset) != 1:
+            return messages.error(request, "Tick the one list to start from.")
+        old = queryset[0]
+        name = next_years(old.name)
+        new = models.Pricelist.objects.filter(name=name).first()
+        if new is None:
+            new = models.Pricelist.objects.create(name=name, rental_fee_percentage=old.rental_fee_percentage)
+            for rows in self.inlines:
+                for row in rows.model.objects.filter(pricelist=old):
+                    row.pk, row.pricelist, row._state.adding = None, new, True
+                    row.save()
+            self.log_addition(request, new, 'Copied from %s.' % old)
+            messages.success(request, '%s starts with the prices of %s. Change them, then tick "Used for new events" '
+                                      'when the year starts.' % (new, old))
+        else:
+            messages.warning(request, "There is a %s already. This is it." % new)
+        return redirect('admin:events_pricelist_change', new.pk)
+
+
+class PricedAdmin(KeepsMixin, VersionAdmin):
+    """Something price lists price. The list shows its price now, on the price list new events use, and its page the price
+    on each. ``prices`` is its rows on a price list's page."""
+    prices = None
+
+    def get_queryset(self, request):
+        listed = self.prices.model.objects.filter(pricelist=default_pricelist(), **{self.prices.thing: OuterRef('pk')})
+        return super().get_queryset(request).annotate(listed=Subquery(listed.values(self.prices.price)[:1]))
+
+    @admin.display(description='Price now', ordering='listed')
+    def price_now(self, row):
+        return None if row.listed is None else self.prices.unit % row.listed
 
 
 class ServicePromptInline(admin.TabularInline):
     model = models.ServicePrompt
-    extra = 1
+    verbose_name, verbose_name_plural = 'question', 'questions for whoever books it'
+    extra = 0
 
 
-class ServiceAdmin(admin.ModelAdmin):
-    """A service, what it includes in words for clients, and what to ask whoever books it."""
-    list_display = ('longname', 'category', 'base_cost', 'enabled_event2019')
-    list_filter = ('category', 'enabled_event2019')
-    search_fields = ['longname']
-    inlines = [ServicePromptInline]
+class ServiceAdmin(PricedAdmin):
+    """A service, what it includes in words for clients, its price on each list, and what to ask whoever books it."""
+    prices = ServicePriceInline
+    list_display = ('longname', 'category', 'price_now', 'enabled_event2019')
+    list_editable = ('enabled_event2019',)
+    list_filter = ('enabled_event2019', 'category')
+    list_select_related = ('category',)
+    ordering = ('category__order', 'category__name', 'longname')
+    search_fields = ['longname', 'help_desc']
+    inlines = [on_each_list(ServicePriceInline), ServicePromptInline]
+    goes_back_with = ('serviceprice_set', 'prompts')
+    instead = "Untick Offered instead, and leave it off the next price list."
+    kept_by = {'event': "2012 events that booked it", 'attachments': "files marked as for it"}
+    fieldsets = (
+        (None, {'fields': ('longname', 'category', 'help_desc', 'enabled_event2019')}),
+        ('Events with no price list', {'classes': ('collapse',), 'fields': ('base_cost', 'enabled_event2012')}),
+    )
 
 
-class CategoryAdmin(KeepsPurposeMixin, admin.ModelAdmin):
+class PercentAdmin(PricedAdmin):
+    """A fee or a discount: what it is a percentage of, and how much on each price list. One that events have can't be
+    deleted, since that would change what they came to."""
+    list_display = ('name', 'price_now', 'covers')
+    search_fields = ['name']
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related('categories')
+
+    def covers(self, row):
+        return ', '.join(map(str, row.categories.all()))
+
+
+class FeeAdmin(PercentAdmin):
+    prices = FeePriceInline
+    inlines = [on_each_list(FeePriceInline)]
+    goes_back_with = ('feeprice_set',)
+    filter_horizontal = ('categories',)
+    instead = "Leave it off the next price list instead."
+
+
+class DiscountAdmin(PercentAdmin):
+    prices = DiscountPriceInline
+    inlines = [on_each_list(DiscountPriceInline)]
+    goes_back_with = ('discountprice_set',)
+    filter_horizontal = ('categories', 'required_categories')
+    instead = "Leave it off the next price list instead, and empty its required categories so no event is given it."
+
+
+class CategoryAdmin(KeepsPurposeMixin, VersionAdmin):
     """Service categories: the order they are listed in, and which ones activation asks for."""
     list_display = ('name', 'order', 'required_for_activation', 'is_projection', 'purpose')
     list_editable = ('order', 'required_for_activation')
@@ -445,24 +811,82 @@ class CategoryAdmin(KeepsPurposeMixin, admin.ModelAdmin):
                                       "in %s may come to a different total now. Check a few." % obj)
 
 
-class ClientCategoryAdmin(admin.ModelAdmin):
+class ClientCategoryAdmin(VersionAdmin):
     """What sort of client one is. Code reads the boxes, never the name."""
     list_display = ('name', 'order', 'counts_as', 'expects_sga_funding')
     list_editable = ('order', 'counts_as', 'expects_sga_funding')
 
 
-class OrgAdmin(VersionAdmin):
-    form = PaysFrom
+class ClientForm(PaysFrom):
+    """A client's page, with the names its page on the site uses."""
+
+    class Meta:
+        labels = {'shortname': "Short name", 'user_in_charge': "Owner", 'associated_users': "Members",
+                  'associated_orgs': "Associated clients", 'notes': "Internal notes"}
+        help_texts = {
+            'associated_users': "They see its events and its billing.",
+            'delinquent': "It owes LNL money. Confirming its events warns.",
+            'archived': "No longer offered for new events.",
+            'locked': "Its name and owner can only be changed here.",
+        }
+
+
+class OrgAdmin(PicksMixin, KeepsMixin, VersionAdmin):
+    form = ClientForm
     list_display = ('name', 'shortname', 'category', 'exec_email', 'user_in_charge', 'archived')
-    list_filter = ('category', 'archived')
+    list_filter = ('archived', 'category', 'delinquent', 'locked')
     # Sorting clients after the deploy: a page of categories set at once, then Save, and Archive as an action.
     list_editable = ('category',)
     list_select_related = ('category', 'user_in_charge')
-    filter_horizontal = ('associated_orgs',)
-    raw_id_fields = ('user_in_charge', 'associated_users')  # by number, as an event's people are
+    autocomplete_fields = ('user_in_charge', 'associated_users', 'associated_orgs')
+    raw_id_fields = ('user_in_charge', 'associated_users')
+    save_on_top = True
+    instead = "Archive it instead."
+    kept_by = {'events': "events", 'billedevents': "events it pays for", 'multibillings': "multi-bills",
+               'billingemail': "bills emailed to it", 'multibillingemail': "multi-bills emailed to it"}
+    #: What takes a permission to see here, as it does on the site.
+    NOTES, MONEY = ('notes', 'delinquent'), ('workday_fund', 'worktag')
+    # Left out: a second email and two ticks, which nothing reads.
+    fieldsets = (
+        (None, {'fields': (('name', 'shortname'), 'category')}),
+        ('Contact', {'fields': ('exec_email', 'phone', 'address')}),
+        ('People', {'fields': ('user_in_charge', 'associated_users', 'associated_orgs')}),
+        ('Money', {'fields': MONEY}),
+        ('Notes', {'fields': NOTES}),
+        ('On the site', {'fields': (('archived', 'locked'),)}),
+    )
     search_fields = ['name', 'shortname', 'email', 'exec_email', 'worktag']
     actions = [flag_action('client_archive', "Archive the ticked clients", archived=True),
                flag_action('client_unarchive', "Take the ticked clients out of the archive", archived=False)]
+
+    def _hidden(self, request, obj=None):
+        """What this person may not see of a client. It is left off the form, so saving doesn't change it."""
+        may = request.user.has_perm
+        return (() if may('events.view_org_notes', obj) else self.NOTES) + (
+            () if may('events.show_org_billing', obj) else self.MONEY)
+
+    def get_fieldsets(self, request, obj=None):
+        hidden = self._hidden(request, obj)
+        return [part for part in super().get_fieldsets(request, obj) if not set(part[1]['fields']) & set(hidden)]
+
+    def get_readonly_fields(self, request, obj=None):
+        return () if request.user.has_perm('events.edit_org_billing', obj) else self.MONEY
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        for name in self._hidden(request, obj):
+            form.base_fields.pop(name, None)  # the fund is written out on the form, so it is there whatever the page asks for
+        return form
+
+    def get_list_filter(self, request):
+        return [name for name in super().get_list_filter(request) if name not in self._hidden(request)]
+
+    def get_search_fields(self, request):
+        return [name for name in super().get_search_fields(request) if name not in self._hidden(request)]
+
+    def kept(self, rows):
+        return [*super().kept(rows), *('%s pays for new %s events' % (kind.default_payer, kind)
+                                       for kind in models.EventKind.objects.filter(default_payer__in=rows))]
 
     def get_changelist_formset(self, request, **kwargs):
         """The categories are read once for the list, not once a client."""
@@ -479,8 +903,46 @@ class OTAdmin(OldRecordAdmin):
         'completed_on', 'completed', 'is_expired', 'uuid')
 
 
-class LocAdmin(admin.ModelAdmin):
-    list_filter = ('show_in_wo_form', 'building', 'setup_only', 'holds_equipment')
+class BuildingAdmin(KeepsMixin, VersionAdmin):
+    instead = "Move its places to another building first, or delete each one."
+    kept_by = {'location': "places"}
+    list_display = ('name', 'shortname', 'places')
+    search_fields = ('name', 'shortname')
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(Count('location'))
+
+    @admin.display(ordering='location__count')
+    def places(self, building):
+        return building.location__count
+
+
+class LocAdmin(KeepsMixin, VersionAdmin):
+    """Places. What each is offered for is ticked in the list."""
+    USES = ('show_in_wo_form', 'available_for_meetings', 'setup_only', 'holds_equipment')
+    list_display = ('name', 'building', *USES)
+    list_editable = USES
+    list_filter = (*USES, 'building')
+    list_select_related = ('building',)
+    search_fields = ('name', 'building__name', 'building__shortname')
+    fields = ('name', 'building', *USES)
+    instead = "Untick what it is offered for instead."
+    kept_by = {'office_hours': "office hours held there"}
+
+    def kept(self, rows):
+        return [*super().kept(rows),
+                *('%s is where new %s events start out' % (kind.default_location, kind)
+                  for kind in models.EventKind.objects.filter(default_location__in=rows)),
+                *('%s has gear on pull lists' % place
+                  for place in models.Location.objects.filter(pk__in=models.PullItem.objects.filter(
+                      source__in=rows).values('source')))]
+
+    def name_in_pickers(self, place):
+        return '%s, %s' % (place, place.building)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('building')
+
     actions = [
         flag_action('enable_show_in_wo_form', "Offer locations on the event forms", show_in_wo_form=True),
         flag_action('disable_show_in_wo_form', "Take locations off the event forms", show_in_wo_form=False),
@@ -489,18 +951,31 @@ class LocAdmin(admin.ModelAdmin):
     ]
 
 
-class ExtraAdmin(admin.ModelAdmin):
-    list_display = ('name', 'cost', 'category', 'disappear', 'checkbox')
-    list_filter = ('category', 'disappear', 'checkbox')
+class ExtraAdmin(PricedAdmin):
+    prices = ExtraPriceInline
+    list_display = ('name', 'category', 'price_now', 'checkbox', 'disappear')
+    list_editable = ('disappear',)
+    list_filter = ('disappear', 'category', 'checkbox')
+    list_select_related = ('category',)
+    ordering = ('category__order', 'category__name', 'name')
+    search_fields = ('name', 'desc')
+    inlines = [on_each_list(ExtraPriceInline)]
+    goes_back_with = ('extraprice_set',)
+    filter_horizontal = ('services',)
+    fields = ('name', 'category', 'desc', 'checkbox', 'disappear', 'cost', 'services')
+    instead = "Tick Retired instead."
 
 
-def old_records(*names):
+def old_records(*names, **options):
     """The admin of rows that belong to an event, only read here. The list names its rows after these, so they are
     loaded with it."""
-    return type('OldRecordsAdmin', (SeesAllOfAnEvent, OldRecordAdmin), {'list_select_related': names})
+    return type('OldRecordsAdmin', (SeesAllOfAnEvent, OldRecordAdmin), {
+        'list_select_related': names, 'search_fields': ('event__event_name',), **options})
 
 
-class ReportAdmin(old_records('event', 'group', 'crew_chief')):
+class ReportAdmin(old_records('event', 'group', 'crew_chief',
+                              list_display=('__str__', 'crew_chief', 'created_on', 'draft'), list_filter=('draft', 'created_on'),
+                              search_fields=('event__event_name', 'crew_chief__first_name', 'crew_chief__last_name', 'report'))):
     """Crew chief reports, to read: they are changed on the event's page. A draft is its author's alone until it
     is handed in, here as on the site."""
 
@@ -512,13 +987,17 @@ class ReportAdmin(old_records('event', 'group', 'crew_chief')):
 class ExtraInstanceAdmin(SeesAllOfAnEvent, OldRecordAdmin):
     """An extra on an event. The list shows its price, which only the event itself can tell: loaded by a join, a 2019
     event would come without its price list."""
+    list_display = ('__str__', 'event', 'quant')
+    search_fields = ('event__event_name', 'extra__name')
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related('extra').prefetch_related('event')
 
 
-admin.site.register(models.Hours, old_records('event', 'user'))
-admin.site.register(models.Building)
+admin.site.register(models.Hours, old_records(
+    'event', 'user', 'category', list_display=('event', 'user', 'category', 'hours'), list_filter=('category',),
+    search_fields=('event__event_name', 'user__first_name', 'user__last_name')))
+admin.site.register(models.Building, BuildingAdmin)
 admin.site.register(models.Location, LocAdmin)
 admin.site.register(models.Event, EventAdmin)
 admin.site.register(models.Event2019, Event2019Admin)
@@ -540,13 +1019,14 @@ admin.site.register(models.SurveyResponse, SurveyAnswersAdmin)
 admin.site.register(models.SurveyQuestion, SurveyQuestionAdmin)
 admin.site.register(models.OfficeHour, OfficeHourAdmin)
 admin.site.register(models.Pricelist, PricelistAdmin)
-admin.site.register(models.Fee)
-admin.site.register(models.Discount)
+admin.site.register(models.Fee, FeeAdmin)
+admin.site.register(models.Discount, DiscountAdmin)
 admin.site.register(models.EventKind, EventKindAdmin)
 admin.site.register(models.EventRules, EventRulesAdmin)
-admin.site.register(models.Program, GroupAdmin)
-admin.site.register(models.EventGroup, GroupAdmin)
+admin.site.register(models.Program, ProgramAdmin)
+admin.site.register(models.EventGroup, EventGroupAdmin)
 admin.site.register(models.LocationRole, LocationRoleAdmin)
 admin.site.register(models.CalendarNote, CalendarNoteAdmin)
 admin.site.register(models.Term, TermAdmin)
-admin.site.register(models.Quote, old_records('event'))
+admin.site.register(models.Quote, old_records('event', list_display=('event', 'date_generated', 'is_invoice'),
+                                              list_filter=('is_invoice', 'date_generated')))

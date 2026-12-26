@@ -537,7 +537,7 @@ class OfficerPermissionsTests(TestCase):
         self.migration.grant_to_officers(apps, None)
         self.assertEqual(Permission.objects.get(codename='view_subledger').name, 'View the financial subledger')
         self.assertEqual(Permission.objects.get(codename='view_fundingrequest').name,
-                         'Can view Funding Request')
+                         'Can view funding request')
 
     def test_with_no_officer_group_there_is_nothing_to_do(self):
         self.officer.roles.all().delete()  # a group with a role can't be deleted

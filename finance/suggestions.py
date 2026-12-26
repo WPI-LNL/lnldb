@@ -2488,7 +2488,7 @@ def encumbrance_close_enough():
     is still offered in the picker (a badly estimated match is still a match,
     and only a person can tell) but a $900 encumbrance and a $12 charge should
     not put a warning on each other, or the warning stops being read. A quarter
-    to start, set in Finance Configuration.
+    to start, set in Finance configuration.
     """
     return Decimal(finance_settings().encumbrance_close_percent) / 100
 
@@ -2498,7 +2498,7 @@ def encumbrance_stretch():
     How far an encumbrance stretches over a charge bigger than it, as a fraction
     of the charge (see :func:`finance.encumbrances.encumbrance_draw`). Stretching
     is never silent: any charge over what was encumbered is reported as a warning.
-    A tenth to start, set in Finance Configuration.
+    A tenth to start, set in Finance configuration.
     """
     return Decimal(finance_settings().encumbrance_stretch_percent) / 100
 

@@ -193,7 +193,7 @@ class BooksTests(base.ImportFixture, TestCase):
 
 
 class HowCloseTests(TestCase):
-    """ How near an encumbrance must be, from Finance Configuration. """
+    """ How near an encumbrance must be, from Finance configuration. """
 
     def setUp(self):
         self.addCleanup(reset_finance_cache)

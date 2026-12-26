@@ -2,9 +2,9 @@
 {% comment %}
     LNL's only change to Django's admin: the site name, the site's colors (lnl-theme.css's
     own values, given to Django's variables for light and dark), the front page's columns
-    and its search, a long name that wraps clear of its buttons, and lists a finger can
-    work. Everything else is Django's own template, so the admin follows Django upgrades by
-    itself. Copied from Django 5.2's admin/base_site.html; keep it that small.
+    and its search, a long name that wraps clear of its buttons, pickers that can't delete,
+    and lists a finger can work. Everything else is Django's own template, so the admin follows
+    Django upgrades by itself. Copied from Django 5.2's admin/base_site.html; keep it that small.
 {% endcomment %}
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
@@ -39,6 +39,11 @@
     .dashboard #content-main { columns: 20rem; column-gap: 1.5rem; }
     .dashboard #content-main .module { break-inside: avoid; }
     #find-list { box-sizing: border-box; width: 100%; max-width: 24rem; margin-bottom: 1rem; }
+    /* A picker's cross deletes what it names from the whole site, and in a list a row's icons only crowd it. */
+    .delete-related, #result_list .related-widget-wrapper-link { display: none; }
+    /* Prices are named by their own columns. */
+    :root:root .untitled tr.has_original td { padding-top: 8px; }
+    .untitled td.original p { display: none; }
     /* A long name wraps before it reaches the History and View on site buttons, which float beside it. */
     @media (min-width: 768px) { #content > h2 { padding-right: 14rem; } }
     /* An iPhone zooms the page in on a box under 16px. :root, because a list's own sheet loads after this. */

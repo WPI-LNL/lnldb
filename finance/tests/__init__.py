@@ -182,7 +182,7 @@ rather than alphabetically.
     bill needed tabs, one row or ticked together, as the event page's Close
     button does, and asking why while money is still owed; and the weekly
     digest the ``billing_digest`` command emails the Treasurer, with the
-    limits it reads from Finance Configuration.
+    limits it reads from Finance configuration.
 
 ``test_ui_rules``
     Rules of the finance pages' look, checked against the templates.
