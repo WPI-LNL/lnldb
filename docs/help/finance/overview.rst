@@ -164,9 +164,9 @@ SGA Funding    Enter SGA funding requests, and see what SGA still owes on each.
 Reports        Print or download reports for the board, for SGA and for budget requests.
 =============  ========================================================================================================
 
-**The filter bar** at the top of every page chooses the **fiscal year** and the side: `Event Production`, `Projection`
-or both. Every page follows it, except where the page says it is about today (what each fund holds now, and what is
-owed).
+**The filter bar** at the top of every list and report it narrows chooses the **fiscal year** and the side: `Event
+Production`, `Projection` or both. A page about today (what each fund holds now, and what is owed) says so. A form, or a
+page about one record, has no filter bar; your choice is kept for the next list.
 
 **Every page** opens the same way: its title, often with a line of facts under it (the year, a count), on the left,
 and what you

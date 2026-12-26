@@ -1,0 +1,4 @@
+{# Events whose funding doesn't fit who pays (views.billing.charge_warnings), before they are billed. #}
+{% for event, words in charge_warnings %}
+    <div class="alert alert-warning" role="status"><a href="{% url 'events:detail' event.pk %}#billing">{{ event.event_name }}</a>: {{ words }}</div>
+{% endfor %}

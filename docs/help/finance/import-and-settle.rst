@@ -245,6 +245,8 @@ Fix a Mistake
   encumbrance, the money goes back on the encumbrance, and a warning says so; see :doc:`encumbrances`.
 - **To change one detail** (a category, a project), open the entry from the `Ledger` and edit it. `Remove` on the
   entry's page takes one entry off its line; one that came from an encumbrance goes back on it, as with Undo.
+  If someone else changed the same box while you had the page open, it shows you both before saving; save again to keep
+  yours. What they changed elsewhere is kept. A split and an encumbrance work the same way.
 - **Many entries at once:** tick them in the `Ledger` and use the bar at the bottom.
 
 When a payment you undo, remove or link to another event had marked a bill paid, and what is still received no longer

@@ -3,6 +3,8 @@
 {% load finance_extras lnldb_tags %}
 {% load crispy_forms_tags %}
 
+{% block area_bar %}{% endblock %}
+
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}">&larr; Ledger</a>{% endblock %}
 {% block page_title %}{{ entry.description|default:"(untitled)" }}{% endblock %}
 {% block page_sub %}Entry &middot; {{ entry.effective_date|date:"M j, Y" }} &middot; {{ entry.amount|money }}{% endblock %}
@@ -144,7 +146,7 @@
         <div class="col-md-7">
             <div class="card">
                 <div class="card-header">
-                    <span>Subledger metadata</span>
+                    <span>This entry</span>
                     <span>
                         {{ entry|entry_badge }} {{ entry|status_badge }}
                     </span>
@@ -154,6 +156,7 @@
                     {% if can_edit %}
                         <form method="post" enctype="multipart/form-data">
                             {% csrf_token %}
+                            {% include 'partials/_since_opened.html' %}
                             {% include 'finance/partials/_override_box.html' %}
                             {% crispy form %}
                             <div class="text-end">

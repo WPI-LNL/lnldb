@@ -221,20 +221,26 @@ def frozen_lines(events):
     extras, fees and discounts. Four queries, however many events there are.
     """
     kinds = (
-        ('service', ServiceInstance.objects.select_related('service').order_by('order', 'pk'),
-         lambda line: (line.service, '', line.frozen_unit_price)),
-        ('extra', ExtraInstance.objects.select_related('extra').order_by('order', 'pk'),
-         lambda line: (line.extra, str(line.quant), line.frozen_unit_price)),
-        ('fee', EventFee.objects.select_related('fee').order_by('pk'), lambda line: (line.fee, '', line.frozen_percent)),
+        ('service', ServiceInstance.objects.select_related('service', 'frozen_category').order_by('order', 'pk'),
+         lambda line: (line.service, '', line.frozen_unit_price, own_category(line))),
+        ('extra', ExtraInstance.objects.select_related('extra', 'frozen_category').order_by('order', 'pk'),
+         lambda line: (line.extra, str(line.quant), line.frozen_unit_price, own_category(line))),
+        ('fee', EventFee.objects.select_related('fee').order_by('pk'),
+         lambda line: (line.fee, '', line.frozen_percent, line.frozen_categories)),
         ('discount', EventDiscount.objects.select_related('discount').order_by('pk'),
-         lambda line: (line.discount, '', line.frozen_percent)),
+         lambda line: (line.discount, '', line.frozen_percent, line.frozen_categories)),
     )
+    covers = EventFee._meta.get_field('frozen_categories')
+
+    def own_category(line):
+        return {line.frozen_category_id: line.frozen_category.name} if line.frozen_category_id else None
+
     found = defaultdict(list)
     for kind, lines, cells in kinds:
         for line in lines.filter(event_id__in=events):
-            what, quantity, price = cells(line)
-            found[line.event_id, kind].append(
-                [str(line.event_id), kind, str(line.pk), str(what), quantity, fmt.encode(None, price)])
+            what, quantity, price, categories = cells(line)
+            found[line.event_id, kind].append([str(line.event_id), kind, str(line.pk), str(what), quantity,
+                                               fmt.encode(None, price), fmt.encode(covers, categories)])
     return [row for pk in events for kind, _, _ in kinds for row in found[pk, kind]]
 
 

@@ -14,9 +14,12 @@ from unittest import mock
 
 from django.urls import reverse
 
+from events.models import BaseEvent
+from events.states import State
 from finance.checks import stored_overrides
-from finance.models import (Billing, FundTransfer, MultiBilling, MultiBillingCharge, ParsedTransaction,
-                            RuleOverride, TransactionStatus)
+from finance.models import (Billing, Encumbrance, FundTransfer, MultiBilling, MultiBillingCharge, ParsedTransaction,
+                            PurchaseOrder, RuleOverride, TransactionStatus)
+from finance.purchase_orders import twin_encumbrance
 from finance.suggestions import suggest_all
 from finance.tests.test_balances import LedgerFixture, account
 from finance.tests.test_billing import blank_page, multibill as priced_multibill, priced_event
@@ -77,6 +80,79 @@ class BillChecksTests(SaveAnywayMixin, FinanceViewTestCase):
         self.assertEqual(self.rules_on(self.bill), ['worktag-format'])
         # The page shows it.
         self.assertContains(self.client.get(self.isd_url), 'Saved despite a check')
+
+    def test_a_bill_below_zero(self):
+        gig = show('Barn Dance', self.client_org)
+        url = reverse('finance:bill-new', args=[gig.pk])
+        data = {'date_billed': TODAY.isoformat(), 'amount': '-40.00', 'save-and-return': '1'}
+        first = self.client.post(url, data)
+        self.assertContains(first, 'LNL would owe the client $40.00')
+        self.assertFalse(gig.billings.exists())
+        # Ticked with no reason saves nothing.
+        self.client.post(url, dict(data, **self.anyway(first, '')))
+        self.assertFalse(gig.billings.exists())
+        self.client.post(url, dict(data, **self.anyway(first, 'Refund agreed')))
+        made = gig.billings.get()
+        self.assertEqual(self.rules_on(made), ['bill-below-zero'])
+        # Another amount below zero asks again, and one above it clears the override.
+        edit = reverse('finance:bill-edit', args=[gig.pk, made.pk])
+        self.assertContains(self.client.post(edit, {'amount': '-50.00'}), 'LNL would owe the client $50.00')
+        for same in ('-40', '-40.00'):
+            self.assertEqual(self.client.post(edit, {'amount': same}).status_code, 302)
+        self.assertEqual(self.rules_on(made), ['bill-below-zero'])
+        self.client.post(edit, {'amount': '50.00'})
+        self.assertEqual(self.rules_on(made), [])
+
+    def test_three_checks_at_once_and_a_second_click(self):
+        BaseEvent.objects.filter(pk=self.gala.pk).update(state=State.HAPPENED)
+        url = reverse('finance:bill-new', args=[self.gala.pk])
+        data = {'date_billed': TODAY.isoformat(), 'amount': '-40', 'save-and-return': '1'}
+        past = self.anyway(self.client.post(url, data), 'Agreed with them')
+        self.assertEqual(self.client.post(url, dict(data, **past)).status_code, 302)
+        made = self.gala.billings.get(amount='-40')
+        self.assertEqual(self.rules_on(made), ['bill-below-zero', 'bill-not-reviewed', 'second-bill'])
+        # The same click again would be a third bill, which nobody has said yes to.
+        self.assertContains(self.client.post(url, dict(data, **past)), 'Gala already has a bill: ($40.00)')
+        self.assertEqual(self.gala.billings.count(), 2)
+        # Nothing to pay is no reason to ask.
+        free = show('Open Day', self.client_org)
+        self.assertEqual(self.client.post(reverse('finance:bill-new', args=[free.pk]), dict(data, amount='0')).status_code,
+                         302)
+
+    def test_a_second_new_bill_says_it_replaces_the_first(self):
+        url = reverse('finance:bill-new', args=[self.gala.pk])
+        data = {'date_billed': TODAY.isoformat(), 'amount': '300.00', 'save-and-return': '1'}
+        first = self.client.post(url, data)
+        self.assertContains(first, 'Gala already has a bill: $250.00')
+        self.assertContains(first, 'This one replaces it.')
+        self.assertEqual(self.gala.billings.count(), 1)
+        self.client.post(url, dict(data, **self.anyway(first, 'Two more hours')))
+        made = self.gala.billings.get(amount='300.00')
+        self.assertEqual(self.rules_on(made), ['second-bill'])
+        # It was about that moment: a later change to the bill doesn't clear it.
+        self.client.post(reverse('finance:bill-edit', args=[self.gala.pk, made.pk]), {'amount': '310.00'})
+        self.assertEqual(self.rules_on(made), ['second-bill'])
+        # A date before the bill that is there replaces nothing.
+        early = self.client.post(url, dict(data, date_billed=days_ago(300).isoformat()))
+        self.assertContains(early, 'That one still counts')
+
+    def test_an_event_not_reviewed_or_canceled(self):
+        data = {'date_billed': TODAY.isoformat(), 'amount': '300.00', 'save-and-return': '1'}
+        for state, words in ((State.CONFIRMED, 'reviewed for billing yet'), (State.CANCELLED, 'was canceled')):
+            with self.subTest(state=state):
+                gig = show('Barn Dance', self.client_org)
+                BaseEvent.objects.filter(pk=gig.pk).update(state=state)
+                url = reverse('finance:bill-new', args=[gig.pk])
+                first = self.client.post(url, data)
+                self.assertContains(first, words)
+                self.assertFalse(gig.billings.exists())
+                self.client.post(url, dict(data, **self.anyway(first, 'Paid up front')))
+                self.assertEqual(self.rules_on(gig.billings.get()), ['bill-not-reviewed'])
+        # Reviewed, or canceled with its costs to bill: nothing to ask.
+        gig = show('Costs', self.client_org)
+        BaseEvent.objects.filter(pk=gig.pk).update(state=State.REVIEWED, costs_billed=True)
+        self.client.post(reverse('finance:bill-new', args=[gig.pk]), data)
+        self.assertFalse(stored_overrides(gig.billings.get()).exists())
 
     def test_a_worktag_put_right_clears_it(self):
         data = {'worktag': 'GRANT-2026', 'fund': '110', 'confirmed': 'on'}
@@ -268,6 +344,28 @@ class MultiBillChecksTests(SaveAnywayMixin, FinanceViewTestCase):
             pdf = self.client.get(reverse('finance:multibill-pdf', args=[self.bill.pk]))
         self.assertEqual(pdf.status_code, 200)
 
+    def test_a_multibill_below_zero(self):
+        data = {'kind': 'oneoff', 'description': 'Make good', 'quantity': '1', 'unit_price': '-140'}
+        first = self.client.post(self.url, data)
+        self.assertContains(first, 'LNL would owe the client $40.00')
+        self.assertFalse(MultiBillingCharge.objects.exists())
+        self.client.post(self.url, dict(data, **self.anyway(first, 'Refund agreed')))
+        self.assertEqual(self.rules_on(self.bill), ['bill-below-zero'])
+        self.assertContains(self.client.get(reverse('finance:report', args=['overrides'])), 'Refund agreed')
+        # The bill's own form asks only about another total, and forgets it once there is something to pay.
+        edit = reverse('finance:multibill-edit', args=[self.bill.pk])
+        event = self.bill.events.get()
+        form = {'events': [event.pk], 'name': 'Fall films', 'date_billed': TODAY.isoformat()}
+        self.assertEqual(self.client.post(edit, form).status_code, 302)
+        more = priced_event('B', '10.00', org=self.lnl)
+        asked = self.client.post(edit, dict(form, events=[event.pk, more.pk]))
+        self.assertContains(asked, 'LNL would owe the client $30.00')
+        self.assertContains(asked, 'name="override-confirm"')
+        self.assertEqual(self.bill.events.count(), 1)
+        form['events'] = [event.pk, more.pk, priced_event('C', '90.00', org=self.lnl).pk]
+        self.assertEqual(self.client.post(edit, form).status_code, 302)
+        self.assertEqual(self.rules_on(self.bill), [])
+
     def test_a_zero_percent_charge_is_still_refused(self):
         response = self.client.post(self.url, {'kind': 'percent', 'description': 'Nothing', 'quantity': '1',
                                                'percent': '0'})
@@ -369,6 +467,64 @@ class EncumbranceCheckTests(SaveAnywayMixin, EntryWorld, FinanceViewTestCase):
         self.assertEqual(self.rules_on(line), ['line-not-approved'])
         page = self.client.get(reverse('finance:encumbrance-edit', args=[line.encumbrance_id]))
         self.assertContains(page, 'Saved despite a check')
+
+    def test_a_new_encumbrance_like_one_already_there(self):
+        plain = {'lines-0-fund_source': str(fund('legacy').pk), 'lines-0-fr_line_target': ''}
+        self.assertEqual(self.post(**plain).status_code, 302)
+        there = Encumbrance.objects.get()
+        # Another amount, or nothing alike in the words: nothing to ask.
+        self.assertEqual(self.post(**plain, **{'lines-0-amount': '81.00'}).status_code, 302)
+        self.assertEqual(self.post(**plain, description='Printer paper').status_code, 302)
+        # An edit isn't asked about itself.
+        line = there.open_lines().get()
+        saved = self.client.post(reverse('finance:encumbrance-edit', args=[there.pk]), {
+            'description': 'Clamps order, rush', 'lines-TOTAL_FORMS': '1', 'lines-INITIAL_FORMS': '1',
+            'lines-0-id': line.pk, 'lines-0-encumbrance': there.pk, 'lines-0-amount': '80.00', **{
+                key: value for key, value in plain.items()},
+            'lines-0-lnl_spend_category': str(category('consumables').pk)})
+        self.assertEqual(saved.status_code, 302)
+        # Split over two lines it still comes to the same. Which one it is like is said, with a link.
+        two = dict(plain, description='More clamps', **{
+            'lines-TOTAL_FORMS': '2', 'lines-0-amount': '50.00', 'lines-1-amount': '30.00',
+            'lines-1-fund_source': str(fund('legacy').pk),
+            'lines-1-lnl_spend_category': str(category('consumables').pk)})
+        first = self.post(**two)
+        self.assertContains(first, '$80.00 is already encumbered for “Clamps order, rush”')
+        self.assertContains(first, 'href="%s"' % there.get_absolute_url())
+        self.assertEqual(Encumbrance.objects.count(), 3)
+        # A line taken off the page isn't counted.
+        self.assertContains(self.post(**plain, description='More clamps', **{
+            'lines-TOTAL_FORMS': '2', 'lines-1-amount': '30.00', 'lines-1-DELETE': 'on'}), 'is already encumbered')
+        self.assertEqual(self.post(**two, **self.anyway(first, 'A second order')).status_code, 302)
+        made = Encumbrance.objects.get(description='More clamps')
+        self.assertEqual(self.rules_on(made), ['encumbered-twice'])
+        self.assertContains(self.client.get(made.get_absolute_url()), 'A second order')
+        self.assertContains(self.client.get(reverse('finance:report', args=['overrides'])), 'More clamps')
+
+    def test_the_purchase_order_number_is_alike_enough(self):
+        order = PurchaseOrder.objects.create(number='26100578-PO', supplier='Acme Staging')
+        held = Encumbrance.objects.create(description='Truss', purchase_order=order)
+        ParsedTransaction.objects.create(encumbrance=held, amount=Decimal('-80.00'), description='Truss',
+                                         effective_date=TODAY, fund_source=fund('legacy'),
+                                         lnl_spend_category=category('consumables'), status=TransactionStatus.PENDING)
+        for words, found in (('For 26100578', held), ('Acme invoice', held), ('Lamps', None)):
+            self.assertEqual(twin_encumbrance(words, Decimal('-80.00')), found, words)
+        # A year or a size both mention is nothing alike, and one cent is another amount.
+        held.lines.update(description='Truss, fall 2026, 2 sticks')
+        self.assertIsNone(twin_encumbrance('2 lamps for 2026', Decimal('-80.00')))
+        self.assertIsNone(twin_encumbrance('Truss', Decimal('-80.01')))
+        # Added up as floats these come to a hair over 30 cents.
+        small = Encumbrance.objects.create(description='Rope')
+        for amount in ('-0.10', '-0.20'):
+            ParsedTransaction.objects.create(encumbrance=small, amount=Decimal(amount), description='Rope',
+                                             effective_date=TODAY, status=TransactionStatus.PENDING)
+        self.assertEqual(twin_encumbrance('Rope', Decimal('-0.30')), small)
+        # The same name is enough, even one with no distinctive word in it.
+        Encumbrance.objects.filter(pk=small.pk).update(description='2 x 4')
+        self.assertEqual(twin_encumbrance('2 x 4', Decimal('-0.30')), small)
+        # Once its charge came in, it is waiting for nothing.
+        held.lines.update(parent_transaction=workday('Acme', '-80.00'))
+        self.assertIsNone(twin_encumbrance('Acme invoice', Decimal('-80.00')))
 
     def test_drawing_part_of_it_carries_the_override(self):
         line = self.encumber_anyway()

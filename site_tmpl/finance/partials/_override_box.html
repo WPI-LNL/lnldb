@@ -9,7 +9,7 @@
             <strong>{% if override.checks|length == 1 %}This isn't how it normally goes{% else %}These aren't how it normally goes{% endif %}</strong></p>
         <ul>
             {% for tripped in override.checks %}
-                <li>{{ tripped.message }}</li>
+                <li>{{ tripped.message }}{% if tripped.about %} <a href="{{ tripped.about.get_absolute_url }}" target="_blank" rel="noopener">Open it</a>{% endif %}</li>
             {% endfor %}
         </ul>
         {{ override.tokens }}

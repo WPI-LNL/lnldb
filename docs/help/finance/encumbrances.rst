@@ -50,6 +50,9 @@ A line is checked the way a queue row is: an SGA line still pending approval, sa
 Fix it, or tick `Save anyway` and say why. When the Workday line arrives and you match it, the entry it becomes carries
 the same reason, so you aren't asked again.
 
+If an open encumbrance for the same total looks like the same purchase, the form stops and links to it. Tick `Save
+anyway` if it really is a second one.
+
 
 Encumber Purchase Orders From Workday
 -------------------------------------

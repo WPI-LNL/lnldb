@@ -15,7 +15,7 @@ from django.utils.text import slugify
 from pypdf import PdfWriter
 
 from finance.billing import sent_on
-from finance.billing_forms import client_tally
+from finance.billing import client_tally
 from finance.models import ZERO, MultiBillingCharge, money
 from pdfs.views import generate_event_bill_pdf_standalone, load_bills, write_weasyprint_pdf
 

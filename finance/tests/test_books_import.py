@@ -589,6 +589,31 @@ class TakeBillingTests(ImportFixture, TestCase):
         self.assertTrue(any('not in the file' in w for w in report.warnings), report.warnings)
         self.assertFalse(any('are left out' in n for n in report.notes), report.notes)
 
+    def test_the_categories_frozen_with_a_price_come_too(self):
+        from events.models import Category, EventFee, ServiceInstance
+        from events.tests.generators import ServiceFactory
+        lights, power = Category.objects.create(name='Lanterns'), Category.objects.create(name='Hoists')
+        line = ServiceInstance.objects.create(event=self.event, service=ServiceFactory.create(category=power),
+                                              frozen_unit_price=Decimal('40.00'), frozen_category=lights)
+        covers = {str(lights.pk): 'Lanterns'}
+        lines, fees = ServiceInstance.objects.filter(pk=line.pk), EventFee.objects.filter(pk=self.fee.pk)
+        fees.update(frozen_categories=covers)
+        self.books = exported()
+
+        def here():
+            return lines.get().frozen_category, fees.get().frozen_categories
+        lines.update(frozen_category=None)
+        fees.update(frozen_categories=None)
+        self.take()
+        self.assertEqual(here(), (lights, covers))
+        # A file from before categories were frozen says nothing about them.
+        emptied()
+        name = 'event_frozen_prices.csv'
+        self.books = edited(self.books, {name: lambda rows: [
+            {key: value for key, value in row.items() if key != 'categories'} for row in rows]})
+        self.take()
+        self.assertEqual(here(), (lights, covers))
+
     def test_a_bills_history_is_the_files_and_not_doubled(self):
         from reversion.models import Version
         self.take()

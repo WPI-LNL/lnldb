@@ -16,19 +16,22 @@ from unittest import mock
 
 import reversion
 from django.contrib.auth.models import Permission
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from reversion.models import Revision
 
 from data.tests.util import ViewTestCase
-from events.models import BaseEvent, Category, EventKind, ServiceInstance, StatusChange
+from events.models import BaseEvent, Category, ClientCategory, EventKind, ServiceInstance, StatusChange
 from events.tests.generators import mark, Event2019Factory, OrgFactory, ServiceFactory, UserFactory
 from events.models import EventArbitrary
+from events.states import State
 from finance import billing
-from finance.billing_forms import billable_events
+from finance.billing import billable_events
 from finance.calculators import event_financials
-from finance.models import Billing, BillingEmail, MultiBilling, MultiBillingEmail, NoBillNeeded
+from finance.models import Billing, BillingEmail, MultiBilling, MultiBillingEmail, NoBillNeeded, ParsedTransaction, TransactionStatus, fiscal_year_for
 
 TODAY = timezone.localdate()
 
@@ -409,7 +412,113 @@ class BillingPageTests(ViewTestCase):
             resp = self.client.get(url)
             self.assertOk(resp)
             self.assertNotContains(resp, 'Read-only view', msg_prefix=url)
-            self.assertContains(resp, 'fin-topbar-inner', msg_prefix=url)
+
+    def test_the_year_and_side_are_on_the_lists_they_narrow_and_on_no_form(self):
+        gala = show('Gala')
+        both = multibill([show('Film', kind=film_kind()), show('Dance')])
+        for url in (self.url, reverse('finance:multibill-list')):
+            self.assertContains(self.client.get(url + '?fy=2024&partition=projection'), 'fin-topbar-inner')
+        for url in (reverse('finance:bill-new', args=[gala.pk]), reverse('finance:no-bill-needed', args=[gala.pk]),
+                    reverse('finance:multibill-new'), reverse('finance:multibill-detail', args=[both.pk])):
+            self.assertNotContains(self.client.get(url), 'fin-topbar-inner', msg_prefix=url)
+        # The choice is kept for the next list.
+        state = self.client.get(self.url).context['filter_state']
+        self.assertEqual((state.fiscal_year, state.partition), (2024, 'projection'))
+
+    def test_canceled_events_with_costs_nobody_billed(self):
+        def off(name, cost, **extra):
+            event = show(name, OrgFactory.create(name='Client of %s' % name), **extra)
+            BaseEvent.objects.filter(pk=event.pk).update(state=State.CANCELLED)
+            if cost:
+                ParsedTransaction.objects.create(linked_event=event, amount=Decimal(cost), description='Truck',
+                                                 effective_date=TODAY, status=TransactionStatus.PENDING)
+            return event
+
+        truck = off('Rained out', '-75.00', start=datetime.date(2024, 9, 1))
+        film = off('Lost print', '-20.00', kind=film_kind())
+        off('No costs', None)
+        off('Our own party', '-15.00', lnl_own=True)
+        off('More came back than was spent', '15.00')
+        multibill([off('Billed with others', '-35.00')])
+        bill(off('Billed', '-30.00'))
+        NoBillNeeded.objects.create(event=off('Let go', '-40.00'), reason=NoBillNeeded.OTHER,
+                                    note='Our own fault')
+        show('Went ahead')
+
+        def listed(query):
+            page = self.client.get(self.url + query)
+            return page, [(row['event'].pk, row['cost']) for row in page.context['canceled']]
+        # Whatever the year; the side is followed.
+        page, rows = listed('?fy=2026&partition=all')
+        self.assertEqual(rows, [(film.pk, Decimal('20.00')), (truck.pk, Decimal('75.00'))])
+        self.assertContains(page, 'costs nobody has billed')
+        self.assertNotContains(page, reverse('events:review', args=[truck.pk]))
+        grant(self.user, 'review_event')
+        page, rows = listed('?fy=2026&partition=event')
+        self.assertEqual(rows, [(truck.pk, Decimal('75.00'))])
+        self.assertContains(page, reverse('events:review', args=[truck.pk]))
+        listed('?partition=all')
+        with CaptureQueriesContext(connection) as few:
+            listed('?partition=all')
+        for number in range(3):
+            off('Another %s' % number, '-5.00')
+        with CaptureQueriesContext(connection) as many:
+            listed('?partition=all')
+        self.assertEqual(len(many), len(few))
+
+    def test_an_unsent_bill_beside_a_paid_multibill_says_so(self):
+        gala, dance = show('Gala'), show('Dance')
+        for event in (gala, dance):
+            bill(event)
+        paid = multibill([gala], paid_days_ago=2, name='Fall films')
+        multibill([dance], name='Unpaid one')
+        page = self.client.get(self.url + '?fy=all')
+        self.assertContains(page, 'Also on the paid multi-bill <a href="%s">Fall films</a>'
+                            % reverse('finance:multibill-detail', args=[paid.pk]), count=1)
+        self.assertNotContains(page, 'Unpaid one</a></small>')
+        grant(self.user, 'view_events', 'view_event_billing')
+        self.assertContains(self.client.get(reverse('events:detail', args=[gala.pk])), 'Also on the paid multi-bill')
+        self.assertNotContains(self.client.get(reverse('events:detail', args=[dance.pk])), 'Also on the paid multi-bill')
+
+    def test_the_multibill_list_follows_the_year_and_side(self):
+        films = multibill([show('Film', kind=film_kind())], name='Films')
+        mixed = multibill([show('Film 2', kind=film_kind()), show('Dance')], name='Mixed')
+        old = multibill([show('Old film', kind=film_kind(), start=datetime.date(2024, 7, 1)),
+                         show('Later', kind=film_kind())], name='Old')
+
+        def listed(query):
+            context = self.client.get(reverse('finance:multibill-list') + query).context
+            return {each.pk for each in context['page'].object_list}, context['elsewhere']
+
+        year = fiscal_year_for(films.events.get().datetime_start.date())
+        self.assertEqual(listed('?fy=%s&partition=all' % year), ({films.pk, mixed.pk}, 1))
+        self.assertEqual(listed('?fy=%s&partition=projection' % year), ({films.pk}, 1))
+        self.assertEqual(listed('?fy=%s&partition=event' % year), ({mixed.pk}, 0))
+        # By its first event's day, and a fiscal year starts on July 1.
+        self.assertEqual(listed('?fy=2025&partition=all'), ({old.pk}, 2))
+        self.assertEqual(listed('?fy=2024'), (set(), 3))
+        self.assertEqual(listed('?fy=all'), ({films.pk, mixed.pk, old.pk}, 0))
+        # One whose events were all taken off is nobody's film.
+        films.events.clear()
+        self.assertEqual(listed('?fy=all&partition=projection'), ({old.pk}, 0))
+
+    def test_a_student_organization_about_to_be_charged(self):
+        club = OrgFactory.create(name='Chess Club', category=ClientCategory.objects.create(
+            name='Clubs', expects_sga_funding=True))
+        paying = show('Tournament', club)
+        funded = show('Open House', club, is_sga_funded=True)
+        words = "this event isn&#x27;t SGA-funded"
+        self.assertContains(self.client.get(reverse('finance:bill-new', args=[paying.pk])), words, count=1)
+        self.assertNotContains(self.client.get(reverse('finance:bill-new', args=[funded.pk])), words)
+        both = multibill([paying, funded])
+        for page in ('multibill-detail', 'multibill-email'):
+            self.assertContains(self.client.get(reverse('finance:' + page, args=[both.pk])), words, count=1)
+            self.assertQueriesHold(reverse('finance:' + page, args=[both.pk]), lambda n: both.events.add(
+                *(show('Round', OrgFactory.create(category=club.category)) for _ in range(n))))
+            both.events.set([paying, funded])
+        # Paid is past warning about.
+        MultiBilling.objects.update(date_paid=TODAY)
+        self.assertNotContains(self.client.get(reverse('finance:multibill-detail', args=[both.pk])), words)
 
     def test_tabs_count_each_stage_and_ready_to_bill_comes_first(self):
         show('Gala')

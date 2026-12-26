@@ -192,6 +192,10 @@ def ledger_order(column, direction):
     return order
 
 
+#: What the Fund dropdown sends for the entries that name no fund.
+NO_FUND = 'none'
+
+
 def _narrowed(qs, params):
     """
     ``qs`` narrowed by the search box and the dropdowns in ``params``:
@@ -217,7 +221,9 @@ def _narrowed(qs, params):
     # rows being reordered or renamed in the admin.
     if chosen['category']:
         qs = qs.filter(lnl_spend_category__slug=chosen['category'])
-    if chosen['fund']:
+    if chosen['fund'] == NO_FUND:
+        qs = qs.filter(fund_source__isnull=True)
+    elif chosen['fund']:
         qs = qs.filter(fund_source__slug=chosen['fund'])
     project = row_id(chosen['project'])
     if project is not None:
@@ -312,7 +318,7 @@ def ledger(request):
         'type_choices': list(ParsedTransaction.ENTRY_TYPE_LABELS.items()),
         'status_choices': TransactionStatus.choices,
         'category_choices': [(c.slug, c.name) for c in SpendCategory.objects.active()],
-        'fund_choices': [(f.slug, f.name) for f in FundSource.objects.active()],
+        'fund_choices': [(f.slug, f.name) for f in FundSource.objects.active()] + [(NO_FUND, 'No fund')],
         'projects': ProjectTag.objects.filter(archived=False),
         'active_filters': chosen,
         'filters_on': sum(map(bool, (query, *chosen.values()))),

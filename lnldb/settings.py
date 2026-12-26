@@ -455,7 +455,6 @@ AJAX_LOOKUP_CHANNELS = {
     'Members': ('accounts.lookups', 'MemberLookup'),
     'AssocMembers': ('accounts.lookups', 'AssocMemberLookup'),
     'Events': ('finance.lookups', 'EventLookup'),
-    'ProjectTags': ('finance.lookups', 'ProjectTagLookup')
 }
 
 # For a local password (people without a WPI login); most sign in through Microsoft. docs/help/accounts/local-login.rst

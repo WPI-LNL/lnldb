@@ -1149,6 +1149,27 @@ class RevenueExportLineTests(LedgerFixture, TestCase):
         self.assertEqual(self.account_statement().billed, Decimal('0.00'))
 
 
+class EncumberedWithNoFundTests(LedgerFixture, FinanceViewTestCase):
+
+    def test_the_page_says_how_much_and_links_to_it(self):
+        self.grant('view_subledger')
+        url = reverse('finance:balances')
+        self.assertNotContains(self.client.get(url), 'encumbered with no fund')
+        spec = {'effective_date': datetime.date(2025, 9, 1), 'status': TransactionStatus.PENDING}
+        lost = ParsedTransaction.objects.create(amount=Decimal('-12.50'), description='Lost', **spec)
+        ParsedTransaction.objects.create(amount=Decimal('-99.00'), description='Known', fund_source=fund('legacy'), **spec)
+        page = self.client.get(url + '?fy=2027&partition=projection')
+        self.assertContains(page, '$12.50\n                    is encumbered with no fund')
+        link = '%s?fy=all&partition=all&kind=encumbrance&fund=none' % reverse('finance:ledger')
+        self.assertContains(page, link.replace('&', '&amp;'))
+        self.assertEqual([entry.pk for entry in self.client.get(link).context['page'].object_list], [lost.pk])
+        # It narrows with the other filters, and the download is the same rows.
+        ParsedTransaction.objects.create(amount=Decimal('-7.00'), description='Also lost', **spec)
+        rows = self.client.get(link + '&q=Also&format=csv').content.decode()
+        self.assertIn('Also lost', rows)
+        self.assertEqual(rows.count('2025-09-01'), 1)
+
+
 class BalancePageTests(LedgerFixture, FinanceViewTestCase):
 
     def setUp(self):

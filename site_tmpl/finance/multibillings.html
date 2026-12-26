@@ -11,6 +11,9 @@
 {% endblock %}
 
 {% block page %}
+    {% if elsewhere %}
+        <p class="text-body-secondary"><a href="{% filter_url fiscal_year='' %}">{{ elsewhere }} more from other years.</a></p>
+    {% endif %}
     <div class="card">
         {% if page.object_list %}
             <div class="lnl-table-wrap">
@@ -65,7 +68,11 @@
         {% else %}
             <div class="lnl-empty-state">
                 <span class="bi bi-inbox"></span>
-                No multi-bills yet. One invoice for several events, such as a term of films.
+                {% if elsewhere or filter_state.partition != 'all' %}
+                    No multi-bills here.
+                {% else %}
+                    No multi-bills yet. One invoice for several events, such as a term of films.
+                {% endif %}
             </div>
         {% endif %}
     </div>

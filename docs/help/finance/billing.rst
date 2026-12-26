@@ -75,7 +75,8 @@ bill whose payments have all been received shows *Received in full*, with `Mark 
 the books start shows a **?**, because its payments were never imported, so what it still owes isn't known.
 
 **Fiscal year.** The fiscal year in the top bar shows only events that started in that year. Each tab says how many
-more are in other years, because a show in June is often billed in July. Click the link to see them.
+more are in other years, because a show in June is often billed in July. Click the link to see them. The multi-bill list
+follows the year and the side too, by its first event.
 
 **Partition.** A purple bar at the left of a row means an event on it is a film. *Projection* shows the films, whatever
 services they book; an Event that booked a projection service is Event Production's. A multi-bill counts as Projection
@@ -85,7 +86,7 @@ when every event on it does. *Event Production* shows everything else.
 Ready to Bill
 -------------
 
-This tab has three sections:
+This tab has up to four sections:
 
 - **Bills made but never sent.** Click `Email client` to send the bill. If the client already has it, such as one
   you handed over at a meeting or emailed from your own inbox, click `Mark sent...`: give the day and, if you like, how
@@ -97,6 +98,15 @@ This tab has three sections:
   its group` instead, which opens the group's page: click `Create group bill` there.
 - **Bill in bulk.** Events marked to be billed in bulk, grouped by client. Click `Multi-bill these` to start
   a multi-bill with all of one client's events.
+- **Canceled, with costs nobody has billed.** A canceled event that LNL spent money on, whatever its year. Click `Bill
+  costs` to move it up to be billed. The tab's count leaves these out.
+
+**When the form asks first.** A bill below zero, for an event not reviewed yet or canceled, or for an event that already
+has a bill, stops with an amber box. Fix it, or tick `Save anyway` and say why. If the event would charge a client whose
+shows SGA normally pays for, the page says so, and you can go on.
+
+A row marked *Also on the paid multi-bill* has an unsent bill of its own as well: open it and delete it if the
+multi-bill covered everything.
 
 To put any other set of events on one bill, tick them in either section and click `Multi-bill ticked events`. The new
 multi-bill opens with those events already ticked. If one of them is not marked to be billed in bulk, the list widens
@@ -160,7 +170,7 @@ The *Create ISD* tab shows everything to type into Workday, each with a `Copy` b
   the client was billed, unless you send them a new bill first.
 - **Worktag** and **fund**: what the client sent, with any comments they wrote. If you entered a worktag on the bill
   and the client then used the form with a different one, it says *Form says ...*: check with the client.
-- **Requester**: the event's contact, or for a multi-bill, the client's person in charge, or its first event's
+- **Requester**: the event's contact, or for a multi-bill, the client's owner, or its first event's
   contact if the client has none.
 - **Memo**: *Lens and Lights services for* and the event's name, or the multi-bill's name. The ingestion queue reads
   the event back out of this memo when the payment arrives, so keep it as it is.
@@ -283,7 +293,7 @@ Once a week the site emails you, at lnl-t@wpi.edu, what is ready to bill and the
   from the *Waiting on client* tab: the digest only reminds you, and never emails a client.
 - **Waiting on approval** 21 days or more since the ISD was created. Check the ISD in Workday, or ask the client to
   approve it.
-- **Ready to close:** events paid, or needing no bill, that are still open. Any with money still owed, or that aren't
+- **Ready to close:** events paid, or needing no bill, that are still open: the ten newest, and how many older. Any with money still owed, or that aren't
   over, say so.
 
 Every line links to its event or multi-bill. Every fiscal year counts, and test events are left out. When nothing is on

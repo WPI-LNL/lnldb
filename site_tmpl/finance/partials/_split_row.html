@@ -1,6 +1,6 @@
 {# One entry of a split, and the template "Add an entry" copies. #}
 <tr class="fin-split-row"{% if form.instance.pk %} data-saved{% endif %}>
-    {{ form.id }}
+    {{ form.id }}{% if form.instance.pk %}<input type="hidden" name="{{ form.prefix }}-opened" value="{{ form.opened_with }}">{% endif %}
     <td data-label="Amount">{{ form.amount }}</td>
     <td data-label="Description">{{ form.description }}</td>
     {% if txn.net_amount > 0 %}

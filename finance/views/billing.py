@@ -45,18 +45,19 @@ from emails import letters
 from emails.generators import BillingEmailGenerator, DefaultLNLEmailGenerator as DLEG
 from data.views import serve_file
 from events import pricing
+from events.clients import sga_warning
 from events.documents import keep
 from events.models import BaseEvent, Document
 from events.states import LOCKED
 from finance.billing import (CLOSABLE, CREATE_ISD, NO_BILL_NEEDED, PAID, READY, STAGE_HELP, STAGES,
                              WAITING_ON_APPROVAL, WAITING_ON_CLIENT, BillItem, attach_closing, attach_payments,
-                             attach_unconfirmed, billing_items,
-                             by_stage, closable_items, close_item, event_item, filter_items, load_shown,
-                             money_owed_check, money_refusal, ready_sections, sent_on)
+                             attach_unconfirmed, bill_events, billing_items, by_stage, canceled_with_costs, clear_isd,
+                             client_tally, closable_items, close_item, event_item, filter_items, filter_multibills,
+                             load_shown, money_owed_check, money_refusal, ready_sections, release_events, sent_on,
+                             set_entered_into_workday, too_much)
 from finance.billing_forms import (BillingEmailForm, BillingForm, BillingUpdateForm, BillISDForm, BillPaidForm,
                                    BillSentForm, BillWorktagForm, MultiBillChargeForm, MultiBillForm, MultiBillingEmailForm,
-                                   NoBillNeededForm, bill_events, clear_isd, client_tally, release_events,
-                                   set_entered_into_workday, too_much)
+                                   NoBillNeededForm, check_amount)
 from finance.calculators import bill_payments, latest_bill
 from finance.checks import (OverrideForm, acknowledge, clear_overrides, overrides_for, record_overrides,
                             saved_past, stopped_page, trip)
@@ -122,7 +123,26 @@ class EventBillMixin:
         return None
 
 
-class BillingCreate(EventBillMixin, BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, CreateView):
+class SaveAnywayMixin:
+    """ Finance's checks on a page for one bill: its form's ``RULES`` stop a save, and *Save anyway* goes past them. """
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        self.posted = _override_posted(self.request, [form.instance])
+        return form
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        _note_saved_past(self.request, record_overrides([self.object], self.posted.reason_given, self.request.user,
+                                                        rules=form.RULES))
+        return response
+
+    def form_invalid(self, form):
+        return self.render_to_response(self.get_context_data(
+            form=form, **_override_context(self.request, self.posted, form)))
+
+
+class BillingCreate(SaveAnywayMixin, EventBillMixin, BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, CreateView):
     """ Make a bill for one event, at its price as it is now. """
     model = Billing
     form_class = BillingForm
@@ -156,6 +176,7 @@ class BillingCreate(EventBillMixin, BillingPageMixin, SetFormMsgMixin, HasPermMi
             o.name, date_format(o.verifications.latest().date, 'M j, Y') if o.verifications.exists() else "Never")
             for o in orgs])
         context['extra'] = orgstrings
+        context['charge_warnings'] = charge_warnings([self.event])
         return context
 
     def get_form_kwargs(self):
@@ -175,7 +196,7 @@ class BillingCreate(EventBillMixin, BillingPageMixin, SetFormMsgMixin, HasPermMi
             return reverse("events:detail", args=(self.kwargs['event'],)) + "#billing"
 
 
-class BillingUpdate(EventBillMixin, BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, UpdateView):
+class BillingUpdate(SaveAnywayMixin, EventBillMixin, BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, UpdateView):
     """ Change an event's bill, until it is paid. """
     model = Billing
     form_class = BillingUpdateForm
@@ -414,6 +435,14 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
         return reverse("events:detail", args=(self.billing.event_id,)) + "#billing"
 
 
+def charge_warnings(events):
+    """
+    ``[(event, words)]`` for the events whose funding doesn't fit who pays, such as a student organization about to be
+    charged for what SGA usually pays for (``events.clients.sga_warning``).
+    """
+    return [(event, words) for event in events if (words := sga_warning(event))]
+
+
 def _shown_multibill(pk):
     """
     A multi-bill to show, with its events and everything their prices are
@@ -421,7 +450,8 @@ def _shown_multibill(pk):
     plainly instead, so the total is worked out from the rows as they are then.
     """
     bill = get_object_or_404(MultiBilling.objects.select_related('org')
-                             .prefetch_related('charges', 'events__billing_org', 'events__org'), pk=pk)
+                             .prefetch_related('charges', 'events__kind', 'events__billing_org__category',
+                                               'events__org__category'), pk=pk)
     pricing.load(bill.events.all())
     return bill
 
@@ -466,6 +496,9 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
         subject, body = letters.words('multibill')
         kwargs['initial'] = {'subject': letters.fill_subject(subject, values), 'message': letters.fill(body, values)}
         return kwargs
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(charge_warnings=charge_warnings(self.multibilling.events.all()), **kwargs)
 
     def form_valid(self, form):
         # The first time the client sees it, what they see is what is saved.
@@ -763,6 +796,7 @@ def billing_page(request):
         can_close=stage in CLOSABLE and request.user.has_perm('events.close_event'))
     if stage == READY:
         context['ready'] = ready_sections(rows)
+        context['canceled'] = canceled_with_costs(request.user, state.projection_flag)
     return render(request, 'finance/billing.html', context)
 
 
@@ -870,8 +904,11 @@ def _refuse_change(request, bill):
 @login_required
 @permission_required('events.bill_event', raise_exception=True)
 def multibill_list(request):
-    """ Every multi-bill, newest first, with where each stands. """
-    bills = (MultiBilling.objects.select_related('org')
+    """ The multi-bills of the year and side the filter bar asks for, newest first, with where each stands. """
+    state = get_filter_state(request)
+    every_year = filter_multibills(MultiBilling.objects.all(), is_projection=state.projection_flag)
+    this_year = filter_multibills(every_year, fiscal_year=state.fiscal_year)
+    bills = (MultiBilling.objects.filter(pk__in=this_year.values('pk')).select_related('org')
              .prefetch_related(Prefetch('events', BaseEvent.objects.non_polymorphic()), 'multibillingemail_set')
              .annotate(last_emailed=Max('multibillingemail__sent_at'),
                        closed_events=Count('events', filter=Q(events__state__in=LOCKED), distinct=True))
@@ -881,7 +918,8 @@ def multibill_list(request):
         bill.last_sent = sent_on(bill)
         bill.sent_by_hand = bill.sent_on is not None and bill.sent_on == bill.last_sent
     return render(request, 'finance/multibillings.html',
-                  _billing_context(request, h2="Multi-bills", page=page))
+                  _billing_context(request, h2="Multi-bills", page=page,
+                                   elsewhere=every_year.count() - page.paginator.count))
 
 
 @login_required
@@ -904,6 +942,7 @@ def multibill_detail(request, pk):
         clients=client_tally(row['event'] for row in breakdown['events']),
         has_closed_events=has_closed, can_change=not has_closed and not bill.date_paid,
         received=received, last_payment=last_payment, emails=emails,
+        charge_warnings=[] if bill.date_paid else charge_warnings(row['event'] for row in breakdown['events']),
         overrides=overrides_for([bill] + list(bill.charges.all())))
     return render(request, 'finance/multibill_detail.html', context)
 
@@ -933,6 +972,7 @@ def multibill_edit(request, pk=None):
     before = bill_events(bill) if bill else []
     form = MultiBillForm(request.POST or None, instance=bill, include_unmarked=include_unmarked,
                          initial={'events': chosen} if chosen else None)
+    posted = _override_posted(request, [form.instance])
     if request.method == 'POST' and form.is_valid():
         # Its history keeps no list of its events (see MultiBilling), so this says which.
         set_revision_comment("%s the multi-bill, for %s" % (
@@ -945,7 +985,7 @@ def multibill_edit(request, pk=None):
             release_events([event for event in before if event not in after])
             set_entered_into_workday([event for event in after if event not in before], True)
         # Only the box this form has: the bill's ISD and dates are other pages'.
-        record_overrides([saved], '', request.user, rules=('mixed-clients',))
+        _note_saved_past(request, record_overrides([saved], posted.reason_given, request.user, rules=form.RULES))
         messages.success(request, "%s %s. It comes to %s."
                          % ("Saved" if pk else "Created", saved.display_name, dollars(saved.amount)))
         if saved.isd_differs:
@@ -958,6 +998,7 @@ def multibill_edit(request, pk=None):
     context = _billing_context(
         request, h2="Change %s" % bill.display_name if bill else "New multi-bill", bill=bill, form=form,
         include_unmarked=include_unmarked, chosen=chosen, cancel_url=cancel_url)
+    context.update(_override_context(request, posted, form))
     return render(request, 'finance/multibill_form.html', context)
 
 
@@ -988,17 +1029,22 @@ def multibill_charge(request, pk, charge_pk=None):
         return refused
     charge = (get_object_or_404(MultiBillingCharge, pk=charge_pk, multibilling=bill) if charge_pk
               else MultiBillingCharge(multibilling=bill))
-    posted = _override_posted(request, [charge])
+    posted = _override_posted(request, [charge, bill])
     form = MultiBillChargeForm(request.POST or None, instance=charge)
     if request.method == 'POST' and form.is_valid():
         others, events_total = _totals_without(bill, charge)
-        over = too_much(others + sum(form.save(commit=False).amounts(events_total)))
+        total = others + sum(form.save(commit=False).amounts(events_total))
+        over = too_much(total)
         if over:
             form.add_error(None, over)
+        # A discount beyond 100% has been asked about already, and means the same.
+        if (form.cleaned_data['percent'] or 0) >= -100:
+            check_amount(form, total, bill)
     if request.method == 'POST' and form.is_valid():
         set_revision_comment("Changed a charge" if charge_pk else "Added a charge", form)
         saved = form.save()
-        _note_saved_past(request, record_overrides([saved], posted.reason_given, request.user))
+        _note_saved_past(request, record_overrides([saved], posted.reason_given, request.user)
+                         + record_overrides([bill], posted.reason_given, request.user, rules=('bill-below-zero',)))
         bill.recalculate()
         messages.success(request, "%s %s. %s now comes to %s."
                          % ("Saved" if charge_pk else "Added", saved.description, bill.display_name,

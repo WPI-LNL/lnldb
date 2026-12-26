@@ -290,7 +290,7 @@ Where                                        What it holds
                                              the bill and multi-bill pages, ``corrections`` for
                                              removing a line and moving a request's side, and
                                              ``shared`` for what they all use
-:mod:`finance.lookups`                       The event and project autocompletes
+:mod:`finance.lookups`                       The event autocomplete
 :mod:`finance.admin`, :mod:`finance.apps`    The admin, and the signals that drop cached settings
 ``finance/books/``                           The books file: what is in it and the figures an import is
                                              checked against (``format``), writing one
@@ -312,8 +312,9 @@ Page layout
 ~~~~~~~~~~~
 
 Every page extends ``finance/base_finance.html``, which draws the fiscal year and the
-side as a strip joined to finance's tab row, over the title (``area_bar``), since they
-hold for every page. The billing pages extend ``finance/base_billing.html``, the same page
+side as a strip joined to finance's tab row, over the title (``area_bar``). A form, or a
+page about one record, empties that block: neither choice changes anything there, and both
+are remembered for the next list. The billing pages extend ``finance/base_billing.html``, the same page
 without the read-only line: they take the events app's *Bill event* permission, so
 whoever reaches one may change it. A page fills in the header's blocks like any other page of the site
 ("Page headers" in ``docs/develop/front-end.rst``): ``page_back`` is the way back
@@ -657,17 +658,24 @@ lines are entries, so its page asks the same checks. On the billing pages, a
 worktag or ISD number not in Workday's format, an ISD already on another bill,
 an ISD created, or a bill sent or paid, after today, a bill sent before it was
 made, a multi-bill fee or discount beyond 100%, a sub-rental entered as a
-credit, a worktag the client hasn't confirmed, and closing an event that still
-has money owed on it. On the Balances tab, a transfer naming a fund held in another account
+credit, a worktag the client hasn't confirmed, closing an event that still
+has money owed on it, a bill or multi-bill below zero, a bill for an event that isn't
+reviewed or was canceled (one whose costs are being billed asks nothing),
+and a second bill for an event that has one. On a new encumbrance, one still
+open that looks like the same purchase. On the Balances tab, a transfer naming a fund held in another account
 with nothing in this one.
 
 Four older boxes already worked as an override, and are now recorded as one
 (``note_override``, ``TICKED_RULES``): *Charge a different fiscal year*, the
 reason for counting 315-AG money on the other side, *Settle anyway* past an
 open purchase order encumbrance, and *Bill these together* on a multi-bill for
-different clients. Charging an unapproved line, *Settle anyway* and closing
-with money owed are about a moment (``ONE_OFF_RULES``), so a later save never
+different clients. Charging an unapproved line, *Settle anyway*, closing
+with money owed, billing before the review, a second bill and a repeated
+encumbrance are about a moment (``ONE_OFF_RULES``), so a later save never
 marks them no longer needed.
+
+A check about another record passes it as ``about``, and the amber box links to
+it (*Open it*).
 
 A page that asks only some of a record's checks passes ``rules`` to
 ``record_overrides()``, so it clears only those: the worktag form leaves the
@@ -1544,12 +1552,19 @@ with nothing left to settle, which is refused in words.
   has been committed by then. Django asks for that level unless ``DATABASES``
   says otherwise, so don't set another. SQLite has no row locks and ignores it.
 
-**A page left open** is the slower version of the same thing. An encumbrance's
+**A page left open** is the slower version of the same thing. An entry's page,
+the split page and an encumbrance's page carry what each box held when they
+were drawn (:mod:`data.since_opened`, through ``finance.forms.KeepsOthers`` and
+``RowSinceOpened``). A save is held back only when two people changed the same
+box: what the other person changed elsewhere is kept, and saving again keeps
+this person's. An entry's page draws the shared notice; on the other two, each row
+says it at the box. The request box and the *Charge a different fiscal year* tick
+aren't saved, so they aren't compared either: they go with the SGA line. A receipt isn't compared. Money is guarded further. An encumbrance's
 page and an entry's page send back the amount they were drawn with
 (``amount_seen``), and are refused, saying both figures, when it has changed
 since. An encumbrance's page is refused too when one of its lines has been
 matched whole or removed. The split page adds up the entries on it, so it is refused when the line
-has an entry that isn't on the page. Opening the page again is all either needs.
+has an entry that isn't on the page, or no longer has one that is. Opening the page again is all either needs.
 
 What an entry has to have
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1754,6 +1769,13 @@ journal export is behind, the encumbrance is there for the invoices still to
 arrive. A journal line counts as soon as it is imported, settled or not, so an
 invoice waiting in the queue is never encumbered a second time. A closed PO is
 never encumbered.
+
+**The same purchase encumbered twice.** Someone may type in an order that is
+already encumbered. A new encumbrance for the same total as one still
+open, sharing a distinctive word, a PO number or its name (a year or a small
+number is nothing alike), is stopped by a
+check (``encumbered-twice``, :func:`~finance.purchase_orders.twin_encumbrance`)
+that links to it.
 
 **Nothing is written on upload.** The report is staged like a journal export
 and shown on a review page (``queue/upload/purchase-orders/``,
@@ -2439,7 +2461,8 @@ row, so the account's *Spent* total counts it once. A cost charged after the
 event was paid for goes straight to the fund. A cost on a fund SGA pays for
 doesn't wait, because the funding request's own balance already says what SGA
 owes. An open encumbrance linked to an event waits the same way, in the row's
-Encumbered column. Income from the event goes to its fund at once.
+Encumbered column. One that names no fund is in no row, so the page says how much
+there is (``Statement.encumbered_no_fund``) and links to the lines. Income from the event goes to its fund at once.
 
 **Transfers** (:class:`~finance.models.FundTransfer`) move money between two
 funds inside one account. No cash moves, so Workday never sees them. Each is
@@ -2808,9 +2831,9 @@ Fees, discounts and rental fees round down to the cent, toward zero, as the
 events app rounds an event's own. A database constraint refuses a charge
 priced both ways (a price and a percentage), and the form clears whichever
 does not apply to the kind chosen. A percentage beyond -100% to 100%, and a
-rental priced below zero, are checks: saved anyway, a discount can take the
-bill below zero, and the bill's page, invoice and the billing reports draw it
-so. A 0% charge stays refused, having nothing to add.
+rental priced below zero, are checks. So is any charge that takes the bill below
+zero; a discount beyond 100% is asked about once, as itself. The bill's
+page, invoice and the billing reports draw a bill below zero as it is. A 0% charge stays refused, having nothing to add.
 
 **When it can change.** A paid bill cannot be changed until it is marked
 unpaid. A bill with a closed event cannot be changed at all, as a closed event
@@ -2855,7 +2878,7 @@ draw.
 **Which events it may cover.** Of a kind that is billed, reviewed (with the whole
 of its group, if it is in one), still open, with no bill of their own and not
 marked *No bill needed*, and on no other multi-bill
-(:func:`finance.billing_forms.billable_events`). The form lists only those marked
+(:func:`finance.billing.billable_events`). The form lists only those marked
 to be billed in bulk unless asked for the rest.
 Before multi-bills moved here, an event already on an unpaid multi-bill could
 be put on a second one.
@@ -2866,6 +2889,11 @@ recorded as an override (``mixed-clients``), cleared when the bill is down to
 one client again. *Bill to*
 defaults to the client most of the events are for, the earlier event breaking
 a tie. Events with no client on file do not count as disagreeing.
+
+**A client SGA may pay for.** *New bill*, an unpaid multi-bill's page and its
+email page show the warning an event's *Edit* page gives
+(``events.clients.sga_warning``) when an event would charge a client whose shows
+SGA normally funds. It only warns.
 
 **Elsewhere in finance:**
 
@@ -2957,7 +2985,7 @@ and on a worktag that doesn't look like one; all three are checks, because
 Workday does sometimes pay two bills with one ISD. So the column is indexed but
 not unique (migration ``0011_isd_not_unique``), and a payment whose ISD is on
 two bills is matched to neither: the queue row says which bills, to split it
-between them (:func:`~finance.billing_forms.bills_with_isd`).
+between them (:func:`~finance.billing.bills_with_isd`).
 
 * **The worktag form** (:class:`~finance.billing_forms.BillWorktagForm`)
   starts with what the bill already records, else what the client sent
@@ -3007,7 +3035,7 @@ event: the reason (SGA-funded, Billing not applicable, LNL's own event, or
 Other), a note, who decided and when. A database constraint requires a note
 when the reason is Other. Undoing it deletes the row. It is only for an event
 with no bill, and while it stands the event cannot be billed (``BillingCreate``
-refuses) or put on a multi-bill (:func:`~finance.billing_forms.billable_events`
+refuses) or put on a multi-bill (:func:`~finance.billing.billable_events`
 leaves it out). ``BillingCreate`` refuses an event on a multi-bill too, as
 ``billable_events`` leaves out an event with a bill of its own: finance would
 take the event's own bill as its bill while still crediting it with its share
@@ -3043,7 +3071,7 @@ and external share in analytics (:doc:`analytics`).
 **Groups.** Events in a group (``events.EventGroup``) have one payer and are
 billed together on one multi-bill, which the group's page starts with its
 events ticked. None of them is at *Ready to bill*, or offered to a multi-bill
-(:func:`~finance.billing_forms.billable_events`), until the whole group has been
+(:func:`~finance.billing.billable_events`), until the whole group has been
 reviewed, and ``BillingCreate`` refuses one on its own. Their payments and costs
 are followed event by event, as for any multi-bill.
 
@@ -3126,12 +3154,24 @@ bills were part of the events app can't be opened there, and the admin says so
 
 Putting back an old version in the admin (``VersionAdmin.go_back``) changes that
 record, not the others saved with it at the time. A funding request takes its
-categories and lines back with it, and those added since go. It is refused for
-an entry whose amount, status, Workday line, encumbrance, PO line, refunded
-purchase or funding request (or line of one) has changed since, which the finance pages
-change instead. It is refused for a funding request with money charged to it
+categories and lines back with it, and those added since go. An entry whose
+amount, status, Workday line, encumbrance, PO line, refunded purchase or funding
+request (or line of one) has changed since goes back with a warning, before and
+after the save: the rest of its line or its encumbrance stays as it is now, and has
+to be put right by hand. The rules every entry has to meet still hold. Going back
+is refused for a funding request with money charged to it
 when its type or side has changed, or the side of a charged line, or when money
 is charged to a line added since.
+
+**Canceled, with costs.** *Ready to bill* ends with the canceled events that
+have money spent or encumbered on them, no bill and no *No bill needed* (:func:`~finance.billing.canceled_with_costs`;
+LNL's own events are left out, having nobody to bill),
+whatever the year, since nothing else would bring them up. *Bill costs* opens
+the page that moves the event to the top of the tab as one to bill. They aren't in the tab's count.
+
+**A bill of its own beside a paid multi-bill.** An event on a paid multi-bill
+that also has a bill not sent says so on its row and in its *Next step* box, with
+a link to the multi-bill (``BillItem.paid_multibill``).
 
 **What is owed.** On *Waiting on client*, *Create ISD* and *Waiting on approval*, each bill shows what has been received
 against it, what is still owed and for how many days
@@ -3183,8 +3223,9 @@ lists: everything at *Ready to bill* however long it has been there, bills
 waiting on the client at least
 ``FinanceSettings.digest_client_days`` (14) days since they were last sent,
 ISDs waiting on approval at least ``digest_approval_days`` (21) days since
-they were created, and every event at *Paid* or *No bill needed*, saying which
-the page will not close, or will ask why. The two limits are in *Finance Configuration*.
+they were created, and events at *Paid* or *No bill needed*, saying which
+the page will not close, or will ask why. That last list names the ten newest
+(``DIGEST_TO_CLOSE``) and counts the rest. The two limits are in *Finance Configuration*.
 Every fiscal year counts, test
 events are left out, and hidden ones are kept: the Treasurer bills them, and
 every bill email is already copied to that address. Nothing is sent when
@@ -3202,7 +3243,8 @@ many more are waiting in other years, with a link to them. The partition puts
 the films (``events.models.HAS_PROJECTION``, whatever services they book) on
 Projection's side and everything else on Event Production's
 (:func:`~events.models.events_with_projection`); a multi-bill is Projection's
-when every event on it is. The old lists had two overlapping projection
+when every event on it is. The multi-bill list goes by the same two rules
+(:func:`~finance.billing.filter_multibills`). The old lists had two overlapping projection
 filters, *hide* and *only*, and a show with a screen and lighting passed both.
 
 **The page's cost.** Nearly every event ever billed is paid, so
@@ -3401,8 +3443,8 @@ show both sides, and their printed header says nothing about a side.
 **Year over year.** *Income and spending* sets each line beside the same dates a
 year earlier, and the change. While a year is still running it adds the whole
 of the year before, which is the column a first budget request starts from.
-LNL has no SGA budget yet: SGA makes a club eligible for one only after it has
-submitted funding requests in two consecutive fiscal years. When it has one,
+LNL has no SGA budget yet, and one could come in FY28: SGA makes a club eligible
+only after it has submitted funding requests in two consecutive fiscal years. When it has one,
 the budget is in effect an annual funding request paid in advance (lines by
 spend category, approved once a year) and tracking spending against it
 belongs with the funding requests rather than in a report of its own. A
@@ -3784,7 +3826,8 @@ copy to this release, then run the command against it.
 * ``event_billing.csv``: what billing reads and writes on each event the books
   mention (status, when and by whom it was closed, worktag, fund, the Workday
   form, *entered into Workday*, *LNL's own event*, SGA-funded, when its prices
-  froze). ``event_frozen_prices.csv`` has each such event's frozen prices.
+  froze). ``event_frozen_prices.csv`` has each such event's frozen prices, with
+  the categories frozen beside them.
 * ``events.csv``, ``clients.csv`` and ``people.csv``: every event, client and
   username the books mention (and whoever saved each version in the history),
   with names, so an import can
@@ -3932,7 +3975,8 @@ day, so the file is right. ``Loader.take_billing`` writes, before the ledger
   closed, and one reopened in the file is reopened, through
   ``events.workflow.move`` with nobody told, the close dated as in the file.
   Any other difference of status is the events app's, and only listed;
-* each frozen price, on the same line of the same event;
+* each frozen price and its categories, on the same line of the same event. A
+  file from before categories were frozen leaves those as they are;
 * the history of those records, replacing what this database has of them, since
   the laptop's history started as production's.
 
@@ -4089,7 +4133,7 @@ books and for development.
 Known limits and open questions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-* **LNL has no SGA budget yet.** Budgets can be entered, charged to and
+* **LNL has no SGA budget yet.** One could come in FY28. Budgets can be entered, charged to and
   reported to SGA (see *SGA budgets* and *The Budget Report Form*).
 * **SGA's payment requests.** It is not known whether SGA wants one payment
   request a budget line or one a purchase, so the Budget Report Form gives
@@ -4099,8 +4143,6 @@ Known limits and open questions
   tracked "SGA Budget" although LNL has no budget. Such a row is tagged *No
   FY27 budget*: SGA Budget money normally names a budget line, so the fund has to
   be changed by hand, or the row saved past the check. A person still checks every row.
-* **The events app holds no bills from before FY25**, so pricing can only be
-  compared with billing from then on.
 
 Building these docs
 ~~~~~~~~~~~~~~~~~~~

@@ -903,6 +903,11 @@ class Statement:
         """ Lines on no known account, left out of every figure. """
         return self.books.unassigned_lines
 
+    @property
+    def encumbered_no_fund(self):
+        """ What is encumbered now with no fund named, so in no account's figures, as a positive figure. """
+        return -sum((amount for fund, amount, _, _ in self.books.encumbrances if fund is None), ZERO)
+
     def account(self, code):
         """ One account's statement by its code, or ``None``. """
         for statement in self.accounts:

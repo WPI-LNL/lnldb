@@ -3,6 +3,8 @@
 {% load crispy_forms_tags %}
 {% load finance_extras %}
 
+{% block area_bar %}{% endblock %}
+
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:ledger' %}">&larr; Ledger</a>{% endblock %}
 
 {% block page %}
@@ -22,6 +24,7 @@
                     <form method="post" enctype="multipart/form-data" id="fin-encumbrance-form">
                         {% csrf_token %}
                         {% include 'finance/partials/_override_box.html' %}
+                        {% if instance %}<input type="hidden" name="opened" value="{{ form.opened_with }}">{% endif %}
                         {% crispy form %}
 
                         {{ formset.management_form }}

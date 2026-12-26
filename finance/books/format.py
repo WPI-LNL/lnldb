@@ -271,6 +271,8 @@ SHEETS = [
         Col('what', about="The service, extra, fee or discount, by name."),
         Col('quantity', about="How many, for an extra."),
         Col('frozen', about="The frozen unit price, or for a fee or discount its frozen percentage."),
+        Col('categories', about="The categories frozen with it, their names by their numbers in lnldb: a service's or "
+                                "extra's own, or those a fee or discount covers. Empty when none were."),
     ], "The frozen prices of each event in event_billing.csv whose prices are frozen."),
     Sheet('events.csv', None, [
         Col('id', about="The event's number in lnldb."),

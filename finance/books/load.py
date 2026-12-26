@@ -876,21 +876,35 @@ class Loader:
         return None
 
     def take_frozen_prices(self):
-        """Each frozen line's price or percentage as the file has it, on the same line here."""
+        """
+        Each frozen line's price or percentage, and its categories, as the file has them, on the same line here. A file
+        from before categories were frozen leaves them as they are.
+        """
         kinds = {'service': (ServiceInstance, 'frozen_unit_price'), 'extra': (ExtraInstance, 'frozen_unit_price'),
                  'fee': (EventFee, 'frozen_percent'), 'discount': (EventDiscount, 'frozen_percent')}
-        missing = 0
+        has_categories = 'categories' in self.books.headers['event_frozen_prices.csv']
+        here, missing = set(Category.objects.values_list('pk', flat=True)), 0
         for row in self.books.sheets['event_frozen_prices.csv']:
             model, field = kinds.get(row.get('kind'), (None, None))
             event = self.events.get(_int(row['event']))
             if model is None or event is None:
                 missing += 1
                 continue
-            value = fmt.decode(model._meta.get_field(field), row.get('frozen', ''))
-            if not model._base_manager.filter(pk=_int(row['line_id']), event_id=event).update(**{field: value}):
+            values = {field: fmt.decode(model._meta.get_field(field), row.get('frozen', ''))}
+            if has_categories:
+                categories = fmt.decode(EventFee._meta.get_field('frozen_categories'), row['categories'] or '')
+                numbers = [_int(pk) for pk in categories] if isinstance(categories, dict) else []
+                if categories is not None and (not isinstance(categories, dict) or not here.issuperset(numbers)):
+                    missing += 1
+                    continue
+                if field == 'frozen_percent':
+                    values['frozen_categories'] = categories
+                else:
+                    values['frozen_category'] = numbers[0] if numbers else None
+            if not model._base_manager.filter(pk=_int(row['line_id']), event_id=event).update(**values):
                 missing += 1
         if missing:
-            self.report.warnings.append("%s frozen prices are for lines that are not on their event here, and were "
+            self.report.warnings.append("%s frozen prices are for lines or categories that are not here, and were "
                                         "left out: those events' bills stand as what was charged." % missing)
 
     # -- history --------------------------------------------------------------------------------------------------------
@@ -1155,6 +1169,7 @@ def _typed_columns():
             yield 'event_billing.csv', col.name, Event2019._meta.get_field(col.name)
     yield 'event_billing.csv', 'closed_on', StatusChange._meta.get_field('at')
     yield 'event_frozen_prices.csv', 'frozen', EventFee._meta.get_field('frozen_percent')
+    yield 'event_frozen_prices.csv', 'categories', EventFee._meta.get_field('frozen_categories')
     yield 'revisions.csv', 'at', Revision._meta.get_field('date_created')
     for name in ('events.csv', 'clients.csv'):
         for column in ('id', 'target_id'):

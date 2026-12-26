@@ -297,7 +297,7 @@ def revenue_by_client(fiscal_year=None, is_projection=None, limit=8, rows=None):
 
 def client_type_breakdown(fiscal_year=None, is_projection=None, rows=None):
     """
-    Department vs Student Organization, by revenue and by number of shows.
+    Clients by type (departments against student organizations), by revenue and by number of shows.
 
     Non-event revenue (SGA's payments, gifts) has no client and is excluded
     rather than silently bucketed as "Unknown".
@@ -416,6 +416,8 @@ def service_mix(fiscal_year=None, is_projection=None, rows=None):
 _EVENT_REVENUE = Q(amount__gt=0, refund_of__isnull=True)
 _EVENT_COST = Q(parent_transaction__isnull=False) & (Q(amount__lt=0) | Q(refund_of__isnull=False))
 _EVENT_RESERVED = Q(parent_transaction__isnull=True, refund_of__isnull=True, amount__lt=0)
+#: Everything an event has cost: spent, or encumbered and not charged yet.
+EVENT_SPENDING = _EVENT_COST | _EVENT_RESERVED
 _EVENT_PASSTHROUGH = _EVENT_COST & Q(lnl_spend_category__is_event_passthrough=True)
 
 #: Funds whose money SGA provides for a purpose: a cost filed there is paid by
@@ -958,7 +960,7 @@ def costs_of(events):
     pages, which show it to officers who can't open the subledger.
     """
     return list(ParsedTransaction.objects.filter(linked_event__in=[event.pk for event in events])
-                .filter(_EVENT_COST | _EVENT_RESERVED)
+                .filter(EVENT_SPENDING)
                 .select_related('parent_transaction', 'linked_event').order_by('effective_date', 'pk'))
 
 

@@ -36,7 +36,8 @@ from weasyprint import HTML
 from data.tests.util import ViewTestCase
 from events.models import Document, EventArbitrary, EventGroup, Organization, Pricelist
 from events.tests.generators import mark, Event2019Factory, EventFactory, OrgFactory, UserFactory
-from finance.billing_forms import MultiBillChargeForm, MultiBillForm, billable_events
+from finance.billing import billable_events
+from finance.billing_forms import MultiBillChargeForm, MultiBillForm
 from finance.calculators import event_financials, revenue_by_client
 from finance.models import Billing, MultiBilling, MultiBillingCharge, money
 from finance.tests.test_event_costs import cost
@@ -85,8 +86,8 @@ class BillingViewTests(ViewTestCase):
 
         response = self.client.get(reverse("finance:bill-new", args=[self.e.pk]))
         self.assertOk(response)
-        # A finance page: the filter bar, the Billing tab lit, and a way back.
-        self.assertContains(response, 'fin-topbar-inner')
+        # A finance page: the Billing tab lit, and a way back. No year or side to choose, since a form has neither.
+        self.assertNotContains(response, 'fin-topbar-inner')
         self.assertContains(response, reverse('finance:billing'))
 
         # If event is closed redirect to detail page
@@ -99,7 +100,13 @@ class BillingViewTests(ViewTestCase):
         mark(self.e, closed=False)
         self.e.save()
 
-        # Check with valid input
+        # Check with valid input. The event isn't reviewed yet, and the second bill replaces the first: both are asked
+        # about (test_checks_billing).
+        def anyway(data):
+            page = self.client.post(reverse("finance:bill-new", args=[self.e.pk]), data)
+            return dict(data, **{"override-tokens": page.context["override"].initial["tokens"],
+                                 "override-confirm": "on", "override-reason": "Paid up front"})
+
         data_email = {
             "date_billed": timezone.localdate(),
             "amount": 20.00,
@@ -112,10 +119,10 @@ class BillingViewTests(ViewTestCase):
             "save-and-return": "Save and Return"
         }
 
-        self.assertRedirects(self.client.post(reverse("finance:bill-new", args=[self.e.pk]), data_email),
+        self.assertRedirects(self.client.post(reverse("finance:bill-new", args=[self.e.pk]), anyway(data_email)),
                              reverse("finance:bill-email", args=[self.e.pk, 1]))
 
-        self.assertRedirects(self.client.post(reverse("finance:bill-new", args=[self.e.pk]), data_no_email),
+        self.assertRedirects(self.client.post(reverse("finance:bill-new", args=[self.e.pk]), anyway(data_no_email)),
                              reverse("events:detail", args=[self.e.pk]) + "#billing")
 
         self.assertTrue(Billing.objects.filter(amount=20.00).exists())

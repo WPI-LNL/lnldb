@@ -44,21 +44,24 @@ weekly digest lists whatever has waited too long (*The weekly digest*).
 """
 import datetime
 import logging
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 
 from django.contrib.contenttypes.models import ContentType
 from django.db import router
-from django.db.models import Max, Prefetch, Q, prefetch_related_objects
+from django.db.models import Max, Min, Prefetch, Q, Sum, prefetch_related_objects
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
+from data.dates import day_end, midnight
+from events.models import HAS_PROJECTION, BaseEvent, Organization
 from events.visibility import visible_to
 from events.states import LOCKED, State
-from finance.calculators import bill_payments, days_owed, latest_bill, latest_bills, received_by_event
+from finance.calculators import EVENT_SPENDING, bill_payments, days_owed, latest_bill, latest_bills, received_by_event
 from finance.models import (ZERO, Billing, MultiBilling, books_start_date, client_of, dollars, finance_settings, held,
                             local_day,
-                            NoBillNeeded, RuleOverride, fiscal_year_for, money, no_bill_needed_for)
+                            NoBillNeeded, ParsedTransaction, RuleOverride, fiscal_year_bounds, fiscal_year_for, money,
+                            no_bill_needed_for)
 
 logger = logging.getLogger(__name__)
 
@@ -154,6 +157,13 @@ class BillItem:
     @property
     def name(self):
         return self.bill.display_name if self.is_multibill else self.event.event_name
+
+    @property
+    def paid_multibill(self):
+        """ For a bill of an event's own that wasn't sent: the paid multi-bill the event is on too, if any. """
+        if not self.not_sent or self.is_multibill:
+            return None
+        return next((bill for bill in held(self.event, 'multibillings') if bill.date_paid), None)
 
     @property
     def stage_label(self):
@@ -293,7 +303,7 @@ class BillItem:
     def requester(self):
         """
         Who asked for the work, for the ISD's requester: the event's contact,
-        or, for a multi-bill, its client's person in charge, else its first
+        or, for a multi-bill, its client's owner, else its first
         event's contact.
         """
         if self.is_multibill and self.bill.org_id and self.bill.org.user_in_charge_id:
@@ -484,8 +494,6 @@ def _billing_events(user=None):
     billing and not yet closed. Events a ``user`` may not see are left out
     (:func:`events.visibility.visible_to`), as every event list does.
     """
-    from events.models import BaseEvent
-
     events = BaseEvent.objects.filter(state=State.REVIEWED, kind__billable=True)
     # A group is billed together, so none of its events is ready until the whole group has been reviewed.
     events = events.exclude(group__isnull=False, group__reviewed_on__isnull=True, billings__isnull=True,
@@ -506,8 +514,6 @@ def billing_items(user=None):
     is a plain ``BaseEvent``, without what only an ``Event2019`` has. A page
     that shows some of them calls :func:`load_shown` with those first.
     """
-    from events.models import BaseEvent
-
     events = list(_billing_events(user).non_polymorphic())
     latest = latest_bills([event.pk for event in events])
     whole = BaseEvent.objects.in_bulk(
@@ -552,6 +558,8 @@ def load_shown(items):
     prefetch_related_objects(multibills, 'org__user_in_charge', 'charges')
     prefetch_related_objects([item.event for item in items if not item.is_multibill] + unpaid, 'billing_org', 'org')
     prefetch_related_objects(unpaid, 'contact')
+    prefetch_related_objects([item.event for item in items if item.not_sent and not item.is_multibill],
+                             'multibillings__org', 'multibillings__events')
     pricing.load(unpaid)
 
 
@@ -582,6 +590,26 @@ def stage_of(event, bill=None):
     return event_item(event, bill).stage
 
 
+def canceled_with_costs(user, is_projection=None):
+    """
+    Canceled events with costs linked to them and nothing said about billing them: no bill and no *No bill needed*.
+    LNL's own events are left out, since nobody is billed for one. ``{'event', 'cost'}`` for each, the cost what was
+    spent or is encumbered; newest first, whatever the year. They have no stage and are in no tab's count: *Bill
+    cancellation costs* on the event moves one to *Ready to bill*.
+    """
+    costs = dict(ParsedTransaction.objects
+                 .filter(EVENT_SPENDING, linked_event__state=State.CANCELLED, linked_event__kind__billable=True,
+                         linked_event__lnl_own=False)
+                 .order_by().values_list('linked_event').annotate(Sum('amount')))
+    events = visible_to(user, BaseEvent.objects.filter(
+        pk__in=[pk for pk, cost in costs.items() if cost < 0], billings__isnull=True, multibillings__isnull=True,
+        no_bill_needed__isnull=True))
+    if is_projection is not None:
+        events = events.filter(HAS_PROJECTION) if is_projection else events.exclude(HAS_PROJECTION)
+    return [{'event': event, 'cost': -costs[event.pk]} for event in events.non_polymorphic().select_related('billing_org')
+            .prefetch_related('org').order_by('-datetime_start', '-pk')]
+
+
 def filter_items(items, fiscal_year=None, is_projection=None):
     """
     The items in a fiscal year (by the day their first event started) and on
@@ -597,6 +625,18 @@ def filter_items(items, fiscal_year=None, is_projection=None):
         items = [item for item in items
                  if bool(item.events) and all(e.pk in films for e in item.events) == is_projection]
     return items
+
+
+def filter_multibills(bills, fiscal_year=None, is_projection=None):
+    """ :func:`filter_items` for a queryset of multi-bills, so their list can be paged in the database. """
+    if fiscal_year:
+        start, end = fiscal_year_bounds(fiscal_year)
+        bills = (bills.annotate(first_start=Min('events__datetime_start'))
+                 .filter(first_start__gte=midnight(start), first_start__lt=day_end(end)))
+    if is_projection is not None:
+        others = MultiBilling.objects.filter(events__in=BaseEvent.objects.exclude(HAS_PROJECTION))
+        bills = bills.exclude(events=None).exclude(pk__in=others) if is_projection else bills.filter(pk__in=others)
+    return bills
 
 
 def by_stage(items):
@@ -626,6 +666,171 @@ def ready_sections(items):
             for client, rows in sorted(groups.items(), key=lambda pair: (
                 pair[0] is None, pair[0].retname.lower() if pair[0] else ''))]
     return {'not_sent': not_sent, 'alone': alone, 'bulk': bulk}
+
+
+# ---------------------------------------------------------------------------
+# What goes on a bill
+#
+# Which events a multi-bill may cover, whom a bill's events are for, and whom
+# it can be emailed to.
+# ---------------------------------------------------------------------------
+
+def billable_events(bill=None, include_unmarked=False):
+    """
+    The events a multi-bill may cover, earliest first.
+
+    Of a kind that can be billed, reviewed, still open, with no bill of their own, on no other multi-bill
+    (an event on two bills would be billed twice), and not marked *No bill
+    needed*, and, for an event in a group, once the whole group has been
+    reviewed. Only events marked to be billed in bulk unless
+    ``include_unmarked``. The events already on ``bill`` are always offered,
+    so editing it can keep them.
+    """
+    others = MultiBilling.objects.all()
+    if bill is not None and bill.pk:
+        others = others.exclude(pk=bill.pk)
+    events = (BaseEvent.objects.filter(state=State.REVIEWED, kind__billable=True, billings__isnull=True,
+                                       no_bill_needed__isnull=True)
+              .exclude(multibillings__in=others)
+              .exclude(group__isnull=False, group__reviewed_on__isnull=True))
+    if not include_unmarked:
+        events = events.filter(billed_in_bulk=True)
+    if bill is not None and bill.pk:
+        events = events | BaseEvent.objects.filter(multibillings=bill)
+    return (events.distinct().select_related('billing_org').prefetch_related('org')
+            .order_by('datetime_start', 'pk'))
+
+
+def client_tally(events):
+    """
+    The clients a set of events would be billed to, most events first, as
+    ``[(org, count)]``. Events with no client on file are left out. A tie goes
+    to the client of the earlier event.
+    """
+    clients = [event.org_to_be_billed for event in sorted(events, key=lambda e: (e.datetime_start, e.pk))]
+    return Counter(org for org in clients if org is not None).most_common()
+
+
+def too_much(total):
+    """
+    Why a multi-bill can't be saved at ``total``, or ``None`` when it can. It would have more digits than are kept:
+    MySQL refuses it, and SQLite keeps it and then stops every page that reads the bill.
+    """
+    if abs(total) < 1000000:    # MultiBilling.amount's max_digits
+        return None
+    return "That would bring the bill to %s. A bill can't come to $1,000,000 or more." % dollars(total)
+
+
+def client_recipients(events, payer=None):
+    """
+    The clients a bill for ``events`` can be emailed to: everyone attached to
+    them, whoever pays for them, and the bill's own *Bill to*, who need not be
+    attached to any of them.
+    """
+    pks = {org.pk for event in events for org in event.org.all()}
+    pks.update(event.billing_org_id for event in events if event.billing_org_id)
+    if payer is not None:
+        pks.add(payer.pk)
+    return Organization.objects.filter(pk__in=pks)
+
+
+# ---------------------------------------------------------------------------
+# What a bill is charged to in Workday
+#
+# The worktag a bill's form starts with, and the ISD: which bills record it,
+# and the client's worktag form, locked while one does.
+# ---------------------------------------------------------------------------
+
+def bill_events(bill):
+    """ The events a bill is for, as their own kind (an ``Event2019`` reads its worktag). """
+    if isinstance(bill, MultiBilling):
+        pks = list(bill.events.values_list('pk', flat=True))
+    else:
+        pks = [bill.event_id]
+    return sorted(BaseEvent.objects.filter(pk__in=pks), key=lambda e: (e.datetime_start, e.pk))
+
+
+def bill_label(bill):
+    """ "the bill for Spring Gala", or a multi-bill's name. """
+    if isinstance(bill, MultiBilling):
+        return bill.display_name
+    return "the bill for %s" % bill.event.event_name
+
+
+def worktag_prefill(bill, events):
+    """
+    The worktag and fund to start a bill's form with, and where they came
+    from, as ``(worktag, fund, source)``. What the bill already records comes
+    first; then what the client sent through the bill's form; then what is on
+    file for the client from their last bill, which still has to be confirmed
+    with them.
+    """
+    if bill.worktag_charged:
+        return bill.worktag_charged, bill.fund_charged, "recorded on this bill."
+    if not isinstance(bill, MultiBilling) and events:
+        event = events[0]
+        if getattr(event, 'worktag', None):
+            return event.worktag, getattr(event, 'workday_fund', None), \
+                "sent by the client through the bill's form."
+    client = bill.org if isinstance(bill, MultiBilling) else (events[0].org_to_be_billed if events else None)
+    if client is not None and client.worktag:
+        return client.worktag, client.workday_fund, \
+            "on file for %s from their last bill. Confirm it with them." % client.retname
+    return '', None, ''
+
+
+def bills_with_isd(number, besides=None):
+    """
+    Every bill, of either kind, that records ISD ``number``, except
+    ``besides``. More than one is possible: an ISD saved past the check that
+    it was already recorded.
+    """
+    if not number:
+        return []
+    found = []
+    for model in (Billing, MultiBilling):
+        bills = model.objects.filter(isd_number=number)
+        if isinstance(besides, model) and besides.pk is not None:
+            bills = bills.exclude(pk=besides.pk)
+        found.extend(bills.select_related('event') if model is Billing else bills)
+    return found
+
+
+def set_entered_into_workday(events, entered):
+    """
+    Tick, or untick, the events app's "entered into Workday" box on each of
+    these events that has one. The client's worktag form stays locked while it
+    is ticked.
+    """
+    for event in events:
+        if hasattr(event, 'entered_into_workday') and event.entered_into_workday != entered:
+            event.entered_into_workday = entered
+            event.save(update_fields=['entered_into_workday'])
+
+
+def clear_isd(bill, events):
+    """
+    Take a recorded ISD off a bill (one entered by mistake, or canceled in
+    Workday) so it is back at *Create ISD*, and unlock its events' worktag
+    form. The worktag stays.
+    """
+    bill.isd_number = None
+    bill.isd_amount = None
+    bill.isd_entered_on = None
+    bill.isd_entered_by = None
+    bill.save(update_fields=['isd_number', 'isd_amount', 'isd_entered_on', 'isd_entered_by'])
+    release_events(events)
+
+
+def release_events(events):
+    """
+    Unlock the worktag form of each of these events no bill holds an ISD for
+    any more. One still billed on a bill that has an ISD stays locked.
+    """
+    set_entered_into_workday(
+        [event for event in events
+         if not event.billings.filter(isd_number__isnull=False).exists()
+         and not event.multibillings.filter(isd_number__isnull=False).exists()], False)
 
 
 # ---------------------------------------------------------------------------
@@ -880,7 +1085,6 @@ def attach_closing(items):
     isn't over yet, in one more query for them all.
     """
     from events.checkin import not_over
-    from events.models import BaseEvent
 
     attach_payments(items, paid=True)
     events = {event.pk for item in items for event in item.events}
@@ -947,7 +1151,6 @@ def close_item(item, user):
     change "Closed" in the events' history. Returns the events closed. One on
     a multi-bill that isn't reviewed is left as it is.
     """
-    from events.models import BaseEvent
     from events.workflow import move, moves
 
     closed = []
@@ -1007,6 +1210,10 @@ def record_free_event(event, user, note=''):
 # presses, because the Treasurer confirms every worktag personally.
 # ---------------------------------------------------------------------------
 
+#: How many of the events ready to close the digest lists. Years of them can be waiting, so the rest are counted.
+DIGEST_TO_CLOSE = 10
+
+
 def digest():
     """
     What the weekly billing digest lists, as a dict:
@@ -1017,11 +1224,13 @@ def digest():
       ``client_days`` days after they were last sent (14 to start);
     * ``waiting_on_approval``: ISDs still waiting at least ``approval_days``
       days after the day each was created in Workday (21 to start);
-    * ``to_close``: events paid, or needing no bill, that are still open.
-      Each item's ``close_refusal`` says why the Billing page will not close
-      it, if it will not.
+    * ``to_close``: the newest :data:`DIGEST_TO_CLOSE` events that are paid,
+      or need no bill, and are still open, newest event first, with how many
+      older ones there are in ``to_close_older``. Each item's
+      ``close_refusal`` says why the Billing page will not close it, if it
+      will not.
 
-    Each list is longest-waiting first, and every item past *Ready to bill* has what has been
+    The other lists are longest-waiting first, and every item past *Ready to bill* has what has been
     filed against its bill (:func:`attach_payments`). Every fiscal year
     counts: a bill does not stop needing work when the year turns. Test
     events are left out.
@@ -1035,11 +1244,12 @@ def digest():
               if item.days is not None and item.days >= config.digest_client_days]
     approval = [item for item in stages[WAITING_ON_APPROVAL]
                 if item.days is not None and item.days >= config.digest_approval_days]
-    to_close = sorted(stages[PAID] + stages[NO_BILL_NEEDED],
-                      key=lambda item: (item.since or datetime.date.max, item.date))
+    every_open = sorted(stages[PAID] + stages[NO_BILL_NEEDED], key=lambda item: item.date, reverse=True)
+    to_close = every_open[:DIGEST_TO_CLOSE]
     load_shown(stages[READY] + client + approval + to_close)
     attach_payments(client + approval, paid=True)
     attach_closing(to_close)
     return {'ready_to_bill': stages[READY],
             'waiting_on_client': client, 'waiting_on_approval': approval, 'to_close': to_close,
+            'to_close_older': len(every_open) - len(to_close),
             'client_days': config.digest_client_days, 'approval_days': config.digest_approval_days}

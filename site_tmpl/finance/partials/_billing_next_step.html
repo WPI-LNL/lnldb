@@ -16,6 +16,7 @@
             {% elif item.stage == 'ready' %}
                 {% if item.not_sent %}
                     Bill made {{ item.bill.date_billed|date:"M j, Y" }}, not sent yet.
+                    {% with paid=item.paid_multibill %}{% if paid %}Also on the paid multi-bill <a href="{% url 'finance:multibill-detail' paid.pk %}">{{ paid.display_name }}</a>.{% endif %}{% endwith %}
                 {% else %}
                     Reviewed{% if item.days is not None %} {{ item.days }} day{{ item.days|pluralize }} ago{% endif %}. Not billed yet.
                     {% if event.billed_in_bulk %}Marked to be billed in bulk, on a multi-bill.{% endif %}

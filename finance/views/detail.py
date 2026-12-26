@@ -501,17 +501,21 @@ def entry_detail(request, pk):
             'parent_transaction', 'linked_event', 'linked_multibill', 'project_tag',
             'fr_line_target__funding_request', 'refund_of'), pk=pk)
     can_edit = request.user.has_perm('finance.edit_subledger')
-    override, fixes_needed = OverrideForm(prefix='override'), False
+    override, fixes_needed, changed_since = OverrideForm(prefix='override'), False, None
 
     if request.method == 'POST' and can_edit:
         # Before the form writes what was typed onto the entry.
         paid = bills_paid_from([entry])
         before = ParsedTransaction.objects.select_related('refund_of').get(pk=entry.pk)
         form = AllocationForm(request.POST, request.FILES, instance=entry,
-                              parent_transaction=entry.parent_transaction)
+                              parent_transaction=entry.parent_transaction).sent_by(request)
         posted = OverrideForm(request.POST, prefix='override')
         acknowledge([form.instance], posted.acknowledged())
-        if form.is_valid():
+        if form.is_valid() and form.held_back():
+            sent, entry = form, before
+            form = AllocationForm(instance=entry, parent_transaction=entry.parent_transaction)
+            changed_since = form.put_back(sent)
+        elif form.is_valid():
             with reversion.create_revision():
                 reversion.set_user(request.user)
                 reversion.set_comment("Edited from the line item detail page")
@@ -531,9 +535,10 @@ def entry_detail(request, pk):
             for note in unpaid:
                 messages.warning(request, note)
             return HttpResponseRedirect(entry.get_absolute_url())
-        override, fixes_needed = stopped_page(posted, form)
-        # The form keeps what was typed. What the page says around it is what is saved.
-        entry = before
+        else:
+            override, fixes_needed = stopped_page(posted, form)
+            # The form keeps what was typed. What the page says around it is what is saved.
+            entry = before
     else:
         form = AllocationForm(instance=entry, parent_transaction=entry.parent_transaction)
     can_view_receipts = request.user.has_perm('finance.view_subledger_receipts')
@@ -553,9 +558,10 @@ def entry_detail(request, pk):
         'override': override,
         'fixes_needed': fixes_needed,
         'overrides': overrides_for([entry]),
+        'changed_since': changed_since,
     }
     context.update(filter_context(request))
-    return render(request, 'finance/entry_detail.html', context)
+    return render(request, 'finance/entry_detail.html', context, status=409 if changed_since else 200)
 
 
 def _multibill_shares_of(entry):

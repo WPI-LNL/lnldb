@@ -1,11 +1,10 @@
 """
-Autocomplete channels for the finance forms.
+The event picker of the finance forms.
 
-django-ajax-selects calls these over AJAX as the user types, so each one is
-deliberately capped and ordered: an unbounded ``icontains`` across every
-event we have ever run would be both slow and useless to read. Every string
-that reaches ``format_item_display`` is escaped by hand because the return
-value is injected into the page as raw HTML.
+django-ajax-selects calls it over AJAX as the user types, so what it finds is
+capped and ordered: an unbounded ``icontains`` across every event we have
+ever run would be both slow and useless to read. Every string that reaches
+``format_item_display`` is escaped by hand because the return value is injected into the page as raw HTML.
 
 .. warning::
 
@@ -26,11 +25,15 @@ from django.db.models import Q
 from django.utils.html import escape
 
 from events.models import BaseEvent
-from finance.models import ProjectTag, local_day
+from finance.models import local_day
 
 
-class LedgerLookup(LookupChannel):
-    """ What both channels share: who may ask, and that a match and a chosen item are drawn alike. """
+class EventLookup(LookupChannel):
+    """
+    Powers the event picker on both directions: "Link to event" on revenue,
+    "Incurred for event" on a cost billed straight through to one show.
+    """
+    model = BaseEvent
 
     def check_auth(self, request):
         """
@@ -51,14 +54,6 @@ class LedgerLookup(LookupChannel):
         """ Render the dropdown row; identical to the chosen-item chip. """
         return self.format_item_display(obj)
 
-
-class EventLookup(LedgerLookup):
-    """
-    Powers the event picker on both directions: "Link to event" on revenue,
-    "Incurred for event" on a cost billed straight through to one show.
-    """
-    model = BaseEvent
-
     def get_query(self, q, request):
         """ Match on the event name or on any of the orgs attached to it, among kinds that count in the stats. """
         qs = BaseEvent.objects.filter(
@@ -76,20 +71,3 @@ class EventLookup(LedgerLookup):
             escape(local_day(obj.datetime_start).strftime('%b %d, %Y')),
             ' &middot; ' + escape(org.retname) if org else '',
         )
-
-
-class ProjectTagLookup(LedgerLookup):
-    """
-    Projects by name. Unused by any page: every form picks a project from a
-    dropdown (:class:`finance.forms.ProjectTagChoiceField`). The channel is
-    still registered (``settings.AJAX_LOOKUP_CHANNELS``), so it answers.
-    """
-    model = ProjectTag
-
-    def get_query(self, q, request):
-        """ Match on the name, and never offer an archived tag. """
-        return ProjectTag.objects.filter(name__icontains=q, archived=False)[:25]
-
-    def format_item_display(self, obj):
-        """ Render one tag by its name. """
-        return '&nbsp;%s' % escape(obj.name)

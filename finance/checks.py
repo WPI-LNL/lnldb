@@ -78,7 +78,11 @@ RULES = {
     'rental-credit': "Sub-rental entered as a credit",
     'mixed-clients': "One multi-bill for different clients",
     'closed-money-owed': "Closed with money still owed",
-    # Balances.
+    'bill-below-zero': "Bill below zero",
+    'bill-not-reviewed': "Billed a canceled or unreviewed event",
+    'second-bill': "Second bill for one event",
+    # Encumbrances and balances.
+    'encumbered-twice': "Encumbrance like one already there",
     'transfer-fund-elsewhere': "Transfer names a fund held in another account",
     # Ways through a fixed rule (finance.corrections), recorded the same way.
     'line-removed': "Workday line removed",
@@ -86,10 +90,13 @@ RULES = {
 }
 
 #: Checks about a moment rather than a state: charging a line nobody had
-#: approved, settling past an open encumbrance, or closing an event still
-#: owed for. A later save doesn't trip them again (the entry is already on the
-#: line, the charge already settled) and that is no reason to call the override no longer needed.
-ONE_OFF_RULES = frozenset(('line-not-approved', 'po-double-count', 'side-moved', 'closed-money-owed'))
+#: approved, settling past an open encumbrance, closing an event still owed
+#: for, billing one that isn't reviewed or has a bill already, or an
+#: encumbrance that looked like another when it was new. A later save
+#: doesn't trip them again (the entry is already on the line, the charge already
+#: settled) and that is no reason to call the override no longer needed.
+ONE_OFF_RULES = frozenset(('line-not-approved', 'po-double-count', 'side-moved', 'closed-money-owed',
+                           'bill-not-reviewed', 'second-bill', 'encumbered-twice'))
 
 #: Checks a page lets through with a box it already had (note_override),
 #: so a save past one isn't news to whoever ticked it.
@@ -118,6 +125,8 @@ class Check(ValidationError):
         self.reason = ''
         #: Who decided it, when that was someone other than whoever is saving.
         self.by = None
+        #: Another record the message is about, for the page to link to.
+        self.about = None
 
     @property
     def label(self):

@@ -165,7 +165,7 @@ def review(group, user, note=''):
 def bill_address(group):
     """Finance's new multi-bill page with this Group's unbilled events ticked, or None before it is reviewed or when none is
     left."""
-    from finance.billing_forms import billable_events
+    from finance.billing import billable_events
 
     if not group.reviewed_on:
         return None

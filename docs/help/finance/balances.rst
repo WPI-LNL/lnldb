@@ -58,6 +58,8 @@ A figure only shows when it applies. Underneath is a table with one row per fund
   owe.
 - **What it means**: for example, that a negative funding request balance is money SGA owes LNL.
 
+An encumbrance with no fund is in none of these rows. The page says how much there is, with a link: give each a fund.
+
 A fund with nothing in it and nothing moved this year is grayed out.
 
 The **Not settled yet** row is what lines still in the queue have no entry for yet. With it, the funds always add up to the account's cash;

@@ -80,6 +80,12 @@
                     Add the code under Partition Codes in the admin.
                 </div>
             {% endif %}
+            {% if year.encumbered_no_fund %}
+                <div class="alert alert-warning m-0 mt-3">
+                    <a href="{% url 'finance:ledger' %}?fy=all&amp;partition=all&amp;kind=encumbrance&amp;fund=none">{{ year.encumbered_no_fund|money }}
+                    is encumbered with no fund</a>, so it is in no balance here.
+                </div>
+            {% endif %}
         </div>
     </div>
 

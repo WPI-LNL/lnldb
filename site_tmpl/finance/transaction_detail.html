@@ -4,6 +4,8 @@
 {% load permissionif %}
 {% load static %}
 
+{% block area_bar %}{% endblock %}
+
 {% block page_back %}
     {% if can_edit and not txn.is_reconciled %}
         <a class="lnl-page-back d-print-none" href="{% url 'finance:queue' %}?{{ filter_state.querystring }}">&larr; Queue</a>

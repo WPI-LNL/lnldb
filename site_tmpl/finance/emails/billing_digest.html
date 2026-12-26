@@ -86,6 +86,7 @@
         </tr>
         {% endfor %}
     </table>
+    {% if to_close_older %}<p style="margin:0 0 16px;">And {{ to_close_older }} older.</p>{% endif %}
 {% endif %}
 <p style="margin:16px 0 0; font-size:13px; color:#555555;">How many days a bill waits before it is listed here is set in the admin, under Finance Configuration.</p>
 {% endblock %}
