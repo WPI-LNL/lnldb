@@ -1,6 +1,6 @@
 # The Django admin
 
-**Status:** every phase built 2026-12-25 and 26 on `admin-panel`, waiting for review.
+**Status:** done. Every phase built 2026-12-25 and 26, and merged into `claudes-plan` on 2026-12-26.
 
 ## Goal
 
