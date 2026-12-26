@@ -5,7 +5,7 @@ import uuid
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -140,6 +140,9 @@ class MtgAttachment(TimeStampedModel):
     meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE, related_name='attachments', null=True)
     private = models.BooleanField(default=False)
 
+    class Meta:
+        verbose_name = 'meeting file'
+
     def save(self, *args, **kwargs):
         """Remember a new file's name before it is stored under a random one, and cut a title too long for its
         column, keeping the extension."""
@@ -177,6 +180,9 @@ class MeetingAnnounce(models.Model):
     added = models.DateTimeField(auto_now_add=True)
     uuid = models.UUIDField(editable=False, default=uuid.uuid4, blank=True)
 
+    class Meta:
+        verbose_name = 'meeting notice'
+
     @property
     def reverse_ordered_events(self):
         """The events this notice lists, soonest first: only those ``notice_events`` lets through (#732), even on
@@ -192,10 +198,21 @@ class TargetEmailList(models.Model):
     email = models.EmailField()
     is_default = models.BooleanField(
         default=False, verbose_name="Default",
-        help_text="New meeting notices and crew lists go to this list unless changed. Tick only one.")
+        help_text="New meeting notices and crew lists go to this list unless changed. Ticking one unticks the "
+                  "rest.")
+
+    class Meta:
+        verbose_name = 'mailing list'
 
     def __str__(self):
         return "%s (%s)" % (self.name, self.email)
+
+    def save(self, *args, **kwargs):
+        """One default: ticking this one takes it from whichever had it."""
+        with transaction.atomic():
+            if self.is_default:
+                TargetEmailList.objects.filter(is_default=True).exclude(pk=self.pk).update(is_default=False)
+            super().save(*args, **kwargs)
 
 
 class AnnounceSend(models.Model):
@@ -203,6 +220,9 @@ class AnnounceSend(models.Model):
     announce = models.ForeignKey(MeetingAnnounce, on_delete=models.CASCADE)
     sent_at = models.DateTimeField(auto_now_add=True)
     sent_success = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name = 'sent meeting notice'
 
 
 class MeetingType(models.Model):
@@ -252,6 +272,7 @@ class TermMeeting(models.Model):
                                  help_text="Leave it empty until the room is booked.")
 
     class Meta:
+        verbose_name = 'weekly meeting'
         ordering = ['term__classes_start', 'meeting_type__public_order', 'meeting_type__name']
         constraints = [models.UniqueConstraint(fields=['term', 'meeting_type'], name='one_slot_per_term_and_type')]
 
@@ -302,6 +323,9 @@ class CCNoticeSend(models.Model):
     email_to = models.ForeignKey('TargetEmailList', on_delete=models.PROTECT, default=get_default_email)
 
     addtl_message = models.TextField(null=True, blank=True, verbose_name="Additional Message")
+
+    class Meta:
+        verbose_name = 'crew list notice'
 
     @property
     def subject(self):

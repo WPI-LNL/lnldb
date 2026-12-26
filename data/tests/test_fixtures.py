@@ -1,10 +1,23 @@
 """The fixture files a new database is given still load."""
 from glob import glob
+from importlib import import_module
 
 from django.contrib.auth.models import Permission
 from django.core import management
+from django.db.models import Q
 from django.test import TestCase
 from io import StringIO
+
+
+def avp_permissions():
+    """What the AVP group holds that officers didn't, as migration ``events/0104`` lists it. The group isn't in the
+    fixtures: a new database needs none for an elected office."""
+    lists = import_module('events.migrations.0104_admin_names_and_officer_permissions')
+    named = Q(content_type__app_label='events', codename='manage_hours')
+    for app, models in lists.MODELS.items():
+        named |= Q(content_type__app_label=app, codename__in=[
+            '%s_%s' % (action, model) for model in models for action in lists.ACTIONS])
+    return Permission.objects.filter(named)
 
 
 class FixtureTestCase(TestCase):
@@ -14,5 +27,6 @@ class FixtureTestCase(TestCase):
             management.call_command('loaddata', fixture_file, stdout=null)
         # What the migrations give an Officer group that is already there, a new install gets here
         officers = Permission.objects.filter(group__name='Officer', content_type__app_label='events')
+        self.assertFalse(avp_permissions().exclude(group__name='Officer'), "Officers can do whatever the AVP can")
         self.assertEqual(officers.filter(content_type__model__in=('term', 'calendarnote')).exclude(
             codename__startswith='view').count(), 6)

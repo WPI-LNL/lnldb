@@ -1534,6 +1534,8 @@ class ExtraInstance(models.Model):
                                         related_name='+')
 
     class Meta:
+        verbose_name = 'extra on an event'
+        verbose_name_plural = 'extras on events'
         ordering = ['order', 'pk']
 
     def save(self, *args, **kwargs):
@@ -1627,8 +1629,9 @@ class Category(models.Model):
                                  "Projectionist hears about it, because its kind is a film, not because of these.")
 
     class Meta:
+        verbose_name = 'service category'
+        verbose_name_plural = 'service categories'
         ordering = ['order', 'name']
-        verbose_name_plural = 'categories'
 
     def __str__(self):
         return self.name
@@ -1706,6 +1709,9 @@ class Pricelist(models.Model):
     extras = models.ManyToManyField(Extra, through="ExtraPrice", related_name="pricelists")
     rental_fee_percentage = models.DecimalField(default=15, max_digits=8, decimal_places=2)
     is_default_pricelist = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name = 'price list'
 
     def save(self, *args, **kwargs):
         """Save, and if this list is the default, turn the default off on every other list first."""
@@ -1791,13 +1797,25 @@ class DiscountPrice(models.Model):
 class Lighting(Service):
     """A 2012 lighting level. 2019 events book any ``Service`` instead."""
 
+    class Meta:
+        verbose_name = 'lighting service from 2012'
+        verbose_name_plural = 'lighting services from 2012'
+
 
 class Sound(Service):
     """A 2012 sound level. 2019 events book any ``Service`` instead."""
 
+    class Meta:
+        verbose_name = 'sound service from 2012'
+        verbose_name_plural = 'sound services from 2012'
+
 
 class Projection(Service):
     """A 2012 projection level. 2019 events book any ``Service`` instead."""
+
+    class Meta:
+        verbose_name = 'projection service from 2012'
+        verbose_name_plural = 'projection services from 2012'
 
 
 class ServiceInstance(models.Model):
@@ -1951,6 +1969,9 @@ class CCReport(models.Model):
     created_on = models.DateTimeField(auto_now_add=True)
     updated_on = models.DateTimeField(auto_now=True)
     for_service_cat = models.ManyToManyField(Category, verbose_name="Services", blank=True)
+
+    class Meta:
+        verbose_name = 'crew chief report'
 
     def __str__(self):
         return u'%s - %s' % (self.about, self.crew_chief)
@@ -2120,6 +2141,9 @@ class OrganizationTransfer(models.Model):
     expiry = models.DateTimeField(null=True, blank=True)
     completed = models.BooleanField(default=False)
 
+    class Meta:
+        verbose_name = 'client transfer'
+
     @property
     def is_expired(self):
         """True once the transfer is done or its link has run out."""
@@ -2162,6 +2186,8 @@ class Hours(models.Model):
         return u'%s (%s)' % (self.event, self.user)
 
     class Meta:
+        verbose_name = 'hours'
+        verbose_name_plural = 'hours'
         unique_together = ('event', 'user', 'service')
         ordering = ('event',)
 
@@ -2684,6 +2710,7 @@ class PostEventSurvey(models.Model):
         return 'Post-event survey for {} by {}'.format(self.event, self.person)
 
     class Meta:
+        verbose_name = 'old survey response'
         permissions = (
             ("view_posteventsurveyresults", "View post-event survey results"),
         )

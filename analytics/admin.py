@@ -1,7 +1,7 @@
 """The analytics lists people edit in the Django admin."""
 from django.contrib import admin
 
-from helpers.admin import VersionAdmin
+from helpers.admin import KeepsPurposeMixin, VersionAdmin
 
 from .models import ChargeKind, ChargeRule, EquipmentType, HourValue, KeptReport, Milestone
 
@@ -15,14 +15,14 @@ class MilestoneAdmin(VersionAdmin):
 
 
 @admin.register(ChargeKind)
-class ChargeKindAdmin(VersionAdmin):
+class ChargeKindAdmin(KeepsPurposeMixin, VersionAdmin):
     """What a charge can be for."""
     list_display = ('name', 'order', 'takes_equipment', 'purpose')
     list_editable = ('order',)
 
 
 @admin.register(EquipmentType)
-class EquipmentTypeAdmin(VersionAdmin):
+class EquipmentTypeAdmin(KeepsPurposeMixin, VersionAdmin):
     """The sorts of gear LNL hires in, with what buying each would cost, for the Buy or rent chart."""
     list_display = ('name', 'order', 'purchase_price', 'yearly_upkeep', 'replace_percent', 'purpose')
     list_editable = ('order', 'purchase_price', 'yearly_upkeep', 'replace_percent')
@@ -45,6 +45,7 @@ class KeptReportAdmin(VersionAdmin):
     """Reports kept as they stood. They are made on a report's page. Here one can be given a note or deleted, and
     nothing else about it changes. Its figures show only to whoever may read the copy on the site."""
     list_display = ('title', 'period', 'note', 'kept_on', 'kept_by')
+    list_select_related = ('kept_by',)
     list_filter = ('slug',)
     readonly_fields = ('slug', 'title', 'period', 'address', 'filename', 'figures', 'kept_on', 'kept_by')
 

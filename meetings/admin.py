@@ -1,35 +1,35 @@
 """Admin for meetings, their types, each term's weekly meetings, notices and mailing lists."""
 from django.contrib import admin
 
-from helpers.admin import VersionAdmin
+from helpers.admin import KeepsMixin, OldRecordAdmin, VersionAdmin
 
 from . import models
 
 
-class MAAdmin(VersionAdmin):
-    """Meeting notices."""
+class MAAdmin(OldRecordAdmin, VersionAdmin):
+    """Meeting notices, to read: they are written and sent on the meeting's page."""
     list_display = ('added', 'uuid', 'email_to')
     list_select_related = ('email_to',)
-    raw_id_fields = ('meeting', 'events')  # a list of every meeting and event makes the page slow
 
 
-class MeetingTypeAdmin(admin.ModelAdmin):
+class MeetingTypeAdmin(KeepsMixin, admin.ModelAdmin):
     """Kinds of meeting. One with a public name is shown on the club's website and in the welcome email; one on the
     public calendar has its meetings there."""
     list_display = ('name', 'public_name', 'public_order', 'public_calendar', 'notice_required', 'archived')
     list_editable = ('public_order', 'public_calendar', 'notice_required')
+    instead = "Tick Archived instead, and it is no longer offered. If the membership settings name it, choose another there first."
 
 
 class TermMeetingAdmin(VersionAdmin):
     """Each term's weekly meetings. The Secretary sets these on the Secretary page."""
     list_display = ('term', 'meeting_type', 'day', 'start', 'end', 'location')
+    list_select_related = ('term', 'meeting_type', 'location')
     list_filter = ('meeting_type', 'term__year', 'term__term')
 
 
-class CCAdmin(admin.ModelAdmin):
-    """Crew list notices."""
+class CCAdmin(OldRecordAdmin):
+    """Crew list notices, to read."""
     list_display = ('uuid',)
-    raw_id_fields = ('meeting', 'events')
 
 
 class MeetingAdmin(admin.ModelAdmin):
@@ -72,11 +72,12 @@ admin.site.register(models.MeetingAnnounce, MAAdmin)
 
 @admin.register(models.TargetEmailList)
 class TargetEmailListAdmin(admin.ModelAdmin):
-    """The mailing lists notices go to. The one ticked Default is where new ones start."""
+    """The mailing lists notices go to. The one ticked Default is where new ones start, and
+    ticking another moves it there."""
     list_display = ('name', 'email', 'is_default')
     list_editable = ('is_default',)
 
 
-admin.site.register(models.AnnounceSend)
+admin.site.register(models.AnnounceSend, OldRecordAdmin)
 admin.site.register(models.CCNoticeSend, CCAdmin)
 admin.site.register(models.MtgAttachment, MtgAttachmentAdmin)

@@ -17,7 +17,8 @@ admin.
 Where to Find Them
 ------------------
 
-Open the admin and scroll to the **Financial Subledger** section. The tables you are most likely to need:
+Open the admin and find the **Finance lists and settings** section, or type a name in *Find a list*. The tables you are
+most likely to need:
 
 ==================================  ===================================================================================
 Table                               What it holds
@@ -31,11 +32,13 @@ Non-Event Revenue Sources           The kinds of income that aren't event billin
 Partition Codes                     The two accounts, 226-AG and 315-AG, and which side each starts on.
 CSV Column Aliases                  Other names for Workday's columns, for when Workday renames one.
 Service Colors                      The color of each service on the dashboard's charts.
-Books transfers                     Every copy of the books taken, and the button that takes one (below).
+Books exports and imports           Every copy of the books taken, and the button that takes one (below). It is under
+                                    **Finance records**.
 ==================================  ===================================================================================
 
 The admin also shows funding requests, Workday lines and entries, but those are better changed on the finance pages
-themselves. Workday lines can't be changed at all.
+themselves. Bills and fund transfers are only shown there: a superuser alone can repair one. Workday lines can't be
+changed at all.
 
 
 Finance Configuration
@@ -65,7 +68,8 @@ To **add** a category, click `Add` and give it a name and a chart color. To **re
 everything in it follows.
 
 To **retire** a category, untick `Is active`. It disappears from the dropdowns, but everything already in it
-keeps it. A category with money in it can't be deleted, so nothing is ever lost.
+keeps it. A category with money in it can't be deleted, so nothing is ever lost. A project tag is the same: tick
+`Archived` when the project is over.
 
 One tick box changes how the app treats a category: **Use for costs billed to an event**: the category a cost is
 given when it is linked to one show without a category. `Event - Sub-Rental` has it.

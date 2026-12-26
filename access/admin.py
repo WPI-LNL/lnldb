@@ -2,20 +2,32 @@
 own pages."""
 from django.contrib import admin
 
-from helpers.admin import ReadOnlyAdmin, VersionAdmin
+from helpers.admin import KeepsMixin, OneRowMixin, ReadOnlyAdmin, VersionAdmin
 
 from .models import (Access, AccessLevel, AccessReason, AccessRequest, BoxEvent, KeyRing, RequestLine,
                      TempCard, TempCardLog, TempIDRequest, TempIDSettings)
 
 
 @admin.register(AccessLevel)
-class AccessLevelAdmin(VersionAdmin):
+class AccessLevelAdmin(KeepsMixin, VersionAdmin):
+    """LNL's access levels. One the temp ID settings name can't be deleted: the setting would empty itself."""
     list_display = ('short_name', 'name', 'order')
+    instead = "Choose another in the temp ID settings first, if they name this one."
+
+    def kept(self, rows):
+        settings = TempIDSettings.load()
+        named = {settings.level, settings.office, *settings.covering.all()}
+        return ['%s: the temp ID settings name it' % level for level in rows if level in named]
 
 
 @admin.register(AccessReason)
-class AccessReasonAdmin(VersionAdmin):
+class AccessReasonAdmin(KeepsMixin, VersionAdmin):
+    """Why someone has access. The one the temp ID settings name can't be deleted, as a level can't."""
     list_display = ('name', 'ends', 'month', 'day', 'order')
+    instead = AccessLevelAdmin.instead
+
+    def kept(self, rows):
+        return ['%s: the temp ID settings name it' % reason for reason in rows if reason == TempIDSettings.load().reason]
 
 
 @admin.register(Access)
@@ -42,12 +54,9 @@ class AccessRequestAdmin(VersionAdmin):
 
 
 @admin.register(TempIDSettings)
-class TempIDSettingsAdmin(VersionAdmin):
+class TempIDSettingsAdmin(OneRowMixin, VersionAdmin):
     """The one row of temp ID settings (``TempIDSettings`` says what each is for)."""
     filter_horizontal = ('told_of_requests', 'told_to_put_in', 'covering')
-
-    def has_add_permission(self, request):
-        return not TempIDSettings.objects.exists() and super().has_add_permission(request)
 
 
 @admin.register(TempIDRequest)

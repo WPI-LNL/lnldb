@@ -11,55 +11,9 @@ from django.db.models import Q
 from polymorphic.admin import PolymorphicChildModelAdmin, PolymorphicParentModelAdmin
 
 from finance.models import Billing
-from helpers.admin import ReadOnlyAdmin, VersionAdmin, cannot_open
+from helpers.admin import (KeepsMixin, KeepsPurposeMixin, OldRecordAdmin, ReadOnlyAdmin, VersionAdmin, cannot_open,
+                           flag_action, last_of)
 from . import models
-
-
-def enable_show_in_wo_form(modeladmin, request, queryset):
-    queryset.update(show_in_wo_form=True)
-
-
-enable_show_in_wo_form.short_description = "Offer locations on the event forms"
-
-
-def disable_show_in_wo_form(modeladmin, request, queryset):
-    queryset.update(show_in_wo_form=False)
-
-
-disable_show_in_wo_form.short_description = "Take locations off the event forms"
-
-
-def enable_setup_only(modeladmin, request, queryset):
-    queryset.update(setup_only=True)
-
-
-enable_setup_only.short_description = "Set Location as a Setup Location"
-
-
-def disable_setup_only(modeladmin, request, queryset):
-    queryset.update(setup_only=False)
-
-
-disable_setup_only.short_description = "UN-Set Location as a Setup Location"
-
-
-def client_archive(modeladmin, request, queryset):
-    queryset.update(archived=True)
-
-
-client_archive.short_description = "Set As Archived"
-
-
-def client_unarchive(modeladmin, request, queryset):
-    queryset.update(archived=False)
-
-
-client_unarchive.short_description = "UN-Set As Archived"
-
-# Django offers an action to whoever can see the list unless it says what it takes
-for action in (enable_show_in_wo_form, disable_show_in_wo_form, enable_setup_only, disable_setup_only, client_archive,
-               client_unarchive):
-    action.allowed_permissions = ('change',)
 
 
 class Rows(admin.TabularInline):
@@ -305,6 +259,7 @@ def change_kind(kind):
             was, event.kind, event.subtype = event.kind, kind, None
             event.follow_kind(was)
             event.save()
+            modeladmin.log_change(request, event, action.short_description)
         messages.success(request, "%d events are now %s." % (len(queryset), kind))
     action.short_description = "Change kind to %s" % kind
     action.__name__ = 'change_kind_%d' % kind.pk
@@ -332,25 +287,9 @@ class EventSubtypeInline(admin.TabularInline):
     extra = 0
 
 
-class KeepsLastMixin:
-    """Refuses to delete the last row the site can't do without: one of those ``needed`` picks out, called
-    ``needed_name``. Deleting it is refused where Django refuses a row still in use, on the row's own page and when
-    several are ticked."""
-    needed = {}
-    needed_name = ''
-
-    def get_deleted_objects(self, objs, request):
-        deleted, counts, lacking, protected = super().get_deleted_objects(objs, request)
-        rows = self.model.objects.filter(**self.needed)
-        going = rows.filter(pk__in=[row.pk for row in objs])
-        if going and not rows.exclude(pk__in=going).exists():
-            protected = [*protected, "%s: the site needs %s" % (', '.join(map(str, going)), self.needed_name)]
-        return deleted, counts, lacking, protected
-
-
-class EventKindAdmin(KeepsLastMixin, admin.ModelAdmin):
+class EventKindAdmin(KeepsPurposeMixin, admin.ModelAdmin):
     """Kinds of event: what each can do, who sees one by default, and what a new one is filled in with."""
-    needed, needed_name = {'client_facing': True}, 'one kind that is client facing'
+    instead = "Give its purpose to another kind first, or untick Active to stop offering it."
     list_display = ('name', 'order', 'active', 'billable', 'needs_crew', 'default_visibility')
     inlines = [EventSubtypeInline]
     fieldsets = (
@@ -365,16 +304,24 @@ class EventKindAdmin(KeepsLastMixin, admin.ModelAdmin):
             'default_payer', 'default_lnl_own')}),
     )
 
+    def kept(self, rows):
+        return [*super().kept(rows), *('%s: the site needs one kind that is client facing' % kind
+                                       for kind in last_of(rows, client_facing=True))]
+
 
 class GroupAdmin(VersionAdmin):
     """Programs and groups, for repairs. The site's own pages copy a group's payer and place onto its events."""
     search_fields = ['name']
 
 
-class LocationRoleAdmin(KeepsLastMixin, admin.ModelAdmin):
+class LocationRoleAdmin(KeepsMixin, admin.ModelAdmin):
     """What a place can be to an event: main, rain, load-in and so on."""
-    needed, needed_name = {'purpose': models.LocationRole.Purpose.MAIN}, 'one role for where the event happens'
     list_display = ('name', 'order', 'purpose')
+    instead = "Give its purpose to another role first."
+
+    def kept(self, rows):
+        return ['%s: the site needs one role for "%s"' % (role, label)
+                for purpose, label in models.LocationRole.Purpose.choices for role in last_of(rows, purpose=purpose)]
 
 
 class SurveyAnswersAdmin(SeesAllOfAnEvent, ReadOnlyAdmin):
@@ -479,7 +426,8 @@ class OrgAdmin(VersionAdmin):
     filter_horizontal = ('associated_orgs',)
     raw_id_fields = ('user_in_charge', 'associated_users')  # by number, as an event's people are
     search_fields = ['name', 'shortname', 'email', 'exec_email', 'worktag']
-    actions = [client_archive, client_unarchive]
+    actions = [flag_action('client_archive', "Archive the ticked clients", archived=True),
+               flag_action('client_unarchive', "Take the ticked clients out of the archive", archived=False)]
 
     def get_changelist_formset(self, request, **kwargs):
         """The categories are read once for the list, not once a client."""
@@ -489,16 +437,21 @@ class OrgAdmin(VersionAdmin):
         return formset
 
 
-class OTAdmin(admin.ModelAdmin):
+class OTAdmin(OldRecordAdmin):
+    """Requests to hand a client to someone else, to read."""
     list_display = (
         'org', 'initiator', 'old_user_in_charge', 'new_user_in_charge', 'created', 'expiry',
         'completed_on', 'completed', 'is_expired', 'uuid')
-    raw_id_fields = ('initiator', 'new_user_in_charge', 'old_user_in_charge')  # by number, as an event's people are
 
 
 class LocAdmin(admin.ModelAdmin):
     list_filter = ('show_in_wo_form', 'building', 'setup_only', 'holds_equipment')
-    actions = [enable_show_in_wo_form, disable_show_in_wo_form, enable_setup_only, disable_setup_only]
+    actions = [
+        flag_action('enable_show_in_wo_form', "Offer locations on the event forms", show_in_wo_form=True),
+        flag_action('disable_show_in_wo_form', "Take locations off the event forms", show_in_wo_form=False),
+        flag_action('enable_setup_only', "Make them LNL's own places, for office hours and setups", setup_only=True),
+        flag_action('disable_setup_only', "They are no longer LNL's own places", setup_only=False),
+    ]
 
 
 class ExtraAdmin(admin.ModelAdmin):
@@ -506,32 +459,30 @@ class ExtraAdmin(admin.ModelAdmin):
     list_filter = ('category', 'disappear', 'checkbox')
 
 
-
-def by_number(*names):
-    """Admin options for rows on an event that ask for these by number, with a look-up beside the box: a menu of every
-    event there is takes the page minutes. The list names its rows after them, so they are loaded with it."""
-    return type('ByNumberAdmin', (SeesAllOfAnEvent, admin.ModelAdmin),
-                {'raw_id_fields': names, 'list_select_related': names})
+def old_records(*names):
+    """The admin of rows that belong to an event, only read here. The list names its rows after these, so they are
+    loaded with it."""
+    return type('OldRecordsAdmin', (SeesAllOfAnEvent, OldRecordAdmin), {'list_select_related': names})
 
 
-class ReportAdmin(by_number('event', 'group', 'crew_chief')):
-    """Crew chief reports. A draft is its author's alone until it is handed in, here as on the site."""
+class ReportAdmin(old_records('event', 'group', 'crew_chief')):
+    """Crew chief reports, to read: they are changed on the event's page. A draft is its author's alone until it
+    is handed in, here as on the site."""
 
     def get_queryset(self, request):
         reports = super().get_queryset(request)
         return reports if request.user.is_superuser else reports.exclude(Q(draft=True) & ~Q(crew_chief=request.user))
 
 
-class ExtraInstanceAdmin(SeesAllOfAnEvent, admin.ModelAdmin):
+class ExtraInstanceAdmin(SeesAllOfAnEvent, OldRecordAdmin):
     """An extra on an event. The list shows its price, which only the event itself can tell: loaded by a join, a 2019
     event would come without its price list."""
-    raw_id_fields = ('event',)
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related('extra').prefetch_related('event')
 
 
-admin.site.register(models.Hours, by_number('event', 'user'))
+admin.site.register(models.Hours, old_records('event', 'user'))
 admin.site.register(models.Building)
 admin.site.register(models.Location, LocAdmin)
 admin.site.register(models.Event, EventAdmin)
@@ -544,9 +495,9 @@ admin.site.register(models.Organization, OrgAdmin)
 admin.site.register(models.OrganizationTransfer, OTAdmin)
 admin.site.register(models.Extra, ExtraAdmin)
 admin.site.register(models.ExtraInstance, ExtraInstanceAdmin)
-admin.site.register(models.Lighting)
-admin.site.register(models.Sound)
-admin.site.register(models.Projection)
+admin.site.register(models.Lighting, OldRecordAdmin)
+admin.site.register(models.Sound, OldRecordAdmin)
+admin.site.register(models.Projection, OldRecordAdmin)
 admin.site.register(models.Category, CategoryAdmin)
 admin.site.register(models.Service, ServiceAdmin)
 admin.site.register(models.PostEventSurvey, SurveyAnswersAdmin)
@@ -562,4 +513,4 @@ admin.site.register(models.EventGroup, GroupAdmin)
 admin.site.register(models.LocationRole, LocationRoleAdmin)
 admin.site.register(models.CalendarNote, CalendarNoteAdmin)
 admin.site.register(models.Term, TermAdmin)
-admin.site.register(models.Quote, by_number('event'))
+admin.site.register(models.Quote, old_records('event'))

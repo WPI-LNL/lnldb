@@ -100,6 +100,9 @@ class PITLevel(models.Model):
     name_long = models.CharField(max_length=16)
     ordering = models.IntegerField(default=0)
 
+    class Meta:
+        verbose_name = 'PIT level'
+
     def __str__(self):
         return u'%s (%s)' % (self.name_long, self.name_short)
 
@@ -111,6 +114,9 @@ class PitInstance(models.Model):
     created_on = models.DateField()
     valid = models.BooleanField(default=True)
 
+    class Meta:
+        verbose_name = 'PIT record'
+
 
 class PitRequest(models.Model):
     """A member asking for their next PIT, which the Head Projectionist approves and schedules."""
@@ -120,6 +126,9 @@ class PitRequest(models.Model):
 
     approved = models.BooleanField(default=False)
     scheduled_for = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'PIT request'
 
     def __str__(self):
         return self.projectionist.user.get_full_name() + " - " + self.level.name_short

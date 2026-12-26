@@ -13,7 +13,7 @@ __author__ = 'Jake'
 
 class EventsConfig(AppConfig):
     name = 'events'
-    verbose_name = "Events Module"
+    verbose_name = "Events"
 
     def ready(self):
         Event = self.get_model('Event')

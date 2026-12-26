@@ -364,7 +364,7 @@ class MembershipSettings(Model):
         default=17, validators=[MinValueValidator(1)], verbose_name="Weeks to activate",
         help_text="How many weeks back those events and meetings count.")
     activation_level = ForeignKey(
-        'projection.PITLevel', on_delete=SET_NULL, null=True, blank=True, related_name='+',
+        'projection.PITLevel', on_delete=PROTECT, null=True, blank=True, related_name='+',
         verbose_name="PIT to activate",
         help_text="The PIT they hold, or any above it. Blank when none is needed.")
     inactive_hours = PositiveSmallIntegerField(
@@ -374,7 +374,7 @@ class MembershipSettings(Model):
     inactive_meetings = PositiveSmallIntegerField(
         default=4, validators=[MinValueValidator(1)], verbose_name="Meetings to stay Active")
     meeting_type = ForeignKey(
-        MeetingType, on_delete=SET_NULL, null=True, blank=True, related_name='+',
+        MeetingType, on_delete=PROTECT, null=True, blank=True, related_name='+',
         verbose_name="Kind of meeting to stay Active",
         help_text="The kind of meeting that counts, which Home counts for each member too. Blank for every kind.")
     inactive_weeks = PositiveSmallIntegerField(
@@ -405,6 +405,9 @@ class Officer(Model):
                   "one before the holder of the position itself.")
     order = PositiveSmallIntegerField(
         default=100, help_text="Lowest first. If two people stand in for one position, the first wins.")
+
+    class Meta:
+        verbose_name = 'officer position'
 
     def __str__(self):
         return self.title

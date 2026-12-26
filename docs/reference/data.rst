@@ -5,10 +5,37 @@ This module holds what the whole site shares: navigation, search, Home's quick l
 tools, Markdown, the permission shim, the limit on wrong passwords, redirects, website notices, the scheduled jobs and
 where files are kept. :doc:`../develop/front-end` explains navigation, search and the template tags.
 
+The Django admin
+----------------
+
+``lnldb/admin_site.py`` groups the admin's lists by the job they are for, on its front page and in the menu beside
+every list. **To place a new list, add its** ``app.Model`` **to a section in** ``SECTIONS``, or to ``LOGS`` when nobody
+changes it there. One that isn't placed shows under *Everything else*, and ``data/tests/test_admin_site.py`` fails until
+it is. The front page starts with what is changed most (``OFTEN``) and with what is changed on the site instead
+(``ON_THE_SITE``: emails, bills, charges and so on), and its search narrows the lists by name or section. A list shows only
+to whoever may open it. *View on site* stays on the site the admin is on, whatever *Sites* says.
+
+The colors are Django's own variables, given LNL's values in ``site_tmpl/admin/base_site.html``, the only admin template
+here. ``helpers/admin.py`` holds what the lists share:
+
+- ``VersionAdmin``: every change is in the history, and an old version can be put back.
+- ``ReadOnlyAdmin``: a log, which nobody changes there. ``OldRecordAdmin`` is the same for the rows of an event, a client
+  or a meeting, which still go when that is deleted.
+- ``SuperuserRepairs``: money records changed on finance's pages; only a superuser can change one here.
+- ``OneRowMixin``: a page of settings. Its link opens the form, and the row can't be deleted or added twice.
+- ``OrderedListAdmin``: a list with an order and an *Active* tick, both changed in the list.
+- ``KeepsMixin``: refuses to delete a row the site needs, from its page and from the list. ``kept`` gives the reasons and
+  ``instead`` what to do. ``KeepsPurposeMixin`` keeps every row with a ``purpose``.
+- ``flag_action``: sets a field on the ticked rows and records each one, which ``queryset.update`` doesn't.
+
+The same test opens every list, add page and change page as a superuser, an officer and the AVP, and checks that no list
+asks the database more as it grows. Officers hold every permission the AVP does (``fixtures/groups.json`` and migration
+``events/0104``), and ``data/tests/test_fixtures.py`` keeps it so.
+
 Quick links
 -----------
 
-The row of links at the top of Home comes from ``QuickLink``, edited in the admin site (*Data > Quick links*). Each
+The row of links at the top of Home comes from ``QuickLink``, edited in the admin site (*Home and the website > Quick links*). Each
 link has a name, an address, a Bootstrap Icons name, a color, an order and a *Shown* switch. Its groups decide who
 sees it: a link with no groups shows to every LNL member, and one with groups only to members of one of them. People
 outside LNL never see quick links. ``QuickLink.objects.visible_to(user)`` applies these rules, and Home's view
@@ -28,7 +55,7 @@ events, next meeting, needs a chief, waiting for approval, and a client's upcomi
 (billing and money, this term); and the foot (what is on in the next few days, ``LANDING_TIMEDELTA`` hours rounded
 to days).
 
-``HomeSection`` (admin: *Data > Home sections*) has one row per section, seeded by
+``HomeSection`` (admin: *Home and the website > Home sections*) has one row per section, seeded by
 ``data/migrations/0012_homesection.py``. A row can take its section off Home (*Shown*), move it within its place
 (*Order*), and keep it to some groups. Groups only narrow a section: it still needs the permission its own page checks.
 A section with no row shows in its default order, so a section added in code appears without a migration. The sections

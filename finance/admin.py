@@ -15,6 +15,7 @@ import tempfile
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.actions import delete_selected
 from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.db.models import Count
@@ -34,7 +35,7 @@ from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCat
                             ParsedTransaction, PartitionCode, ProjectTag, RevenueSource,
                             RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayTransaction,
                             check_request_ids)
-from helpers.admin import VersionAdmin, cannot_open
+from helpers.admin import KeepsMixin, OneRowMixin, ReadOnlyAdmin, SuperuserRepairs, VersionAdmin, cannot_open
 
 
 # ---------------------------------------------------------------------------
@@ -225,7 +226,7 @@ class BooksAdmin(VersionAdmin):
 
 
 @admin.register(WorkdayTransaction)
-class WorkdayTransactionAdmin(admin.ModelAdmin):
+class WorkdayTransactionAdmin(ReadOnlyAdmin):
     """
     Read-only by design. These rows are the bank's record; the model itself
     refuses updates and deletes, so the admin reflects that rather than
@@ -237,18 +238,6 @@ class WorkdayTransactionAdmin(admin.ModelAdmin):
     search_fields = ('operational_transaction', 'supplier', 'employee', 'memo')
     date_hierarchy = 'accounting_date'
     readonly_fields = [f.name for f in WorkdayTransaction._meta.fields]
-
-    def has_add_permission(self, request):
-        """ Never: rows arrive only via the importer. """
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        """ Never: the bank's record is not ours to edit. """
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        """ Never: the model itself raises on delete. """
-        return False
 
     @admin.display(boolean=True, description="Projection by default")
     def defaults_to_projection(self, obj):
@@ -359,7 +348,7 @@ class FundingRequestAdmin(BooksAdmin):
 
 
 @admin.register(ProjectTag)
-class ProjectTagAdmin(MPTTModelAdmin, VersionAdmin):
+class ProjectTagAdmin(KeepsMixin, MPTTModelAdmin, VersionAdmin):
     """
     The project tag forest.
 
@@ -369,6 +358,13 @@ class ProjectTagAdmin(MPTTModelAdmin, VersionAdmin):
     list_display = ('name', 'parent', 'is_projection', 'archived')
     list_filter = ('is_projection', 'archived')
     search_fields = ('name',)
+    instead = "Tick Archived instead, and it is no longer offered."
+
+    def delete_selected_tree(self, modeladmin, request, queryset):
+        """ mptt's action deletes without looking at what is protected, so then Django's says why not. """
+        if self.get_deleted_objects(queryset, request)[3]:
+            return delete_selected(self, request, queryset)
+        return super().delete_selected_tree(modeladmin, request, queryset)
 
     def go_back(self, request, version):
         """ The tree's bounds are worked out again, since putting a parent back moves its branch. """
@@ -438,27 +434,8 @@ class ParsedTransactionAdmin(SeesAllOfAnEvent, BooksAdmin):
 # ---------------------------------------------------------------------------
 
 @admin.register(FinanceSettings)
-class FinanceSettingsAdmin(admin.ModelAdmin):
-    """
-    One row, so the changelist goes straight to it. Nothing can delete it, and
-    adding is offered only while it is missing.
-    """
-
-    def has_add_permission(self, request):
-        """ Only while the singleton row does not exist yet. """
-        return not FinanceSettings.objects.exists()
-
-    def has_delete_permission(self, request, obj=None):
-        """ Never: half the app reads these values on every request. """
-        return False
-
-    def changelist_view(self, request, extra_context=None):
-        """ Skip the one-row list and open the settings form directly. """
-        from django.shortcuts import redirect
-        from django.urls import reverse
-        settings_row = FinanceSettings.load()
-        return redirect(reverse('admin:finance_financesettings_change',
-                                args=[settings_row.pk]))
+class FinanceSettingsAdmin(OneRowMixin, admin.ModelAdmin):
+    """ The one row of finance settings, which half the app reads on every request. """
 
 
 @admin.register(ServiceColor)
@@ -538,8 +515,8 @@ class BalanceCheckpointAdmin(BooksAdmin):
 
 
 @admin.register(FundTransfer)
-class FundTransferAdmin(BooksAdmin):
-    """ Money moved between funds inside one account. """
+class FundTransferAdmin(SuperuserRepairs, BooksAdmin):
+    """ Money moved between funds inside one account. Made and changed on the Balances page. """
     list_display = ('date', 'account', 'from_fund', 'to_fund', 'amount', 'kind', 'description')
     list_filter = ('kind', 'account', 'from_fund', 'to_fund')
     date_hierarchy = 'date'
@@ -556,6 +533,7 @@ class FiscalYearCloseAdmin(BooksAdmin):
     go with it. A reopened year's close, snapshot and all, stays in the history.
     """
     list_display = ('fiscal_year', 'closed_on', 'closed_by')
+    list_select_related = ('closed_by',)
     readonly_fields = ('fiscal_year', 'closed_on', 'closed_by', 'snapshot', 'notes')
 
     def has_add_permission(self, request):
@@ -567,14 +545,16 @@ class FiscalYearCloseAdmin(BooksAdmin):
 # keep their history now, so the admin shows it. Each event's own admin page
 # lists its bills too.
 @admin.register(Billing)
-class BillingAdmin(SeesAllOfAnEvent, BooksAdmin):
-    """ Bills for one event. The event is typed as a number, since a dropdown would list every event there is. """
+class BillingAdmin(SeesAllOfAnEvent, SuperuserRepairs, BooksAdmin):
+    """ Bills for one event,
+    made and changed on its billing pages. The event is typed as a number, since a dropdown would list every event
+    there is. """
     list_select_related = ('event',)
     raw_id_fields = ('event',)
 
 
 @admin.register(RuleOverride)
-class RuleOverrideAdmin(admin.ModelAdmin):
+class RuleOverrideAdmin(ReadOnlyAdmin):
     """
     Every check someone saved past (finance.checks). Read-only: an override is
     made by saving anyway on a finance page, and a later save that no longer
@@ -588,18 +568,9 @@ class RuleOverrideAdmin(admin.ModelAdmin):
     readonly_fields = ('content_type', 'object_id', 'rule', 'message', 'fingerprint', 'reason',
                        'created_by', 'created_on', 'cleared_on')
 
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
 
 @admin.register(BooksTransfer)
-class BooksTransferAdmin(admin.ModelAdmin):
+class BooksTransferAdmin(ReadOnlyAdmin):
     """
     The log of books file exports and imports, and the pages that do both (``finance/books/``).
 
@@ -608,19 +579,11 @@ class BooksTransferAdmin(admin.ModelAdmin):
     """
     TRANSFER = ('finance.view_subledger', 'finance.transfer_books')
     list_display = ('at', 'direction', 'file_name', 'by', 'with_files', 'format_version', 'release')
+    list_select_related = ('by',)
     list_filter = ('direction',)
     readonly_fields = ('direction', 'by', 'at', 'file_name', 'sha256', 'format_version', 'release', 'with_files',
                        'counts', 'report', 'decisions')
     change_list_template = 'finance/books/change_list.html'
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
 
     def has_view_permission(self, request, obj=None):
         return request.user.has_perms(self.TRANSFER) or super().has_view_permission(request, obj)

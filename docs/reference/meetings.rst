@@ -71,7 +71,7 @@ How it works
 - **The Meetings page** keeps a meeting under *Coming up* until it ends, its start plus its length. Every meeting has a
   length, an hour unless set.
 - **A new notice's defaults:** it goes to the mailing list ticked *Default* in the admin
-  (``TargetEmailList.is_default``, LNL General Body); the events from the meeting on start ticked and those before it
+  (``TargetEmailList.is_default``, LNL General Body; ticking one unticks the other); the events from the meeting on start ticked and those before it
   don't; each event is offered with its day before its name, since a film's nights share a name; and a meeting notice's
   subject and message start from its letter (:doc:`emails`). Lists are made only in the admin, never by code.
 - **24 hours' notice:** the bylaws ask for a meeting notice at least 24 hours before General and Exec meetings, the

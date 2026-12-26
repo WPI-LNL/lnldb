@@ -8,9 +8,10 @@ from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import PermissionDenied
 from django.utils.translation import gettext_lazy as _
 
-from helpers.admin import ReadOnlyAdmin, VersionAdmin
+from helpers.admin import KeepsMixin, OneRowMixin, ReadOnlyAdmin, VersionAdmin
 
 from . import graph
+from .acting import BEGAN, ENDED
 from .models import User, MembershipSettings, Officer, ProfilePhoto, Radio, RadioChange, RadioMove
 
 
@@ -21,12 +22,14 @@ class MemberChangeForm(UserChangeForm):
         return graph.typed_wpi_id(self.instance, self.cleaned_data['student_id'])
 
 
-class MemberAdmin(UserAdmin):
+class MemberAdmin(KeepsMixin, UserAdmin):
     """People in the admin. Superuser status and single permissions are read-only here; superusers change those on
     the Superusers page. Only a superuser adds someone here, changes a username, or changes or deletes a superuser.
     ``User.may_change_login`` says whose email anyone else may change, and ``User.may_set_password`` whose password.
-    Groups and staff status take ``accounts.change_membership``, as groups do on the profile."""
+    Groups and staff status take ``accounts.change_membership``, as groups do on the profile. Someone who
+    has acted as another person can't be deleted, since the log of it would go with them."""
     form = MemberChangeForm
+    instead = "Untick Active on their page instead: they can't log in, and their records stay."
     readonly_fields = ["is_superuser", "user_permissions"]
 
     fieldsets = (
@@ -75,6 +78,11 @@ class MemberAdmin(UserAdmin):
         # What they did in the admin goes with them, and its log can't be deleted on its own (data/admin.py).
         deleted, counts, needed, protected = super().get_deleted_objects(objs, request)
         return deleted, counts, needed - {LogEntry._meta.verbose_name}, protected
+
+    def kept(self, rows):
+        acted = LogEntry.objects.filter(user__in=rows, change_message__in=(BEGAN, ENDED)).values('user')
+        return ['%s: the log says they acted as someone else, and it would go with them' % person
+                for person in User.objects.filter(pk__in=acted)]
 
     @staticmethod
     def _not_above(request, person):
@@ -162,11 +170,8 @@ class OfficerAdmin(admin.ModelAdmin):
 
 
 @admin.register(MembershipSettings)
-class MembershipSettingsAdmin(VersionAdmin):
+class MembershipSettingsAdmin(OneRowMixin, VersionAdmin):
     """The one row of membership settings (``MembershipSettings`` says what each is for)."""
-
-    def has_add_permission(self, request):
-        return not MembershipSettings.objects.exists() and super().has_add_permission(request)
 
 
 @admin.register(Radio)

@@ -19,6 +19,7 @@ How it works
   with its first date. The levels ``PP`` (past practical) and ``L`` (licensed) are looked up by short name for the list
   by PIT and the PDF: the names are ``NOT_COLUMNS`` and ``LICENSE`` in ``projection/models.py``, beside the querysets
   both pages share (``grid_levels``, ``holding``, ``ALUMNI``), so renaming either level in the admin takes a change there.
+  A level somebody has passed, or that the membership settings name, can't be deleted.
 - **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it. Only
   the person who asked, and whoever has ``projection.edit_pits``, can change or cancel a request. When the person who
   asked changes the level or the time of an approved request, it goes back to waiting for approval, unless they can edit

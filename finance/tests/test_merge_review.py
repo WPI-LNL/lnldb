@@ -550,8 +550,12 @@ class OfficerPermissionsTests(TestCase):
             groups = json.load(fixture)
         officer = next(group for group in groups if group['fields']['name'] == 'Officer')
         finance = {row[0] for row in officer['fields']['permissions'] if row[1] == 'finance'}
-        # transfer_books came later, with its own migration (0017_officers_transfer_books).
-        self.assertEqual(finance, {codename for codename, _ in self.migration.OFFICER_PERMISSIONS} | {'transfer_books'})
+        # transfer_books came later, with its own migration (0017_officers_transfer_books), and so did what the AVP
+        # held of bills (events 0107).
+        avp = {'%s_%s' % (action, model) for action in ('add', 'change', 'delete', 'view')
+               for model in ('billing', 'billingemail', 'multibilling', 'multibillingemail')}
+        self.assertEqual(finance, {codename for codename, _ in self.migration.OFFICER_PERMISSIONS}
+                         | {'transfer_books'} | avp)
 
 
 class BillingInTheMenuTests(FinanceViewTestCase):

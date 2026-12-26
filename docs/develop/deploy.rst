@@ -205,7 +205,7 @@ To install it, run ``crontab -e`` as the user that owns the site and add one lin
 
     */15 * * * * cd /path/to/lnldb && /path/to/venv/bin/python manage.py run_scheduled_jobs
 
-``crontab -l`` shows what is installed. After 15 minutes, *Scheduled jobs* in the admin (under *Data*) shows when each
+``crontab -l`` shows what is installed. After 15 minutes, *Scheduled jobs* in the admin (under *Logs and old records*) shows when each
 job last ran and what it said. Only one run goes at a time: the command keeps a lock file in ``runtime/`` (or the
 folder ``JOBS_LOCK_DIR`` in ``.env`` names), which the site's user must be able to write to and no other account
 should. If the command hasn't run for an hour, the admin's front page says so to superusers. A

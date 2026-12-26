@@ -37,8 +37,8 @@ sharing the link opens the same place. On a phone it opens as a list until you p
 comes back to them; another computer or phone starts from the usual ticks.
 
 The public calendar has a shorter `Show`: `Events`, `Meetings` (from today on) and `Academic dates`. Every kind of
-meeting is on it unless an officer unticks *On the public calendar* for that kind in the admin (`Meetings` > `Meeting
-types`); a meeting there shows its kind, time and room, and opens nothing.
+meeting is on it unless an officer unticks *On the public calendar* for that kind in the admin (`Meetings and email` >
+`Meeting types`); a meeting there shows its kind, time and room, and opens nothing.
 
 Each chip in `Show` has a sample of how its kind looks. An event is filled with the color of its status (the `Events`
 menu says which; on the public calendar, the key under it). An occurrence, such as a load in or a rehearsal, is a

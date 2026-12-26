@@ -222,7 +222,7 @@ class MeetingsViewTest(ViewTestCase):
         self.assertNotContains(self.client.get(meeting), "Closed words")
         narrowed = {"minutes_private__contains": "Closed"}
         self.assertOk(self.client.get(reverse("admin:meetings_meeting_changelist"), narrowed), 400)
-        self.assertContains(self.client.get(files), "0 mtg attachments")
+        self.assertContains(self.client.get(files), "0 meeting files")
         self.assertOk(self.client.get(file), 302)
         self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_closed"))
         self.assertContains(self.client.get(meeting), "Closed words")

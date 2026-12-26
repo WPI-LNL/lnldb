@@ -55,7 +55,6 @@ if settings.USE_DEBUG_TOOLBAR:
 
 urlpatterns += [
     # Each app's URLs.
-    re_path(r'^admin/doc/', include('django.contrib.admindocs.urls')),
     re_path(r'^admin/', admin.site.urls),
     re_path(r'^hijack/', include(hijack.urls)),
     path('db/lookups/ajax_lookup/<channel>', data.views.lookup, name='ajax_lookup'),  # ajax_select's own name for it

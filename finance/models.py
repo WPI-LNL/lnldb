@@ -3511,7 +3511,7 @@ class ParsedTransaction(models.Model):
                                   related_name='refunds', verbose_name="Refund of",
                                   help_text="The original purchase this credit reverses")
 
-    project_tag = models.ForeignKey(ProjectTag, on_delete=models.SET_NULL, null=True, blank=True,
+    project_tag = models.ForeignKey(ProjectTag, on_delete=models.PROTECT, null=True, blank=True,
                                     related_name='transactions')
 
     # Set on an encumbrance's lines, and kept once a line is matched, so the
@@ -4563,6 +4563,7 @@ class Billing(ISDRecord):
         return out
 
     class Meta:
+        verbose_name = 'bill'
         db_table = 'events_billing'
         ordering = ("-date_billed", "date_paid")
 
@@ -4948,8 +4949,9 @@ class BooksTransfer(models.Model):
     decisions = models.JSONField(default=dict, blank=True, help_text="For an import: what was decided on the check page.")
 
     class Meta:
+        verbose_name = 'Books transfer'
+        verbose_name_plural = 'Books exports and imports'
         ordering = ('-at', '-pk')
-        verbose_name = "Books transfer"
         permissions = (
             ('transfer_books', 'Export the books file, or import one (with superuser)'),
         )

@@ -5,7 +5,7 @@ from watson import search
 
 class MeetingsConfig(AppConfig):
     name = 'meetings'
-    verbose_name = "Meetings Module"
+    verbose_name = "Meetings"
 
     def ready(self):
         # noinspection PyPep8Naming

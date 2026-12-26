@@ -99,7 +99,8 @@ it can be ticked again in the admin.
 *Impersonate* on a profile lets a superuser act as that person. ``accounts/acting.py`` writes it to the admin's log when
 it begins and when it ends, by *stop impersonating* or by logging out: who, as whom and when. A superuser reads it under
 *Log entries* in the admin, or in that person's *History* there; the log is read only. Someone who goes on from one
-person to another is named as themselves throughout. A login that runs out, or one replaced by another login, has no row
+person to another is named as themselves throughout. Whoever has such a row can't be deleted, because Django deletes a
+person's log with them: untick *Active* instead. A login that runs out, or one replaced by another login, has no row
 for its end.
 
 A profile shows someone's phone number, address and WPI box to themselves, to whoever has ``accounts.view_user``, and,

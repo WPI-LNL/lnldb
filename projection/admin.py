@@ -2,10 +2,13 @@
 Projection; the admin is for fixing one by hand."""
 from django.contrib import admin
 
+from helpers.admin import KeepsMixin, OldRecordAdmin
 from projection.models import FilmShowing, PitInstance, PITLevel, Projectionist, PitRequest, Night
 
 
-class LevelAdmin(admin.ModelAdmin):
+class LevelAdmin(KeepsMixin, admin.ModelAdmin):
+    """PIT levels. One somebody holds or has asked for, or that the membership settings name, can't be deleted."""
+    instead = "If the membership settings name it, choose another there first. One somebody has passed stays."
     list_display = ('name_short', 'name_long', 'ordering')
 
 
@@ -17,8 +20,8 @@ class ProjectionistAdmin(admin.ModelAdmin):
 
 
 @admin.register(PitInstance)
-class PitInstanceAdmin(admin.ModelAdmin):
-    raw_id_fields = ('projectionist',)  # the list would name every projectionist, a query each
+class PitInstanceAdmin(OldRecordAdmin):
+    """Who passed which PIT, to read: they are kept on the projectionist's page."""
 
 
 @admin.register(PitRequest)

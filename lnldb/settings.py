@@ -353,8 +353,7 @@ INSTALLED_APPS = (
     'django.contrib.redirects',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'django.contrib.admin',
-    'django.contrib.admindocs',
+    'lnldb.apps.LNLAdminConfig',
     'django.forms',
     'django_extensions',
 

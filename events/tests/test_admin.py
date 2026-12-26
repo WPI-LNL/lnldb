@@ -304,8 +304,8 @@ class WhoOpensAnEventTests(ViewTestCase):
         self.assertEqual(self.client.get(pages[0]).status_code, 403)
 
     def test_rows_that_name_their_event_take_the_same(self):
-        """Its hours, reports, quotes, extras and survey answers: their lists, their pages, and the event a new one's box
-        names. The list behind the box's look-up is the event list itself."""
+        """Its hours, reports, quotes, extras and survey answers: their lists and their pages, which only
+        read. The list behind the box's look-up is the event list itself."""
         event = Event2019Factory.create(event_name='Invented Banquet', visibility='officers')
         person = UserFactory.create()
         extra = Extra.objects.create(name='Hazer', cost=1, category=CategoryFactory.create())
@@ -320,8 +320,6 @@ class WhoOpensAnEventTests(ViewTestCase):
             name = row._meta.model_name
             address = 'admin:events_%s_' % name
             pages = [reverse(address + 'changelist'), reverse(address + 'change', args=[row.pk])]
-            if not name.endswith(('response', 'survey')):  # nobody adds an answer in the admin
-                pages += [reverse(address + 'add') + '?event=%d' % event.pk, reverse(address + 'delete', args=[row.pk])]
             own = ['%s_%s' % (may, name) for may in ('view', 'add', 'change', 'delete')]
             for missing in self.SITE:
                 self.user.user_permissions.clear()

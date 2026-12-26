@@ -11,7 +11,7 @@ from django.db.models.signals import m2m_changed, post_delete, post_save
 class FinanceConfig(AppConfig):
     """ Registers the finance app, its cache-invalidation signals, and the one that fixes a billed event's prices. """
     name = 'finance'
-    verbose_name = "Financial Subledger"
+    verbose_name = "Finance"
     default_auto_field = 'django.db.models.AutoField'
 
     def ready(self):

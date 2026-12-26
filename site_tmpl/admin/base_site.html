@@ -1,18 +1,44 @@
 {% extends "admin/base.html" %}
 {% comment %}
-    LNL's only change to Django's admin: the site name, the black header with gray
-    breadcrumbs and table captions, a long name that wraps clear of its buttons, and
-    lists a finger can work. Everything else is Django's own template, so the admin
-    follows Django upgrades by itself. Copied from Django 5.2's admin/base_site.html;
-    keep it that small.
+    LNL's only change to Django's admin: the site name, the site's colors (lnl-theme.css's
+    own values, given to Django's variables for light and dark), the front page's columns
+    and its search, a long name that wraps clear of its buttons, and lists a finger can
+    work. Everything else is Django's own template, so the admin follows Django upgrades by
+    itself. Copied from Django 5.2's admin/base_site.html; keep it that small.
 {% endcomment %}
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
-    #header { background: #000; }
-    div.breadcrumbs, .module caption { background: #595959; }
+    /* :root twice, to win over Django's own light and dark sets. Django says which of the two a page is in. */
+    :root:root {
+        --primary: light-dark(#31708f, #2c4a5e); --secondary: light-dark(#31708f, #7cbbe0); --accent: #fff204;
+        --body-fg: light-dark(#323f4b, #dde3e9); --body-bg: light-dark(#fff, #212529);
+        --body-quiet-color: light-dark(#5d6a78, #a3adb8); --body-medium-color: light-dark(#52606d, #c0c8d1);
+        --body-loud-color: light-dark(#1f2933, #f5f7fa);
+        --header-bg: #1c1c1c; --header-color: #fff; --header-link-color: #fff;
+        --breadcrumbs-bg: light-dark(#eef1f4, #30363d); --breadcrumbs-fg: light-dark(#52606d, #c0c8d1);
+        --breadcrumbs-link-fg: light-dark(#23527c, #a6d1ea);
+        --link-fg: light-dark(#0a58ca, #8bb9fe); --link-hover-color: light-dark(#23527c, #a6d1ea);
+        --link-selected-fg: light-dark(#23527c, #a6d1ea);
+        --hairline-color: light-dark(#eceff1, #30363d); --border-color: light-dark(#cbd2d9, #4b545e);
+        --error-fg: light-dark(#a94442, #f29b99);
+        --message-success-bg: light-dark(#e9f5e9, #1c3320); --message-warning-bg: light-dark(#fcf3d9, #362d12);
+        --message-error-bg: light-dark(#fdeceb, #3d1f20);
+        --darkened-bg: light-dark(#f5f7fa, #2a2f35); --selected-bg: light-dark(#eef1f4, #30363d);
+        --selected-row: light-dark(#fff3b0, #5c4f12);
+        --button-bg: #0b5ed7; --button-hover-bg: #0a58ca; --default-button-bg: #0b5ed7; --default-button-hover-bg: #0a58ca;
+        --close-button-bg: #616e7c; --close-button-hover-bg: #52606d;
+        --delete-button-bg: #a94442; --delete-button-hover-bg: #8f3634;
+    }
+    .module h2, .module caption, .inline-group h2, :root fieldset .inline-heading, :root .collapse summary { background: var(--breadcrumbs-bg); color: var(--body-loud-color); }
+    .module h2 a:link, .module h2 a:visited, .module caption a:link, .module caption a:visited { color: inherit; }
+    img[src*="icon-no"] { filter: grayscale(1); opacity: .6; }  /* a plain No is not a mistake */
+    @media (min-width: 1025px) { .dashboard #content { width: auto; } }
+    .dashboard #content-main { columns: 20rem; column-gap: 1.5rem; }
+    .dashboard #content-main .module { break-inside: avoid; }
+    #find-list { box-sizing: border-box; width: 100%; max-width: 24rem; margin-bottom: 1rem; }
     /* A long name wraps before it reaches the History and View on site buttons, which float beside it. */
     @media (min-width: 768px) { #content > h2 { padding-right: 14rem; } }
     /* An iPhone zooms the page in on a box under 16px. :root, because a list's own sheet loads after this. */
@@ -36,3 +62,41 @@
 {% endblock %}
 
 {% block nav-global %}{% endblock %}
+
+{% block content_title %}{{ block.super }}
+{% if front_page %}
+<input type="search" id="find-list" placeholder="Find a list" aria-label="Find a list" autocomplete="off">
+<p id="find-none" role="status" hidden>No list by that name.</p>
+{% endif %}
+{% endblock %}
+
+{% block extrabody %}{{ block.super }}
+{% if front_page %}
+<script>
+    // The front page's search: a list stays if its name or its section's has the words. Enter opens the first.
+    (function () {
+        var box = document.getElementById('find-list');
+        function has(cell, words) { return cell.textContent.toLowerCase().includes(words); }
+        function find() {
+            var words = box.value.trim().toLowerCase(), found = false;
+            document.querySelectorAll('#content-main .module').forEach(function (section) {
+                var all = has(section.querySelector('caption'), words), any = false;
+                section.querySelectorAll('tr[class^="model-"]').forEach(function (row) {
+                    row.hidden = !all && !has(row.querySelector('th'), words);
+                    any = any || !row.hidden;
+                });
+                section.hidden = !any;
+                found = found || any;
+            });
+            document.getElementById('find-none').hidden = found;
+        }
+        box.addEventListener('input', find);
+        box.addEventListener('keydown', function (event) {
+            var first = document.querySelector('#content-main .module:not([hidden]) tr:not([hidden]) th a');
+            if (event.key === 'Enter' && box.value.trim() && first) { first.click(); }
+        });
+        find();  // the browser may have kept what was typed
+    })();
+</script>
+{% endif %}
+{% endblock %}

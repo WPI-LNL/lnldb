@@ -1,15 +1,20 @@
-"""Shared pieces of the Django admin."""
+"""Shared pieces of the Django admin (docs/reference/data.rst, "The Django admin"). The front page is
+``lnldb/admin_site.py``."""
 import json
 
 import reversion
 from django.contrib import admin
+from django.contrib.admin.templatetags.admin_urls import admin_urlname
+from django.contrib.admin.utils import model_ngettext
 from django.db import IntegrityError
+from django.shortcuts import redirect
 from reversion.admin import VersionAdmin as ReversionAdmin
 from reversion.errors import RevertError
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):
-    """For a log the site writes: the admin lists it, and nobody adds to it, edits it or deletes from it there."""
+    """For a log the site writes: the admin lists it, and nobody adds to it, edits it or deletes from it there, not even
+    a superuser."""
 
     def has_add_permission(self, request):
         return False
@@ -19,6 +24,99 @@ class ReadOnlyAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+class OldRecordAdmin(ReadOnlyAdmin):
+    """For a record's own rows, such as an event's hours: only read here, and deleted with the record by whoever may
+    delete both."""
+
+    def has_delete_permission(self, request, obj=None):
+        # The admin asks this about every row that goes with a deleted record too, from that record's page.
+        page = getattr(request.resolver_match, 'url_name', None) or ''
+        own = page.startswith('%s_%s_' % (self.opts.app_label, self.opts.model_name))
+        return not own and admin.ModelAdmin.has_delete_permission(self, request, obj)
+
+
+class SuperuserRepairs:
+    """For money records that are changed on finance's pages, with their checks: here a superuser can repair one, and
+    everyone else with the permission to view them only reads. Goes before the admin class."""
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+
+class OneRowMixin:
+    """For a page of settings, which is one row that ``load`` makes when it is missing: its link opens the form, and
+    nobody adds a second row or deletes the one there is. Goes before the admin class."""
+
+    def the_row(self):
+        return self.model.load()
+
+    def changelist_view(self, request, extra_context=None):
+        return redirect(admin_urlname(self.opts, 'change'), self.the_row().pk)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class KeepsMixin:
+    """Refuses to delete a row the site can't do without, on its own page and when several are ticked, and says why
+    where Django lists what still uses a row. Goes before the admin class."""
+
+    #: What to do instead. Shown above the reasons, Django's own (a ``PROTECT`` key) included.
+    instead = ''
+
+    def kept(self, rows):
+        """Why some of these can't go, a line for each."""
+        return ()
+
+    def get_deleted_objects(self, objs, request):
+        deleted, counts, lacking, protected = super().get_deleted_objects(objs, request)
+        protected = [*self.kept(objs), *protected]
+        if protected and self.instead:
+            protected.insert(0, self.instead)  # what still uses a row can be hundreds of lines
+        # Django would speak only of what the person may not delete, and with a reason nothing is deleted anyway.
+        return deleted, counts, set() if protected else lacking, protected
+
+
+class KeepsPurposeMixin(KeepsMixin):
+    """For a list some of whose rows the site finds by their ``purpose``: one that has a purpose can't be deleted."""
+    instead = "Give its purpose to another first."
+
+    def kept(self, rows):
+        return ['%s: the site uses it for "%s"' % (row, row.get_purpose_display()) for row in rows if row.purpose]
+
+
+def last_of(rows, **needed):
+    """Those of ``rows`` that are ``needed``, if no other row of their model would be left that is."""
+    all_needed = type(rows[0]).objects.filter(**needed)
+    going = all_needed.filter(pk__in=[row.pk for row in rows])
+    return [] if all_needed.exclude(pk__in=going).exists() else list(going)
+
+
+def flag_action(name, words, **values):
+    """An action that sets fields on the ticked rows, for whoever may change them. ``queryset.update`` would leave no
+    history: each row is saved, so it has a version if its model keeps them, and is in the admin's log."""
+    @admin.action(description=words, permissions=['change'])
+    def action(modeladmin, request, queryset):
+        changed = [row for row in queryset if any(getattr(row, field) != value for field, value in values.items())]
+        for row in changed:
+            for field, value in values.items():
+                setattr(row, field, value)
+            row.save(update_fields=list(values))
+            modeladmin.log_change(request, row, words)
+        modeladmin.message_user(request, '%d %s changed.' % (len(changed), model_ngettext(modeladmin.opts, len(changed))))
+    action.__name__ = name
+    return action
 
 
 def _readable(version):
@@ -88,3 +186,12 @@ class VersionAdmin(ReversionAdmin):
                 kept = [field.attname for field in now._meta.concrete_fields
                         if not field.primary_key and (field.name not in saved or field.name not in shown)]
                 records.update(**{name: getattr(now, name) for name in kept})
+
+
+class OrderedListAdmin(KeepsMixin, VersionAdmin):
+    """For a list people pick from, with an ``order`` and an ``active`` tick: both are changed in the list itself, and
+    each change is in the history. A subclass with columns of its own keeps those two among them."""
+    list_display = ('__str__', 'order', 'active')
+    list_editable = ('order', 'active')
+    list_filter = ('active',)
+    instead = "Untick Active instead, and it is no longer offered."

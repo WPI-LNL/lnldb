@@ -218,7 +218,7 @@ deleted at ``encumbrance/<pk>/delete/``). Uploading Workday's purchase order rep
 opens *Purchase orders* (``queue/upload/purchase-orders/``), where its proposed
 encumbrances are checked and applied; it needs ``edit_subledger`` as well as
 ``import_workdaytransaction``. Outside the app, an event's *Billing* tab shows that
-event's figures, and the Django admin's *Financial Subledger* section holds
+event's figures, and the Django admin's *Finance lists and settings* section holds
 everything in *What is editable without a deploy*.
 
 The billing pages are under ``billing/``:
@@ -3611,7 +3611,9 @@ changing a *slug* is the breaking edit, and the admin says so on the field.
 Retiring is not deleting. Clearing ``is_active`` removes a row from new
 dropdowns while existing records keep it; deletion is blocked by ``PROTECT``
 and the admin hides the button entirely once money is recorded against the row, so
-a category can never take transactions with it.
+a category can never take transactions with it. A project tag in use is kept the
+same way (tick *Archived*). Bills and fund transfers are for superusers to repair
+there, and only shown to anyone else who may view them.
 
 Some tables carry a default in code so a fresh install works before anyone
 configures anything: :data:`finance.models.DEFAULT_SERVICE_COLORS` colors the
@@ -3729,7 +3731,7 @@ Permissions
     year-end transfers, and reopen one. Recording Workday balances and
     transfers between funds needs only ``edit_subledger``.
 ``transfer_books``
-    Export the books file from the admin (*Books transfers*), and see the log
+    Export the books file from the admin (*Books exports and imports*), and see the log
     of exports and imports. The file has the receipts in it only for someone
     who also holds ``view_subledger_receipts``. Importing one also needs a
     superuser. See *The books file*.
@@ -3779,7 +3781,7 @@ Setting up a new install
    suggestion rules. All of it can be edited in the admin afterwards.
 2. Load ``fixtures/groups.json`` with the other fixtures. It is what gives
    Officers the finance permissions; see *Who holds them*.
-3. In the admin, open *Financial Subledger* > *Finance Configuration* and check
+3. In the admin, open *Finance lists and settings* > *Finance Configuration* and check
    the month the fiscal year starts and the student organization fund (810).
 4. **Import as far back as you mean to settle.** The books start on the first
    day of the fiscal year of the earliest line on file, and every imported line
@@ -3811,7 +3813,7 @@ the books move off the Treasurer's laptop into production, and a copy that does
 not depend on lnldb. The plan is ``docs/plans/finance-books-transfer.md``. It is
 built for one move and is removed after the deploy.
 
-**Taking one.** In the admin, *Financial Subledger* > *Books transfers* > *Export the books*, with ``transfer_books``
+**Taking one.** In the admin, *Finance records* > *Books exports and imports* > *Export the books*, with ``transfer_books``
 (and ``view_subledger_receipts`` to put the receipts in); or ``python manage.py finance_books export`` (``--output``,
 ``--without-files``, ``--without-history``, ``--as <username>`` to log it under someone; ``--settings`` goes before
 ``export``). Each export is a row in that log, with who, when, the file's SHA-256 and its row counts. The file itself is

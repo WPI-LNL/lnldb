@@ -3,13 +3,14 @@ and the admin's own log."""
 from django.contrib import admin, messages
 from django.contrib.admin.models import LogEntry
 from django.contrib.redirects.models import Redirect as BaseRedirect
+from django.contrib.sites.models import Site
 from django import forms
 from django.db.models import Case, IntegerField, When
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
 
-from helpers.admin import ReadOnlyAdmin
+from helpers.admin import OneRowMixin, OrderedListAdmin, ReadOnlyAdmin
 
 from .jobs import HEARTBEAT, all_jobs, quiet_since
 from .models import (HOME_ROLE_PLACE, HOME_SECTIONS, HOME_SECTION_PLACES, HomeSection, JobRun, Notification, QuickLink,
@@ -36,11 +37,10 @@ class QuickLinkForm(forms.ModelForm):
 
 
 @admin.register(QuickLink)
-class QuickLinkAdmin(admin.ModelAdmin):
+class QuickLinkAdmin(OrderedListAdmin):
     """ Home's quick links: what each one says, where it goes, and who sees it. """
     form = QuickLinkForm
     list_display = ('name', 'swatch', 'url', 'seen_by', 'order', 'active')
-    list_editable = ('order', 'active')
     list_filter = ('active', 'groups')
     filter_horizontal = ('groups',)
     fields = ('name', 'url', 'icon', 'colour', 'order', 'active', 'groups')
@@ -127,16 +127,10 @@ def warn_if_jobs_stopped(request):
 
 
 @admin.register(JobRun)
-class JobRunAdmin(admin.ModelAdmin):
+class JobRunAdmin(ReadOnlyAdmin):
     """When each scheduled job last ran, and what it said. To read; the jobs are in code (data/jobs.py)."""
     list_display = ('name', 'due', 'started', 'went_well', 'message')
-    readonly_fields = ('name', 'started', 'finished', 'failed', 'message')
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
+    fields = ('name', 'started', 'finished', 'failed', 'message')
 
     @admin.display(description='Due')
     def due(self, record):
@@ -165,11 +159,12 @@ class LogEntryAdmin(ReadOnlyAdmin):
         return request.user.is_superuser
 
 
-def index(request, extra_context=None, _index=admin.site.index):
-    """The admin's front page, with the same warning for a superuser."""
-    if request.user.is_superuser:
-        warn_if_jobs_stopped(request)
-    return _index(request, extra_context)
+admin.site.unregister(Site)
 
 
-admin.site.index = index
+@admin.register(Site)
+class SiteAdmin(OneRowMixin, admin.ModelAdmin):
+    """The site's own address and name, which password emails use. The redirects belong to it, so it can't be deleted."""
+
+    def the_row(self):
+        return Site.objects.get_current()

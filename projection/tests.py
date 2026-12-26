@@ -1030,8 +1030,7 @@ class AdminTests(ViewTestCase):
             for _ in range(n):
                 person = models.Projectionist.objects.create(user=UserFactory.create())
                 models.PitRequest.objects.create(projectionist=person, level=level)
-        for name in ('projectionist_changelist', 'projectionist_add', 'pitrequest_changelist', 'pitrequest_add',
-                     'pitinstance_add'):
+        for name in ('projectionist_changelist', 'projectionist_add', 'pitrequest_changelist', 'pitrequest_add'):
             self.assertQueriesHold(reverse('admin:projection_' + name), add)
 
     def test_a_film_showings_nights_are_named_from_one_query(self):

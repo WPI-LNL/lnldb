@@ -354,7 +354,7 @@ website's API says ``time_unknown``.
 
 **Places.** ``BaseEvent.location`` is always where the event is now. Its other places (``EventLocation``: rain,
 alternate, load-in, storage) are edited from the Schedule tab, and what a place can be is ``LocationRole``, edited in
-the admin, where the last role with the main or rain purpose can't lose it. *Call the rain plan*
+the admin, where the last role with the main or rain purpose can't lose it or be deleted. *Call the rain plan*
 (``events/places.py``) moves the event to its rain place, logs it, and tells the crew but not the client. Officers
 (``events.call_rain_plan``) and the event's LNL contact can, while the event is still to come (``states.TO_COME``). Old made-up locations named like "Quad (RAIN LOCATION:
 Alden)" stay as they are until someone runs ``manage.py convert_rain_locations``. A place taken off the forms
@@ -721,7 +721,7 @@ admin. Code reads a kind's boxes, never its name:
 
 Where the site needs a particular kind it asks for the one with that ``purpose`` (new events, the bulk film form,
 events LNL isn't doing, tests). Giving a purpose to a kind in the admin takes it from the one that had it, and it can't
-be cleared, so there is always one. The admin's event list can filter for events that look like another kind, by name or by a projection service booked, and
+be cleared, nor the kind deleted, so there is always one. The admin's event list can filter for events that look like another kind, by name or by a projection service booked, and
 change the kind of the ones ticked.
 
 ``CalendarNote`` holds things that belong on calendars but aren't events, such as WPI academic days: a title, a first
