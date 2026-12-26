@@ -1,5 +1,5 @@
 """
-The books file from the command line: the same export, check and import as the admin's *Books transfers* page
+The books file from the command line: the same export, check and import as the admin's *Books exports and imports* page
 (``finance/books/``). For a rehearsal on a copy, and for a file too big for the web server::
 
     python manage.py finance_books export                          # lnl-books-<today>.zip here

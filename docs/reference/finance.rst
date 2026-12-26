@@ -3643,11 +3643,11 @@ closed year's figures (``BooksAdmin.day_field``), every year's
 a superuser's. An entry deleted there does not go back on its encumbrance, as
 removing it on its finance page does, and the page says so first.
 
-Some tables carry a default in code so a fresh install works before anyone
-configures anything: :data:`finance.models.DEFAULT_SERVICE_COLORS` colors the
-familiar three service lines, and :data:`finance.importers.COLUMN_ALIASES`
-holds the column spellings already seen. A row always wins over the default, so
-the code is a starting point rather than a constraint.
+One table has a default in code, so a fresh install works before anyone
+configures anything: :data:`finance.importers.COLUMN_ALIASES` holds the column
+spellings already seen. A row always wins over it, so the code is a starting
+point rather than a constraint. The colors of the familiar three service lines
+are rows, from ``fixtures/services.json``.
 
 Reads that sit on hot paths (the partition lock runs on every save, the fiscal
 year on every row of every page) are cached in module state and dropped by a
@@ -3893,7 +3893,7 @@ or go in ``LEFT_OUT`` with its reason, and ``tests/test_books_export.py`` fails
 until it does; a change of meaning raises ``VERSION``, with a step in
 ``finance/books/upgrades.py`` that turns the older rows into the new ones.
 
-**Importing one.** *Books transfers* > *Import a books file*, for a superuser
+**Importing one.** *Books exports and imports* > *Import a books file*, for a superuser
 with ``transfer_books``; or ``python manage.py finance_books check <file>``, then
 ``import <file>``, for a file too big for the web server to take. The upload
 waits in private storage (``finance/books_staged/``) and is deleted once
@@ -3918,7 +3918,7 @@ imported any more, and is deleted when the next file is uploaded.
    are not empty, and every event, client, person or multi-bill it cannot find.
 3. **The import** runs the same code for real, only when the check finds nothing
    that stops it, in one transaction: it all lands or none of it does. It is a
-   row in the *Books transfers* log, with the report and the choices made.
+   row in the *Books exports and imports* log, with the report and the choices made.
 
 *Empty books* means no Workday lines, entries, funding requests, encumbrances,
 purchase orders, transfers, Workday balances or year closes. *Replace the books

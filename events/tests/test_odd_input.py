@@ -103,10 +103,11 @@ class ConfirmWithAMistakeTests(ViewTestCase):
         warned = self.client.get(url).context['cautions']
         self.assertTrue(warned)
         start = timezone.localtime(event.datetime_start)
+        end = start - datetime.timedelta(hours=1)  # its own day too: just after midnight that is the day before
         back = self.client.post(url, {
             'description': '', 'internal_notes': '', 'org': '', 'billing_org': '', 'lnl_contact': self.user.pk,
             'datetime_start_0': start.date(), 'datetime_start_1': start.time(),
-            'datetime_end_0': start.date(), 'datetime_end_1': (start - datetime.timedelta(hours=1)).time()})
+            'datetime_end_0': end.date(), 'datetime_end_1': end.time()})
         self.assertIn('datetime_end', back.context['form'].errors)
         self.assertEqual([c.text for c in back.context['cautions']], [c.text for c in warned])
 

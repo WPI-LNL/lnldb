@@ -344,6 +344,7 @@ class CCNoticeSend(models.Model):
 
     class Meta:
         verbose_name = 'crew list notice'
+
     def __str__(self):
         return self.subject
 

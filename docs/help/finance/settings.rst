@@ -135,7 +135,7 @@ A Workday code renamed or renumbered by WPI is fixed here, not in the code: chan
 Take a Copy of the Books
 ------------------------
 
-**Books transfers** > **Export the books** downloads the whole of the books as one zip of spreadsheets (CSV files):
+**Books exports and imports** > **Export the books** downloads the whole of the books as one zip of spreadsheets (CSV files):
 every Workday line and entry, funding request, encumbrance, bill and multi-bill, with each one's history and the
 receipts, unless you untick either (the receipts need the permission to view uploaded receipts). Excel, Numbers or
 Google Sheets
