@@ -35,9 +35,11 @@ the foot of the screen.
 Renaming a Group (Superusers)
 -----------------------------
 
+A group holds people and what they may do. A group role tells the site which group is which.
+
 A group can be renamed in the admin, under `Groups`: nothing but its name changes. `Group roles` there says which group
 the site counts as Active, Officer, Alumni and so on, and who is on the list Campus Police read (`Facilities Liaison`
 and `Authorized Caller`, which can each be several groups). A group with a role can't be deleted until the role is given
 to another group.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 26, 2026`

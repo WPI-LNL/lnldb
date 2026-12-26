@@ -4,10 +4,14 @@ import json
 
 import reversion
 from django.contrib import admin
+from django.contrib.admin.options import IS_POPUP_VAR
 from django.contrib.admin.templatetags.admin_urls import admin_urlname
 from django.contrib.admin.utils import model_ngettext
 from django.db import IntegrityError
+from django.db.models import CharField, FileField
 from django.shortcuts import redirect
+from django.urls import reverse
+from django.utils.html import format_html
 from reversion.admin import VersionAdmin as ReversionAdmin
 from reversion.errors import RevertError
 
@@ -114,6 +118,85 @@ class KeepsPurposeMixin(KeepsMixin):
                 *('%s: the site uses it for "%s"' % (row, row.get_purpose_display()) for row in rows if row.purpose)]
 
 
+class CopiesMixin:
+    """*Duplicate*, on a record's page and beside each row of its list, for whoever may add one: the form for a new
+    record, filled in from that one with the rows under it. Nothing is saved until the form is. Goes before the admin
+    class."""
+
+    change_form_template = 'helpers/admin_change_form.html'
+    #: Off for records of what happened, and for what each person or role has one of.
+    copies = True
+    #: Fields a copy starts without, besides those only one record can hold.
+    not_copied = ()
+    #: What only one record can be. Saving a copy that kept one would take it from the record copied.
+    ONE_HOLDS = ('purpose', 'is_default', 'is_default_pricelist', 'is_event_passthrough')
+
+    def copy_name(self, name):
+        """What a copy is called where no two records can share a name."""
+        return 'Copy of %s' % name
+
+    def copied_values(self, row):
+        """What a form for a new one starts with. An uploaded file stays with its own record."""
+        values = {}
+        for field in (*row._meta.concrete_fields, *row._meta.many_to_many):
+            if (not field.editable or field.primary_key or isinstance(field, FileField)
+                    or field.name in (*self.ONE_HOLDS, *self.not_copied)):
+                continue
+            value = getattr(row, field.name)
+            if field.many_to_many:
+                value = list(value.all())
+            elif field.unique:
+                if type(field) is not CharField or field.choices or field.null:
+                    continue
+                value = self.copy_name(value)[:field.max_length]
+            values[field.name] = value
+        return values
+
+    def copied(self, request):
+        """The record this new one is a copy of, or None. Only for showing the form: once it is sent, a row left as it
+        started would count as untouched and not be saved."""
+        if request.method != 'GET' or not request.GET.get('copy') or not self.copies:
+            return None
+        row = self.get_object(request, request.GET['copy'])
+        return row if row is not None and self.has_view_permission(request, row) else None
+
+    def get_changeform_initial_data(self, request):
+        row = self.copied(request)
+        return {**super().get_changeform_initial_data(request), **(self.copied_values(row) if row else {})}
+
+    def get_formsets_with_inlines(self, request, obj=None):
+        source = self.copied(request) if obj is None else None
+        for formset, inline in super().get_formsets_with_inlines(request, obj):
+            if source is not None:
+                rows = inline.get_queryset(request).filter(**{formset.fk.name: source})
+                inline.copied_rows = [self.copied_values(row) for row in rows]
+                for values in inline.copied_rows:
+                    del values[formset.fk.name]  # the new record, not the one copied
+                formset.extra = len(inline.copied_rows)
+            yield formset, inline
+
+    def get_formset_kwargs(self, request, obj, inline, prefix):
+        rows = getattr(inline, 'copied_rows', None)
+        return {**super().get_formset_kwargs(request, obj, inline, prefix), **({'initial': rows} if rows else {})}
+
+    def duplicate_url(self, row):
+        return '%s?copy=%s' % (reverse(admin_urlname(self.opts, 'add')), row.pk)
+
+    @admin.display(description='')
+    def duplicate(self, row):
+        return format_html('<a href="{}" aria-label="Duplicate {}">Duplicate</a>', self.duplicate_url(row), row)
+
+    def get_list_display(self, request):
+        columns = super().get_list_display(request)
+        offered = self.copies and self.has_add_permission(request) and IS_POPUP_VAR not in request.GET
+        return [*columns, 'duplicate'] if offered else columns
+
+    def render_change_form(self, request, context, add=False, change=False, form_url='', obj=None):
+        if change and self.copies and self.has_add_permission(request):
+            context['duplicate_url'] = self.duplicate_url(obj)
+        return super().render_change_form(request, context, add, change, form_url, obj)
+
+
 def last_of(rows, **needed):
     """Those of ``rows`` that are ``needed``, if no other row of their model would be left that is."""
     all_needed = type(rows[0]).objects.filter(**needed)
@@ -164,7 +247,7 @@ def _checked(version):
     return version
 
 
-class VersionAdmin(ReversionAdmin):
+class VersionAdmin(CopiesMixin, ReversionAdmin):
     """django-reversion's admin, putting back one record at a time. A revision holds everything one request saved, and
     the other records in it may have changed since."""
 

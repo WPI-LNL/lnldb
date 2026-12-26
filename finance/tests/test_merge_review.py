@@ -557,6 +557,8 @@ class OfficerPermissionsTests(TestCase):
                for model in ('billing', 'billingemail', 'multibilling', 'multibillingemail')}
         funds = importlib.import_module('finance.migrations.0027_workday_funds')
         later = {'transfer_books'} | {'%s_%s' % (action, model) for model, _, actions in funds.GRANTS for action in actions}
+        lists = importlib.import_module('data.migrations.0033_officers_edit_every_list')
+        later |= {'%s_%s' % (action, model) for model, actions in lists.OFFICER['finance'].items() for action in actions}
         self.assertEqual(finance, {codename for codename, _ in self.migration.OFFICER_PERMISSIONS} | later | avp)
 
     def test_the_funds_migration_grants_a_group_that_is_there(self):

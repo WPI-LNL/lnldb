@@ -37,6 +37,7 @@ class TraineeInline(admin.StackedInline):
 class TrainingAdmin(VersionAdmin):
     """Sessions, for repairs; the site's own pages are the normal way to record them. A recorded session's type changes
     only here."""
+    copies = False
     inlines = TraineeInline,
     goes_back_with = 'trainees',
     list_display = 'training_type', 'date', 'trainer', 'people', 'expiration_date', 'recorded_by'

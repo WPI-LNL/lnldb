@@ -29,14 +29,27 @@ here. ``helpers/admin.py`` holds what the lists share:
   event's crew. ``KeepsPurposeMixin`` keeps every row with a ``purpose``.
 - ``PicksMixin``: ``autocomplete_fields`` for whoever may open the list they search. Anyone else gets the plain menu, or a
   box for the number where the field is in ``raw_id_fields``.
+- ``CopiesMixin`` (part of ``VersionAdmin``): *Duplicate*, on a record's page and beside each row of its list. It opens
+  the form for a new record filled in from that one, with the rows under it, and nothing is saved until the form is. What
+  only one record can be, such as a purpose or the default, stays with the one copied, and so do its files. ``copies =
+  False`` turns it off, as for events, money and other records of what happened.
 - ``flag_action``: sets a field on the ticked rows and records each one, which ``queryset.update`` doesn't.
 
 A list that sets ``name_in_pickers(row)`` says what its rows are called in those pickers, such as an event's name with its
 date. No picker has the icon that deletes what is picked, and in a list pickers have no icons (``base_site.html``).
 
+The side menu stays where it was scrolled to on the next page, and moves only when the open list would be out of sight
+(``base_site.html``).
+
 The same test opens every list, add page and change page as a superuser, an officer and the AVP, and checks that no list
-asks the database more as it grows. Officers hold every permission the AVP does (``fixtures/groups.json`` and migration
-``events/0104``), and ``data/tests/test_fixtures.py`` keeps it so.
+asks the database more as it grows.
+
+**Who edits what.** Officers edit every list but those a change could break the site with: groups and their roles,
+superusers, officer positions, the site's address, and records whose own pages keep them in step (finance's money records,
+card access and temp ID requests). The AVP edits every list about events, clients and prices. Migrations ``events/0104`` and
+``data/0033`` give both groups this, ``fixtures/groups.json`` gives officers the same on a new install, and
+``SUPERUSERS`` in ``data/tests/test_admin_site.py`` names what is left out. A new list needs its permissions in both places,
+or a line there.
 
 Club details
 ------------

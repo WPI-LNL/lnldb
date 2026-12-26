@@ -1,0 +1,6 @@
+{% extends "reversion/change_list.html" %}
+{% comment %} The admin's list of terms, with the button that imports them (events/admin.py, TermAdmin). {% endcomment %}
+{% block object-tools-items %}
+  {% if may_import %}<li><a href="{% url 'admin:events_term_import' %}">Import terms</a></li>{% endif %}
+  {{ block.super }}
+{% endblock %}

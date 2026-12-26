@@ -167,6 +167,18 @@ All of it is built, the help page's hyphen included.
 - **Dependabot stays as it is.** Change nothing.
 - The online location's name has a plain hyphen, `Zoom - Virtual Meeting`. *Build:* correct the long dash in `docs/help/meetings/meeting-details.rst`.
 
+## Answered 2026-12-26, on the admin
+
+All of it is built on `admin-panel` (`admin.md`, A7 to A9).
+
+- **Officers are trusted.** "In general, officers should be able to edit anything, except for things that will potentially break things, which only superusers should be able to do." That covers deleting too. The AVP can edit anything officers can that is about events.
+- *Club details* and *Event rules* are for any officer.
+- Officer positions stay with superusers, and officers lose the permission to add one.
+- Key rings and radios go by permission, whatever group someone is in. *Keep.*
+- LNL's own client is put in *LNL itself* by hand, after the deploy.
+- Before the deploy, the server's settings file is compared with the repository's (`deploy.md`).
+- **Where Dependabot points is open again** ("TBD"). Change nothing until it is decided.
+
 ## For the other developer
 
 The maintainer wasn't sure of these and asked to save them. Nobody has decided them, so ask before building on any.

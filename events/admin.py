@@ -9,19 +9,21 @@ import re
 
 from django import forms
 from django.contrib import admin, messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import Count, Max, Min, OuterRef, Q, Subquery, TextField
 from django.shortcuts import redirect
-from django.urls import reverse
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
 from polymorphic.admin import PolymorphicChildModelAdmin, PolymorphicParentModelAdmin
 
 from finance.models import Billing
-from helpers.admin import (KeepsMixin, KeepsPurposeMixin, OldRecordAdmin, OneRowMixin, PicksMixin, ReadOnlyAdmin,
+from helpers.admin import (CopiesMixin, KeepsMixin, KeepsPurposeMixin, OldRecordAdmin, OneRowMixin, PicksMixin, ReadOnlyAdmin,
                            VersionAdmin, cannot_open, flag_action, last_of)
-from . import models
+from . import models, term_import
 from .fields import WorkdayFundField, keep_fund
 from .making import default_pricelist, prepare, settle
 
@@ -157,9 +159,11 @@ class PriceForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if self.instance.pk:
-            for name, field in self.fields.items():
-                if isinstance(field, forms.ModelChoiceField):
+        for name, field in self.fields.items():
+            if isinstance(field, forms.ModelChoiceField):
+                if self.initial.get(name) and not self.instance.pk:  # a copied list's row
+                    setattr(self.instance, name, self.initial[name])
+                if getattr(self.instance, name + '_id', None):
                     field.widget = InWords(getattr(self.instance, name))
 
 
@@ -307,6 +311,7 @@ class EventVersionAdmin(KeepsMixin, VersionAdmin):
         'multibillings': "a multi-bill",
     }
     goes_back_with = ('extrainstance_set', 'arbitraryfees')
+    copies = False  # the event's own page copies it
 
     def go_back(self, request, version):
         if models.BaseEvent.objects.filter(pk=version.object_id).exists():
@@ -482,12 +487,12 @@ class BaseEventAdmin(SeesAllOfAnEvent, EventVersionAdmin, PolymorphicParentModel
     """The admin's event list. Opening an event shows the admin for its own model, 2012 or 2019."""
     child_models = models.Event, models.Event2019
     kept_by = {**EventVersionAdmin.kept_by, 'event__crew': "crew", 'event__crew_chief': "crew chiefs"}  # a 2012 event's
-    list_display = ('name', 'starts', 'state', 'clients', 'place', 'kind', 'visibility')
+    list_display = ('name', 'starts', 'state', 'clients', 'where', 'kind', 'visibility')
     # shortcut: no jump by year (``date_hierarchy``): on a MySQL without its time zone tables it finds nothing
     list_filter = (('datetime_start', StartsFilter), 'state', 'kind', LooksLikeAnotherKind, 'visibility')
     list_select_related = ('kind', 'location')
     search_fields = ['event_name', 'org__name', 'location__name']
-    search_help_text = "By name, client or place."
+    search_help_text = "By name, client or location."
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related('org')
@@ -500,8 +505,8 @@ class BaseEventAdmin(SeesAllOfAnEvent, EventVersionAdmin, PolymorphicParentModel
     def starts(self, event):
         return event.datetime_start
 
-    @admin.display(description='Place', ordering='location__name')
-    def place(self, event):
+    @admin.display(description='Location', ordering='location__name')
+    def where(self, event):
         return str(event.location)  # as words it wraps, and a link's text wouldn't
 
     @admin.display(description='Clients')
@@ -593,7 +598,7 @@ class EventGroupAdmin(KeepsMixin, GroupAdmin):
 
 
 class LocationRoleAdmin(KeepsMixin, VersionAdmin):
-    """What a place can be to an event: main, rain, load-in and so on."""
+    """What a location can be to an event: main, rain, load-in and so on."""
     list_display = ('name', 'order', 'purpose')
     list_editable = ('order',)
     instead = "Give its purpose to another role first."
@@ -652,7 +657,7 @@ class ReportPromptAdmin(VersionAdmin):
     list_editable = ('order',)
 
 
-class OfficeHourAdmin(PicksMixin, admin.ModelAdmin):
+class OfficeHourAdmin(PicksMixin, CopiesMixin, admin.ModelAdmin):
     """Every officer's office hours, by term. Officers set their own on the Office hours page."""
     list_display = ('officer', 'term', 'day', 'hour_start', 'hour_end', 'location')
     list_filter = ('term__year', 'term__term', 'day')
@@ -670,6 +675,70 @@ class TermAdmin(KeepsMixin, VersionAdmin):
     ordering = ('-classes_start',)
     instead = "Change its dates instead."
     kept_by = {'meetings': "its weekly meetings set"}
+    change_list_template = 'events_admin/terms.html'
+
+    def may_import(self, request):
+        return self.has_add_permission(request) and self.has_change_permission(request)
+
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(request, {'may_import': self.may_import(request), **(extra_context or {})})
+
+    def get_urls(self):
+        return [path('import/', self.admin_site.admin_view(self.import_view), name='events_term_import'),
+                *super().get_urls()]
+
+    def import_view(self, request):
+        """Terms from WPI's calendar page or a file (``events/term_import.py``): what was read is shown first, and only
+        the ticked ones are saved. One that is here with other dates may have been typed in on purpose, so it starts
+        unticked."""
+        if not self.may_import(request):
+            raise PermissionDenied
+        context = {**self.admin_site.each_context(request), 'opts': self.opts, 'title': "Import terms"}
+        if request.method == 'POST':
+            text, saving = request.POST.get('text', ''), 'save' in request.POST
+            try:
+                if request.FILES.get('file'):
+                    text = request.FILES['file'].read().decode('utf-8-sig')
+                read = term_import.read(text)
+            except UnicodeDecodeError:
+                context['error'] = "That file isn't text."
+            except term_import.CannotRead as error:
+                context.update(error=error, text=text)
+            else:
+                rows = [self._to_import(row, request.POST.getlist('take') if saving else None) for row in read]
+                ticked = [row for row in rows if row['ticked']]
+                if saving and ticked and not any(row['errors'] for row in ticked):
+                    return self._import(request, ticked)
+                context.update(
+                    rows=rows, text=term_import.as_json(read), changes=any(row['state'] == 'changed' for row in rows),
+                    to_import=any(row['state'] != 'same' for row in rows),
+                    error="Tick the terms to import." if saving and not ticked else '')
+        return TemplateResponse(request, 'events_admin/import_terms.html', context)
+
+    def _to_import(self, row, taken):
+        """One term that was read, beside the one here. ``taken`` is the codes that were ticked, None before anyone has
+        had the choice."""
+        was = models.Term.objects.filter(term=row.term, year=row.year).first()
+        term = was or models.Term(term=row.term, year=row.year)
+        state = 'new' if was is None else 'same' if (was.classes_start, was.classes_end) == row[2:] else 'changed'
+        shown = {'classes_start': term.classes_start, 'classes_end': term.classes_end}
+        term.classes_start, term.classes_end = row.start, row.end
+        errors = []
+        try:
+            term.full_clean()
+        except ValidationError as error:
+            errors = error.messages
+        return {'code': term.code, 'start': row.start, 'end': row.end, 'state': state, 'was': shown, 'term': term,
+                'errors': errors,
+                'ticked': state != 'same' and (term.code in taken if taken is not None else state == 'new')}
+
+    def _import(self, request, rows):
+        with transaction.atomic():
+            for row in rows:
+                row['term'].save()
+                (self.log_addition if row['state'] == 'new' else self.log_change)(request, row['term'], "Imported.")
+        messages.success(request, "Imported %s." % ', '.join(row['code'] for row in rows))
+        return redirect('admin:events_term_changelist')
 
 
 def next_years(name):
@@ -687,13 +756,12 @@ class PricelistAdmin(KeepsMixin, VersionAdmin):
     inlines = [ServicePriceInline, ExtraPriceInline, FeePriceInline, DiscountPriceInline]
     goes_back_with = ('serviceprice_set', 'extraprice_set', 'feeprice_set', 'discountprice_set')
     search_fields = ['name']
-    save_as = save_on_top = True
-    actions = ['start_next_year']
+    save_on_top = True
     instead = "Events are priced from it. Make another list the one used for new events, and leave this one."
     fieldsets = ((None, {
         'fields': ('name', 'is_default_pricelist', 'rental_fee_percentage'),
         'description': "A new price reaches the events on this list that aren't quoted or billed yet. For next year, "
-                       "start a new list from the list of price lists instead."}),)
+                       "duplicate this one instead."}),)
 
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(
@@ -709,26 +777,12 @@ class PricelistAdmin(KeepsMixin, VersionAdmin):
         months = [date_format(timezone.localtime(day), 'M Y') for day in (pricelist.first, pricelist.last) if day]
         return ' to '.join(dict.fromkeys(months))
 
-    @admin.action(description="Start next year's list from this one", permissions=['add'])
-    def start_next_year(self, request, queryset):
-        """A copy with every price, open to be changed. New events stay on the old one until it is ticked."""
-        if len(queryset) != 1:
-            return messages.error(request, "Tick the one list to start from.")
-        old = queryset[0]
-        name = next_years(old.name)
-        new = models.Pricelist.objects.filter(name=name).first()
-        if new is None:
-            new = models.Pricelist.objects.create(name=name, rental_fee_percentage=old.rental_fee_percentage)
-            for rows in self.inlines:
-                for row in rows.model.objects.filter(pricelist=old):
-                    row.pk, row.pricelist, row._state.adding = None, new, True
-                    row.save()
-            self.log_addition(request, new, 'Copied from %s.' % old)
-            messages.success(request, '%s starts with the prices of %s. Change them, then tick "Used for new events" '
-                                      'when the year starts.' % (new, old))
-        else:
-            messages.warning(request, "There is a %s already. This is it." % new)
-        return redirect('admin:events_pricelist_change', new.pk)
+    def copied_values(self, row):
+        """Next year's name. A copy waits: it is used once it is ticked."""
+        values = super().copied_values(row)
+        if isinstance(row, models.Pricelist):
+            values['name'] = next_years(row.name)
+        return values
 
 
 class PricedAdmin(KeepsMixin, VersionAdmin):
@@ -904,21 +958,21 @@ class OTAdmin(OldRecordAdmin):
 
 
 class BuildingAdmin(KeepsMixin, VersionAdmin):
-    instead = "Move its places to another building first, or delete each one."
-    kept_by = {'location': "places"}
-    list_display = ('name', 'shortname', 'places')
+    instead = "Move its locations to another building first, or delete each one."
+    kept_by = {'location': "locations"}
+    list_display = ('name', 'shortname', 'locations')
     search_fields = ('name', 'shortname')
 
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(Count('location'))
 
     @admin.display(ordering='location__count')
-    def places(self, building):
+    def locations(self, building):
         return building.location__count
 
 
 class LocAdmin(KeepsMixin, VersionAdmin):
-    """Places. What each is offered for is ticked in the list."""
+    """Locations. What each is offered for is ticked in the list."""
     USES = ('show_in_wo_form', 'available_for_meetings', 'setup_only', 'holds_equipment')
     list_display = ('name', 'building', *USES)
     list_editable = USES
@@ -946,8 +1000,8 @@ class LocAdmin(KeepsMixin, VersionAdmin):
     actions = [
         flag_action('enable_show_in_wo_form', "Offer locations on the event forms", show_in_wo_form=True),
         flag_action('disable_show_in_wo_form', "Take locations off the event forms", show_in_wo_form=False),
-        flag_action('enable_setup_only', "Make them LNL's own places, for office hours and setups", setup_only=True),
-        flag_action('disable_setup_only', "They are no longer LNL's own places", setup_only=False),
+        flag_action('enable_setup_only', "Make them LNL's own locations, for office hours and setups", setup_only=True),
+        flag_action('disable_setup_only', "They are no longer LNL's own locations", setup_only=False),
     ]
 
 

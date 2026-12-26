@@ -539,9 +539,9 @@ or days from the dates again, a typed number included.
 ``manage.py price_drift`` lists the billed events that had moved away from their bill before prices were frozen.
 
 **Price lists in the admin** (*Prices and services*). A price list's page has every service, extra, fee and discount with
-its price, by category. *Start next year's list from this one*, an action on the list of price lists, copies them all
-into a new list named for the next year ("FY27" gives "FY28") and opens it. The new list is used only once *Used for new
-events* is ticked, which takes the tick from the old one, and it isn't made twice. A service, extra, fee or discount shows its price on each list, and its list has *Price now*, from the list used
+its price, by category. *Duplicate*, beside each price list and on its page, opens a new list with all of them, named for the next
+year ("FY27" gives "FY28"), to change and save. The new list is used only once *Used for new events* is ticked, which
+takes the tick from the old one. A service, extra, fee or discount shows its price on each list, and its list has *Price now*, from the list used
 for new events. To retire a service or an extra, untick *Offered*. To retire a fee or a discount, leave it off the next
 list (a discount also needs its required categories emptied).
 
@@ -775,6 +775,12 @@ the week classes start in is week 1, and the days before and after the weeks of 
 and each term's meetings (:doc:`meetings`) are shown for it. The Secretary page shows an academic year's terms
 (``terms_of_year``, A and B of one year and C to E-Term 2 of the next) and edits their days of classes and adds a new
 year's (:doc:`accounts`). That page, ``load_terms`` and the admin are the three ways to put a term in.
+
+The admin's list of terms has *Import terms* (``TermAdmin.import_view``), for whoever may add and change them. WPI
+publishes no calendar file, so it reads the text of WPI's calendar page for a year, copied and pasted, and also an iCal,
+JSON or CSV file (``events/term_import.py`` says what each needs). It shows what it read beside what is here, and saves
+only the ticked terms. One here with other dates starts unticked, since those may have been typed in on purpose. It
+doesn't import academic days.
 
 ``OfficeHour`` is one weekly slot an officer keeps, in one term (``events/office_hours.py``). Each of A to D has its own
 set; E-Terms have none. An officer sets theirs on *Office hours* (``/my/office-hours/``, the ``manage_hours``

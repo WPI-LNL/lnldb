@@ -72,6 +72,8 @@ class RequestLineInline(admin.TabularInline):
 @admin.register(AccessRequest)
 class AccessRequestAdmin(VersionAdmin):
     """Requests are made on the Requests page; this is for repairs."""
+    copies = False
+    copies = False
     list_display = ('made_on', 'made_by', 'asks')
     list_filter = ('made_on',)
     search_fields = ('made_by__first_name', 'made_by__last_name', 'lines__access__person__first_name',
@@ -103,6 +105,7 @@ class TempIDSettingsAdmin(OneRowMixin, VersionAdmin):
 @admin.register(TempIDRequest)
 class TempIDRequestAdmin(VersionAdmin):
     """Requests are made and answered on the Temp IDs page; this is for repairs."""
+    copies = False
     list_display = ('person', 'starts', 'ends', 'status', 'asked_on')
     list_filter = ('status', 'physical', 'starts')
     search_fields = ('person__first_name', 'person__last_name', 'person__nickname', 'person__username')
@@ -133,6 +136,7 @@ class TempCardLogInline(admin.TabularInline):
 class TempCardAdmin(KeepsMixin, VersionAdmin):
     """Cards are added here. Where a card is changes only on the Temp cards page and by handing one over, so each
     change is logged. One with a log can't be deleted, since the log would go with it."""
+    copies = False
     instead = "Mark it lost on the Temp cards page instead, and its log stays."
     list_display = ('label', 'number', 'wpi_id', 'state', 'holder', 'since')
     list_select_related = ('holder',)

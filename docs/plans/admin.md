@@ -23,10 +23,12 @@ Someone who opens `/admin/` finds the thing they came to change without knowing 
 - **A4. Logs, raw rows and lists left from 2012** go in one section at the bottom, "Logs and old records": searchable, and nobody edits them there.
 - **A5. Seeded data stays in the migrations for now.** Taking it out is the long-term plan before the merge, but first the fixtures have to be worked out: their format (perhaps JSON, as production's were), how they are filled, and how to keep sensitive rows apart (perhaps two or three sets by how sensitive they are). This work removes no seed. A new list still gets its seed in a migration.
 - **A6. The admin controls everything.** Nothing people may want to change is written in code unless there is a very good reason, and each thing left in code has its reason in this plan.
+- **A7. Officers are trusted** (2026-12-26). They can edit everything in the admin except what could break the site, which only superusers change. The AVP can edit everything officers can that is about events. What stays with superusers is under "What only superusers change".
+- **A8. Club details and Event rules are for any officer** (2026-12-26).
+- **A9. Key rings and radios go by permission,** whatever group someone is in (2026-12-26).
 
 ## Choices made while planning and building (open to change)
 
-- Quick links, Home sections and officer positions stay with superusers: the AVP can't edit them either, so A2 doesn't reach them.
 - A person with crew history can't be deleted, only deactivated. Neither can an event with crew, hours, a report, a quote or a bill, a client with events, nor anything else that would take records along (`docs/reference/events.rst`, "What the admin won't delete").
 - People, events and clients are picked by typing a name.
 - Records that have only their own page on the site (one-off charges, multi-bills, encumbrances, purchase orders) get no admin page.
@@ -75,10 +77,17 @@ Someone who opens `/admin/` finds the thing they came to change without knowing 
 | The names a film not chosen yet has | Films already booked have them |
 
 
-## Questions
+## What only superusers change
 
-- Should officers also get quick links, Home sections and officer positions? The help page once said they chose the first two.
-- Should officers be able to change a service's questions, event kinds, programs, groups, location roles and survey questions, and an event's fees and discounts, in the admin? They hold no permission on those there today, so they see them read-only or not at all.
+`SUPERUSERS` in `data/tests/test_admin_site.py` is this list, and a test fails when an officer can edit less than the rest or any of these.
+
+| What | Why |
+|---|---|
+| Groups, group roles, superusers and officer positions | They decide who may do what. The maintainer kept officer positions here (2026-12-26); officers set someone's title on their profile |
+| The site's own address (*Sites*) | A wrong one breaks the links in password emails |
+| Bills, multi-bills, transfers, ledger entries, funding requests, checkpoints, closed years and books files | Their finance pages keep the figures in step, and the admin's copy is for repairs |
+| Card access requests and temp ID requests | Their own pages keep them in step with what WPI was sent. The admin's copy is for repairs |
+| Deleting a radio | Its log goes with it. An officer marks it retired |
 
 ## Progress
 
@@ -93,6 +102,9 @@ Someone who opens `/admin/` finds the thing they came to change without knowing 
   - A price list shows every price on one page, by category. *Start next year's list from this one* copies them all. A service, extra, fee or discount shows its price on each list.
   - What events, bills and reports still use can't be deleted, and the page says what to do instead. For fees and discounts the database refuses too (events 0108, which changes nothing in the database).
   - Model names are in sentence case everywhere (accounts 0040, events 0108, finance 0028).
+
+- **2026-12-26, who edits what** (A7 to A9; `data/0033` and `fixtures/groups.json`): officers got the lists they lacked, the AVP those about events, and the permission to add an officer position went. A new install's officers also get the analytics lists, redirects, training types and report suggestions, which only existing databases had.
+- **2026-12-26, asked for by the maintainer on the preview**: *Duplicate* on most lists (it replaces *Start next year's list from this one*), *Import terms* from WPI's calendar page or a file, the side menu keeps its place, "locations" and never "places" on the admin's pages, and a line on what a group role is.
 
 ### Before merging
 

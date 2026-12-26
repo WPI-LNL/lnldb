@@ -28,6 +28,21 @@ from finance.models import Billing, MultiBilling
 from meetings.models import MeetingType, TermMeeting
 
 
+def sent(page):
+    """What a browser sends when an admin form is saved as it opened."""
+    data = {}
+    for form in [page.context['adminform'].form, *(form for formset in page.context['inline_admin_formsets']
+                                                   for form in (formset.formset.management_form, *formset.formset.forms))]:
+        for box in form:
+            widget, value = box.field.widget, box.value()
+            if getattr(widget, 'widget', None) is not None:
+                widget = widget.widget
+            if value is None or value is False:
+                continue
+            data[box.html_name] = 'on' if value is True else value
+    return data
+
+
 class EventAdminHistoryTests(ViewTestCase):
     """
     An event's History page in the admin lists the versions django-reversion saved.
@@ -160,12 +175,6 @@ class BilledPricelistTests(ViewTestCase):
         self.assertEqual((self.price.cost, self.pricelist.rental_fee_percentage), (120, 20))
         self.assertEqual(type(self.event).objects.get(pk=self.event.pk).cost_total, was)
 
-    def test_save_as_new_leaves_the_old_list_alone(self):
-        self.bill()
-        self.assertEqual(self.save(cost=120, name="FY28", _saveasnew='Save as new').status_code, 302)
-        self.assertEqual(self.price.cost, 100)
-        self.assertEqual(Pricelist.objects.get(name="FY28").serviceprice_set.get().cost, 120)
-
 
 class NextYearsPricesTests(ViewTestCase):
     """ Next year's price list starts as a copy of this year's, and one page changes every price of a service. """
@@ -183,12 +192,14 @@ class NextYearsPricesTests(ViewTestCase):
         FeePrice.objects.create(pricelist=self.this_year, fee=self.fee, percent=10)
         DiscountPrice.objects.create(pricelist=self.this_year, discount=self.discount, percent=20)
 
-    def start(self, *lists):
-        return self.client.post(reverse('admin:events_pricelist_changelist'), {
-            'action': 'start_next_year', '_selected_action': [each.pk for each in lists]}, follow=True)
-
-    def test_it_has_every_price_and_new_events_wait_for_it(self):
-        self.start(self.this_year)
+    def test_a_copy_has_every_price_and_new_events_wait_for_it(self):
+        url = '%s?copy=%d' % (reverse('admin:events_pricelist_add'), self.this_year.pk)
+        self.assertContains(self.client.get(reverse('admin:events_pricelist_changelist')), url)
+        self.assertContains(self.client.get(reverse('admin:events_pricelist_change', args=[self.this_year.pk])), url)
+        page = self.client.get(url)
+        self.assertContains(page, 'value="%d">Example rig' % self.service.pk)  # in words, not a menu a row
+        self.assertEqual(Pricelist.objects.filter(name='FY28').count(), 0)
+        self.assertEqual(self.client.post(url, sent(page)).status_code, 302)
         new = Pricelist.objects.get(name='FY28')
         self.assertEqual((new.is_default_pricelist, new.rental_fee_percentage), (False, 12))
         self.assertEqual([new.serviceprice_set.get().cost, new.extraprice_set.get().cost,
@@ -196,12 +207,10 @@ class NextYearsPricesTests(ViewTestCase):
         self.price.refresh_from_db()
         self.assertEqual((self.price.pricelist, self.this_year.serviceprice_set.count()), (self.this_year, 1))
 
-    def test_one_there_already_is_opened_and_not_made_twice(self):
-        there = Pricelist.objects.create(name='FY28')
-        self.assertContains(self.start(self.this_year), 'There is a FY28 already')
-        self.assertFalse(there.serviceprice_set.exists())
-        self.assertContains(self.start(self.this_year, there), 'Tick the one list')
-        self.assertEqual(Pricelist.objects.count(), 2)
+    def test_copying_a_long_list_asks_no_more(self):
+        url = '%s?copy=%d' % (reverse('admin:events_pricelist_add'), self.this_year.pk)
+        self.assertQueriesHold(url, lambda rows: [ServicePrice.objects.create(
+            pricelist=self.this_year, service=ServiceFactory.create(), cost=1) for _ in range(rows)])
 
     def test_what_the_next_one_is_called(self):
         self.assertEqual([next_years(name) for name in ('FY27', 'FY99', '2026-09', 'Outside clients')],
@@ -462,7 +471,7 @@ class KeptRowsTests(ViewTestCase):
         for place in (held, stored, default):
             with self.subTest(place=place):
                 self.keeps(place, 'Untick what it is offered for instead')
-        self.keeps(held.building, 'Move its places')
+        self.keeps(held.building, 'Move its locations')
         self.keeps(term, 'Change its dates instead')
         listed = Pricelist.objects.create(name='FY31')
         Event2019Factory.create(pricelist=listed)
@@ -707,3 +716,47 @@ class EventRowsTests(ViewTestCase):
             'user_in_charge': owner.pk, 'associated_users': [member.pk, someone.pk]})
         self.assertEqual(saved.status_code, 302, saved.context and saved.context['adminform'].form.errors)
         self.assertEqual(set(org.associated_users.all()), {member, someone})
+
+
+class DuplicateTests(ViewTestCase):
+    """ Duplicate opens the form for a new record, filled in from another. """
+
+    def setUp(self):
+        super().setUp()
+        self.user.is_superuser = True
+        self.user.save()
+
+    def test_what_only_one_can_be_stays_and_the_rows_under_it_come(self):
+        kind = EventKind.objects.exclude(purpose='').first()
+        kind.subtypes.create(name='Example sub-type')
+        page = self.client.get('%s?copy=%d' % (reverse('admin:events_eventkind_add'), kind.pk))
+        form = page.context['adminform'].form
+        self.assertEqual((form['name'].value(), form['purpose'].value() or ''), ('Copy of %s' % kind.name, ''))
+        self.assertContains(page, 'Example sub-type')
+        self.assertEqual(self.client.post(reverse('admin:events_eventkind_add'), sent(page)).status_code, 302)
+        copy = EventKind.objects.get(name='Copy of %s' % kind.name)
+        self.assertEqual(copy.subtypes.count(), kind.subtypes.count())
+        kind.refresh_from_db()
+        self.assertTrue(kind.purpose)
+
+    def test_every_lists_copy_opens(self):
+        offered = 0
+        for model, model_admin in site._registry.items():
+            row = model._base_manager.first()
+            if not getattr(model_admin, 'copies', False) or row is None:
+                continue
+            url = model_admin.duplicate_url(row)
+            with self.subTest(model._meta.label):
+                self.assertIn(self.client.get(url).status_code, (200, 403))
+                offered += 1
+        self.assertGreater(offered, 15)
+
+    def test_not_for_an_event_nor_without_permission_to_add(self):
+        event = Event2019Factory.create(event_name='Example')
+        self.assertNotContains(self.client.get(reverse('admin:events_event2019_change', args=[event.pk])), '?copy=')
+        self.user.is_superuser, self.user.is_staff = False, True
+        self.user.save()
+        self.user.user_permissions.set(Permission.objects.filter(codename__in=('view_building', 'change_building')))
+        building = Building.objects.create(name='Example Hall', shortname='EH')
+        for url in (reverse('admin:events_building_changelist'), reverse('admin:events_building_change', args=[building.pk])):
+            self.assertNotContains(self.client.get(url), '?copy=')

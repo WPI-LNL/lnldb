@@ -41,7 +41,8 @@ them` to move them and send an update to everyone who gets their invites, or `Le
 
 **To add a new year's terms:** with the last year typed in shown, click `Add` and the next year at the top right, type
 in the first and last day of classes of each term from WPI's academic calendar, and click `Add the terms`. The E-Terms
-can be left empty.
+can be left empty. To skip the typing, open `Terms` in the admin, click `Import terms`, and paste in the text of WPI's
+calendar page for the year, or choose a file.
 
 **To change a term's days of classes:** click `Days of classes` on its card.
 

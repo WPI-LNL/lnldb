@@ -19,6 +19,7 @@ class LevelAdmin(KeepsPurposeMixin, VersionAdmin):
 @admin.register(Projectionist)
 class ProjectionistAdmin(VersionAdmin):
     """Projectionists and their licenses. A PIT is passed on their own page, and listed under PIT records."""
+    copies = False
     list_display = ('user', 'highest', 'license_number', 'license_expiry')
     list_filter = ('license_expiry',)
     ordering = ('user__last_name', 'user__first_name')

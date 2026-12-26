@@ -49,6 +49,7 @@ These need working out; each may become a plan of its own.
 - **Which visibility each event kind and subtype should have** (`calendar-feed.md`, question 3): ask the officers. The feed itself was decided and built 2026-12-18 (one `feed.ics` as on production, members' events); it follows whatever visibility is set.
 - **Check what each group may do, on the dev server** (bug sweep 2, decided 2026-12-18): list every group in the admin with its permissions and members, and compare with what each should hold. The membership groups and Officer are the base; each role group (AVP, AHP, ATD and the like) should hold less than Officer, and a group left from testing goes. The profile page lets anyone who changes memberships tick any group, so a group that holds too much is one tick away.
 - **Save the onboarding screens written in production's admin** (added 2026-12-21): migration `pages.0009` drops them and their records when this branch is deployed (`dead-code-cleanup.md`, Phase 6). Copy any screen's words worth keeping to the wiki, or into the onboarding wizard (`accounts/onboarding.py`), before the deploy.
+- **Compare the server's `lnldb/settings.py` with the one in the repository** (2026-12-26). Migration `data/0032` copies the club's addresses from it into *Club details*. If anyone has changed one on the server (`EMAIL_TARGET_T` and the like), keep that file's addresses in place until the migration has run, then check *Club details* in the admin. Nobody is sure whether any was changed.
 - More, still to be listed.
 
 ## The day of the deploy (checked by hand)
@@ -60,7 +61,7 @@ Filled in during Stage 2. From the Django upgrade plan: log in and out through M
 - **Delete the leftover `test` group** in the admin, *Groups*, if production has one (bug sweep 2, decided 2026-12-18). Nobody should be in it.
 - **Set up analytics** (`event-analytics.md`, built 2026-12-24), while sorting the clients:
   1. `manage.py load_terms`, if the past terms aren't in.
-  2. Put the club's own client in the category *LNL itself*, on its page. It is in the student organization one, from its fund.
+  2. Put the club's own client in the category *LNL itself*, on its page. It is in the student organization one, from its fund. No migration does it: the maintainer chose to do it by hand (2026-12-26).
   3. `manage.py load_analytics_choices <file> --dry-run`, then without it: the private file with clients' types and two charge rules. Delete the file from the server afterward.
   4. Give the test, joke and worksheet events named in the private addendum a kind that doesn't count.
   5. In the admin, *Analytics*: what buying each equipment type would cost, for *Buy or rent*, and any milestones.

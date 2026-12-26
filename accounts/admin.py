@@ -223,6 +223,7 @@ class SiteGroupAdmin(KeepsMixin, VersionAdmin, GroupAdmin):
 class GroupRoleAdmin(VersionAdmin):
     """Which group is Active, Officer and so on, changed in the list. For superusers, as groups are: a role decides who
     counts as an officer. A role that needs a group keeps its row, and only its group changes."""
+    copies = False
     list_display = ('role', 'group')
     list_editable = ('group',)
     list_select_related = ('group',)
@@ -249,6 +250,8 @@ class GroupRoleAdmin(VersionAdmin):
         return request.user.is_superuser and (obj is None or obj.role in SHARED_ROLES)
 
     def changelist_view(self, request, extra_context=None):
+        extra_context = {'list_help': "A group holds people and permissions. A role tells the site which group is which.",
+                         **(extra_context or {})}
         gone = missing_roles()
         if gone and request.method == 'GET':
             self.message_user(request, 'No group is set as %s, so nobody counts as one. Add it here.' % ', '.join(gone),
@@ -262,6 +265,7 @@ admin.site.register(User, MemberAdmin)
 @admin.register(Officer)
 class OfficerAdmin(VersionAdmin):
     """Officer positions and who holds each."""
+    copies = False
     list_display = ('title', 'user', 'stands_in_for', 'order')
     list_editable = ('order',)
     list_select_related = ('user', 'stands_in_for')
@@ -304,6 +308,7 @@ class RadioAdmin(VersionAdmin):
     list_select_related = ('owner', 'holder')
     autocomplete_fields = ('owner', 'transfer_to')
     readonly_fields = ('holder', 'since')
+    not_copied = ('serial', 'transfer_to', 'needs_help')
     fieldsets = (
         (None, {'fields': ('name', 'status', 'notes')}),
         ("LNL's own", {'fields': ('mdc', 'checkout', 'holder', 'since')}),

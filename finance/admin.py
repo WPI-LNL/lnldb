@@ -313,6 +313,7 @@ class PartitionCodeAdmin(SaysWhatMoves, VersionAdmin):
 
 class BooksAdmin(VersionAdmin):
     """ The admin for records that figures are worked out from: a change here waits its turn, as on the finance pages. """
+    copies = False
     changeform_view = method_decorator(locks_books)(VersionAdmin.changeform_view)
     changelist_view = method_decorator(locks_books)(VersionAdmin.changelist_view)
     delete_view = method_decorator(locks_books)(VersionAdmin.delete_view)

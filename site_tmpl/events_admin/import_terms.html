@@ -1,0 +1,61 @@
+{% extends "admin/base_site.html" %}
+{% load lnldb_tags %}
+{% comment %} Import terms: what to read, then what was read, to choose from (events/admin.py, TermAdmin.import_view). {% endcomment %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a> &rsaquo; <a href="{% url 'admin:app_list' 'events' %}">Events</a> &rsaquo;
+  <a href="{% url 'admin:events_term_changelist' %}">Terms</a> &rsaquo; Import
+</div>
+{% endblock %}
+{% block content %}
+<div id="content-main">
+  {% if error %}<p class="errornote">{{ error }}</p>{% endif %}
+  {% if rows %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="text" value="{{ text }}">
+    <div class="module">
+      <table>
+        <thead><tr><th scope="col">Import</th><th scope="col">Term</th><th scope="col">First day</th><th scope="col">Last day</th><th scope="col">Here now</th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>{% if row.state != 'same' %}<input type="checkbox" name="take" value="{{ row.code }}" aria-label="Import {{ row.code }}"{% if row.ticked %} checked{% endif %}>{% endif %}</td>
+            <th scope="row">{{ row.code }}</th>
+            <td>{{ row.start|day }}</td>
+            <td>{{ row.end|day }}</td>
+            <td>{% if row.state == 'new' %}New{% elif row.state == 'same' %}The same{% else %}{{ row.was.classes_start|day }} to {{ row.was.classes_end|day }}{% endif %}
+              {% if row.errors %}<ul class="errorlist">{% for each in row.errors %}<li>{{ each }}</li>{% endfor %}</ul>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if changes %}<p class="help">Tick a term that is here with other dates to change it. Meetings already made stay on their days.</p>{% endif %}
+    <div class="submit-row">
+      {% if to_import %}<input type="submit" class="default" name="save" value="Import">{% endif %}
+      <a href="{% url 'admin:events_term_import' %}" class="closelink">Start over</a>
+    </div>
+  </form>
+  {% else %}
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <fieldset class="module aligned">
+      <div style="padding: 10px 0">
+        <div class="flex-container"><label for="id_text">WPI's calendar page</label>
+        <textarea name="text" id="id_text" rows="10" cols="60" class="vLargeTextField" aria-describedby="text-help">{{ text }}</textarea></div>
+        <div class="help" id="text-help">Open a year on <a href="https://www.wpi.edu/offices/registrar/calendar" target="_blank" rel="noopener">WPI's academic calendars</a>,
+          select the whole page, copy it and paste it here.</div>
+      </div>
+      <div style="padding: 10px 0">
+        <div class="flex-container"><label for="id_file">Or a file</label>
+        <input type="file" name="file" id="id_file" accept=".ics,.json,.csv" aria-describedby="file-help"></div>
+        <div class="help" id="file-help">iCal, JSON or CSV. JSON and CSV rows have <code>term</code> (A to D, E1 or E2), <code>year</code>,
+          <code>classes_start</code> and <code>classes_end</code>, with dates like 2027-01-13.</div>
+      </div>
+    </fieldset>
+    <div class="submit-row"><input type="submit" class="default" value="Check it"></div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

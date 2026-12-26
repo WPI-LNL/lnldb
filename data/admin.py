@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
 
-from helpers.admin import OneRowMixin, OrderedListAdmin, ReadOnlyAdmin, VersionAdmin
+from helpers.admin import OneRowMixin, OrderedListAdmin, PicksMixin, ReadOnlyAdmin, VersionAdmin
 
 from .jobs import HEARTBEAT, all_jobs, quiet_since
 from .models import (HOME_ROLE_PLACE, HOME_SECTIONS, HOME_SECTION_PLACES, ClubDetails, HomeSection, JobRun, Notification,
@@ -70,7 +70,7 @@ class QuickLinkForm(forms.ModelForm):
 
 
 @admin.register(QuickLink)
-class QuickLinkAdmin(OrderedListAdmin):
+class QuickLinkAdmin(PicksMixin, OrderedListAdmin):
     """ Home's quick links: what each one says, where it goes, and who sees it. """
     form = QuickLinkForm
     list_display = ('name', 'swatch', 'url', 'seen_by', 'order', 'active')
@@ -94,13 +94,14 @@ class QuickLinkAdmin(OrderedListAdmin):
 
 
 @admin.register(HomeSection)
-class HomeSectionAdmin(VersionAdmin):
+class HomeSectionAdmin(PicksMixin, VersionAdmin):
     """
     Home's sections: shown or not, their order within their place, and which groups, officer positions or role groups
     see them. The sections themselves are code (events/home.py), so there is one row per section and none is deleted
     here. One is added only for a section that has no row yet: its migration makes none where the officer position it
     looks for is missing.
     """
+    copies = False
     list_display = ('__str__', 'where', 'order', 'active', 'seen_by', 'roles')
     list_display_links = ('__str__',)
     list_editable = ('order', 'active')

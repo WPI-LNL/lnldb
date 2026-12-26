@@ -2,7 +2,7 @@
 {% comment %}
     LNL's only change to Django's admin: the site name, the site's colors (lnl-theme.css's
     own values, given to Django's variables for light and dark), the front page's columns
-    and its search, a long name that wraps clear of its buttons, pickers that can't delete,
+    and its search, a side menu that keeps its place, a long name that wraps clear of its buttons, pickers that can't delete,
     and lists a finger can work. Everything else is Django's own template, so the admin follows
     Django upgrades by itself. Copied from Django 5.2's admin/base_site.html; keep it that small.
 {% endcomment %}
@@ -69,6 +69,7 @@
 {% block nav-global %}{% endblock %}
 
 {% block content_title %}{{ block.super }}
+{% if list_help %}<p class="help">{{ list_help }}</p>{% endif %}
 {% if front_page %}
 <input type="search" id="find-list" placeholder="Find a list" aria-label="Find a list" autocomplete="off">
 <p id="find-none" role="status" hidden>No list by that name.</p>
@@ -76,6 +77,20 @@
 {% endblock %}
 
 {% block extrabody %}{{ block.super }}
+<script>
+    // The side menu stays where it was scrolled to on the next page. It moves only to show the open list.
+    (function () {
+        var menu = document.getElementById('nav-sidebar');
+        if (!menu) { return; }
+        var open = menu.querySelector('[aria-current="page"]'), place = 'lnl.admin.menu';
+        try { menu.scrollTop = sessionStorage.getItem(place) || 0; } catch (e) { return; }  // storage is turned off
+        if (open) {
+            var row = open.getBoundingClientRect(), box = menu.getBoundingClientRect();
+            if (row.top < box.top || row.bottom > Math.min(box.bottom, innerHeight)) { open.scrollIntoView({block: 'center'}); }
+        }
+        addEventListener('pagehide', function () { sessionStorage.setItem(place, menu.scrollTop); });
+    })();
+</script>
 {% if front_page %}
 <script>
     // The front page's search: a list stays if its name or its section's has the words. Enter opens the first.

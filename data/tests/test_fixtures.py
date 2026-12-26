@@ -10,13 +10,16 @@ from io import StringIO
 
 
 def avp_permissions():
-    """What the AVP group holds that officers didn't, as migration ``events/0104`` lists it. The group isn't in the
+    """What the AVP group holds, as migrations ``events/0104`` and ``data/0033`` list it. The group isn't in the
     fixtures: a new database needs none for an elected office."""
     lists = import_module('events.migrations.0104_admin_names_and_officer_permissions')
     named = Q(content_type__app_label='events', codename='manage_hours')
     for app, models in lists.MODELS.items():
         named |= Q(content_type__app_label=app, codename__in=[
             '%s_%s' % (action, model) for model in models for action in lists.ACTIONS])
+    for app, models in import_module('data.migrations.0033_officers_edit_every_list').EVENTS_AVP.items():
+        named |= Q(content_type__app_label=app, codename__in=[
+            '%s_%s' % (action, model) for model, actions in models.items() for action in actions])
     return Permission.objects.filter(named)
 
 

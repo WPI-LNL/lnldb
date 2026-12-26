@@ -22,6 +22,7 @@ from accounts.models import MembershipSettings, User
 from data.models import HomeSection, QuickLink
 from data.tests.test_fixtures import avp_permissions
 from data.tests.util import ViewTestCase
+from events.admin import SeesAllOfAnEvent
 from events.models import BaseEvent, EventKind, Location, LocationRole, Organization
 from events.tests.generators import Event2019Factory, LocationFactory, OrgFactory, UserFactory
 from finance.models import FinanceSettings, ParsedTransaction, ProjectTag
@@ -31,6 +32,17 @@ from meetings.models import MeetingType, TargetEmailList
 from projection.models import PITLevel
 
 number = count(1)
+#: What only a superuser edits, since a change there could break the site, let people in or spoil the books. Officers
+#: edit every other list, and the AVP every one about events (``docs/plans/admin.md``, A7).
+SUPERUSERS = {
+    'auth.Group', 'accounts.GroupRole', 'accounts.Superuser', 'accounts.Officer', 'sites.Site',
+    'access.AccessRequest', 'access.TempIDRequest',
+    'finance.BooksTransfer', 'finance.FundingRequest', 'finance.ParsedTransaction', 'finance.Billing',
+    'finance.MultiBilling', 'finance.BalanceCheckpoint', 'finance.FundTransfer', 'finance.FiscalYearClose',
+}
+#: Changed on a page of its own on the site, which the admin leads to.
+ELSEWHERE = {'emails.Letter'}
+ABOUT_EVENTS = ('Events', 'Prices and services', 'Clients')
 #: The database refuses an entry that is spending and income at once, so a row of one is spending.
 SPENDING = {'amount': -1, 'non_event_revenue_type': None, 'linked_multibill': None, 'refund_of': None,
             'funding_request': None}
@@ -79,7 +91,8 @@ class EveryPageTests(ViewTestCase):
     @classmethod
     def setUpTestData(cls):
         management.call_command('loaddata', 'fixtures/groups.json', verbosity=0)
-        Group.objects.create(name='AVP').permissions.set(avp_permissions())
+        Group.objects.create(name='AVP').permissions.set([*avp_permissions(), *Permission.objects.filter(
+            codename__in=[name.split('.')[1] for name in SeesAllOfAnEvent.SEES_ALL])])
 
     def setUp(self):
         super().setUp()
@@ -99,6 +112,20 @@ class EveryPageTests(ViewTestCase):
         self.assertEqual(sorted(placed), sorted(model._meta.label for model, page in self.lists),
                          "Place a new list in SECTIONS, in lnldb/admin_site.py")
         self.assertLessEqual(set(OFTEN), set(placed))
+
+    def test_officers_edit_all_but_what_could_break_the_site_and_the_avp_all_about_events(self):
+        for who in ('Officer', 'AVP'):
+            self.sign_in(who)
+            request = self.client.get(reverse('admin:index')).wsgi_request
+            may = {model._meta.label for model, page in self.lists if page.has_change_permission(request)}
+            for name, labels in SECTIONS:
+                if who == 'Officer' or name in ABOUT_EVENTS:
+                    with self.subTest(who=who, section=name):
+                        self.assertEqual(set(labels) - may, set(labels) & (SUPERUSERS | ELSEWHERE))
+            self.assertFalse(may & SUPERUSERS)
+            for name in ('events.EventFee', 'events.ServicePrompt', 'events.EventSubtype'):
+                app, model = name.lower().split('.')
+                self.assertTrue(self.user.has_perm('%s.change_%s' % (app, model)), (who, name))
 
     def test_every_page_opens_for_whoever_may_see_it(self):
         rows = {model: page.the_row() if isinstance(page, OneRowMixin) else a_row(model) for model, page in self.lists}

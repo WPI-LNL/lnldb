@@ -69,8 +69,8 @@ The event's price list is missing that discount or fee, so it counts for nothing
 Next year's prices
 ------------------
 
-In the admin, open `Price lists`, tick this year's, pick `Start next year's list from this one` and click `Go`. Change the
-prices on the page that opens. New events use it once you tick `Used for new events`. Events already on this year's list
+In the admin, open `Price lists` and click `Duplicate` beside this year's. Change the prices on the page that opens, then
+save it. New events use it once you tick `Used for new events`. Events already on this year's list
 stay on it.
 
 What the client needs

@@ -1,0 +1,6 @@
+{% extends "admin/change_form.html" %}
+{% comment %} Django's form page, with the Duplicate button of helpers/admin.py's CopiesMixin. {% endcomment %}
+{% block object-tools-items %}
+{% if duplicate_url %}<li><a href="{{ duplicate_url }}">Duplicate</a></li>{% endif %}
+{{ block.super }}
+{% endblock %}
