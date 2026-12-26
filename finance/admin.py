@@ -184,6 +184,11 @@ class FundSourceAdmin(VocabularyAdmin):
     moves = dict.fromkeys(('account', 'behaviour', 'is_active'),
                           "the balances of every year are worked out again with this, closed years too. Check Balances.")
 
+    def has_delete_permission(self, request, obj=None):
+        """ Not while a source of income credits it: the source would stop filling a fund in, without a word. """
+        return (obj is None or not RevenueSource.objects.filter(credits_fund=obj).exists()) \
+            and super().has_delete_permission(request, obj)
+
 
 @admin.register(RevenueSource)
 class RevenueSourceAdmin(VocabularyAdmin):

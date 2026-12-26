@@ -62,8 +62,7 @@ class MemberAdmin(KeepsMixin, UserAdmin):
     readonly_fields = ["is_superuser", "user_permissions", "deleting"]
     list_display = ('username', 'first_name', 'last_name', 'email', 'in_groups', 'class_year', 'is_active', 'is_staff')
     search_fields = ('username', 'first_name', 'last_name', 'nickname', 'email', 'student_id', 'mdc')
-    filter_horizontal = ()
-    autocomplete_fields = ('groups',)
+    filter_horizontal = autocomplete_fields = ('groups',)
     save_on_top = True
 
     fieldsets = (
@@ -77,6 +76,10 @@ class MemberAdmin(KeepsMixin, UserAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related('groups')
+
+    def get_autocomplete_fields(self, request):
+        """Typing a name asks the list of groups. Whoever changes memberships but may not see that list gets two boxes."""
+        return self.autocomplete_fields if self.admin_site.get_model_admin(Group).has_view_permission(request) else ()
 
     @admin.display(description='Groups')
     def in_groups(self, person):
@@ -185,12 +188,18 @@ admin.site.unregister(Group)
 class SiteGroupAdmin(KeepsMixin, VersionAdmin, GroupAdmin):
     """Groups, which only a superuser may add, change or delete: their permissions decide what everyone in them can do.
     Others with ``auth.change_group`` may look. The site finds a group by its role (``GroupRole``), so its name can
-    change, and one with a role can't be deleted."""
+    change, and one with a role can't be deleted. Nor can one that a link or a section of Home is shown to: with no group
+    left, everyone would see it."""
     list_display = ('name', 'site_roles', 'people')
-    instead = "Give its roles to another group first, under Group roles."
+    instead = "Give its roles to another group first, under Group roles, and take it off what is shown to it."
 
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(people=Count('user')).prefetch_related('roles')
+
+    def kept(self, rows):
+        return ['%s: %s "%s" is shown to it' % (group, shown._meta.verbose_name, shown) for group in rows
+                for shown in (*group.quick_links.all(), *group.home_sections.all(),
+                              *group.home_role_sections.all())]
 
     @admin.display(description='People', ordering='people')
     def people(self, group):

@@ -24,12 +24,15 @@ class AccessLevelAdmin(KeepsMixin, VersionAdmin):
 
 @admin.register(AccessReason)
 class AccessReasonAdmin(KeepsMixin, VersionAdmin):
-    """Why someone has access. The one the temp ID settings name can't be deleted, as a level can't."""
+    """Why someone has access. One that somebody's access is held for can't be deleted, since theirs would lose it, nor can
+    the one the temp ID settings name."""
     list_display = ('name', 'ends', 'month', 'day', 'order')
     instead = AccessLevelAdmin.instead
 
     def kept(self, rows):
-        return ['%s: the temp ID settings name it' % reason for reason in rows if reason == TempIDSettings.load().reason]
+        return [*('%s: the temp ID settings name it' % reason for reason in rows if reason == TempIDSettings.load().reason),
+                *('%s: somebody\'s access is held for it' % reason
+                  for reason in rows if Access.objects.filter(reasons=reason).exists())]
     list_editable = ('order',)
     list_filter = ('ends',)
     search_fields = ('name',)
@@ -127,15 +130,19 @@ class TempCardLogInline(admin.TabularInline):
 
 
 @admin.register(TempCard)
-class TempCardAdmin(VersionAdmin):
+class TempCardAdmin(KeepsMixin, VersionAdmin):
     """Cards are added here. Where a card is changes only on the Temp cards page and by handing one over, so each
-    change is logged."""
+    change is logged. One with a log can't be deleted, since the log would go with it."""
+    instead = "Mark it lost on the Temp cards page instead, and its log stays."
     list_display = ('label', 'number', 'wpi_id', 'state', 'holder', 'since')
     list_select_related = ('holder',)
     list_filter = ('state',)
     search_fields = ('label', 'number', 'wpi_id', 'holder__first_name', 'holder__last_name')
     readonly_fields = ('state', 'holder', 'since', 'reminded_on')
     inlines = (TempCardLogInline,)
+
+    def kept(self, rows):
+        return ['%s: it has a log' % card for card in rows if card.log.exists()]
 
 
 @admin.register(KeyRing)

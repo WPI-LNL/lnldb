@@ -16,9 +16,10 @@ from django.urls import reverse
 from django.utils import timezone
 from reversion.models import Version
 
+from access.models import Access, AccessReason, TempCard, TempCardLog
 from accounts.acting import BEGAN
 from accounts.models import MembershipSettings, User
-from data.models import QuickLink
+from data.models import HomeSection, QuickLink
 from data.tests.test_fixtures import avp_permissions
 from data.tests.util import ViewTestCase
 from events.models import BaseEvent, EventKind, Location, LocationRole, Organization
@@ -196,6 +197,34 @@ class SharedPieceTests(ViewTestCase):
         self.refuses(used, 'Tick Archived instead')
         self.refuses(EventKind.objects.exclude(purpose='').exclude(purpose=None).first(), 'Give its purpose')
         self.refuses(LocationRole.objects.get(purpose=LocationRole.Purpose.RAIN), 'Give its purpose')
+
+    def test_what_would_go_without_a_word_is_kept(self):
+        access, reason, few = a_row(Access), a_row(AccessReason), Group.objects.create(name='Example')
+        access.reasons.add(reason)
+        self.refuses(reason, 'access is held for it')
+        self.refuses(a_row(TempCardLog).card, 'Mark it lost on the Temp cards page')
+        link = QuickLink.objects.create(name='Example link', url='/db/')
+        link.groups.add(few)
+        self.refuses(few, 'Example link')
+        link.groups.clear()
+        section = HomeSection.objects.first()
+        section.groups.add(few)
+        self.refuses(few, 'is shown to it')
+        for row in (a_row(AccessReason), a_row(TempCard), Group.objects.create(name='Spare')):
+            with self.subTest(row=row):
+                self.client.post(reverse('admin:%s_%s_delete' % (row._meta.app_label, row._meta.model_name), args=[row.pk]),
+                                 {'post': 'yes'})
+                self.assertFalse(type(row).objects.filter(pk=row.pk).exists())
+
+    def test_groups_can_be_picked_by_whoever_changes_them(self):
+        self.user.is_superuser = False
+        self.user.save()
+        self.user.user_permissions.set(Permission.objects.filter(codename__in=('change_user', 'view_user', 'change_membership')))
+        person, group = UserFactory.create(is_superuser=False), Group.objects.create(name='Example')
+        page = reverse('admin:accounts_user_change', args=[person.pk])
+        self.assertContains(self.client.get(page), '<option value="%d">Example</option>' % group.pk, html=True)
+        self.user.user_permissions.add(Permission.objects.get(codename='change_group', content_type__app_label='auth'))
+        self.assertNotContains(self.client.get(page), '<option value="%d">Example</option>' % group.pk, html=True)
 
     def test_someone_who_acted_as_another_is_kept_with_the_log_of_it(self):
         acted, other = UserFactory.create(), UserFactory.create()

@@ -146,7 +146,8 @@ look. A change reaches every worker within a minute.
   not, and compares them with the roles kept in memory for a minute (``ROLE_SECONDS``), so it adds no query to a page.
   What a permission already says is asked of the permission: who may take a key ring or a radio.
 - **A group with a role can't be deleted.** The admin says which role it has; give that role to another group first. A
-  role that needs a group can only be moved to another, never deleted.
+  role that needs a group can only be moved to another, never deleted. A group that a link or a section of Home is shown
+  to can't be deleted either, because with no group left everyone would see it.
 - **A role with no group is nobody's.** Nobody counts as one, so nobody is let in by it: the people pickers refuse
   everyone but superusers, the officers API answers as it does with no officers, and the member list says that no group
   is set. The Secretary's page warns that its numbers are wrong, and Home tells superusers. Saving someone's groups

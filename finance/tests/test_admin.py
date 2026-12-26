@@ -23,8 +23,8 @@ from events.tests.generators import Event2019Factory, OrgFactory
 from finance.admin import ColumnAliasAdmin, VocabularyAdmin
 from finance.importers import COLUMN_ALIASES
 from finance.models import (BalanceCheckpoint, Billing, ColumnAlias, FinanceSettings, FiscalYearClose, FRLineItem,
-                            FundingRequest, FundTransfer, MultiBilling, MultiBillingCharge, ParsedTransaction,
-                            PartitionCode, RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayFund,
+                            FundingRequest, FundSource, FundTransfer, MultiBilling, MultiBillingCharge,
+                            ParsedTransaction, PartitionCode, RevenueSource, RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayFund,
                             WorkdayTransaction, reset_finance_cache)
 from finance.templatetags.finance_extras import guarded_accounts
 from finance.tests.util import category, fund
@@ -199,6 +199,13 @@ class VocabularyGuardTests(TestCase):
             effective_date=self.txn.accounting_date, fund_source=fund('sga_budget'),
             lnl_spend_category=category('consumables'))
         self.assertFalse(fund_admin.has_delete_permission(self.request, fund('sga_budget')))
+
+    def test_a_fund_a_source_of_income_credits_may_not_be_deleted(self):
+        credited, spare = (FundSource.objects.create(name=name, slug=name) for name in ('credited', 'spare'))
+        RevenueSource.objects.create(name='Example', slug='example', credits_fund=credited)
+        fund_admin = site._registry[FundSource]
+        self.assertFalse(fund_admin.has_delete_permission(self.request, credited))
+        self.assertTrue(fund_admin.has_delete_permission(self.request, spare))
 
     def test_the_color_swatch_renders_the_stored_color(self):
         html = self.admin.swatch(category('consumables'))
