@@ -34,7 +34,7 @@ from data.forms import (DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
                         SplitDateTimeField, form_footer)
 from data.since_opened import SinceOpened, mark
 from data.templatetags.lnldb_tags import format_range
-from events.fields import GroupedModelChoiceField
+from events.fields import GroupedModelChoiceField, WorkdayFundField, keep_fund
 from events.models import (BaseEvent, CalendarNote, Category, CCReport, ClientCategory, CrewNote, CrewSignup,
                            Discount, Event, Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
                            EventSubtype, Extra, ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour,
@@ -190,6 +190,7 @@ class IOrgForm(FieldAccessForm):
                         css_class='lnl-form-actions lnl-form-actions-sticky'),
         )
         super().__init__(request_user, *args, **kwargs)
+        keep_fund(self)
         # The box prints each person's groups, which is a query a person unless they are fetched together.
         prefetch_related_objects(list(self.initial.get('associated_users') or []), 'groups')
         if read_only == 'r':
@@ -207,6 +208,7 @@ class IOrgForm(FieldAccessForm):
     user_in_charge = AutoCompleteSelectField('Users', label="Owner")
     associated_orgs = AutoCompleteSelectMultipleField('Orgs', required=False)
     associated_users = AutoCompleteSelectMultipleField('Users', required=False)
+    workday_fund = WorkdayFundField(required=False)
     worktag = forms.CharField(required=False, help_text='Ends in two letters, such as -AG, -CC, -GF, -GR or -DE')
     notes = forms.CharField(widget=EasyMDEEditor(), label="Internal notes", required=False)
 
@@ -1279,8 +1281,10 @@ class ExternalOrgUpdateForm(forms.ModelForm):
         )
         super().__init__(*args, **kwargs)
         prefetch_related_objects(list(self.initial.get('associated_users') or []), 'groups')  # as in IOrgForm
+        keep_fund(self)
 
     associated_users = AutoCompleteSelectMultipleField('Users', required=True)
+    workday_fund = WorkdayFundField(required=False)
     worktag = forms.CharField(required=False, help_text='Ends in two letters, such as -AG, -CC, -GF, -GR or -DE')
 
     def clean_worktag(self):
@@ -1368,8 +1372,7 @@ class WorkdayForm(forms.ModelForm):
             )
         )
         super().__init__(*args, **kwargs)
-        self.fields['workday_fund'].label = 'Funding source'
-        self.fields['workday_fund'].required = True
+        keep_fund(self)
         self.fields['workday_form_comments'].label = 'Comments'
 
     def clean_worktag(self):
@@ -1379,6 +1382,7 @@ class WorkdayForm(forms.ModelForm):
         model = Event2019
         fields = 'workday_fund', 'worktag', 'workday_form_comments'
 
+    workday_fund = WorkdayFundField(label='Funding source')
     worktag = forms.CharField(required=True, help_text='Ends in two letters, such as -AG, -CC, -GF, -GR or -DE')
 
 

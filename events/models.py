@@ -58,17 +58,11 @@ EXCELLENCE_CHOICES = (
 )
 
 
-#: The Workday funds an event or a client can pay from, as the worktag form words them.
-WORKDAY_FUNDS = (
-    (810, 'Student Organization (810-FD)'),
-    (110, 'Operating (110-FD)'),
-    (220, 'Gift (220-FD)'),
-    (250, 'Gift (250-FD)'),
-    (500, 'Gift (500-FD)'),
-    (210, 'Grant (210-FD)'),
-    (900, 'Project (900-FD)'),
-    (120, 'Designated (120-FD)'),
-)
+def fund_name(record):
+    """The Workday fund an event or a client pays from, in words. The funds are rows in the admin (``finance.WorkdayFund``),
+    and records keep the number."""
+    from finance.models import workday_fund_name
+    return workday_fund_name(record.workday_fund)
 
 
 def get_host():
@@ -1095,7 +1089,8 @@ class Event2019(BaseEvent):
     is_event2019 = True  # for a template, which can't ask the class
 
     # Where the client pays from in Workday. Billing confirms these with the client for every event.
-    workday_fund = models.IntegerField(null=True, blank=True, choices=WORKDAY_FUNDS)
+    workday_fund = models.IntegerField(null=True, blank=True)
+    get_workday_fund_display = fund_name
     worktag = models.CharField(max_length=10, null=True, blank=True)
     workday_form_comments = models.TextField(null=True, blank=True)
     workday_entered_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
@@ -2092,7 +2087,8 @@ class Organization(models.Model):
     address = models.TextField(null=True, blank=True)
     phone = models.CharField(max_length=32)
 
-    workday_fund = models.IntegerField(null=True, blank=True, choices=WORKDAY_FUNDS)
+    workday_fund = models.IntegerField(null=True, blank=True)
+    get_workday_fund_display = fund_name
     worktag = models.CharField(max_length=10, null=True, blank=True)
 
     user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='orgowner')

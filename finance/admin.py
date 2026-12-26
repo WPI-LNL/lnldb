@@ -8,7 +8,9 @@ suggestion rules, the importer's column aliases, and read-only access to the
 raw bank rows for when something needs to be looked at rather than changed.
 The tables the pages do write (entries, funding requests, balances, transfers)
 are here too, for looking things up and for the rare repair the pages do not
-offer. The books file is exported and imported from here as well
+offer. Bills, multi-bills and fund transfers are read here, and only a superuser
+changes one. A change that moves a closed year's figures, a balance or a bill
+already sent is let through and says so. The books file is exported and imported from here as well
 (:class:`BooksTransferAdmin`).
 """
 import tempfile
@@ -18,24 +20,42 @@ from django.contrib import admin, messages
 from django.contrib.admin.actions import delete_selected
 from django.core.exceptions import PermissionDenied
 from django.db import models
-from django.db.models import Count
+from django.db.models import Count, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.http import FileResponse
 from django.template.response import TemplateResponse
-from django.urls import path
+from django.urls import path, reverse
 from django.utils.decorators import method_decorator
 from django.forms.models import BaseInlineFormSet
 from django.utils.html import format_html
 from mptt.admin import MPTTModelAdmin
 
-from events.admin import SeesAllOfAnEvent
+from events.admin import SeesAllOfAnEvent, bill_page
+from events.models import Event2019, Organization
 from finance.importers import COLUMN_ALIASES
 from finance.locks import locks_books
 from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCategory, ColumnAlias, FinanceSettings,
-                            FiscalYearClose, FRLineItem, FundingRequest, FundSource, FundTransfer,
-                            ParsedTransaction, PartitionCode, ProjectTag, RevenueSource,
-                            RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayTransaction,
-                            check_request_ids)
+                            FiscalYearClose, FRLineItem, FundingRequest, FundSource, FundTransfer, MultiBilling,
+                            MultiBillingCharge, ParsedTransaction, PartitionCode, ProjectTag, RevenueSource,
+                            RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayFund,
+                            WorkdayTransaction, check_request_ids, fiscal_year_for)
 from helpers.admin import KeepsMixin, OneRowMixin, ReadOnlyAdmin, SuperuserRepairs, VersionAdmin, cannot_open
+
+
+class SaysWhatMoves:
+    """
+    For a list that figures are worked out from: saving a field in ``moves``
+    says what else that changes, closed years included.
+    """
+    #: ``{field: what a change to it does}``.
+    moves = {}
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if change:
+            for name in form.changed_data:
+                if name in self.moves:
+                    messages.warning(request, "%s: %s" % (obj, self.moves[name]))
 
 
 # ---------------------------------------------------------------------------
@@ -44,7 +64,7 @@ from helpers.admin import KeepsMixin, OneRowMixin, ReadOnlyAdmin, SuperuserRepai
 # These are the tables a Treasurer is expected to maintain.
 # ---------------------------------------------------------------------------
 
-class VocabularyAdmin(admin.ModelAdmin):
+class VocabularyAdmin(SaysWhatMoves, VersionAdmin):
     """
     Shared behavior for the small editable lists (categories, funds, sources).
 
@@ -111,6 +131,7 @@ class SpendCategoryAdmin(VocabularyAdmin):
     fields = ('name', 'slug', 'color', 'description', 'is_event_passthrough',
               'sort_order', 'is_active')
     inlines = (SuggestionRuleInline,)
+    goes_back_with = ('suggestion_rules',)
 
     @admin.display(description="Color")
     def swatch(self, obj):
@@ -151,10 +172,17 @@ class FundSourceAdmin(VocabularyAdmin):
     list_display = ('name', 'slug', 'account', 'behaviour', 'workday_fund_codes',
                     'draws_on', 'is_default', 'sort_order', 'is_active',
                     'in_use')
+    list_editable = ('sort_order',)  # retiring one can change which money is an account's own, so it takes the form
+    list_filter = ('is_active', 'account', 'behaviour')
     list_select_related = ('account',)
-    fields = ('name', 'slug', 'description', 'account', 'behaviour', 'workday_fund_codes',
-              'workday_tracking_values', 'draws_on', 'is_default',
-              'sort_order', 'is_active')
+    fieldsets = (
+        (None, {'fields': ('name', 'slug', 'description', 'sort_order', 'is_active')}),
+        ("Balances", {'fields': ('account', 'behaviour')}),
+        ("Settling", {'fields': ('draws_on', 'is_default')}),
+        ("What Workday calls it", {'fields': ('workday_fund_codes', 'workday_tracking_values')}),
+    )
+    moves = dict.fromkeys(('account', 'behaviour', 'is_active'),
+                          "the balances of every year are worked out again with this, closed years too. Check Balances.")
 
 
 @admin.register(RevenueSource)
@@ -172,8 +200,60 @@ class RevenueSourceAdmin(VocabularyAdmin):
     fields = ('name', 'slug', 'description', 'credits_fund', 'sort_order', 'is_active')
 
 
+def _having(model, field):
+    """ How many rows of ``model`` hold each Workday fund's number in ``field``. """
+    rows = model._base_manager.filter(**{field: OuterRef('number')}).order_by().values(field)
+    return Coalesce(Subquery(rows.annotate(rows=Count('pk')).values('rows')), 0)
+
+
+@admin.register(WorkdayFund)
+class WorkdayFundAdmin(SaysWhatMoves, VersionAdmin):
+    """
+    The Workday funds clients pay from, as the worktag forms offer them. Records
+    keep a fund's number, so one that is used can be renamed or retired but not
+    renumbered or deleted.
+    """
+    list_display = ('name', 'number', 'is_student_org', 'sort_order', 'is_active', 'clients', 'events', 'bills')
+    list_editable = ('sort_order', 'is_active')
+    list_filter = ('is_active', 'is_student_org')
+    search_fields = ('name', 'number')
+    fields = ('number', 'name', 'is_student_org', 'sort_order', 'is_active')
+    moves = {'is_student_org': "clients and events on this fund whose category doesn't say what they are now count "
+                               "differently, in past years' figures too."}
+
+    def get_queryset(self, request):
+        """ The list counts what has each fund in its one query. """
+        return super().get_queryset(request).annotate(
+            clients=_having(Organization, 'workday_fund'), events=_having(Event2019, 'workday_fund'),
+            bills=_having(Billing, 'fund_charged') + _having(MultiBilling, 'fund_charged'))
+
+    @admin.display(description="Clients")
+    def clients(self, obj):
+        return obj.clients
+
+    @admin.display(description="Events")
+    def events(self, obj):
+        return obj.events
+
+    @admin.display(description="Bills")
+    def bills(self, obj):
+        return obj.bills
+
+    @staticmethod
+    def used(obj):
+        return any(model._base_manager.filter(**{field: obj.number}).exists() for model, field in (
+            (Organization, 'workday_fund'), (Event2019, 'workday_fund'), (Billing, 'fund_charged'),
+            (MultiBilling, 'fund_charged')))
+
+    def get_readonly_fields(self, request, obj=None):
+        return ('number',) if obj is not None and self.used(obj) else ()
+
+    def has_delete_permission(self, request, obj=None):
+        return (obj is None or not self.used(obj)) and super().has_delete_permission(request, obj)
+
+
 @admin.register(SuggestionRule)
-class SuggestionRuleAdmin(admin.ModelAdmin):
+class SuggestionRuleAdmin(VersionAdmin):
     """
     The pattern table behind the queue's suggestions.
 
@@ -182,11 +262,16 @@ class SuggestionRuleAdmin(admin.ModelAdmin):
     from the list is the usual way to settle a rule that fires too eagerly.
     """
     list_display = ('pattern', 'match_field', 'match_mode', 'fills_in', 'spend_category',
-                    'priority', 'is_active')
+                    'confidence', 'priority', 'is_active')
     list_editable = ('priority', 'is_active')
     list_filter = ('match_field', 'match_mode', 'confidence', 'is_active', 'spend_category')
-    search_fields = ('pattern', 'notes')
+    search_fields = ('pattern', 'notes', 'spend_category__name')
     list_select_related = ('spend_category',)
+    fieldsets = (
+        ("When a Workday line has", {'fields': ('match_field', 'match_mode', 'pattern')}),
+        ("Suggest", {'fields': ('spend_category', 'confidence', 'priority', 'is_active')}),
+        (None, {'fields': ('notes',)}),
+    )
 
     @admin.display(description="Fills the form in", boolean=True)
     def fills_in(self, obj):
@@ -195,15 +280,21 @@ class SuggestionRuleAdmin(admin.ModelAdmin):
 
 
 @admin.register(PartitionCode)
-class PartitionCodeAdmin(admin.ModelAdmin):
+class PartitionCodeAdmin(SaysWhatMoves, VersionAdmin):
     """
     The account codes that say which side, Event Production or Projection, a
     Workday line starts on. A starting position, not a lock: see
     :class:`~finance.models.PartitionCode`.
     """
-    list_display = ('code', 'partition', 'worktag')
-    list_filter = ('is_projection',)
+    list_display = ('code', 'partition', 'crossing_requires_reason', 'worktag', 'notes')
+    list_filter = ('is_projection', 'crossing_requires_reason')
     search_fields = ('code', 'notes')
+    moves = dict.fromkeys(('code', 'worktag'), "which Workday lines are this account's is worked out again with this, "
+                                               "in every year. Check Balances.")
+
+    def has_delete_permission(self, request, obj=None):
+        """ Not while a fund is held in it: the fund would lose its account without a word, and its balance with it. """
+        return (obj is None or not obj.funds.exists()) and super().has_delete_permission(request, obj)
 
     @admin.display(description="Starts money on", boolean=False)
     def partition(self, obj):
@@ -224,6 +315,32 @@ class BooksAdmin(VersionAdmin):
     revision_view = method_decorator(locks_books)(VersionAdmin.revision_view)
     recover_view = method_decorator(locks_books)(VersionAdmin.recover_view)
 
+    #: The date that says which fiscal year's figures a record is in.
+    day_field = None
+
+    def _say_closed(self, request, days):
+        """ A closed year isn't locked: its close keeps the figures it had, and the Balances tab shows the difference. """
+        years = {fiscal_year_for(day) for day in days if day}
+        for year in FiscalYearClose.objects.filter(fiscal_year__in=years).values_list('fiscal_year', flat=True):
+            messages.warning(request, "FY%s is closed. Its figures on the Balances tab now differ from what was "
+                                      "closed." % str(year)[-2:])
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if self.day_field and form.changed_data:
+            # As they were given to the form, since the record holds the new ones by now.
+            self._say_closed(request, [form.initial.get(self.day_field), getattr(obj, self.day_field)])
+
+    def delete_model(self, request, obj):
+        super().delete_model(request, obj)
+        if self.day_field:
+            self._say_closed(request, [getattr(obj, self.day_field)])
+
+    def delete_queryset(self, request, queryset):
+        days = list(queryset.values_list(self.day_field, flat=True)) if self.day_field else []
+        super().delete_queryset(request, queryset)
+        self._say_closed(request, days)
+
 
 @admin.register(WorkdayTransaction)
 class WorkdayTransactionAdmin(ReadOnlyAdmin):
@@ -232,7 +349,7 @@ class WorkdayTransactionAdmin(ReadOnlyAdmin):
     refuses updates and deletes, so the admin reflects that rather than
     offering buttons that will raise.
     """
-    list_display = ('operational_transaction', 'accounting_date', 'net_amount', 'payee',
+    list_display = ('operational_transaction', 'accounting_date', 'net_amount', 'payee', 'memo',
                     'ledger_account', 'defaults_to_projection')
     list_filter = ('accounting_date',)
     search_fields = ('operational_transaction', 'supplier', 'employee', 'memo')
@@ -306,6 +423,11 @@ class FundingRequestAdmin(BooksAdmin):
     search_fields = ('name', 'reference')
     inlines = (BudgetCategoryInline, FRLineItemInline)
     goes_back_with = ('budget_categories', 'line_items')
+    fieldsets = (
+        (None, {'fields': ('kind', 'name', 'reference', 'fiscal_year', 'is_projection', 'closed')}),
+        ("Dates", {'fields': ('date_submitted', 'date_approved')}),
+        ("More", {'fields': ('owed_at_books_start', 'notes')}),
+    )
 
     def go_back(self, request, version):
         """
@@ -381,19 +503,27 @@ class ParsedTransactionAdmin(SeesAllOfAnEvent, BooksAdmin):
     """
     Raw access to ledger entries, for repairs the finance pages will not do.
 
-    ``raw_id_fields`` rather than dropdowns on five of the FKs: each points at a
-    table that only grows (bank lines, events, multi-bills, entries, people) and a
-    ``<select>`` over all of them would make the page slow to the point of
-    timing out.
+    Five of the links are picked by typing: each points at a table that only
+    grows (bank lines, events, multi-bills, entries, people), and a dropdown of
+    any of them would make the page slow to the point of timing out.
     """
-    list_display = ('__str__', 'effective_date', 'amount', 'status', 'is_projection',
+    list_display = ('__str__', 'description', 'effective_date', 'status', 'is_projection', 'fund_source',
                     'lnl_spend_category', 'project_tag')
     list_filter = ('status', 'is_projection', 'fund_source', 'lnl_spend_category')
-    search_fields = ('description', 'audit_explanation',
-                     'parent_transaction__operational_transaction')
-    raw_id_fields = ('parent_transaction', 'linked_event', 'linked_multibill', 'refund_of', 'created_by')
-    list_select_related = ('lnl_spend_category', 'project_tag')
+    search_fields = ('description', 'audit_explanation', 'linked_event__event_name',
+                     'parent_transaction__operational_transaction', 'parent_transaction__memo')
+    autocomplete_fields = ('parent_transaction', 'linked_event', 'linked_multibill', 'refund_of', 'created_by')
+    list_select_related = ('lnl_spend_category', 'project_tag', 'fund_source', 'parent_transaction')
     date_hierarchy = 'effective_date'
+    day_field = 'effective_date'
+    fieldsets = (
+        (None, {'fields': ('description', 'amount', 'effective_date', 'status', 'is_projection', 'audit_explanation')}),
+        ("Charged to", {'fields': ('fund_source', 'lnl_spend_category', 'fr_line_target', 'funding_request',
+                                   'project_tag')}),
+        ("Linked to", {'fields': ('linked_event', 'linked_multibill', 'non_event_revenue_type', 'refund_of')}),
+        ("Where it came from", {'fields': ('parent_transaction', 'encumbrance', 'po_line', 'created_by',
+                                           'receipt_file')}),
+    )
 
     #: What the finance pages change together with the rest of a Workday line, an encumbrance or a request.
     MONEY = ('parent_transaction_id', 'amount', 'status', 'encumbrance_id', 'po_line_id', 'fr_line_target_id',
@@ -412,9 +542,19 @@ class ParsedTransactionAdmin(SeesAllOfAnEvent, BooksAdmin):
                                       "version. Its encumbrance and its Workday line don't go back with it: put "
                                       "them right by hand on the finance pages.")
 
-    def get_exclude(self, request, obj=None):
+    def delete_view(self, request, object_id, extra_context=None):
+        """ Says first what the finance page's own *Remove* does and this doesn't. """
+        if request.method == 'GET':
+            messages.warning(request, "Deleting it here only deletes it. Removing it on its finance page also puts its "
+                                      "money back on its encumbrance and marks a bill it paid as unpaid.")
+        return super().delete_view(request, object_id, extra_context)
+
+    def get_fieldsets(self, request, obj=None):
         """A receipt, its name included, is for whoever may view receipts."""
-        return () if request.user.has_perm('finance.view_subledger_receipts') else ('receipt_file',)
+        if request.user.has_perm('finance.view_subledger_receipts'):
+            return self.fieldsets
+        return [(title, {**about, 'fields': tuple(name for name in about['fields'] if name != 'receipt_file')})
+                for title, about in self.fieldsets]
 
     def lookup_allowed(self, lookup, value, request):
         """Nor can anyone else narrow the list by it."""
@@ -434,8 +574,22 @@ class ParsedTransactionAdmin(SeesAllOfAnEvent, BooksAdmin):
 # ---------------------------------------------------------------------------
 
 @admin.register(FinanceSettings)
-class FinanceSettingsAdmin(OneRowMixin, admin.ModelAdmin):
-    """ The one row of finance settings, which half the app reads on every request. """
+class FinanceSettingsAdmin(OneRowMixin, SaysWhatMoves, VersionAdmin):
+    """
+    The one row of finance settings, which half the app reads on every request.
+    Only a superuser changes the month the year starts, which moves every
+    transaction there is.
+    """
+    fieldsets = (
+        ("Fiscal years", {'fields': ('fiscal_year_start_month', 'fiscal_years_back', 'fiscal_years_forward')}),
+        ("Encumbrances", {'fields': ('encumbrance_close_percent', 'encumbrance_stretch_percent')}),
+        ("Weekly billing digest", {'fields': ('digest_client_days', 'digest_approval_days')}),
+    )
+    moves = {'fiscal_year_start_month': "every transaction is now in the fiscal year this month gives it, closed years "
+                                        "too. Check Balances."}
+
+    def get_readonly_fields(self, request, obj=None):
+        return () if request.user.is_superuser else ('fiscal_year_start_month',)
 
 
 @admin.register(ServiceColor)
@@ -458,7 +612,7 @@ class ServiceColorAdmin(admin.ModelAdmin):
 
 
 @admin.register(ColumnAlias)
-class ColumnAliasAdmin(admin.ModelAdmin):
+class ColumnAliasAdmin(VersionAdmin):
     """
     Maps a Workday column heading onto the field the importer reads it into.
 
@@ -466,7 +620,8 @@ class ColumnAliasAdmin(admin.ModelAdmin):
     heading here and the next upload parses without a deploy.
     """
     list_display = ('alias', 'canonical', 'notes')
-    search_fields = ('alias', 'canonical')
+    list_filter = ('canonical',)
+    search_fields = ('alias', 'canonical', 'notes')
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         """
@@ -511,17 +666,29 @@ class BalanceCheckpointAdmin(BooksAdmin):
     list_filter = ('account',)
     date_hierarchy = 'as_of'
     list_select_related = ('account', 'entered_by')
-    raw_id_fields = ('entered_by',)
+    search_fields = ('note',)
+    autocomplete_fields = ('entered_by',)
+    day_field = 'as_of'
 
 
 @admin.register(FundTransfer)
 class FundTransferAdmin(SuperuserRepairs, BooksAdmin):
-    """ Money moved between funds inside one account. Made and changed on the Balances page. """
+    """ Money moved between funds inside one account. Made and taken back on the Balances tab. """
     list_display = ('date', 'account', 'from_fund', 'to_fund', 'amount', 'kind', 'description')
     list_filter = ('kind', 'account', 'from_fund', 'to_fund')
     date_hierarchy = 'date'
     list_select_related = ('account', 'from_fund', 'to_fund')
-    raw_id_fields = ('created_by', 'fiscal_year_close')
+    search_fields = ('description',)
+    autocomplete_fields = ('created_by',)
+    raw_id_fields = ('fiscal_year_close',)  # a box, so one put back for a year reopened since is refused
+    day_field = 'date'
+    fieldsets = (
+        (None, {'fields': ('date', 'account', 'amount', 'from_fund', 'to_fund', 'description')}),
+        ("Where it came from", {'fields': ('kind', 'fiscal_year_close', 'created_by')}),
+    )
+
+    def view_on_site(self, obj):
+        return '%s?fy=%s' % (reverse('finance:balances'), obj.fiscal_year)
 
 
 @admin.register(FiscalYearClose)
@@ -529,12 +696,27 @@ class FiscalYearCloseAdmin(BooksAdmin):
     """
     The record of each closed year. Nothing is added or edited here: closing and
     reopening happen on the balance page, which makes and takes back the year-end
-    transfers with it. Deleting one here reopens the year too, since its transfers
-    go with it. A reopened year's close, snapshot and all, stays in the history.
+    transfers with it, so a superuser deleting one here reopens the year too. A
+    reopened year's close, snapshot and all, stays in the history.
     """
-    list_display = ('fiscal_year', 'closed_on', 'closed_by')
+    list_display = ('fiscal_year', 'closed_on', 'closed_by', 'notes')
     list_select_related = ('closed_by',)
     readonly_fields = ('fiscal_year', 'closed_on', 'closed_by', 'snapshot', 'notes')
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def delete_view(self, request, object_id, extra_context=None):
+        if request.method == 'GET':
+            messages.warning(request, "This reopens the year and takes back its year-end transfers, as Reopen on the "
+                                      "Balances tab does.")
+        return super().delete_view(request, object_id, extra_context)
+
+    def view_on_site(self, obj):
+        return '%s?fy=%s' % (reverse('finance:balances'), obj.fiscal_year)
 
     def has_add_permission(self, request):
         """ Only the close page creates these. """
@@ -544,13 +726,73 @@ class FiscalYearCloseAdmin(BooksAdmin):
 # Bills came from the events app, registered there with the default admin. They
 # keep their history now, so the admin shows it. Each event's own admin page
 # lists its bills too.
+class BillAdmin(SeesAllOfAnEvent, SuperuserRepairs, BooksAdmin):
+    """
+    What the two kinds of bill share here. They are made, sent and marked paid
+    on the Billing pages, which make finance's checks; a superuser can still
+    repair one.
+    """
+    date_hierarchy = 'date_billed'
+    list_filter = (('sent_on', admin.EmptyFieldListFilter), ('date_paid', admin.EmptyFieldListFilter), 'date_billed')
+    readonly_fields = ('isd_entered_by',)
+    CHARGED = ("Charged in Workday", {'fields': ('worktag_charged', 'fund_charged', 'worktag_entered_on', 'isd_number',
+                                                 'isd_amount', 'isd_entered_on', 'isd_entered_by')})
+    SENT = ("Sent and paid", {'fields': ('sent_on', 'sent_note', 'date_paid', 'paid_note')})
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if change and form.changed_data and (form.initial.get('sent_on') or form.initial.get('date_paid')):
+            messages.warning(request, "This bill had been %s already. The copy the client has doesn't change." % (
+                'paid' if form.initial.get('date_paid') else 'sent'))
+
+
 @admin.register(Billing)
-class BillingAdmin(SeesAllOfAnEvent, SuperuserRepairs, BooksAdmin):
-    """ Bills for one event,
-    made and changed on its billing pages. The event is typed as a number, since a dropdown would list every event
-    there is. """
+class BillingAdmin(BillAdmin):
+    """ Bills for one event. """
+    list_display = ('event', 'amount', 'date_billed', 'sent_on', 'date_paid', 'worktag_charged', 'isd_number')
     list_select_related = ('event',)
-    raw_id_fields = ('event',)
+    search_fields = ('event__event_name', 'worktag_charged', 'isd_number')
+    autocomplete_fields = ('event',)
+    fieldsets = ((None, {'fields': ('event', 'amount', 'date_billed')}), BillAdmin.SENT, BillAdmin.CHARGED)
+
+    def view_on_site(self, obj):
+        return bill_page(obj)
+
+
+class MultiBillingChargeInline(admin.TabularInline):
+    """ A multi-bill's own charges, to read: changing one works the bill's total out again, which its page does. """
+    model = MultiBillingCharge
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MultiBilling)
+class MultiBillingAdmin(BillAdmin):
+    """ Bills for several events, with their charges. """
+    list_display = ('display_name', 'org', 'amount', 'date_billed', 'sent_on', 'date_paid', 'worktag_charged',
+                    'isd_number')
+    list_select_related = ('org',)
+    search_fields = ('name', 'description', 'org__name', 'events__event_name', 'worktag_charged', 'isd_number')
+    autocomplete_fields = ('org', 'events')
+    inlines = (MultiBillingChargeInline,)
+    goes_back_with = ('charges',)
+    fieldsets = ((None, {'fields': ('name', 'description', 'org', 'events', 'attach_event_invoices', 'amount',
+                                    'date_billed')}), BillAdmin.SENT, BillAdmin.CHARGED)
+
+    def go_back(self, request, version):
+        """ The bill's total is of the charges it had then, so one added since goes. """
+        then = [row.object_id for row in self.own_rows(version) if row._model is MultiBillingCharge]
+        MultiBillingCharge.objects.filter(multibilling_id=version.object_id).exclude(pk__in=then).delete()
+        super().go_back(request, version)
+
+    def view_on_site(self, obj):
+        return reverse('finance:multibill-detail', args=[obj.pk])
 
 
 @admin.register(RuleOverride)
@@ -563,8 +805,9 @@ class RuleOverrideAdmin(ReadOnlyAdmin):
     list_display = ('created_on', 'rule', 'content_type', 'object_id', 'reason', 'created_by',
                     'cleared_on')
     list_select_related = ('content_type', 'created_by')
-    list_filter = ('rule',)
+    list_filter = ('rule', ('cleared_on', admin.EmptyFieldListFilter), 'created_on')
     search_fields = ('reason', 'message')
+    date_hierarchy = 'created_on'
     readonly_fields = ('content_type', 'object_id', 'rule', 'message', 'fingerprint', 'reason',
                        'created_by', 'created_on', 'cleared_on')
 
@@ -579,8 +822,9 @@ class BooksTransferAdmin(ReadOnlyAdmin):
     """
     TRANSFER = ('finance.view_subledger', 'finance.transfer_books')
     list_display = ('at', 'direction', 'file_name', 'by', 'with_files', 'format_version', 'release')
+    list_filter = ('direction', 'at')
     list_select_related = ('by',)
-    list_filter = ('direction',)
+    search_fields = ('file_name',)
     readonly_fields = ('direction', 'by', 'at', 'file_name', 'sha256', 'format_version', 'release', 'with_files',
                        'counts', 'report', 'decisions')
     change_list_template = 'finance/books/change_list.html'

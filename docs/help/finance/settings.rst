@@ -24,6 +24,8 @@ most likely to need:
 Table                               What it holds
 ==================================  ===================================================================================
 Finance Configuration               The handful of settings below.
+Workday Funds                       The Workday funds a client can pay from, and which mark a student organization
+                                    (below).
 LNL Spend Categories                LNL's own spending categories.
 Spend Category Suggestion Rules     Which Workday code or wording fills in which spend category.
 Fund Sources                        The funds (Legacy, SGA Budget, SGA Funding Request, SGA Mandatory Transfer) and
@@ -36,9 +38,12 @@ Books exports and imports           Every copy of the books taken, and the butto
                                     **Finance records**.
 ==================================  ===================================================================================
 
-The admin also shows funding requests, Workday lines and entries, but those are better changed on the finance pages
-themselves. Bills and fund transfers are only shown there: a superuser alone can repair one. Workday lines can't be
-changed at all.
+The admin also shows funding requests, Workday lines, entries, bills and transfers, but those are changed on the finance
+pages themselves. Bills, multi-bills and transfers can only be read there, unless you are a superuser: `View on site`
+opens the page that changes one. Workday lines and closed years can't be changed at all.
+
+A change there that moves a closed year's figures, a balance or a bill already sent is saved, with a warning that says
+so. Every table keeps its history: open a row and click `History` to see who changed it, and to put an old version back.
 
 
 Finance Configuration
@@ -48,17 +53,38 @@ Finance Configuration
 Setting                                             What it does
 ==================================================  ===================================================================
 Fiscal year starts in                               July. Change it only if WPI moves its fiscal year: every line ever
-                                                    recorded moves to a different year.
-Student organization fund                           The Workday fund number (810) that marks a client as a student
-                                                    organization rather than a department, when its category doesn't
-                                                    say. See :doc:`/help/events/client-categories`.
+                                                    recorded moves to a different year. Only a superuser can.
 Past years / Future years in the picker             How many fiscal years the filter bar offers.
+Warn about encumbrances within (%)                  How close an encumbrance's amount must be to a Workday line's for
+                                                    the queue to warn that it is there (25). Only the warning changes.
+Stretch an encumbrance by up to (%)                 How much larger than its encumbrance a charge can be and still be
+                                                    covered by it, as a percent of the charge (10). A larger one is
+                                                    covered in part, and the rest stays in the queue. It applies to
+                                                    matches made from then on. See :doc:`encumbrances`.
 Billing digest: waiting on client after (days)      How long after a bill was last sent the weekly billing digest
                                                     lists it, if the client hasn't sent the worktag (14). See
                                                     :doc:`billing`.
 Billing digest: waiting on approval after (days)    How long after an ISD was created the digest lists it, if the
                                                     money hasn't arrived (21).
 ==================================================  ===================================================================
+
+
+Workday Funds
+-------------
+
+These are the funds the worktag forms offer: the client's page, the bill's worktag form and the bill itself. Each has
+Workday's number, a name and an order.
+
+- **To add one**, click `Add` and give its number (810 for 810-FD) and a name.
+- **If WPI drops one**, untick `Is active`. The forms stop offering it, and the clients, events and bills that have it
+  keep it.
+- **If WPI renumbers one**, add the new number and retire the old one. A number in use can't be changed or deleted.
+- **Student organizations' fund** marks a client that pays from it as a student organization. A client that pays from any
+  other fund is a department. It is only used when the client's category doesn't say (see
+  :doc:`/help/events/client-categories`), and more than one fund can have it.
+
+.. warning::
+    Ticking or unticking **Student organizations' fund** counts past years' events again too.
 
 
 Spend Categories

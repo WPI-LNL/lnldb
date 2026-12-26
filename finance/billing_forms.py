@@ -22,7 +22,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
 
-from events.models import BaseEvent, Event2019, Organization
+from events.models import BaseEvent, Organization
 from events.states import BEFORE_REVIEW
 from finance.billing import (bill_label, billable_events, bills_with_isd, client_recipients, client_tally,
                              set_entered_into_workday, too_much, worktag_prefill)
@@ -31,7 +31,7 @@ from finance.checks import check_form, note_override, stored_overrides, trip
 from finance.forms import finance_form_helper
 from finance.models import (ISD_NUMBER_FORMAT, ZERO, Billing, BillingEmail, MultiBilling, MultiBillingCharge,
                             MultiBillingEmail, NoBillNeeded, default_rental_fee_percent, dollars, money,
-                            normalize_isd_number)
+                            normalize_isd_number, workday_fund_choices)
 from helpers.util import row_id, row_ids
 
 
@@ -467,9 +467,9 @@ class BillPaidForm(forms.Form):
 WORKTAG_FORMAT = re.compile(r'[0-9]+-[A-Z][A-Z]')
 
 
-def _fund_choices():
-    """ The funds the client's own worktag form offers, after a blank. """
-    return [('', '---------')] + list(Event2019._meta.get_field('workday_fund').choices)
+def _fund_choices(*kept):
+    """ The funds the client's own worktag form offers, after a blank, and those already on the bill or its event. """
+    return [('', '---------'), *workday_fund_choices(*kept)]
 
 
 class BillWorktagForm(forms.Form):
@@ -492,7 +492,8 @@ class BillWorktagForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.bill = bill
         self.events = list(events)
-        self.fields['fund'].choices = _fund_choices()
+        self.fields['fund'].choices = _fund_choices(
+            bill.fund_charged, *(getattr(event, 'workday_fund', None) for event in self.events))
         worktag, fund, source = worktag_prefill(bill, self.events)
         if not self.is_bound:
             self.initial.setdefault('worktag', worktag)

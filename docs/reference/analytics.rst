@@ -323,8 +323,8 @@ extras they apply to, rounded so that each service, each category and each show 
 
 **Who the work was for** is the client type the rest of the app uses (``finance.models.client_type_answer``). An event
 ticked LNL's own is LNL's own. Else it is what the category set on the event, or its client's, counts as. With no
-category that says, Workday fund 810, on the event or else its client, is a student organization, and any other fund is
-a department or an outside client billed at full rates. A show with none of these cannot be placed. It is listed, but
+category that says, a Workday fund marked as student organizations' (810 to start), on the event or else its client, is a
+student organization, and any other fund is a department or an outside client billed at full rates. A show with none of these cannot be placed. It is listed, but
 left out of the percentage below.
 
 **The department and external share** is the share of the value of LNL's work (and so of the wear on its gear) that

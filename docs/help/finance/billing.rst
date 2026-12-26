@@ -240,8 +240,8 @@ the bill unpaid again when what is left received no longer covers it; a bill mar
 alone.
 
 Every change to a bill or a multi-bill (marked paid or unpaid, sent, its worktag or ISD, its charges and total) is
-kept in its history, with who made it and when. The site admin shows a bill's history to whoever has the *Can view
-billing* permission. No page shows a multi-bill's: it is in the copy of the books (see :doc:`settings`).
+kept in its history, with who made it and when. The site admin shows it, to whoever has the *Can view billing* or *Can
+view multi billing* permission.
 
 The event's contact, whoever submitted it, its crew chiefs and the client's people can see its bills on its page, but
 not the buttons that change them, which take the *Send bills and mark event paid* permission.

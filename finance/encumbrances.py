@@ -29,7 +29,7 @@ from finance.checks import inherit_overrides, record_overrides
 from finance.models import ZERO, ParsedTransaction, TransactionStatus, dollars, money
 from finance.purchase_orders import (POLineIndex, encumbrance_date, keep_encumbered_on, open_po_lines,
                                      over_order_warning, take_back_from_encumbrance)
-from finance.suggestions import ENCUMBRANCE_STRETCH, suggest_description
+from finance.suggestions import encumbrance_stretch, suggest_description
 
 
 def guarding_match(txn):
@@ -81,7 +81,7 @@ def encumbrance_draw(reserved, remaining, stretch=True):
         return reserved, True
     # Within the tolerance the difference is estimate noise, so the encumbrance
     # stretches to cover the line; beyond it, it covers only what it says.
-    slack = abs(money(remaining)) * ENCUMBRANCE_STRETCH
+    slack = abs(money(remaining)) * encumbrance_stretch()
     covers_the_line = abs(remaining - reserved) <= slack
     return (remaining if covers_the_line else reserved), True
 
@@ -248,7 +248,7 @@ def draw_po_line(lines, txn, user):
     rest Legacy) every bill for it is divided the same way, not "first line
     first": each line takes its share of the charge, and the last takes the
     rounding cent. A charge a little larger than what is encumbered (up to
-    :data:`~finance.suggestions.ENCUMBRANCE_STRETCH`) is divided whole, so
+    :func:`~finance.suggestions.encumbrance_stretch`) is divided whole, so
     each line stretches by the same fraction; a much larger one takes each line
     in full and leaves the rest in the queue, as a single match does.
 
@@ -259,7 +259,7 @@ def draw_po_line(lines, txn, user):
     if not total or not target:
         return []
     over = abs(target) - abs(total)
-    divide = target if over <= abs(target) * ENCUMBRANCE_STRETCH else total
+    divide = target if over <= abs(target) * encumbrance_stretch() else total
     results, shared = [], ZERO
     for index, line in enumerate(lines):
         if index == len(lines) - 1:

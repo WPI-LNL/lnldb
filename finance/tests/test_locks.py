@@ -20,7 +20,7 @@ from finance import urls
 from finance.encumbrances import draw_from_encumbrance, put_back_on_encumbrance
 from finance.locks import locks_books
 from finance.models import (Billing, BalanceCheckpoint, FiscalYearClose, FundingRequest, FundTransfer,
-                            MultiBillingCharge, NoBillNeeded, ParsedTransaction, TransactionStatus)
+                            MultiBilling, MultiBillingCharge, NoBillNeeded, ParsedTransaction, TransactionStatus)
 from finance.tests.test_billing import blank_page
 from finance.tests.test_billing_page import bill, multibill, show
 from finance.tests.test_views import FinanceViewTestCase
@@ -69,7 +69,8 @@ class AdminTakesTheLockTests(TestCase):
     def test_saving_and_deleting_in_the_admin_take_it_too(self):
         self.client.force_login(get_user_model().objects.create_superuser(
             username='root', email='root@example.com', password='x'))
-        for model in (Billing, BalanceCheckpoint, FiscalYearClose, FundingRequest, FundTransfer, ParsedTransaction):
+        for model in (Billing, BalanceCheckpoint, FiscalYearClose, FundingRequest, FundTransfer, MultiBilling,
+                      ParsedTransaction):
             at = 'admin:%s_%s_' % (model._meta.app_label, model._meta.model_name)
             for url in (reverse(at + 'change', args=[1]), reverse(at + 'delete', args=[1]), reverse(at + 'changelist'),
                         reverse(at + 'revision', args=[1, 1]), reverse(at + 'recover', args=[1])):

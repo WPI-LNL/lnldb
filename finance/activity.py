@@ -39,9 +39,8 @@ from finance.models import (ZERO, ClientType, as_lists, client_of, client_type_a
                             started_between)
 
 #: Who a show was for, as the reports group them. The client's category says,
-#: or the Workday fund when it doesn't: the student organization one (810, set
-#: in the Finance Configuration) is a student organization, any other a
-#: department. Outside clients are with the departments, as both are billed at
+#: or the Workday fund when it doesn't: one marked as student organizations' (a
+#: Workday Fund in the admin) is a student organization, any other a department. Outside clients are with the departments, as both are billed at
 #: full rates. With no category and no fund a show cannot be placed. An event LNL
 #: put on itself is in neither, whatever client it is on. The whole rule is
 #: :func:`finance.models.client_type_answer`.

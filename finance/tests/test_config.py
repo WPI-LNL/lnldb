@@ -10,9 +10,9 @@ from decimal import Decimal
 from django.test import TestCase
 
 from finance.importers import import_workday_export, normalize_header
-from finance.models import (ColumnAlias, FinanceSettings, ServiceColor, WorkdayTransaction,
+from finance.models import (ColumnAlias, FinanceSettings, ServiceColor, WorkdayFund, WorkdayTransaction,
                             current_fiscal_year, fiscal_year_bounds, fiscal_year_choices,
-                            fiscal_year_for, reset_finance_cache, student_org_workday_fund)
+                            fiscal_year_for, is_student_org_fund, reset_finance_cache)
 
 
 class FinanceSettingsTests(TestCase):
@@ -62,12 +62,16 @@ class FinanceSettingsTests(TestCase):
         self.assertEqual(years, [current_fiscal_year(), current_fiscal_year() - 1,
                                  current_fiscal_year() - 2])
 
-    def test_the_student_org_fund_follows_the_setting(self):
-        self.assertEqual(student_org_workday_fund(), 810)
-        config = FinanceSettings.load()
-        config.student_org_workday_fund = 999
-        config.save()
-        self.assertEqual(student_org_workday_fund(), 999)
+    def unmark(self, number):
+        fund = WorkdayFund.objects.get(number=number)
+        fund.is_student_org = False
+        fund.save()
+
+    def test_the_student_org_fund_follows_the_list(self):
+        self.assertTrue(is_student_org_fund(810))
+        self.unmark(810)
+        WorkdayFund.objects.create(number=999, name='Clubs', is_student_org=True)
+        self.assertEqual((is_student_org_fund(810), is_student_org_fund(999)), (False, True))
 
     def test_client_type_follows_the_setting(self):
         from events.tests.generators import Event2019Factory, OrgFactory
@@ -76,9 +80,7 @@ class FinanceSettingsTests(TestCase):
         event = Event2019Factory.create(billing_org=OrgFactory.create(workday_fund=810))
         self.assertEqual(client_type_for(event), ClientType.STUDENT_ORG)
 
-        config = FinanceSettings.load()
-        config.student_org_workday_fund = 811
-        config.save()
+        self.unmark(810)
         self.assertEqual(client_type_for(event), ClientType.DEPARTMENT)
 
     def test_the_slice_and_the_dashboard_agree_on_client_type(self):
@@ -108,9 +110,7 @@ class FinanceSettingsTests(TestCase):
 
         self.assertEqual(entry.client_type, client_type_for(event))
 
-        config = FinanceSettings.load()
-        config.student_org_workday_fund = 811
-        config.save()
+        self.unmark(810)
         self.assertEqual(entry.client_type, client_type_for(event))
 
 

@@ -1,7 +1,22 @@
-"""Form fields for events: a choice list grouped under headings (``GroupedModelChoiceField``)."""
+"""Form fields for events: a choice list grouped under headings (``GroupedModelChoiceField``), and the Workday fund an
+event or a client pays from (``WorkdayFundField``)."""
 from itertools import groupby
 
 from django import forms
+
+
+class WorkdayFundField(forms.TypedChoiceField):
+    """A Workday fund, picked from the list in the admin and kept as its number. Its form calls ``keep_fund``."""
+
+    def __init__(self, **kwargs):
+        super().__init__(coerce=int, empty_value=None, **kwargs)
+
+
+def keep_fund(form):
+    """Offer the Workday funds in use, and the one the record already has, so a retired one isn't lost at the next save."""
+    from finance.models import workday_fund_choices
+    if 'workday_fund' in form.fields:
+        form.fields['workday_fund'].choices = [('', '---------'), *workday_fund_choices(form.instance.workday_fund)]
 
 
 # Based on http://djangosnippets.org/snippets/2622/, changed in two places: the iterator is

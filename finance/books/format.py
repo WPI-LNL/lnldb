@@ -87,9 +87,14 @@ MultiBillEmailClients = finance.MultiBillingEmail.email_to_orgs.through
 SHEETS = [
     # Settings and reference data. Matched in the target by slug or code, so these come first.
     Sheet('settings.csv', finance.FinanceSettings, [
-        _id(), Col('fiscal_year_start_month'), Col('student_org_workday_fund'), Col('fiscal_years_back'),
+        _id(), Col('fiscal_year_start_month'), Col('fiscal_years_back'),
         Col('fiscal_years_forward'), Col('digest_client_days'), Col('digest_approval_days'),
-    ], "Finance's settings (one row)."),
+        Col('encumbrance_close_percent'), Col('encumbrance_stretch_percent'),
+    ], "Finance's settings (one row).", retired=('student_org_workday_fund',)),
+    Sheet('workday_funds.csv', finance.WorkdayFund, [
+        Col('number'), Col('name'), Col('is_student_org'), Col('sort_order'), Col('is_active'), _old_id(),
+    ], "The Workday funds clients pay from. Events, clients and bills name one by its number.", key='number',
+        order=('number',)),
     Sheet('accounts.csv', finance.PartitionCode, [
         Col('code'), Col('is_projection'), Col('crossing_requires_reason'), Col('worktag'), Col('notes'), _old_id(),
     ], "Workday accounts (partition codes), such as 226-AG.", key='code', order=('code',)),

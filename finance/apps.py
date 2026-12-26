@@ -45,6 +45,7 @@ class FinanceConfig(AppConfig):
             # A renamed code changes which fund is that account's own money.
             finance_models.PartitionCode: ('codes', 'own_funds'),
             finance_models.FinanceSettings: ('config',),
+            finance_models.WorkdayFund: ('workday_funds',),
             finance_models.ServiceColor: ('service_colors',),
             finance_models.ColumnAlias: ('column_aliases',),
             finance_models.SpendCategory: ('event_passthrough', 'category_names'),

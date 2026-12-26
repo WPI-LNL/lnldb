@@ -19,6 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.http import urlencode
+from django.utils.text import get_text_list
 
 from events import terms
 from events.models import BaseEvent, Event2019, Hours, Organization
@@ -26,7 +27,7 @@ from events.states import WENT_AHEAD
 from events.states import UNDECIDED
 from events.visibility import visible_to
 from finance import activity
-from finance.models import ZERO, ClientType, dollars, fiscal_year_bounds, fiscal_year_for, started_between
+from finance.models import ZERO, ClientType, dollars, fiscal_year_bounds, fiscal_year_for, started_between, workday_funds
 from finance.reports import Column, Period, Report, Row, Section, Stat, parse_period, percent, plural, short_year
 
 from . import charges, crew
@@ -34,15 +35,23 @@ from .charts import (CLIENT_GROUPS, COUNTED_NOTE, NO_CLIENT, ONLY_VISIBLE_NOTE, 
                      client_group, day_of, find_visible, narrowing, only_visible, own_client_warning, seen_by, span,
                      upto_select, year_labels)
 
-CLIENT_TYPE_NOTE = ("An event ticked LNL's own is LNL's own. Any other counts as its own category says, or else "
-                    "its client's. With no category that says, Workday fund 810 is a student organization and any "
-                    "other fund is a department or an outside client, billed at full rates. The fund is read from "
-                    "the event, or else from its client.")
 EVENTS_COUNTED_NOTE = ("Every approved event that ran, up to today; canceled and test events "
                        "are left out. The Event Production / Projection switch does not apply: "
                        "films count under the Projection service.")
 #: What stands for every client of an event the reader may not see, in place of a client's id, and what its line says.
 HIDDEN, HIDDEN_LINE = 'hidden', "Events you can't see"
+
+
+def client_type_note():
+    """How an event is counted by its client's kind, naming the Workday funds marked in the admin."""
+    marked = [str(number) for number, fund in workday_funds().items() if fund.is_student_org]
+    funds = ("Workday fund%s %s %s and any other fund" % (
+        '' if len(marked) == 1 else 's', get_text_list(marked, 'and'),
+        'is a student organization' if len(marked) == 1 else 'are student organizations')
+        if marked else "any Workday fund")
+    return ("An event ticked LNL's own is LNL's own. Any other counts as its own category says, or else its client's. "
+            "With no category that says, %s is a department or an outside client, billed at full rates. The fund is "
+            "read from the event, or else from its client." % funds)
 
 
 def _client_label(org):
@@ -247,7 +256,7 @@ def work_split(period, today=None, user=None):
     if own:
         warnings.append(own)
 
-    notes = [SERVICE_VALUE_NOTE, CLIENT_TYPE_NOTE,
+    notes = [SERVICE_VALUE_NOTE, client_type_note(),
              "Each show's discounts and fees are shared out across the services they "
              "apply to, so the services add up to the show's value to the cent.",
              "Charged is worked out from each event's prices, like service value, so the two shares "
@@ -296,7 +305,7 @@ def events_report(period, ask):
     warning = own_client_warning()
     return Report('events', 'Events', period.label, period.dates, period.file_part, columns, [section],
                   [Stat('Events', len(work), kind=Column.NUMBER), Stat('Service value', value)],
-                  [SERVICE_VALUE_NOTE, CLIENT_TYPE_NOTE, COUNTED_NOTE, *([ONLY_VISIBLE_NOTE] if only_visible(ask) else [])],
+                  [SERVICE_VALUE_NOTE, client_type_note(), COUNTED_NOTE, *([ONLY_VISIBLE_NOTE] if only_visible(ask) else [])],
                   [warning] if warning else [])
 
 
@@ -624,7 +633,7 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None, user=N
                "service tiers and add-ons, how many were booked; for hired-in gear, how many "
                "items were hired." if counting else
                "Each cell is service value, except hired-in gear, which is what it cost.")
-    notes = [counted, SERVICE_VALUE_NOTE, CLIENT_TYPE_NOTE, EVENTS_COUNTED_NOTE]
+    notes = [counted, SERVICE_VALUE_NOTE, client_type_note(), EVENTS_COUNTED_NOTE]
     if by == 'term':
         notes.append("Terms are WPI's own dates, typed in under Terms and meetings on the "
                      "Secretary tab. Each counts from its first day of classes until the next "
@@ -694,7 +703,7 @@ def clients_report(ask):
         return Section(title, [row(key, figures[key]) for key in order], _year_row('All clients', _total(figures), ask),
                        columns=[Column('line', 'Client')] + _year_columns(ask, kind), empty='No events')
     sections = [table('Events', counts, Column.NUMBER), table('Service value', values, Column.MONEY)]
-    return _report('clients', ask, sections[0].columns, sections, notes=[SERVICE_VALUE_NOTE, CLIENT_TYPE_NOTE, COUNTED_NOTE])
+    return _report('clients', ask, sections[0].columns, sections, notes=[SERVICE_VALUE_NOTE, client_type_note(), COUNTED_NOTE])
 
 
 def _total(groups):

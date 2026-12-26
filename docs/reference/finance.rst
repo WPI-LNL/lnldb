@@ -456,6 +456,10 @@ Migration                                   What it does
 ``0026_service_colors``                     A color row for the lighting, sound and projection
                                             categories that had none, in the colors code drew them;
                                             a new install gets them from ``fixtures/services.json``
+``0027_workday_funds``                      Workday's funds become rows, seeded with the eight the
+                                            code had and the student organization fund marked;
+                                            that setting is dropped, and how close an encumbrance
+                                            must be to warn or to stretch joins the settings
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on
@@ -1659,8 +1663,8 @@ apart because charging the wrong one to a budget line is invisible afterwards:
 ============================  =========================================================
 Encumbrance **larger**        The line takes what it needs; the encumbrance stays open
                               for the rest.
-Line larger, **not by much**  Within :data:`~finance.suggestions.ENCUMBRANCE_STRETCH`
-                              (a tenth of the line) the difference is estimate noise,
+Line larger, **not by much**  Within :func:`~finance.suggestions.encumbrance_stretch`
+                              (a tenth of the line to start) the difference is estimate noise,
                               so the encumbrance stretches to cover the line and closes.
 Line larger **by a lot**      The encumbrance covers only what it says. The rest of the
                               line stays in the queue to be routed on its own:
@@ -1675,8 +1679,8 @@ what is left to settle. A stretch is money nobody encumbered, even when it is
 estimate noise, and it should be seen every time rather than absorbed unnoticed. The queue row's note turns amber for it.
 
 How far an encumbrance stretches is not how near one must be for the queue row
-to warn that it is there. That is ``ENCUMBRANCE_CLOSE_ENOUGH``, a quarter,
-because a warning about one that turns out not to fit costs a glance. What a
+to warn that it is there. That is ``encumbrance_close_enough``, a quarter to start,
+because a warning about one that turns out not to fit costs a glance. Both are percents in *Finance Configuration*. What a
 match drew is stored on its entries, so changing either figure changes no match
 already made.
 
@@ -1923,7 +1927,7 @@ loads only the PO lines naming the invoice or the memo.
   :func:`~finance.views.ingest.match_encumbrance` draws a ``po-`` choice with
   :func:`~finance.encumbrances.draw_po_line`, which divides the charge between
   the PO line's open lines in proportion (each line stretches by the same
-  fraction, within ``ENCUMBRANCE_STRETCH``) and warns when the PO line is
+  fraction, within ``encumbrance_stretch``) and warns when the PO line is
   charged past its order (:func:`~finance.purchase_orders.over_order_warning`).
   A slice drawn off a line keeps its ``po_line``.
 * **A bill already imported when its PO line was encumbered** was left out of the
@@ -3157,7 +3161,8 @@ bills were part of the events app can't be opened there, and the admin says so
 
 Putting back an old version in the admin (``VersionAdmin.go_back``) changes that
 record, not the others saved with it at the time. A funding request takes its
-categories and lines back with it, and those added since go. An entry whose
+categories and lines back with it, and those added since go. A multi-bill does the
+same with its charges, and a spend category brings back its suggestion rules. An entry whose
 amount, status, Workday line, encumbrance, PO line, refunded purchase or funding
 request (or line of one) has changed since goes back with a warning, before and
 after the save: the rest of its line or its encumbrance stays as it is now, and has
@@ -3347,9 +3352,9 @@ both link to the *Owed to LNL* report, which follows it too.
    the client's category doesn't say what it counts as: a client that bills
    through fund 810 is a student organization rather than a university
    department. That holds for nearly every client, and a category puts right
-   the ones it doesn't. The fund number is
-   :attr:`~finance.models.FinanceSettings.student_org_workday_fund` rather
-   than a constant, so it can be changed when Workday renumbers.
+   the ones it doesn't. Which funds say so is a
+   tick on the :class:`~finance.models.WorkdayFund` rows rather than a constant,
+   so it can be changed when Workday renumbers.
 
    It says **nothing whatever about where LNL's own money came from.**
    810-FD is the agency fund the entire 226-AG account sits in, so every
@@ -3594,11 +3599,13 @@ Table                Holds
                      queue's form in. Exact and starts-with matches are
                      treated as lookups and answer the box; *contains* is
                      treated as a guess and is only offered
-``FinanceSettings``  One row: the month the fiscal year starts, the Workday
-                     fund that means "student organization" for a client
-                     whose category doesn't say, how many years
-                     the filter bar offers, and the billing digest's two
-                     limits
+``WorkdayFund``      The Workday funds a client can pay from: number, name,
+                     order, and whether it means "student organization" for
+                     a client whose category doesn't say
+``FinanceSettings``  One row: the month the fiscal year starts, how many years
+                     the filter bar offers, how near an encumbrance must be
+                     to warn and how far one stretches, and the billing
+                     digest's two limits
 ``ServiceColor``     The color of each service category on the service-mix
                      chart, keyed to the events app's own ``Category`` row so a
                      rename does not lose it
@@ -3617,6 +3624,24 @@ and the admin hides the button entirely once money is recorded against the row, 
 a category can never take transactions with it. A project tag in use is kept the
 same way (tick *Archived*). Bills and fund transfers are for superusers to repair
 there, and only shown to anyone else who may view them.
+
+Events, clients and bills store a Workday fund's **number**, not a link to its
+row: it is what Workday, the books file and older records have. The label is
+looked up when it is shown (``get_workday_fund_display``), retired rows
+included, and a number that is no row's reads as ``777-FD``. The forms take their
+choices from ``workday_fund_choices``, which adds the number the record already
+has. A number in use can't be changed or deleted in the admin.
+
+**What the admin refuses, and what it says.** ``Billing``, ``MultiBilling`` and
+``FundTransfer`` are read-only but to a superuser, with *View on site* to the
+finance page that changes one; a multi-bill's charges are read-only to everyone,
+because changing one works the total out again. A closed year is only read there,
+and a superuser deleting it reopens it. Workday lines, overrides and books
+transfers are logs. Everything else saves, and a warning says when it moved a
+closed year's figures (``BooksAdmin.day_field``), every year's
+(``SaysWhatMoves.moves``) or a bill already sent. The fiscal year's first month is
+a superuser's. An entry deleted there does not go back on its encumbrance, as
+removing it on its finance page does, and the page says so first.
 
 Some tables carry a default in code so a fresh install works before anyone
 configures anything: :data:`finance.models.DEFAULT_SERVICE_COLORS` colors the
@@ -3753,8 +3778,10 @@ group's permissions wholesale and is not something to run on a live site
 ===================  =========================================================
 Group                Finance permissions
 ===================  =========================================================
-Officer              All ten. The Treasurer is an Officer, and this is the
-                     Treasurer's tool.
+Officer              All ten, with the admin's own permissions on
+                     ``WorkdayFund`` and ``FinanceSettings`` (``0025``). The
+                     Treasurer is an Officer, and this is the Treasurer's
+                     tool.
 Every other group    None. Active members cannot see the finance pages.
 ===================  =========================================================
 
@@ -3785,7 +3812,8 @@ Setting up a new install
 2. Load ``fixtures/groups.json`` with the other fixtures. It is what gives
    Officers the finance permissions; see *Who holds them*.
 3. In the admin, open *Finance lists and settings* > *Finance Configuration* and check
-   the month the fiscal year starts and the student organization fund (810).
+   the month the fiscal year starts, and in *Workday Funds* that 810 is
+   marked as student organizations'.
 4. **Import as far back as you mean to settle.** The books start on the first
    day of the fiscal year of the earliest line on file, and every imported line
    joins the queue, so importing FY19 puts every year since in it.

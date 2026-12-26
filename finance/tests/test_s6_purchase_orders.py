@@ -13,7 +13,6 @@ from decimal import Decimal
 from django.db.models import QuerySet
 from django.urls import reverse
 
-from finance import suggestions
 from finance.activity import _allocate
 from finance.encumbrances import draw_whole_encumbrance
 from finance.models import (FiscalYearClose, FRLineItem, ParsedTransaction, PurchaseOrder, PurchaseOrderLine,
@@ -28,7 +27,7 @@ from finance.tests.util import fund
 
 
 #: How far an encumbrance stretches over a larger bill, as a fraction of the bill.
-STRETCH = suggestions.ENCUMBRANCE_STRETCH
+STRETCH = Decimal('0.10')
 
 
 class StretchLimitTests(POQueueTestCase):

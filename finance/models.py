@@ -38,7 +38,7 @@ import reversion
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.core.exceptions import SuspiciousFileOperation, ValidationError
-from django.core.validators import MinValueValidator, RegexValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import DatabaseError, models, transaction
 from django.db.models import Count, OuterRef, Prefetch, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce, Round
@@ -259,6 +259,7 @@ MONTH_CHOICES = tuple(
     (n, datetime.date(2000, n, 1).strftime('%B')) for n in range(1, 13))
 
 
+@reversion.register()
 class FinanceSettings(models.Model):
     """
     The handful of finance settings that are institutional policy rather than
@@ -270,11 +271,6 @@ class FinanceSettings(models.Model):
         help_text="WPI's runs July–June, so FY26 is Jul 2025 – Jun 2026 and is named for the year it ends in. "
                   "Changing this moves every transaction ever recorded into different fiscal years, so change it "
                   "only if WPI moves its year.")
-    student_org_workday_fund = models.PositiveIntegerField(
-        default=810, verbose_name="Student organization fund",
-        help_text="The Workday fund number that marks a client as a student organization "
-                  "(810 for 810-FD), and any other fund a department. Only used when the "
-                  "client's category doesn't say what its events count as.")
     fiscal_years_back = models.PositiveSmallIntegerField(
         default=6, verbose_name="Past years in the picker",
         help_text="How many previous fiscal years the filter bar offers.")
@@ -290,6 +286,15 @@ class FinanceSettings(models.Model):
         default=21, verbose_name="Billing digest: waiting on approval after (days)",
         help_text="The weekly billing digest lists an ISD still waiting for the client to approve it "
                   "this many days after it was created in Workday.")
+    encumbrance_close_percent = models.PositiveSmallIntegerField(
+        default=25, validators=[MaxValueValidator(100)], verbose_name="Warn about encumbrances within (%)",
+        help_text="A Workday line in the queue warns about an open encumbrance whose amount is this close to its own. "
+                  "Raise it to be warned about more of them, and lower it for fewer. It changes only the warning.")
+    encumbrance_stretch_percent = models.PositiveSmallIntegerField(
+        default=10, validators=[MaxValueValidator(100)], verbose_name="Stretch an encumbrance by up to (%)",
+        help_text="How much more than its encumbrance a charge may be, as a percent of the charge, and still be covered "
+                  "and close it. Past that, the rest of the line stays in the queue. Encumbrances within it are also "
+                  "suggested first. Matches already made stay as they are.")
 
     class Meta:
         verbose_name = "Finance Configuration"
@@ -482,7 +487,7 @@ def fiscal_year_choices(back=None, forward=None, also=()):
 # * ClientType is *derived* from the linked event (client_type_answer): its
 #   own tick and category, its client's category, then the Workday fund. It is
 #   never stored or chosen on an entry. Which group a client counts as is data:
-#   the client categories and the student organization fund.
+#   the client categories and the Workday funds.
 # * FundBehaviour is what the year-end close and the balance page branch on.
 #   The funds themselves are rows anyone can add; how money in one behaves at
 #   June 30 is one of three things SGA does, and a fourth would need code.
@@ -663,15 +668,34 @@ def default_fund_source():
         None)
 
 
-def student_org_workday_fund():
-    """
-    The Workday fund that marks a client as a student organization (810-FD)
-    when its category doesn't say (:func:`client_type_answer`).
+def workday_funds():
+    """ ``{810: <WorkdayFund>}``, every fund there is, retired ones too, in the order the forms offer them. """
+    return _cached('workday_funds', lambda: {fund.number: fund for fund in WorkdayFund.objects.all()}, {})
 
-    A :class:`FinanceSettings` field rather than a constant: it is a number
-    Workday assigns, and Workday renumbers things.
+
+def is_student_org_fund(number):
     """
-    return finance_settings().student_org_workday_fund
+    Whether a Workday fund marks a client as a student organization (810-FD
+    does) when its category doesn't say (:func:`client_type_answer`). A retired
+    fund still answers for the records that have it.
+    """
+    fund = workday_funds().get(number)
+    return fund is not None and fund.is_student_org
+
+
+def workday_fund_name(number):
+    """ A stored fund number in words, "Gift (220-FD)", or as Workday writes it when it is no row's. """
+    if number is None:
+        return ''
+    return str(workday_funds().get(number) or '%s-FD' % number)
+
+
+def workday_fund_choices(*kept):
+    """ The funds a form offers: the active ones, and each of ``kept``, which the record on the form has already. """
+    funds = workday_funds()
+    return [(number, str(fund)) for number, fund in funds.items() if fund.is_active or number in kept] + [
+        (number, workday_fund_name(number)) for number in dict.fromkeys(kept)
+        if number is not None and number not in funds]
 
 
 def client_of(event):
@@ -827,11 +851,10 @@ def changes_client_type(org, fund):
 
 
 def _client_type_of_fund(fund):
-    """ A student org for SGA's student-org fund, a department for any other, unknown for none. """
+    """ A student org for a fund marked as student organizations', a department for any other, unknown for none. """
     if fund is None:
         return ClientType.UNKNOWN
-    return (ClientType.STUDENT_ORG if fund == student_org_workday_fund()
-            else ClientType.DEPARTMENT)
+    return ClientType.STUDENT_ORG if is_student_org_fund(fund) else ClientType.DEPARTMENT
 
 
 def _services_of(event):
@@ -918,6 +941,7 @@ class Vocabulary(models.Model):
         return super().save(*args, **kwargs)
 
 
+@reversion.register(follow=['suggestion_rules'])
 class SpendCategory(Vocabulary):
     """ What LNL spent money on: the categories on the dashboard pie. """
     color = models.CharField(
@@ -937,6 +961,7 @@ class SpendCategory(Vocabulary):
         verbose_name_plural = "LNL Spend Categories"
 
 
+@reversion.register()
 class FundSource(Vocabulary):
     """ Which fund paid for something. """
     description = models.TextField(blank=True)
@@ -944,8 +969,8 @@ class FundSource(Vocabulary):
         max_length=192, blank=True, verbose_name="Workday fund codes",
         help_text="Comma-separated Fund codes from the export that mean this fund and "
                   "only this fund. A line whose Fund matches is filled in automatically, "
-                  "so only list a code that names this fund alone. 810-FD is "
-                  "on all of LNL's spending and says nothing about whose money it was. "
+                  "so only list a code that names this fund alone. The code on "
+                  "all of LNL's spending says nothing about whose money it was. "
                   "Leave blank and this fund is never chosen for you.")
     draws_on = models.CharField(
         max_length=16, choices=DrawsOn.choices, blank=True, default=DrawsOn.NOTHING,
@@ -1001,6 +1026,41 @@ class FundSource(Vocabulary):
     def is_reimbursed(self):
         """ Whether SGA pays this money back after LNL has spent it. """
         return self.behaviour == FundBehaviour.REIMBURSED
+
+
+@reversion.register()
+class WorkdayFund(models.Model):
+    """
+    A fund in Workday that a client or an event can pay from ("Gift (220-FD)"),
+    as the worktag forms list them.
+
+    Not a :class:`FundSource`, which is where LNL's own money is charged.
+    Events, clients and bills keep the number, not a link to the row, so a
+    record reads the same in Workday, in the books file and here. A retired
+    fund leaves the forms and still names the records that have it.
+    """
+    number = models.PositiveIntegerField(
+        unique=True, help_text="Workday's number for it: 810 for 810-FD. It can't change once a client, an event or a "
+                               "bill has it. If Workday renumbers a fund, add the new number and retire this one.")
+    name = models.CharField(max_length=64, help_text="What the forms call it. The number is added after it.")
+    is_student_org = models.BooleanField(
+        default=False, verbose_name="Student organizations' fund",
+        help_text="A client paying from it counts as a student organization, and one paying from any other fund as a "
+                  "department. Only used when the client's category doesn't say what its events count as. Past years "
+                  "are counted again too.")
+    sort_order = models.PositiveIntegerField(default=0, help_text="Lower numbers appear first in dropdowns.")
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Untick to retire a fund. Records that have it keep it; it stops being offered for new ones.")
+
+    objects = VocabularyQuerySet.as_manager()
+
+    class Meta:
+        ordering = ('sort_order', 'number')
+        verbose_name = "Workday Fund"
+
+    def __str__(self):
+        return '%s (%s-FD)' % (self.name, self.number)
 
 
 def workday_fund_map():
@@ -1096,6 +1156,7 @@ def own_fund_for_account(code):
     return account_own_funds().get(code)
 
 
+@reversion.register()
 class RevenueSource(Vocabulary):
     """
     Where non-event revenue came from: SGA's three kinds of payment, a donation, gear sold, cash.
@@ -1180,6 +1241,7 @@ def source_given_back(kind):
     return deposit_source() if kind == FundingKind.BUDGET else reimbursement_source()
 
 
+@reversion.register()
 class PartitionCode(models.Model):
     """
     The organization codes that say which side of the Event Production /
@@ -1291,6 +1353,7 @@ def service_colors():
         row.category.name: row.color for row in ServiceColor.objects.select_related('category')}, {})
 
 
+@reversion.register()
 class ColumnAlias(models.Model):
     """
     An extra spelling of a Workday CSV column.
@@ -1327,6 +1390,7 @@ def column_aliases():
         {})
 
 
+@reversion.register()
 class SuggestionRule(models.Model):
     """
     One "if the Workday line looks like this, suggest that category" rule.

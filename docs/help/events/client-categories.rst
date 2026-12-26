@@ -43,8 +43,8 @@ LNL itself                 LNL's own
 Joke/Test                  Whatever the Workday fund says
 =========================  ============================================================================================
 
-A client with no category goes by the Workday fund too: the student organization fund (810) is a student organization,
-and any other fund a department. With no category and no fund, its events are *Not classified*.
+A client with no category goes by the Workday fund too: a fund marked as student organizations' (810) is a student
+organization, and any other fund a department. With no category and no fund, its events are *Not classified*.
 
 Officers with access to the admin can add a category or change what one counts as, under `Client categories`. Leave
 `Counts as` empty to go by the fund.

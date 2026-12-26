@@ -58,7 +58,7 @@ from data.dates import day_end, midnight
 from events import terms
 
 from finance.models import (ISD_NUMBER_FORMAT, ZERO, Billing, DrawsOn, FundSource, MultiBilling, local_day, started_between,
-                            SuggestionRule, default_fund_source, dollars, fiscal_year_for,
+                            SuggestionRule, default_fund_source, dollars, finance_settings, fiscal_year_for,
                             fund_source_for_tracking, fund_source_for_workday_fund, money,
                             normalize_isd_number, normalize_sga_reference, normalize_term,
                             own_fund_for_account, refund_window, reimbursement_source,
@@ -2480,17 +2480,27 @@ def lookups_for_form(suggestions):
 ENCUMBRANCE_LOOKBACK_DAYS = 365
 ENCUMBRANCE_LOOKAHEAD_DAYS = 30
 
-#: Within this fraction of the bank amount, an encumbrance is close enough to
-#: be worth warning about on the row itself. Everything inside the date window
-#: is still offered in the picker (a badly estimated match is still a match,
-#: and only a person can tell) but a $900 encumbrance and a $12 charge should
-#: not put a warning on each other, or the warning stops being read.
-ENCUMBRANCE_CLOSE_ENOUGH = Decimal('0.25')
 
-#: How far an encumbrance stretches over a charge bigger than it, as a fraction
-#: of the charge (see :func:`finance.encumbrances.encumbrance_draw`). Stretching
-#: is never silent: any charge over what was encumbered is reported as a warning.
-ENCUMBRANCE_STRETCH = Decimal('0.10')
+def encumbrance_close_enough():
+    """
+    Within this fraction of the bank amount, an encumbrance is close enough to
+    be worth warning about on the row itself. Everything inside the date window
+    is still offered in the picker (a badly estimated match is still a match,
+    and only a person can tell) but a $900 encumbrance and a $12 charge should
+    not put a warning on each other, or the warning stops being read. A quarter
+    to start, set in Finance Configuration.
+    """
+    return Decimal(finance_settings().encumbrance_close_percent) / 100
+
+
+def encumbrance_stretch():
+    """
+    How far an encumbrance stretches over a charge bigger than it, as a fraction
+    of the charge (see :func:`finance.encumbrances.encumbrance_draw`). Stretching
+    is never silent: any charge over what was encumbered is reported as a warning.
+    A tenth to start, set in Finance Configuration.
+    """
+    return Decimal(finance_settings().encumbrance_stretch_percent) / 100
 
 
 def encumbrance_match_score(entry, txn):
@@ -2511,7 +2521,7 @@ def encumbrance_match_score(entry, txn):
     1. **What it fails to cover**, ignoring a shortfall small enough that the
        encumbrance will stretch over it; see
        :func:`finance.encumbrances.draw_from_encumbrance`, which does the
-       stretching, and :data:`ENCUMBRANCE_STRETCH`, which bounds it.
+       stretching, and :func:`encumbrance_stretch`, which bounds it.
     2. **Whether the payee is named** in what somebody typed.
     3. **How much would be left over**, so the tightest sufficient encumbrance
        is offered ahead of a larger one that would also do.
@@ -2527,7 +2537,7 @@ def encumbrance_match_score(entry, txn):
     uncovered = max(target - reserved, ZERO)
     # A shortfall this small is the estimate being an estimate, and the draw
     # will cover the line anyway, so it is not held against the match.
-    if uncovered <= target * ENCUMBRANCE_STRETCH:
+    if uncovered <= target * encumbrance_stretch():
         uncovered = ZERO
     surplus = max(reserved - target, ZERO)
 
@@ -2582,11 +2592,11 @@ def suggest_encumbrance_matches(txn, limit=8, encumbrances=None):
 
 
 def _close_enough(amount, txn):
-    """ Whether ``amount`` is within :data:`ENCUMBRANCE_CLOSE_ENOUGH` of the line. """
+    """ Whether ``amount`` is within :func:`encumbrance_close_enough` of the line. """
     target = abs(money(txn.net_amount))
     if not target:                                          # pragma: no cover
         return False
-    return abs(abs(money(amount)) - target) / target <= ENCUMBRANCE_CLOSE_ENOUGH
+    return abs(abs(money(amount)) - target) / target <= encumbrance_close_enough()
 
 
 def encumbrance_match_label(entry, txn):

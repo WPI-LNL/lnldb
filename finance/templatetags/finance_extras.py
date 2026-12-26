@@ -23,11 +23,19 @@ from django.template.defaultfilters import date as date_filter
 from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
+from django.utils.text import get_text_list
 
 from data.templatetags.lnldb_tags import or_dash
-from finance.models import dollars, fiscal_year_bounds
+from finance.models import dollars, fiscal_year_bounds, partition_codes
 
 register = template.Library()
+
+
+@register.simple_tag
+def guarded_accounts():
+    """ The Projection accounts whose money needs a reason to count as Event Production, as "315-AG". """
+    return get_text_list([code['code'] for code in partition_codes()
+                          if code['is_projection'] and code['crossing_requires_reason']], 'or')
 
 
 @register.simple_tag

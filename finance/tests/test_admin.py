@@ -19,11 +19,14 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from events.tests.generators import Event2019Factory
+from events.tests.generators import Event2019Factory, OrgFactory
 from finance.admin import ColumnAliasAdmin, VocabularyAdmin
 from finance.importers import COLUMN_ALIASES
-from finance.models import (Billing, ColumnAlias, FinanceSettings, FRLineItem, FundingRequest, ParsedTransaction, PartitionCode,
-                            RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayTransaction)
+from finance.models import (BalanceCheckpoint, Billing, ColumnAlias, FinanceSettings, FiscalYearClose, FRLineItem,
+                            FundingRequest, FundTransfer, MultiBilling, MultiBillingCharge, ParsedTransaction,
+                            PartitionCode, RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayFund,
+                            WorkdayTransaction, reset_finance_cache)
+from finance.templatetags.finance_extras import guarded_accounts
 from finance.tests.util import category, fund
 
 
@@ -51,7 +54,8 @@ class AdminSmokeTests(TestCase):
             self.assertEqual(response.status_code, 200, model.__name__)
 
     def test_the_add_pages_load_where_adding_is_allowed(self):
-        for model in (SpendCategory, SuggestionRule, PartitionCode, ColumnAlias, ServiceColor):
+        for model in (SpendCategory, SuggestionRule, PartitionCode, ColumnAlias, ServiceColor, WorkdayFund, Billing,
+                      MultiBilling, FundTransfer, BalanceCheckpoint, ParsedTransaction, FundingRequest):
             url = reverse('admin:%s_%s_add' % (model._meta.app_label, model._meta.model_name))
             self.assertEqual(self.client.get(url).status_code, 200, model.__name__)
 
@@ -110,10 +114,15 @@ class AdminSmokeTests(TestCase):
         self.assertContains(page, '<textarea name="notes" cols="40" rows="10"')
 
     def test_no_dropdown_lists_every_event_or_person(self):
-        """ These tables only grow, so the key is typed as a number. """
-        self.assertNotContains(self.client.get(reverse('admin:finance_billing_add')), '<select name="event"')
-        self.assertNotContains(self.client.get(reverse('admin:finance_parsedtransaction_add')),
-                               '<select name="created_by"')
+        """ These tables only grow, so one is picked by typing its name. """
+        for model, names in (('billing', ('event',)), ('multibilling', ('org', 'events')),
+                             ('fundtransfer', ('created_by',)), ('balancecheckpoint', ('entered_by',)),
+                             ('parsedtransaction', ('parent_transaction', 'linked_event', 'linked_multibill',
+                                                    'refund_of', 'created_by'))):
+            form = self.client.get(reverse('admin:finance_%s_add' % model)).context['adminform'].form
+            for name in names:
+                with self.subTest(model=model, name=name):
+                    self.assertIn('admin-autocomplete', str(form[name]))
 
 
 class RowsThatNameAnEventTests(TestCase):
@@ -122,12 +131,13 @@ class RowsThatNameAnEventTests(TestCase):
     def test_they_take_seeing_all_of_an_event(self):
         event = Event2019Factory.create(event_name='Invented Banquet', visibility='officers')
         rows = [Billing.objects.create(event=event, amount=10, date_billed=datetime.date(2026, 1, 5)),
+                MultiBilling.objects.create(name='Lanterns', amount=10, date_billed=datetime.date(2026, 1, 5)),
                 ParsedTransaction.objects.create(description='Gel', amount=10, linked_event=event,
                                                  effective_date=datetime.date(2026, 1, 5))]
         user = get_user_model().objects.create_user(username='clerk', email='clerk@example.com', password='x', is_staff=True)
         self.client.force_login(user)
         own = Permission.objects.filter(content_type__app_label='finance',
-                                        content_type__model__in=['billing', 'parsedtransaction'])
+                                        content_type__model__in=['billing', 'multibilling', 'parsedtransaction'])
         site_wide = Permission.objects.filter(content_type__app_label='events', codename__in=[
             'view_hidden_event', 'event_view_sensitive', 'view_event_billing'])
         for row in rows:
@@ -344,3 +354,155 @@ class ServiceColorAdminTests(TestCase):
         from events.tests.generators import CategoryFactory
         color = ServiceColor.objects.create(category=CategoryFactory(), color='#4E79A7')
         self.assertIn('#4E79A7', site._registry[ServiceColor].swatch(color))
+
+
+class AdminTestCase(TestCase):
+    """ A superuser and an officer who may use the admin for everything of finance's. """
+
+    def setUp(self):
+        self.root = get_user_model().objects.create_superuser(username='root8', email='root8@example.com', password='x')
+        self.officer = get_user_model().objects.create_user(username='officer', email='o@example.com', password='x',
+                                                            is_staff=True)
+        self.officer.user_permissions.set(Permission.objects.filter(
+            content_type__app_label='finance', codename__regex='^(add|change|delete|view)_'))
+        self.client.force_login(self.root)
+        self.addCleanup(reset_finance_cache)
+
+    def post(self, row, **values):
+        """ Save a row's page with ``values`` changed, as the browser sends it. Gives what the next page says. """
+        url = reverse('admin:%s_%s_change' % (row._meta.app_label, row._meta.model_name), args=[row.pk])
+        page = self.client.get(url)
+        data = {}
+        for form in [page.context['adminform'].form] + [
+                inline.formset.management_form for inline in page.context['inline_admin_formsets']]:
+            for box in form:
+                value = box.field.prepare_value(box.value())
+                if isinstance(value, bool):
+                    value = 'on' if value else None
+                if value not in (None, ''):
+                    data[box.html_name] = value
+                    if box.field.show_hidden_initial:
+                        data[box.html_initial_name] = value
+        answer = self.client.post(url, {**data, **values}, follow=True)
+        self.assertEqual(answer.redirect_chain[0][1], 302, answer.context.get('errors'))
+        return ' '.join(map(str, answer.context['messages']))
+
+
+class BillsAreReadHereTests(AdminTestCase):
+    def setUp(self):
+        super().setUp()
+        self.event = Event2019Factory.create(event_name='Paper Lantern Night')
+        self.bill = Billing.objects.create(event=self.event, amount=100, date_billed=datetime.date(2027, 1, 1))
+        self.multi = MultiBilling.objects.create(name='Lanterns', amount=200, date_billed=datetime.date(2027, 1, 1),
+                                                 org=OrgFactory.create())
+        self.multi.events.add(self.event)
+        self.charge = MultiBillingCharge.objects.create(multibilling=self.multi, kind=MultiBillingCharge.ONE_OFF,
+                                                        description='String', quantity=1, unit_price=20)
+        self.transfer = FundTransfer.objects.create(
+            account=PartitionCode.objects.get(code='226-AG'), date=datetime.date(2025, 9, 1), amount=10,
+            from_fund=fund('legacy'), to_fund=fund('sga_budget'), description='Kites')
+
+    def test_only_a_superuser_changes_one(self):
+        self.officer.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label='events', codename__in=['view_hidden_event', 'event_view_sensitive', 'view_event_billing']))
+        self.client.force_login(self.officer)
+        for row, link in ((self.bill, reverse('events:detail', args=[self.event.pk]) + '#billing'),
+                          (self.multi, reverse('finance:multibill-detail', args=[self.multi.pk])),
+                          (self.transfer, reverse('finance:balances') + '?fy=2026')):
+            at = 'admin:finance_%s_' % row._meta.model_name
+            with self.subTest(row=row):
+                page = self.client.get(reverse(at + 'change', args=[row.pk]))
+                self.assertContains(page, 'href="%s"' % link)
+                self.assertNotContains(page, 'name="_save"')
+                for url in (reverse(at + 'change', args=[row.pk]), reverse(at + 'delete', args=[row.pk]),
+                            reverse(at + 'add')):
+                    self.assertEqual(self.client.post(url, {'post': 'yes'}).status_code, 403)
+                self.assertTrue(type(row).objects.filter(pk=row.pk).exists())
+                self.client.force_login(self.root)
+                self.assertContains(self.client.get(reverse(at + 'change', args=[row.pk])), 'name="_save"')
+                self.client.force_login(self.officer)
+
+    def test_changing_a_sent_bill_says_the_client_has_the_old_one(self):
+        self.assertNotIn('already', self.post(self.bill, amount='110'))
+        for name, word, amount in (('sent_on', 'sent', '120'), ('date_paid', 'paid', '130')):
+            Billing.objects.filter(pk=self.bill.pk).update(**{name: datetime.date(2027, 1, 2)})
+            self.assertIn('had been %s already' % word, self.post(self.bill, amount=amount))
+
+    def test_a_multi_bills_charges_are_only_shown(self):
+        self.post(self.multi, **{'charges-0-id': self.charge.pk, 'charges-0-unit_price': '900'})
+        self.charge.refresh_from_db()
+        self.assertEqual(self.charge.unit_price, 20)
+
+    def test_an_events_bill_links_to_where_it_is_changed(self):
+        page = self.client.get(reverse('admin:events_event2019_change', args=[self.event.pk]))
+        self.assertContains(page, 'href="%s#billing"' % reverse('events:detail', args=[self.event.pk]))
+
+
+class NothingChangesQuietlyTests(AdminTestCase):
+    """ The admin can move a closed year's figures or a balance, and says so when it does. """
+
+    def setUp(self):
+        super().setUp()
+        FiscalYearClose.objects.create(fiscal_year=2026)
+        self.account = PartitionCode.objects.get(code='226-AG')
+
+    def entry(self, day):
+        return ParsedTransaction.objects.create(amount=-10, effective_date=day, fund_source=fund('legacy'),
+                                                lnl_spend_category=category('consumables'), description='Kites')
+
+    def test_a_closed_years_records(self):
+        closed, still_open = datetime.date(2025, 9, 1), datetime.date(2026, 9, 1)
+        balance = BalanceCheckpoint.objects.create(account=self.account, as_of=closed, balance=10)
+        self.assertIn('FY26 is closed', self.post(balance, balance='20'))
+        self.assertIn('FY26 is closed', self.post(self.entry(closed), amount='-12'))
+        self.assertNotIn('is closed', self.post(self.entry(still_open), amount='-12'))
+        # Moved out of the closed year counts as well.
+        self.assertIn('FY26 is closed', self.post(self.entry(closed), effective_date='2026-09-01'))
+        self.assertNotIn('is closed', self.post(self.entry(closed)))  # nothing changed
+
+    def test_deleting_in_a_closed_year(self):
+        for ticked in (False, True):
+            entry = self.entry(datetime.date(2025, 9, 1))
+            url = reverse('admin:finance_parsedtransaction_' + ('changelist' if ticked else 'delete'),
+                          args=[] if ticked else [entry.pk])
+            page = self.client.post(url, {'post': 'yes', 'action': 'delete_selected', '_selected_action': [entry.pk]},
+                                    follow=True)
+            self.assertContains(page, 'FY26 is closed')
+            self.assertFalse(ParsedTransaction.objects.filter(pk=entry.pk).exists())
+
+    def test_the_delete_page_of_an_entry_says_what_its_own_page_does_too(self):
+        url = reverse('admin:finance_parsedtransaction_delete', args=[self.entry(datetime.date(2026, 9, 1)).pk])
+        self.assertContains(self.client.get(url), 'puts its money back on its encumbrance')
+
+    def test_settings_that_move_every_year(self):
+        self.assertIn('Check Balances', self.post(fund('legacy'), behaviour='returns'))
+        self.assertIn('Check Balances', self.post(self.account, worktag='cost_center'))
+        self.assertIn('Check Balances', self.post(FinanceSettings.load(), fiscal_year_start_month='8'))
+        self.assertNotIn('Check Balances', self.post(fund('sga_budget'), description='Ours for the year'))
+
+    def test_an_officer_sets_all_but_the_month_the_year_starts(self):
+        self.client.force_login(self.officer)
+        self.post(FinanceSettings.load(), fiscal_year_start_month='3', encumbrance_close_percent='30')
+        settings = FinanceSettings.objects.get()
+        self.assertEqual((settings.fiscal_year_start_month, settings.encumbrance_close_percent), (7, 30))
+
+    def test_an_account_a_fund_is_held_in_is_not_deleted(self):
+        admin = site._registry[PartitionCode]
+        request = self.client.get(reverse('admin:finance_partitioncode_changelist')).wsgi_request
+        self.assertFalse(admin.has_delete_permission(request, self.account))
+        self.assertTrue(admin.has_delete_permission(request, PartitionCode.objects.create(code='999-AG')))
+
+    def test_a_closed_year_is_only_read_and_a_superuser_reopens_it(self):
+        close = FiscalYearClose.objects.get()
+        url = reverse('admin:finance_fiscalyearclose_change', args=[close.pk])
+        self.assertNotContains(self.client.get(url), 'name="_save"')
+        self.assertContains(self.client.get(reverse('admin:finance_fiscalyearclose_delete', args=[close.pk])),
+                            'This reopens the year')
+        self.client.force_login(self.officer)
+        self.assertEqual(self.client.post(reverse('admin:finance_fiscalyearclose_delete', args=[close.pk]),
+                                          {'post': 'yes'}).status_code, 403)
+
+    def test_the_projection_notice_names_the_accounts_that_are_guarded(self):
+        self.assertEqual(guarded_accounts(), '315-AG')
+        PartitionCode.objects.create(code='999-AG', is_projection=True, crossing_requires_reason=True)
+        self.assertEqual(guarded_accounts(), '315-AG or 999-AG')

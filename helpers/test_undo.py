@@ -12,11 +12,11 @@ from access.models import Access, AccessLevel, AccessRequest, KeyRing, RequestLi
 from analytics.models import ChargeKind
 from data.tests.util import ViewTestCase
 from events.models import ClientCategory
-from events.tests.generators import OrgFactory
+from events.tests.generators import Event2019Factory, OrgFactory
 from finance.corrections import move_side
 from finance.models import (BalanceCheckpoint, BudgetCategory, Encumbrance, FRLineItem, FiscalYearClose, FundingRequest,
-                            FundSource, FundTransfer, ParsedTransaction, PartitionCode, ProjectTag, SpendCategory,
-                            WorkdayTransaction)
+                            FundSource, FundTransfer, MultiBilling, MultiBillingCharge, ParsedTransaction,
+                            PartitionCode, ProjectTag, SpendCategory, SuggestionRule, WorkdayFund, WorkdayTransaction)
 
 DAY = datetime.date(2026, 9, 15)
 
@@ -133,6 +133,55 @@ class UndoTests(GoesBack):
 
 
 class BooksUndoTests(GoesBack):
+    def test_finances_lists_go_back(self):
+        account = PartitionCode.objects.create(code='999-AG', notes='Kites')
+        source = FundSource.objects.create(name='Kites', slug='kites', description='Kites')
+        for row, name in ((account, 'notes'), (source, 'description'),
+                          (WorkdayFund.objects.create(number=999, name='Kites'), 'name'),
+                          (SuggestionRule.objects.create(match_field='memo', match_mode='word', pattern='Kites',
+                                                         spend_category=SpendCategory.objects.first()), 'pattern')):
+            with self.subTest(model=type(row).__name__):
+                version = saved(row)
+                type(row).objects.filter(pk=row.pk).update(**{name: 'Lanterns'})
+                self.assertEqual(self.go_back(version), '')
+                self.assertEqual(getattr(type(row).objects.get(pk=row.pk), name), 'Kites')
+
+    def test_a_spend_category_goes_back_with_its_rules(self):
+        kind = SpendCategory.objects.create(name='Kites', slug='kites')
+        rule = SuggestionRule.objects.create(match_field='memo', match_mode='word', pattern='string',
+                                             spend_category=kind)
+        version = saved(kind)
+        kind.delete()
+        self.assertEqual(self.go_back(version, 'recover'), '')
+        self.assertEqual(SpendCategory.objects.get(slug='kites').suggestion_rules.get().pattern, rule.pattern)
+
+    def test_order_changed_in_the_list_is_in_the_history(self):
+        fund = WorkdayFund.objects.get(number=220)
+        listed = WorkdayFund.objects.all()
+        data = {'form-TOTAL_FORMS': len(listed), 'form-INITIAL_FORMS': len(listed), '_save': 'Save'}
+        for n, row in enumerate(listed):
+            data.update({'form-%d-id' % n: row.pk, 'form-%d-sort_order' % n: 5 if row == fund else row.sort_order,
+                         'form-%d-is_active' % n: 'on'})
+        self.client.post(reverse('admin:finance_workdayfund_changelist'), data)
+        self.assertEqual([v.field_dict['sort_order'] for v in Version.objects.get_for_object(fund)], [5])
+
+    def test_a_multi_bill_goes_back_with_the_charges_its_total_is_of(self):
+        bill = MultiBilling.objects.create(name='Kites', amount=20, date_billed=DAY, org=OrgFactory.create())
+        bill.events.add(Event2019Factory.create())
+
+        def charge(name):
+            return MultiBillingCharge.objects.create(multibilling=bill, kind=MultiBillingCharge.ONE_OFF,
+                                                     description=name, quantity=1, unit_price=20)
+        kept = charge('String')
+        version = saved(bill)
+        charge('Reel')
+        MultiBillingCharge.objects.filter(pk=kept.pk).update(unit_price=30)
+        MultiBilling.objects.filter(pk=bill.pk).update(amount=50)
+        self.assertEqual(self.go_back(version), '')
+        bill.refresh_from_db()
+        self.assertEqual((bill.amount, [(row.description, row.unit_price) for row in bill.charges.all()]),
+                         (20, [('String', 20)]))
+
     def request_with_money(self, kind='request'):
         """A request, or a budget, with one line, and that line's version."""
         fr = FundingRequest.objects.create(name='FY27 Kites', kind=kind, fiscal_year=2027,

@@ -606,6 +606,36 @@
         "bookstransfer"
       ],
       [
+        "add_workdayfund",
+        "finance",
+        "workdayfund"
+      ],
+      [
+        "change_workdayfund",
+        "finance",
+        "workdayfund"
+      ],
+      [
+        "delete_workdayfund",
+        "finance",
+        "workdayfund"
+      ],
+      [
+        "view_workdayfund",
+        "finance",
+        "workdayfund"
+      ],
+      [
+        "change_financesettings",
+        "finance",
+        "financesettings"
+      ],
+      [
+        "view_financesettings",
+        "finance",
+        "financesettings"
+      ],
+      [
         "add_filmshowing",
         "projection",
         "filmshowing"

@@ -44,17 +44,17 @@ def fund_mismatch(org):
     """What to say when a client's category and its Workday fund disagree about whether it is a student organization,
     else None. Its events count as the category says, or as the fund does when the category doesn't say
     (``finance.models.client_type_answer``), so the page says which."""
-    from finance.models import student_org_workday_fund
+    from finance.models import is_student_org_fund
     category = org.category
     if category is None or org.workday_fund is None or category.counts_as == category.CountsAs.INTERNAL:
         return None
-    fund_says = org.workday_fund == student_org_workday_fund()
+    fund_says = is_student_org_fund(org.workday_fund)
     category_says = (category.counts_as == category.CountsAs.STUDENT_ORG if category.counts_as
                      else category.expects_sga_funding)
     if fund_says == category_says:
         return None
     counts = category.get_counts_as_display().lower() if category.counts_as else (
         'student organization' if fund_says else 'department')
-    return "It is down as %s, but its Workday fund (%s) %s the student organization fund. Finance counts it as %s %s, from the " \
+    return "It is down as %s, but its Workday fund (%s) %s a student organization fund. Finance counts it as %s %s, from the " \
            "%s." % (category, org.workday_fund, 'is' if fund_says else "isn't", 'an' if counts[0] in 'aeiou' else 'a',
                     counts, 'category' if category.counts_as else 'fund')

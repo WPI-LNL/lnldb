@@ -56,7 +56,7 @@ LEDGER = [finance.ParsedTransaction, finance.Encumbrance, finance.PurchaseOrderL
 LOADED = ['projects.csv', 'funding_requests.csv', 'budget_categories.csv', 'funding_request_lines.csv',
           'workday_lines.csv', 'purchase_orders.csv', 'purchase_order_lines.csv', 'encumbrances.csv', 'entries.csv',
           'checkpoints.csv', 'year_closes.csv', 'transfers.csv', 'overrides.csv']
-REFERENCE = ['settings.csv', 'accounts.csv', 'spend_categories.csv', 'funds.csv', 'revenue_sources.csv',
+REFERENCE = ['settings.csv', 'workday_funds.csv', 'accounts.csv', 'spend_categories.csv', 'funds.csv', 'revenue_sources.csv',
              'service_colours.csv', 'column_aliases.csv', 'suggestion_rules.csv']
 #: Read, so a file that has them is a whole file, and left alone unless ``Options.take_billing``.
 BILLING = ['bills.csv', 'multibills.csv', 'multibill_events.csv', 'multibill_charges.csv', 'bill_emails.csv',
@@ -446,6 +446,8 @@ class Loader:
             settings = finance.FinanceSettings._base_manager.first() or finance.FinanceSettings()
             self.fill(settings, fmt.BY_NAME['settings.csv'], rows[0], skip=('id',))
             settings.save()
+            if not self.books.sheets['workday_funds.csv']:
+                self.mark_student_fund(_int(rows[0].get('student_org_workday_fund')))
         for name in REFERENCE[1:-1]:
             sheet = fmt.BY_NAME[name]
             made = taken = 0
@@ -469,6 +471,16 @@ class Loader:
             if made:
                 self.report.notes.append("%s: %s made here, %s matched." % (name, made, taken))
         self.load_rules()
+
+    @staticmethod
+    def mark_student_fund(number):
+        """A file from before the funds were rows says which one marks a student organization in its settings."""
+        if number is None:
+            return
+        finance.WorkdayFund.objects.exclude(number=number).filter(is_student_org=True).update(is_student_org=False)
+        finance.WorkdayFund.objects.update_or_create(number=number, defaults={'is_student_org': True}, create_defaults={
+            'is_student_org': True, 'name': 'Student Organization'})
+        finance.reset_finance_cache('workday_funds')
 
     def reference_row(self, sheet, row, key):
         """The row here that one row of reference data is for, with the file's values and not yet saved: the one with

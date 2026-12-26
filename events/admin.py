@@ -6,14 +6,17 @@ repairs.
 """
 import datetime
 
+from django import forms
 from django.contrib import admin, messages
 from django.db.models import Q
+from django.urls import reverse
 from polymorphic.admin import PolymorphicChildModelAdmin, PolymorphicParentModelAdmin
 
 from finance.models import Billing
 from helpers.admin import (KeepsMixin, KeepsPurposeMixin, OldRecordAdmin, ReadOnlyAdmin, VersionAdmin, cannot_open,
                            flag_action, last_of)
 from . import models
+from .fields import WorkdayFundField, keep_fund
 
 
 class Rows(admin.TabularInline):
@@ -43,12 +46,18 @@ class Rows(admin.TabularInline):
         return self._read_once(db_field, request, super().formfield_for_manytomany(db_field, request, **kwargs))
 
 
+def bill_page(bill):
+    """Where an event's bills are changed: the Billing tab of the event's page."""
+    return reverse('events:detail', args=[bill.event_id]) + '#billing'
+
+
 class EventBillingInline(Rows):
     """An event's bills, to read only: they are changed on the site's bill pages, which make finance's checks."""
     model = Billing
     extra = 0
     can_delete = False
     named_after = ('event',)
+    view_on_site = staticmethod(bill_page)
 
     def has_add_permission(self, request, obj=None):
         return False
@@ -211,7 +220,17 @@ class EventAdmin(SeesAllOfAnEvent, VisibilityByHand, PolymorphicChildModelAdmin,
     raw_id_fields = [*PEOPLE, 'crew', 'crew_chief']
 
 
+class PaysFrom(forms.ModelForm):
+    """An event's or a client's page, with the Workday funds as a menu (``finance.WorkdayFund``)."""
+    workday_fund = WorkdayFundField(required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        keep_fund(self)
+
+
 class Event2019Admin(SeesAllOfAnEvent, VisibilityByHand, PolymorphicChildModelAdmin, EventVersionAdmin):
+    form = PaysFrom
     # django-polymorphic's child admin picks its own history templates, ending in Django's,
     # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
     object_history_template = "reversion/object_history.html"
@@ -424,6 +443,7 @@ class ClientCategoryAdmin(admin.ModelAdmin):
 
 
 class OrgAdmin(VersionAdmin):
+    form = PaysFrom
     list_display = ('name', 'shortname', 'category', 'exec_email', 'user_in_charge', 'archived')
     list_filter = ('category', 'archived')
     # Sorting clients after the deploy: a page of categories set at once, then Save, and Archive as an action.

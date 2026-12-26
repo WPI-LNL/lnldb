@@ -52,6 +52,7 @@ lnl-books-2026-12-11.zip
   manifest.json           format version, lnldb commit, who exported and when, and per file: columns, row count, SHA-256
   totals.csv              control figures taken at export (see "Checking the result")
   settings.csv            finance settings
+  workday_funds.csv
   spend_categories.csv    reference data ...
   funds.csv
   revenue_sources.csv
