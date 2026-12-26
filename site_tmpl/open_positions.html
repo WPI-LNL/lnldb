@@ -6,7 +6,6 @@
 
 {% block title %}Open positions | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Open positions{% endblock %}
-{% block page_sub %}{% if events %}On {{ events|length }} confirmed event{{ events|length|pluralize }}{% endif %}{% endblock %}
 {% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'events:open-positions-board' %}">Full screen</a>{% endblock %}
 
 {% block page %}

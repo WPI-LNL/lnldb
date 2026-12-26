@@ -63,7 +63,7 @@ fills them in.
 
 #. In Workday, run the **Purchase Order Status - CR V2** report for 226-AG for the whole fiscal year, and export it to
    Excel. Run it for the whole year every time: what is already encumbered or charged is recognized and skipped.
-#. On the `Queue` tab, click `Import an export` and drop the file onto the box. You can drop the journal export with it;
+#. Click `Import Workday export` at the right of the Finance tabs and drop the file onto the box. You can drop the journal export with it;
    the journal is imported first. Uploading the report needs permission to edit the subledger as well as to import,
    since it encumbers money. Without it, the queue says so and nothing is imported, not even a journal export dropped
    with it: upload the journal export on its own instead.

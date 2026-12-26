@@ -183,12 +183,12 @@ confirmed or turned down, but not the *Not ours* ones. *Gear still
 out* lists the rentals of LNL's gear with a line ticked Out and not Back.
 
 ``BaseEvent.status`` is the word pages and calendars show: the status, and once the event is reviewed, where its bill is
-(To Be Billed, Awaiting Payment, Paid, No Bill Needed). It reads the event's bills, multi-bills and *No bill needed*
+(To be billed, Awaiting payment, Paid, No bill needed). It reads the event's bills, multi-bills and *No bill needed*
 record, so a list that shows it fetches them with the events through ``events.models.with_bills``, or each reviewed
 event costs up to five queries. A list that shows services or crew chiefs passes its page of events through
 ``events.models.with_2012`` too, because a 2012 event keeps those on itself. *Paid* goes by the
 latest bill, as finance's pages do (:func:`~finance.calculators.latest_bill`): an event whose first bill was paid and
-which was then billed again is Awaiting Payment until the new bill is paid. ``events.progress.next_step`` says
+which was then billed again is Awaiting payment until the new bill is paid. ``events.progress.next_step`` says
 what happens next as a sentence for the top of the event page. ``events.progress.tab_flags`` puts the same thing on the
 tab it concerns: crew chiefs still needed on Crew before the event, reports still due on Reports after it. Both, and the
 *Upcoming* and *Pending billing review* lists, take an event to end with its last part, such as a strike, as the job

@@ -114,7 +114,7 @@ to every event that can be billed, so it is still there. If the events are for d
 confirm before billing them together. See :doc:`multibills`.
 
 
-No Bill Needed
+No bill needed
 --------------
 
 Some reviewed events are never billed. Click `No bill needed` beside the event and choose why:

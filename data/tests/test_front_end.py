@@ -6,6 +6,7 @@ jQuery, all loaded by ``site_tmpl/partials/_vendor_assets.html``, and keeps the 
 Nearly all scan the source rather than render pages, so they catch a Bootstrap 3 class pasted into
 a template nobody happens to open in a test.
 """
+import datetime
 import os
 import pathlib
 import re
@@ -657,7 +658,7 @@ class ShellTests(TestCase):
                      '.lnl-views, .lnl-scopes, .nav-pills { --bs-nav-link-padding-y: .7rem; }'):
             self.assertIn(rule, sheet[touch:])
             self.assertNotIn(rule, sheet[:touch])
-        self.assertRegex(sheet[touch:], r'\.lnl-footer a \{\s*padding-top: \.6rem;')
+        self.assertRegex(sheet[touch:], r'\.lnl-footer a \{\s*padding-top: \.8rem;')
 
     def test_a_pickers_matches_are_as_wide_as_its_box_on_a_phone(self):
         """ django-ajax-selects keeps the list to 60% of the page, narrower than the box on a phone. """
@@ -700,10 +701,79 @@ class ShellTests(TestCase):
                      '.alert li:has(> a:not(.btn)) { padding: .45rem 0; }'):
             self.assertIn(rule, sheet[touch:])
             self.assertNotIn(rule, sheet[:touch])
-        self.assertRegex(sheet[touch:], r'\.alert a:not\(\.btn\), \.lnl-footer a \{\s*padding-top: \.6rem;')
+        self.assertRegex(sheet[touch:], r'\.alert a:not\(\.btn\) \{\s*padding-top: \.6rem;')
         # The title beside the larger tick is as tall as it and stops short of it.
         self.assertIn('> td:is([data-col="title"], [data-col="event_name"]) { min-height: 2.75rem; padding-right: 3.25rem; }',
                       sheet[touch:])
+
+    def test_a_link_on_its_own_is_38px_and_its_row_as_tall(self):
+        """ It was 34px, in rows of 30px, so a press near its edge was the next row's. A link among words, or one of
+        several in a cell, stays smaller, or it would answer for the line over it. On a touch screen only. """
+        sheet = css('lnl-theme.css')
+        touch = sheet.index('@media (pointer: coarse) {\n    .btn, .btn-lg')
+        alone = re.search(r'\.table a:not\(\.btn, a ~ a, a ~ \* > a, :has\(~ a, ~ \* > a\)\)[^{}]*\{\s*padding-top: \.8rem;\s*padding-bottom: \.8rem;',
+                          sheet)
+        self.assertGreater(alone.start(), touch)
+        rows = '.table > :not(caption) > * > :where(:has(> a:not(.btn), > * > a:not(.btn)), thead > :has(a) > *) { padding-top: .66rem; padding-bottom: .66rem; }'
+        self.assertIn(rows, sheet[touch:])
+        self.assertNotIn(rows, sheet[:touch])
+
+    def test_the_edge_of_a_box_can_be_seen(self):
+        """ A box to type in or pick from shows by its edge: 3:1 on every surface one sits on, in both modes. It was
+        1.3:1. The lines of cards and tables keep the quiet color. """
+        sheet = css('lnl-theme.css')
+        edges = re.findall(r'--lnl-field-border:\s*(#[0-9a-fA-F]{6})', sheet)
+        self.assertEqual(len(edges), 2)
+        for mode, page in ((0, '#ffffff'), (1, '#212529')):
+            surfaces = [re.findall(r'--lnl-surface-%s:\s*(#[0-9a-fA-F]{6})' % name, sheet)[mode] for name in ('faint', 'soft', 'tint')]
+            for surface in [page] + surfaces:
+                self.assertGreaterEqual(contrast(edges[mode], surface), 3, '%s, %s mode' % (surface, ('light', 'dark')[mode]))
+        self.assertIn('.form-control, .form-select, .input-group-text { border-color: var(--lnl-field-border); }', sheet)
+        self.assertIn('.form-control:focus, .form-select:focus { border-color: var(--bs-primary); }', sheet)
+        self.assertRegex(sheet, r'\.lnl-picker-one \.results_on_deck > div \{[^}]*solid var\(--lnl-field-border\)')
+        self.assertIn(':root .EasyMDEContainer :is(.editor-toolbar, .CodeMirror) { border-color: var(--lnl-field-border); }', sheet)
+        self.assertEqual(re.findall(r'--bs-border-color: (.*?);', sheet), ['var(--lnl-border)'] * 2)
+        self.assertRegex(css('finance.css'), r'#fin-fr-lines textarea \{[^}]*border: 1px solid var\(--lnl-field-border\)')
+
+    def test_a_table_of_lines_stacks_on_a_touch_tablet(self):
+        """ It scrolled sideways there, with the X that removes a line off the screen. """
+        query = '@media screen and (max-width: 767.98px), screen and (max-width: 991.98px) and (pointer: coarse) {'
+        sheet = css('lnl-theme.css')
+        stacked = [sheet[found.end():].split('\n}')[0] for found in re.finditer(re.escape(query), sheet)]
+        self.assertTrue(any('.lnl-lines:not(.lnl-new-services *) > tbody > tr > td { display: block; width: 100%; }' in part for part in stacked))
+        self.assertTrue(any('.lnl-new-services :is(table, tbody, tr, td) { display: block; width: 100%; }' in part for part in stacked))
+        self.assertRegex(sheet, r'\(min-width: 992px\) \{\s*\.lnl-lines td > :is\(select')  # wider boxes only where it doesn't stack
+        self.assertRegex(css('finance.css'), re.escape(query) + r'\s*#fin-fr-lines > tbody')
+
+    def test_a_week_of_films_is_a_card_on_a_phone(self):
+        """ Its days were off the side of the screen. Each box says its day, and the film's box says Film. """
+        from django.forms import formset_factory
+        from projection.forms import DateEntryFormSetBase
+        weeks = formset_factory(DateEntryFormSetBase, extra=0, can_delete=True)(initial=[{'date': datetime.date(2027, 1, 16)}])
+        page = render_to_string('formset_crispy_generic.html', {'formset': weeks})
+        self.assertIn('lnl-weeks', page)
+        self.assertEqual(re.findall(r'<td data-label="(\w+)" data-col="day">', page), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+        self.assertIn('<td data-label="Film">', page)
+        self.assertRegex(css('lnl-theme.css'), r'\.lnl-weeks > tbody > tr \{\s*display: grid; grid-template-columns: repeat\(7,')
+
+    def test_a_notices_events_stack_on_a_phone(self):
+        """ Four columns ran off a 360px screen. Only a narrow screen stacks them, and only this email says so. """
+        from emails import previews
+        page = previews.build('meeting-notice')[1]
+        phone = page[page.index('@media (max-width: 480px)'):page.index('</style>')]
+        self.assertIn('.lnl-events td { display: block !important; }', phone)
+        self.assertIn('<table class="lnl-events"', page)
+        self.assertNotIn('lnl-events', previews.build('crew-list')[1])
+
+    def test_buttons_in_the_tab_row_give_way_to_the_tabs(self):
+        """ Where the tabs don't fit beside them they keep only their icons, so every one has an icon or is short, and the
+        row is measured before it is drawn. """
+        row = read(os.path.join(TEMPLATES, 'admin.nav.html'))
+        self.assertIn("['is-tight', 'is-tighter'].forEach(", row)
+        sheet = css('lnl-theme.css')
+        self.assertIn('.is-tight .lnl-tab-actions .btn:has(> .bi) {', sheet)
+        self.assertIn('.is-tighter .lnl-area-action-label {', sheet)
+        self.assertNotIn('is-bare', sheet)
 
     def test_a_row_of_tabs_hides_its_bar_on_touch(self):
         """ The rule that hides it comes before the row's own "thin", which won. Finance's billing tabs had their own. """
@@ -735,7 +805,7 @@ class ShellTests(TestCase):
         """ "Assigned crew" was cut in the crew form, and an entry's Description was narrower than its Note. """
         self.assertIn('.lnl-lines select[name$="-tier"] { min-width: 9.5rem; }', css('lnl-theme.css'))
         sheet = css('finance.css')
-        desktop = sheet[sheet.index('@media print, (min-width: 768px) {\n    .lnl-lines > tbody > tr > td:has('):]
+        desktop = sheet[sheet.index('(min-width: 768px) and (pointer: fine) {\n    .lnl-lines > tbody > tr > td:has('):]
         desktop = desktop[:desktop.index('\n}')]  # a phone stacks the boxes, each as wide as the screen
         self.assertIn('#fin-split-table td:has(> input[name$="-description"]) { width: 22%; }', desktop)
 

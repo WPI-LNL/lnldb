@@ -9,7 +9,7 @@ each line for you; your job is mostly to read and confirm.
     **Permission Required:** Import Workday CSV exports, Create and edit subledger entries, Settle Workday lines
 
     Importing needs permission to import Workday transactions, and settling lines needs permission to edit the subledger
-    and settle Workday lines. Officers have both. If you do not see `Import an export` on the `Queue` tab, your role
+    and settle Workday lines. Officers have both. If you do not see `Import Workday export` beside the Finance tabs, your role
     does not allow importing.
 
 -----
@@ -41,7 +41,7 @@ gets a revenue source, such as *Cash Sale and Deposits* or *Donations*.
 Import the File
 ---------------
 
-#. Open the `Queue` tab and click `Import an export`, or click `Import Workday export` at the right of the Finance tabs.
+#. Click `Import Workday export` at the right of the Finance tabs.
 #. Drop the file onto the box, or click `browse for a file`, then click `Import`. Tick `Preview only` if you just want to
    look at what is in the file.
 #. **Check the confirmation page before going on.** (A file with no new lines skips it.) It says how many new lines

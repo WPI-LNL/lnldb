@@ -2,7 +2,6 @@
 
 {% block title %}Programs | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Programs{% endblock %}
-{% block page_sub %}{% with count=sections.0.1|length %}{{ count }} program{{ count|pluralize }}{% endwith %}{% endblock %}
 
 {% block page %}
     {% for title, items in sections %}

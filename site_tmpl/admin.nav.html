@@ -75,14 +75,38 @@
                         {% endfor %}
                     </ul>
                 </nav>
-                {% if shell.actions %}
+                {% if shell.actions or shell.names_page and shell.page_buttons %}
                     <div class="lnl-area-actions">
+                        {# This tab's own buttons, then the area's, which keep their place on every tab. #}
+                        {% if shell.names_page and shell.page_buttons %}<div class="lnl-tab-actions">{{ shell.page_buttons }}</div>{% endif %}
                         {% for act in shell.actions %}
                             <a class="btn {% if forloop.first %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ act.url }}"{% if act.icon %} title="{{ act.label }}"{% endif %}>
                                 {% if act.icon %}<i class="bi bi-{{ act.icon }}" aria-hidden="true"></i> <span class="lnl-area-action-label">{{ act.label }}</span>{% else %}{{ act.label }}{% endif %}
                             </a>
                         {% endfor %}
                     </div>
+                    <script>
+                        /* Where the tabs don't fit beside the buttons, the page's buttons keep only their icons, then the
+                           area's too. Here and not in lnl.js, so the row is right the first time it is drawn. */
+                        (function (row) {
+                            var tabs = row.querySelector('.lnl-tabs-wrap');
+                            row.querySelectorAll('.lnl-tab-actions .btn:not([title])').forEach(function (button) {
+                                if (button.querySelector('.bi')) { button.title = button.textContent.trim(); }
+                            });
+                            function fit() {
+                                row.classList.remove('is-tight', 'is-tighter');
+                                ['is-tight', 'is-tighter'].forEach(function (step) {
+                                    if (tabs.scrollWidth > tabs.clientWidth + 1) { row.classList.add(step); }
+                                });
+                            }
+                            fit();
+                            if (window.ResizeObserver) {
+                                var watch = new ResizeObserver(fit);
+                                watch.observe(row);
+                                watch.observe(row.querySelector('.lnl-area-actions'));
+                            }
+                        })(document.currentScript.parentElement);
+                    </script>
                 {% endif %}
             </div>
             {% if shell.views %}

@@ -454,8 +454,8 @@ class CalendarTests(ViewTestCase):
 
     def test_the_bills_loaded_with_a_list_say_the_same_status(self):
         today = timezone.localdate()
-        made = {'Paid': self.billed('One', paid=today), 'Awaiting Payment': self.billed('Two', paid=False),
-                'No Bill Needed': self.billed('Three', no_bill=True), 'To Be Billed': self.billed('Four'),
+        made = {'Paid': self.billed('One', paid=today), 'Awaiting payment': self.billed('Two', paid=False),
+                'No bill needed': self.billed('Three', no_bill=True), 'To be billed': self.billed('Four'),
                 'Paid ': self.billed('Five', paid=today, multi=True)}
         loaded = {event.pk: event for event in with_bills(BaseEvent.objects.filter(pk__in=[e.pk for e in made.values()]))}
         for words, event in made.items():

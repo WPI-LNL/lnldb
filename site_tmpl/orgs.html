@@ -8,7 +8,7 @@
 {% endcomment %}
 {% block title %}Clients | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Clients{% endblock %}
-{% block page_sub %}<span id="client-count">{{ orgs|length }}</span> {% if archived %}archived {% endif %}client{{ orgs|length|pluralize }}{% if not archived %}, not counting archived ones{% endif %}{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline"><span id="client-count">{{ orgs|length }}</span> {% if archived %}archived {% endif %}client{{ orgs|length|pluralize }}{% if not archived %}, not counting archived ones{% endif %}</span>{% endblock %}
 
 {% block page %}
     <form class="lnl-filters d-print-none" method="get">

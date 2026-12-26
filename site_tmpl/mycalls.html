@@ -7,8 +7,6 @@
 
 {% block title %}My calls | Lens and Lights at WPI{% endblock %}
 {% block page_title %}My calls{% endblock %}
-{# The event goes under the title, where a long name fits on a phone, and the button stays two words. #}
-{% block page_sub %}{% if checked_in.event %}You're checked in to {{ checked_in.event }}.{% endif %}{% endblock %}
 {% block page_actions %}
     {% if checked_in %}
         <a class="btn btn-primary" href="{% url 'events:crew-checkout' %}">Check out</a>
@@ -18,6 +16,7 @@
 {% endblock %}
 
 {% block page %}
+    {% if checked_in.event %}<p>You're checked in to {{ checked_in.event }}.</p>{% endif %}
     {% for record in unfinished %}
         <div class="alert alert-warning" role="alert">
             You checked in to {{ record.event }} at {{ record.checkin|when }} and never checked out.

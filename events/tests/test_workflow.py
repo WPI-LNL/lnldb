@@ -239,7 +239,7 @@ class JobTests(TestCase):
         for over, words in ((True, 'ready to close'), (False, 'closes by itself once over')):
             event = workflow.move(event_at(S.CONFIRMED, over=over), S.REVIEWED, user)
             event = BaseEvent.objects.get(pk=event.pk)
-            self.assertEqual(event.status, 'No Bill Needed')
+            self.assertEqual(event.status, 'No bill needed')
             self.assertIn(words, next_step(event)[1])
 
     def test_the_page_says_whether_the_bill_is_made_and_sent(self):

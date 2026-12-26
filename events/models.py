@@ -650,12 +650,12 @@ class BaseEvent(PolymorphicModel):
     @property
     def status(self):
         """The one word pages and calendars show for where the event stands: its status, and once it is reviewed, where
-        its bill is (To Be Billed, Awaiting Payment, Paid or No Bill Needed). A page that shows it for many events loads
+        its bill is (To be billed, Awaiting payment, Paid or No bill needed). A page that shows it for many events loads
         their bills first (``with_bills``), or each reviewed one asks for its own."""
         if self.state == State.REVIEWED and self.kind.billable:
             if self.billings.all() or self.multibillings.all():
-                return "Paid" if self.paid else "Awaiting Payment"
-            return "No Bill Needed" if hasattr(self, 'no_bill_needed') else "To Be Billed"
+                return "Paid" if self.paid else "Awaiting payment"
+            return "No bill needed" if hasattr(self, 'no_bill_needed') else "To be billed"
         return self.get_state_display()
 
     @property

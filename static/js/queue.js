@@ -4,15 +4,18 @@
     'use strict';
 
     /* ---- Import panel -----------------------------------------------------
-       Folded away behind a button. Importing happens once a month; the rest of
-       the month this page is for settling lines, so the drop zone stays out of
-       the way. */
-    $('#fin-import-toggle').on('click', function () {
-        var $button = $(this);
-        var open = $('#fin-import-panel').toggleClass('is-folded').hasClass('is-folded') === false;
-        $button.attr('aria-expanded', open ? 'true' : 'false')
-               .toggleClass('btn-primary', open).toggleClass('btn-outline-secondary', !open);
-    });
+       Folded away behind the tab row's Import Workday export. Importing happens
+       once a month; the rest of the month this page is for settling lines, so the
+       drop zone stays out of the way. Here the link opens it without loading the
+       page again, which would lose what is typed in the rows. */
+    var $panel = $('#fin-import-panel');
+    $('a.btn[href$="?import=1"]').filter(function () { return $panel.length; })
+        .attr({ 'aria-controls': 'fin-import-panel', 'aria-expanded': String(!$panel.hasClass('is-folded')) })
+        .on('click', function (event) {
+            if (event.ctrlKey || event.metaKey || event.shiftKey) { return; }
+            event.preventDefault();
+            $(this).attr('aria-expanded', String(!$panel.toggleClass('is-folded').hasClass('is-folded')));
+        });
 
     /* ---- The per-row fold --------------------------------------------------
        Project, the event a cost was hired in for, the request SGA took money

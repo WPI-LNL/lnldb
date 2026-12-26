@@ -168,7 +168,7 @@
 .lnl-page-title code { font-size: var(--lnl-fs-caption); font-weight: 400; vertical-align: 3px; }
 .fin-page-note { font-size: var(--lnl-fs-body); font-weight: 400; color: var(--lnl-muted); }
 @media screen and (max-width: 575.98px) { .fin-page-note { display: block; } }
-.lnl-page-actions .dropdown-menu { min-width: 170px; }
+:is(.lnl-page-actions, .lnl-tab-actions) .dropdown-menu { min-width: 170px; }
 
 
 /* ---- Panels ---------------------------------------------------------------
@@ -694,7 +694,7 @@ input.hidden-file-input { display: none; }
     height: 30px;
     padding: 3px 8px;
     font-size: var(--lnl-fs-body);
-    border: 1px solid var(--lnl-border-strong);
+    border: 1px solid var(--lnl-field-border);
     border-radius: var(--bs-border-radius);
     background-color: var(--lnl-surface);  /* the color alone: a select's arrow is its background image */
     box-shadow: none;
@@ -810,8 +810,6 @@ input.hidden-file-input { display: none; }
     color: var(--lnl-muted);
 }
 
-/* A one-value picker's chosen name stands in its box (lnl-theme.css, "Pickers"), so it takes the box's border here. */
-.fin-field .lnl-picker-one .results_on_deck > div { border-color: var(--lnl-border-strong); }
 .fin-field .results_on_deck .ui-helper-hidden-accessible { display: none; }
 
 /* Revealed by routing.js only when the answer leaves the account's own side. */
@@ -835,8 +833,8 @@ input.hidden-file-input { display: none; }
 .fin-remainder.is-balanced { color: var(--lnl-ok); }
 .fin-remainder.is-unbalanced { color: var(--lnl-alert); }
 .lnl-lines > tbody > tr > td > input[type="checkbox"] { margin-top: 5px; }  /* level with the boxes beside it */
-/* A line stacked on a phone (lnl-lines) leaves out the SGA line's name while its fund draws on no request. */
-@media screen and (max-width: 767.98px) {
+/* A stacked line (lnl-lines) leaves out the SGA line's name while its fund draws on no request. */
+@media screen and (max-width: 767.98px), screen and (max-width: 991.98px) and (pointer: coarse) {
     .lnl-lines > tbody > tr > td:has(> .fin-cell-group:first-child[style*="none"]) { display: none; }
 }
 
@@ -1216,7 +1214,9 @@ input.hidden-file-input { display: none; }
     #fin-budget-lines > tbody > tr.fin-budget-group { background: var(--lnl-surface-soft); }
     .fin-budget-group > td { border-top: 0 !important; }
     .fin-budget-entries > td { padding: 0 !important; }
-
+}
+/* The funding request form's lines stack on a touch tablet too, as every table of lines does. */
+@media screen and (max-width: 767.98px), screen and (max-width: 991.98px) and (pointer: coarse) {
     #fin-fr-lines > tbody > tr.fin-fr-row > td { padding-bottom: .2rem; }
     #fin-fr-lines > tbody > tr.fin-fr-row > td:has(.fin-approval:not([hidden])) { padding-bottom: 22px; }
     #fin-fr-lines > tbody > tr.fin-fr-row > td.lnl-row-remove { padding-top: .2rem; }
@@ -1233,8 +1233,8 @@ input.hidden-file-input { display: none; }
     #fin-fr-lines :is(input[type="text"], input[type="number"], select, textarea) { font-size: var(--lnl-fs-section); }
     .fin-tree-node { padding-top: .75rem; padding-bottom: .75rem; }
     .lnl-table > tbody > tr.fin-fold-row > td { padding-top: .85rem; padding-bottom: .85rem; }
-    /* On a tablet the table scrolls sideways before an amount is cut off. */
-    @media print, (min-width: 768px) {
+    /* Too wide to stack, the table scrolls sideways before an amount is cut off. */
+    @media print, (min-width: 992px) {
         #fin-fr-lines .fin-money input { min-width: 9rem; }
         #fin-fr-lines td > :is(select, input[name$="-name"]) { min-width: 10.5rem; }
     }
@@ -1273,15 +1273,18 @@ input.hidden-file-input { display: none; }
 .fin-po-table select[name$="-project_tag"] { min-width: 120px; }
 .fin-po-table .fin-note { white-space: normal; }  /* or a long caption pushes the last columns off the screen */
 :is(.fin-po-table, #fin-split-table, #fin-encumbrance-lines) select[name$="-fund_source"] { min-width: 180px; }
-/* The columns with the longest names take the room that is left, the line picker's only while it shows. */
-@media print, (min-width: 768px) {
+/* The columns with the longest names take the room that is left, the line picker's only while it shows. Not on a touch
+   tablet, where the lines stack. */
+@media print, (min-width: 992px), (min-width: 768px) and (pointer: fine) {
     .lnl-lines > tbody > tr > td:has(> .fin-cell-group:not([style*="none"]) > select[name$="-fr_line_target"]) { width: 260px; }
     /* An entry's Description was the narrowest box and cut two words while its Note took the room left: it has the first
        call on that room. No wider minimum, which would make the table scroll on a 1200px screen. */
     #fin-split-table td:has(> input[name$="-description"]) { width: 22%; }
     .lnl-lines > tbody > tr > td:has(> select[name$="-lnl_spend_category"]) { width: 170px; }
 }
-@media screen and (max-width: 767.98px) { .fin-po-table.lnl-lines > tbody > tr { padding-right: 0; } }  /* no X to leave room for */
+@media screen and (max-width: 767.98px), screen and (max-width: 991.98px) and (pointer: coarse) {
+    .fin-po-table.lnl-lines > tbody > tr { padding-right: 0; }  /* no X to leave room for */
+}
 
 /* ---- Touch screens --------------------------------------------------------
    Boxes, ticks and small buttons with a size of their own above, at the size a thumb needs: 44px alone, 38px in

@@ -10,7 +10,6 @@
 {% block title %}Preferences | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'accounts:detail' request.user.pk %}">&larr; Your profile</a>{% endblock %}
 {% block page_title %}Preferences{% endblock %}
-{% block page_sub %}Slack messages go to the Slack account with your email address, {{ request.user.email|default:"once you add one to your profile" }}.{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-prefs" novalidate>
@@ -21,6 +20,7 @@
 
         <section class="lnl-section" aria-labelledby="prefs-notify-title">
             <h2 class="lnl-section-title" id="prefs-notify-title">Notifications</h2>
+            <p class="lnl-section-note">Slack messages go to the Slack account with your email address, {{ request.user.email|default:"once you add one to your profile" }}.</p>
             <table class="table lnl-pref-table">
                 <thead>
                     <tr><th scope="col">When</th><th scope="col" class="lnl-pref-channel">Email</th><th scope="col" class="lnl-pref-channel">Slack</th></tr>

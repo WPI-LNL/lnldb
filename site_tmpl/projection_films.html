@@ -6,7 +6,7 @@
     what it means on every other list of events.
 {% endcomment %}
 {% block title %}{{ h2 }} | Lens and Lights at WPI{% endblock %}
-{% block page_sub %}{% if events %}{{ events.paginator.count }} film{{ events.paginator.count|pluralize }}{% endif %}{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{% if events %}{{ events.paginator.count }} film{{ events.paginator.count|pluralize }}{% endif %}</span>{% endblock %}
 
 {% block page %}
 {% if not events %}

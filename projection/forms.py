@@ -300,7 +300,7 @@ class DateEntryFormSetBase(forms.Form):
 
     # Nobody types the week's Saturday: the page writes it out, and this box only sends it back.
     date = forms.DateField(label="Saturday", widget=forms.HiddenInput)
-    # Wide enough to read a title on a phone, where the table scrolls sideways
+    # Wide enough to read a title where the week is a row of a table
     name = forms.CharField(required=False, label="Film", widget=forms.TextInput(attrs={'style': 'min-width: 12rem'}))
 
     monday = forms.BooleanField(required=False, label="Mon")

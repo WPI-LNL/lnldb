@@ -51,7 +51,7 @@ in the ``unsub`` block.
 
 - **Styles are inline.** Gmail, Outlook and phone clients each drop some or all of a ``<style>`` block, so every style
   that matters is written on the element. The block in the base only declares the light color scheme and adds the
-  phone padding and the link color.
+  phone padding and the link color. An email with a table of its own adds its phone rules in the ``phone_styles`` block.
   An email takes its pieces from ``site_tmpl/emails/parts/``: ``title.html``, ``heading.html``, ``button.html`` (the
   yellow button) and ``event.html`` with ``event.txt`` (an event's name, place, times, services and link; ``client``
   adds who is billed). Don't write a new style in an email's own template.

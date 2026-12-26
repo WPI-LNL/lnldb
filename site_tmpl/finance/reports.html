@@ -3,7 +3,7 @@
 {% load finance_extras %}
 
 {% block page_title %}Reports{% endblock %}
-{% block page_sub %}{% year_dates filter_state.fiscal_year %}{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{% year_dates filter_state.fiscal_year %}</span>{% endblock %}
 
 {% block page %}
     <div class="card">

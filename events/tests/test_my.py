@@ -139,7 +139,6 @@ class MyViewTest(ViewTestCase):
         for event, hours in ((self.e, '1.25'), (self.e2, '1.00')):
             Hours.objects.create(event=event, user=self.user, hours=hours)
         page = self.client.get(reverse("my:events"))
-        self.assertContains(page, '2.25 hours worked in all')
         self.assertContains(page, '<th class="lnl-num">2.25</th>')
 
     def test_event_files(self):

@@ -49,7 +49,7 @@ How money moves through it
 
     Workday: Find Journal Lines for one account, exported as .xlsx or .csv
         |
-        |  Queue > Import an export                  finance.importers
+        |  Import Workday export (tab row)           finance.importers
         v
     Bank lines (WorkdayTransaction), every one of them
         |  never edited after import

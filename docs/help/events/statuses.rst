@@ -19,8 +19,8 @@ Declined                LNL said no                                             
 Canceled                Either side called it off                                       Nothing
 ======================  ==============================================================  ===============================
 
-Once an event that can be billed is reviewed, the site says where its bill is instead of *Reviewed*: *To Be Billed*,
-*Awaiting Payment*, *Paid* or *No Bill Needed*.
+Once an event that can be billed is reviewed, the site says where its bill is instead of *Reviewed*: *To be billed*,
+*Awaiting payment*, *Paid* or *No bill needed*.
 
 Who can see it
 --------------

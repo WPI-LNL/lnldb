@@ -216,18 +216,18 @@ class ShellTests(TestCase):
         self.assertEqual(labels(reverse('access:keys')), [])
         self.client.force_login(self.admin)
         page = self.client.get(reverse('orgs:list')).content.decode()
-        self.assertIn('Add client', page.split('lnl-page-actions')[1].split('</div>')[0])
-        self.assertNotIn('Add client', page.split('lnl-area-actions')[1].split('</header>')[0])
+        self.assertIn('Add client', page.split('class="lnl-tab-actions')[1].split('</div>')[0])
+        self.assertEqual(page.count('Add client</a>'), 1)
 
     def test_a_list_starts_with_one_blue_button(self):
-        """ The area's when it has one, and the page's own is gray under it; else the page's own. """
+        """ The area's when it has one, and the page's own is gray beside it; else the page's own. """
         self.client.force_login(self.admin)
-        for name in ('orgs:list', 'events:programs', 'events:calendar', 'accounts:officers', 'access:list',
-                     'finance:projects', 'finance:multibill-list', 'finance:fr-list'):
+        for name in ('orgs:list', 'events:programs', 'events:calendar', 'accounts:officers', 'access:list', 'my:calls',
+                     'finance:projects', 'finance:balances', 'finance:queue', 'finance:fr-list', 'finance:multibill-list'):
             with self.subTest(page=name):
-                page = self.client.get(reverse(name)).content.decode()
-                header = page.split('class="lnl-page-actions')[1].split('</div>')[0]
-                bar = page.split('lnl-area-actions')[1].split('</header>')[0] if 'lnl-area-actions' in page else ''
+                page = self.client.get(reverse(name) + '?import=1').content.decode()
+                bar = page.split('class="lnl-area-actions')[1].split('</header>')[0] if 'class="lnl-area-actions' in page else ''
+                header = page.split('class="lnl-page-actions')[1].split('</div>')[0] if 'class="lnl-page-actions' in page else ''
                 self.assertEqual((bar + header).count('btn-primary'), 1)
 
     def test_a_page_a_tab_opens_does_not_draw_its_title_again(self):
@@ -242,20 +242,39 @@ class ShellTests(TestCase):
             with self.subTest(page=name):
                 self.assertNotIn('is-tab', self.client.get(reverse(name)).content.decode())
 
-    def test_every_tab_of_an_area_has_the_line_or_none_has(self):
-        """ So the page starts at the same height on each. Where there is a line, it has something on it. """
+    def test_a_page_a_tab_opens_starts_right_under_the_tabs(self):
+        """ Its header holds the title and what paper needs, and nothing that shows on screen: no way back, no line of
+        facts, no button. So its first content is at the same place on every tab and view. Home has its greeting. """
         self.client.force_login(self.admin)
-        for area in AREAS:
-            bare = {}
-            for tab in _shell_for(self.admin, area.tabs[0].url_for(self.admin))['tabs']:
-                if tab.external:
-                    continue
-                page = self.client.get(tab.url).content.decode()
-                self.assertIn('lnl-page-head is-tab', page, tab.url)
-                bare[tab.label] = 'is-bare' in page
-                if bare[tab.label]:
-                    self.assertIn('<div class="lnl-page-actions d-print-none"></div>', page, tab.url)
-            self.assertEqual(len(set(bare.values())), 1, bare)
+        seen, todo = set(), [area.tabs[0].url_for(self.admin) for area in AREAS]
+        while todo:
+            address = todo.pop()
+            if address in seen:
+                continue
+            seen.add(address)
+            shell = _shell_for(self.admin, address)
+            todo += [link.url for link in shell['tabs'] + shell['views'] if not getattr(link, 'external', False)]
+            if address == reverse('home'):
+                continue
+            with self.subTest(page=address):
+                page = self.client.get(address, follow=True).content.decode()
+                head = re.search(r'<div class="lnl-page-head is-tab [^"]*">(.*?)</div>\s*</div>', page, re.S).group(1)
+                shown = re.sub(r'<h1.*?</h1>|<span class="d-none d-print-inline">.*?</span>\s*(?=</div>|$)', '', head, flags=re.S)
+                self.assertEqual(re.sub(r'<[^>]*>', '', shown).strip(), '')
+                self.assertNotIn('lnl-page-actions', page)
+        self.assertGreater(len(seen), 40)
+
+    def test_a_pages_buttons_are_drawn_once(self):
+        """ In the tab row on a tab's page, in the header on any other and on the board, which has no bars. """
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse('my:calls')).content.decode()
+        self.assertIn('Check in', page.split('class="lnl-tab-actions')[1].split('</header>')[0])
+        page = self.client.get(reverse('finance:multibill-list')).content.decode()
+        self.assertNotIn('class="lnl-tab-actions', page)
+        self.assertIn('class="btn', page.split('class="lnl-page-actions')[1].split('</div>')[0])
+        page = self.client.get(reverse('events:open-positions-board')).content.decode()
+        self.assertNotIn('lnl-areabar', page)
+        self.assertEqual(page.count('id="board-full"'), 1)
 
     def test_finances_year_and_side_sit_over_the_title(self):
         self.client.force_login(self.admin)

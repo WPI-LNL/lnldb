@@ -19,13 +19,7 @@
             <span class="bi bi-arrow-clockwise"></span> Re-run suggestions
         </a>
     {% endif %}
-    {# Add encumbrance is in the tab row's actions, on every finance page. #}
-    {% if can_import %}
-        <button type="button" class="btn {% if import_open %}btn-primary{% else %}btn-outline-secondary{% endif %}" id="fin-import-toggle"
-                aria-expanded="{% if import_open %}true{% else %}false{% endif %}" aria-controls="fin-import-panel">
-            <span class="bi bi-cloud-upload"></span> Import an export
-        </button>
-    {% endif %}
+    {# Import Workday export and Add encumbrance are in the tab row's actions, on every finance page. #}
 {% endblock %}
 
 {% block page %}
@@ -53,10 +47,9 @@
     {% comment %}
         Collapsed by default. Importing happens once a month; settling is
         what this page is for, and a drop zone the height of three rows sitting
-        above the work is not a fair trade for one button. ?import=1, the Finance
-        menu's Import Workday Export, opens it: decided here rather than in
-        queue.js, so the link still works when the page it is clicked on is the
-        queue itself.
+        above the work is not a fair trade for one button. ?import=1, where the
+        tab row's Import Workday export goes, opens it. On this page queue.js
+        opens it in place, so what is typed below stays.
     {% endcomment %}
     {% if can_import %}
         <div class="card fin-import-panel{% if not import_open %} is-folded{% endif %}" id="fin-import-panel">

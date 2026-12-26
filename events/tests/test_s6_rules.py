@@ -227,7 +227,7 @@ class CanceledWithCostsBilledTests(TestCase):
         drawn = Template('{% load status_marks %}{{ event|off_mark }}{{ event.status }}').render(
             Context({'event': self.event}))
         self.assertIn('bi-slash-circle', drawn)
-        self.assertTrue(drawn.endswith('Canceled · To Be Billed'), drawn)
+        self.assertTrue(drawn.endswith('Canceled · To be billed'), drawn)
         self.assertEqual(next_step(self.event), ('attention', 'Canceled. Reviewed. Not billed yet.'))
 
     def test_with_nothing_to_bill_it_can_close_before_its_date(self):
