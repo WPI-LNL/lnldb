@@ -14,7 +14,7 @@ Charts and reports for officers, a tab for each topic: *Overview* at `/db/analyt
 - **Drawing a page never writes,** and a person's choice is never overwritten by a rule or a load, unless someone runs `load_analytics_choices --replace`.
 - **Read a list's boxes and `purpose`, never its name.** A name is only ever a label on a chart.
 - **No real names in the repository.** Tests and docs use invented names and figures.
-- **Totals count every event. Anything that names a client counts only what `events.visibility.visible_to` returns for the reader,** and says how many it left out. No chart names an event or a person.
+- **Totals count every event. Anything that names a client counts only what `events.visibility.visible_to` returns for the reader,** and says how many it left out. A page narrowed to one client counts only the events its reader may see (`charts.only_visible`), and says so without a number. No chart names an event or a person.
 - **A new chart is a function and a row in its tab's `CHARTS`** (`overview.py`, `timing.py`, `clients.py`, `money.py`, `crew.py`), never a view, a template or a script of its own. Its drawing, table and CSV all come from the `Answer` it returns. Mark it `all_years` if it reads `ask.years`.
 - **Purple is for films only.** A series names its color as a token (`COLORS`, `PURPLE`, `GRAY`). What can't be placed is gray.
 - **A report says what LNL did; finance's say what money moved.** One is a function and a row in `REPORTS` (`analytics/reports.py`). A report about bills or payments is finance's. Two here show bills beside the work: the *Billed* columns of *Student organizations and departments*, and the bills below zero in *To check*.
