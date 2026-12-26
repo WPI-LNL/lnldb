@@ -14,6 +14,8 @@ What the whole site shares: navigation, search, Home's quick links and sections,
 - **Every scheduled job must be safe to run twice** (`jobs.py`). A new one goes in its app's `jobs.py` and in the table in `docs/develop/deploy.rst`; the server's cron line never changes.
 - **An uploaded file only some people may open is a `PrivateFileField`** (`storage.py`), sent by a view that checks permission and calls `data.views.serve_file` (finance's receipts have a view of their own). A field named with `random_file_name` stores the file without its extension, so keep the name people know in a field beside it. A plain `FileField` or `ImageField` is public to anyone with its address.
 - **Quick links** are edited in the admin, never written into a template. A link with no groups is for every LNL member; clients never see them.
+- **The club's addresses, phone and links are `ClubDetails.load()`,** or `{% club_details as club %}` in a template. Never type one on a page or add a setting for it.
+- **In the admin, a picker (`autocomplete_fields`) of a list that not everyone on that form may see** needs `helpers.admin.PicksMixin`, or it refuses them.
 - **Dates and empty values** have one form each: use the `lnldb_tags` filters (`when`, `day`, `daterange`, `or_dash`) and `lnldb/formats/en/formats.py`, never a format string in a new template. Emails and clients' PDFs are exempt, and old templates that still have one are to be moved over.
 - **What to reach for:** `dates.py` for what day it is (times are stored in UTC), `phones.py`, `images.py` for public pictures, `forms.py` for tables of lines and forms in sections, and `tests/util.py` for `assertQueriesHold`. `middleware.py` undoes a whole request that ends in an error page (the root file's gotchas).
 

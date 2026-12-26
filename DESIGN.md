@@ -158,6 +158,8 @@ The Analytics charts take their series colors from the `--lnl-chart-*` tokens in
 
 Some places keep other colors on purpose. Service categories, spend categories and quick links take colors that officers set in the admin. Finance's own charts have a palette in Python (`finance/calculators.py`), with no purple in it. A card in finance's queue has a green or red left edge for money in or out, so its account tag shows the side instead.
 
+The admin uses Django's own templates with LNL's colors, set as Django's variables in `site_tmpl/admin/base_site.html` for light and dark. Change a color there when its token changes.
+
 ### Other colors
 
 - **Action blue** (#0d6efd, Bootstrap's primary): links and the one main button of a group. It is not Event Production's blue. Its tint (`--lnl-edit`, with `-bg` and `-border`) is the Edit button.

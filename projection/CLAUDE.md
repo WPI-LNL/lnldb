@@ -9,5 +9,5 @@ Projectionists and their licenses, Projectionist in Training (PIT) levels and re
 - **`/films/` is public.** It shows only nights `events.visibility.public` allows, and never an event's name or client. A new field on it needs a decision that it is public.
 - **A new run of a film is a new `FilmShowing`,** even of the same film.
 - **Placeholder names are read by code** (`TBD_NAMES`, and the weeks the bulk form leaves to be filled in). Changing their words loses the events that have the old ones.
-- **PIT levels' short names are read by code** (`L`, `PP`, `P1`), so renaming one in the admin breaks licensing and membership. That is a debt to fix: don't add another.
+- **Read a PIT level's purpose, never its short name** (`PITLevel.Purpose`).
 - **An approved PIT request whose time or level changes goes back for approval,** on purpose.

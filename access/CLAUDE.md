@@ -10,4 +10,5 @@ WPI's access levels for LNL and who holds each, the bulk requests to the Student
 - **Move a key ring only with `lockbox.move`,** which logs it and checks the box. A hand-off happens away from the box and checks nothing. The President is in charge of keys and card access, so a missing ring is told to the President's list (`tell_president`).
 - **Hand over and change a temp card with `tempids.hand_over` and `tempids.change_card`,** never by editing the row.
 - **Nothing here is seeded.** Levels, reasons and rings are the club's own, set in the admin. Never write a real door, level or WPI ID in the repository.
+- **A reason that ends at graduation or next year has its own month and day,** set in the admin. Never write the date in code.
 - **Card readers and the keys on a ring stay out.** They are in the club's wiki.

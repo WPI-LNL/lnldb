@@ -4,7 +4,7 @@ People: the one `User` model for members and clients alike, Preferences, officer
 
 ## Rules that are easy to break
 
-- **Groups say who someone is.** Active, Officer, Associate, Away, Inactive and Alumni make an LNL member (`User.is_lnl`). Anyone in none of them is a client or unaffiliated. The group names are written in code all over the site (`is_lnl`, `helpers/challenges.py`, the lookups, search, membership, radios, access, Home and more), so renaming a group in the admin breaks them. That is a debt to fix: don't add another.
+- **Groups say who someone is.** Active, Officer, Associate, Away, Inactive and Alumni make an LNL member (`User.is_lnl`). Anyone in none of them is a client or unaffiliated. Which group is which is `GroupRole`, set in the admin and asked through `helpers/challenges.py`, so a group can be renamed freely, and one with a role can't be deleted. Never look a group up by its name.
 - **Who comes off a role:** taking someone out of Officer ends their positions, their staff status and their place in exec's Slack channel.
 - **The membership rules** (`membership.py`: how many events, meetings and weeks make someone Active or Inactive, which PIT and which kind of meeting) are `MembershipSettings`, one row in the admin. Read them with `MembershipSettings.load()` and never write a number in code or on a page. They only suggest; the Secretary decides.
 - **Accounts are made automatically**, on the first WPI login (SAML) and when a people picker finds someone in the WPI directory (`lookups.UserLookup` falls back to `graph.search_or_create_users`). Adding a person by hand (`UserAddForm`) is for when that fails.
@@ -14,6 +14,8 @@ People: the one `User` model for members and clients alike, Preferences, officer
 - **A password is set only by the person or a superuser** (`User.may_set_password`), on the site and in the admin, and only a superuser uses the admin's *Add user*.
 - **A WPI ID typed into any form goes through `graph.typed_wpi_id`**, which refuses one on another account. Someone fills in their own only while it is blank; changing one takes `change_user`.
 - **An account made without a password gets an unusable one** (`make_password(None)`), never a blank one.
+- **Nobody with crew history can be deleted in the admin** (`admin.who_crewed`). They are deactivated.
+- **Don't register `User` with reversion.** Its versions would keep personal data and password hashes.
 - **Nine digits:** a WPI ID someone types on the site has nine, checked as typed and only when it changed. The directory may hand over fewer, and the admin takes one.
 - **Seeing another person's profile:** a member's needs `accounts.view_member`; a client's, or anyone else's, needs an object rule in `perms.py` (people who share an event, or a client, one step of associated clients and no more). An event the viewer only submitted counts while they are a member. `accounts.view_user` held globally opens every profile (`views.UserDetailView`).
 - **Profile complete** (`User.is_complete`) is first name, last name and email. Class year is optional everywhere.

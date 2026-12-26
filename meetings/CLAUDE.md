@@ -16,6 +16,6 @@ Meetings, attendance, minutes (open and closed), attachments, meeting notices an
 - **Scheduled notices are sent by the `send-meeting-notices` job** (`jobs.py`), through the same `notices.send_notice` and `notices.send_crew_list` the views use. A notice waits while `send_at` is set; the job empties it before sending (the claim) and puts it back if sending fails. Only a waiting notice can be edited or canceled. Saving or canceling one from its page claims it first too (`views._notice_page`, `views.cancel_notice`), so it goes only once.
 - **A crew list may go after its meeting; a meeting notice may not** (`notices.last_try`).
 - **Changing a meeting's type emails nobody** unless the box for it is ticked.
-- **How many hours' notice is per meeting type** (`MeetingType.notice_hours`, 24 for General and Exec, blank for none). Missing it is a warning, never a refusal. The nudge, for those types only, goes once per meeting (`Meeting.notice_nudged`), and again if the meeting is put off (`notices.nudge_again`).
+- **How many hours' notice is per meeting type** (`MeetingType.notice_hours`, 24 for General and Exec, blank for none). Never write the number in a sentence: use `notice_words`. Missing it is a warning, never a refusal. The nudge, for those types only, goes once per meeting (`Meeting.notice_nudged`), and again if the meeting is put off (`notices.nudge_again`).
 
 `emails.models.MeetingNoticeMail` is an old record type; notices are `MeetingAnnounce` and `CCNoticeSend` now.

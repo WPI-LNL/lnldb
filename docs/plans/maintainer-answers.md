@@ -12,7 +12,7 @@ Asked 2026-12-24 and 25, while the agent files were checked against the code. St
 - **The maintainer is the current Webmaster.** Finance's rules change through them too; they speak with the Treasurer.
 - **A plan file is for work that takes several sessions or has decisions to record.** One phase at a time unless asked for more.
 - **Several sessions work here at once:** each takes a worktree of its own.
-- **No hardcoded vocabularies,** still. A list found in code is a debt to fix, not an exception. *Change:* the membership numbers are settings now. Still to do: the group names, the PIT short names and the service category names read by code.
+- **No hardcoded vocabularies,** still. A list found in code is a debt to fix, not an exception. The membership numbers are settings, and group names, PIT short names and service category names are read by role and purpose (`admin.md`).
 - **Real data:** rooms, services and types may be real. Prices, people, clients, events and money never are, nor anything that seems sensitive.
 - **Permissions go on the Officer group.** No groups for elected offices. The helper-role groups stay and hold less than Officer.
 - **After the deploy:** a client request form, equipment checkout through Snipe-IT, and more Slack.
@@ -40,7 +40,7 @@ Asked 2026-12-24 and 25, while the agent files were checked against the code. St
 
 - **Only an open request fills from the memo.** A closed one gives a warning. Keep.
 - **Legacy money on the Projection side** needs only the note and the ledger's badge. Keep.
-- **An encumbrance stretches by up to 10% of the charge.** *Change:* `suggestions.ENCUMBRANCE_CLOSE_ENOUGH` is 25%. It also decides which encumbrances a queue row warns about, so split the two or check that use.
+- **An encumbrance stretches by up to 10% of the charge.** Built: it and the 25% within which a queue row warns are two settings on *Finance configuration*.
 - **Fixed rules, not checks:** an event in a group, on a multi-bill or marked No bill needed gets no bill of its own, and a paid bill is marked unpaid before it is edited. Keep.
 - **Closing from the Billing page while money is owed** can be saved past with a reason. *Change:* refused today.
 - **An event that needs no bill closes itself; a paid one waits for a person.** Keep.
@@ -95,7 +95,7 @@ Asked 2026-12-24 and 25, while the agent files were checked against the code. St
 
 ## Answered 2026-12-25, in the afternoon
 
-The questions of the fourth deep review (`deep-review-2026-12-24-2.md`). *Build* was a change; *Keep* means the code is right. **Built the same evening,** except: what Outlook wants in an invite (it waits for a test send), the 2025 invoice's font (it waits for a bill drawn by CI), docutils and Pillow (the next round of updates), and the admin work with Workday's fund types, which is on a branch of its own.
+The questions of the fourth deep review (`deep-review-2026-12-24-2.md`). *Build* was a change; *Keep* means the code is right. **Built the same evening,** except: what Outlook wants in an invite (it waits for a test send), the 2025 invoice's font (it waits for a bill drawn by CI), and docutils and Pillow (the next round of updates). The admin work with Workday's fund types was built the next day (`admin.md`).
 
 **Events**
 
