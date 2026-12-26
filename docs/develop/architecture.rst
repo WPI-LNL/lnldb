@@ -139,7 +139,8 @@ Who someone is
 ==============
 
 Everyone has one ``accounts.User``. Groups say what they are: Active, Officer, Associate, Away, Inactive and Alumni are
-LNL members (``User.is_lnl``). Anyone in none of them is a client or an unaffiliated account. Accounts are made the
+LNL members (``User.is_lnl``). Code asks by role, never by a group's name (``helpers/challenges.py``; the accounts
+reference, "Group roles"). Anyone in none of them is a client or an unaffiliated account. Accounts are made the
 first time someone logs in with WPI (SAML), or when they are picked from the WPI directory in a people picker
 (``accounts/lookups.py``, which asks Microsoft through ``accounts/graph.py``), so a client contact or a meeting
 attendee can be added before they ever log in. When Microsoft refuses or is slow, the picker finds nobody; the site

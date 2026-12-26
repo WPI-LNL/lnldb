@@ -407,7 +407,7 @@ class TempCardLog(models.Model):
 
 class KeyRing(models.Model):
     """A ring of keys in the lockbox, belonging to a person; its keys and seal are in the wiki. Nobody holding it means
-    it is in the box. Any Active member, officer or alum may take one (A11); each move is a ``BoxEvent``. Entered and
+    it is in the box. Whoever has ``access.use_keyring`` may take one (A11); each move is a ``BoxEvent``. Entered and
     ordered in the admin (A1)."""
     label = models.CharField(max_length=40, unique=True)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,

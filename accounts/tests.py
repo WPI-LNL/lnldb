@@ -22,6 +22,7 @@ from data.tests.util import ViewTestCase
 from events.tests.generators import (UserFactory, OrgFactory, EventFactory, Event2019Factory, LeadFactory,
                                      ServiceFactory)
 from events.models import Category, EventKind, Service
+from helpers import challenges
 from helpers.challenges import is_officer
 from . import forms, graph, ldap, models, lookups, onboarding, perms, radios
 import csv, datetime, importlib, os, logging
@@ -651,10 +652,10 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual(models.RadioMove.objects.count(), 1)
 
         # A hand-off checks nothing, and only to someone who may hold a radio
-        other = UserFactory.create(first_name="Sam", last_name="Other", repeater_agreement='agreed')
+        other = UserFactory.create(first_name="Sam", last_name="Other", repeater_agreement='agreed', is_superuser=False)
         self.assertOk(move(one, 'hand-off', to=other.pk))
         self.assertEqual(models.Radio.objects.get(pk=one.pk).holder, self.user)
-        other.groups.add(Group.objects.get_or_create(name="Officer")[0])
+        other.user_permissions.add(Permission.objects.get(codename="use_radio"))
         self.assertRedirects(move(one, 'hand-off', to=other.pk), page)
         one.refresh_from_db()
         self.assertEqual((one.holder, one.since), (other, timezone.localdate()))
@@ -672,7 +673,7 @@ class AccountsTestCase(ViewTestCase):
         self.setup()
         manager = UserFactory.create(first_name="Rae", last_name="Manager", email="rae@example.com")
         manager.groups.add(Group.objects.get(name="Repeater Manager"))
-        self.user.groups.add(self.active)
+        self.user.user_permissions.add(Permission.objects.get(codename="use_radio"))
         self.user.repeater_agreement = 'agreed'
         self.user.save()
         one, two, three = (models.Radio.objects.create(name="Spare %d" % n, mdc="010%d" % n, checkout=True)
@@ -801,7 +802,7 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual((self.user.repeater_agreement, shop.holder), ('revoked', None))
         self.assertEqual(models.Radio.objects.members().count(), 1)
         models.Radio.objects.filter(pk=shop.pk).update(holder=manager)
-        with self.assertRaisesMessage(ValueError, "can't be handed a radio"):
+        with self.assertRaisesMessage(ValueError, "so can't be handed one"):
             radios.move(shop, models.RadioMove.HAND_OFF, manager, [], self.user)
 
         # Their own answer isn't theirs to change even with the permission, and someone else's is
@@ -1446,6 +1447,7 @@ class LookupEndpointPermissionTests(test.TestCase):
         """A picker asks at every pause in the typing: the session, the person, whether they may search (a member is
         asked nothing about clients), the people, and for the pickers that show them, their groups."""
         self.client.force_login(self.member)
+        challenges.missing_roles()  # which group is which is kept, not asked each time
         for channel, queries in (('Users', 5), ('Attendees', 5), ('Members', 4)):
             with self.subTest(channel=channel), self.assertNumQueries(queries):
                 self.assertEqual(self.get(channel).json()[0]['pk'], str(self.target.pk))
@@ -2208,6 +2210,7 @@ class SharedEventTests(test.TestCase):
         one for each name. Someone with no events of their own asks about nobody."""
         rule, names = perms.EventUserPermLogic(), [self.submitter, self.chief, self.stranger]
         viewer = models.User.objects.get(pk=self.stranger.pk)
+        challenges.missing_roles()  # which group is which is kept, not asked each time
         with self.assertNumQueries(2):
             self.assertFalse(any(rule.has_perm(viewer, 'accounts.view_user', person) for person in names))
         viewer = models.User.objects.get(pk=self.contact.pk)

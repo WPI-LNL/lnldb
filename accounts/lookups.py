@@ -23,14 +23,14 @@ from django.db.models import Q, Count, Exists, OuterRef, prefetch_related_object
 from django.utils.html import format_html
 
 from data.search import text_matches
-from helpers.challenges import still_here
+from helpers.challenges import Role, has_role, still_here, with_role
 
 from . import graph
 
 #: Where a picker looks for each word typed.
 NAME_FIELDS = ('username', 'first_name', 'nickname', 'last_name')
-#: Members of these groups may look people up.
-LOOKUP_GROUPS = ('Alumni', 'Active', 'Officer')
+#: Who may look people up, and who the Members picker finds.
+LOOKUP_ROLES = (Role.ALUMNI, Role.ACTIVE, Role.OFFICER)
 #: The most people a picker answers with. Typing more of the name narrows it.
 LIMIT = 30
 #: A picker waits for this many characters, in the browser and here: one letter matches most of the club.
@@ -70,9 +70,9 @@ def shown_name(person):
 
 
 def require_member(request):
-    """ Refuse, by raising, anyone who is not signed in and in one of ``LOOKUP_GROUPS`` (or a superuser). """
+    """ Refuse, by raising, anyone who is not signed in and has one of ``LOOKUP_ROLES`` (or a superuser). """
     user = request.user
-    if user.is_authenticated and (user.is_superuser or user.groups.filter(name__in=LOOKUP_GROUPS).exists()):
+    if user.is_authenticated and (user.is_superuser or has_role(user, *LOOKUP_ROLES)):
         return
     raise PermissionDenied
 
@@ -101,7 +101,7 @@ class UserLookup(LookupChannel):
         """Accounts matching every word typed, Active members first. With none, and enough typed, WPI's directory is
         searched once and the accounts it makes are returned, when a picker's box is what asked."""
         results = text_matches(get_user_model().objects.filter(still_here()), q.split(), NAME_FIELDS).\
-            annotate(is_prioritized=Count("groups", filter=Q(groups__name="Active"))).\
+            annotate(is_prioritized=Count("groups", filter=with_role(Role.ACTIVE))).\
             order_by("-is_prioritized", "last_name", "first_name", "class_year").\
             prefetch_related('groups').distinct()[:LIMIT]
         if results or search_ldap is False or len(q.strip()) < DIRECTORY_MIN_LENGTH:
@@ -152,7 +152,7 @@ class AttendeeLookup(UserLookup):
         for term in terms:
             qs &= (Q(first_name__istartswith=term) | Q(last_name__istartswith=term))
         results = get_user_model().objects.filter(still_here(), qs) \
-            .annotate(is_prioritized=Count("groups", filter=Q(groups__name="Active"))) \
+            .annotate(is_prioritized=Count("groups", filter=with_role(Role.ACTIVE))) \
             .order_by("-is_prioritized", "first_name", "last_name", "class_year") \
             .prefetch_related('groups').distinct()[:LIMIT]
         # Read once: asking first whether anyone matches was a second query for every pause in the typing
@@ -161,9 +161,9 @@ class AttendeeLookup(UserLookup):
 
 class MemberLookup(LookupChannel):
     """``Members``: Active members, officers and alumni, by every word typed, Active members first. The pickers below
-    it look in other ``groups``."""
+    it look for other ``roles``."""
     model = get_user_model()
-    groups = ('Alumni', 'Active', 'Officer')
+    roles = LOOKUP_ROLES
     min_length = MIN_LENGTH
     plugin_options = {'minLength': MIN_LENGTH}
 
@@ -171,13 +171,13 @@ class MemberLookup(LookupChannel):
         require_member(request)
 
     def get_query(self, q, request):
-        """People in this picker's groups matching every word typed, Active members first, as the Users picker has
+        """People with this picker's roles matching every word typed, Active members first, as the Users picker has
         them: with two letters typed, alumni and associates alone can fill the list. Nothing typed finds nobody."""
         terms = q.split()
-        people = get_user_model().objects.filter(still_here(), groups__name__in=self.groups).distinct()
+        people = get_user_model().objects.filter(still_here(), with_role(*self.roles)).distinct()
         if not terms:
             return people.none()
-        active = Group.objects.filter(user=OuterRef('pk'), name='Active')
+        active = Group.objects.filter(user=OuterRef('pk'), roles__role=Role.ACTIVE)
         return tell_apart(text_matches(people, terms, NAME_FIELDS).annotate(is_prioritized=Exists(active)).order_by(
             '-is_prioritized', 'last_name', 'first_name', 'class_year')[:LIMIT])
 
@@ -190,9 +190,9 @@ class MemberLookup(LookupChannel):
 
 class OfficerLookup(MemberLookup):
     """``Officers``: people in the Officer group."""
-    groups = ('Officer',)
+    roles = (Role.OFFICER,)
 
 
 class AssocMemberLookup(MemberLookup):
     """``AssocMembers``: members as above plus Associates."""
-    groups = ('Associate', *MemberLookup.groups)
+    roles = (Role.ASSOCIATE, *LOOKUP_ROLES)

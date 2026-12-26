@@ -24,7 +24,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.conf import settings
 
-from helpers.challenges import still_here
+from helpers.challenges import Role, has_role, still_here, with_role
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from data.templatetags.lnldb_tags import day
 from data.views import serve_file
@@ -121,10 +121,8 @@ def viewattendance(request, mtg_id):
     attendees = list(m.attendance.all())
     context['attendees'] = attendees
     context['opens'] = open_profiles(request.user, attendees)  # whose name is a link: someone new isn't a member yet
-    context['active_present'] = sum(1 for a in attendees if a.is_active and any(
-        g.name == 'Active' for g in a.groups.all()))
-    context['active_total'] = get_user_model().objects.filter(
-        still_here(), groups__name='Active').count()  # a group's name is its own
+    context['active_present'] = sum(1 for a in attendees if a.is_active and has_role(a, Role.ACTIVE))
+    context['active_total'] = get_user_model().objects.filter(still_here(), with_role(Role.ACTIVE)).count()
     context['over'] = m.endtime < timezone.now()  # deleting it then tells no one
     context['may_delete'] = _may_delete(request.user, m)
     context['may_open'] = request.user.has_perm('meetings.view_mtg', m)  # what the files and the .ics link need
@@ -228,7 +226,7 @@ def listattendance(request, page=1):
     counts = {row['pk']: row for row in Meeting.objects.filter(pk__in=[m.pk for m in past]).order_by().values('pk')
               .annotate(attendees=Count('attendance', distinct=True),
                         active=Count('attendance', distinct=True, filter=still_here('attendance__')
-                                     & Q(attendance__groups__name='Active')))}
+                                     & with_role(Role.ACTIVE, path='attendance__')))}
     for m in past:
         m.num_attendees, m.num_active = counts[m.pk]['attendees'], counts[m.pk]['active']
     return render(request, 'meeting_list.html', context)

@@ -540,6 +540,7 @@ class OfficerPermissionsTests(TestCase):
                          'Can view Funding Request')
 
     def test_with_no_officer_group_there_is_nothing_to_do(self):
+        self.officer.roles.all().delete()  # a group with a role can't be deleted
         self.officer.delete()
         self.migration.grant_to_officers(apps, None)
         self.assertFalse(Group.objects.filter(name='Officer').exists())

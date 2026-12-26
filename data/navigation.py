@@ -174,7 +174,7 @@ def _asks_temp_ids(user):
 
 
 def _load_groups(user):
-    """ Load the person's groups once: several links ask which they are in (``helpers.challenges.in_group``). """
+    """ Load the person's groups once: several links ask which they are in (``helpers.challenges.has_role``). """
     if user.is_authenticated:
         prefetch_related_objects([user], 'groups')
 

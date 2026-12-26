@@ -74,7 +74,7 @@ from rapidfuzz import process
 from rapidfuzz.distance import OSA
 
 from data.dates import day_end, midnight
-from helpers.challenges import MEMBER_GROUPS
+from helpers.challenges import MEMBER_ROLES, with_role
 
 #: Word lengths that may carry one typo, and two (the Typesense defaults).
 ONE_TYPO_FROM = 4
@@ -615,7 +615,7 @@ class People(Kind):
     ``accounts.view_member``, and everyone else by those with ``accounts.view_user`` (``visible``). """
     key, title, noun, icon = 'people', 'People', 'person', 'person'
 
-    GROUPS = ('Active', 'Officer', 'Associate', 'Away', 'Inactive', 'Alumni')
+    GROUPS = {role.label: role for role in MEMBER_ROLES}  # as the filter names them, in the page's address too
 
     def allowed(self, user):
         return user.has_perm('accounts.view_member') or user.has_perm('accounts.view_user')
@@ -623,7 +623,7 @@ class People(Kind):
     def visible(self, user):
         # The list form of accounts.perms.may_open_profile, without its rule for one person: keep the two in step.
         qs = get_user_model().objects.all()
-        members = Q(groups__name__in=MEMBER_GROUPS)
+        members = with_role(*MEMBER_ROLES)
         if not user.has_perm('accounts.view_user'):
             # Members may look each other up; anyone else's record needs View user.
             qs = qs.filter(pk__in=get_user_model().objects.filter(members).values('pk'))
@@ -635,7 +635,7 @@ class People(Kind):
 
     def filters_from(self, params):
         f = {}
-        if params.get('group') in self.GROUPS + ('none',):
+        if params.get('group') in (*self.GROUPS, 'none'):
             f['group'] = params['group']
         if params.get('student') == '1':
             f['student'] = True
@@ -653,9 +653,9 @@ class People(Kind):
 
     def apply_filters(self, qs, f):
         if f.get('group') == 'none':
-            qs = qs.exclude(groups__name__in=MEMBER_GROUPS)
+            qs = qs.exclude(with_role(*MEMBER_ROLES))
         elif f.get('group'):
-            qs = qs.filter(groups__name=f['group'])
+            qs = qs.filter(with_role(self.GROUPS[f['group']]))
         if f.get('student'):
             qs = qs.filter(self.still_students())
         return qs

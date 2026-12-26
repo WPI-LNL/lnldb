@@ -3,7 +3,7 @@ Accounts
 
 People: the one ``User`` model for members and clients, their profiles and preferences, officer positions, the radio IDs
 and radios, the Secretary's pages, the new member wizard, and login. Who someone is comes from their groups
-(:doc:`/develop/architecture`, "Who someone is").
+(:doc:`/develop/architecture`, "Who someone is"; "Group roles" below).
 
 Profiles
 --------
@@ -132,6 +132,30 @@ access and the *Edit radios* table carry marks of what each box held (``data/sin
 touch keeps what someone else saved meanwhile, and only a box both changed stops the save, once. The radio table does it
 row by row, with the message on the box (``forms.RadioForm``).
 
+Group roles
+-----------
+
+The site finds a group by the job it does, its **role**, never by its name, so a group can be renamed and nothing else
+changes. *Group roles* in the admin (``accounts.GroupRole``) says which group is Active, Officer, Associate, Away,
+Inactive, Alumni and Repeater Manager, one group each, and which are Facilities Liaisons and Authorized Callers for the
+page Campus Police read, any number each. A superuser changes them there, in the list; whoever may look at groups may
+look. A change reaches every worker within a minute.
+
+- **In code,** ask ``helpers.challenges.has_role(user, Role.ACTIVE, ...)`` about a person and
+  ``with_role(Role.ACTIVE, ..., path='person__')`` in a query. ``has_role`` reads the person's groups, prefetched or
+  not, and compares them with the roles kept in memory for a minute (``ROLE_SECONDS``), so it adds no query to a page.
+  What a permission already says is asked of the permission: who may take a key ring or a radio.
+- **A group with a role can't be deleted.** The admin says which role it has; give that role to another group first. A
+  role that needs a group can only be moved to another, never deleted.
+- **A role with no group is nobody's.** Nobody counts as one, so nobody is let in by it: the people pickers refuse
+  everyone but superusers, the officers API answers as it does with no officers, and the member list says that no group
+  is set. The Secretary's page warns that its numbers are wrong, and Home tells superusers. Saving someone's groups
+  with no Officer group leaves officer titles, staff status and Slack alone and says so, and with no Associate group
+  says that no welcome email was sent.
+- **A group made with a role's name takes the role** if no group has it (``GroupRole.take_up``), so a database or a test
+  that makes its groups by hand works. Renaming a group never does. ``fixtures/groups.json`` brings the roles with the
+  groups, and migration 0038 gave them to the groups that had the names.
+
 Radio IDs
 ---------
 
@@ -226,8 +250,8 @@ charger, what a check found missing and the log's table are shared with the lock
 ``partials/_move_log.html``):
 
 - Anyone with ``accounts.use_radio`` may check a radio in or hand it off. Active, Officer, Alumni and Repeater
-  Manager have it (migration ``accounts`` 0028 and ``fixtures/groups.json``). Only a member of Active, Officer or
-  Alumni who has agreed to the repeater guidelines can take one out or be handed one (``radios.may_hold``).
+  Manager have it (migration ``accounts`` 0028 and ``fixtures/groups.json``). Only someone with it who has also agreed
+  to the repeater guidelines can take one out or be handed one (``radios.may_hold``).
 - Checking out or in asks the person to tick the other radios they can see in the charger: those marked for checkout
   that nobody holds. Each one not ticked is saved as missing on that log entry, and shows *Missing* on the Checkout
   view until a later check ticks it (``radios.flagged``). One brought back after the page was opened isn't, since the
@@ -238,7 +262,7 @@ charger, what a check found missing and the log's table are shared with the lock
   log can't be edited, in the admin either.
 - LNL's radios have no owner, so unlike key rings nobody is told of a move and nothing is sent however long a radio is
   out. The Repeater Manager sees the counts on Home (:doc:`data`, "Radios").
-- The first check that finds a radio missing tells everyone in the Repeater Manager group (``radios.MANAGERS``), each
+- The first check that finds a radio missing tells everyone with the Repeater Manager role, each
   in the ways they chose for *News about events you crew* in Preferences, or by email if they ticked neither
   (``events.tell.tell_always``, as the lockbox does). A radio still missing at later checks isn't told again.
 

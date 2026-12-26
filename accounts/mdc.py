@@ -3,7 +3,7 @@ CPS2 contact file's format. The pages and downloads are in ``views.py``; Home co
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 
-from helpers.challenges import still_here
+from helpers.challenges import Role, still_here, with_role
 
 from .models import Radio, mdc_key
 
@@ -21,9 +21,9 @@ def members_by_mdc():
     return found
 
 
-#: Whose radio IDs the page and the two files can be kept to (``?who=``), and the groups each choice keeps (#888).
+#: Whose radio IDs the page and the two files can be kept to (``?who=``), and the roles each choice keeps (#888).
 #: Anything else is everyone. LNL's own radios are always listed.
-MDC_WHO = {'active': ('Active', 'Officer'), 'alumni': ('Alumni',)}
+MDC_WHO = {'active': (Role.ACTIVE, Role.OFFICER), 'alumni': (Role.ALUMNI,)}
 
 
 def people_with_mdc(who=None):
@@ -32,7 +32,7 @@ def people_with_mdc(who=None):
     users = with_mdc(get_user_model().objects)
     if who in MDC_WHO:
         users = users.filter(still_here(), pk__in=get_user_model().objects.filter(
-            groups__name__in=MDC_WHO[who]).values('pk'))
+            with_role(*MDC_WHO[who])).values('pk'))
     return users
 
 
@@ -42,7 +42,7 @@ def radios_with_mdc():
 
 
 def _members():
-    return get_user_model().objects.filter(still_here(), groups__name__in=['Officer', 'Active', 'Away']).distinct()
+    return get_user_model().objects.filter(still_here(), with_role(Role.OFFICER, Role.ACTIVE, Role.AWAY)).distinct()
 
 
 def waiting_for_mdc():

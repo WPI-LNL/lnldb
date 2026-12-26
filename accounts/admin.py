@@ -1,6 +1,6 @@
 """Admin for people, groups, superusers, officer positions, radios and the two radio logs. People have no versions to go
 back to: one would copy everything about a person at each sign-in, and outlive their account."""
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.admin.models import LogEntry
 from django.contrib.admin.utils import unquote
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
@@ -12,10 +12,11 @@ from django.urls import reverse
 
 from events.models import CCReport, CrewAttendanceRecord, Event, Hours, Position
 from helpers.admin import KeepsMixin, OneRowMixin, ReadOnlyAdmin, VersionAdmin
+from helpers.challenges import SHARED_ROLES, missing_roles
 
 from . import graph
 from .acting import BEGAN, ENDED
-from .models import User, MembershipSettings, Officer, ProfilePhoto, Radio, RadioChange, RadioMove
+from .models import User, GroupRole, MembershipSettings, Officer, ProfilePhoto, Radio, RadioChange, RadioMove
 
 
 def who_crewed(people):
@@ -181,17 +182,23 @@ admin.site.unregister(Group)
 
 
 @admin.register(Group)
-class SiteGroupAdmin(VersionAdmin, GroupAdmin):
-    """Groups, which only a superuser may add, change or delete: the code finds them by name, and their permissions
-    decide what everyone in them can do. Others with ``auth.change_group`` may look."""
-    list_display = ('name', 'people')
+class SiteGroupAdmin(KeepsMixin, VersionAdmin, GroupAdmin):
+    """Groups, which only a superuser may add, change or delete: their permissions decide what everyone in them can do.
+    Others with ``auth.change_group`` may look. The site finds a group by its role (``GroupRole``), so its name can
+    change, and one with a role can't be deleted."""
+    list_display = ('name', 'site_roles', 'people')
+    instead = "Give its roles to another group first, under Group roles."
 
     def get_queryset(self, request):
-        return super().get_queryset(request).annotate(people=Count('user'))
+        return super().get_queryset(request).annotate(people=Count('user')).prefetch_related('roles')
 
     @admin.display(description='People', ordering='people')
     def people(self, group):
         return group.people
+
+    @admin.display(description='roles')
+    def site_roles(self, group):
+        return ', '.join(map(str, group.roles.all())) or '-'
 
     def has_add_permission(self, request):
         return request.user.is_superuser
@@ -201,6 +208,43 @@ class SiteGroupAdmin(VersionAdmin, GroupAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return request.user.is_superuser
+
+
+@admin.register(GroupRole)
+class GroupRoleAdmin(VersionAdmin):
+    """Which group is Active, Officer and so on, changed in the list. For superusers, as groups are: a role decides who
+    counts as an officer. A role that needs a group keeps its row, and only its group changes."""
+    list_display = ('role', 'group')
+    list_editable = ('group',)
+    list_select_related = ('group',)
+    actions = None
+
+    def get_readonly_fields(self, request, obj=None):
+        return ('role',) if obj else ()
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        field = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        field.choices = list(field.choices)  # read once, not again for every row of the list
+        return field
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.has_perm('auth.change_group')
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser and (obj is None or obj.role in SHARED_ROLES)
+
+    def changelist_view(self, request, extra_context=None):
+        gone = missing_roles()
+        if gone and request.method == 'GET':
+            self.message_user(request, 'No group is set as %s, so nobody counts as one. Add it here.' % ', '.join(gone),
+                              messages.WARNING)
+        return super().changelist_view(request, extra_context)
 
 
 admin.site.register(User, MemberAdmin)

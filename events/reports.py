@@ -18,6 +18,7 @@ from events.models import (BaseEvent, CCReport, CrewAttendanceRecord, EventGroup
                            rows_of)
 from events.states import OFF, OVER
 from events.visibility import can_view
+from helpers.challenges import Role
 
 #: Reminders go this many days after the event.
 REMIND_AFTER = (1, 8, 15, 22)
@@ -139,7 +140,7 @@ def shame():
     """The Hall of Shame: active members who were crew chief of something that is over, the most reports missing first, as
     dictionaries of ``person``, ``led``, ``missing`` and ``percent``. A report written for a whole group counts once."""
     people = {}
-    for duty in duties(person__groups__name='Active', person__is_active=True):
+    for duty in duties(person__groups__roles__role=Role.ACTIVE, person__is_active=True):
         row = people.setdefault(duty.person.pk, {'person': duty.person, 'led': 0, 'missing': 0})
         row['led'] += 1
         row['missing'] += not duty.written

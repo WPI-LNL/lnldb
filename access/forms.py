@@ -289,7 +289,7 @@ class MoveForm(TickedMoveForm):
     def clean_to(self):
         to = self.cleaned_data['to']
         if not may_hold(to):
-            raise forms.ValidationError("Only an Active member, officer or alum can be handed a ring.")
+            raise forms.ValidationError("%s may not take key rings." % to)
         return to
 
 

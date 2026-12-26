@@ -11,7 +11,6 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
-from django.contrib.auth.models import Group
 from django.contrib.auth.views import LoginView, PasswordResetView as DjangoPasswordResetView
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q, Count, Sum
@@ -34,6 +33,7 @@ from events.states import State
 from events.visibility import visible_to
 from meetings import terms as meeting_terms
 from helpers import mixins, challenges
+from helpers.challenges import Role
 from helpers.moves import VERBS, narrow_log
 from helpers.util import own_page
 from projection.models import Projectionist
@@ -101,16 +101,23 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
                                            status=409)
         if 'groups' in form.changed_data and 'groups' in form.cleaned_data:
             old, new = form.initial['groups'], form.cleaned_data['groups']
-            if not old and self.object.is_active and Group.objects.get(name='Associate') in new:
-                self.send_welcome()
-            self.follow_officers(old, new)
+            if not old and self.object.is_active:
+                if challenges.any_has_role(new, Role.ASSOCIATE):
+                    self.send_welcome()
+                elif challenges.missing_roles(Role.ASSOCIATE):
+                    messages.warning(self.request, "No group is set as Associate, so no welcome email was sent.")
+            if challenges.missing_roles(Role.OFFICER):  # nobody would look like an officer
+                messages.warning(self.request, "No group is set as Officer, so officer titles, staff status and exec's "
+                                               "Slack channel were left as they are.")
+            else:
+                self.follow_officers(old, new)
             # Not done: putting new active members in the active Slack channel (and taking others out) waits for the Slack
             # integration, a long-term project (docs/plans/deploy.md).
 
         messages.success(self.request, "Profile saved.", extra_tags='success')
         answer = super().form_valid(form)
         title = form.cleaned_data.get('title')
-        if title and 'title' in form.changed_data and not self.object.groups.filter(name='Officer').exists():
+        if title and 'title' in form.changed_data and not challenges.any_has_role(self.object.groups.all(), Role.OFFICER):
             messages.warning(self.request, "%s is %s but isn't in the Officer group, so has no officer permissions. "
                                            "Tick Officer on their profile if they should." % (self.object, title))
         return answer
@@ -136,19 +143,19 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
     def follow_officers(self, old, new):
         """Only an officer holds a position and is in exec's Slack channel, and their staff status came with the office,
         so keep all three in step with their groups."""
-        exec_group = Group.objects.get(name="Officer")
-        if exec_group not in new:
+        was, stays = challenges.any_has_role(old, Role.OFFICER), challenges.any_has_role(new, Role.OFFICER)
+        if not stays:
             position = Officer.objects.filter(user=self.object).first()
             if position:
                 position.vacate()
-            if exec_group in old and self.object.is_staff and not self.object.is_superuser:
+            if was and self.object.is_staff and not self.object.is_superuser:
                 self.object.is_staff = False
                 messages.info(self.request, "%s can no longer open the admin. Tick Staff status there if they still "
                                             "need it." % self.object)
             slack_user = lookup_user(self.object.email)
-            if slack_user and exec_group in old:
+            if slack_user and was:
                 user_kick(settings.SLACK_TARGET_EXEC, slack_user)
-        elif exec_group not in old:
+        elif not was:
             slack_user = self.object.is_active and lookup_user(self.object.email)
             if slack_user:
                 user_add(settings.SLACK_TARGET_EXEC, slack_user)
@@ -223,13 +230,13 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
 
 
 class BaseUserList(mixins.HasPermMixin, generic.ListView):
-    """One list of people: everyone in ``group``, or in a ``queryset`` of the list's own."""
+    """One list of people: everyone with ``role``, or in a ``queryset`` of the list's own."""
     model = get_user_model()
     context_object_name = 'users'
     template_name = 'users.html'
     perms = ['accounts.view_member']
     name = "User List"
-    group = None
+    role = None
     positions = False
     #: Whether the list is a record that keeps deactivated accounts, marked in a column of their own. The others say
     #: who is in the club now, and leave them out.
@@ -246,8 +253,8 @@ class BaseUserList(mixins.HasPermMixin, generic.ListView):
     def get_queryset(self):
         # By surname, the way people look each other up. Only what the page shows, since a list can hold thousands.
         people = super().get_queryset().order_by('last_name', 'first_name', 'username')
-        if self.group:
-            people = people.filter(groups__name=self.group)
+        if self.role:
+            people = people.filter(challenges.with_role(self.role))
         if not self.accounts_disabled_column:
             people = people.filter(challenges.still_here())
         if self.students_only():
@@ -267,6 +274,7 @@ class BaseUserList(mixins.HasPermMixin, generic.ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['h2'] = self.name
+        context['missing_roles'] = challenges.missing_roles(self.role) if self.role else []
         context['accounts_disabled_column'] = self.accounts_disabled_column
         context['positions_column'] = self.positions
         context['student_filter'], context['students_only'] = self.student_filter, self.students_only()
@@ -275,38 +283,40 @@ class BaseUserList(mixins.HasPermMixin, generic.ListView):
 
 class OfficerList(BaseUserList):
     """Lists LNL officers"""
-    group = "Officer"
+    role = Role.OFFICER
     name = "Officers"
     positions = True
 
 
 class ActiveList(BaseUserList):
     """Lists active LNL members"""
-    group = "Active"
+    role = Role.ACTIVE
     name = "Active members"
 
 
 class AwayList(BaseUserList):
     """Lists LNL members on away status"""
-    group = name = "Away"
+    role = Role.AWAY
+    name = "Away"
 
 
 class AssociateList(BaseUserList):
     """Lists associate LNL members"""
-    group = "Associate"
+    role = Role.ASSOCIATE
     name = "Associate members"
     student_filter = True
 
 
 class AlumniList(BaseUserList):
     """Lists LNL alumni"""
-    group = name = "Alumni"
+    role = Role.ALUMNI
+    name = "Alumni"
     accounts_disabled_column = True
 
 
 class InactiveList(BaseUserList):
     """Lists inactive LNL members"""
-    group = "Inactive"
+    role = Role.INACTIVE
     name = "Inactive members"
     accounts_disabled_column = True
 
@@ -601,7 +611,8 @@ def secretary_dashboard(request):
     (``accounts/secretary.py``).
     """
     context = membership_changes()
-    num_active = get_user_model().objects.filter(challenges.still_here(), groups__name='Active').count()
+    num_active = get_user_model().objects.filter(challenges.still_here(), challenges.with_role(Role.ACTIVE)).count()
+    context['missing_roles'] = challenges.missing_roles(Role.ACTIVE, Role.ASSOCIATE, Role.AWAY)
     context['num_active'] = num_active
     context['simple_majority'] = num_active // 2 + 1
     context['two_thirds_majority'] = math.ceil(num_active * 2 / 3)

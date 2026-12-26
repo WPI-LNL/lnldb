@@ -3,7 +3,7 @@
 LNL's are checked out of the multi unit charger (MUC) and back, as key rings are in the lockbox
 (``access/lockbox.py``). Checking out or in ticks the radios in the charger; a hand-off happens away from
 it, so it checks nothing. LNL's radios have no owner, so nobody is told of a move and nothing is sent however long one
-is out (R3). A radio not ticked shows *Missing* until a later check ticks it, and the Repeater Manager group is told the
+is out (R3). A radio not ticked shows *Missing* until a later check ticks it, and the Repeater Managers are told the
 first time a check finds it missing, each in the ways they chose in Preferences, as the lockbox tells the President (R9)."""
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
@@ -14,27 +14,19 @@ from django.utils import timezone
 
 from events.models import get_host
 from events.tell import tell_always
-from helpers.challenges import still_here
+from helpers.challenges import Role, still_here, with_role
 from helpers.moves import missing_from
 
 from .models import Radio, RadioChange, RadioMove
-
-#: The groups whose members may take a radio or be handed one. ``accounts.use_radio``, which opens the Checkout page, is
-#: granted to these and to Repeater Manager.
-GROUPS = ('Active', 'Officer', 'Alumni')
-
-#: The group told of radios missing from the charger.
-MANAGERS = 'Repeater Manager'
-
 
 #: What someone whose repeater access was revoked is told where they would agree to the guidelines or use a radio.
 REVOKED = "Your repeater access was revoked. Ask the Repeater Manager."
 
 
 def may_hold(user):
-    """Whether they may take one of LNL's radios or be handed one: Active, an officer or an alum, and agreed to the
-    repeater guidelines (R13)."""
-    return user.is_active and user.repeater_ok and user.groups.filter(name__in=GROUPS).exists()
+    """Whether they may take one of LNL's radios or be handed one: whoever may open the Checkout page and has agreed to
+    the repeater guidelines (R13)."""
+    return user.is_active and user.repeater_ok and user.has_perm('accounts.use_radio')
 
 
 def record_agreement(user, answer):
@@ -75,13 +67,13 @@ def move(radio, kind, by, in_charger, to=None, shown=None):
     if not allowed(radio, kind):
         raise ValueError(where_it_is(radio))
     if kind == RadioMove.OUT and not may_hold(by):
-        raise ValueError("Only an Active member, officer or alum who has agreed to the repeater guidelines can take "
-                         "a radio.")
+        raise ValueError("Only someone who may use LNL's radios and has agreed to the repeater guidelines can take "
+                         "one.")
     if kind == RadioMove.HAND_OFF and (to is None or to.pk == radio.holder_id):
         raise ValueError("Hand it off to someone other than who has it.")
     if kind == RadioMove.HAND_OFF and not may_hold(to):
-        raise ValueError("%s isn't an Active member, officer or alum who has agreed to the repeater guidelines, so "
-                         "can't be handed a radio." % to)
+        raise ValueError("%s may not use LNL's radios or hasn't agreed to the repeater guidelines, so can't be "
+                         "handed one." % to)
     if kind == RadioMove.HAND_OFF:
         in_charger, missing = [], set()
     else:
@@ -123,7 +115,7 @@ def flagged():
 # --- Members' own radios (Phase 4, R15 and R16) -------------------------------------------------------------------
 
 def _managers():
-    return get_user_model().objects.filter(still_here(), groups__name=MANAGERS).distinct()
+    return get_user_model().objects.filter(still_here(), with_role(Role.REPEATER_MANAGER)).distinct()
 
 
 def _log(radio, kind, by, note='', to=None):

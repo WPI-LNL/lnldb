@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -14,16 +14,11 @@ from django.utils.formats import date_format
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.perms import open_profiles
-from helpers.challenges import still_here
+from helpers.challenges import Role, still_here, with_role
 from helpers.util import own_page
 
 from .forms import AddPeopleForm, ReasonForm, TraineeForm, TrainingEditForm, TrainingForm
 from .models import TrainingType, Training, Trainee, current_standing
-
-#: Part of the name of the groups the CPD authorization page lists as callers, beside the officers. Whoever is in a
-#: group whose name holds the first is called a Facilities Liaison there.
-FACILITIES_LIAISON = "Facilities Liaison"
-AUTHORIZED_CALLER = "Authorized Caller"
 
 
 @login_required
@@ -37,7 +32,7 @@ def training_list(request):
     """
     everyone = request.GET.get('who') == 'all'
     trained = get_user_model().objects.filter(trainings__isnull=False).distinct()
-    active = trained.filter(still_here(), groups__name="Active")
+    active = trained.filter(still_here(), with_role(Role.ACTIVE))
     users = list(trained if everyone else active)
     training_types = list(TrainingType.objects.all())
     standing = current_standing(
@@ -301,7 +296,6 @@ def authorization(request):
     return render(request, 'traininglist_authorization.html', {
         'batten_users': sorted(authorized.values(),
                                key=lambda t: (t.person.last_name.lower(), t.person.first_name.lower())),
-        'callers': active.filter(Q(groups__name="Officer") | Q(groups__name__contains=FACILITIES_LIAISON)
-                                 | Q(groups__name__contains=AUTHORIZED_CALLER))
+        'callers': active.filter(with_role(Role.OFFICER, Role.FACILITIES_LIAISON, Role.AUTHORIZED_CALLER))
         .select_related('exec_position').distinct(),
-        'fl': active.filter(groups__name__contains=FACILITIES_LIAISON).distinct()})
+        'fl': active.filter(with_role(Role.FACILITIES_LIAISON)).distinct()})

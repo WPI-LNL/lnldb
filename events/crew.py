@@ -29,7 +29,7 @@ from events.states import REVIEWABLE, SETTLED, TO_COME
 from events.tell import tell
 from events.visibility import Visibility, can_view
 from events.workflow import Refused
-from helpers.challenges import still_here
+from helpers.challenges import Role, has_role, still_here, with_role
 
 #: More hours than this at one event is usually a check-out someone forgot, so nobody gets them without saying so.
 LONG_STAY = 24
@@ -94,8 +94,8 @@ def calls_of(user, since):
 
 # --- Assigning ------------------------------------------------------------------------------------------------------
 
-#: The groups a crew chief can come from, as on the old crew chief picker (``accounts.lookups.MemberLookup``).
-CHIEF_GROUPS = ('Active', 'Alumni', 'Officer')
+#: Who a crew chief can be, as on the old crew chief picker (``accounts.lookups.MemberLookup``).
+CHIEF_ROLES = (Role.ACTIVE, Role.ALUMNI, Role.OFFICER)
 
 
 def may_be_chief(person):
@@ -103,13 +103,13 @@ def may_be_chief(person):
     deactivated. Putting anyone
     else down as one is a warning, saved past with a tick. What fills a chief in by itself (``copying``) leaves them
     out."""
-    return person.is_active and person.groups.filter(name__in=CHIEF_GROUPS).exists()
+    return person.is_active and has_role(person, *CHIEF_ROLES)
 
 
 def who_may_be_chief(people):
     """Those of some people, given as ids, who can be a crew chief (``may_be_chief``): a set of ids, asked once for all
     of them."""
-    return set(get_user_model().objects.filter(still_here(), pk__in=set(people), groups__name__in=CHIEF_GROUPS)
+    return set(get_user_model().objects.filter(still_here(), with_role(*CHIEF_ROLES), pk__in=set(people))
                .values_list('pk', flat=True))
 
 

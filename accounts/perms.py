@@ -10,7 +10,7 @@ from permission.logics import PermissionLogic
 
 from data.backends import in_order
 from events.perms import AssocUsersCustomPermissionLogic, _kept
-from helpers.challenges import MEMBER_GROUPS
+from helpers.challenges import MEMBER_ROLES, with_role
 
 
 def may_open_profile(viewer, person, is_member=None):
@@ -38,7 +38,7 @@ def open_profiles(viewer, people):
         return pks
     if not viewer.has_perm('accounts.view_member'):
         return pks & {viewer.pk}
-    members = get_user_model().objects.filter(pk__in=pks, groups__name__in=MEMBER_GROUPS)
+    members = get_user_model().objects.filter(with_role(*MEMBER_ROLES), pk__in=pks)
     return set(members.values_list('pk', flat=True)) | (pks & {viewer.pk})
 
 

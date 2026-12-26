@@ -60,6 +60,6 @@
         <p class="lnl-empty-state" id="member-none" hidden>No matches.</p>
         {% if page_obj %}{% pager page_obj %}{% endif %}
     {% else %}
-        <p class="lnl-empty-state">{% if request.GET.q %}No matches.{% else %}No one is on this list.{% endif %}</p>
+        <p class="lnl-empty-state">{% if request.GET.q %}No matches.{% elif missing_roles %}No group is set as {{ missing_roles|join:", " }}, so nobody counts as one.{% else %}No one is on this list.{% endif %}</p>
     {% endif %}
 {% endblock %}

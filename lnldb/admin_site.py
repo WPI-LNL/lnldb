@@ -43,6 +43,7 @@ SECTIONS = (
     ('People and permissions', (
         'accounts.User',
         'auth.Group',
+        'accounts.GroupRole',
         'accounts.Superuser',
         'accounts.Officer',
         'accounts.MembershipSettings',

@@ -368,7 +368,7 @@ class PresidentAndVPSectionTests(TestCase):
         """The Radios tally is the Repeater Manager's, in their own block at the top (data 0029 and 0031)."""
         from accounts.models import Radio, RadioMove
         from accounts import radios
-        someone = _member('edit_mdc')
+        someone = _member('edit_mdc', 'use_radio')
         type(someone).objects.filter(pk=someone.pk).update(repeater_agreement='agreed')
         someone = type(someone).objects.get(pk=someone.pk)
         self.assertNotIn('radios', _keys(someone))

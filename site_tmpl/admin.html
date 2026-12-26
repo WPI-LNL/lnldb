@@ -13,6 +13,10 @@
 {% endcomment %}
 {% block title %}Home | Lens and Lights at WPI{% endblock %}
 {% block page_top %}
+    {% if missing_roles %}
+        {# For superusers, who choose the groups (accounts.GroupRole). #}
+        <div class="alert alert-warning" role="status">No group is set as {{ missing_roles|join:", " }}, so nobody counts as one. <a href="{% url 'admin:accounts_grouprole_changelist' %}">Group roles</a></div>
+    {% endif %}
     {% if ask_repeater %}
         {# Until they answer the LNL Repeater Guidelines (accounts.views.repeater_agreement). #}
         <div class="alert alert-info d-flex flex-wrap align-items-center gap-2" role="alert">

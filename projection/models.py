@@ -6,13 +6,13 @@ import reversion
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import cached_property
 
 from data.images import CompressedImageField
 from events.models import rows_of
+from helpers.challenges import Role, has_role, with_role
 
 # A license this many days from expiring is shown as expiring.
 EXPIRY_WARNING_DAYS = 30
@@ -22,10 +22,8 @@ EXPIRY_WARNING_DAYS = 30
 LICENSE = 'L'
 #: The levels that are no column of the grid or the PDF: holding one puts someone on a list instead.
 NOT_COLUMNS = ('PP', LICENSE)
-#: The group of those who have left: a projectionist in it has retired.
-ALUMNI_GROUP = 'Alumni'
-#: Picks the retired out of a queryset of projectionists.
-ALUMNI = Q(user__groups__name=ALUMNI_GROUP)
+#: Picks the retired out of a queryset of projectionists: alumni.
+ALUMNI = with_role(Role.ALUMNI, path='user__')
 
 
 def grid_levels():
@@ -53,7 +51,7 @@ class Projectionist(models.Model):
     @property
     def is_alumni(self):
         """Whether they have retired: a lapsed license is no problem then. A page of many prefetches ``user__groups``."""
-        return any(group.name == ALUMNI_GROUP for group in self.user.groups.all())
+        return has_role(self.user, Role.ALUMNI)
 
     def grant(self, level, on):
         """Record that they passed a PIT level ``on`` a date. One taken away before counts again and keeps its row and

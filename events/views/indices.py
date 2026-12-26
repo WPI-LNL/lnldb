@@ -17,6 +17,7 @@ from events import home
 from events.models import BaseEvent, SurveyQuestion
 from events.states import OVER
 from events.visibility import visible_to
+from helpers.challenges import missing_roles
 
 
 @login_required
@@ -53,6 +54,8 @@ def admin(request):
     context['quick_links'] = QuickLink.objects.visible_to(request.user)
     # Asked on every visit until they agree or choose Not now (docs/plans/radios.md, R17)
     context['ask_repeater'] = request.user.is_lnl and request.user.repeater_agreement == ''
+
+    context['missing_roles'] = missing_roles() if request.user.is_superuser else []
 
     return render(request, 'admin.html', context)
 

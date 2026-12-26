@@ -9,9 +9,6 @@ from helpers.moves import missing_from
 
 from .models import BoxEvent, KeyRing
 
-#: The groups whose members may take a ring or be handed one (``access.use_keyring`` is granted to the same ones).
-GROUPS = ('Active', 'Officer', 'Alumni')
-
 
 def may_set_reminder(user, ring):
     """The ring's owner sets its reminder (A16); whoever may change rings can too."""
@@ -19,8 +16,8 @@ def may_set_reminder(user, ring):
 
 
 def may_hold(user):
-    """Whether they are in a group whose members may take a ring."""
-    return user.is_active and user.groups.filter(name__in=GROUPS).exists()
+    """Whether they may take a ring or be handed one: whoever may open the Keys page."""
+    return user.is_active and user.has_perm('access.use_keyring')
 
 
 def expected_in_box(ring):
@@ -49,7 +46,7 @@ def move(ring, kind, by, in_box, to=None, shown=None):
     if kind == BoxEvent.HAND_OFF and (to is None or to == ring.holder):
         raise ValueError("Hand it off to someone other than who has it.")
     if kind == BoxEvent.HAND_OFF and not may_hold(to):
-        raise ValueError("%s isn't an Active member, officer or alum, so can't be handed a ring." % to)
+        raise ValueError("%s may not take key rings, so can't be handed one." % to)
     if kind == BoxEvent.HAND_OFF:
         in_box, missing = [], set()
     else:

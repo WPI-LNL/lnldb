@@ -12,7 +12,7 @@ from django.utils.safestring import mark_safe
 from django.utils.timezone import is_aware, localtime
 from django.conf import settings
 
-from helpers.challenges import MEMBER_GROUPS
+from helpers.challenges import MEMBER_ROLES, with_role
 
 register = template.Library()
 
@@ -116,7 +116,7 @@ def _opens_profile(request, person):
     if viewer == person or viewer.has_perm('accounts.view_user'):
         return True  # answered before asking who is a member
     if not hasattr(request, '_lnl_profiles'):
-        members = set(type(person).objects.filter(groups__name__in=MEMBER_GROUPS).values_list('pk', flat=True))
+        members = set(type(person).objects.filter(with_role(*MEMBER_ROLES)).values_list('pk', flat=True))
         request._lnl_profiles = (members, {})
     members, answers = request._lnl_profiles
     if person.pk not in answers:

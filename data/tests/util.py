@@ -33,16 +33,20 @@ class ViewTestCase(TestCase):
         """A page asks the database no more with five rows than with two. ``add(n)`` makes n more of its rows."""
         from events import terms
         from finance.models import reset_finance_cache
+        from helpers.challenges import forget_roles
 
         def count():
             with CaptureQueriesContext(connection) as queries:
                 self.assertOk(self.client.get(url))
             return len(queries)
         add(2)
-        # Both are kept for a minute. Begun here, it can't end between two counts and add a query to one of them.
+        # These are kept for a minute. Begun here, it can't end between two counts and add a query to one of them.
         terms.forget()
         reset_finance_cache()
+        forget_roles()
         count()  # the first look fills these and Django's own caches
         two = count()
         add(3)
+        forget_roles()
+        count()  # and fills them again, if the new rows emptied one
         self.assertEqual(count(), two)

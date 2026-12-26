@@ -8,7 +8,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from events.models import Category, Hours
-from helpers.challenges import still_here
+from helpers.challenges import Role, still_here, with_role
 from meetings.models import Meeting
 from projection.models import PitInstance
 
@@ -71,7 +71,7 @@ def membership_changes():
 
     people = get_user_model().objects.filter(still_here())
     activation_candidates = people.filter(
-        groups__name='Associate',
+        with_role(Role.ASSOCIATE),
         pk__in=_with_at_least(rules.activation_events, hours.filter(event__datetime_start__gte=semester_ago), 'event')
         & _with_at_least(rules.activation_meetings, attended.filter(meeting__datetime__gte=semester_ago),
                          'meeting')).order_by(*BY_SURNAME)
@@ -92,14 +92,14 @@ def membership_changes():
     kept_active = attended.filter(meeting__datetime__gte=term_ago)
     if rules.meeting_type_id:
         kept_active = kept_active.filter(meeting__meeting_type=rules.meeting_type_id)
-    members_to_deactivate = people.filter(groups__name='Active').exclude(groups__name='Away') \
+    members_to_deactivate = people.filter(with_role(Role.ACTIVE)).exclude(with_role(Role.AWAY)) \
         .exclude(pk__in=_with_at_least(rules.inactive_hours, hours.filter(event__datetime_start__gte=term_ago), 'pk')
                  | _with_at_least(rules.inactive_meetings, kept_active, 'meeting')).order_by(*BY_SURNAME)
     members_to_associate = people.filter(
         groups=None, pk__in={*attended.filter(meeting__datetime__gte=term_ago).values_list('user', flat=True),
                              *worked.filter(event__datetime_start__gte=term_ago).values_list('user', flat=True)}) \
         .order_by(*BY_SURNAME)
-    members_on_away = people.filter(groups__name='Away').order_by(*BY_SURNAME)
+    members_on_away = people.filter(with_role(Role.AWAY)).order_by(*BY_SURNAME)
 
     return {'rules': rules, 'members_to_activate': members_to_activate,
             'members_waiting_on_pit': members_waiting_on_pit, 'members_missing_categories': members_missing_categories,

@@ -2,12 +2,13 @@
 
 There is one ``User`` for everyone, members and clients alike. What someone is comes from their groups: Active,
 Officer, Associate, Away, Inactive and Alumni make someone an LNL member (``User.is_lnl``); anyone in none of them is a
-client or an unaffiliated account. Permissions come from the groups in the admin, plus the object rules in
+client or an unaffiliated account. Which group is which is ``GroupRole``, never its name. Permissions come from the
+groups in the admin, plus the object rules in
 ``accounts/perms.py`` and ``events/perms.py``.
 """
 # noinspection PyProtectedMember
-from django.contrib.auth.models import AbstractUser, _user_has_perm
-from django.db.models import (Model, BooleanField, CharField, IntegerField, PositiveIntegerField, Q,
+from django.contrib.auth.models import AbstractUser, Group, _user_has_perm
+from django.db.models import (Manager, Model, BooleanField, CharField, IntegerField, PositiveIntegerField, Q,
                               TextField, DateField, OneToOneField, ForeignKey, ManyToManyField,
                               PositiveSmallIntegerField, CASCADE, PROTECT, SET_NULL, DateTimeField, QuerySet,
                               signals)
@@ -22,7 +23,7 @@ from data.images import CompressedImageField
 from data.phones import tidy
 from data.storage import OverwriteStorage
 from events.models import Organization
-from helpers.challenges import MEMBER_GROUPS, in_group, is_officer
+from helpers.challenges import MEMBER_ROLES, SHARED_ROLES, Role, any_has_role, has_role, is_officer
 from meetings.models import MeetingType
 
 import os
@@ -147,7 +148,7 @@ class User(AbstractUser):
     @property
     def is_lnl(self):
         """True for anyone in an LNL member group: Alumni, Active, Officer, Associate, Away or Inactive."""
-        return in_group(self, *MEMBER_GROUPS)
+        return has_role(self, *MEMBER_ROLES)
 
     @property
     def repeater_ok(self):
@@ -166,11 +167,11 @@ class User(AbstractUser):
     def group_str(self):
         """The person's standing in one word: Officer, Active, Associate, Away or Inactive, with "Alum" in front for
         alumni, or Unclassified."""
-        groups = [g.name for g in self.groups.all()]
+        groups = list(self.groups.all())
         # The first of these they are in, highest standing first
-        standing = next((name for name in ('Officer', 'Active', 'Associate', 'Away', 'Inactive') if name in groups),
-                        'Unclassified')
-        out_str = ('Alum ' if "Alumni" in groups else '') + standing
+        standing = next((role.label for role in (Role.OFFICER, Role.ACTIVE, Role.ASSOCIATE, Role.AWAY, Role.INACTIVE)
+                         if any_has_role(groups, role)), 'Unclassified')
+        out_str = ('Alum ' if any_has_role(groups, Role.ALUMNI) else '') + standing
         return out_str
 
     @property
@@ -355,6 +356,50 @@ class RadioMove(Model):
     def item(self):
         """The radio, by the name the log table reads (``partials/_move_log.html``, shared with the lockbox log)."""
         return self.radio
+
+
+class GroupRoleManager(Manager):
+    """``GroupRole.objects``."""
+
+    def get_by_natural_key(self, role, *group):
+        """For loading fixtures: a role only one group has is moved to the fixture's group, not given to both."""
+        return self.get(role=role) if role not in SHARED_ROLES else self.get(role=role, group__name=group[0])
+
+
+@reversion.register()
+class GroupRole(Model):
+    """The group the site means by a role such as Officer (``helpers.challenges.Role``), set in the admin, so that a
+    group's name is only a name. A group with a role can't be deleted. Ask through ``helpers.challenges``."""
+    role = CharField(max_length=30, choices=Role.choices)
+    group = ForeignKey(Group, on_delete=PROTECT, related_name='roles')
+
+    objects = GroupRoleManager()
+
+    class Meta:
+        ordering = 'pk',
+        unique_together = ('role', 'group')
+
+    def __str__(self):
+        return self.get_role_display()
+
+    def clean(self):
+        """Only the two Campus Police lists take several groups."""
+        if self.role and self.role not in SHARED_ROLES and \
+                GroupRole.objects.filter(role=self.role).exclude(pk=self.pk).exists():
+            raise ValidationError("%s has a group already. Change that one." % self.get_role_display())
+
+    def natural_key(self):
+        return self.role, self.group.name
+    natural_key.dependencies = ['auth.group']
+
+    @classmethod
+    def take_up(cls, instance, created, raw=False, **kwargs):
+        """A signal handler: a group just made takes the role it is named after, if no group has it, so a database set up
+        by hand works. Never on a rename, and never from a fixture, which brings its own roles."""
+        if created and not raw and instance.name in Role.labels:
+            role = next(role for role in Role if role.label == instance.name)
+            if not cls.objects.filter(role=role).exists():
+                cls.objects.create(role=role, group=instance)
 
 
 @reversion.register()

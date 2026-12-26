@@ -94,6 +94,7 @@ class StillHereTests(ViewTestCase):
         self.assertCountEqual(mdc.people_with_mdc(), [self.here, self.gone])  # the ID is still theirs
 
     def test_no_radio_ring_or_card_goes_to_them(self):
+        self.groups['Active'].permissions.add(*Permission.objects.filter(codename__in=('use_radio', 'use_keyring')))
         self.assertEqual([radios.may_hold(person) for person in (self.here, self.gone)], [True, False])
         self.assertEqual([lockbox.may_hold(person) for person in (self.here, self.gone)], [True, False])
         self.assertEqual([tempids.may_ask(person) for person in (self.here, self.gone)], [True, False])

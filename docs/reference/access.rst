@@ -183,11 +183,11 @@ on the Keys page after the rings that are out and then any missing at the last b
 it is in the box. The admin shows who has it but can't change that, so every move is logged.
 
 The **Keys** page lists each ring and where it is; on a phone each ring is one short card with its buttons at the right,
-and its reminder only when one is set or you may change it. Any Active member, officer or alum can take a ring (they ask
+and its reminder only when one is set or you may change it. Anyone with ``access.use_keyring`` can take a ring (they ask
 exec first, often in person). *Check out* and *Check in* ask them to tick the other rings they can see in the box, shown
 as tiles to tap on a phone (with every other ring out there is nothing to tick, and the form asks for nothing); *Hand
 off* asks only who to, since hand-offs happen in an event space or outside, away from the box, and a ring can only be
-handed to an Active member, officer or alum (``lockbox.move``, ``lockbox.GROUPS``; the form, what a check found
+handed to someone who has it too (``lockbox.move``, ``lockbox.may_hold``; the form, what a check found
 missing and the log's table are shared with the radio charger, in ``helpers/moves.py`` and ``partials/_move_log.html``). Each move is a ``BoxEvent`` in the
 **lockbox log**, which nobody can edit, not even in the admin; click a ring or a person to narrow it. A ring the page
 asked about that should have been in the box and wasn't ticked is marked *Missing* on the page until a later check out
@@ -231,7 +231,7 @@ Who can do what
 
 The Officer group holds them all, and also adds rings in the admin (migrations ``0002``, ``0005``, ``0008`` and
 ``0010``, and ``fixtures/groups.json``). The Active and Alumni groups hold ``access.use_keyring`` (``0010`` and
-``0015``). Asking for a temp ID needs no permission, only being in the Active, Officer or Alumni group. Handing a card
+``0015``). Asking for a temp ID needs no permission, only the Active, Officer or Alumni role (:doc:`accounts`, "Group roles"). Handing a card
 over needs ``access.approve_tempidrequest``. Levels, reasons and Temp ID settings are changed only in the admin, by
 superusers. A level or reason the settings name can't be deleted until they name another.
 

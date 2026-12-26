@@ -48,7 +48,8 @@ change the type of a session recorded under the wrong one.
 - **The CPD authorization page** (``/db/members/authorization/``) needs no permission, only a signed-in account, on
   purpose: Campus Police and campus administrators open it with their own WPI accounts, which hold no LNL permissions.
   The menu lists it under Training, to everyone who sees that tab. Its authorized callers are the active accounts in
-  the Officer group or in one whose name has *Facilities Liaison* or *Authorized Caller* in it.
+  a group with the Officer, *Facilities Liaison* or *Authorized Caller* role (:doc:`accounts`, "Group roles"). The last
+  two can each be several groups.
 - Officers get all of these from ``fixtures/groups.json``; migration ``members.0008`` gives an existing Officer group
   the change and delete permissions.
 

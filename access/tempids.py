@@ -12,7 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from events.tell import link_to, tell_always as tell
-from helpers.challenges import in_group
+from helpers.challenges import Role, has_role
 
 from .models import Access, TempCard, TempCardLog, TempIDRequest, TempIDSettings
 
@@ -20,12 +20,12 @@ from .models import Access, TempCard, TempCardLog, TempIDRequest, TempIDSettings
 def may_ask(user):
     """Active members, officers and alumni may ask for a temp ID, for themselves."""
     return user.is_active and (
-        user.is_superuser or in_group(user, 'Active', 'Officer', 'Alumni'))
+        user.is_superuser or has_role(user, Role.ACTIVE, Role.OFFICER, Role.ALUMNI))
 
 
 def needs_card(person):
     """Alumni have no working WPI ID, so theirs is always a physical card (A14)."""
-    return in_group(person, 'Alumni') and not in_group(person, 'Active', 'Officer')
+    return has_role(person, Role.ALUMNI) and not has_role(person, Role.ACTIVE, Role.OFFICER)
 
 
 def may_ask_for_others(user):

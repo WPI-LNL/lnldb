@@ -26,6 +26,7 @@ from events import office_hours, terms
 from events.models import Event2019, Location, Term
 from events.states import BEFORE_REVIEW
 from events.visibility import public
+from helpers.challenges import Role, with_role
 from meetings import terms as meeting_terms
 from .serializers import OfficerSerializer, HourSerializer, MeetingSerializer, NotificationSerializer, \
     EventSerializer, RedirectSerializer
@@ -92,7 +93,7 @@ class OfficerViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
         return Response(self.get_serializer(officers, many=True).data)
 
     def get_queryset(self):
-        queryset = Officer.objects.filter(user__groups__name="Officer", user__is_active=True).exclude(user__isnull=True) \
+        queryset = Officer.objects.filter(with_role(Role.OFFICER, path='user__'), user__is_active=True).exclude(user__isnull=True) \
             .select_related('user', 'img').order_by('title')
         title = self.request.query_params.get('title', None)
         first_name = self.request.query_params.get('first_name', None)

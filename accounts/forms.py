@@ -145,8 +145,7 @@ class RadioMoveForm(TickedMoveForm):
     def clean_to(self):
         to = self.cleaned_data['to']
         if not radios.may_hold(to):
-            raise forms.ValidationError("Only an Active member, officer or alum who has agreed to the repeater "
-                                        "guidelines can be handed a radio.")
+            raise forms.ValidationError("%s may not use LNL's radios or hasn't agreed to the repeater guidelines." % to)
         return to
 
 

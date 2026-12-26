@@ -1898,5 +1898,86 @@
       ]
     ]
   }
+},
+{
+  "model": "accounts.grouprole",
+  "fields": {
+    "role": "active",
+    "group": [
+      "Active"
+    ]
+  }
+},
+{
+  "model": "accounts.grouprole",
+  "fields": {
+    "role": "officer",
+    "group": [
+      "Officer"
+    ]
+  }
+},
+{
+  "model": "accounts.grouprole",
+  "fields": {
+    "role": "associate",
+    "group": [
+      "Associate"
+    ]
+  }
+},
+{
+  "model": "accounts.grouprole",
+  "fields": {
+    "role": "away",
+    "group": [
+      "Away"
+    ]
+  }
+},
+{
+  "model": "accounts.grouprole",
+  "fields": {
+    "role": "inactive",
+    "group": [
+      "Inactive"
+    ]
+  }
+},
+{
+  "model": "accounts.grouprole",
+  "fields": {
+    "role": "alumni",
+    "group": [
+      "Alumni"
+    ]
+  }
+},
+{
+  "model": "accounts.grouprole",
+  "fields": {
+    "role": "repeater-manager",
+    "group": [
+      "Repeater Manager"
+    ]
+  }
+},
+{
+  "model": "accounts.grouprole",
+  "fields": {
+    "role": "facilities-liaison",
+    "group": [
+      "Facilities Liaison"
+    ]
+  }
+},
+{
+  "model": "accounts.grouprole",
+  "fields": {
+    "role": "authorized-caller",
+    "group": [
+      "Authorized Caller"
+    ]
+  }
 }
 ]

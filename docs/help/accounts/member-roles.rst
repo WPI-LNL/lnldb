@@ -32,4 +32,12 @@ the foot of the screen.
     An `Officer title` alone gives no officer permissions. Tick `Officer` under `Groups` too; the page warns you when it
     isn't.
 
+Renaming a Group (Superusers)
+-----------------------------
+
+A group can be renamed in the admin, under `Groups`: nothing but its name changes. `Group roles` there says which group
+the site counts as Active, Officer, Alumni and so on, and who is on the list Campus Police read (`Facilities Liaison`
+and `Authorized Caller`, which can each be several groups). A group with a role can't be deleted until the role is given
+to another group.
+
 `Last Modified: December 25, 2026`

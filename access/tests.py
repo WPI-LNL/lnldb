@@ -1063,11 +1063,11 @@ class LockboxTests(ViewTestCase):
         self.move('out', in_box=[self.other.pk])
         outsider = UserFactory.create(is_superuser=False)
         page = self.move('hand-off', to=outsider.pk)
-        self.assertContains(page, 'Only an Active member, officer or alum can be handed a ring.')
+        self.assertContains(page, 'may not take key rings.')
         with self.assertRaises(ValueError):
             lockbox.move(self.ring, BoxEvent.HAND_OFF, self.user, [], to=outsider)
         someone = UserFactory.create(is_superuser=False)
-        Group.objects.get_or_create(name='Alumni')[0].user_set.add(someone)
+        someone.user_permissions.add(self.use)
         mail.outbox.clear()
         self.assertNotContains(self.client.get(reverse('access:key-move', args=[self.ring.pk, 'hand-off'])),
                                'Rings in the box')
