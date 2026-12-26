@@ -128,6 +128,8 @@ class CopiesMixin:
     copies = True
     #: Fields a copy starts without, besides those only one record can hold.
     not_copied = ()
+    #: Inlines whose rows stay with the record copied.
+    rows_not_copied = ()
     #: What only one record can be. Saving a copy that kept one would take it from the record copied.
     ONE_HOLDS = ('purpose', 'is_default', 'is_default_pricelist', 'is_event_passthrough')
 
@@ -167,7 +169,7 @@ class CopiesMixin:
     def get_formsets_with_inlines(self, request, obj=None):
         source = self.copied(request) if obj is None else None
         for formset, inline in super().get_formsets_with_inlines(request, obj):
-            if source is not None:
+            if source is not None and type(inline) not in self.rows_not_copied:
                 rows = inline.get_queryset(request).filter(**{formset.fk.name: source})
                 inline.copied_rows = [self.copied_values(row) for row in rows]
                 for values in inline.copied_rows:

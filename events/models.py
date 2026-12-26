@@ -341,6 +341,7 @@ class Program(models.Model):
 
     class Meta:
         ordering = ['-created_on', 'name']
+        verbose_name = 'event program'  # beside "event group" in the admin
 
     def __str__(self):
         return self.name

@@ -66,7 +66,7 @@ SECTIONS = (
         'projection.PITLevel',
         'projection.PitRequest',
     )),
-    ('Access, keys and equipment', (
+    ('Access and keys', (
         'access.Access',
         'access.AccessLevel',
         'access.AccessReason',
@@ -75,6 +75,8 @@ SECTIONS = (
         'access.TempCard',
         'access.TempIDSettings',
         'access.KeyRing',
+    )),
+    ('Equipment', (
         'accounts.Radio',
         'devices.Laptop',
     )),

@@ -38,8 +38,9 @@ here. ``helpers/admin.py`` holds what the lists share:
 A list that sets ``name_in_pickers(row)`` says what its rows are called in those pickers, such as an event's name with its
 date. No picker has the icon that deletes what is picked, and in a list pickers have no icons (``base_site.html``).
 
-The side menu stays where it was scrolled to on the next page, and moves only when the open list would be out of sight
-(``base_site.html``).
+The side menu stays where it was scrolled to on the next page, and moves only when the open list would be out of sight.
+A list's filters hide and show from their heading, on every list at once, and the heading says *(on)* while some are in
+use. Both are in ``base_site.html``.
 
 The same test opens every list, add page and change page as a superuser, an officer and the AVP, and checks that no list
 asks the database more as it grows.

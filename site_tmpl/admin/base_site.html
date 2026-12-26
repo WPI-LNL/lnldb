@@ -2,7 +2,7 @@
 {% comment %}
     LNL's only change to Django's admin: the site name, the site's colors (lnl-theme.css's
     own values, given to Django's variables for light and dark), the front page's columns
-    and its search, a side menu that keeps its place, a long name that wraps clear of its buttons, pickers that can't delete,
+    and its search, a side menu that keeps its place, filters that can be hidden, a long name that wraps clear of its buttons, pickers that can't delete,
     and lists a finger can work. Everything else is Django's own template, so the admin follows
     Django upgrades by itself. Copied from Django 5.2's admin/base_site.html; keep it that small.
 {% endcomment %}
@@ -46,6 +46,18 @@
     .untitled td.original p { display: none; }
     /* A long name wraps before it reaches the History and View on site buttons, which float beside it. */
     @media (min-width: 768px) { #content > h2 { padding-right: 14rem; } }
+    /* The filters' own button, and the strip it leaves when they are hidden. "on" shows that some are in use. */
+    #hide-filters { display: flex; align-items: center; gap: .4rem; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+    #hide-filters::before { content: '\00BB'; color: var(--link-fg); font-size: 1.25rem; line-height: 1; }
+    #changelist-filter.is-hidden #hide-filters::before { content: '\00AB'; }
+    #changelist-filter.is-hidden > :not(h2) { display: none; }
+    #changelist-filter.is-hidden h2 { margin: 0; }
+    :root #changelist-filter.is-hidden { flex-basis: auto; }
+    @media (min-width: 768px) {
+        #changelist-filter.is-hidden h2 { padding: 10px 5px; }
+        #changelist-filter.is-hidden #hide-filters { flex-direction: column; }
+        #changelist-filter.is-hidden #hide-filters span { writing-mode: vertical-rl; }
+    }
     /* An iPhone zooms the page in on a box under 16px. :root, because a list's own sheet loads after this. */
     @media (pointer: coarse) {
         :root #toolbar #searchbar, :root #changelist :is(select, input:not([type="checkbox"], [type="submit"])) { box-sizing: border-box; height: auto; min-height: 2.5rem; padding: 6px 8px; font-size: 1rem; }
@@ -89,6 +101,30 @@
             if (row.top < box.top || row.bottom > Math.min(box.bottom, innerHeight)) { open.scrollIntoView({block: 'center'}); }
         }
         addEventListener('pagehide', function () { sessionStorage.setItem(place, menu.scrollTop); });
+    })();
+    // A list's filters hide and show from their heading, and stay that way on every list.
+    (function () {
+        var filters = document.getElementById('changelist-filter'), key = 'lnl.admin.filtersHidden';
+        if (!filters) { return; }
+        var heading = filters.querySelector('h2'), button = document.createElement('button'), words = document.createElement('span');
+        words.textContent = heading.textContent + (filters.querySelector('#changelist-filter-extra-actions a:not(.viewlink, .hidelink)') ? ' (on)' : '');
+        button.type = 'button';
+        button.id = 'hide-filters';
+        button.append(words);
+        heading.replaceChildren(button);
+        function set(hidden) {
+            filters.classList.toggle('is-hidden', hidden);
+            button.setAttribute('aria-expanded', String(!hidden));
+            button.title = hidden ? 'Show the filters' : 'Hide the filters';
+        }
+        var hidden = false;
+        try { hidden = localStorage.getItem(key) === 'yes'; } catch (e) { /* storage is turned off */ }
+        set(hidden);
+        button.addEventListener('click', function () {
+            hidden = !hidden;
+            set(hidden);
+            try { localStorage.setItem(key, hidden ? 'yes' : 'no'); } catch (e) { /* it holds for this page only */ }
+        });
     })();
 </script>
 {% if front_page %}

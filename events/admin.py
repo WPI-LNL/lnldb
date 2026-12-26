@@ -957,10 +957,27 @@ class OTAdmin(OldRecordAdmin):
         'completed_on', 'completed', 'is_expired', 'uuid')
 
 
+#: What a location can be offered for.
+LOCATION_USES = ('show_in_wo_form', 'available_for_meetings', 'setup_only', 'holds_equipment')
+
+
+class LocationInline(admin.TabularInline):
+    """A building's locations. One is deleted, or moved to another building, on its own page, which says what still uses
+    it."""
+    model = models.Location
+    extra = 0
+    can_delete = False
+    show_change_link = True
+    fields = ('name', *LOCATION_USES)
+
+
 class BuildingAdmin(KeepsMixin, VersionAdmin):
+    """Buildings, each with its locations on its page. A duplicate starts with none."""
     instead = "Move its locations to another building first, or delete each one."
     kept_by = {'location': "locations"}
     list_display = ('name', 'shortname', 'locations')
+    inlines = [LocationInline]
+    rows_not_copied = (LocationInline,)
     search_fields = ('name', 'shortname')
 
     def get_queryset(self, request):
@@ -968,18 +985,18 @@ class BuildingAdmin(KeepsMixin, VersionAdmin):
 
     @admin.display(ordering='location__count')
     def locations(self, building):
-        return building.location__count
+        return format_html('<a href="{}?building__id__exact={}">{}</a>', reverse('admin:events_location_changelist'),
+                           building.pk, building.location__count)
 
 
 class LocAdmin(KeepsMixin, VersionAdmin):
     """Locations. What each is offered for is ticked in the list."""
-    USES = ('show_in_wo_form', 'available_for_meetings', 'setup_only', 'holds_equipment')
-    list_display = ('name', 'building', *USES)
-    list_editable = USES
-    list_filter = (*USES, 'building')
+    list_display = ('name', 'building', *LOCATION_USES)
+    list_editable = LOCATION_USES
+    list_filter = (*LOCATION_USES, 'building')
     list_select_related = ('building',)
     search_fields = ('name', 'building__name', 'building__shortname')
-    fields = ('name', 'building', *USES)
+    fields = ('name', 'building', *LOCATION_USES)
     instead = "Untick what it is offered for instead."
     kept_by = {'office_hours': "office hours held there"}
 

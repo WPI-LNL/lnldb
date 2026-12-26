@@ -760,3 +760,19 @@ class DuplicateTests(ViewTestCase):
         building = Building.objects.create(name='Example Hall', shortname='EH')
         for url in (reverse('admin:events_building_changelist'), reverse('admin:events_building_change', args=[building.pk])):
             self.assertNotContains(self.client.get(url), '?copy=')
+
+    def test_a_buildings_locations_are_edited_on_its_page_and_stay_with_it(self):
+        building = Building.objects.create(name='Example Hall', shortname='EH')
+        room = building.location_set.create(name='Room 1')
+        url = reverse('admin:events_building_change', args=[building.pk])
+        self.assertContains(self.client.get(reverse('admin:events_building_changelist')),
+                            '?building__id__exact=%d">1</a>' % building.pk)
+        data = sent(self.client.get(url))
+        data.update({'location_set-0-name': 'Room 1A', 'location_set-TOTAL_FORMS': 2, 'location_set-1-name': 'Room 2',
+                     'location_set-1-building': building.pk})
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(list(building.location_set.values_list('name', flat=True)), ['Room 1A', 'Room 2'])
+        room.refresh_from_db()
+        self.assertEqual(room.name, 'Room 1A')
+        copy = self.client.get('%s?copy=%d' % (reverse('admin:events_building_add'), building.pk))
+        self.assertNotContains(copy, 'Room 1A')
