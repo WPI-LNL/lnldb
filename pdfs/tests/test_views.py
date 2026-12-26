@@ -530,6 +530,16 @@ class QueryTests(ViewTestCase):
         count(ids[:2])  # the first look fills Django's own caches
         self.assertEqual(count(ids), count(ids[:2]))
 
+    def test_the_projectionist_list_leaves_out_a_deactivated_account(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        level = PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)
+        for name, active in (('Here', True), ('Gone', False)):
+            person = Projectionist.objects.create(user=UserFactory.create(password='x', first_name=name, last_name='Person', is_active=active))
+            PitInstance.objects.create(projectionist=person, pit_level=level, created_on=timezone.now().date())
+        page = self.client.get(reverse('projection:pdf') + '?raw=1')
+        self.assertContains(page, 'Here Person')
+        self.assertNotContains(page, 'Gone Person')
+
     def test_the_projectionist_list_is_in_the_order_of_the_pages(self):
         """ By last name, then first, as Projectionists lists them: it was in the order the rows were made. """
         level = PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)

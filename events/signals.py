@@ -23,8 +23,11 @@ __all__ = [
 
 
 def tell_crew_member(position):
-    """Tell someone they are on an event's crew: an email with the workorder and a calendar invite, Slack, or both."""
+    """Tell someone they are on an event's crew: an email with the workorder and a calendar invite, Slack, or both.
+    Nobody is told through a deactivated account."""
     event, person = position.event, position.person
+    if not person.is_active:
+        return
     wants = ways(person)
     if 'email' in wants and person.email:
         # Made once for everyone put on the event in one save: a crew form's rows share the event they are on.

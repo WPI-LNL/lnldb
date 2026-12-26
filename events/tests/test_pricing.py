@@ -14,7 +14,7 @@ from django.utils import timezone
 from data.tests.util import ViewTestCase
 from events import documents, groups, pricing, workflow
 from events.models import (BaseEvent, Category, Discount, DiscountPrice, Document, Event2019, EventGroup, Extra, ExtraInstance,
-                           ExtraPrice, Fee, FeePrice, Pricelist, Rental, ServiceInstance, ServicePrice, ServicePrompt,
+                           ExtraPrice, Fee, FeePrice, Pricelist, Rental, Service, ServiceInstance, ServicePrice, ServicePrompt,
                            StatusChange)
 from events.states import State
 from finance.calculators import event_prices
@@ -125,6 +125,44 @@ class FreezingTests(Priced, TestCase):
         for event in (self.event, other):
             self.assertComesTo(self.TOTAL, event)
 
+    def test_what_a_discount_covers_is_frozen_too(self):
+        """A quote or a bill fixes which categories each discount and fee covers, and each line's own category, so changing
+        either later leaves the price alone. The page goes on naming the ones it covers."""
+        pricing.freeze(self.event)
+        power = Category.objects.create(name='Hoists')
+        self.combo.categories.set([self.lighting])
+        self.late.categories.set([self.sound])
+        Service.objects.filter(pk=self.lights.pk).update(category=power)
+        Extra.objects.filter(pk=self.hazer.pk).update(category=power)
+        self.assertComesTo(self.TOTAL)
+        event = self.fresh()
+        self.assertEqual(sum(event.category_subtotal(category) for category in (self.lighting, self.sound)),
+                         event.lnl_services_subtotal)
+        self.assertEqual([set(row.covers.values()) for row, _, _ in event.discounts_listed],
+                         [{self.lighting.name, self.sound.name}])
+        self.assertEqual([section['title'] for section in documents._sections(event)][:2],
+                         [self.lighting.name, self.sound.name])
+        pricing.apply_automatic_discounts(event)  # saving its services doesn't take the discount back either
+        self.assertComesTo(self.TOTAL)
+        pricing.reprice(event)
+        # 170, less 20% of nothing now in lighting, plus 10% of sound's 50, and the rental
+        self.assertComesTo(170 + 5 + 230)
+
+    def test_an_event_frozen_before_categories_were_keeps_its_price_until_it_is_billed_again(self):
+        """Quoted or billed before migration 0103, it has no categories of its own, so its discounts go by today's."""
+        pricing.freeze(self.event)
+        self.event.serviceinstance_set.update(frozen_category=None)
+        self.event.extrainstance_set.update(frozen_category=None)
+        self.event.discount_rows.update(frozen_categories=None)
+        self.event.fee_rows.update(frozen_categories=None)
+        self.assertComesTo(self.TOTAL)
+        self.combo.categories.set([self.sound])
+        today = self.fresh().cost_total
+        self.assertNotEqual(today, self.TOTAL)
+        pricing.freeze(self.fresh())
+        self.combo.categories.set([self.lighting])
+        self.assertComesTo(today)
+
     def test_a_line_changed_later_is_read_again_until_the_next_freeze(self):
         pricing.freeze(self.event)
         ServicePrice.objects.filter(pk=self.lights_price.pk).update(cost=300)
@@ -149,8 +187,12 @@ class FreezingTests(Priced, TestCase):
         self.assertIsNotNone(line.frozen_unit_price)
         line.service = self.desk
         line.save()
-        self.assertEqual(line.cost, 50)
+        self.assertEqual((line.cost, line.priced_category), (50, self.sound))
         self.assertEqual(pricing.loose_lines(self.event), [str(self.desk)])
+        extra = self.event.extrainstance_set.get()
+        extra.extra = Extra.objects.create(name='Snake', cost=5, desc='', category=self.sound)
+        extra.save()
+        self.assertEqual(extra.priced_category, self.sound)
 
     def test_repricing(self):
         pricing.freeze(self.event)
@@ -168,6 +210,7 @@ class FreezingTests(Priced, TestCase):
         was = event.cost_total
         pricing.freeze(event)
         self.raise_prices()
+        Service.objects.filter(pk=self.lights.pk).update(category=Category.objects.create(name='Hoists'))
         self.assertComesTo(was)
 
 

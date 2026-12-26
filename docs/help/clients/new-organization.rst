@@ -11,11 +11,11 @@ Creating a New Organization
 To ask for yours to be added:
 
 - Log in with Microsoft SSO (using your WPI Microsoft account)
-- Go to `Home` > `My organizations` and click `Request a client` at the top
+- Go to `Home` > `My organizations` and click `Request an organization` at the top
 
 Fill in:
 
-- **Client name**: The name of your organization / department
+- **Organization name**: The name of your organization / department
 - **Email**: Your organization's exec alias or the email address of a person who will be responsible for your
   organization / department
 - **Address**: Your organization's address (off campus) or office location (on campus). If your organization has no

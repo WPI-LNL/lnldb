@@ -144,8 +144,8 @@ def orgdetail(request, org_id):
         events = visible_to(request.user, events)  # the client's own people see all of theirs
     events = with_bills(events).select_related('location').prefetch_related(
         'serviceinstance_set__service__category', 'hours__user', 'positions__areas__category', 'positions__person',
-        # The payer's people too: each row asks whether the reader may open it, and the rules are tried in no fixed
-        # order, so in some server processes the payer's rule came first and asked twice for every row
+        # The payer's people too: each row asks whether the reader may open it, and the payer's rule is asked before the
+        # clients'
         'org__associated_users', 'billing_org__associated_users')
     page = Paginator(events.order_by('-datetime_start', '-pk'), 50).get_page(request.GET.get('page'))
     page.object_list = with_2012(page.object_list)
@@ -281,10 +281,10 @@ def _why_not(transfer, user):
         return ('Expired', 'This transfer has expired: its link works for a week. Start a new one if it is still '
                 'wanted.', 'alert-warning')
     if not _still_stands(transfer):
-        return ('No longer valid', 'The client or its people have changed since this transfer was started, so its link '
+        return ('No longer valid', 'The organization or its people have changed since this transfer was started, so its link '
                 'no longer works. Start a new one if it is still wanted.', 'alert-warning')
     if transfer.org.locked and not officer:
-        return ('Locked', 'This client is locked, so only LNL can change its owner. Write to %s.'
+        return ('Locked', 'This organization is locked, so only LNL can change its owner. Write to %s.'
                 % settings.EMAIL_TARGET_W, 'alert-warning')
     if not officer and user != transfer.org.user_in_charge and timezone.now() < transfer.created + OWNER_ONLY_FOR:
         return ('On hold',

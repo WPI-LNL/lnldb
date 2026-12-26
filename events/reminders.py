@@ -16,13 +16,16 @@ logger = logging.getLogger(__name__)
 
 
 class Unreachable(Exception):
-    """A reminder that couldn't go any way the person asked for: no email address, or not on Slack."""
+    """A reminder that couldn't go any way the person asked for: no email address, not on Slack, or a deactivated
+    account."""
 
 
 def remind(person, event=None, group=None, by=None, report=True, hours=True):
     """Remind someone about an event, or about the one report they owe a group. ``report`` and ``hours`` say which is
     missing. Someone who sends one to themselves (``by``) gets none if they turned off notices about what they do
     themselves. Returns whether it was sent, and raises ``Unreachable`` when there was no way to send it."""
+    if not person.is_active:
+        raise Unreachable("%s's account is deactivated" % person)
     prefs, _ = UserPreferences.objects.get_or_create(user=person)
     if by == person and prefs.ignore_user_action:
         return False

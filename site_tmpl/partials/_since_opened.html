@@ -1,5 +1,5 @@
 {% comment %}
-    Goes inside the form of a page that two people can have open at once (events.forms.SinceOpened). Takes `form`: the
+    Goes inside the form of a page that two people can have open at once (data/since_opened.py). Takes `form`: the
     hidden box says what its boxes held when the page was opened, so a save can tell what changed since.
 {% endcomment %}
 <input type="hidden" name="opened" value="{{ form.opened_with }}">

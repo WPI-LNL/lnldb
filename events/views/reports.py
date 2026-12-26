@@ -88,10 +88,10 @@ def _write(request, event=None, group=None, report=None):
     choose = event is not None and user.has_perm('events.add_event_report') and (report.pk is None or report.draft)
     if request.method == 'POST' and ('autosave' in request.POST or 'save_draft' in request.POST):
         return _save_draft(request, event, group, drafting)
-    form = ReportForm(request.POST or None, instance=report, choose=choose, someone_else=not own)
+    form = ReportForm(request.POST or None, instance=report, choose=choose, someone_else=not own).sent_by(request)
     changed_since = None
     # Not on a draft, which the page itself saves as it is typed
-    if request.method == 'POST' and form.is_valid() and form.held_back(request) and not drafting:
+    if request.method == 'POST' and form.is_valid() and form.held_back() and not drafting:
         report = CCReport.objects.get(pk=report.pk)  # as saved, without what was typed
         sent, form = form, ReportForm(instance=report, choose=choose, someone_else=not own)
         changed_since = form.put_back(sent)
@@ -202,9 +202,12 @@ def crew_note(request, id, note_id=None):
 def _remind(request, people, event):
     """Remind some crew chiefs by hand, and say what happened: one who can't be reached doesn't stop the rest."""
     sent = skipped = failed = 0
-    unreachable = []
+    unreachable, deactivated = [], []
     hours = event.kind.needs_crew and not event.hours.filter(hours__gt=0).exists()  # as the scheduled ones ask (jobs.py)
     for person in people:
+        if not person.is_active:
+            deactivated.append(str(person))
+            continue
         try:
             if remind(person, event=event, by=request.user, hours=hours):
                 sent += 1
@@ -219,6 +222,8 @@ def _remind(request, people, event):
         messages.info(request, 'Reminder sent.' if sent == 1 else '%d reminders sent.' % sent)
     if skipped:
         messages.info(request, "You weren't reminded: you turned off messages about what you do yourself.")
+    if deactivated:
+        messages.error(request, "Not sent to %s: deactivated." % ', '.join(deactivated))
     if unreachable:
         messages.error(request, "Not sent to %s: no email address here, or not on Slack." % ', '.join(unreachable))
     if failed:

@@ -56,6 +56,11 @@ def has_answered(user, event):
         or PostEventSurvey.objects.filter(event=event, person=user).exists()
 
 
+def answered(event):
+    """Whether anyone has answered, on this survey or the one before it."""
+    return SurveyResponse.objects.filter(event=event).exists() or PostEventSurvey.objects.filter(event=event).exists()
+
+
 def questions_for(event):
     """The questions to ask about this event. One about a kind of service is only asked if it was booked, and one about
     the price is left out for a client who pays nothing."""
@@ -72,7 +77,7 @@ def due():
     crew or show to rate."""
     return asked(Event2019.objects.filter(
         state__in=OVER, survey_sent=False, lnl_own=False, kind__client_facing=True, kind__priced_by_gear=False,
-        datetime_end__gte=timezone.now() - SEND_WITHIN, datetime_end__lt=timezone.now())).select_related('contact')
+        datetime_end__gte=timezone.now() - SEND_WITHIN, datetime_end__lt=timezone.now(), contact__is_active=True)).select_related('contact')
 
 
 def asked(events):
@@ -96,6 +101,8 @@ def plan(event):
         return "Will not be sent"
     if not (event.contact and event.contact.email):
         return "Will not be sent: the requester has no email address"
+    if not event.contact.is_active:
+        return "Will not be sent: the requester's account is deactivated"
     return "Will be sent"
 
 

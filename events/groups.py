@@ -128,7 +128,8 @@ def total(events):
 def to_review(group):
     """``(event, cautions)`` for each event a Group's review would review, and the ones it can't as plain cautions."""
     found, waiting = [], []
-    events = list(group.events.select_related('kind').prefetch_related(*WHO_OWES, 'hours', 'occurrences').order_by('datetime_start'))
+    events = list(group.events.select_related('kind').prefetch_related(
+        *WHO_OWES, 'hours', 'occurrences', 'billing_org__category', 'org__category').order_by('datetime_start'))
     pricing.load(events)  # the warnings read the prices, and a review changes none
     prefetch_related_objects([event for event in events if hasattr(event, 'crew_attendance')], 'crew_attendance')
     for event in events:

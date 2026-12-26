@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from events import pricing
-from events.models import BaseEvent, Document, Event2019, EventGroup, StatusChange
+from events.models import BaseEvent, Document, Event2019, EventGroup, StatusChange, rows_of
 from events.states import BEFORE_REVIEW, UNDECIDED, State
 from events.tell import link_to, tell_exec
 
@@ -148,13 +148,15 @@ def _sections(event):
             sections.append({'title': title, 'rows': rows, 'covered': covered})
 
     funded = event.is_sga_funded
-    for category in sorted(event.categories | {line.extra.category for line in event.extrainstance_set.all()},
+    services = rows_of(event.serviceinstance_set, 'service__category')
+    extras = rows_of(event.extrainstance_set, 'extra__category')
+    for category in sorted({line.priced_category for line in (*services, *extras)},
                            key=lambda category: (category.order, category.name)):
         add(category.name,
             [_row(line.service, 1, line.cost, line.cost, line.service.help_desc)
-             for line in event.serviceinstance_set.filter(service__category=category)]
+             for line in services if line.priced_category == category]
             + [_row(line.extra, line.quant, line.cost, line.totalcost)
-               for line in event.extrainstance_set.filter(extra__category=category)], funded)
+               for line in extras if line.priced_category == category], funded)
     # Over everything they cover rather than by category, where each rounding could leave the total a cent out
     off = [_row('%s (%g%%)' % (fee, percent), None, None, value) for (fee, percent), value in event.fee_values.items()]
     off += [_row('%s (%g%%)' % (discount, percent), None, None, -value)

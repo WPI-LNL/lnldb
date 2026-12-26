@@ -249,7 +249,7 @@ AREAS = [
         Tab('Clients', 'orgs:list', 'events.view_org', paths=('/db/clients/',), actions=[
             Link('Add client', 'orgs:add', ADD_CLIENT, icon='plus-lg'),
             # Someone who may see clients but not add one asks for one.
-            Link('Request a client', 'my:org-request', lambda u: not ADD_CLIENT(u), icon='plus-lg'),
+            Link('Request an organization', 'my:org-request', lambda u: not ADD_CLIENT(u), icon='plus-lg'),
         ]),
         Tab('Surveys', 'survey-dashboard', 'events.view_posteventsurveyresults'),
     ], actions=[

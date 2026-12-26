@@ -23,11 +23,10 @@ Who gets what on an event (``BaseEvent``):
   for officers;
 - the LNL contact: view it, and call its rain plan;
 - anyone with hours on it (``hours__user``): view it. They can leave a note about it too (``events.reports.may_note``);
-- the people of the client being billed, and whoever is in charge of it: view it, before it is confirmed too. Their
+- the payer's people and its owner: view it, before it is confirmed too, with its billing details, quote and bill. Their
   ``bill_event`` on it only opens its bill and quote that early (``pdfs.views.check_can_view_bill``) and lists its
-  older quotes and when each bill was sent on the Billing tab, all for those who see its billing details as well;
-  sending a bill asks for it site-wide. ``edit_org_billing`` is listed for them
-  too, but it is a client's permission, so an event's rule is never asked about it and they don't get it.
+  older quotes and when each bill was sent on the Billing tab; sending a bill asks for it site-wide. They change
+  nothing. ``edit_org_billing`` is listed for them too, but it is a client's permission, so an event's rule is never asked about it and they don't get it.
 
 ``event_images`` comes with several of these and is unused: nothing checks it.
 
@@ -43,6 +42,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models.signals import m2m_changed, post_delete, post_save
 from permission.logics import PermissionLogic
 
+from data.backends import in_order
 from events.models import Position, loaded
 
 logger = logging.getLogger(__name__)
@@ -242,10 +242,11 @@ class OrgOwnerPermLogic(AssocUsersCustomPermissionLogic):
 
 
 class BillingOrgPermLogic(AssocUsersCustomPermissionLogic):
-    """The payer's people, the one in charge of it included. They see an event nobody else can see yet, because they are
-    who accepts its quote."""
-    field_name = ['billing_org__associated_users', 'billing_org__user_in_charge']
-    perms = ('events.bill_event', 'events.edit_org_billing', 'events.view_events', 'events.view_hidden_event')
+    """The payer's people, its owner included. They see an event nobody else can see yet, and its billing, because they are
+    who accepts its quote and pays."""
+    field_name = ['billing_org__user_in_charge', 'billing_org__associated_users']
+    perms = ('events.bill_event', 'events.edit_org_billing', 'events.view_events', 'events.view_hidden_event',
+             'events.view_event_billing')
 
 
 class ReportAuthorPermLogic(AssocUsersCustomPermissionLogic):
@@ -254,17 +255,21 @@ class ReportAuthorPermLogic(AssocUsersCustomPermissionLogic):
     perms = ('events.delete_ccreport', 'events.change_ccreport')
 
 
-PERMISSION_LOGICS = (
-    ('events.BaseEvent', CrewChiefPermLogic()),
+# Asked in this order, the ones that read the least first.
+PERMISSION_LOGICS = in_order((
+    # On the event itself
     ('events.BaseEvent', EventContactPermLogic()),
-    ('events.BaseEvent', EventCreatorPermLogic()),
     ('events.BaseEvent', LNLContactPermLogic()),
+    ('events.BaseEvent', EventCreatorPermLogic()),
+    # One query for both, then one or two each
+    ('events.BaseEvent', CrewChiefPermLogic()),
     ('events.BaseEvent', PositionPermLogic()),
-    ('events.BaseEvent', WorkedAtEventPermLogic()),
-    ('events.BaseEvent', EventOrgMemberPermLogic()),
     ('events.BaseEvent', EventOrgOwnerPermLogic()),
+    ('events.BaseEvent', WorkedAtEventPermLogic()),
     ('events.BaseEvent', BillingOrgPermLogic()),
-    ('events.Organization', OrgMemberPermLogic()),
+    # One for each client
+    ('events.BaseEvent', EventOrgMemberPermLogic()),
     ('events.Organization', OrgOwnerPermLogic()),
+    ('events.Organization', OrgMemberPermLogic()),
     ('events.CCReport', ReportAuthorPermLogic()),
-)
+))

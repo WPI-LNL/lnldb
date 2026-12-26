@@ -1201,8 +1201,8 @@ class Event2019(BaseEvent):
 
     def category_subtotal(self, category):
         """One category's services and extras, less its discounts and plus its fees (new discount system only)."""
-        return sum(si.cost for si in self._service_lines if si.service.category_id == category.pk) + \
-               sum(ei.totalcost for ei in self._extra_lines if ei.extra.category_id == category.pk) - \
+        return sum(si.cost for si in self._service_lines if si.priced_category.pk == category.pk) + \
+               sum(ei.totalcost for ei in self._extra_lines if ei.priced_category.pk == category.pk) - \
                sum(self.get_discount_values(category=category).values()) + \
                sum(self.get_fee_values(category=category).values())
 
@@ -1212,7 +1212,7 @@ class Event2019(BaseEvent):
         if self.uses_new_discounts:
             return False
 
-        return {'Lighting', 'Sound'} <= {category.name for category in self.categories}
+        return {'Lighting', 'Sound'} <= {line.priced_category.name for line in self._service_lines}
 
     @property
     def discount_value(self):
@@ -1220,32 +1220,46 @@ class Event2019(BaseEvent):
         if self.discount_applied:
             category_names = ['Lighting', 'Sound', 'Rigging', 'Power']
             discountable_total = sum(decimal.Decimal(si.cost) for si in self._service_lines
-                                     if si.service.category.name in category_names) + self.extras_total
+                                     if si.priced_category.name in category_names) + self.extras_total
             discount = discountable_total * decimal.Decimal(".15")
             return discount.quantize(decimal.Decimal('.01'), rounding=decimal.ROUND_DOWN)
         else:
             return decimal.Decimal("0.0")
 
-    def _percentages_of(self, rows, category=None):
-        """What each of the event's discounts or fees comes to, keyed by ``(item, percent)``, optionally for one category
+    def _amounts_of(self, rows, category=None):
+        """What each of the event's discounts or fees comes to, as ``(row, percent, amount)``, optionally for one category
         only. ``rows`` are its ``EventDiscount`` or ``EventFee`` rows. One with no percentage, or that comes to $0, is
         left out; ``pricing.problems`` is what says a percentage is missing."""
         if not self.uses_new_discounts:
-            return {}
-        values, services, extras = {}, self._service_lines, self._extra_lines
+            return []
+        amounts, services, extras = [], self._service_lines, self._extra_lines
         for row in rows:
             percent = row.percent
             if percent is None:
                 continue
-            covered = {each.pk for each in row.item.categories.all()}
+            covered = set(row.covers)
             if category:
                 covered &= {category.pk}
-            total = sum(decimal.Decimal(line.cost) for line in services if line.service.category_id in covered) \
-                + sum(decimal.Decimal(line.totalcost) for line in extras if line.extra.category_id in covered)
+            total = sum(decimal.Decimal(line.cost) for line in services if line.priced_category.pk in covered) \
+                + sum(decimal.Decimal(line.totalcost) for line in extras if line.priced_category.pk in covered)
             if total:
                 amount = total * decimal.Decimal(percent) / decimal.Decimal("100")
-                values[(row.item, percent)] = amount.quantize(decimal.Decimal('.01'), rounding=decimal.ROUND_DOWN)
-        return values
+                amounts.append((row, percent, amount.quantize(decimal.Decimal('.01'), rounding=decimal.ROUND_DOWN)))
+        return amounts
+
+    def _percentages_of(self, rows, category=None):
+        """The amounts of ``_amounts_of``, keyed by ``(item, percent)``."""
+        return {(row.item, percent): amount for row, percent, amount in self._amounts_of(rows, category)}
+
+    @property
+    def discounts_listed(self):
+        """Each applied discount's ``(row, percent, amount)``, for a page that says what it covers (``row.covers``)."""
+        return self._amounts_of(rows_of(self.discount_rows, 'discount'))
+
+    @property
+    def fees_listed(self):
+        """Each applied fee's ``(row, percent, amount)``, as ``discounts_listed``."""
+        return self._amounts_of(rows_of(self.fee_rows, 'fee'))
 
     def get_discount_values(self, category=None):
         """Each applied discount's amount, keyed by ``(discount, percent)``. Empty under the old discount system."""
@@ -1440,10 +1454,12 @@ def _on_list(event, prices, **item):
 
 
 class EventFee(models.Model):
-    """A fee on an event, with its percentage once the event's prices are frozen."""
+    """A fee on an event, with its percentage and what it covers once the event's prices are frozen."""
     event = models.ForeignKey(Event2019, on_delete=models.CASCADE, db_column='event2019_id', related_name='fee_rows')
     fee = models.ForeignKey('Fee', on_delete=models.CASCADE)
     frozen_percent = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, editable=False)
+    frozen_categories = models.JSONField(null=True, blank=True, editable=False,
+                                         help_text="The categories it covered then, their names by their ids.")
 
     class Meta:
         db_table = 'events_event2019_applied_fees'
@@ -1462,14 +1478,23 @@ class EventFee(models.Model):
         return self.frozen_percent if self.frozen_percent is not None else getattr(
             _on_list(self.event, 'feeprice_set', fee_id=self.fee_id), 'percent', None)
 
+    @property
+    def covers(self):
+        """The categories it is a percentage of, their names by their ids: the frozen ones, else the ones it names today."""
+        if self.frozen_categories is not None:
+            return {int(pk): name for pk, name in self.frozen_categories.items()}
+        return {category.pk: category.name for category in self.fee.categories.all()}
+
 
 class EventDiscount(models.Model):
-    """A discount on an event, with its percentage once the event's prices are frozen. ``automatic`` ones came from what
-    is booked, and go when it no longer earns them (``pricing.apply_automatic_discounts``)."""
+    """A discount on an event, with its percentage and what it covers once the event's prices are frozen. ``automatic``
+    ones came from what is booked, and go when it no longer earns them (``pricing.apply_automatic_discounts``)."""
     event = models.ForeignKey(Event2019, on_delete=models.CASCADE, db_column='event2019_id',
                               related_name='discount_rows')
     discount = models.ForeignKey('Discount', on_delete=models.CASCADE)
     frozen_percent = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, editable=False)
+    frozen_categories = models.JSONField(null=True, blank=True, editable=False,
+                                         help_text="The categories it covered then, their names by their ids.")
     automatic = models.BooleanField(default=False, editable=False)
 
     class Meta:
@@ -1489,6 +1514,13 @@ class EventDiscount(models.Model):
         return self.frozen_percent if self.frozen_percent is not None else getattr(
             _on_list(self.event, 'discountprice_set', discount_id=self.discount_id), 'percent', None)
 
+    @property
+    def covers(self):
+        """The categories it is a percentage of, their names by their ids: the frozen ones, else the ones it names today."""
+        if self.frozen_categories is not None:
+            return {int(pk): name for pk, name in self.frozen_categories.items()}
+        return {category.pk: category.name for category in self.discount.categories.all()}
+
 
 @reversion.register()
 class ExtraInstance(models.Model):
@@ -1498,6 +1530,8 @@ class ExtraInstance(models.Model):
     quant = models.PositiveIntegerField()
     order = models.PositiveIntegerField(default=0, editable=False)
     frozen_unit_price = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, editable=False)
+    frozen_category = models.ForeignKey('Category', on_delete=models.PROTECT, null=True, blank=True, editable=False,
+                                        related_name='+')
 
     class Meta:
         ordering = ['order', 'pk']
@@ -1506,8 +1540,15 @@ class ExtraInstance(models.Model):
         """Changing the extra or how many reads its price again."""
         if self.pk and self.frozen_unit_price is not None and not ExtraInstance.objects.filter(
                 pk=self.pk, extra=self.extra_id, quant=self.quant).exists():
-            self.frozen_unit_price = None
+            self.frozen_unit_price = self.frozen_category = None
         super().save(*args, **kwargs)
+
+    @property
+    def priced_category(self):
+        """The category its discounts and fees go by: the frozen one, else its extra's today."""
+        if self.frozen_category_id in (None, self.extra.category_id):
+            return self.extra.category
+        return self.frozen_category
 
     @property
     def totalcost(self):
@@ -1767,6 +1808,8 @@ class ServiceInstance(models.Model):
     detail = models.TextField(blank=True)
     order = models.PositiveIntegerField(default=0, editable=False)
     frozen_unit_price = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, editable=False)
+    frozen_category = models.ForeignKey('Category', on_delete=models.PROTECT, null=True, blank=True, editable=False,
+                                        related_name='+')
 
     class Meta:
         ordering = ['order', 'pk']
@@ -1775,8 +1818,15 @@ class ServiceInstance(models.Model):
         """Changing the service reads its price again."""
         if self.pk and self.frozen_unit_price is not None and not ServiceInstance.objects.filter(
                 pk=self.pk, service=self.service_id).exists():
-            self.frozen_unit_price = None
+            self.frozen_unit_price = self.frozen_category = None
         super().save(*args, **kwargs)
+
+    @property
+    def priced_category(self):
+        """The category its discounts and fees go by: the frozen one, else its service's today."""
+        if self.frozen_category_id in (None, self.service.category_id):
+            return self.service.category
+        return self.frozen_category
 
     @property
     def cost(self):

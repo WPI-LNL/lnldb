@@ -35,12 +35,12 @@ def services(request, id):
     refused = closed(request, event, back)
     if refused:
         return refused
-    form = ServicesForm(request.POST or None, event=event, charges=charges, text=text)
+    form = ServicesForm(request.POST or None, event=event, charges=charges, text=text).sent_by(request)
     changed_since = None
     if request.method == 'POST' and form.is_valid() and form.gone:
         messages.warning(request, "A service was removed or swapped while you had this page open. What you typed for it "
-                                  "isn't saved.")
-    if request.method == 'POST' and form.is_valid() and form.held_back(request):
+                                  "isn't saved. %s" % ' '.join('"%s"' % text for text in form.gone if text))
+    if request.method == 'POST' and form.is_valid() and form.held_back():
         sent, form = form, ServicesForm(event=event, charges=charges, text=text)
         changed_since = form.put_back(sent)
     elif request.method == 'POST' and form.is_valid():

@@ -1,5 +1,6 @@
 """A permission on one object (``data.backends.PermissionShimBackend`` and the rules in ``*/perms.py``): the rules of a
 permission answer for objects of the permission's own model, and the global permission for any object."""
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.test import TestCase, override_settings
@@ -12,6 +13,27 @@ from events.tests.generators import Event2019Factory, OrgFactory, UserFactory
 def asking(person):
     """The person as a new request finds them, with nothing kept from an earlier question."""
     return get_user_model().objects.get(pk=person.pk)
+
+
+class OrderTests(TestCase):
+    def test_the_rules_are_asked_in_the_order_they_are_listed(self):
+        """The same in every process: a set's order would differ from one to the next."""
+        from accounts.perms import PERMISSION_LOGICS as PEOPLE
+        from events.perms import PERMISSION_LOGICS as EVENTS
+        for logics in (EVENTS, PEOPLE):
+            for name in {name for name, _ in logics}:
+                self.assertEqual(list(apps.get_model(name)._permission_logics),
+                                 [rule for model, rule in logics if model == name], name)
+
+    @override_settings(PERMISSION_CHECK_PERMISSION_PRESENCE=False)
+    def test_a_yes_the_event_itself_gives_asks_nothing_about_its_clients(self):
+        person = UserFactory.create(is_superuser=False)
+        event = Event2019Factory.create(contact=person)
+        event.org.add(OrgFactory.create())
+        event, person = BaseEvent.objects.get(pk=event.pk), asking(person)
+        person.has_perm('events.view_hidden_event', Event2019Factory.create())  # what is read once, for any event
+        with self.assertNumQueries(0):
+            self.assertTrue(person.has_perm('events.view_hidden_event', event))
 
 
 class OwnModelTests(TestCase):

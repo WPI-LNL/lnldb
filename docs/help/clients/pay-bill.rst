@@ -12,7 +12,7 @@ cards.
 Pay via Workday
 ---------------
 
-In the email with your invoice, click the yellow `Pay with Workday` button. The person in charge of the
+In the email with your invoice, click the yellow `Pay with Workday` button. The owner of the
 organization being billed also finds the button on the event's own page.
 
 Sign in if asked, then check the event and the cost breakdown. If anything looks wrong, stop and

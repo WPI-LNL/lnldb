@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from data.jobs import SomeFailed
 from data.tests.util import ViewTestCase
-from events import jobs, surveys
+from events import jobs, surveys, workflow
 from events.live25 import LookupFailed
 from events.models import (Category, Event2019, EventKind, PostEventSurvey, SurveyAnswer, SurveyQuestion,
                            SurveyResponse)
@@ -59,6 +59,21 @@ class SendTests(TestCase):
         for state in (State.REVIEWED, State.CLOSED):
             past_event(state=state)
         self.assertEqual(surveys.due().count(), 2)
+
+    def test_put_back_to_confirmed_it_goes_again_only_if_nobody_answered(self):
+        """Sent, then the event turns out to be another day. Once it has happened, a client who said nothing yet is asked."""
+        client = UserFactory.create()
+        for answer, again in ((None, 1), (lambda event: SurveyResponse.objects.create(event=event, person=client), 0),
+                              (lambda event: old_answers(event, client), 0)):
+            event = past_event()
+            jobs.send_surveys()
+            if answer:
+                answer(event)
+            event = Event2019.objects.get(pk=event.pk)
+            workflow.move(event, State.CONFIRMED)
+            workflow.move(event, State.HAPPENED)
+            self.assertEqual(surveys.due().filter(pk=event.pk).count(), again)
+            jobs.send_surveys()
 
     def test_one_that_fails_is_tried_again_and_does_not_hold_up_the_rest(self):
         past_event(), past_event()

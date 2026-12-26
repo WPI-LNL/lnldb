@@ -7,12 +7,12 @@
 {% block title %}{{org}} | Lens and Lights at WPI{% endblock %}
 {% block page_top %}
     {% if org.delinquent %}
-        <div class="alert alert-danger">This client is delinquent on one or more bills.</div>
+        <div class="alert alert-danger">This {% if perms.events.view_org %}client{% else %}organization{% endif %} is delinquent on one or more bills.</div>
     {% endif %}
     {% if fund_mismatch %}<div class="alert alert-warning" role="status">{{ fund_mismatch }} Change the category or the fund so they agree.</div>{% endif %}
 {% endblock %}
 
-{# A client's own people can't open the list of every client, so their way back is their own. #}
+{# A client's own people can't open the list of every client, so their way back is their own, and they read "organization" where officers read "client". #}
 {% block page_back %}{% if perms.events.view_org %}<a class="lnl-page-back" href="{% url 'orgs:list' %}">&larr; Clients</a>{% else %}<a class="lnl-page-back" href="{% url 'my:orgs' %}">&larr; My organizations</a>{% endif %}{% endblock %}
 {% block page_title %}{{ org }}{% if org.category %} <span class="lnl-tag">{{ org.category }}</span>{% endif %}{% if org.archived %} <span class="lnl-tag" title="Not on the Clients page or in the client pickers">Archived</span>{% endif %}{% endblock %}
 {% block page_sub %}{{ org.shortname|default:'' }}{% endblock %}
@@ -53,7 +53,7 @@
                     <td>{% if org.exec_email %}<a href="mailto:{{ org.exec_email }}">{{ org.exec_email }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                 </tr>
                 <tr>
-                    <th>Person in charge</th>
+                    <th>Owner</th>
                     <td>{{ org.user_in_charge|or_dash }}</td>
                 </tr>
                 <tr>
@@ -80,7 +80,7 @@
             </ul>
         </div>
         <div class="col-md-3">
-            <h2 class="lnl-section-title">Related clients</h2>
+            <h2 class="lnl-section-title">Related {% if perms.events.view_org %}client{% else %}organization{% endif %}s</h2>
             <ul class="list-unstyled">
                 {% for o in org.associated_orgs.all %}
                 <li>{% permission user has 'events.view_org' of o %}<a class="d-block d-lg-inline py-2 py-lg-0" href="{% url "orgs:detail" o.id %}">{{ o }}</a>{% else %}{{ o }}{% endpermission %}</li>

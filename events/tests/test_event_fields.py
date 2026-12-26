@@ -18,6 +18,7 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from lxml import html
 
 from accounts.models import Officer
 from data.tests.util import ViewTestCase
@@ -35,6 +36,11 @@ from .generators import (BuildingFactory, EventFactory, LeadFactory, Event2019Fa
 
 def local(*parts):
     return timezone.make_aware(datetime.datetime(*parts))
+
+
+#: A day the forms don't ask about: more than two years ahead they ask whether it is right.
+NEXT_YEAR = timezone.localdate().year + 1
+SPRING = '%d-04-05' % NEXT_YEAR
 
 
 def role(purpose):
@@ -158,8 +164,8 @@ class EventFormTests(ViewTestCase):
     def data(self, **values):
         return dict({
             'event_name': 'Spring Gala', 'location': self.location.pk, 'org': '', 'reference_code': '',
-            'datetime_start_0': '2030-04-05', 'datetime_start_1': '19:00',
-            'datetime_end_0': '2030-04-05', 'datetime_end_1': '21:00',
+            'datetime_start_0': SPRING, 'datetime_start_1': '19:00',
+            'datetime_end_0': SPRING, 'datetime_end_1': '21:00',
             'serviceinstance_set-TOTAL_FORMS': 0, 'serviceinstance_set-INITIAL_FORMS': 0}, **values)
 
     def make(self, **values):
@@ -182,10 +188,10 @@ class EventFormTests(ViewTestCase):
     def test_a_date_with_no_times(self):
         event, _ = self.make(time_unknown='on', datetime_start_1='', datetime_end_0='', datetime_end_1='')
         self.assertEqual((event.time_unknown, event.datetime_start, event.datetime_end),
-                         (True, local(2030, 4, 5), local(2030, 4, 5, 23, 59)))
+                         (True, local(NEXT_YEAR, 4, 5), local(NEXT_YEAR, 4, 5, 23, 59)))
         self.client.post(reverse('events:edit', args=[event.pk]), self.data())
         event.refresh_from_db()
-        self.assertEqual((event.time_unknown, event.datetime_start), (False, local(2030, 4, 5, 19)))
+        self.assertEqual((event.time_unknown, event.datetime_start), (False, local(NEXT_YEAR, 4, 5, 19)))
 
     def test_the_lnl_contact_comes_from_the_kind(self):
         vice = Officer.objects.create(title='Vice President', user=UserFactory.create())
@@ -374,6 +380,71 @@ class ReadOnlyFormTests(ViewTestCase):
         self.assertEqual((BaseEvent.objects.get(pk=event.pk).event_name, mail.outbox), ('Spring Gala', []))
 
 
+class FarDayTests(ViewTestCase):
+    """A day more than two years ahead or more than a year back is probably a slip in the year, so it is asked about once.
+    Sending the same days again goes through."""
+    ASKS = "press the button again"
+
+    def setUp(self):
+        super().setUp()
+        self.user.is_superuser = True
+        self.user.save()
+        self.today = timezone.localdate()
+
+    def day(self, days):
+        return self.today + datetime.timedelta(days=days)
+
+    def ask(self, url, sent, done):
+        """Sends the page, which asks and saves nothing. Another far day is asked about too, and the same one goes through."""
+        page = self.client.post(url, sent)
+        self.assertContains(page, self.ASKS, count=1, status_code=page.status_code)
+        sent = dict(sent, far_days=html.fromstring(page.content).xpath('//input[@name="far_days"]/@value')[0])
+        other = {name: self.day(1300).isoformat() for name in ('datetime_start_0', 'datetime_end_0', 'date') if name in sent}
+        self.assertContains(self.client.post(url, dict(sent, **other)), self.ASKS, status_code=page.status_code)
+        self.assertFalse(done())
+        page = self.client.post(url, sent)
+        self.assertEqual(page.status_code, 302, page.context and page.context['form'].errors)
+        self.assertTrue(done())
+
+    def boxes(self, day, **values):
+        return dict({'event_name': 'Spring Gala', 'location': LocationFactory.create(show_in_wo_form=True).pk,
+                     'datetime_start_0': day.isoformat(), 'datetime_start_1': '19:00',
+                     'datetime_end_0': day.isoformat(), 'datetime_end_1': '21:00'}, **values)
+
+    def test_a_new_event(self):
+        for days in (1000, -500):
+            Event2019.objects.all().delete()
+            self.ask(reverse('events:new'), self.boxes(self.day(days)), Event2019.objects.exists)
+        for days in (700, -300):
+            self.assertEqual(self.client.post(reverse('events:new'), self.boxes(self.day(days))).status_code, 302, days)
+
+    def test_editing_either_kind_of_event(self):
+        for make in (Event2019Factory, EventFactory):
+            event = make.create(state=State.CONFIRMED, datetime_start=timezone.now(), datetime_end=timezone.now())
+            url = reverse('events:edit', args=[event.pk])
+            self.ask(url, self.boxes(self.day(1000)),
+                     lambda: BaseEvent.objects.get(pk=event.pk).datetime_start > timezone.now() + datetime.timedelta(days=900))
+
+    def test_an_old_event_whose_day_nobody_changed(self):
+        long_ago = timezone.now() - datetime.timedelta(days=3000)
+        for make in (Event2019Factory, EventFactory):
+            event = make.create(state=State.CONFIRMED, datetime_start=long_ago, datetime_end=long_ago)
+            for sent in (self.boxes(timezone.localdate(long_ago)),
+                         self.boxes(timezone.localdate(long_ago), datetime_start_1='18:00')):  # nor for another hour
+                self.assertEqual(self.client.post(reverse('events:edit', args=[event.pk]), sent).status_code, 302)
+
+    def test_confirming(self):
+        event = Event2019Factory.create(state=State.REQUESTED, datetime_start=timezone.now(), datetime_end=timezone.now())
+        self.ask(reverse('events:approve', args=[event.pk]), self.boxes(self.day(1000), note='By email'),
+                 lambda: BaseEvent.objects.get(pk=event.pk).state == State.CONFIRMED)
+
+    def test_a_copy(self):
+        event = Event2019Factory.create(datetime_start=timezone.now(), datetime_end=timezone.now())
+        self.ask(reverse('events:duplicate', args=[event.pk]), {
+            'name': 'Encore', 'date': self.day(1000).isoformat(), 'location': event.location_id, 'starts_as': State.REQUESTED,
+            'repeat': '0'}, Event2019.objects.filter(event_name='Encore').exists)
+
+
 class ClientEditTests(ViewTestCase):
     """ What an event's own client and payer can and can't change on its form. """
 
@@ -388,8 +459,8 @@ class ClientEditTests(ViewTestCase):
     def save(self, **values):
         response = self.client.post(self.url, dict({
             'event_name': 'Spring Gala', 'location': self.event.location_id, 'reference_code': '',
-            'datetime_start_0': '2030-04-05', 'datetime_start_1': '19:00',
-            'datetime_end_0': '2030-04-05', 'datetime_end_1': '21:00'}, **values))
+            'datetime_start_0': SPRING, 'datetime_start_1': '19:00',
+            'datetime_end_0': SPRING, 'datetime_end_1': '21:00'}, **values))
         return response, Event2019.objects.get(pk=self.event.pk)
 
     def test_entered_into_workday_is_the_treasurers(self):
@@ -458,7 +529,7 @@ class PriceFieldTests(ViewTestCase):
             'org': '|%d|' % self.elsewhere.pk, 'contact': self.stranger.pk, 'billing_org': self.elsewhere.pk,
             'billed_in_bulk': 'on',
             'pricelist': self.lists[1].pk, 'applied_discounts': [self.discount.pk], 'is_sga_funded': 'on',
-            'datetime_start_0': '2030-04-05', 'datetime_start_1': '19:00', 'datetime_end_0': '2030-04-05',
+            'datetime_start_0': SPRING, 'datetime_start_1': '19:00', 'datetime_end_0': SPRING,
             'datetime_end_1': '21:00', 'serviceinstance_set-TOTAL_FORMS': 0, 'serviceinstance_set-INITIAL_FORMS': 0})
         event = Event2019.objects.get(pk=self.event.pk)
         return event.event_name, (event.pricelist, event.applied_discounts.count(), event.is_sga_funded), (

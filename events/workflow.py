@@ -138,7 +138,7 @@ def _before_confirming(event):
 
 
 def _before_review(event):
-    from events import pricing
+    from events import clients, pricing
     cancelled = event.state == State.CANCELLED
     found = [Caution(problem, True) for problem in pricing.problems(event)]
     if cancelled:
@@ -148,6 +148,9 @@ def _before_review(event):
         found.append(Caution("This event hasn't happened yet.", True))
     elif checkin.last_end(event) > timezone.now():
         found.append(Caution("This event isn't over yet: its last part is still to come or still going.", True))
+    sga = clients.sga_warning(event)
+    if sga:
+        found.append(Caution(sga, False))
     missing = 0 if cancelled else event.num_crew_needing_reports
     if missing:
         found.append(Caution('%d CC report%s missing.' % (missing, '' if missing == 1 else 's'), False))
@@ -195,7 +198,7 @@ def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, qui
     for officers only. ``cautions`` are the warnings the person went past. Whoever should hear about it is told
     (``events/notices.py``); the client never is. ``quiet`` tells nobody, for one person making many
     events at once."""
-    from events import groups, notices
+    from events import groups, notices, surveys
     from finance.billing import sync_lnl_own
     to = State(to)
     with transaction.atomic():
@@ -224,6 +227,8 @@ def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, qui
         if reopened:
             groups.share_payment(event, event.group)  # it may have changed while the event was called off
         event.state = to
+        if to == State.CONFIRMED and getattr(event, 'survey_sent', False) and not surveys.answered(event):
+            event.survey_sent = False  # it goes ahead another day, and nobody has said yet how the first time went
         event.save()
         if reopened:
             sync_lnl_own(event, user)

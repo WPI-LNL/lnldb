@@ -29,6 +29,7 @@ from events.states import REVIEWABLE, SETTLED, TO_COME
 from events.tell import tell
 from events.visibility import Visibility, can_view
 from events.workflow import Refused
+from helpers.challenges import still_here
 
 #: More hours than this at one event is usually a check-out someone forgot, so nobody gets them without saying so.
 LONG_STAY = 24
@@ -98,16 +99,17 @@ CHIEF_GROUPS = ('Active', 'Alumni', 'Officer')
 
 
 def may_be_chief(person):
-    """Whether ``person`` is someone who is usually a crew chief: an active member, alumni or an officer. Putting anyone
+    """Whether ``person`` is someone who is usually a crew chief: an active member, alumni or an officer whose account isn't
+    deactivated. Putting anyone
     else down as one is a warning, saved past with a tick. What fills a chief in by itself (``copying``) leaves them
     out."""
-    return person.groups.filter(name__in=CHIEF_GROUPS).exists()
+    return person.is_active and person.groups.filter(name__in=CHIEF_GROUPS).exists()
 
 
 def who_may_be_chief(people):
     """Those of some people, given as ids, who can be a crew chief (``may_be_chief``): a set of ids, asked once for all
     of them."""
-    return set(get_user_model().objects.filter(pk__in=set(people), groups__name__in=CHIEF_GROUPS)
+    return set(get_user_model().objects.filter(still_here(), pk__in=set(people), groups__name__in=CHIEF_GROUPS)
                .values_list('pk', flat=True))
 
 
@@ -219,7 +221,7 @@ def areas_of(user, event):
 
 
 #: What a list of events prefetches to ask ``chief_gaps`` or ``interest.missing_chiefs`` about each.
-CHIEFS_AND_SERVICES = ('positions__areas__category', 'serviceinstance_set__service__category')
+CHIEFS_AND_SERVICES = ('positions__areas__category', 'positions__person', 'serviceinstance_set__service__category')
 
 
 def booked(event):
@@ -229,9 +231,14 @@ def booked(event):
     return sorted(event.categories, key=lambda category: (category.order, category.name))
 
 
+def coming_chiefs(event):
+    """The event's crew chiefs who can still come: a deactivated account stays on the event, but it still needs a chief."""
+    return [chief for chief in event.chiefs if chief.person.is_active]
+
+
 def uncovered(event):
     """The departments an event books that no crew chief covers."""
-    covered = {area.category_id for chief in event.chiefs for area in chief.areas.all()}
+    covered = {area.category_id for chief in coming_chiefs(event) for area in chief.areas.all()}
     return [category for category in booked(event) if category.pk not in covered]
 
 
@@ -240,7 +247,7 @@ def chief_gaps(event):
     books has none, or a chief is still wanted. A kind that needs no crew, such as a rental, never needs one."""
     if not event.kind.needs_crew:
         return []
-    found = ['no %s chief' % category for category in uncovered(event)] if event.chiefs else ['no crew chief']
+    found = ['no %s chief' % category for category in uncovered(event)] if coming_chiefs(event) else ['no crew chief']
     wanted = sum(1 for position in event.positions.all() if position.is_chief and not position.person_id)
     if wanted:
         found.append('%s still wanted' % ('a crew chief' if wanted == 1 else '%d crew chiefs' % wanted))
@@ -252,9 +259,9 @@ def needs_chief_filter():
     wanted. Leaves the kind to the caller."""
     chiefs = Position.objects.filter(event=OuterRef('pk'), tier=Position.CHIEF)
     covered = PositionArea.objects.filter(position__event=OuterRef(OuterRef('pk')), position__tier=Position.CHIEF,
-                                          position__person__isnull=False).values('category')
+                                          position__person__is_active=True).values('category')
     bare = ServiceInstance.objects.filter(event=OuterRef('pk')).exclude(service__category__in=covered)
-    return ~Exists(chiefs.filter(person__isnull=False)) | Exists(bare) | Exists(chiefs.filter(person__isnull=True))
+    return ~Exists(chiefs.filter(still_here('person__'))) | Exists(bare) | Exists(chiefs.filter(person__isnull=True))
 
 
 @dataclass

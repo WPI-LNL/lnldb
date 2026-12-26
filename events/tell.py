@@ -104,8 +104,10 @@ def tell_hp_now(subject, body):
 
 
 def _with_ways(people):
+    """``{person: ways}``, without the deactivated accounts, which nobody is told anything through."""
     if isinstance(people, dict):
-        return people
+        return {person: wants for person, wants in people.items() if person.is_active}
+    people = [person for person in people if person.is_active]
     return {person: prefs.cc_add_subscriptions or [] for person, prefs in preferences_of(people).items()}
 
 

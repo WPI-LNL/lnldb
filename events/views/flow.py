@@ -36,7 +36,7 @@ from events import checkin as checkin_rules
 from events import clients, crew, documents, pricing, reports, surveys
 from events.edits import tell_of_charges, tell_of_files
 from events.places import call_rain_plan, rain_place
-from events.progress import next_step, tab_flags
+from events.progress import clients_next_step, next_step, tab_flags
 from events.states import State, TO_COME
 from events.tell import later, link_to, tell_exec
 from events.visibility import can_view
@@ -444,12 +444,10 @@ def viewevent(request, id):
         'history': Version.objects.get_for_object(event).select_related('revision__user').defer('serialized_data'),
         **_when_and_where(user, event), **_crew_tab(user, event), **_services_tab(user, event), **_gear_tab(user, event),
         **_reports_tab(user, event), **_books(user, event)}
-    if context['as_client'] and event.state == State.REVIEWED and not event.not_ours:
-        context['next_step'], pay = _clients_step(user, event)
-        if pay:
-            context['steps']['main'].insert(0, pay)
     if sees_prices:
         context.update(_billing_tab(user, event))
+    if context['as_client']:
+        context.update(_in_clients_words(user, event, context))
     context['sees_survey'] = surveys.may_see_results(user, event)
     if context['sees_survey']:
         context['survey'] = surveys.results(event)
@@ -460,13 +458,33 @@ def viewevent(request, id):
 
 def _as_client(user, event):
     """Whether they read the event's page as its client: someone who asked for it, or one of its clients' or payer's
-    people. Never an officer, nor anyone else who sees every event's billing, who may have entered it for its client."""
+    people. Never an officer, nor anyone else who sees every event's billing, who may have entered it for its client, nor
+    its crew chief before the review, who has things to do on it."""
     if is_officer_or_superuser(user) or user.has_perm('events.view_event_billing'):
+        return False
+    if event.state != State.REVIEWED and reports.is_chief(user, event):
         return False
     if user.pk in (event.contact_id, event.submitted_by_id):
         return True
     clients = [*event.org.all(), *([event.billing_org] if event.billing_org else [])]
     return any(org.user_in_charge_id == user.pk or user in org.associated_users.all() for org in clients)
+
+
+def _in_clients_words(user, event, context):
+    """What a client's page says instead: where the event stands in words for them, and none of what officers and crew
+    still have to do, such as a chief to find, a report that is due, a price to fix or a quote to make again. Gear that
+    isn't back stays, since they are who has it."""
+    pay = None
+    if event.state == State.REVIEWED and not event.not_ours:
+        step, pay = _clients_step(user, event)
+        if event.costs_billed:  # as next_step says it
+            step = (step[0], 'Canceled. ' + step[1])
+    else:
+        step = clients_next_step(event)
+    if pay:
+        context['steps']['main'].insert(0, pay)
+    return {'next_step': step, 'tab_flags': {name: words for name, words in context['tab_flags'].items() if name == 'gear'},
+            'stale_quote': None, 'price_problems': [], 'loose_lines': []}
 
 
 def _clients_step(user, event):

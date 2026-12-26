@@ -47,7 +47,7 @@ class ListTests(ViewTestCase):
 
     def test_what_each_holds(self):
         wanted = {
-            'upcoming': {'Expected', 'Requested', 'Accepted', 'Confirmed', 'Declined', 'Canceled', 'Not ours'},
+            'upcoming': {'Expected', 'Requested', 'Accepted', 'Confirmed', 'Not ours'},
             'needs-chief': {'Confirmed'},
             'expected': {'Expected'},
             'requested': {'Requested'},

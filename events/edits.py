@@ -16,6 +16,7 @@ from django.forms.utils import pretty_name
 from reversion.models import Version
 
 from emails.generators import EventEmailGenerator
+from events.crew import coming_chiefs
 from events.models import BaseEvent, Event, Event2019
 from events.tell import following, later, preferences_of, slack
 from slack.views import event_edited_notification
@@ -31,23 +32,27 @@ BIG_LISTS = ('Edited services', 'Edited extras', 'Edited sub-rentals', 'Edited b
 SMALL = ('Edited', 'Changed with the group', 'Added to the group', 'Taken out of the group', 'Copied the pull list')
 
 
-def tell_of_edit(event, editor, changed, had_projection, labels):
+def tell_of_edit(event, editor, changed, had_projection, labels, moved=''):
     """After an edit (the Edit page, or the services page with ``changed`` of ``['services']``): email the VP if it is
     big, the Head Projectionist if it is or was a film, the Treasurer once it is reviewed, and tell each crew chief who
     asked to hear about one of the fields that changed, by email, Slack or both. ``labels`` is what the message calls
-    those fields."""
+    those fields, and ``moved`` a sentence on when it was and is now (``moving.Before``). Returns the chiefs who are told, so
+    nobody hears of the same save twice."""
     bcc = [settings.EMAIL_TARGET_VP_DB] if BIG & set(changed) else []
     if had_projection or event.has_projection:
         bcc.append(settings.EMAIL_TARGET_HP)
     # One message for every chief, written when the first is sent: writing it asks Slack who the editor is
     blocks = functools.cache(lambda: event_edited_notification(event, editor, labels))
-    leads = {lead.person for lead in event.chiefs} - {editor}
+    leads = {lead.person for lead in coming_chiefs(event)} - {editor}
     prefs = preferences_of(leads)  # one read, however many chiefs there are
+    told = set()
     for lead in leads:
         methods = following(lead, editor, changed, prefs[lead])
         if lead.email and 'email' in methods:
             bcc.append(lead.email)
+            told.add(lead)
         if 'slack' in methods:
+            told.add(lead)
             later(lambda lead=lead: slack(lead, "%s was just edited" % event.event_name,
                                           content=blocks()))
     subject, when = "Event edited", ""
@@ -59,8 +64,11 @@ def tell_of_edit(event, editor, changed, had_projection, labels):
     body = "%s edited this event%s." % (editor.get_full_name(), when)
     if labels:
         body += "\nFields changed: " + ", ".join(labels)
+    if moved:
+        body += "\n" + moved
     if bcc:
         later(lambda: EventEmailGenerator(event=event, subject=subject, body=body, to_emails=[], bcc=bcc).send())
+    return told
 
 
 def tell_of_charges(event, editor, label):
@@ -80,7 +88,7 @@ def tell_of_files(event, editor):
     """Email the Head Projectionist, if it is a film, and the crew chiefs that the event's files changed. Every chief
     but the editor hears, whatever fields they follow: files are not one of the fields in Preferences."""
     to = [settings.EMAIL_TARGET_HP] if event.has_projection else []
-    to += [lead.email for lead in {lead.person for lead in event.chiefs} - {editor} if lead.email]
+    to += [lead.email for lead in {lead.person for lead in coming_chiefs(event)} - {editor} if lead.email]
     if to:
         later(EventEmailGenerator(event=event, subject="Event files changed", to_emails=to,
                                   body="%s changed this event's files." % editor.get_full_name()).send)
