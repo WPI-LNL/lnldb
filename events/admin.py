@@ -405,10 +405,16 @@ class ServiceAdmin(admin.ModelAdmin):
     inlines = [ServicePromptInline]
 
 
-class CategoryAdmin(admin.ModelAdmin):
+class CategoryAdmin(KeepsPurposeMixin, admin.ModelAdmin):
     """Service categories: the order they are listed in, and which ones activation asks for."""
-    list_display = ('name', 'order', 'required_for_activation', 'is_projection')
+    list_display = ('name', 'order', 'required_for_activation', 'is_projection', 'purpose')
     list_editable = ('order', 'required_for_activation')
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if change and 'purpose' in form.changed_data:
+            messages.warning(request, "Old events' discounts and extras go by the purpose, so ones with something booked "
+                                      "in %s may come to a different total now. Check a few." % obj)
 
 
 class ClientCategoryAdmin(admin.ModelAdmin):

@@ -16,10 +16,11 @@ How it works
   ``EXPIRY_WARNING_DAYS`` (30) of expiring shows as expiring. Both lists are in order of last name (``views.BY_NAME``).
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``
   takes it away, and nobody then lists them as having it. Bulk entry gives a level back on the row someone has already,
-  with its first date. The levels ``PP`` (past practical) and ``L`` (licensed) are looked up by short name for the list
-  by PIT and the PDF: the names are ``NOT_COLUMNS`` and ``LICENSE`` in ``projection/models.py``, beside the querysets
-  both pages share (``grid_levels``, ``holding``, ``ALUMNI``), so renaming either level in the admin takes a change there.
-  A level somebody has passed, or that the membership settings name, can't be deleted.
+  with its first date. The list by PIT and the PDF tell the license and the passed practical from the other levels
+  by their ``purpose`` (``PITLevel.Purpose``, filled in by migration 0019), so any level can be renamed. A level with a purpose
+  is no column of the grid. Several may have the same one, the last with a purpose keeps it, and one with a purpose can't be
+  deleted, nor can one somebody has passed or the membership settings name. The querysets both pages share are
+  ``grid_levels``, ``holding`` and ``ALUMNI`` in ``projection/models.py``.
 - **In the admin,** PIT levels are put in order in their list. Levels, projectionists and film showings (with their
   nights) can go back to an old version there. It changes no event's name or services, as nothing in the admin does.
 - **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it. Only

@@ -90,7 +90,7 @@ class KeepsMixin:
 
 class KeepsPurposeMixin(KeepsMixin):
     """For a list some of whose rows the site finds by their ``purpose``: one that has a purpose can't be deleted."""
-    instead = "Give its purpose to another first."
+    instead = "Give its purpose to another first, and empty it here."
 
     def kept(self, rows):
         return ['%s: the site uses it for "%s"' % (row, row.get_purpose_display()) for row in rows if row.purpose]

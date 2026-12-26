@@ -72,7 +72,7 @@
                                 {% endfor %}
                             {% else %}
                                 <b>{{ service.longname }}</b> <br />
-                                {% if service.category.name == "Lighting" %}
+                                {% if service.category.purpose == "lighting" %}
                                     {% if event.lighting_reqs %}
                                         {{ event.lighting_reqs | markdown }}
                                     {% else %}
@@ -84,7 +84,7 @@
                                     ~-~-~-FILE AVAILABLE FOR LIGHTING-~-~-~
                                     {% endif %}
 
-                                {% elif service.category.name == "Sound" %}
+                                {% elif service.category.purpose == "sound" %}
                                     {% if event.sound_reqs %}
                                         {{ event.sound_reqs  | markdown }}
                                     {% else %}
@@ -95,7 +95,7 @@
                                     <br />
                                     ~-~-~-FILE AVAILABLE FOR SOUND-~-~-~
                                     {% endif %}
-                                {% elif service.category.name == "Projection" %}
+                                {% elif service.category.purpose == "projection" %}
                                     {% if event.proj_reqs %}
                                         {{ event.proj_reqs | markdown }}
                                     {% else %}
@@ -125,19 +125,19 @@
                                         <li>{{ xtra.extra.name }} (x{{ xtra.quant }})</li>
                                     {% endfor %}
                                 </ul>
-                            {% elif service.category.name == "Lighting" and event.extras_lighting %}
+                            {% elif service.category.purpose == "lighting" and event.extras_lighting %}
                                 <ul>
                                     {% for xtra in event.extras_lighting %}
                                         <li>{{ xtra.extra.name }} (x{{ xtra.quant }})</li>
                                     {% endfor %}
                                 </ul>
-                            {% elif service.category.name == "Sound" and event.extras_sound %}
+                            {% elif service.category.purpose == "sound" and event.extras_sound %}
                                 <ul>
                                     {% for xtra in event.extras_sound %}
                                         <li>{{ xtra.extra.name }} (x{{ xtra.quant }})</li>
                                     {% endfor %}
                                 </ul>
-                            {% elif service.category.name == "Projection" and event.extras_projection %}
+                            {% elif service.category.purpose == "projection" and event.extras_projection %}
                                 <ul>
                                     {% for xtra in event.extras_projection %}
                                         <li>{{ xtra.extra.name }} (x{{ xtra.quant }})</li>

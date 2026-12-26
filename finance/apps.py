@@ -34,7 +34,7 @@ class FinanceConfig(AppConfig):
         A signal only reaches the worker that saved the row. The others catch
         up when their copy expires; see ``_cached``.
         """
-        from events.models import ClientCategory
+        from events.models import Category, ClientCategory
         from finance import models as finance_models
 
         # A model may back more than one cached read, and every one of them has
@@ -54,6 +54,8 @@ class FinanceConfig(AppConfig):
                                         'revenue_by_fund'),
             finance_models.RevenueSource: ('revenue_by_fund',),
             ClientCategory: ('client_categories',),
+            # Colors and a 2012 event's services go by the category's name.
+            Category: ('service_colors', 'service_levels'),
         }
 
         for model, cache_keys in cached_models.items():

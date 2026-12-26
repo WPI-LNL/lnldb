@@ -90,6 +90,16 @@ def loaded(relation):
     return relation.all()._result_cache
 
 
+def keep_last_purpose(row):
+    """For ``clean`` on a row the site finds by its ``purpose``, whatever it is called: the last row with a purpose keeps
+    it. Several may have the same one."""
+    others = type(row).objects.exclude(pk=row.pk)
+    had = type(row).objects.filter(pk=row.pk).values_list('purpose', flat=True).first()
+    if had and had != row.purpose and not others.filter(purpose=had).exists():
+        raise ValidationError({'purpose': 'One %s has to have "%s". Give it to another %s first.' % (
+            row._meta.verbose_name, row.Purpose(had).label, row._meta.verbose_name)})
+
+
 def has_row(relation, **values):
     """Whether a relation, such as ``event.positions``, has a row with these values (``person_id=user.pk``): answered
     from the rows the page loaded with it, else by asking the database for just that. A value of None matches nothing:
@@ -884,16 +894,16 @@ class Event(BaseEvent):
 
     @property
     def allservices(self):
-        """An icon and a name for each kind of service booked, for templates."""
+        """A name for each kind of service booked, for templates."""
         foo = []
         if self.lighting_id:
-            foo.append({"i": "bi bi-fire", "title": "lighting"})
+            foo.append({"title": "lighting"})
         if self.sound_id:
-            foo.append({"i": "bi bi-volume-up", "title": "sound"})
+            foo.append({"title": "sound"})
         if self.projection_id:
-            foo.append({"i": "bi bi-film", "title": "projection"})
+            foo.append({"title": "projection"})
         if self.otherservices.all():
-            foo.append({"i": "bi bi-list-task", "title": "other services"})
+            foo.append({"title": "other services"})
         return foo
 
     @property
@@ -918,14 +928,14 @@ class Event(BaseEvent):
             pass
         return foo
 
-    # Pricing. Each service has extras (by category name) and a total of base cost plus extras.
-    def _extras_in(self, category_name):
+    # Pricing. Each service has extras (by their category's purpose) and a total of base cost plus extras.
+    def _extras_in(self, purpose):
         return [line for line in rows_of(self.extrainstance_set, 'extra__category')
-                if line.extra.category.name == category_name]
+                if line.extra.category.purpose == purpose]
 
     @property
     def extras_lighting(self):
-        return self._extras_in("Lighting")
+        return self._extras_in(Category.Purpose.LIGHTING)
 
     @property
     def cost_lighting_extras(self):
@@ -943,7 +953,7 @@ class Event(BaseEvent):
 
     @property
     def extras_sound(self):
-        return self._extras_in("Sound")
+        return self._extras_in(Category.Purpose.SOUND)
 
     @property
     def cost_sound_extras(self):
@@ -961,7 +971,7 @@ class Event(BaseEvent):
 
     @property
     def extras_projection(self):
-        return self._extras_in("Projection")
+        return self._extras_in(Category.Purpose.PROJECTION)
 
     @property
     def cost_projection_extras(self):
@@ -987,7 +997,7 @@ class Event(BaseEvent):
 
     @property
     def extras_other(self):
-        return self._extras_in("Misc")
+        return self._extras_in(Category.Purpose.MISC)
 
     @property
     def cost_other_extras(self):
@@ -1212,15 +1222,15 @@ class Event2019(BaseEvent):
         if self.uses_new_discounts:
             return False
 
-        return {'Lighting', 'Sound'} <= {line.priced_category.name for line in self._service_lines}
+        return {Category.Purpose.LIGHTING, Category.Purpose.SOUND} <= {
+            line.priced_category.purpose for line in self._service_lines}
 
     @property
     def discount_value(self):
         """The old discount: 15% of lighting, sound, rigging and power services plus all extras, rounded down."""
         if self.discount_applied:
-            category_names = ['Lighting', 'Sound', 'Rigging', 'Power']
             discountable_total = sum(decimal.Decimal(si.cost) for si in self._service_lines
-                                     if si.priced_category.name in category_names) + self.extras_total
+                                     if si.priced_category.purpose in Category.OLD_DISCOUNT) + self.extras_total
             discount = discountable_total * decimal.Decimal(".15")
             return discount.quantize(decimal.Decimal('.01'), rounding=decimal.ROUND_DOWN)
         else:
@@ -1322,10 +1332,8 @@ class Event2019(BaseEvent):
 
     @property
     def allservices(self):
-        """An icon and a name for each kind of service booked, for templates."""
-        icons = {'Lighting': 'bi bi-fire', 'Sound': 'bi bi-volume-up'}
-        return [{'i': 'bi bi-film' if category.is_projection else icons.get(category.name, 'bi bi-list-task'),
-                 'title': category.name.lower()}
+        """A name for each kind of service booked, for templates."""
+        return [{'title': category.name.lower()}
                 for category in sorted(self.categories, key=lambda c: (c.order, c.name))]
 
     class Meta:
@@ -1417,11 +1425,8 @@ class LocationRole(models.Model):
         return self.name
 
     def clean(self):
-        """Calling the rain plan needs a role for each purpose. Several may have the same one."""
-        had = LocationRole.objects.filter(pk=self.pk).values_list('purpose', flat=True).first()
-        if had and had != self.purpose and not LocationRole.objects.filter(purpose=had).exclude(pk=self.pk).exists():
-            raise ValidationError({'purpose': 'One role has to have "%s". Give it to another role first.'
-                                              % self.Purpose(had).label})
+        """Calling the rain plan needs a role for each purpose."""
+        keep_last_purpose(self)
 
 
 @reversion.register()
@@ -1613,12 +1618,29 @@ class Rental(models.Model):
 
 
 class Category(models.Model):
-    """A kind of service: Lighting, Sound, Projection, Rigging, Power, Misc.
+    """A kind of service: Lighting, Sound, Projection, Rigging, Power, Misc. Edited in the admin.
 
-    Code looks some of these up by name (the old discount, the service icons, a 2012 event's extras), so renaming one in
-    the admin changes prices and pages.
+    Code reads ``purpose``, never the name: the old 15% discount, what a 2012 event's extras are for, the workorder, and
+    search on old events. Several may have the same one, so a category can be split without changing what an old event
+    came to.
     """
+    class Purpose(models.TextChoices):
+        LIGHTING = 'lighting', 'Lighting'
+        SOUND = 'sound', 'Sound'
+        PROJECTION = 'projection', 'Projection'
+        RIGGING = 'rigging', 'Rigging'
+        POWER = 'power', 'Power'
+        MISC = 'misc', 'Misc'
+
+    #: What the old discount covers: 15% off these services and every extra, on an event with both lighting and sound.
+    #: The rule stays in code, since it only prices events from before price lists had discounts.
+    OLD_DISCOUNT = (Purpose.LIGHTING, Purpose.SOUND, Purpose.RIGGING, Purpose.POWER)
+
     name = models.CharField(max_length=16)
+    purpose = models.CharField(
+        max_length=16, choices=Purpose.choices, blank=True,
+        help_text="What this category is to old events, whatever it is called now. Their 15% discount and their extras "
+                  "go by it, so changing it can change what one came to. Leave it empty for a new kind of service.")
     order = models.PositiveSmallIntegerField(default=100, help_text="Where this comes in lists of categories. "
                                                                     "Lowest first.")
     required_for_activation = models.BooleanField(
@@ -1635,6 +1657,9 @@ class Category(models.Model):
 
     def __str__(self):
         return self.name
+
+    def clean(self):
+        keep_last_purpose(self)
 
 
 class Service(models.Model):

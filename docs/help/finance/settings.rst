@@ -31,7 +31,7 @@ Fund Sources                        The funds (Legacy, SGA Budget, SGA Funding R
 Non-Event Revenue Sources           The kinds of income that aren't event billing, and the fund each goes into.
 Partition Codes                     The two accounts, 226-AG and 315-AG, and which side each starts on.
 CSV Column Aliases                  Other names for Workday's columns, for when Workday renames one.
-Service Colors                      The color of each service on the dashboard's charts.
+Service Colors                      The color of each service on the dashboard's charts. One without a row takes the next free color.
 Books exports and imports           Every copy of the books taken, and the button that takes one (below). It is under
                                     **Finance records**.
 ==================================  ===================================================================================

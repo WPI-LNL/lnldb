@@ -24,7 +24,7 @@ from django.utils import timezone
 from finance.models import (ZERO, Billing, ClientType, FundBehaviour, FundingRequest, MultiBilling,
                             ParsedTransaction, as_lists, books_start_date, client_of, client_type_for,
                             fiscal_year_bounds, held, local_day, money, no_bill_needed_for, request_charges,
-                            service_colors, started_between)
+                            service_colors, service_level_names, started_between)
 from events.states import NOT_OFF, OFF
 
 logger = logging.getLogger(__name__)
@@ -46,10 +46,10 @@ SERIES_COLORS = (
 
 FALLBACK_COLOR = '#BAB0AC'
 
-# Service colors come from finance.models.service_colors(): defaults for
-# Lighting, Sound and Projection, overridden by any row in the ServiceColor
-# table (keyed to the events app's own Category rows). A category in neither
-# falls back to the ramp above, so adding a service needs no code and no data.
+# Service colors come from finance.models.service_colors(): the rows of the
+# ServiceColor table (keyed to the events app's own Category rows). A category
+# with none falls back to the ramp above, so adding a service needs no code and
+# no data.
 
 CLIENT_TYPE_COLORS = {
     ClientType.STUDENT_ORG: '#59A14F',
@@ -217,7 +217,7 @@ def _service_costs(event):
         return costs
 
     # Legacy Event: one flat service per slot.
-    for attr, label in (('lighting', 'Lighting'), ('sound', 'Sound'), ('projection', 'Projection')):
+    for attr, label in service_level_names().items():
         service = getattr(event, attr, None)
         if service is not None:
             costs[label] = costs.get(label, Decimal('0.00')) + (service.base_cost or Decimal('0.00'))

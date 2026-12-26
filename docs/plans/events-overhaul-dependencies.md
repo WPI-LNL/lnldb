@@ -47,7 +47,7 @@ Finance code (and the event page template) reads these from an event, so a new e
 | `pricelist`, `uses_new_discounts`, `serviceinstance_set`, `extrainstance_set`, `applied_discounts` and `applied_fees` (read through `discount_rows` and `fee_rows`, which hold the frozen percentages), `frozen_unit_price` on the lines, `rental_fee_percent`, `rentals`, `arbitraryfees` | `Event2019` | Pricing each event in memory (next section). |
 | `lighting`, `sound`, `projection`, `otherservices` | legacy `Event` | Pricing 2012-era events; Projection vs Event Production split. |
 | `ServicePrice`, `ExtraPrice`, `DiscountPrice`, `FeePrice`, `Pricelist.rental_fee_percentage` | events price tables | Loaded once into `PriceBook`. |
-| `Category` names (`Projection`, `Lighting`, `Sound`, `Misc`) | `events.Category` | Splitting money between Projection and Event Production; dashboard charts. |
+| `Category.purpose` (lighting, sound, projection, rigging, power, misc), since events migration 0104 | `events.Category` | The old 15% discount, the extras a 2012 event counts, and what a 2012 event's services are called on charts. |
 | Polymorphic subclasses `Event` / `Event2019` | `django-polymorphic` | Finance re-fetches events through `BaseEvent.objects` so Event2019-only fields are visible, and uses `isinstance` checks and `Event___projection` lookups. |
 | Reversion history comments `"Entered Workday billing info"` and `"Marked entered into Workday"` | event history (`django-reversion`) | Dating when an old bill reached Create ISD or Waiting on approval. |
 
@@ -84,7 +84,7 @@ A rewrite that keeps event primary keys and the reverse names above costs financ
 | Renaming `state`, `billing_org` or `billed_in_bulk` | Billing page filters and client lookup fail. | Loud |
 | Renaming the event models | Old events' reversion history is keyed by content type; finance dates some old bills from that history and falls back to the bill date. | Quiet, minor |
 | Squashing or removing events migrations 0017 or 0019 | Finance migrations 0001, 0003 and 0004 depend on them by name. | Loud: migration graph errors |
-| Changing service category names (`Projection`, `Lighting`, `Sound`, `Misc`) | Projection vs Event Production split and the legacy pricing path match on these names. | Silent |
+| Changing a service category's `purpose` | The old discount and 2012 pricing go by it, so an old event can come to a different total. Renaming a category changes nothing. | The admin warns |
 
 ### What is already easier
 

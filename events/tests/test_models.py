@@ -17,9 +17,9 @@ class Event2019PropertyTests(TestCase):
     def setup(self):
         self.event = Event2019Factory.create(event_name="2019 Test Event")
         self.category = models.Category.objects.create(name="test category")
-        self.lighting = models.Category.objects.create(name="Lighting")
-        self.sound = models.Category.objects.create(name="Sound")
-        self.projection = models.Category.objects.create(name="Projection", is_projection=True)
+        self.lighting = models.Category.objects.create(name="Lighting", purpose="lighting")
+        self.sound = models.Category.objects.create(name="Sound", purpose="sound")
+        self.projection = models.Category.objects.create(name="Projection", purpose="projection", is_projection=True)
         self.service = ServiceFactory(category=self.category, base_cost=10.01)
         self.service2 = ServiceFactory(category=self.category, base_cost=20.02)
         self.film_service = ServiceFactory(longname="film projection", category=self.projection, base_cost=23.32)
@@ -60,7 +60,7 @@ class Event2019PropertyTests(TestCase):
 
     def test_service_categories_of_a_2012_event(self):
         lighting = models.Lighting.objects.create(longname="Big lighting", base_cost=1, addtl_cost=1,
-                                                  category=models.Category.objects.create(name="Lighting"))
+                                                  category=models.Category.objects.create(name="Lighting", purpose="lighting"))
         self.assertEqual(EventFactory.create(lighting=lighting).service_categories, "Lighting")
     
     def test_event_count(self):
@@ -181,14 +181,14 @@ class Event2019PropertyTests(TestCase):
         self.assertEqual(self.event.cost_total, Decimal('128.16'))
         
         # rigging services get discounted
-        rigging = models.Category.objects.create(name="Rigging")
+        rigging = models.Category.objects.create(name="Rigging", purpose="rigging")
         rigging_service = ServiceFactory(category=rigging, base_cost=19.20)
         ServiceInstanceFactory(service=rigging_service, event=self.event)
         self.assertEqual(self.event.discount_value, Decimal('21.38'))
         self.assertEqual(self.event.cost_total, Decimal('144.48'))
 
         # power services get discounted
-        power = models.Category.objects.create(name="Power")
+        power = models.Category.objects.create(name="Power", purpose="power")
         power_service = ServiceFactory(category=power, base_cost=35.92)
         ServiceInstanceFactory(service=power_service, event=self.event)
         self.assertEqual(self.event.discount_value, Decimal('26.76'))
@@ -197,8 +197,8 @@ class Event2019PropertyTests(TestCase):
     def test_new_combo_discount(self):
         self.setup()
 
-        rigging = models.Category.objects.create(name="Rigging")
-        power = models.Category.objects.create(name="Power")
+        rigging = models.Category.objects.create(name="Rigging", purpose="rigging")
+        power = models.Category.objects.create(name="Power", purpose="power")
 
         combo_discount = models.Discount.objects.create(name="Combo Discount")
         combo_discount.categories.add(self.lighting)

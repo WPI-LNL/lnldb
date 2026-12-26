@@ -80,7 +80,7 @@ class PdfViewTest(TestCase):
         self.user = UserFactory.create(password='123')
         self.client.login(username=self.user.username, password='123')
 
-        self.category = Category.objects.create(name="Lighting")
+        self.category = Category.objects.create(name="Lighting", purpose="lighting")
         lighting = Lighting.objects.create(longname="Basic Lighting", base_cost=10.00,
                                            addtl_cost=5.00, category=self.category)
         self.lighting = ServiceInstance.objects.create(service=lighting, event=self.e3)
@@ -101,13 +101,13 @@ class PdfViewTest(TestCase):
         ServiceInstance.objects.create(service=lighting_service_2, event=self.e5)
         ExtraInstance.objects.create(extra=self.extra, event=self.e5, quant=3)
 
-        sound = Category.objects.create(name="Sound")
+        sound = Category.objects.create(name="Sound", purpose="sound")
         sound_service = ServiceFactory(category=sound, longname="Sound Service")
         ServiceInstance.objects.create(service=sound_service, event=self.e5)
         sound_extra = Extra.objects.create(name="Test Sound Extra", cost=99.02, desc="A test sound extra", category=sound)
         ExtraInstance.objects.create(extra=sound_extra, event=self.e5, quant=1)
 
-        rigging = Category.objects.create(name="Rigging")
+        rigging = Category.objects.create(name="Rigging", purpose="rigging")
         rigging_service = ServiceFactory(category=rigging, longname="Rigging Service")
         ServiceInstance.objects.create(service=rigging_service, event=self.e5)
 
@@ -482,7 +482,7 @@ class QueryTests(ViewTestCase):
 
     def test_the_projectionist_list(self):
         level = PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)
-        licensed = PITLevel.objects.create(name_short='L', name_long='License', ordering=9)
+        licensed = PITLevel.objects.create(name_short='L', name_long='License', ordering=9, purpose='license')
 
         def add(n):
             for number in range(n):

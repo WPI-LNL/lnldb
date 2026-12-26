@@ -253,7 +253,7 @@ class KindBoxTests(TestCase):
         """ Calling a rain plan was an error page with no main role. """
         main = LocationRole.objects.get(purpose='main')
         main.purpose = ''
-        with self.assertRaisesMessage(ValidationError, 'Give it to another role first'):
+        with self.assertRaisesMessage(ValidationError, 'Give it to another location role first'):
             main.full_clean()
         LocationRole.objects.create(name='Stage', purpose='main')
         main.full_clean()

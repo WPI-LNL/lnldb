@@ -128,11 +128,21 @@ class ServiceColorTests(TestCase):
         ServiceColor.objects.create(category=category, color='#123456')
         self.assertEqual(service_colors()['Video'], '#123456')
 
-    def test_the_familiar_three_need_no_configuration(self):
+    def test_a_category_with_no_row_has_no_color_of_its_own(self):
+        from events.tests.generators import CategoryFactory
         from finance.models import service_colors
-        self.assertEqual(service_colors()['Sound'], '#4E79A7')
 
-    def test_a_row_overrides_the_default(self):
+        CategoryFactory.create(name='Sound')
+        self.assertNotIn('Sound', service_colors())
+
+    def test_a_new_install_gets_the_familiar_three(self):
+        from django.core.management import call_command
+        from finance.models import service_colors
+
+        call_command('loaddata', 'fixtures/services.json', verbosity=0)
+        self.assertEqual(service_colors(), {'Lighting': '#EDC948', 'Sound': '#4E79A7', 'Projection': '#B07AA1'})
+
+    def test_a_row_is_the_color(self):
         from events.tests.generators import CategoryFactory
         from finance.models import service_colors
 

@@ -845,11 +845,23 @@ def _services_of(event):
         if names:
             return sorted(set(n for n in names if n))
     # ...while the legacy Event model has direct FKs.
-    legacy = []
-    for attr, label in (('lighting', 'Lighting'), ('sound', 'Sound'), ('projection', 'Projection')):
-        if getattr(event, attr, None) is not None:
-            legacy.append(label)
-    return legacy
+    return [name for level, name in service_level_names().items() if getattr(event, level, None) is not None]
+
+
+def service_level_names():
+    """
+    What each service level of a 2012 event is called: ``{its field: the name
+    of the category with that purpose}``, so a renamed category isn't two
+    slices of a chart. The first in order names it when there are several.
+    """
+    def build():
+        from events.models import Category
+        named = {}
+        for purpose, name in Category.objects.values_list('purpose', 'name'):
+            named.setdefault(purpose, name)
+        return {level: named.get(level, label) for level, label in Category.Purpose.choices
+                if level in ('lighting', 'sound', 'projection')}
+    return _cached('service_levels', build, {})
 
 
 # ---------------------------------------------------------------------------
@@ -1270,26 +1282,13 @@ class ServiceColor(models.Model):
         return "%s → %s" % (self.category, self.color)
 
 
-# LNL's three long-standing service lines, so a fresh install draws them in
-# their familiar colors without anyone configuring anything. Any ServiceColor
-# row wins over this, and a category not named here takes the next
-# color off the qualitative ramp.
-DEFAULT_SERVICE_COLORS = {
-    'Lighting': '#EDC948',
-    'Sound': '#4E79A7',
-    'Projection': '#B07AA1',
-}
-
-
 def service_colors():
-    """ ``{category name: hex}``: the defaults, overridden by any admin rows. """
-    def build():
-        colors = dict(DEFAULT_SERVICE_COLORS)
-        colors.update({row.category.name: row.color
-                       for row in ServiceColor.objects.select_related('category')})
-        return colors
-
-    return _cached('service_colors', build, dict(DEFAULT_SERVICE_COLORS))
+    """
+    ``{category name: hex}``, of the categories that have a color. Any other
+    takes the next one off the qualitative ramp.
+    """
+    return _cached('service_colors', lambda: {
+        row.category.name: row.color for row in ServiceColor.objects.select_related('category')}, {})
 
 
 class ColumnAlias(models.Model):

@@ -35,7 +35,7 @@ from events.models import BaseEvent, Event2019, Quote, rows_of, with_2012
 from events.visibility import can_view
 from helpers.challenges import still_here
 from helpers.util import row_ids
-from projection.models import ALUMNI, LICENSE, NOT_COLUMNS, Projectionist, grid_levels, holding
+from projection.models import ALUMNI, PITLevel, Projectionist, grid_levels, holding
 
 
 #: The most events the pages that draw several in one PDF take at once. The event list shows 40 to a page.
@@ -197,10 +197,11 @@ def generate_projection_pdf(request):
     people = Projectionist.objects.select_related('user').prefetch_related(
         'pitinstances__pit_level', 'user__groups').order_by(*BY_NAME)
     current = people.filter(still_here('user__'))  # as on the grid; alumni stay listed
-    licensed = holding(current, LICENSE)
+    licensed = holding(current, PITLevel.Purpose.LICENSE)
     data = {'now': datetime.datetime.now(timezone.get_current_timezone()), 'levels': grid_levels(),
             'unlicensed_users': current.exclude(pk__in=licensed.values('pk')),
-            'licensed_users': licensed.exclude(ALUMNI), 'alumni_users': holding(people, *NOT_COLUMNS).filter(ALUMNI)}
+            'licensed_users': licensed.exclude(ALUMNI),
+            'alumni_users': holding(people, *PITLevel.Purpose).filter(ALUMNI)}
     return generate_pdf(data, 'pdf_templates/projection.html', request)
 
 

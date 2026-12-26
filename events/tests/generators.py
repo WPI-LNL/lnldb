@@ -99,8 +99,12 @@ class LocationFactory(DjangoModelFactory):
 
 
 class CategoryFactory(DjangoModelFactory):
+    """A category called what a new install calls one of its own (Lighting, Sound) is that one to old events."""
     class Meta:
         model = Category
+
+    purpose = LazyAttribute(lambda category: category.name.lower() if getattr(category, 'name', '') in
+                            Category.Purpose.labels else '')
 
 
 class ServiceFactory(DjangoModelFactory):

@@ -2,6 +2,7 @@
 {
   "fields": {
     "name": "Lighting",
+    "purpose": "lighting",
     "order": 10,
     "required_for_activation": true
   },
@@ -11,6 +12,7 @@
 {
   "fields": {
     "name": "Sound",
+    "purpose": "sound",
     "order": 20,
     "required_for_activation": true
   },
@@ -20,6 +22,7 @@
 {
   "fields": {
     "name": "Projection",
+    "purpose": "projection",
     "order": 30,
     "required_for_activation": true,
     "is_projection": true
@@ -30,6 +33,7 @@
 {
   "fields": {
     "name": "Power",
+    "purpose": "power",
     "order": 50,
     "required_for_activation": false
   },
@@ -39,11 +43,36 @@
 {
   "fields": {
     "name": "Misc",
+    "purpose": "misc",
     "order": 90,
     "required_for_activation": false
   },
   "model": "events.category",
   "pk": 5
+},
+{
+  "model": "finance.servicecolor",
+  "pk": 1,
+  "fields": {
+    "category": 1,
+    "color": "#EDC948"
+  }
+},
+{
+  "model": "finance.servicecolor",
+  "pk": 2,
+  "fields": {
+    "category": 2,
+    "color": "#4E79A7"
+  }
+},
+{
+  "model": "finance.servicecolor",
+  "pk": 3,
+  "fields": {
+    "category": 3,
+    "color": "#B07AA1"
+  }
 },
 {
   "model": "events.service",

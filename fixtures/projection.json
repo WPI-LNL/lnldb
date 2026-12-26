@@ -58,6 +58,7 @@
    "model": "projection.pitlevel", 
    "fields": {
       "name_short": "PP", 
+      "purpose": "practical", 
       "ordering": 7, 
       "name_long": "Past Practical"
    }
@@ -67,6 +68,7 @@
    "model": "projection.pitlevel", 
    "fields": {
       "name_short": "L", 
+      "purpose": "license", 
       "ordering": 8, 
       "name_long": "Licensed"
    }

@@ -30,7 +30,7 @@ class Bills(TestCase):
 
     def setUp(self):
         self.pricelist = Pricelist.objects.create(name='Example Prices', rental_fee_percentage=15)
-        self.lighting, self.sound = Category.objects.create(name='Lighting'), Category.objects.create(name='Sound')
+        self.lighting, self.sound = Category.objects.create(name='Lighting', purpose='lighting'), Category.objects.create(name='Sound', purpose='sound')
         self.cable = Extra.objects.create(name='Cable', cost=D('12.50'), desc='', category=self.lighting)
 
     def event(self, lights, sound, **fields):
@@ -104,7 +104,7 @@ class NewBillTests(Bills):
         self.assertEqual(headings(views._event_html(event))[1], '$18.09')
 
     def test_three_categories_and_a_fee_add_up_too(self):
-        power = Category.objects.create(name='Power')
+        power = Category.objects.create(name='Power', purpose='power')
         event = self.event('33.33', '33.33', uses_new_discounts=True)
         ServiceInstance.objects.create(event=event, service=ServiceFactory(category=power, base_cost=D('33.33')))
         self.discount(event, 5, self.lighting, self.sound, power)
@@ -115,7 +115,7 @@ class NewBillTests(Bills):
 
     def test_two_spare_cents_go_to_the_two_largest_categories(self):
         # 10% of 10.09, 20.09 and 30.09 is 1.00, 2.00 and 3.00 with the rest rounded away, and of the 60.27 it is 6.02.
-        power = Category.objects.create(name='Power')
+        power = Category.objects.create(name='Power', purpose='power')
         event = self.event('10.09', '30.09', uses_new_discounts=True)
         ServiceInstance.objects.create(event=event, service=ServiceFactory(category=power, base_cost=D('20.09')))
         self.discount(event, 10, self.lighting, self.sound, power)

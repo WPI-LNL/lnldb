@@ -2,14 +2,15 @@
 Projection; the admin is for fixing one by hand."""
 from django.contrib import admin
 
-from helpers.admin import KeepsMixin, OldRecordAdmin, VersionAdmin
+from helpers.admin import KeepsPurposeMixin, OldRecordAdmin, VersionAdmin
 from projection.models import FilmShowing, PitInstance, PITLevel, Projectionist, PitRequest, Night
 
 
-class LevelAdmin(KeepsMixin, VersionAdmin):
-    """PIT levels. One somebody holds or has asked for, or that the membership settings name, can't be deleted."""
-    instead = "If the membership settings name it, choose another there first. One somebody has passed stays."
-    list_display = ('name_long', 'name_short', 'ordering')
+class LevelAdmin(KeepsPurposeMixin, VersionAdmin):
+    """PIT levels. One somebody holds or has asked for, or that the membership settings name, can't be deleted,
+    nor can one with a purpose."""
+    instead = "Give its purpose, if it has one, to another first and empty it here. If the membership settings name it, choose another there first. One somebody has passed stays."
+    list_display = ('name_long', 'name_short', 'ordering', 'purpose')
     list_editable = ('ordering',)
     ordering = ('ordering', 'name_short')
     search_fields = ('name_long', 'name_short')

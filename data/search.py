@@ -505,9 +505,8 @@ class Events(Kind):
     show this person (``events.visibility.visible_to``). """
     key, title, noun, icon = 'events', 'Events', 'event', 'calendar-event'
 
-    #: Service filter: category name -> the old (pre-2019) event's field for it.
-    OLD_SERVICE_FIELD = {'Lighting': 'Event___lighting', 'Sound': 'Event___sound',
-                         'Projection': 'Event___projection'}
+    #: The categories an event from before 2019 has a field for, each called what the category's ``purpose`` is.
+    OLD_SERVICES = ('lighting', 'sound', 'projection')
 
     def allowed(self, user):
         return user.has_perm('events.view_events')
@@ -564,10 +563,11 @@ class Events(Kind):
         elif f.get('when') == 'past':
             qs = qs.filter(datetime_end__lt=timezone.now())
         if f.get('service'):
+            from events.models import Category
             cond = Q(serviceinstance__service__category__name=f['service'])
-            old = self.OLD_SERVICE_FIELD.get(f['service'])
-            if old:
-                cond |= Q(**{old + '__isnull': False})
+            for purpose in Category.objects.filter(name=f['service'], purpose__in=self.OLD_SERVICES).values_list(
+                    'purpose', flat=True):
+                cond |= Q(**{'Event___%s__isnull' % purpose: False})
             qs = qs.filter(cond).distinct()
         if f.get('location'):  # part of a room's or a building's name, or a building's short name
             qs = qs.filter(Q(location__name__icontains=f['location']) | Q(location__building__name__icontains=f['location'])

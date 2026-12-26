@@ -853,7 +853,7 @@ class ProjViewTest(ViewTestCase):
 
     def test_a_level_taken_away_is_not_licensed_and_nobody_is_listed_twice(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=['view_pits', 'edit_pits']))
-        level = models.PITLevel.objects.create(name_short="L", name_long="Licensed", ordering=9)
+        level = models.PITLevel.objects.create(name_short="L", name_long="Licensed", ordering=9, purpose="license")
         twice, revoked = [models.Projectionist.objects.create(user=person) for person in UserFactory.create_batch(2)]
         for person, valid in ((twice, True), (twice, True), (revoked, False)):
             models.PitInstance.objects.create(projectionist=person, pit_level=level, valid=valid,

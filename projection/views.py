@@ -20,7 +20,7 @@ from helpers.challenges import still_here
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBase, ProjectionistForm,
                               ProjectionistUpdateForm, PITRequestForm, PITRequestAdminForm, PITFormset)
-from projection.models import ALUMNI, LICENSE, Projectionist, PitRequest, grid_levels, holding
+from projection.models import ALUMNI, PITLevel, Projectionist, PitRequest, grid_levels, holding
 from emails.generators import DefaultLNLEmailGenerator
 from events.models import BaseEvent, HAS_PROJECTION, Program, get_host
 from events.tell import later
@@ -77,7 +77,8 @@ def plist_detail(request):
     return render(request, 'projectionlist_detail.html', {
         'current_users': now.filter(pitinstances__valid=True).distinct().prefetch_related(
             'pitinstances__pit_level'),
-        'licensed_users': holding(now, LICENSE), 'alumni_users': holding(users, LICENSE).filter(ALUMNI),
+        'licensed_users': holding(now, PITLevel.Purpose.LICENSE),
+        'alumni_users': holding(users, PITLevel.Purpose.LICENSE).filter(ALUMNI),
         'levels': grid_levels(), 'h2': "Projectionists by PIT"})
 
 

@@ -9,7 +9,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.utils.html import escape
 
-from events.models import Organization
+from events.models import ClientCategory, Organization
 
 #: The most clients a picker answers with. Typing more of the name narrows it.
 LIMIT = 30
@@ -43,8 +43,8 @@ class OrgLookup(LookupChannel):
 
 
 class UserLimitedOrgLookup(OrgLookup):
-    """``UserLimitedOrgs``: only clients that aren't archived and the person owns or is associated with (and the one with
-    short name ``nl``, LNL itself). For anyone signed in."""
+    """``UserLimitedOrgs``: only clients that aren't archived and the person owns or is associated with (and those whose
+    category counts as LNL's own, which is LNL itself). For anyone signed in. No form uses it now."""
 
     def check_auth(self, request):
         if not request.user.is_authenticated:
@@ -54,4 +54,4 @@ class UserLimitedOrgLookup(OrgLookup):
         user = request.user
         return Organization.objects.filter(
             Q(user_in_charge=user) | Q(associated_users=user) | Q(associated_orgs__user_in_charge=user)
-            | Q(shortname="nl")).filter(Q(name__icontains=q) | Q(shortname__icontains=q), archived=False).distinct()[:LIMIT]
+            | Q(category__counts_as=ClientCategory.CountsAs.INTERNAL)).filter(Q(name__icontains=q) | Q(shortname__icontains=q), archived=False).distinct()[:LIMIT]

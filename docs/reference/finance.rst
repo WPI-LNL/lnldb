@@ -453,6 +453,9 @@ Migration                                   What it does
 ``0024_help_text_wording_6``                Help text of the student organization fund says it is
                                             read only when the client's category gives no answer;
                                             no change to the tables
+``0026_service_colors``                     A color row for the lighting, sound and projection
+                                            categories that had none, in the colors code drew them;
+                                            a new install gets them from ``fixtures/services.json``
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on

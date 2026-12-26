@@ -42,7 +42,7 @@ class Priced:
     def setUp(self):
         super().setUp()
         self.list = Pricelist.objects.create(name='FY27', rental_fee_percentage=15)
-        self.lighting, self.sound = (Category.objects.create(name=name) for name in ('Lighting', 'Sound'))
+        self.lighting, self.sound = (Category.objects.create(name=name, purpose=name.lower()) for name in ('Lighting', 'Sound'))
         self.lights, self.desk = ServiceFactory.create(category=self.lighting), ServiceFactory.create(category=self.sound)
         self.lights_price = ServicePrice.objects.create(pricelist=self.list, service=self.lights, cost=100)
         ServicePrice.objects.create(pricelist=self.list, service=self.desk, cost=50)

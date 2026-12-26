@@ -12,7 +12,10 @@ Words used here
 - **Event**: a booking. In code, a ``BaseEvent`` row.
 - **Client**: who the event is for. In code and URLs, an ``Organization`` (or org).
 - **Service**: something LNL charges for, at a level. Services belong to a **category** (Lighting, Sound, Projection,
-  Rigging, Power, Misc).
+  Rigging, Power, Misc). Categories are edited in the admin and can be called anything: what code needs to know about one is
+  its ``purpose`` (``Category.Purpose``), which the old discount, a 2012 event's extras, the workorder, and search on old
+  events read. Migration 0104 filled it in from the names code used to look for. Several categories may have one purpose, so one can be split
+  without changing what an old event came to. The last with a purpose keeps it, and one with a purpose can't be deleted.
 - **Extra**: an add-on to a service, such as a mirror ball, charged per item.
 - **One-off**: a charge or credit typed in for one event (``EventArbitrary``).
 - **Sub-rental**: gear hired from outside and passed on to the client (the ``Rental`` model, ``flow.rentals``). Called
@@ -437,7 +440,8 @@ A 2019 event's price comes from, in order:
 - each service and extra at the event's ``Pricelist`` price, or the item's own ``base_cost`` (or ``cost``) when the
   event has no price list or the list has no price for it;
 - discounts and fees. Old events use one rule: 15% off lighting, sound, rigging and power services plus all extras,
-  when lighting and sound are both booked. Events with ``uses_new_discounts`` (every event made since) use
+  when lighting and sound are both booked (told by each category's ``purpose``; the 15% is in code, as it prices only
+  those old events). Events with ``uses_new_discounts`` (every event made since) use
   ``applied_discounts`` and ``applied_fees`` instead, each at the price list's percentage, on the categories it
   names. Making an event, or saving its services, adds any discount whose ``required_categories`` it now has, and takes back one it got that way
   and no longer earns (``pricing.apply_automatic_discounts``). One an officer ticked by hand stays;

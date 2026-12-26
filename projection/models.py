@@ -11,29 +11,24 @@ from django.utils import timezone
 from django.utils.functional import cached_property
 
 from data.images import CompressedImageField
-from events.models import rows_of
+from events.models import keep_last_purpose, rows_of
 from helpers.challenges import Role, has_role, with_role
 
 # A license this many days from expiring is shown as expiring.
 EXPIRY_WARNING_DAYS = 30
 
-#: The license's ``PITLevel.name_short``. The levels are rows the admin can rename, and code knows these by name, so
-#: renaming one there takes a change here.
-LICENSE = 'L'
-#: The levels that are no column of the grid or the PDF: holding one puts someone on a list instead.
-NOT_COLUMNS = ('PP', LICENSE)
 #: Picks the retired out of a queryset of projectionists: alumni.
 ALUMNI = with_role(Role.ALUMNI, path='user__')
 
 
 def grid_levels():
     """The PIT levels that are columns of the grid and the PDF, in order."""
-    return PITLevel.objects.exclude(name_short__in=NOT_COLUMNS).order_by('ordering')
+    return PITLevel.objects.filter(purpose='').order_by('ordering')
 
 
-def holding(projectionists, *levels):
-    """Those of a queryset of projectionists with a valid PIT at one of ``levels``, given by short name."""
-    return projectionists.filter(pitinstances__pit_level__name_short__in=levels, pitinstances__valid=True).distinct()
+def holding(projectionists, *purposes):
+    """Those of a queryset of projectionists with a valid PIT at a level with one of these purposes."""
+    return projectionists.filter(pitinstances__pit_level__purpose__in=purposes, pitinstances__valid=True).distinct()
 
 
 @reversion.register()
@@ -95,10 +90,22 @@ class Projectionist(models.Model):
 
 @reversion.register()
 class PITLevel(models.Model):
-    """A Projectionist in Training (PIT) level, in order (``ordering``). Edited in the admin."""
+    """A Projectionist in Training (PIT) level, in order (``ordering``). Edited in the admin. Code reads ``purpose``, never
+    the names. Several may have the same one, such as two licenses."""
+    class Purpose(models.TextChoices):
+        LICENSE = 'license', 'License'
+        PRACTICAL = 'practical', 'Passed the practical'
+
     name_short = models.CharField(max_length=3)
     name_long = models.CharField(max_length=16)
     ordering = models.IntegerField(default=0)
+    purpose = models.CharField(
+        max_length=16, choices=Purpose.choices, blank=True,
+        help_text="Leave it empty for a level that is a column of the grid. A license puts whoever holds it on the "
+                  "licensed list instead, and either one puts an alum on the PDF's alumni list.")
+
+    def clean(self):
+        keep_last_purpose(self)
 
     class Meta:
         verbose_name = 'PIT level'
