@@ -5,6 +5,8 @@
 
     if (typeof Chart === 'undefined') { return; }
     window.lnlThemeCharts();
+    /* Drawn at once, as on Analytics: slices that grow for a second make the page feel slow. */
+    Chart.defaults.global.animation.duration = 0;
 
     var payload = document.getElementById('fin-chart-data');
     if (!payload) { return; }

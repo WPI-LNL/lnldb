@@ -69,7 +69,7 @@ classes (``lnl-centered-box``: LNL's mark, the message centered, the status unde
 because it runs no script.
 
 Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded only by the pages with charts: the finance dashboard, the
-survey dashboard and Analytics.
+survey dashboard and Analytics. Finance's and Analytics' charts are drawn at once, with no opening animation.
 
 
 Light on slow wifi
