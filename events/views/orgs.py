@@ -21,6 +21,7 @@ from reversion.models import Version
 import reversion
 
 from accounts.perms import open_profiles
+from data.models import ClubDetails
 from emails.generators import generate_transfer_email
 from events import clients
 from events.forms import (ExternalOrgUpdateForm, IOrgForm, IOrgVerificationForm, OrgXFerForm)
@@ -285,7 +286,7 @@ def _why_not(transfer, user):
                 'no longer works. Start a new one if it is still wanted.', 'alert-warning')
     if transfer.org.locked and not officer:
         return ('Locked', 'This organization is locked, so only LNL can change its owner. Write to %s.'
-                % settings.EMAIL_TARGET_W, 'alert-warning')
+                % ClubDetails.load().webmaster_email, 'alert-warning')
     if not officer and user != transfer.org.user_in_charge and timezone.now() < transfer.created + OWNER_ONLY_FOR:
         return ('On hold',
                 'For the first 24 hours only the current owner can accept a transfer, so nothing changes hands behind '

@@ -20,9 +20,6 @@ from events.states import OFF, OVER
 from events.visibility import can_view
 from helpers.challenges import Role
 
-#: Reminders go this many days after the event.
-REMIND_AFTER = (1, 8, 15, 22)
-
 
 @dataclass
 class Duty:

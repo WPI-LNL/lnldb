@@ -1,7 +1,8 @@
 """Models the whole site shares: Home's quick links and sections, redirects for old addresses, notices for the
-club's website, site-wide permissions and the scheduled jobs' log (``JobRun``). ``StupidCat`` is unused.
+club's website, site-wide permissions, the scheduled jobs' log (``JobRun``) and the club's own details
+(``ClubDetails``). ``StupidCat`` is unused.
 
-``QuickLink`` and ``HomeSection`` are edited in the admin. ``docs/reference/data.rst`` explains both.
+``QuickLink``, ``HomeSection`` and ``ClubDetails`` are edited in the admin. ``docs/reference/data.rst`` explains both.
 """
 from django.conf import settings
 from django.db import models
@@ -12,6 +13,8 @@ from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.contrib.sites.models import Site
 from django.utils.translation import gettext_lazy as _
+
+from helpers.settings_row import SettingsRow
 
 
 NOTIF_TYPE = (
@@ -248,3 +251,81 @@ class JobRun(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class ClubDetails(SettingsRow):
+    """The club's addresses, phone and links, and what Campus Police read, set in the admin. One row (``load``), which a
+    template gets with ``{% club_details as club %}``.
+
+    The addresses the site sends *from* stay settings (``DEFAULT_FROM_ADDR``), because the mail server only takes the ones
+    it knows. So does ``WEBMASTER_EMAIL``, where errors are emailed: that has to work when the database doesn't."""
+    email = models.EmailField(default='lnl@wpi.edu', verbose_name='Club',
+                              help_text="On bills, quotes and workorders, and the Contact us link of every email.")
+    president_email = models.EmailField(default='lnl-p@wpi.edu', verbose_name='President',
+                                        help_text='Told about keys and temp cards.')
+    vp_email = models.EmailField(default='lnl-vp@wpi.edu', verbose_name='Vice President',
+                                 help_text='Who quotes and emails say to write to about an event.')
+    vp_list_email = models.EmailField(default='gr-lnl-vp-db@wpi.edu', verbose_name="Vice President's list",
+                                      help_text='Gets what the site says about events: edits, survey answers, what is missing.')
+    secretary_email = models.EmailField(default='lnl-s@wpi.edu', verbose_name='Secretary',
+                                        help_text='Gets replies to meeting notices and welcome emails.')
+    treasurer_email = models.EmailField(default='lnl-t@wpi.edu', verbose_name='Treasurer',
+                                        help_text='On bills. Gets a copy of each, worktags and the billing digest.')
+    webmaster_email = models.EmailField(
+        default='lnl-w@wpi.edu', verbose_name='Webmaster',
+        help_text='Who pages say to write to when something is wrong. Error emails go to the address in the '
+                  "server's settings.")
+    hp_email = models.EmailField(default='lnl-hp@wpi.edu', verbose_name='Head Projectionist',
+                                 help_text='Told about films and PIT requests.')
+    news_email = models.EmailField(default='lnl-news@wpi.edu', verbose_name='LNL News list',
+                                   help_text='Named on Preferences.')
+    chiefs_needed_lists = models.CharField(
+        max_length=200, default='gr-lnl-needcc and lnl-active', verbose_name='Crew chiefs needed lists',
+        help_text='The mailing lists Preferences says those alerts go to.')
+
+    phone = models.CharField(max_length=30, blank=True, default='508-831-5595', help_text='On workorders. Blank for none.')
+    care_of = models.CharField(max_length=100, blank=True, default='Student Activities Office',
+                               help_text="The office on workorders' and old bills' address. Blank for none.")
+    street = models.CharField(max_length=100, default='100 Institute Road')
+    city = models.CharField(max_length=100, default='Worcester, MA', verbose_name='City and state')
+    zip_code = models.CharField(max_length=10, default='01609-2280', verbose_name='ZIP code',
+                                help_text='Bills and SGA forms print its first part.')
+
+    repeater_guidelines_url = models.URLField(
+        max_length=500, default='https://wiki.lnl.wpi.edu/policies/radios', verbose_name='Repeater guidelines',
+        help_text='What members agree to before using radios.')
+    privacy_url = models.URLField(max_length=500, default='https://lnl.wpi.edu/legal/privacy/',
+                                  verbose_name='Privacy policy', help_text='What new members agree to.')
+    opt_out_url = models.URLField(max_length=500, default='https://lnl.wpi.edu/legal/opt-out',
+                                  verbose_name='Mailing list opt-out', help_text='In meeting notices and on Preferences.')
+    photos_url = models.URLField(
+        max_length=500, verbose_name='Event photos', help_text="Up to where the event's name goes, which the site adds.",
+        default='https://wpi0.sharepoint.com/sites/gr-lnl/Event%20Photos/Forms/Thumbnails.aspx?view=7&q=')
+    slack_url = models.URLField(max_length=500, default='https://wpilnl.slack.com', verbose_name='Slack workspace',
+                                help_text='Where a #channel in a description links.')
+
+    callers_note = models.TextField(
+        verbose_name='Above the authorized callers', help_text="{email} becomes the club's address.",
+        default='Listed Authorized Callers are the only members authorized to request access or green/red-light doors on '
+                'behalf of LNL by calling dispatch. All requests for access on behalf of LNL by unauthorized individuals '
+                'should be ignored and LNL should be notified at {email}.')
+    stage_note = models.TextField(
+        verbose_name='Above those trained for the stage', help_text="{email} becomes the club's address.",
+        default='Listed below are the only members who have the training and authorization to access the Above-Stage area '
+                'of Alden and perform stage rigging with the supervision of an authorized caller.')
+
+    class Meta:
+        verbose_name = verbose_name_plural = 'club details'
+
+    def __str__(self):
+        return 'Club details'
+
+    @property
+    def short_zip(self):
+        """The ZIP code without its last four digits."""
+        return self.zip_code.partition('-')[0]
+
+    @property
+    def for_campus_police(self):
+        """The two notes with the club's address in them."""
+        return [note.replace('{email}', self.email) for note in (self.callers_note, self.stage_note)]

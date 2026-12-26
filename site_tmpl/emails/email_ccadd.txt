@@ -7,7 +7,7 @@ The workorder attached lists every service for the event, not just yours.
 {% if position.is_chief %}After the event, write your crew chief report at {{ base }}{% url 'my:report' event.id %}
 and enter your crew's hours at {{ base }}{% url 'my:hours-list' event.id %}{% else %}Check in when you arrive at {{ base }}{% url 'events:crew-tracker' %}{% endif %}
 
-{% if is_new_cc %}{% letter "crew-chief" "text" %}{% else %}Questions? Write to the Vice President at lnl-vp@wpi.edu.{% endif %}
+{% if is_new_cc %}{% letter "crew-chief" "text" %}{% else %}Questions? Write to the Vice President at {% club_details as club %}{{ club.vp_email }}.{% endif %}
 
 {% include "emails/parts/event.txt" %}
 {% endautoescape %}

@@ -23,7 +23,6 @@ together. One with money still owed on it takes a reason.
 import re
 from collections import OrderedDict
 
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
@@ -41,6 +40,7 @@ from django.utils.text import capfirst, slugify
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, UpdateView
 
+from data.models import ClubDetails
 from emails import letters
 from emails.generators import BillingEmailGenerator, DefaultLNLEmailGenerator as DLEG
 from data.views import serve_file
@@ -526,8 +526,8 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
         to = list(i.email_to_users.values_list('email', flat=True))
         to.extend(list(i.email_to_orgs.values_list('exec_email', flat=True)))
         attachments = [{"file_handle": pdf_handle, "name": multibill_invoice_name(self.multibilling)}]
-        email = DLEG(subject=i.subject, body=i.message, to_emails=to, reply_to=[settings.EMAIL_TARGET_T],
-                     bcc=[settings.EMAIL_TARGET_T], attachments=attachments)
+        email = DLEG(subject=i.subject, body=i.message, to_emails=to, reply_to=[ClubDetails.load().treasurer_email],
+                     bcc=[ClubDetails.load().treasurer_email], attachments=attachments)
         email.send()
         i.sent_at = timezone.now()
         i.invoice.save('invoice.pdf', ContentFile(pdf_handle), save=False)

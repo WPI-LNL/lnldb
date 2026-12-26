@@ -31,7 +31,7 @@ except ModuleNotFoundError:
 from pypdf import PdfWriter
 
 from events import crew, pricing
-from events.models import BaseEvent, Event2019, Quote, rows_of, with_2012
+from events.models import BaseEvent, Event2019, EventRules, Quote, rows_of, with_2012
 from events.visibility import can_view
 from helpers.challenges import still_here
 from helpers.util import row_ids
@@ -144,9 +144,10 @@ def _category_shares(categories, of):
 
 def get_quote_data(event, document=None, by=None):
     """What a quote or bill template needs: the event, and its services, extras, discounts and fees by category
-    (new discount system) or its extras by category (old). A quote is good for 7 days. ``by`` is the officer who made
+    (new discount system) or its extras by category (old). ``EventRules`` says how long a quote
+    is good for and what it says under the total. ``by`` is the officer who made
     it, printed beside the date."""
-    is_event2019 = isinstance(event, Event2019)
+    is_event2019, rules = isinstance(event, Event2019), EventRules.load()
     pricing.load([event])  # drawing it only reads the prices
     services, extras = {}, {}
     for line in rows_of(event.serviceinstance_set, 'service__category'):
@@ -165,7 +166,8 @@ def get_quote_data(event, document=None, by=None):
         'is_event2019': is_event2019,
         'document': document or document_word(event),
         'made_by': by,
-        'expiry_date': timezone.now() + datetime.timedelta(days=7)
+        'expiry_date': timezone.now() + datetime.timedelta(days=rules.quote_days),
+        'quote_note': rules.quote_note,
     }
     if is_event2019 and event.uses_new_discounts:
         discounts = _category_shares(categories, event.get_discount_values)
@@ -286,7 +288,8 @@ def draw_document(about, kind, preview=False, by=None):
     events = events_of(about)
     pricing.load(events)
     html = render_to_string('pdf_templates/group-document.html', {
-        'group': about, 'document': word, 'events': events, 'total': total_of(about)})
+        'group': about, 'document': word, 'events': events, 'total': total_of(about),
+        'quote_note': EventRules.load().group_quote_note})
     writer = PdfWriter()
     writer.append(write_weasyprint_pdf(html, BytesIO()))
     for event in events:

@@ -190,7 +190,7 @@ out, can't be removed (``forms.RadioFormSet``); untick *Can be checked out* inst
 Repeater guidelines
 -------------------
 
-Members agree to the LNL Repeater Guidelines (on the wiki, ``settings.REPEATER_GUIDELINES_URL``) before using LNL's
+Members agree to the LNL Repeater Guidelines (on the wiki, linked from *Club details*) before using LNL's
 radios and repeater; this replaced the paper form (``docs/plans/radios.md``, R10 to R13).
 ``User.repeater_agreement`` holds the answer: not asked, *Not now*, agreed (dated in ``repeater_agreed_on``), agreed
 on paper or *Revoked*. ``User.repeater_ok`` is true for either kind of agreed.

@@ -2,12 +2,12 @@
 it open."""
 import datetime
 
-from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 
+from data.models import ClubDetails
 from data.tests.util import ViewTestCase
 from events.tests.generators import UserFactory
 from events.tests.test_stale_pages import filled
@@ -50,7 +50,7 @@ class OwnRequestsTests(ViewTestCase):
     def test_the_head_projectionist_is_told_when_the_trainee_cancels(self):
         PitRequest.objects.filter(pk=self.mine.pk).update(scheduled_for=timezone.now())
         message = self.cancel(self.mine)
-        hp = settings.EMAIL_TARGET_HP
+        hp = ClubDetails().hp_email
         self.assertEqual(message.to, [hp] if isinstance(hp, str) else list(hp))
         self.assertIn('canceled their PIT request: PIT Example on ', message.body)
 

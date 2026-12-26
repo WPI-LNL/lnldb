@@ -4,11 +4,11 @@ import datetime
 import uuid
 from html import unescape
 
-from django.conf import settings
 from django.test import TestCase
 from django.utils import timezone
 from django.utils.html import strip_tags
 
+from data.models import ClubDetails
 from emails import generators, letters
 from events.models import OrganizationTransfer, ReportReminder
 from events.tests.generators import Event2019Factory, EventFactory, OrgFactory, UserFactory
@@ -75,9 +75,9 @@ class CopyTests(TestCase):
         event = Event2019Factory.create(event_name='Example Show')
         bill = generators.BillingEmailGenerator(event=event, to_emails=['client@example.com']).email
         self.assertEqual((bill.to, bill.bcc, bill.reply_to),
-                         (['client@example.com'], [settings.EMAIL_TARGET_T], [settings.EMAIL_TARGET_T]))
+                         (['client@example.com'], [ClubDetails().treasurer_email], [ClubDetails().treasurer_email]))
         survey = generators.SurveyEmailGenerator(event=event, to_emails='client@example.com').email
-        self.assertEqual((survey.to, survey.bcc), (['client@example.com'], [settings.EMAIL_TARGET_VP_DB]))
+        self.assertEqual((survey.to, survey.bcc), (['client@example.com'], [ClubDetails().vp_list_email]))
 
 
 class CallTimeTests(TestCase):
@@ -103,4 +103,4 @@ class HandoverTests(TestCase):
                                             initiator=person, old_user_in_charge=nobody, new_user_in_charge=person,
                                             uuid=uuid.uuid4())
             email = generators.generate_transfer_email(transfer)
-            self.assertEqual((email.to, email.bcc), (to, [settings.EMAIL_TARGET_W]))
+            self.assertEqual((email.to, email.bcc), (to, [ClubDetails().webmaster_email]))

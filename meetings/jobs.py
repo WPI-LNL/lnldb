@@ -2,11 +2,11 @@
 nudged when a meeting has no notice a day before it has to go."""
 from itertools import chain
 
-from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 
 from data.jobs import each, every
+from data.models import ClubDetails
 from emails.generators import DefaultLNLEmailGenerator
 from events.models import get_host
 
@@ -26,7 +26,7 @@ def _too_late(model, notice):
     what, when = ('The meeting notice "%s"' % notice.subject, 'before the meeting started') if model is MeetingAnnounce \
         else ('The crew list', 'within a day of the time set for it')
     DefaultLNLEmailGenerator(
-        subject='Not sent: a notice for %s' % notice.meeting.name, to_emails=[settings.EMAIL_TARGET_S],
+        subject='Not sent: a notice for %s' % notice.meeting.name, to_emails=[ClubDetails.load().secretary_email],
         body="%s for %s wasn't sent %s, so it wasn't sent at all.\n\n%s" % (
             what, notice.meeting.name, when, get_host() + reverse('meetings:detail', args=[notice.meeting_id]))).send()
 
@@ -74,7 +74,7 @@ def nudge_meeting_notices():
             when = '%s at %s' % (day_words(local), clock(local))
             link = get_host() + reverse('meetings:email', args=[meeting.pk])
             DefaultLNLEmailGenerator(
-                subject='No notice yet for %s' % meeting.name, to_emails=[settings.EMAIL_TARGET_S],
+                subject='No notice yet for %s' % meeting.name, to_emails=[ClubDetails.load().secretary_email],
                 body="%s is on %s, and no meeting notice has been written or scheduled for it. The bylaws ask for "
                      "one at least %s before.\n\nWrite it: %s" % (
                          meeting.name, when, meeting.meeting_type.notice_words, link)).send()

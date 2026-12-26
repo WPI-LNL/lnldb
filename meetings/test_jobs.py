@@ -6,12 +6,12 @@ import datetime
 from smtplib import SMTPException
 from unittest import mock
 
-from django.conf import settings
 from django.core import mail
 from django.test import TestCase
 from django.utils import timezone
 
 from data.jobs import SomeFailed
+from data.models import ClubDetails
 from events.states import State
 from events.tests.generators import Event2019Factory
 from meetings import jobs, notices
@@ -90,7 +90,7 @@ class DueNoticeTests(TestCase):
         self.assertTrue(CCNoticeSend.objects.get().sent_success)
         name = Meeting.objects.get().name
         self.assertEqual((mail.outbox[0].subject, mail.outbox[0].to),
-                         ('Not sent: a notice for %s' % name, [settings.EMAIL_TARGET_S]))
+                         ('Not sent: a notice for %s' % name, [ClubDetails().secretary_email]))
         self.assertIn('The meeting notice "Invented" for %s wasn\'t sent before the meeting started' % name,
                       mail.outbox[0].body)
         self.assertEqual(mail.outbox[1].to, [self.to.email])

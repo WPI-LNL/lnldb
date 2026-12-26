@@ -10,11 +10,11 @@ Who hears about a change of status is in ``notices.py``.
 """
 import functools
 
-from django.conf import settings
 from django.db.models import Q
 from django.forms.utils import pretty_name
 from reversion.models import Version
 
+from data.models import ClubDetails
 from emails.generators import EventEmailGenerator
 from events.crew import coming_chiefs
 from events.models import BaseEvent, Event, Event2019
@@ -38,9 +38,9 @@ def tell_of_edit(event, editor, changed, had_projection, labels, moved=''):
     asked to hear about one of the fields that changed, by email, Slack or both. ``labels`` is what the message calls
     those fields, and ``moved`` a sentence on when it was and is now (``moving.Before``). Returns the chiefs who are told, so
     nobody hears of the same save twice."""
-    bcc = [settings.EMAIL_TARGET_VP_DB] if BIG & set(changed) else []
+    bcc = [ClubDetails.load().vp_list_email] if BIG & set(changed) else []
     if had_projection or event.has_projection:
-        bcc.append(settings.EMAIL_TARGET_HP)
+        bcc.append(ClubDetails.load().hp_email)
     # One message for every chief, written when the first is sent: writing it asks Slack who the editor is
     blocks = functools.cache(lambda: event_edited_notification(event, editor, labels))
     leads = {lead.person for lead in coming_chiefs(event)} - {editor}
@@ -58,7 +58,7 @@ def tell_of_edit(event, editor, changed, had_projection, labels, moved=''):
     subject, when = "Event edited", ""
     if event.reviewed:
         subject, when = "Reviewed event edited", " after the event was reviewed for billing"
-        bcc.append(settings.EMAIL_TARGET_T)
+        bcc.append(ClubDetails.load().treasurer_email)
     elif event.approved:
         subject, when = "Confirmed event edited", " after the event was confirmed"
     body = "%s edited this event%s." % (editor.get_full_name(), when)
@@ -79,7 +79,7 @@ def tell_of_charges(event, editor, label):
     if event.reviewed:
         tell_of_edit(event, editor, ['charges'], event.has_projection, [label])
     else:
-        later(EventEmailGenerator(event=event, subject="Event charges changed", to_emails=[settings.EMAIL_TARGET_VP_DB],
+        later(EventEmailGenerator(event=event, subject="Event charges changed", to_emails=[ClubDetails.load().vp_list_email],
                                   body="%s changed what this event costs.\nChanged: %s" % (
                                       editor.get_full_name(), label)).send)
 
@@ -87,7 +87,7 @@ def tell_of_charges(event, editor, label):
 def tell_of_files(event, editor):
     """Email the Head Projectionist, if it is a film, and the crew chiefs that the event's files changed. Every chief
     but the editor hears, whatever fields they follow: files are not one of the fields in Preferences."""
-    to = [settings.EMAIL_TARGET_HP] if event.has_projection else []
+    to = [ClubDetails.load().hp_email] if event.has_projection else []
     to += [lead.email for lead in {lead.person for lead in coming_chiefs(event)} - {editor} if lead.email]
     if to:
         later(EventEmailGenerator(event=event, subject="Event files changed", to_emails=to,

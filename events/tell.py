@@ -7,9 +7,9 @@ which send at once and want to know when it fails, so they can try again.
 Who hears about a change of status is the list in ``events/notices.py``. The workorder and invite sent to someone put
 on a crew, chief or assigned, are in ``events/signals.py``.
 """
-from django.conf import settings
 from django.db import transaction
 
+from data.models import ClubDetails
 from events.models import get_host
 
 
@@ -90,17 +90,17 @@ def tell_exec(subject, body):
 
 def tell_president(subject, body):
     """Email the President's list, who is in charge of keys and card access, once the current change is saved."""
-    later(lambda: _email([settings.EMAIL_TARGET_P], subject, body))
+    later(lambda: _email([ClubDetails.load().president_email], subject, body))
 
 
 def tell_exec_now(subject, body):
     """Email the VP's list."""
-    _email([settings.EMAIL_TARGET_VP_DB], subject, body)
+    _email([ClubDetails.load().vp_list_email], subject, body)
 
 
 def tell_hp_now(subject, body):
     """Email the Head Projectionist's list, for what is only about films."""
-    _email([settings.EMAIL_TARGET_HP], subject, body)
+    _email([ClubDetails.load().hp_email], subject, body)
 
 
 def _with_ways(people):

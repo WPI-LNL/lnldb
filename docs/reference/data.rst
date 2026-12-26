@@ -32,6 +32,30 @@ The same test opens every list, add page and change page as a superuser, an offi
 asks the database more as it grows. Officers hold every permission the AVP does (``fixtures/groups.json`` and migration
 ``events/0104``), and ``data/tests/test_fixtures.py`` keeps it so.
 
+Club details
+------------
+
+What the club is called on by the outside, and by the site's own mail, is one row in the admin (*Club details*,
+``ClubDetails``): the club's address and each officer's, the lists the site emails, the phone, the street address, the
+links to the wiki, the website, the photos and Slack, and what Campus Police are asked to do on the authorization page.
+Bills, quotes, group documents, multi-bills, the BRF and FRRF PDFs, workorders, emails and pages all read it. A PDF
+already kept is not drawn again.
+
+Python reads it with ``ClubDetails.load()`` and a template with ``{% club_details as club %}`` (``lnldb_tags``). Never type
+one of these addresses into a template: ``data/tests/test_club_details.py`` fails on it.
+
+``load`` is from ``helpers.settings_row.SettingsRow``, which *Event rules* (:doc:`events`) uses too. It reads the row once
+a request or scheduled job, and each time in any other command. With no row it gives the fields' defaults. The row can't be deleted, and
+there is never a second.
+
+Migration ``0032`` made the row from the settings that held these before (``EMAIL_TARGET_T`` and the others), so a site
+that had changed one kept its value. Those settings are gone. Some addresses stay in ``lnldb/settings.py``:
+
+- The From addresses, because the mail server only sends from an address it has been set up for.
+- ``WEBMASTER_EMAIL``, for error mail, which has to go out when the database is down. ``500.html`` types its address for
+  the same reason.
+- ``REPEATER_GUIDELINES_URL`` is only a new site's first value.
+
 Quick links
 -----------
 
@@ -88,7 +112,7 @@ permission. *Groups* only narrows a section in its usual place.
   (``events.terms.term_for``). It counts every kind of event, so it can differ from the Secretary's dashboard, which
   takes only kinds that count toward activation and looks back a set number of weeks. It is left out on a day no term
   covers.
-- **Missing a chief this week** (the Vice President's) is *Needs a chief* for the next seven days, as the daily
+- **Missing a chief this week** (the Vice President's) is *Needs a chief* for the next week (*Event rules*), as the daily
   ``events-with-no-lead`` email has it, with what each event is missing. It leaves out films by their kind, since a
   film's chief is the Head Projectionist's to find; an event that only books a projection service stays in.
 - **Crew wanted** (the Vice President's) lists Event Production's coming events with wanted crew rows nobody fills
@@ -96,8 +120,8 @@ permission. *Groups* only narrows a section in its usual place.
 - **Card access** (the President's) counts access waiting to go to the SAO (``access.change_access``) and temp ID
   requests waiting for approval (``access.approve_tempidrequest``).
 
-- **No payer yet** (the Treasurer's) lists confirmed events in the next three weeks that nobody is down to pay for,
-  by the same rule as the weekly ``missing-payers`` email (``events.jobs.without_payer``).
+- **No payer yet** (the Treasurer's) lists confirmed events in the next three weeks (*Event rules*) that nobody is down to pay
+  for, by the same rule as the weekly ``missing-payers`` email (``events.jobs.without_payer``).
 - **Unpaid bills** (the Treasurer's) counts every bill not yet paid in full and the total owed, and lists the five owed
   longest, from ``finance.calculators.billing_receivables``, as the finance dashboard does. It links to the finance
   Events page filtered to *billed, not received*.

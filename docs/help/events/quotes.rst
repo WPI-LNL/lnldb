@@ -11,6 +11,9 @@ a quote or an estimate: it usually comes up in a conversation with the client, s
 
 They look the same apart from the word in the corner.
 
+How many days a quote is good for, and the paragraph printed on it, are in the admin under `Event rules`. The club's address,
+phone and emails on it are under `Club details`. A change shows on the next one you make, not on those already made.
+
 Making one
 ----------
 

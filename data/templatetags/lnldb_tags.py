@@ -137,9 +137,17 @@ def person_link(context, person, opens=None):
 
 
 @register.simple_tag
+def club_details():
+    """The club's addresses, phone and links (``data.ClubDetails``): ``{% club_details as club %}``, then
+    ``{{ club.email }}``."""
+    from data.models import ClubDetails
+    return ClubDetails.load()
+
+
+@register.simple_tag
 def webmaster_email():
-    """The Webmaster's address (``settings.WEBMASTER_EMAIL``), for a page or an email that says who to write to."""
-    return settings.WEBMASTER_EMAIL
+    """The Webmaster's address, for a page or an email that says who to write to."""
+    return club_details().webmaster_email
 
 
 @register.simple_tag(takes_context=True)

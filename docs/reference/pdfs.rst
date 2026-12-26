@@ -16,7 +16,8 @@ How it works
 - **Looking keeps nothing.** A quote or estimate is kept only when an officer makes one (``events/documents.py``, which
   draws it with ``draw_document``), and a bill only when it is sent. ``view_quote`` shows the ones saved as HTML before
   that.
-- **Only a quote or estimate expires.** The 2025 template prints *Expires on* (seven days from the day it is drawn)
+- **Only a quote or estimate expires.** The 2025 template prints *Expires on* (seven days from the day it is drawn, or as
+  *Event rules* says)
   until the event is reviewed. An invoice has no such line.
 - **The parts of a bill add up to its total.** Each category's part of a discount or fee is rounded down to the cent, so
   the 2025 template gives any cents that leaves over to the categories with the most of it
@@ -32,6 +33,8 @@ How it works
   an event's bill, an old saved quote or a multi-bill to get the HTML instead. A multi-bill gives its own page only,
   and the bills of several events in one PDF don't take it. ``?estimate=1`` on an event's bill prints ESTIMATE in a
   quote's corner.
+- **The club's address, phone and emails** come from *Club details*, and the paragraph on a quote from *Event rules*, both
+  in the admin.
 - **Static files only.** ``link_callback`` and ``url_fetcher`` let the engines read the site's own static files: nothing
   people uploaded, and nothing from the internet. Any other picture is left out.
 - **For emails**, ``generate_pdfs_standalone`` returns a workorder PDF as bytes to attach.

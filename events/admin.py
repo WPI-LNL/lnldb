@@ -13,8 +13,8 @@ from django.urls import reverse
 from polymorphic.admin import PolymorphicChildModelAdmin, PolymorphicParentModelAdmin
 
 from finance.models import Billing
-from helpers.admin import (KeepsMixin, KeepsPurposeMixin, OldRecordAdmin, ReadOnlyAdmin, VersionAdmin, cannot_open,
-                           flag_action, last_of)
+from helpers.admin import (KeepsMixin, KeepsPurposeMixin, OldRecordAdmin, OneRowMixin, ReadOnlyAdmin, VersionAdmin,
+                           cannot_open, flag_action, last_of)
 from . import models
 from .fields import WorkdayFundField, keep_fund
 
@@ -328,6 +328,15 @@ class EventKindAdmin(KeepsPurposeMixin, admin.ModelAdmin):
                                        for kind in last_of(rows, client_facing=True))]
 
 
+class EventRulesAdmin(OneRowMixin, VersionAdmin):
+    """The one row of event rules (``EventRules`` says what each is for)."""
+    fieldsets = (
+        ('After an event', {'fields': ('survey_send_days', 'survey_open_days', 'report_reminder_days', 'check_in_hours')}),
+        ('Before an event', {'fields': ('missing_payer_days', 'missing_chief_days')}),
+        ('Quotes and estimates', {'fields': ('quote_days', 'quote_note', 'group_quote_note')}),
+    )
+
+
 class GroupAdmin(VersionAdmin):
     """Programs and groups, for repairs. The site's own pages copy a group's payer and place onto its events."""
     search_fields = ['name']
@@ -534,6 +543,7 @@ admin.site.register(models.Pricelist, PricelistAdmin)
 admin.site.register(models.Fee)
 admin.site.register(models.Discount)
 admin.site.register(models.EventKind, EventKindAdmin)
+admin.site.register(models.EventRules, EventRulesAdmin)
 admin.site.register(models.Program, GroupAdmin)
 admin.site.register(models.EventGroup, GroupAdmin)
 admin.site.register(models.LocationRole, LocationRoleAdmin)

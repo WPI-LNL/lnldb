@@ -16,8 +16,8 @@ from emails.generators import SurveyEmailGenerator
 from events import checkin, edits, office_hours as officehours, reports, surveys
 from events.crew import coming_chiefs, leave_unanswered
 from events.live25 import LookupFailed, find_event_id
-from events.models import BaseEvent, CrewAttendanceRecord, Event2019, Hours, ReportReminder, get_host
-from events.progress import plural
+from events.models import BaseEvent, CrewAttendanceRecord, Event2019, EventRules, Hours, ReportReminder, get_host
+from events.progress import plural, span
 from events.reminders import Unreachable, remind
 from events.states import OVER, State
 from events.tell import line_about, tell_exec_now, tell_hp_now, tell_now, ways
@@ -82,12 +82,12 @@ def find_25live_events():
 
 
 def without_payer(now):
-    """Confirmed events in the next three weeks that nobody is down to pay for: no payer and no client, since with no
-    payer the first client pays (``BaseEvent.org_to_be_billed``). The weekly email and the Treasurer's Home both use
-    it."""
+    """Confirmed events soon (``EventRules.missing_payer_days``) that nobody is down to pay for: no payer and no client,
+    since with no payer the first client pays (``BaseEvent.org_to_be_billed``). The weekly email and the Treasurer's Home
+    both use it."""
     return BaseEvent.objects.filter(
         state=State.CONFIRMED, kind__billable=True, lnl_own=False, billing_org__isnull=True, org__isnull=True,
-        datetime_start__range=(now, now + datetime.timedelta(weeks=3))).order_by('datetime_start')
+        datetime_start__range=(now, now + datetime.timedelta(days=EventRules.load().missing_payer_days))).order_by('datetime_start')
 
 
 @weekly('missing-payers', weekday=0, hour=8)
@@ -98,8 +98,9 @@ def missing_payers():
         return ''
     tell_exec_now(
         plural(len(events), 'event') + ' with no payer',
-        'These events are confirmed and happen in the next three weeks, but have no payer and no client, so nobody is '
-        'set to pay for them. Set the payer on each one, or tick "LNL\'s own event".\n\n' + '\n'.join(line_about(event) for event in events))
+        'These events are confirmed and happen in the next %s, but have no payer and no client, so nobody is '
+        'set to pay for them. Set the payer on each one, or tick "LNL\'s own event".\n\n%s' % (
+            span(EventRules.load().missing_payer_days), '\n'.join(line_about(event) for event in events)))
     return plural(len(events), 'event') + ' with no payer.'
 
 
@@ -146,16 +147,17 @@ def close_check_ins():
 
 @daily('events-with-no-lead', hour=8)
 def no_lead():
-    """Every day, the confirmed events in the next week that are missing a crew chief: none at all, a department they
+    """Every day, the confirmed events soon (``EventRules.missing_chief_days``) that are missing a crew chief: none at
+    all, a department they
     book that no chief covers, or one still wanted (``events.lists.needs_chief``). Films go to the Head
     Projectionist's list, the rest to the VP's. An event is listed each day until it has the
     chiefs it needs."""
     from events.crew import CHIEFS_AND_SERVICES, chief_gaps
     from events.lists import needs_chief
-    now = timezone.now()
+    now, ahead = timezone.now(), EventRules.load().missing_chief_days
     events = list(needs_chief(BaseEvent.objects.filter(
         state=State.CONFIRMED, datetime_start__gte=now,
-        datetime_start__lt=midnight(timezone.localdate() + datetime.timedelta(days=8)))).select_related('kind')
+        datetime_start__lt=midnight(timezone.localdate() + datetime.timedelta(days=ahead + 1)))).select_related('kind')
         .prefetch_related(*CHIEFS_AND_SERVICES).order_by('datetime_start'))
     if not events:
         return ''
@@ -163,8 +165,9 @@ def no_lead():
     for send, these in ((tell_exec_now, [event for event in events if event.pk not in projection]),
                         (tell_hp_now, [event for event in events if event.pk in projection])):
         if these:
-            send(plural(len(these), 'event') + ' in the next week missing a crew chief',
-                 'These events are a week away or less and are still missing a crew chief.\n\n'
+            send(plural(len(these), 'event') + ' in the next %s missing a crew chief' % span(ahead),
+                 'These events are %s%s away or less and are still missing a crew chief.\n\n' % (
+                     'a ' if ahead in (1, 7) else '', span(ahead))
                  + '\n'.join('%s (%s)' % (line_about(event), '; '.join(chief_gaps(event))) for event in these))
     return plural(len(events), 'event') + ' missing a crew chief.'
 
@@ -224,14 +227,14 @@ def _owed(since):
 
 @daily('report-reminders', hour=9)
 def report_reminders():
-    """Crew chiefs who owe a report, or whose event has no hours, are reminded the day after it and then weekly for three
-    weeks."""
-    today = timezone.localdate()
-    since = today - datetime.timedelta(days=reports.REMIND_AFTER[-1] + 7)
+    """Crew chiefs who owe a report, or whose event has no hours, are reminded some days after it
+    (``EventRules.report_reminder_days``)."""
+    today, days_after = timezone.localdate(), EventRules.load().remind_after
+    since = today - datetime.timedelta(days=days_after[-1] + 7)
 
     def send(owed):
         ended = timezone.localtime(owed.ended).date()
-        due = [day for day in (ended + datetime.timedelta(days=days) for days in reports.REMIND_AFTER) if day <= today]
+        due = [day for day in (ended + datetime.timedelta(days=days) for days in days_after) if day <= today]
         if not due or ended < since or ReportReminder.objects.filter(
                 event=owed.event, group=owed.group, crew_chief=owed.person, sent__gte=midnight(due[-1])).exists():
             return False

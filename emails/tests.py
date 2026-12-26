@@ -7,7 +7,7 @@ from django.apps import apps
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.template.loader import render_to_string
-from django.test import SimpleTestCase, TestCase
+from django.test import TestCase
 from django.utils import timezone
 from django.urls import reverse
 from . import generators
@@ -85,7 +85,7 @@ class NoticePageTests(ViewTestCase):
                 self.assertEqual(self.client.get('/email/%s/%s/' % (page, slug)).status_code, 404, (page, slug))
 
 
-class SubjectTests(SimpleTestCase):
+class SubjectTests(TestCase):
     def test_a_subject_is_always_one_line(self):
         message = generators.DefaultLNLEmailGenerator(subject='Canceled: Client\r\nshow', body='Hi')
         message.send()
@@ -214,7 +214,7 @@ class EmailLookTests(TestCase):
             previews.Person(first_name='Jordan', last_name='Lee', nickname=''), []))['letter_html'])
 
 
-class LetterTests(SimpleTestCase):
+class LetterTests(TestCase):
     """Placeholders, the warnings, and how a letter's Markdown becomes the two parts of an email."""
 
     def test_placeholders_are_filled_and_lists_go_one_to_a_line(self):

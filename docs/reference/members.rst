@@ -47,7 +47,8 @@ change the type of a session recorded under the wrong one.
   type or a trainer whose own record isn't in the database.
 - **The CPD authorization page** (``/db/members/authorization/``) needs no permission, only a signed-in account, on
   purpose: Campus Police and campus administrators open it with their own WPI accounts, which hold no LNL permissions.
-  The menu lists it under Training, to everyone who sees that tab. Its authorized callers are the active accounts in
+  What it asks them to do is in *Club details* in the admin. The menu lists it under Training, to everyone who sees that
+  tab. Its authorized callers are the active accounts in
   a group with the Officer, *Facilities Liaison* or *Authorized Caller* role (:doc:`accounts`, "Group roles"). The last
   two can each be several groups.
 - Officers get all of these from ``fixtures/groups.json``; migration ``members.0008`` gives an existing Officer group

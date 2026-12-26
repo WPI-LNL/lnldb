@@ -3,6 +3,7 @@ crew lists and calendar invites. The term's weekly meetings are in ``test_terms.
 import datetime
 
 from django.test import TestCase
+from data.models import ClubDetails
 from data.tests.util import ViewTestCase
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.auth.models import Group, Permission
@@ -906,12 +907,13 @@ class MeetingEmailTest(ViewTestCase):
         """ Fifteen weekly meetings of one kind ask about each subscriber's permissions once, not fifteen times. """
         from django.db import connection
         from django.test.utils import CaptureQueriesContext
+        from helpers.settings_row import read_once
         from meetings.views import send_invites
         self.subscribe(self.ann, self.bob)
 
         def count(meetings):
             run = [models.Meeting.objects.create(meeting_type=self.gbm, datetime=timezone.now()) for _ in range(meetings)]
-            with CaptureQueriesContext(connection) as queries:
+            with CaptureQueriesContext(connection) as queries, read_once():
                 self.assertEqual(send_invites(run), [])
             return len(queries)
         two, five = count(2), count(5)
@@ -1422,7 +1424,6 @@ class ScheduledNoticeTest(ViewTestCase):
         self.assertNotContains(self.post(when=late), 'less than 24 hours')
 
     def test_the_secretary_is_nudged_once(self):
-        from django.conf import settings
         self.meeting.datetime = timezone.now() + timezone.timedelta(hours=40)
         self.meeting.save()
         social = models.Meeting.objects.create(datetime=self.meeting.datetime,
@@ -1430,7 +1431,7 @@ class ScheduledNoticeTest(ViewTestCase):
         self.assertEqual(self.run_jobs()[1], 'Nudged about 1 meeting.')
         self.assertEqual(self.run_jobs()[1], '')
         self.assertEqual([(m.to, m.subject) for m in mail.outbox],
-                         [([settings.EMAIL_TARGET_S], 'No notice yet for %s' % self.meeting.name)])
+                         [([ClubDetails().secretary_email], 'No notice yet for %s' % self.meeting.name)])
         self.assertFalse(models.Meeting.objects.get(pk=social.pk).notice_nudged)
 
     def test_no_nudge_with_a_notice_or_too_early(self):

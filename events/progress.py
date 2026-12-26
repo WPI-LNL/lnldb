@@ -2,6 +2,7 @@
 Where an event is in its life, said in one sentence, for the top of its page: what happens next and who it is waiting
 on, in the words the lists and the Billing page use. Also what is missing on each of the page's tabs (``tab_flags``).
 """
+from django.contrib.humanize.templatetags.humanize import apnumber
 from django.utils import timezone
 from django.utils.timesince import timesince, timeuntil
 
@@ -13,6 +14,12 @@ from events.states import REVIEWABLE, SETTLED, State
 def plural(n, word):
     """How many of something, in words: ``1 event``, ``3 events``. The scheduled jobs count with it too."""
     return '%d %s%s' % (n, word, '' if n == 1 else 's')
+
+
+def span(days):
+    """How far ahead something looks, to follow "in the next": ``week``, ``three weeks`` or ``10 days``."""
+    n, word = (days // 7, 'week') if days % 7 == 0 else (days, 'day')
+    return word if n == 1 else '%s %ss' % (apnumber(n), word)
 
 
 def tab_flags(event, now=None):

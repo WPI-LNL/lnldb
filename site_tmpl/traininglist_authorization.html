@@ -9,8 +9,9 @@
 {% block page_title %}LNL authorized members{% endblock %}
 
 {% block page %}
+{% club_details as club %}
 <h2 class="lnl-section-title">Authorized callers</h2>
-<p>Listed Authorized Callers are the only members authorized to request access or green/red-light doors on behalf of LNL by calling dispatch. All requests for access on behalf of LNL by unauthorized individuals should be ignored and LNL should be notified at lnl@wpi.edu.</p>
+<p>{{ club.for_campus_police.0|linebreaksbr }}</p>
 {% if callers %}
 <div class="lnl-table-wrap">
 <table class="table table-sm lnl-table lnl-stack-table">
@@ -35,7 +36,7 @@
     <p class="lnl-empty-state">No authorized callers on record.</p>
 {% endif %}
 <h2 class="lnl-section-title mt-4">Members trained and authorized for Alden stage rigging and above-stage access</h2>
-<p>Listed below are the only members who have the training and authorization to access the Above-Stage area of Alden and perform stage rigging with the supervision of an authorized caller.</p>
+<p>{{ club.for_campus_police.1|linebreaksbr }}</p>
 {% if batten_users %}
 <div class="lnl-table-wrap">
 <table class="table table-sm lnl-table lnl-stack-table">

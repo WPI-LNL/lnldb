@@ -42,8 +42,9 @@ from data.models import HOME_SECTIONS, HomeSection
 from data.templatetags.lnldb_tags import day, when
 from events import reports
 from events.crew import open_chiefs
-from events.models import HAS_PROJECTION, BaseEvent, EventKind, Position, with_bills
+from events.models import HAS_PROJECTION, BaseEvent, EventKind, EventRules, Position, with_bills
 from events.lists import LISTS, events_url
+from events.progress import span
 from events.states import NOT_OFF, UNDER_WAY, State
 from events.visibility import visible_to
 from helpers.challenges import Role, still_here, with_role
@@ -52,8 +53,8 @@ from helpers.challenges import Role, still_here, with_role
 SHOW = 5
 #: How far ahead "needs a chief" looks. Further out, there is time; nearer, it matters.
 CHIEF_HORIZON = datetime.timedelta(days=21)
-#: How far ahead the VP's "missing a chief this week" looks: what the daily email (events-with-no-lead) sends.
-URGENT_HORIZON = datetime.timedelta(days=7)
+#: How far ahead the Head Projectionist's film nights look.
+FILM_NIGHTS_HORIZON = datetime.timedelta(days=7)
 #: How far ahead "next meeting" looks.
 MEETING_HORIZON = datetime.timedelta(days=14)
 #: Meetings attended this far back tell which kinds of meeting someone goes to.
@@ -136,18 +137,19 @@ def _owed_after_events(user, now):
     return sorted(rows.values(), key=lambda row: row['ended'])
 
 
-def _needs_chief(user, now):
-    """ The Needs a chief list (events/lists.py), limited to the next three weeks. """
-    events = LISTS['needs-chief'].events().filter(datetime_start__gte=now, datetime_start__lte=now + CHIEF_HORIZON)
+def _needs_chief(user, now, ahead=CHIEF_HORIZON):
+    """ The Needs a chief list (events/lists.py), limited to the next three weeks, or as far as ``ahead``. """
+    events = LISTS['needs-chief'].events().filter(datetime_start__gte=now, datetime_start__lte=now + ahead)
     return visible_to(user, events).select_related('location', 'kind').order_by('datetime_start')
 
 
-def _missing_chief_this_week(user, now):
-    """ The VP's Needs a chief, limited to the next week and Event Production's side: a film's chief is the Head
+def _missing_chief_soon(user, now, days):
+    """ The VP's Needs a chief, limited to as many days as the daily email looks ahead (``EventRules``) and Event
+    Production's side: a film's chief is the Head
     Projectionist's to find, and a film is one by its kind, so an event that books projection stays here. Each
     event's ``gaps`` say what is missing. """
     from events.crew import CHIEFS_AND_SERVICES, chief_gaps
-    events = list(_needs_chief(user, now).filter(datetime_start__lte=now + URGENT_HORIZON).exclude(HAS_PROJECTION)
+    events = list(_needs_chief(user, now, datetime.timedelta(days=days)).exclude(HAS_PROJECTION)
                   .prefetch_related(*CHIEFS_AND_SERVICES))
     for event in events:
         event.gaps = chief_gaps(event)
@@ -242,7 +244,7 @@ def _projectionists_needed(user, now):
 def _film_nights_this_week(user, now):
     """ Films in the next seven days, with their chiefs, as Happening soon shows them. """
     return visible_to(user, BaseEvent.objects.filter(
-        HAS_PROJECTION, datetime_start__gte=now, datetime_start__lte=now + URGENT_HORIZON).filter(UNDER_WAY)) \
+        HAS_PROJECTION, datetime_start__gte=now, datetime_start__lte=now + FILM_NIGHTS_HORIZON).filter(UNDER_WAY)) \
         .select_related('location', 'kind').prefetch_related('org', 'positions__areas__category', 'positions__person') \
         .order_by('datetime_start')
 
@@ -505,9 +507,11 @@ def _for_running_events(user, now, allowed):
         yield Section('approve', 'Requests waiting for an answer', **_first(_awaiting_approval(user, now)),
                       more_url=events_url('requested'), more_label='Requested events', empty='No requests waiting.')
     if allowed('chief-week') and user.has_perm('events.view_events'):
-        yield Section('chief-week', 'Missing a chief this week', **_top(_missing_chief_this_week(user, now)),
+        days = EventRules.load().missing_chief_days
+        within = 'this week' if days == 7 else 'in the next %s' % span(days)
+        yield Section('chief-week', 'Missing a chief %s' % within, **_top(_missing_chief_soon(user, now, days)),
                       more_url=events_url('needs-chief'), more_label='Every event that needs a chief',
-                      empty='Every event this week has its chiefs.')
+                      empty='Every event %s has its chiefs.' % within)
     if allowed('crew') and user.has_perm('events.view_events'):
         yield Section('crew', 'Crew wanted', **_top(_crew_wanted(user)), more_url=reverse('events:open-positions'),
                       more_label='Open positions', empty='No crew is wanted on coming events.')
@@ -526,7 +530,8 @@ def _for_running_events(user, now, allowed):
         from events.jobs import without_payer
         events = visible_to(user, without_payer(now)).select_related('location', 'kind')
         yield Section('payers', 'No payer yet', **_first(events),
-                      empty='Every event in the next three weeks has someone to pay for it.')
+                      empty='Every event in the next %s has someone to pay for it.' % span(
+                          EventRules.load().missing_payer_days))
 
 
 def _for_treasurer(user, now, allowed):

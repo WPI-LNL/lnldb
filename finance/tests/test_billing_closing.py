@@ -16,7 +16,6 @@ from decimal import Decimal
 from io import StringIO
 from unittest import mock
 
-from django.conf import settings
 from django.core import mail
 from django.core.management import call_command
 from django.test import TestCase
@@ -24,6 +23,7 @@ from django.urls import reverse
 from django.utils import timezone
 from reversion.models import Version
 
+from data.models import ClubDetails
 from events.models import BaseEvent
 from events.tests.generators import OrgFactory
 from finance import billing
@@ -366,9 +366,9 @@ class DigestCommandTests(CacheResetMixin, TestCase):
         said = self.run_command()
         self.assertEqual(len(mail.outbox), 1)
         email = mail.outbox[0]
-        self.assertEqual(email.to, [settings.EMAIL_TARGET_T])
+        self.assertEqual(email.to, [ClubDetails().treasurer_email])
         self.assertEqual(email.subject, 'Billing digest: 1 waiting on the client, 1 to close')
-        self.assertIn('Sent the billing digest to %s' % settings.EMAIL_TARGET_T, said)
+        self.assertIn('Sent the billing digest to %s' % ClubDetails().treasurer_email, said)
 
     def test_what_it_says(self):
         self.run_command()

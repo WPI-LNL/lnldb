@@ -3,6 +3,7 @@
 {% load humanize %}
 {% load subtract %}
 {% load finance_extras %}
+{% load lnldb_tags %}
 {% comment %}
     One event's estimate, quote or invoice on the new discount system (pdfs.views._event_html), drawn by WeasyPrint.
     The word in its corner says which. An event on the old system uses bill-itemized.html.
@@ -14,6 +15,7 @@
 </head>
 
 <body>
+{% club_details as club %}
     <div>
         <table>
             <tr>
@@ -24,9 +26,9 @@
                             <td id="lnl-contact">
                                 <ul class="list-unstyled">
                                     <h2 id="contact-name">WPI&nbsp;Lens&nbsp;and&nbsp;Lights</h2>
-                                    <li>100 Institute Road</li>
-                                    <li>Worcester, MA 01609</li>
-                                    <li><a href="mailto:lnl@wpi.edu" class="unstyled">lnl@wpi.edu</a></li>
+                                    <li>{{ club.street }}</li>
+                                    <li>{{ club.city }} {{ club.short_zip }}</li>
+                                    <li><a href="mailto:{{ club.email }}" class="unstyled">{{ club.email }}</a></li>
                                     <br>
                                 </ul>
                             </td>
@@ -280,15 +282,11 @@
 
         {% if event.reviewed %}
         <p class="disclaimer">If you have any questions concerning this invoice, contact our treasurer at
-            <a class="unstyled" href="mailto:lnl-t@wpi.edu">lnl-t@wpi.edu</a>.</p>
+            <a class="unstyled" href="mailto:{{ club.treasurer_email }}">{{ club.treasurer_email }}</a>.</p>
         {% else %}
-        <p class="disclaimer">This is a quote of the expected charges based on the current information from the client.
-        Charges may change based on a variety of factors, including additional requests or information from
-        the client, even those received day-of at the event.
-        We will do our best to inform the listed contact of any charges in advance, but this is not
-        guaranteed.</p>
+        {% if quote_note %}<p class="disclaimer">{{ quote_note|linebreaksbr }}</p>{% endif %}
         <p class="disclaimer">If you have any questions concerning this quote, contact our vice president at
-            <a class="unstyled" href="mailto:lnl-vp@wpi.edu">lnl-vp@wpi.edu</a>.</p>
+            <a class="unstyled" href="mailto:{{ club.vp_email }}">{{ club.vp_email }}</a>.</p>
         {% endif %}
     </div>
 </body>

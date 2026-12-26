@@ -21,6 +21,8 @@ from django.db import connection
 from django.utils import timezone
 from django.utils.module_loading import autodiscover_modules
 
+from helpers.settings_row import read_once
+
 logger = logging.getLogger(__name__)
 
 #: The command's own entry in the log, so a cron line that stops can be noticed.
@@ -175,7 +177,8 @@ def run_due(now=None, only=None):
         record.started, record.finished, record.failed, record.message = now, None, True, DID_NOT_FINISH
         record.save()
         try:
-            record.message, record.failed = (job.function() or NOTHING_TO_DO), False
+            with read_once():
+                record.message, record.failed = (job.function() or NOTHING_TO_DO), False
         except Exception:
             logger.exception('The scheduled job %s failed.', job.name)
             record.message, record.failed = traceback.format_exc()[-2000:], True

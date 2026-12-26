@@ -1,8 +1,8 @@
 """When crew can check in to an event, and how long they worked.
 
 Check-in is on the event, never on one of its occurrences. It opens at the earliest start among the event and its
-occurrences, and closes five hours after the latest end among them. There is no extra time before
-the earliest start: for crew to check in at setup, the event needs a Setup occurrence.
+occurrences, and closes some hours after the latest end among them (``EventRules.check_in_hours``). There is no extra
+time before the earliest start: for crew to check in at setup, the event needs a Setup occurrence.
 """
 import datetime
 from decimal import Decimal
@@ -10,11 +10,13 @@ from decimal import Decimal
 from django.db.models import Q
 from django.utils import timezone
 
-from events.models import Event2019
+from events.models import Event2019, EventRules
 from events.states import OFF, UNDER_WAY
 
-#: How long after the end crew can still check in or out.
-GRACE = datetime.timedelta(hours=5)
+
+def grace():
+    """How long after the end crew can still check in or out."""
+    return datetime.timedelta(hours=EventRules.load().check_in_hours)
 
 
 def opens_at(event):
@@ -29,12 +31,13 @@ def last_end(event):
 
 def closes_at(event):
     """When check-in closes for this event."""
-    return last_end(event) + GRACE
+    return last_end(event) + grace()
 
 
 def _still_on(now):
     """``closes_at`` hasn't come yet, as a filter."""
-    return Q(datetime_end__gt=now - GRACE) | Q(occurrences__end__gt=now - GRACE)
+    since = now - grace()
+    return Q(datetime_end__gt=since) | Q(occurrences__end__gt=since)
 
 
 def not_over(events, now=None):

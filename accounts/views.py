@@ -24,6 +24,7 @@ from django_saml2_auth.views import signin as saml_login
 
 from data.backends import WAIT, count_try, too_many_tries
 from data.forms import form_footer
+from data.models import ClubDetails
 from data.search import text_matches
 from emails import letters
 from events import office_hours, reports
@@ -129,8 +130,8 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
             messages.warning(self.request, "%s has no email, so no welcome email was sent." % self.object)
             return
         email = letters.email('welcome', letters.welcome_values(self.object, meeting_terms.public_meetings()),
-                              [self.object.email], bcc=[settings.EMAIL_TARGET_S],
-                              reply_to=[settings.EMAIL_TARGET_S])
+                              [self.object.email], bcc=[ClubDetails.load().secretary_email],
+                              reply_to=[ClubDetails.load().secretary_email])
         try:
             email.send()
         except OSError:

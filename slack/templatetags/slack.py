@@ -14,4 +14,8 @@ regex = re.compile(r'(?<![^\s(*_>])(?<!\]\()#(?P<channel_id>(?=[\d_-]*[a-z])[a-z
 @stringfilter
 def slack(value):
     """Turns each ``#channel`` in the text into a Markdown link to that Slack channel. Use it before ``markdown``."""
-    return regex.sub(r'[#\g<channel_id>](https://wpilnl.slack.com/app_redirect?channel=\g<channel_id>)', value)
+    from data.models import ClubDetails
+    if not regex.search(value):
+        return value
+    workspace = ClubDetails.load().slack_url.rstrip('/')
+    return regex.sub(lambda match: '[#%s](%s/app_redirect?channel=%s)' % (match[1], workspace, match[1]), value)

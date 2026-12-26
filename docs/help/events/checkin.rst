@@ -94,7 +94,7 @@ Someone already on the event's crew in that department keeps their row, which ge
 
 An event needs a chief while it has none, books a department no chief covers, or has a chief still wanted. Every morning
 the VP list (the Head Projectionist's for films) gets the confirmed events in the next week that need one, and which
-departments.
+departments. How far ahead it looks, and how long check-in stays open, are in the admin under `Event rules`.
 
 `Full screen` is the list to show at a general body meeting.
 

@@ -47,7 +47,7 @@ Finance code (and the event page template) reads these from an event, so a new e
 | `pricelist`, `uses_new_discounts`, `serviceinstance_set`, `extrainstance_set`, `applied_discounts` and `applied_fees` (read through `discount_rows` and `fee_rows`, which hold the frozen percentages), `frozen_unit_price` on the lines, `rental_fee_percent`, `rentals`, `arbitraryfees` | `Event2019` | Pricing each event in memory (next section). |
 | `lighting`, `sound`, `projection`, `otherservices` | legacy `Event` | Pricing 2012-era events; Projection vs Event Production split. |
 | `ServicePrice`, `ExtraPrice`, `DiscountPrice`, `FeePrice`, `Pricelist.rental_fee_percentage` | events price tables | Loaded once into `PriceBook`. |
-| `Category.purpose` (lighting, sound, projection, rigging, power, misc), since events migration 0104 | `events.Category` | The old 15% discount, the extras a 2012 event counts, and what a 2012 event's services are called on charts. |
+| `Category.purpose` (lighting, sound, projection, rigging, power, misc), since events migration 0105 | `events.Category` | The old 15% discount, the extras a 2012 event counts, and what a 2012 event's services are called on charts. |
 | Polymorphic subclasses `Event` / `Event2019` | `django-polymorphic` | Finance re-fetches events through `BaseEvent.objects` so Event2019-only fields are visible, and uses `isinstance` checks and `Event___projection` lookups. |
 | Reversion history comments `"Entered Workday billing info"` and `"Marked entered into Workday"` | event history (`django-reversion`) | Dating when an old bill reached Create ISD or Waiting on approval. |
 

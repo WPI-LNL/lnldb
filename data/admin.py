@@ -1,4 +1,4 @@
-"""Admin for Home's quick links and sections, redirects, website notices, the scheduled jobs' log
+"""Admin for the club's details, Home's quick links and sections, redirects, website notices, the scheduled jobs' log
 and the admin's own log."""
 from django.contrib import admin, messages
 from django.contrib.admin.models import LogEntry
@@ -14,8 +14,8 @@ from django.utils.html import format_html
 from helpers.admin import OneRowMixin, OrderedListAdmin, ReadOnlyAdmin, VersionAdmin
 
 from .jobs import HEARTBEAT, all_jobs, quiet_since
-from .models import (HOME_ROLE_PLACE, HOME_SECTIONS, HOME_SECTION_PLACES, HomeSection, JobRun, Notification, QuickLink,
-                     ResizedRedirect)
+from .models import (HOME_ROLE_PLACE, HOME_SECTIONS, HOME_SECTION_PLACES, ClubDetails, HomeSection, JobRun, Notification,
+                     QuickLink, ResizedRedirect)
 
 
 class RedirectAdmin(VersionAdmin):
@@ -44,6 +44,19 @@ class NotificationAdmin(VersionAdmin):
     @admin.display(boolean=True, description='Showing')
     def showing(self, notice):
         return notice.expires > timezone.now()
+
+
+@admin.register(ClubDetails)
+class ClubDetailsAdmin(OneRowMixin, VersionAdmin):
+    """The one row of club details (``ClubDetails`` says what each is for)."""
+    fieldsets = (
+        ('Email addresses', {'fields': (
+            'email', 'president_email', 'vp_email', 'vp_list_email', 'secretary_email', 'treasurer_email',
+            'webmaster_email', 'hp_email', 'news_email', 'chiefs_needed_lists')}),
+        ('Phone and address', {'fields': ('phone', 'care_of', 'street', 'city', 'zip_code')}),
+        ('Links', {'fields': ('repeater_guidelines_url', 'privacy_url', 'opt_out_url', 'photos_url', 'slack_url')}),
+        ('On the page Campus Police use', {'fields': ('callers_note', 'stage_note')}),
+    )
 
 
 class QuickLinkForm(forms.ModelForm):

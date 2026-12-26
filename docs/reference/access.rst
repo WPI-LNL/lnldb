@@ -191,7 +191,7 @@ handed to someone who has it too (``lockbox.move``, ``lockbox.may_hold``; the fo
 missing and the log's table are shared with the radio charger, in ``helpers/moves.py`` and ``partials/_move_log.html``). Each move is a ``BoxEvent`` in the
 **lockbox log**, which nobody can edit, not even in the admin; click a ring or a person to narrow it. A ring the page
 asked about that should have been in the box and wasn't ticked is marked *Missing* on the page until a later check out
-or check in ticks it, and the President's list is emailed (``events.tell.tell_president``, ``EMAIL_TARGET_P``) at each
+or check in ticks it, and the President's list is emailed (``events.tell.tell_president``, at the address in *Club details*) at each
 check that finds one missing. The owner is told when their ring is checked out or handed off, by email or Slack as they
 prefer, unless they did it or took it themselves.
 

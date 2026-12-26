@@ -11,7 +11,6 @@ Most views check an object permission (``request.user.has_perm('events.x', event
 """
 import datetime
 
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -26,6 +25,7 @@ from django.views.generic import UpdateView
 from django.views.decorators.http import require_GET, require_POST
 from reversion.models import Version
 
+from data.models import ClubDetails
 from data.views import serve_file
 from data.forms import LinesInlineFormSet
 from emails.generators import EventEmailGenerator
@@ -758,7 +758,7 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
             if request.user.is_authenticated and 'verification' in request.GET:
                 # The key of a bill email, which changes once a worktag is in. Nothing about the event is said
                 return render(request, 'event_pay_link_old.html', {
-                    'status': 403, 'error_message': "Forbidden", 'treasurer': settings.EMAIL_TARGET_T}, status=403)
+                    'status': 403, 'error_message': "Forbidden", 'treasurer': ClubDetails.load().treasurer_email}, status=403)
             return super().dispatch(request, *args, **kwargs)
         self.object = self.get_object()
         # What the client sent last time, read now: by the time form_valid runs, the form has already copied the new
@@ -824,7 +824,7 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
                    'Delivery.\n\n'.format(self.request.user)
             body += '\n'.join('{}: {}'.format(form[name].label, shown(name, getattr(self.object, name)))
                               for name in WorkdayForm.Meta.fields)
-        later(EventEmailGenerator(event=self.object, subject=subject, to_emails=settings.EMAIL_TARGET_T, body=body).send)
+        later(EventEmailGenerator(event=self.object, subject=subject, to_emails=ClubDetails.load().treasurer_email, body=body).send)
 
     def get_success_url(self):
         """The event, or a page of their own for whoever was passed the link and can't open the event."""

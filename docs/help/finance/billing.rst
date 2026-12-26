@@ -285,7 +285,7 @@ Closing it would stop its crew checking in. Close it once it's over, or from its
 The Weekly Digest
 -----------------
 
-Once a week the site emails you, at lnl-t@wpi.edu, what is ready to bill and the billing that has waited too long:
+Once a week the site emails the Treasurer's address (`Club details` in the admin; lnl-t@wpi.edu to start with) what is ready to bill and the billing that has waited too long:
 
 - **Ready to bill:** every event reviewed and not billed yet, and any bill made and not sent, however long it has
   waited.

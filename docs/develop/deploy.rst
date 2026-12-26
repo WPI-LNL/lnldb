@@ -45,7 +45,8 @@ A new server also needs the ones for Microsoft sign-in (``SAML2_ENABLED`` and ``
 
 These are optional: ``EMAIL_TIMEOUT``, how many seconds to wait for a mail server that stops answering (20);
 ``STUDENT_AUTO_ID=True``, which fills in WPI IDs from WPI's directory; ``GA_ID``, the site's Google Analytics number;
-``REPEATER_GUIDELINES_URL``, the guidelines members agree to before using radios (LNL's wiki); and ``ALLOWED_HOSTS``, only
+``REPEATER_GUIDELINES_URL``, the guidelines members agree to before using radios (LNL's wiki), read once, when the
+database is made, and changed after that in the admin (*Club details*); and ``ALLOWED_HOSTS``, only
 if the site has another address than ``lnl.wpi.edu``. What it lists goes before ``lnl.wpi.edu``, and the first one builds
 full links and is the only one Markdown shows pictures from, so put ``lnl.wpi.edu`` first in it.
 
@@ -252,7 +253,8 @@ ended (the server restarted) is marked as failed too, with "Did not finish."
      - Every 15 minutes
      - ``events/jobs.py``
    * - ``report-reminders``
-     - Reminds crew chiefs who owe a report, or whose event has no hours, the day after it and weekly for three weeks
+     - Reminds crew chiefs who owe a report, or whose event has no hours, on the days in *Event rules*: the day after it
+       and weekly for three weeks
      - Every day at 9 AM
      - ``events/jobs.py``
    * - ``office-hours-reminders``
@@ -261,7 +263,7 @@ ended (the server restarted) is marked as failed too, with "Did not finish."
      - Every day at 9 AM
      - ``events/jobs.py``
    * - ``events-with-no-lead``
-     - Emails the confirmed events in the next week missing a crew chief: films (by their kind) to the
+     - Emails the confirmed events in the next week (*Event rules*) missing a crew chief: films (by their kind) to the
        Head Projectionist's list, the rest to the VP list
      - Every day at 8 AM
      - ``events/jobs.py``
@@ -270,7 +272,7 @@ ended (the server restarted) is marked as failed too, with "Did not finish."
      - Every day at 8 AM
      - ``events/jobs.py``
    * - ``missing-payers``
-     - Emails the VP list the confirmed events in the next three weeks that can be billed, aren't LNL's own, and have no
+     - Emails the VP list the confirmed events in the next three weeks (*Event rules*) that can be billed, aren't LNL's own, and have no
        payer and no client
      - Monday at 8 AM
      - ``events/jobs.py``

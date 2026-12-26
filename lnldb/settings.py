@@ -74,8 +74,9 @@ DEBUG = env.bool("DEBUG", default=True)
 
 SAML2_ENABLED = env.bool('SAML2_ENABLED', default=False)
 
-# The Webmaster's address: error emails, the API's contact, and every "write to our Webmaster" on a page
-# ({% webmaster_email %}). Only 500.html, which is drawn without tags or context, writes it out again.
+# Where error emails go, and the API's contact. It stays here because both have to work without the database. Pages say to
+# write to the address in Club details ({% webmaster_email %}), which started as this one. 500.html, which is drawn without
+# tags or context, writes it out.
 WEBMASTER_EMAIL = 'lnl-w@wpi.edu'
 
 ADMINS = (
@@ -180,7 +181,7 @@ SAML2_AUTH = {
 }
 
 LOGIN_BACKGROUND = env.str('LOGIN_BACKGROUND', None)
-# The LNL Repeater Guidelines members agree to before using radios (docs/plans/radios.md, R10)
+# Only the first value of the link in Club details (data.ClubDetails), copied there by migration data/0032. Change it there.
 REPEATER_GUIDELINES_URL = env.str('REPEATER_GUIDELINES_URL', 'https://wiki.lnl.wpi.edu/policies/radios')
 
 # Database options that are always the same, so they aren't environment variables.
@@ -496,17 +497,10 @@ SPECTACULAR_SETTINGS = {
 # Home's "coming up" section runs from today to the end of the day this many hours from now.
 LANDING_TIMEDELTA = 72
 
-# Email addresses the site sends from and to.
-DEFAULT_TO_ADDR = "lnl@wpi.edu"
+# The addresses the site sends from. They stay here because the mail server only takes the ones it knows. Where it sends to
+# is Club details in the admin (data.ClubDetails).
 DEFAULT_FROM_ADDR = DEFAULT_FROM_EMAIL = 'WPI Lens and Lights <lnl@wpi.edu>'
 EMAIL_FROM_NOREPLY = "WPI Lens and Lights <lnl-no-reply@wpi.edu>"
-EMAIL_TARGET_P = "lnl-p@wpi.edu"
-EMAIL_TARGET_VP = "lnl-vp@wpi.edu"
-EMAIL_TARGET_VP_DB = "gr-lnl-vp-db@wpi.edu"
-EMAIL_TARGET_S = "lnl-s@wpi.edu"
-EMAIL_TARGET_T = "lnl-t@wpi.edu"
-EMAIL_TARGET_W = WEBMASTER_EMAIL
-EMAIL_TARGET_HP = "lnl-hp@wpi.edu"
 
 SEND_EMAIL_ORG_TRANSFER = True
 

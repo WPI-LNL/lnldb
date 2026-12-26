@@ -13,15 +13,16 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 
-from events.models import (Event2019, Position, PostEventSurvey, SurveyAnswer, SurveyQuestion, SurveyResponse,
+from events.models import (Event2019, EventRules, Position, PostEventSurvey, SurveyAnswer, SurveyQuestion, SurveyResponse,
                            has_row)
 from events.states import OVER
 
-#: How long after an event the survey is sent, if it wasn't sooner, and how long it can be answered.
-SEND_WITHIN = datetime.timedelta(days=30)
-OPEN_FOR = datetime.timedelta(days=60)
-
 NOT_APPLICABLE = -1
+
+
+def send_since():
+    """The survey of an event that ended before this is no longer sent."""
+    return timezone.now() - datetime.timedelta(days=EventRules.load().survey_send_days)
 
 
 def key_for(event):
@@ -46,8 +47,9 @@ def may_see_results(user, event):
 
 
 def is_open(event, now=None):
-    """Whether the survey still takes answers: once the event is over, for ``OPEN_FOR``."""
-    return event.state in OVER and (now or timezone.now()) - event.datetime_end < OPEN_FOR
+    """Whether the survey still takes answers: once the event is over, for ``EventRules.survey_open_days``."""
+    return event.state in OVER and (now or timezone.now()) - event.datetime_end \
+        < datetime.timedelta(days=EventRules.load().survey_open_days)
 
 
 def has_answered(user, event):
@@ -77,7 +79,7 @@ def due():
     crew or show to rate."""
     return asked(Event2019.objects.filter(
         state__in=OVER, survey_sent=False, lnl_own=False, kind__client_facing=True, kind__priced_by_gear=False,
-        datetime_end__gte=timezone.now() - SEND_WITHIN, datetime_end__lt=timezone.now(), contact__is_active=True)).select_related('contact')
+        datetime_end__gte=send_since(), datetime_end__lt=timezone.now(), contact__is_active=True)).select_related('contact')
 
 
 def asked(events):
@@ -97,7 +99,7 @@ def plan(event):
         return "Sent"
     # The kind is read only once the survey is known to be switched on, so an event loaded without it asks no more
     if not (event.send_survey and event.kind.client_facing and not event.kind.priced_by_gear and not event.lnl_own
-            and not event.cancelled and event.datetime_end >= timezone.now() - SEND_WITHIN):
+            and not event.cancelled and event.datetime_end >= send_since()):
         return "Will not be sent"
     if not (event.contact and event.contact.email):
         return "Will not be sent: the requester has no email address"

@@ -18,6 +18,7 @@ from django.utils import timezone
 from PIL import Image
 
 from data.images import compress
+from data.models import ClubDetails
 from data.tests.util import ViewTestCase
 from events.models import BaseEvent, Category, EventKind, Organization, Service
 from events.states import State
@@ -406,8 +407,8 @@ class FilmsPageTests(TestCase):
                 page = self.client.get(reverse('films')).context
             return len(queries), sum(len(entry.nights) for section in page['sections'] for entry in section['entries'])
         count()
-        # how many films, this page's films, and their showings
-        self.assertEqual((count(), count()), ((3, 2 * films.PER_PAGE), (3, 2 * films.PER_PAGE)))
+        # how many films, this page's films, their showings, and the club's details
+        self.assertEqual((count(), count()), ((4, 2 * films.PER_PAGE), (4, 2 * films.PER_PAGE)))
 
     @override_settings(PERMISSION_CHECK_PERMISSION_PRESENCE=False)
     def test_films_to_come_take_no_more_queries_for_their_formats(self):
@@ -418,7 +419,7 @@ class FilmsPageTests(TestCase):
                 self.assertContains(self.client.get(reverse('films')), '35mm')
             return len(queries)
         count(2)
-        self.assertEqual((count(0), count(3)), (3, 3))
+        self.assertEqual((count(0), count(3)), (4, 4))
 
     def test_only_the_feature_poster_is_fetched_at_once(self):
         """ The feature's poster is the first thing on screen; the others wait until they come near it. """
@@ -643,7 +644,6 @@ class BulkFilmTests(ViewTestCase):
         self.assertOk(self.client.get(reverse('projection:event-film-showing', args=[hidden.pk])), 404)
 
     def test_the_treasurer_hears_when_a_film_changes_a_reviewed_events_services(self):
-        from django.conf import settings
         from django.core import mail
         film_showing = FilmShowing.objects.create(title='Jaws', format=fmt('35mm'))
         for codename in ('change_filmshowing', 'view_filmshowing'):
@@ -658,7 +658,7 @@ class BulkFilmTests(ViewTestCase):
                 self.client.post(reverse('projection:event-film-showing', args=[event.pk]),
                                  {'film_showing': film_showing.pk})
             self.assertEqual(event.serviceinstance_set.get().service, fmt('35mm'))
-            told = [m for m in mail.outbox if settings.EMAIL_TARGET_T in m.bcc]
+            told = [m for m in mail.outbox if ClubDetails().treasurer_email in m.bcc]
             self.assertEqual(len(told), 1 if event == reviewed else 0)
         self.assertIn('Reviewed event edited', told[0].subject)
         # A new format on the film's edit page tells of the reviewed night too
@@ -667,7 +667,7 @@ class BulkFilmTests(ViewTestCase):
             self.client.post(reverse('projection:film-showing-edit', args=[film_showing.pk]),
                              {'title': 'Jaws', 'format': fmt('70mm').pk, 'presents': 'LNL Presents', 'advertised': 'on'})
         self.assertEqual(reviewed.serviceinstance_set.get().service, fmt('70mm'))
-        self.assertEqual(len([m for m in mail.outbox if settings.EMAIL_TARGET_T in m.bcc]), 1)
+        self.assertEqual(len([m for m in mail.outbox if ClubDetails().treasurer_email in m.bcc]), 1)
 
     def test_the_bulk_page_shows_a_weeks_film_error(self):
         from events.tests.generators import LocationFactory

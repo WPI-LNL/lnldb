@@ -8,7 +8,6 @@ from crispy_forms.helper import FormHelper
 from crispy_forms.layout import HTML, Div, Field, Layout, Row, Submit
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
-from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django import forms
@@ -149,6 +148,9 @@ class RadioMoveForm(TickedMoveForm):
         return to
 
 
+#: The link to the guidelines, for a layout's ``HTML``, which is drawn as a template.
+GUIDELINES_LINK = ('{% load lnldb_tags %}{% club_details as club %}<a href="{{ club.repeater_guidelines_url }}" '
+                   'target="_blank" rel="noopener">LNL Repeater Guidelines</a>')
 #: A section heading inside a form of the new member wizard.
 SECTION_HEADING = '<h2 class="h5 border-bottom pb-1 mt-4 mb-3">%s</h2>'
 
@@ -165,13 +167,10 @@ class RepeaterAgreementForm(forms.Form):
         self.helper.form_tag = not onboarding
         self.helper.disable_csrf = onboarding
         text = HTML(
-            '%s<p>To use LNL&rsquo;s radios and repeater, read the <a href="%s" target="_blank" rel="noopener">LNL '
-            'Repeater '
-            'Guidelines</a>.</p><p>By agreeing, I acknowledge that I have read, fully understood, and will abide by the '
+            '%s<p>To use LNL&rsquo;s radios and repeater, read the %s.</p><p>By agreeing, I acknowledge that I have read, fully understood, and will abide by the '
             'LNL Repeater Guidelines. I understand that my LNL repeater access can be revoked under the guidelines or '
             'at the discretion of the LNL Executive Board at any time.</p>' % (
-                SECTION_HEADING % 'Radios' if onboarding else '',
-                settings.REPEATER_GUIDELINES_URL))
+                SECTION_HEADING % 'Radios' if onboarding else '', GUIDELINES_LINK))
         self.helper.layout = Layout(text, 'answer', *([] if onboarding else [FormActions(Submit('save', 'Save'))]))
 
     def save(self):
@@ -197,10 +196,10 @@ class MemberRadioForm(forms.ModelForm):
         self.helper.layout = Layout(
             'manufacturer', 'radio_model', 'serial', 'needs_help', 'note',
             HTML('<p class="mt-3">By ticking below, I acknowledge that I have read, fully understood, and will abide by '
-                 'the <a href="%s" target="_blank" rel="noopener">LNL Repeater Guidelines</a>. I understand that my LNL '
+                 'the %s. I understand that my LNL '
                  'repeater access can be revoked under the guidelines or at the discretion of the LNL Executive Board '
                  'at any time. The information I have provided above is accurate and complete.</p>'
-                 % settings.REPEATER_GUIDELINES_URL),
+                 % GUIDELINES_LINK),
             'agree', FormActions(Submit('save', 'Add radio')))
 
 

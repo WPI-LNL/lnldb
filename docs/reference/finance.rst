@@ -3221,12 +3221,12 @@ so it leaves such an event open.
 
 **An event that isn't over is not closed from here**, with a reason or without
 (:func:`~finance.billing.close_refusal`), such as Sunday's showing in a group reviewed on Saturday, because nobody can
-check in to a closed event. It counts as over five hours after its
+check in to a closed event. It counts as over five hours (*Event rules*) after its
 last end, when check-in closes (``events.checkin.not_over``). Its own page
 closes it sooner, with a reason.
 
 **The weekly digest.** ``manage.py billing_digest`` emails the Treasurer
-(``settings.EMAIL_TARGET_T``, or ``--to``) what :func:`~finance.billing.digest`
+(*Club details*, or ``--to``) what :func:`~finance.billing.digest`
 lists: everything at *Ready to bill* however long it has been there, bills
 waiting on the client at least
 ``FinanceSettings.digest_client_days`` (14) days since they were last sent,

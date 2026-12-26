@@ -6,7 +6,6 @@ import json
 from decimal import Decimal
 from io import StringIO
 
-from django.conf import settings
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core import mail
@@ -20,6 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 from lxml import html
 
+from data.models import ClubDetails
 from accounts.models import Officer
 from data.tests.util import ViewTestCase
 from events import checkin, forms, surveys, workflow
@@ -623,7 +623,7 @@ class RainPlanTests(ViewTestCase):
             self.client.post(self.url, {'on': '1'})
         self.assertEqual(self.where(), self.hall)
         told = [address for message in mail.outbox for address in message.recipients()]
-        self.assertCountEqual(told, [self.user.email, settings.EMAIL_TARGET_VP_DB])  # the crew, and a change of place
+        self.assertCountEqual(told, [self.user.email, ClubDetails().vp_list_email])  # the crew, and a change of place
 
     def test_calling_it_off_asks_first_too(self):
         self.plan()

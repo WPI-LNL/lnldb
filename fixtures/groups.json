@@ -6,6 +6,26 @@
     "name": "Officer",
     "permissions": [
       [
+        "change_clubdetails",
+        "data",
+        "clubdetails"
+      ],
+      [
+        "view_clubdetails",
+        "data",
+        "clubdetails"
+      ],
+      [
+        "change_eventrules",
+        "events",
+        "eventrules"
+      ],
+      [
+        "view_eventrules",
+        "events",
+        "eventrules"
+      ],
+      [
         "add_clientcategory",
         "events",
         "clientcategory"

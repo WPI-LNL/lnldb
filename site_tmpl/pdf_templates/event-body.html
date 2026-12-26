@@ -1,12 +1,13 @@
 {% load tz %}
 {% load markdown_deux_tags %}
 {% load lnldb_tags %}
+{% club_details as club %}
 <div class="heading">
                 <center>WPI Lens and Lights Workorder</center>
             </div>
             <div class="subheading">
-                <center>Student Activities Office - WPI - 100 Institute Road - Worcester, MA - 01609-2280 <br />
-                    508-831-5595 - lnl@wpi.edu{% if request %} - {{ request.scheme }}://{{ request.get_host }}/{% endif %}</center>
+                <center>{% if club.care_of %}{{ club.care_of }} - {% endif %}WPI - {{ club.street }} - {{ club.city }} - {{ club.zip_code }} <br />
+                    {% if club.phone %}{{ club.phone }} - {% endif %}{{ club.email }}{% if request %} - {{ request.scheme }}://{{ request.get_host }}/{% endif %}</center>
             </div>
             <hr>
             <table>

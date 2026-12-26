@@ -17,7 +17,7 @@ How it works
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``
   takes it away, and nobody then lists them as having it. Bulk entry gives a level back on the row someone has already,
   with its first date. The list by PIT and the PDF tell the license and the passed practical from the other levels
-  by their ``purpose`` (``PITLevel.Purpose``, filled in by migration 0019), so any level can be renamed. A level with a purpose
+  by their ``purpose`` (``PITLevel.Purpose``, filled in by migration 0020), so any level can be renamed. A level with a purpose
   is no column of the grid. Several may have the same one, the last with a purpose keeps it, and one with a purpose can't be
   deleted, nor can one somebody has passed or the membership settings name. The querysets both pages share are
   ``grid_levels``, ``holding`` and ``ALUMNI`` in ``projection/models.py``.

@@ -95,8 +95,9 @@ class OnboardingContactInfoForm(forms.Form):
             Row(Div(Field('city', wrapper_class=rest), css_class='col-sm-6'),
                 Div(Field('state', wrapper_class=rest), css_class='col-sm-6')),
             Field('phone', data_lnl_phone="true"),
-            HTML('<p class="text-body-secondary small pt-2">By clicking next you agree to our '
-                 '<a href="https://lnl.wpi.edu/legal/privacy/" target="_blank" rel="noopener">Privacy Policy</a></p>'),
+            HTML('{% load lnldb_tags %}{% club_details as club %}'
+                 '<p class="text-body-secondary small pt-2">By clicking next you agree to our '
+                 '<a href="{{ club.privacy_url }}" target="_blank" rel="noopener">Privacy Policy</a></p>'),
         )
 
     def save(self):

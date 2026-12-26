@@ -6,6 +6,8 @@ from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 
+from data.models import ClubDetails
+
 
 def render_text(template, context):
     """An email's plain-text part: the template rendered, with the blank lines its tags leave cut to one."""
@@ -28,7 +30,7 @@ def _email(template, subject, to, context, **headers):
 def generate_notice_email(notice):
     """The email for a meeting notice (a ``MeetingAnnounce``)."""
     return _email('email_notice', notice.subject, [notice.email_to.email], {'object': notice},
-                  reply_to=[settings.EMAIL_TARGET_S])
+                  reply_to=[ClubDetails.load().secretary_email])
 
 
 def generate_notice_cc_email(notice):
@@ -41,25 +43,25 @@ def generate_transfer_email(orgtransfer):
     subject = "Client handover: %s" % orgtransfer.org.name
     to = [email for email in (orgtransfer.old_user_in_charge.email, orgtransfer.org.exec_email) if email]
     return _email('email_transfer', subject, to, {'object': orgtransfer, 'subject': subject},
-                  bcc=[settings.EMAIL_TARGET_W])
+                  bcc=[ClubDetails.load().webmaster_email])
 
 
 def generate_selfservice_notice_email(context):
     """The email telling LNL that someone asked for a new client, from the form's data."""
     subject = "Client request"
-    return _email('email_selfservice', subject, [settings.EMAIL_TARGET_W, settings.EMAIL_TARGET_VP],
+    return _email('email_selfservice', subject, [ClubDetails.load().webmaster_email, ClubDetails.load().vp_email],
                   dict(context, subject=subject))
 
 
 class DefaultLNLEmailGenerator:
     """An LNL email: a text part and (unless ``build_html`` is off) an HTML part, both from
     ``<template_basename>.txt`` and ``.html``. Attachments are dicts with ``name`` and ``file_handle`` (a PDF), or
-    ready-made MIME parts such as a calendar invite. The subclasses below fill in the template and context for one
+    ready-made MIME parts such as a calendar invite. With no ``to_emails`` it goes to the club. The subclasses below fill in the template and context for one
     kind of email."""
 
     def __init__(self,
                  subject="LNL Notice",
-                 to_emails=settings.DEFAULT_TO_ADDR,
+                 to_emails=None,
                  cc=None,
                  bcc=None,
                  from_email=settings.DEFAULT_FROM_ADDR,
@@ -69,6 +71,8 @@ class DefaultLNLEmailGenerator:
                  build_html=True,
                  body=None,
                  attachments=None):
+        if to_emails is None:
+            to_emails = ClubDetails.load().email
         if isinstance(to_emails, str):
             to_emails = [to_emails]
         if context is None:
@@ -132,15 +136,15 @@ class BillingEmailGenerator(EventEmailGenerator):
     """A bill sent to a client. The Treasurer gets a copy, and any reply."""
 
     def __init__(self, event=None, subject="Invoice for LNL Services", **kwargs):
-        super().__init__(event, subject, template_basename="emails/email_billing", bcc=[settings.EMAIL_TARGET_T],
-                         reply_to=[settings.EMAIL_TARGET_T], **kwargs)
+        super().__init__(event, subject, template_basename="emails/email_billing", bcc=[ClubDetails.load().treasurer_email],
+                         reply_to=[ClubDetails.load().treasurer_email], **kwargs)
 
 
 class SurveyEmailGenerator(EventEmailGenerator):
-    """The post-event survey invitation. ``EMAIL_TARGET_VP_DB`` gets a copy."""
+    """The post-event survey invitation. The VP's list gets a copy."""
 
     def __init__(self, event, subject="Post-event survey for your recent event", context=None, **kwargs):
         from events.surveys import key_for
-        super().__init__(event, subject, template_basename="emails/email_survey", bcc=[settings.EMAIL_TARGET_VP_DB],
+        super().__init__(event, subject, template_basename="emails/email_survey", bcc=[ClubDetails.load().vp_list_email],
                          context={**(context or {}), 'survey_key': key_for(event)}, **kwargs)
 

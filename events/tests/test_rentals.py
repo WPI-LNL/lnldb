@@ -4,12 +4,12 @@ import datetime
 from decimal import Decimal
 from types import SimpleNamespace
 
-from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 
+from data.models import ClubDetails
 from data.tests.util import ViewTestCase
 from events import copying, documents, pricing
 from events.models import Event2019, EventArbitrary, EventKind, PullItem
@@ -181,7 +181,7 @@ class RentalTests(ViewTestCase):
         mail.outbox = []
         with self.captureOnCommitCallbacks(execute=True):
             self.assertEqual(self.client.post(reverse(page, args=[self.event.pk]), data).status_code, 302)
-        return [(message.subject, settings.EMAIL_TARGET_T in message.bcc) for message in mail.outbox]
+        return [(message.subject, ClubDetails().treasurer_email in message.bcc) for message in mail.outbox]
 
     def test_the_treasurer_hears_of_gear_copied_onto_a_reviewed_rental(self):
         self.allow('view_events', 'adjust_event_charges')

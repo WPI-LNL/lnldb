@@ -6,7 +6,6 @@ chief can do these things for their own events only.
 """
 import logging
 
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, permission_required
@@ -21,6 +20,7 @@ from django.shortcuts import get_object_or_404, render, redirect
 from django.urls.base import reverse
 
 from data.forms import LinesModelFormSet
+from data.models import ClubDetails
 from emails.generators import generate_selfservice_notice_email
 from events.forms import EditHoursForm, MKHoursForm, OfficeHoursForm, SelfServiceOrgRequestForm, SurveyForm
 from events import office_hours as officehours, reports, surveys, terms
@@ -216,17 +216,17 @@ def _survey_notice(request, title, message, address, **more):
 @login_required
 def survey(request, eventid):
     """The post-event survey a client gets by email (``events/surveys.py``). Open once an event is over, closed or not,
-    for 60 days, once per person, to the requester, the client's people and anyone with the emailed link. The VP's list
+    for as long as the event rules say, once per person, to the requester, the client's people and anyone with the emailed link. The VP's list
     is told of each answer."""
     event = get_object_or_404(BaseEvent, pk=eventid, state__in=OVER)
     if not surveys.may_answer(request.user, event, request.GET.get('key', '')):
         raise PermissionDenied
-    already = ("You have already taken this survey", "If that's wrong, email ", settings.EMAIL_TARGET_VP)
+    already = ("You have already taken this survey", "If that's wrong, email ", ClubDetails.load().vp_email)
     if surveys.has_answered(request.user, event):
         return _survey_notice(request, *already)
     if not surveys.is_open(event):
         return _survey_notice(request, "Sorry, this link has expired",
-                              'This survey is closed. To tell us how it went, email ', settings.DEFAULT_TO_ADDR)
+                              'This survey is closed. To tell us how it went, email ', ClubDetails.load().email)
     form = SurveyForm(surveys.questions_for(event), request.POST or None)
     if request.method == 'POST' and form.is_valid():
         try:
@@ -244,7 +244,7 @@ def survey(request, eventid):
 def survey_success(request):
     """ Displayed to the user after successfully completing a survey """
     return _survey_notice(request, "Thank you!", 'Your answers are saved. For anything else, email ',
-                          settings.DEFAULT_TO_ADDR, EXIT_BTN=True)
+                          ClubDetails.load().email, EXIT_BTN=True)
 
 
 @login_required

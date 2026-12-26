@@ -29,7 +29,7 @@ Reminders
 ---------
 
 You're reminded the day after the event and then once a week for three weeks, until your report and your crew's hours are
-in. Choose email or Slack in your preferences.
+in. Choose email or Slack in your preferences. Officers can change the days in the admin, under `Event rules`.
 
 Officers can send a reminder from the event's `Reports` tab with `Remind all`.
 

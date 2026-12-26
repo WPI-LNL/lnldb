@@ -3,12 +3,12 @@ import datetime
 from unittest import mock
 
 import reversion
-from django.conf import settings
 from django.core import mail
 from django.forms.utils import pretty_name
 from django.test import TestCase
 from django.utils import timezone
 
+from data.models import ClubDetails
 from data.models import JobRun
 from events import edits, jobs
 from events.models import EventKind
@@ -33,23 +33,23 @@ class AtOnceTests(TestCase):
 
     def test_the_vps_list_hears_only_of_big_changes(self):
         for changed in ('datetime_start', 'location', 'services', 'pricelist'):
-            self.assertEqual(self.edit('description', changed), [settings.EMAIL_TARGET_VP_DB])
+            self.assertEqual(self.edit('description', changed), [ClubDetails().vp_list_email])
         self.assertEqual(self.edit('description'), [])
-        self.assertEqual(self.told(edits.tell_of_charges, self.event, self.editor, 'Extras'), [settings.EMAIL_TARGET_VP_DB])
+        self.assertEqual(self.told(edits.tell_of_charges, self.event, self.editor, 'Extras'), [ClubDetails().vp_list_email])
         self.assertEqual(self.told(edits.tell_of_files, self.event, self.editor), [])
 
     def test_the_treasurer_and_the_head_projectionist_hear_of_every_edit(self):
         self.event.state = State.REVIEWED
-        self.assertEqual(self.edit('description'), [settings.EMAIL_TARGET_T])
+        self.assertEqual(self.edit('description'), [ClubDetails().treasurer_email])
         self.event.state, self.event.kind = State.CONFIRMED, EventKind.for_purpose(EventKind.Purpose.FILM)
         self.event.save()
-        self.assertEqual(self.edit('description'), [settings.EMAIL_TARGET_HP])
+        self.assertEqual(self.edit('description'), [ClubDetails().hp_email])
 
     def test_nobody_hears_of_their_own_edit(self):
         chief = UserFactory.create(email='chief@example.com')
         for person in (chief, self.editor):
             crew_row(event=self.event, tier='chief', person=person)
-        self.assertEqual(self.edit('location'), ['chief@example.com', settings.EMAIL_TARGET_VP_DB])
+        self.assertEqual(self.edit('location'), ['chief@example.com', ClubDetails().vp_list_email])
         self.assertEqual(self.told(edits.tell_of_files, self.event, self.editor), ['chief@example.com'])
 
 
@@ -78,7 +78,7 @@ class SummaryTests(TestCase):
         body, = self.summary()
         for words in ('Gala', 'Formal', 'Riley Moss', 'Description', 'Edited attachments', 'Edited the crew'):
             self.assertIn(words, body)
-        self.assertEqual(mail.outbox[0].recipients(), [settings.EMAIL_TARGET_VP_DB])
+        self.assertEqual(mail.outbox[0].recipients(), [ClubDetails().vp_list_email])
         self.assertEqual(self.summary(), [])
 
     def test_what_was_told_at_once_is_left_out(self):

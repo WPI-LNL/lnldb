@@ -22,10 +22,10 @@ The site runs it every Monday at 8 AM, as one of its scheduled jobs
     python manage.py billing_digest --to me@wpi.edu    # email someone else
     python manage.py billing_digest --dry-run          # print it, send nothing
 """
-from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from data.models import ClubDetails
 from emails.generators import DefaultLNLEmailGenerator
 from finance.billing import digest
 
@@ -49,8 +49,8 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument('--to', action='append', metavar='ADDRESS',
-                            help="Send it here instead of to the Treasurer (%s). Give it more than once for "
-                                 "more than one address." % settings.EMAIL_TARGET_T)
+                            help="Send it here instead of to the Treasurer (Club details, in the admin). Give it "
+                                 "more than once for more than one address.")
         parser.add_argument('--dry-run', action='store_true', help="Print the email instead of sending it.")
 
     def handle(self, *args, **options):
@@ -59,7 +59,7 @@ class Command(BaseCommand):
             self.stdout.write("Nothing is ready to bill, has waited too long or is ready to close, so no digest was sent.")
             return
         subject = subject_for(found)
-        to = options['to'] or [settings.EMAIL_TARGET_T]
+        to = options['to'] or [ClubDetails.load().treasurer_email]
         context = dict(found, today=timezone.localdate())
         email = DefaultLNLEmailGenerator(subject=subject, to_emails=to, context=context,
                                          template_basename='finance/emails/billing_digest')

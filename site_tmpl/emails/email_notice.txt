@@ -7,5 +7,5 @@ Events this week
 - {{ e.datetime_start|day }}, {% if e.time_unknown %}time TBD{% else %}{{ e.datetime_start|timerange:e.datetime_end }}{% endif %}: {{ e.event_name }}{% if e.location %} in {{ e.location }}{% endif %}{% if e.service_categories %} ({{ e.service_categories }}){% endif %}{% endfor %}
 {% endif %}{% endwith %}
 View online: {% get_base_url %}{% url "emails:pre-meeting" object.uuid %}
-Unsubscribe: https://lnl.wpi.edu/legal/opt-out
+Unsubscribe: {% club_details as club %}{{ club.opt_out_url }}
 {% endautoescape %}

@@ -1,4 +1,4 @@
-{% load lnldb_tags %}{% comment %}
+{% load lnldb_tags %}{% club_details as club %}{% comment %}
     The one layout every HTML email shares (docs/reference/emails.rst, "Email layout"). Styles are written inline,
     because mail clients drop some or all of a <style> block; the block below only adds what can't be inline. An email
     fills in `content`, and may change `title` (the heading, the subject by default) and `unsub` (an opt-out link).
@@ -37,7 +37,7 @@
                 </tr>
                 <tr>
                     <td class="lnl-pad" style="background-color:#000000; padding:16px 32px; font-family:Helvetica, Arial, sans-serif; font-size:13px; line-height:1.5; color:#ffffff;">
-                        {% block unsub %}{% endblock %}<a href="mailto:lnl@wpi.edu" style="color:#ffffff; text-decoration:underline;">Contact us</a><br>
+                        {% block unsub %}{% endblock %}<a href="mailto:{{ club.email }}" style="color:#ffffff; text-decoration:underline;">Contact us</a><br>
                         WPI Lens and Lights, Worcester Polytechnic Institute
                     </td>
                 </tr>

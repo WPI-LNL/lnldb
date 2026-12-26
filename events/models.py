@@ -25,7 +25,7 @@ from django import forms
 # noinspection PyUnresolvedReferences
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MinLengthValidator
+from django.core.validators import MaxValueValidator, MinLengthValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import Count, Q, prefetch_related_objects
 from django.urls.base import reverse
@@ -38,6 +38,7 @@ from data.phones import tidy
 from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
 from events.states import AGREED, LOCKED, OFF, PATH, SETTLED, UNDECIDED, State
 from events.visibility import LISTED, Visibility
+from helpers.settings_row import SettingsRow
 
 AGREEMENT_CHOICES = (
     (-1, 'Not applicable'),
@@ -2790,3 +2791,63 @@ class CrewAttendanceRecord(models.Model):
 
     def __str__(self):
         return '%s - %s' % (self.user.name, self.event.event_name if self.event else 'a deleted event')
+
+
+def days_in_order(value):
+    """Refuses anything but days from 1 to 365 with commas between, each later than the one before."""
+    days = [int(day) if day.strip().isdecimal() else 0 for day in value.split(',')]
+    if not all(1 <= day <= 365 for day in days) or days != sorted(set(days)):
+        raise ValidationError('Give days from 1 to 365, soonest first, with commas between: 1, 8, 15, 22.')
+
+
+class EventRules(SettingsRow):
+    """The numbers events go by, and what a quote says, set in the admin. One row (``load``)."""
+    survey_send_days = models.PositiveSmallIntegerField(
+        default=30, validators=[MinValueValidator(1)], verbose_name='Survey sent within (days)',
+        help_text='An event that ended longer ago than this gets no survey.')
+    survey_open_days = models.PositiveSmallIntegerField(
+        default=60, verbose_name='Survey open for (days)', help_text='How long after the event it takes answers.')
+    report_reminder_days = models.CharField(
+        max_length=100, default='1, 8, 15, 22', validators=[days_in_order], verbose_name='Report reminders',
+        help_text='How many days after the event a crew chief is reminded of a missing report or hours, soonest first.')
+    check_in_hours = models.PositiveSmallIntegerField(
+        default=5, validators=[MaxValueValidator(168)], verbose_name='Check-in stays open (hours)',
+        help_text="How long after an event's last part ends crew can still check in or out. The event can't close before "
+                  "then.")
+    missing_payer_days = models.PositiveSmallIntegerField(
+        default=21, validators=[MinValueValidator(1)], verbose_name='Look for a missing payer (days ahead)',
+        help_text="For the weekly email and the Treasurer's Home.")
+    missing_chief_days = models.PositiveSmallIntegerField(
+        default=7, validators=[MinValueValidator(1)], verbose_name='Look for a missing crew chief (days ahead)',
+        help_text="For the daily email and the Vice President's Home.")
+    quote_days = models.PositiveSmallIntegerField(
+        default=7, validators=[MinValueValidator(1)], verbose_name='A quote is good for (days)',
+        help_text='The day it expires is printed on it.')
+    quote_note = models.TextField(
+        blank=True, verbose_name='On quotes and estimates',
+        help_text="Under the total, after the kind's own terms. One already made keeps its words.",
+        default='This is a quote of the expected charges based on the current information from the client. Charges may '
+                'change based on a variety of factors, including additional requests or information from the client, even '
+                'those received day-of at the event. We will do our best to inform the listed contact of any charges in '
+                'advance, but this is not guaranteed.')
+    group_quote_note = models.TextField(
+        blank=True, verbose_name="On a group's quotes and estimates", help_text='On the page that lists its events.',
+        default='These are the expected charges based on what the client has told us so far. They may change if the events '
+                'do. We will do our best to tell the listed contact about any change in advance.')
+
+    class Meta:
+        verbose_name = verbose_name_plural = 'event rules'
+
+    def __str__(self):
+        return 'Event rules'
+
+    def clean(self):
+        if self.survey_open_days is not None and self.survey_send_days is not None \
+                and self.survey_open_days <= self.survey_send_days:
+            raise ValidationError({'survey_open_days': 'Keep it open for longer than it can take to be sent, or some would '
+                                                       'arrive closed.'})
+
+    @property
+    def remind_after(self):
+        """The days of the report reminders, as numbers."""
+        return [int(day) for day in self.report_reminder_days.split(',')]

@@ -1,13 +1,13 @@
 """Programs and Groups: what a group's events share, who sees them, and reviewing and billing them together."""
 import datetime
 
-from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from data.models import ClubDetails
 from data.tests.util import ViewTestCase
 from events import groups, jobs
 from events.models import (BaseEvent, EventGroup, EventKind, EventLocation, Event2019, LocationRole,
@@ -260,7 +260,7 @@ class GroupPageTests(ViewTestCase):
             mail.outbox = []
             with self.captureOnCommitCallbacks(execute=True):
                 self.client.post(reverse('events:group-edit', args=[self.group.pk]), data)
-            self.assertEqual([message.to for message in mail.outbox], [[settings.EMAIL_TARGET_VP_DB]] * told)
+            self.assertEqual([message.to for message in mail.outbox], [[ClubDetails().vp_list_email]] * told)
 
     def test_adding_and_taking_out(self):
         self.allow('edit_event_groups')

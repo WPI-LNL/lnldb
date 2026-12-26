@@ -14,7 +14,7 @@
 {% with on=object.meeting.datetime|day where=object.meeting.location|default_if_none:""|stringformat:"s" %}
 {% if where %}{% include "emails/parts/title.html" with text="Meeting notice for "|add:on|add:" in "|add:where %}{% else %}{% include "emails/parts/title.html" with text="Meeting notice for "|add:on %}{% endif %}
 {% endwith %}{% endblock %}
-{% block unsub %}<a href="https://lnl.wpi.edu/legal/opt-out" style="color:#ffffff; text-decoration:underline;">Unsubscribe</a> &middot; {% endblock %}
+{% block unsub %}<a href="{{ club.opt_out_url }}" style="color:#ffffff; text-decoration:underline;">Unsubscribe</a> &middot; {% endblock %}
 {% block content %}
 {{ object.message|letter_html }}
 {% with events=object.reverse_ordered_events %}{% if events %}

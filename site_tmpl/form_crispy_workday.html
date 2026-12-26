@@ -9,13 +9,14 @@
 {% block page_sub %}{{ object.event_name }} &middot; {{ object.cost_total|money }} to be charged to {{ object.org_to_be_billed|or_dash }}{% endblock %}
 
 {% block page %}
+{% club_details as club %}
     <div class="row g-4">
         <div class="col-md-6">
             <p>
                 After you submit this form, Lens and Lights will create an Internal Service Delivery in Workday.
                 You will need to approve the Internal Service Delivery in Workday for your account to be charged.
                 If any of the information on this page is incorrect, STOP and contact the Lens and Lights Treasurer
-                at <a href="mailto:lnl-t@wpi.edu">lnl-t@wpi.edu</a>. Do not submit this form until all of the
+                at <a href="mailto:{{ club.treasurer_email }}">{{ club.treasurer_email }}</a>. Do not submit this form until all of the
                 information displayed is correct.
             </p>
             <h2 class="lnl-section-title">Enter payment</h2>

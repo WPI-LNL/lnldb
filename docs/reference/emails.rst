@@ -76,7 +76,7 @@ in the ``unsub`` block.
   reads its headings. Only a table that lays the email out carries it.
 - **Paying a bill.** Its email has the *Pay with Workday* button only for an event with the Workday form
   (``workday_form_hash``). One from the old system has none.
-- **Email addresses are** ``mailto:`` links. The opt-out link is ``https://lnl.wpi.edu/legal/opt-out``. It must not
+- **Email addresses are** ``mailto:`` links. The opt-out link is in *Club details*: ``https://lnl.wpi.edu/legal/opt-out``. It must not
   have a trailing slash, because the version with the slash is a broken page (#995).
 
 **The preview**, under People, *Emails* (``/email/preview/``, any officer or superuser; whoever may edit a letter also opens that letter's own preview), draws every email with

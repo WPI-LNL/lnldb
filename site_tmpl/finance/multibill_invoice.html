@@ -2,6 +2,7 @@
 {% load tz %}
 {% load humanize %}
 {% load finance_extras %}
+{% load lnldb_tags %}
 {% comment %}
     A multi-bill's invoice, in the 2025 style: the same stylesheet as the
     single-event invoice (pdf_templates/bill-itemized-2025.html), the same
@@ -72,6 +73,7 @@
 </head>
 
 <body>
+{% club_details as club %}
     <div>
         <table>
             <tr>
@@ -82,9 +84,9 @@
                             <td id="lnl-contact">
                                 <ul class="list-unstyled">
                                     <h2 id="contact-name">WPI&nbsp;Lens&nbsp;and&nbsp;Lights</h2>
-                                    <li>100 Institute Road</li>
-                                    <li>Worcester, MA 01609</li>
-                                    <li><a href="mailto:lnl@wpi.edu" class="unstyled">lnl@wpi.edu</a></li>
+                                    <li>{{ club.street }}</li>
+                                    <li>{{ club.city }} {{ club.short_zip }}</li>
+                                    <li><a href="mailto:{{ club.email }}" class="unstyled">{{ club.email }}</a></li>
                                     <br>
                                 </ul>
                             </td>
@@ -269,7 +271,7 @@
         <p class="follows">Each event's itemized invoice follows, in the order listed above.</p>
         {% endif %}
         <p class="disclaimer">If you have any questions concerning this invoice, contact our treasurer at
-            <a class="unstyled" href="mailto:lnl-t@wpi.edu">lnl-t@wpi.edu</a>.</p>
+            <a class="unstyled" href="mailto:{{ club.treasurer_email }}">{{ club.treasurer_email }}</a>.</p>
     </div>
 </body>
 

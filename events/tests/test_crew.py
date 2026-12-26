@@ -3,7 +3,6 @@ import datetime
 from decimal import Decimal
 from unittest import mock
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
@@ -15,6 +14,7 @@ from django.utils import timezone
 
 from accounts.models import UserPreferences
 from data.jobs import SomeFailed
+from data.models import ClubDetails
 from data.tests.util import ViewTestCase
 from events import (checkin, crew, edits, groups, home, interest, jobs, reminders, reports, surveys, tell,
                     workflow)
@@ -996,11 +996,11 @@ class NoLeadJobTests(TestCase):
         mail.outbox = []
         self.assertEqual(jobs.no_lead(), '2 events missing a crew chief.')
         sent = {tuple(message.to + message.bcc): message.body for message in mail.outbox}
-        self.assertEqual(set(sent), {(settings.EMAIL_TARGET_HP,), (settings.EMAIL_TARGET_VP_DB,)})
-        self.assertIn('A showing', sent[settings.EMAIL_TARGET_HP,])
-        self.assertNotIn('A concert', sent[settings.EMAIL_TARGET_HP,])
-        self.assertIn('A concert', sent[settings.EMAIL_TARGET_VP_DB,])
-        self.assertNotIn('A showing', sent[settings.EMAIL_TARGET_VP_DB,])
+        self.assertEqual(set(sent), {(ClubDetails().hp_email,), (ClubDetails().vp_list_email,)})
+        self.assertIn('A showing', sent[ClubDetails().hp_email,])
+        self.assertNotIn('A concert', sent[ClubDetails().hp_email,])
+        self.assertIn('A concert', sent[ClubDetails().vp_list_email,])
+        self.assertNotIn('A showing', sent[ClubDetails().vp_list_email,])
 
 
 class CheckOutStepsTests(Categories, ViewTestCase):

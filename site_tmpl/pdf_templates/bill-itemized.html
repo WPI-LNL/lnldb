@@ -4,6 +4,7 @@
 {% load lnldb_tags %}
 {% load subtract %}
 {% block body %}
+{% club_details as club %}
 {% comment %}
     Drawn by xhtml2pdf, which supports only a small part of HTML and CSS: keep selectors to one element, and lay
     everything out in tables, because nothing showed without one.
@@ -15,12 +16,12 @@
                 <td class="lnl-contact">
                 <ul class="list-unstyled">
                     <h2 class="contact-name">WPI&nbsp;Lens&nbsp;and&nbsp;Lights</h2>
-                    <li>c/o Student Activities Office</li>
-                    <li>100 Institute Road</li>
-                    <li>Worcester, MA  01609-2280</li>
+                    {% if club.care_of %}<li>c/o {{ club.care_of }}</li>{% endif %}
+                    <li>{{ club.street }}</li>
+                    <li>{{ club.city }}  {{ club.zip_code }}</li>
                     <br>
-                    <li>Office: 508-831-5595</li>
-                    <li><a href="mailto:lnl@wpi.edu" class="unstyled">lnl@wpi.edu</a></li>
+                    {% if club.phone %}<li>Office: {{ club.phone }}</li>{% endif %}
+                    <li><a href="mailto:{{ club.email }}" class="unstyled">{{ club.email }}</a></li>
                     {% if request %}
                     <li><a href="https://lnl.wpi.edu/" class="unstyled">https://lnl.wpi.edu/</a></li>
                     {% endif %}
@@ -138,14 +139,10 @@
 {% if event.reviewed %}
     {# Only a 2019 event has the Workday form: the link on a 2012 event's invoice led nowhere. #}
     {% if is_event2019 %}<tr><td>Visit <a class="unstyled" href="{% get_base_url %}{% url 'events:worktag-form' event.pk %}">{% get_base_url %}{% url 'events:worktag-form' event.pk %}</a> to pay this invoice.</td></tr>{% endif %}
-    <tr><td><p>If you have any questions concerning this invoice, contact our treasurer at <a class="unstyled" href="mailto:lnl-t@wpi.edu">lnl-t@wpi.edu</a>.</td></tr>
+    <tr><td><p>If you have any questions concerning this invoice, contact our treasurer at <a class="unstyled" href="mailto:{{ club.treasurer_email }}">{{ club.treasurer_email }}</a>.</td></tr>
 {% else %}
-    <tr><td>
-        This is a quote of the expected charges based on the current information from the client.
-        Charges may change based on a variety of factors, including additional requests or information from the client, even those received day-of at the event.
-        We will do our best to inform the listed contact of any charges in advance, but this is not guaranteed.
-    </td></tr>
-    <tr><td><p>If you have any questions concerning this quote, contact our vice president at <a class="unstyled" href="mailto:lnl-vp@wpi.edu">lnl-vp@wpi.edu</a>.</td></tr>
+    {% if quote_note %}<tr><td>{{ quote_note|linebreaksbr }}</td></tr>{% endif %}
+    <tr><td><p>If you have any questions concerning this quote, contact our vice president at <a class="unstyled" href="mailto:{{ club.vp_email }}">{{ club.vp_email }}</a>.</td></tr>
 {% endif %}
 </table>
 </div>

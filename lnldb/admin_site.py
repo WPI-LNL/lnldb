@@ -25,6 +25,7 @@ SECTIONS = (
         'events.Term',
         'events.CalendarNote',
         'events.OfficeHour',
+        'events.EventRules',
         'events.ReportPrompt',
         'events.SurveyQuestion',
     )),
@@ -107,6 +108,7 @@ SECTIONS = (
         'analytics.KeptReport',
     )),
     ('Home and the website', (
+        'data.ClubDetails',
         'data.QuickLink',
         'data.HomeSection',
         'data.Notification',

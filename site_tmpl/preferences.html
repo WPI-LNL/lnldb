@@ -12,6 +12,7 @@
 {% block page_title %}Preferences{% endblock %}
 
 {% block page %}
+{% club_details as club %}
     <form method="post" class="lnl-prefs" novalidate>
         {% csrf_token %}
         {% if form.errors %}
@@ -54,7 +55,7 @@
                         <th scope="row">
                             <span class="lnl-pref-name">Crew chiefs needed</span>
                             {% if cc_needed_optional %}
-                                <span class="lnl-pref-help">Sent to the gr-lnl-needcc and lnl-active mailing lists. Leave them in Outlook, or <a href="https://lnl.wpi.edu/legal/opt-out" target="_blank" rel="noopener">opt out</a>.</span>
+                                <span class="lnl-pref-help">Sent to the {{ club.chiefs_needed_lists }} mailing lists. Leave them in Outlook, or <a href="{{ club.opt_out_url }}" target="_blank" rel="noopener">opt out</a>.</span>
                             {% else %}
                                 <span class="lnl-pref-help">An alert whenever the VP needs crew chiefs for an event.</span>
                             {% endif %}
@@ -65,7 +66,7 @@
                     <tr>
                         <th scope="row">
                             <span class="lnl-pref-name">LNL News</span>
-                            <span class="lnl-pref-help">Club news and meeting notices from lnl-news@wpi.edu. Leave it in Outlook, or <a href="https://lnl.wpi.edu/legal/opt-out" target="_blank" rel="noopener">opt out</a>.</span>
+                            <span class="lnl-pref-help">Club news and meeting notices from {{ club.news_email }}. Leave it in Outlook, or <a href="{{ club.opt_out_url }}" target="_blank" rel="noopener">opt out</a>.</span>
                         </th>
                         <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with fixed=True what="LNL News, by email: managed in Outlook" %}</td>
                         <td class="lnl-pref-channel"><span class="lnl-na" title="Not sent on Slack">–</span></td>

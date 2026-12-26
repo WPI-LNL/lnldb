@@ -1,5 +1,6 @@
 {% load static %}
 {% load finance_extras %}
+{% load lnldb_tags %}
 {% comment %}
     One line item of the Budget Report Form, as SGA's proof of spending: what
     SGA's form asks for, the line's purchases, then (added by
@@ -13,14 +14,15 @@
 </head>
 
 <body>
+{% club_details as club %}
     <table>
         <tr>
             <td width="80" class="top"><img src="{% static 'img/pdf-lnl-logo.png' %}" width="69" height="56"></td>
             <td class="lnl-contact">
                 <span class="lnl-name">WPI Lens and Lights</span><br>
-                100 Institute Road<br>
-                Worcester, MA 01609<br>
-                lnl@wpi.edu
+                {{ club.street }}<br>
+                {{ club.city }} {{ club.short_zip }}<br>
+                {{ club.email }}
             </td>
             <td class="title">Budget Report Form<br>{% if item.line.number %}Line {{ item.line.number }}{% else %}{{ item.line.name }}{% endif %}</td>
         </tr>

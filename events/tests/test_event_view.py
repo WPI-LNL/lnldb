@@ -11,11 +11,11 @@ from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
-from django.conf import settings
 from django.contrib.messages import get_messages
 from django.http import QueryDict
 from django.test import TestCase
 from django.test.client import RequestFactory
+from data.models import ClubDetails
 from data.tests.util import ViewTestCase
 from finance.models import Billing, MultiBilling
 from django.utils import timezone
@@ -1153,11 +1153,11 @@ class EventBasicViewTest(ViewTestCase):
             with self.captureOnCommitCallbacks(execute=True):
                 self.assertEqual(self.client.post(reverse('events:' + page, args=[event.pk]), dict({
                     prefix + '-TOTAL_FORMS': 1 if fields else 0, prefix + '-INITIAL_FORMS': 0}, **data)).status_code, 302)
-            return [(message.subject, settings.EMAIL_TARGET_T in message.bcc) for message in mail.outbox]
+            return [(message.subject, ClubDetails().treasurer_email in message.bcc) for message in mail.outbox]
 
         charge = {'key_name': 'Credit', 'key_value': '-45.00', 'key_quantity': 1}
         self.assertEqual(post('oneoffs', 'arbitraryfees', **charge), [('Event charges changed', False)])
-        self.assertEqual(mail.outbox[0].to, [settings.EMAIL_TARGET_VP_DB])  # what it costs is a big change
+        self.assertEqual(mail.outbox[0].to, [ClubDetails().vp_list_email])  # what it costs is a big change
         mark(event, reviewed=True)
         event.save()
         told = [('Reviewed event edited', True)]
@@ -1261,7 +1261,7 @@ class EventBasicViewTest(ViewTestCase):
         # The Treasurer is told the worktag has arrived: not that it was "updated"
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].subject, "Worktag Received: 2019 Test Event")
-        self.assertEqual(mail.outbox[0].to, [settings.EMAIL_TARGET_T])
+        self.assertEqual(mail.outbox[0].to, [ClubDetails().treasurer_email])
         self.assertIn("Worktag: 1234-AB", mail.outbox[0].body)
         self.assertNotIn("updated", mail.outbox[0].body)
         mail.outbox = []

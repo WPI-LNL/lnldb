@@ -7,7 +7,6 @@ from django.contrib import messages
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
-from django.conf import settings
 from django.forms.formsets import formset_factory
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -16,6 +15,7 @@ from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
+from data.models import ClubDetails
 from helpers.challenges import still_here
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBase, ProjectionistForm,
@@ -241,7 +241,7 @@ def send_request_notification(form, update=False):
     message = "Projectionist: %s\nPIT level: %s\nRequested date: %s\n\nReview it at %s" % (
         name, pit, requested_date, get_host() + reverse("projection:pit-schedule"))
     email = DefaultLNLEmailGenerator(subject="PIT Request Updated" if update else "New PIT Request",
-                                  to_emails=settings.EMAIL_TARGET_HP, body=message)
+                                  to_emails=ClubDetails.load().hp_email, body=message)
     later(email.send)
 
 
@@ -254,8 +254,8 @@ def tell_canceled(pit_request, by):
     at = timezone.localtime(pit_request.scheduled_for).strftime(' on %b %d, %Y at %I:%M %p') \
         if pit_request.scheduled_for else ''
     email = DefaultLNLEmailGenerator(
-        subject="PIT Request Canceled", to_emails=settings.EMAIL_TARGET_HP if own else trainee.email,
-        reply_to=None if own else [settings.EMAIL_TARGET_HP],
+        subject="PIT Request Canceled", to_emails=ClubDetails.load().hp_email if own else trainee.email,
+        reply_to=None if own else [ClubDetails.load().hp_email],
         body="%s canceled %s PIT request: %s%s.\n\n%s" % (
             by.get_full_name() or by.username, "their" if own else "your", pit_request.level.name_long, at,
             "The requests still open: %s" % (get_host() + reverse("projection:pit-schedule")) if own else
@@ -403,7 +403,7 @@ def manage_pit_request(request, id):
                            pit, requested_date, get_host() + reverse("projection:edit-request", args=[id]),
                            get_host() + reverse("projection:cancel-request", args=[id])))
             email = DefaultLNLEmailGenerator(to_emails=user, subject="PIT Scheduled", body=message,
-                                          reply_to=[settings.EMAIL_TARGET_HP])
+                                          reply_to=[ClubDetails.load().hp_email])
             if form.instance.approved is True and form.instance.projectionist.user.is_active:
                 later(email.send)
             return HttpResponseRedirect(reverse("projection:pit-schedule"))

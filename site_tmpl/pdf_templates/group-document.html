@@ -2,6 +2,7 @@
 {% load tz %}
 {% load humanize %}
 {% load finance_extras %}
+{% load lnldb_tags %}
 {% comment %}
     A group's quote or estimate: its events and what they come to together, in the 2025 style. Each event's own pages
     follow it in the PDF (pdfs.views.draw_document).
@@ -54,6 +55,7 @@
 </head>
 
 <body>
+{% club_details as club %}
     <div>
         <table>
             <tr>
@@ -64,9 +66,9 @@
                             <td id="lnl-contact">
                                 <ul class="list-unstyled">
                                     <h2 id="contact-name">WPI&nbsp;Lens&nbsp;and&nbsp;Lights</h2>
-                                    <li>100 Institute Road</li>
-                                    <li>Worcester, MA 01609</li>
-                                    <li><a href="mailto:lnl@wpi.edu" class="unstyled">lnl@wpi.edu</a></li>
+                                    <li>{{ club.street }}</li>
+                                    <li>{{ club.city }} {{ club.short_zip }}</li>
+                                    <li><a href="mailto:{{ club.email }}" class="unstyled">{{ club.email }}</a></li>
                                     <br>
                                 </ul>
                             </td>
@@ -125,11 +127,9 @@
             <span class="left grand-total">Grand Total</span>
             <span class="right grand-total">{{ total|invoice_money }}</span>
         </div>
-        <p class="disclaimer">These are the expected charges based on what the client has told us so far. They may change if
-        the events do. We will do our best to tell the listed contact about any change in advance. Each event's own page
-        follows.</p>
+        <p class="disclaimer">{{ quote_note|linebreaksbr }} Each event's own page follows.</p>
         <p class="disclaimer">If you have any questions, contact our vice president at
-            <a class="unstyled" href="mailto:lnl-vp@wpi.edu">lnl-vp@wpi.edu</a>.</p>
+            <a class="unstyled" href="mailto:{{ club.vp_email }}">{{ club.vp_email }}</a>.</p>
     </div>
 </body>
 

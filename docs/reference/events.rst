@@ -275,7 +275,7 @@ crew keeps their row, which becomes a chief's if the wanted row is one, and take
 another department gets it as a second row. Either way they are told. Filling a row, from here or anywhere else, closes
 the asking. The board is the same list full screen for a general body meeting, and names nobody.
 
-Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that need a chief, saying
+Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week (*Event rules*) that need a chief, saying
 which departments ("no Sound chief"): films to the Head Projectionist's list, the rest to the VP list. An event is
 listed each day until it has the chiefs it needs.
 
@@ -284,7 +284,7 @@ from their call time, their parts of the event, or its first part, until the las
 last, when they are called for all of it) or when they said they leave. *My calls* shows it.
 
 **Checking in** is on the event, for anyone who can sign in and see it, member or not. It opens at the earliest start
-among the event and its occurrences, and closes five hours after the latest end (``events/checkin.py``); outside that,
+among the event and its occurrences, and closes five hours (*Event rules*) after the latest end (``events/checkin.py``); outside that,
 ``crew.check_in`` refuses. Plan setup as an occurrence named "Setup", so setup crew can check in to it. A person has one
 open check-in at a time, and checking in makes no hours.
 
@@ -341,7 +341,7 @@ else's name. Each report has one Edit beside it.
 Anyone who was on the crew can leave a note for next time. It is never owed.
 
 A scheduled job reminds whoever owes a report, or whose event has no hours, the day after the event and then weekly for
-three weeks (``jobs.report_reminders``, sent by ``events/reminders.py``), by email, Slack or both as their preferences say. Officers can send one by hand. The page then says how many went, and how many could not be sent, so one chief who can't be reached doesn't stop the rest. A reminder that can't go any way its person asked for (no email address, or Slack alone and not on Slack) counts as not sent (``reminders.Unreachable``): the page says so, and the job leaves it out of its count, goes on, and tries again on its next run.
+three weeks (*Event rules*; ``jobs.report_reminders``, sent by ``events/reminders.py``), by email, Slack or both as their preferences say. Officers can send one by hand. The page then says how many went, and how many could not be sent, so one chief who can't be reached doesn't stop the rest. A reminder that can't go any way its person asked for (no email address, or Slack alone and not on Slack) counts as not sent (``reminders.Unreachable``): the page says so, and the job leaves it out of its count, goes on, and tries again on its next run.
 
 The **Hall of Shame** (``accounts.views.shame``) lists active members by how many of their reports are missing, the most first, and then by
 the share. It counts events that are over, leaves out canceled ones, and counts a group once.
@@ -764,6 +764,21 @@ on the first day of classes, and again a week later those with none for the term
 tried again each hour that day. Migration 0081 put the slots of
 people then on exec into the term of the day it ran, and deleted the rest.
 
+Event rules
+-----------
+
+The numbers officers may want to change are one row in the admin (*Event rules*, ``EventRules``, read with
+``EventRules.load()``; see *Club details* in :doc:`data`). Emails and pages say the number that is set.
+
+- When the survey goes out and how long it can be answered. It has to stay open longer than it can take to go out.
+- The days after an event a report is asked for, such as ``1, 8, 15, 22``: whole days from 1 to 365, each later than the
+  last.
+- How many hours after an event check-in closes.
+- How far ahead a missing payer and a missing crew chief are looked for, by the emails and by Home.
+- How many days a quote is good for, and the paragraph printed on quotes and on a group's.
+
+The admin refuses a value that would stop a job. The numbers on this page are the ones a new site starts with.
+
 Who can see an event
 --------------------
 
@@ -933,9 +948,9 @@ Survey
 
 Once an event has happened, a scheduled job emails its requester the post-event survey, unless the event's *Send the survey*
 box is off, its kind isn't client facing or is priced from its pull list, it is LNL's own, its requester's account is deactivated or it ended more
-than 30 days ago. An event put back to Confirmed after its survey went out sends a new one once it has happened, but only
+than 30 days ago (*Event rules*). An event put back to Confirmed after its survey went out sends a new one once it has happened, but only
 if nobody answered the first (``surveys.answered``). ``events/surveys.py`` has the rules: the requester, the client's people and anyone with the emailed link can
-answer, signed in, once each, for 60 days, whether the event is closed or not. The Survey row on the event page's
+answer, signed in, once each, for 60 days (*Event rules*), whether the event is closed or not. The Survey row on the event page's
 Detail tab goes by the same rule (``surveys.plan``, which a test holds to ``surveys.due``): *Sent*, *Will be sent* only while the job could still pick the event
 up, and otherwise *Will not be sent*, with the reason when it is only that the requester has no email address or a deactivated account. Each answer is emailed to the VP's list,
 with a link to the event's Survey tab. The Surveys page's response rate is out of the past year's events whose requester is asked (``surveys.asked``: the box on, a requester with an email address, not canceled with its costs billed), plus any other that was answered anyway. A page that comes back because a question was missed keeps the ratings already

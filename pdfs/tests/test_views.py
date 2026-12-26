@@ -22,7 +22,7 @@ from events import documents
 from data.tests.util import ViewTestCase
 from events.tests.generators import mark, EventFactory, Event2019Factory, OrgFactory, UserFactory, ServiceFactory
 from events.models import ExtraInstance, Extra, get_host, Category, Organization, Lighting, ServiceInstance, \
-    Pricelist, Discount, Document, Event2019, Fee, DiscountPrice, FeePrice, Rental, Quote
+    Pricelist, Discount, Document, Event2019, EventRules, Fee, DiscountPrice, FeePrice, Rental, Quote
 from projection.models import PITLevel, PitInstance, Projectionist
 from .. import views
 
@@ -160,7 +160,8 @@ class PdfViewTest(TestCase):
             'categories': [],
             'document': 'QUOTE',
             'made_by': None,
-            'expiry_date': timezone.now() + datetime.timedelta(days=7)
+            'expiry_date': timezone.now() + datetime.timedelta(days=7),
+            'quote_note': EventRules().quote_note,
         }
         response = views.get_quote_data(self.e)
         self.assertTrue(abs(response['expiry_date'] - event_data['expiry_date']) < datetime.timedelta(minutes=1))

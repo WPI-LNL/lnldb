@@ -43,6 +43,7 @@ from finance.models import Billing, MultiBilling, MultiBillingCharge, money
 from finance.tests.test_event_costs import cost
 from finance.tests.test_revenue_sources import event_income
 from finance import multibill_invoice
+from helpers.settings_row import read_once
 
 
 class BillingViewTests(ViewTestCase):
@@ -554,7 +555,7 @@ class MultiBillInvoiceTests(TestCase):
                 event = Event2019Factory.create(pricelist=pricelist, uses_new_discounts=True, contact=self.user)
                 event.org.add(self.organization)
                 bill.events.add(event)
-            with CaptureQueriesContext(connection) as queries, \
+            with CaptureQueriesContext(connection) as queries, read_once(), \
                     mock.patch('finance.multibill_invoice.write_weasyprint_pdf', blank_page), \
                     mock.patch('pdfs.views.write_weasyprint_pdf', blank_page):
                 multibill_invoice.multibill_invoice_pdf(bill)

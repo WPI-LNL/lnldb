@@ -1,5 +1,6 @@
 {% load static %}
 {% load finance_extras %}
+{% load lnldb_tags %}
 {% comment %}
     The breakdown at the front of a Funding Request Report Form: what SGA's
     form asks for (the request's number, when it was approved, what was
@@ -16,14 +17,15 @@
 </head>
 
 <body>
+{% club_details as club %}
     <table>
         <tr>
             <td width="80" class="top"><img src="{% static 'img/pdf-lnl-logo.png' %}" width="69" height="56"></td>
             <td class="lnl-contact">
                 <span class="lnl-name">WPI Lens and Lights</span><br>
-                100 Institute Road<br>
-                Worcester, MA 01609<br>
-                lnl@wpi.edu
+                {{ club.street }}<br>
+                {{ club.city }} {{ club.short_zip }}<br>
+                {{ club.email }}
             </td>
             <td class="title">Funding Request<br>Report Form</td>
         </tr>

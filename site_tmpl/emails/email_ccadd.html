@@ -13,7 +13,7 @@
 {% if is_new_cc %}
 {% letter "crew-chief" "html" %}
 {% else %}
-<p style="margin:0 0 16px;">Questions? Write to the Vice President at <a href="mailto:lnl-vp@wpi.edu">lnl-vp@wpi.edu</a>.</p>
+<p style="margin:0 0 16px;">Questions? Write to the Vice President at <a href="mailto:{{ club.vp_email }}">{{ club.vp_email }}</a>.</p>
 {% endif %}
 {% include "emails/parts/event.html" %}
 {% endblock %}

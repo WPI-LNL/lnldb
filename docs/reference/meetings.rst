@@ -81,7 +81,7 @@ How it works
   about it reads the type's number (``MeetingType.notice_words``). A notice for one that goes out later is saved and
   sent with a warning, never refused. A crew list is not that notice, and often goes after the meeting: its form and
   page say nothing of it. A day before the notice has to go (48 hours before the meeting, for 24), if none is written
-  or scheduled, the ``nudge-meeting-notices`` job emails the Secretary's list (``EMAIL_TARGET_S``) once
+  or scheduled, the ``nudge-meeting-notices`` job emails the Secretary's list (in *Club details*) once
   (``Meeting.notice_nudged``), and again if the meeting is put off past that. ``notices.without_notice`` finds those
   meetings, for the job and for Home.
 - **In the admin,** notices, crew lists and the log of sends are read only: one added there would look sent and never

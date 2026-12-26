@@ -56,7 +56,10 @@ class OneRowMixin:
     nobody adds a second row or deletes the one there is. Goes before the admin class."""
 
     def the_row(self):
-        return self.model.load()
+        row = self.model.load()
+        if row.pk is None:  # a ``SettingsRow`` gives its defaults, unsaved, when there is no row
+            row.save()
+        return row
 
     def changelist_view(self, request, extra_context=None):
         return redirect(admin_urlname(self.opts, 'change'), self.the_row().pk)
