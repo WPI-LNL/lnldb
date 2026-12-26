@@ -328,7 +328,7 @@ facts and the actions on the right. ``base_admin.html`` draws it, so a page neve
 
 A page that a tab or a view opens has no header on screen (``is-tab``): it starts right under the tabs, at the same
 height on every tab of the site. The lit tab says its title, which is still read aloud and printed. Its buttons are in
-the tab row, left of the area's. A page fills in the same blocks either way, and ``base_admin.html`` puts them where
+the tab row, left of the area's, with a line between them (``lnl-tab-actions``). A page fills in the same blocks either way, and ``base_admin.html`` puts them where
 they go (``{% page_buttons %}`` in ``lnldb_tags`` keeps the buttons until it knows). Home alone keeps a line, its
 greeting.
 

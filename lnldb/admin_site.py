@@ -145,7 +145,8 @@ LOGS = ('Logs and old records', (
     'events.Projection',
 ))
 
-#: What people change here most, by the admin's own log. The front page starts with these.
+#: What people change here most, by the admin's own log. The front page starts with these as shortcuts, a row of buttons
+#: and not a section (css/admin.css): each is in its own section too.
 OFTEN = (
     'accounts.User',
     'events.Pricelist',
@@ -202,7 +203,7 @@ class LNLAdminSite(admin.AdminSite):
                 'app_url': '%s#%s-%s' % (reverse('admin:index'), slug, models[0]['object_name'].lower())}
 
     def index(self, request, extra_context=None):
-        """The front page: what is changed most, the sections, and what is changed on the site instead. A
+        """The front page: shortcuts to what is changed most, the sections, and what is changed on the site instead. A
         superuser is told there if the scheduled jobs have stopped."""
         if request.user.is_superuser:
             from data.admin import warn_if_jobs_stopped  # which needs this site to be there first
@@ -213,7 +214,7 @@ class LNLAdminSite(admin.AdminSite):
         on_the_site = [{'name': link.label, 'object_name': link.label.replace(' ', '-'), 'admin_url': link.url(),
                         'add_url': None, 'view_only': True} for link in ON_THE_SITE if _allowed(request.user, link.perm)]
         # Someone who may open a few lists needs no short list of them.
-        first = [self._section('Changed most', often)] if len(rows) > 2 * len(OFTEN) and often else []
+        first = [self._section('Shortcuts', often)] if len(rows) > 2 * len(OFTEN) and often else []
         last = [self._section('Changed on the site', on_the_site)] if on_the_site else []
         return super().index(request, {'app_list': first + last + sections, 'front_page': bool(sections),
                                        **(extra_context or {})})

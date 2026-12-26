@@ -218,6 +218,8 @@ class ShellTests(TestCase):
         page = self.client.get(reverse('orgs:list')).content.decode()
         self.assertIn('Add client', page.split('class="lnl-tab-actions')[1].split('</div>')[0])
         self.assertEqual(page.count('Add client</a>'), 1)
+        # Before the area's, so the line between the two (lnl-theme.css) shows.
+        self.assertLess(page.index('Add client</a>'), page.index('class="lnl-area-action-label">'))
 
     def test_a_list_starts_with_one_blue_button(self):
         """ The area's when it has one, and the page's own is gray beside it; else the page's own. """

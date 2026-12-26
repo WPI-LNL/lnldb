@@ -561,7 +561,7 @@ class DesignRuleTests(SimpleTestCase):
         """ A size is a step of the scale (--lnl-fs-*), or in rem or em, so it grows with a reader's larger default
         font. A size in pt or px does neither. """
         found = []
-        for name in ('lnl-theme.css', 'local_styles.css', 'finance.css', 'centered.css', 'survey.css'):
+        for name in ('lnl-theme.css', 'local_styles.css', 'finance.css', 'centered.css', 'survey.css', 'admin.css'):
             with open(os.path.join(REPO, 'static', 'css', name), encoding='utf-8') as f:
                 if re.search(r'font-size:\s*[\d.]+p[tx]', f.read()):
                     found.append(name)
@@ -962,7 +962,7 @@ class ColorTests(SimpleTestCase):
     #: A hex color, or rgb() and hsl() with figures in them. Black see-through shadows are the one kind left as figures.
     WRITTEN = re.compile(r'#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])|'
                          r'(?:rgb|hsl)a?\(\s*(?!0\s*,\s*0\s*,\s*0\s*,)[\d.]', re.IGNORECASE)
-    STYLESHEETS = ('local_styles.css', 'finance.css', 'centered.css', 'survey.css')
+    STYLESHEETS = ('local_styles.css', 'finance.css', 'centered.css', 'survey.css', 'admin.css')
 
     @staticmethod
     def declarations(name):

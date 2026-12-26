@@ -3,7 +3,8 @@
     previous and next, first and last, the pages around this one, and a box to
     go straight to any page (#978). Drawn by the lnldb_tags.pager tag, which
     keeps the rest of the querystring on every link. Nothing for a list that
-    fits on one page.
+    fits on one page. An admin list is one big form, and a form can't hold another, so there the box belongs to the
+    empty form that jump_form names (admin/base_site.html).
 {% endcomment %}
 {% if page.has_other_pages %}
     <nav class="lnl-pager d-print-none" aria-label="Pages">
@@ -24,14 +25,14 @@
                 <li class="page-item"><a class="page-link" href="{{ next_url }}" rel="next" aria-label="Next page"><i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>
             {% else %}<li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-right" aria-hidden="true"></i></span></li>{% endif %}
         </ul>
-        <form method="get" class="lnl-pager-jump">
-            {% for key, value in hidden %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        {% if jump_form %}<div class="lnl-pager-jump">{% else %}<form method="get" class="lnl-pager-jump">{% endif %}
+            {% for key, value in hidden %}<input type="hidden" name="{{ key }}" value="{{ value }}"{% if jump_form %} form="{{ jump_form }}"{% endif %}>{% endfor %}
             <label>Go to page
-                <input type="number" name="page" class="form-control"
+                <input type="number" name="{{ param }}" class="form-control"{% if jump_form %} form="{{ jump_form }}"{% endif %}
                        min="1" max="{{ page.paginator.num_pages }}" value="{{ page.number }}" required>
             </label>
             <span>of {{ page.paginator.num_pages }} &middot; {{ page.paginator.count }} in all</span>
-            <button type="submit" class="btn btn-outline-secondary">Go</button>
-        </form>
+            <button type="submit" class="btn btn-outline-secondary"{% if jump_form %} form="{{ jump_form }}"{% endif %}>Go</button>
+        {% if jump_form %}</div>{% else %}</form>{% endif %}
     </nav>
 {% endif %}

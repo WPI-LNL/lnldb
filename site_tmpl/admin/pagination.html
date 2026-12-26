@@ -1,0 +1,9 @@
+{% load lnldb_tags %}{% comment %}
+    The site's own pager under an admin list, with what Django puts there too: how many, Show all, and Save where the
+    list itself is edited. Ours, not a copy: Django's pagination.html draws page numbers another way.
+{% endcomment %}
+<div class="admin-pager">
+    {% if pagination_required %}{% admin_pager cl %}{% else %}<span>{{ cl.result_count }} {% if cl.result_count == 1 %}{{ cl.opts.verbose_name }}{% else %}{{ cl.opts.verbose_name_plural }}{% endif %}</span>{% endif %}
+    {% if show_all_url %}<a href="{{ show_all_url }}">Show all</a>{% endif %}
+    {% if cl.formset and cl.result_count %}<input type="submit" name="_save" class="default" value="Save">{% endif %}
+</div>

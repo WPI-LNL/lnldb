@@ -11,12 +11,14 @@ The Django admin
 ``lnldb/admin_site.py`` groups the admin's lists by the job they are for, on its front page and in the menu beside
 every list. **To place a new list, add its** ``app.Model`` **to a section in** ``SECTIONS``, or to ``LOGS`` when nobody
 changes it there. One that isn't placed shows under *Everything else*, and ``data/tests/test_admin_site.py`` fails until
-it is. The front page starts with what is changed most (``OFTEN``) and with what is changed on the site instead
+it is. The front page starts with *Shortcuts* to what is changed most (``OFTEN``), a row of buttons, and with what is changed on the site instead
 (``ON_THE_SITE``: emails, bills, charges and so on), and its search narrows the lists by name or section. A list shows only
 to whoever may open it. *View on site* stays on the site the admin is on, whatever *Sites* says.
 
-The colors are Django's own variables, given LNL's values in ``site_tmpl/admin/base_site.html``, the only admin template
-here. ``helpers/admin.py`` holds what the lists share:
+The admin looks like the rest of the site, under an amber strip that says it is the admin. ``site_tmpl/admin/base_site.html``
+has the site's bar, the strip and the colors (Django's own variables, given LNL's values), and ``static/css/admin.css`` the
+shapes. Light or dark is the site's own choice, both ways. ``site_tmpl/admin/pagination.html`` puts the site's pager
+(``{% admin_pager %}``) under every list. There are no other admin templates here, and neither is a copy of Django's. ``helpers/admin.py`` holds what the lists share:
 
 - ``VersionAdmin``: every change is in the history, and an old version can be put back.
 - ``ReadOnlyAdmin``: a log, which nobody changes there. ``OldRecordAdmin`` is the same for the rows of an event, a client

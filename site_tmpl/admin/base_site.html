@@ -1,13 +1,30 @@
 {% extends "admin/base.html" %}
+{% load static %}
 {% comment %}
-    LNL's only change to Django's admin: the site name, the site's colors (lnl-theme.css's
-    own values, given to Django's variables for light and dark), the front page's columns
-    and its search, a side menu that keeps its place, filters that can be hidden, a long name that wraps clear of its buttons, pickers that can't delete,
-    and lists a finger can work. Everything else is Django's own template, so the admin follows
-    Django upgrades by itself. Copied from Django 5.2's admin/base_site.html; keep it that small.
+    The Django admin's frame: the site's bar over it and the amber strip that says this is the admin, the site's colors
+    (lnl-theme.css's own values, given to Django's variables for light and dark), the site's light or dark choice, a side
+    menu that keeps its place, filters that can be hidden and the front page's search. css/admin.css has the shapes.
+    Everything else is Django's own template, so the admin follows Django upgrades by itself. Copied from Django 5.2's
+    admin/base_site.html. The only other file here is pagination.html, the site's pager.
 {% endcomment %}
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block dark-mode-vars %}
+<script>
+    // Light, dark or auto is one choice for the whole site: take the site's before Django's script reads its own, and
+    // give the site what is picked here.
+    (function () {
+        try { localStorage.setItem('theme', localStorage.getItem('lnl-theme') || 'auto'); } catch (e) { return; }
+        addEventListener('click', function (event) {
+            if (!event.target.closest('.theme-toggle')) { return; }
+            var choice = localStorage.getItem('theme');
+            if (choice === 'auto') { localStorage.removeItem('lnl-theme'); } else { localStorage.setItem('lnl-theme', choice); }
+        });
+    })();
+</script>
+{{ block.super }}
+{% endblock %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -31,56 +48,41 @@
         --button-bg: #0b5ed7; --button-hover-bg: #0a58ca; --default-button-bg: #0b5ed7; --default-button-hover-bg: #0a58ca;
         --close-button-bg: #616e7c; --close-button-hover-bg: #52606d;
         --delete-button-bg: #a94442; --delete-button-hover-bg: #8f3634;
-    }
-    .module h2, .module caption, .inline-group h2, :root fieldset .inline-heading, :root .collapse summary { background: var(--breadcrumbs-bg); color: var(--body-loud-color); }
-    .module h2 a:link, .module h2 a:visited, .module caption a:link, .module caption a:visited { color: inherit; }
-    img[src*="icon-no"] { filter: grayscale(1); opacity: .6; }  /* a plain No is not a mistake */
-    @media (min-width: 1025px) { .dashboard #content { width: auto; } }
-    .dashboard #content-main { columns: 20rem; column-gap: 1.5rem; }
-    .dashboard #content-main .module { break-inside: avoid; }
-    #find-list { box-sizing: border-box; width: 100%; max-width: 24rem; margin-bottom: 1rem; }
-    /* A picker's cross deletes what it names from the whole site, and in a list a row's icons only crowd it. */
-    .delete-related, #result_list .related-widget-wrapper-link { display: none; }
-    /* Prices are named by their own columns. */
-    :root:root .untitled tr.has_original td { padding-top: 8px; }
-    .untitled td.original p { display: none; }
-    /* A long name wraps before it reaches the History and View on site buttons, which float beside it. */
-    @media (min-width: 768px) { #content > h2 { padding-right: 14rem; } }
-    /* The filters' own button, and the strip it leaves when they are hidden. "on" shows that some are in use. */
-    #hide-filters { display: flex; align-items: center; gap: .4rem; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
-    #hide-filters::before { content: '\00BB'; color: var(--link-fg); font-size: 1.25rem; line-height: 1; }
-    #changelist-filter.is-hidden #hide-filters::before { content: '\00AB'; }
-    #changelist-filter.is-hidden > :not(h2) { display: none; }
-    #changelist-filter.is-hidden h2 { margin: 0; }
-    :root #changelist-filter.is-hidden { flex-basis: auto; }
-    @media (min-width: 768px) {
-        #changelist-filter.is-hidden h2 { padding: 10px 5px; }
-        #changelist-filter.is-hidden #hide-filters { flex-direction: column; }
-        #changelist-filter.is-hidden #hide-filters span { writing-mode: vertical-rl; }
-    }
-    /* An iPhone zooms the page in on a box under 16px. :root, because a list's own sheet loads after this. */
-    @media (pointer: coarse) {
-        :root #toolbar #searchbar, :root #changelist :is(select, input:not([type="checkbox"], [type="submit"])) { box-sizing: border-box; height: auto; min-height: 2.5rem; padding: 6px 8px; font-size: 1rem; }
-        #changelist-search > div, #changelist .actions label { align-items: center; }
-        #changelist .actions label { display: inline-flex; max-width: 100%; }  /* or on a tablet the menu runs under the filters */
-        :root #changelist .actions select { min-width: 0; }
-        :root #changelist :is(button, [type="submit"]) { min-height: 2.5rem; }
-        :root input[type="checkbox"] { width: 1.5rem; height: 1.5rem; }
-        .module th a:not([class]) { padding-top: .6rem; padding-bottom: .6rem; }
+        /* Ours, for css/admin.css: the gray button, a box's edge and the strip. */
+        --gray-button-bg: light-dark(#e9edf1, #383f47); --gray-button-hover: light-dark(#dce2e8, #454e58);
+        --gray-button-border: light-dark(#bcc5ce, #56606b); --box-border: light-dark(#808c98, #75808c);
+        --strip-fg: light-dark(#7d6330, #e8c77f); --strip-border: light-dark(#f0e0b8, #55471d);
     }
 </style>
 {% endblock %}
 
+{# Last of all, so it wins over the sheets a page adds. #}
+{% block responsive %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/icons.css' %}">
+<link rel="stylesheet" href="{% static 'css/admin.css' %}">
+{% endblock %}
+
+{% block header %}{{ block.super }}
+{% if has_permission %}
+<div id="admin-strip"><a href="{% url 'admin:index' %}">Admin</a> <span>Be careful: it's easy to break things here.</span></div>
+{% endif %}
+{% endblock %}
+
 {% block branding %}
-<div id="site-name"><a href="{% url 'admin:index' %}">LNLDB</a></div>
+<div id="site-name"><a href="{% url 'home' %}">LNLDB</a></div>
+{% if has_permission %}
+<nav id="site-areas" aria-label="Site">{% for area in shell.areas %}<a href="{{ area.url }}">{{ area.label }}</a>{% endfor %}</nav>
+{% endif %}
 {% if user.is_anonymous %}
   {% include "admin/color_theme_toggle.html" %}
 {% endif %}
 {% endblock %}
 
+{% block welcome-msg %}<strong>{% firstof user.get_short_name user.get_username %}</strong> &middot;{% endblock %}
+
 {% block nav-global %}{% endblock %}
 
-{% block content_title %}{{ block.super }}
+{% block content_title %}{% if cl and not is_popup %}<h1>{{ cl.opts.verbose_name_plural|capfirst }}</h1>{% else %}{{ block.super }}{% endif %}
 {% if list_help %}<p class="help">{{ list_help }}</p>{% endif %}
 {% if front_page %}
 <input type="search" id="find-list" placeholder="Find a list" aria-label="Find a list" autocomplete="off">
@@ -89,6 +91,8 @@
 {% endblock %}
 
 {% block extrabody %}{{ block.super }}
+{# "Go to page" under a list: the pager is inside the list's own form, so its box sends this one. #}
+{% if cl %}<form id="admin-pager-jump" method="get"></form>{% endif %}
 <script>
     // The side menu stays where it was scrolled to on the next page. It moves only to show the open list.
     (function () {

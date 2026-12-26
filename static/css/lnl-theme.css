@@ -680,6 +680,8 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     .lnl-tabs, .lnl-views { width: max-content; min-width: 100%; }  /* or the end padding isn't part of what scrolls */
 }
 .lnl-area-actions, .lnl-tab-actions { flex: 0 0 auto; display: flex; gap: .4rem; }
+/* The line between this page's own buttons and the area's, which are the same on every tab. */
+.lnl-tab-actions:not(:last-child)::after { content: ''; width: 1px; margin: .2rem .35rem; background-color: var(--lnl-button-border); }
 /* Where the tabs don't fit beside them (admin.nav.html measures it), the page's buttons keep only their icons, then the
    area's. The words stay for screen readers, and as the button's tooltip. One with no icon keeps its words. */
 .is-tight .lnl-tab-actions .btn:has(> .bi) { display: flex; align-items: center; height: 100%; font-size: 0; }

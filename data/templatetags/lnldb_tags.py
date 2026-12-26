@@ -170,21 +170,23 @@ def lnl_caps(text):
     return re.sub(r'lnl', 'LNL', text, flags=re.IGNORECASE)
 
 
-def pager_context(request, page, window=2):
+def pager_context(request, page, window=2, param='page', params=None):
     """
     What the page links under a long list need: first and last, the pages either
     side of this one, previous and next, and the rest of the querystring for the
     "Go to page" box. Every link keeps the list's other parameters (search,
-    sort, filters) and swaps only ``page``. Shared by every paginated list, so
-    they all page the same way (#978).
+    sort, filters; or ``params``, a QueryDict) and swaps only the page, which
+    ``param`` names. Shared by every paginated list, so they all page the same
+    way (#978).
     """
     from django.http import QueryDict
-    params = request.GET.copy() if request is not None else QueryDict(mutable=True)
-    params.pop('page', None)
+    if params is None:
+        params = request.GET.copy() if request is not None else QueryDict(mutable=True)
+    params.pop(param, None)
     rest = params.urlencode()
 
     def url(number):
-        return '?page=%d%s' % (number, '&' + rest if rest else '')
+        return '?%s=%d%s' % (param, number, '&' + rest if rest else '')
 
     last = page.paginator.num_pages
     shown = sorted({1, last} | set(range(max(1, page.number - window), min(last, page.number + window) + 1)))
@@ -198,6 +200,7 @@ def pager_context(request, page, window=2):
         links.append({'number': number, 'url': url(number), 'current': number == page.number})
     return {
         'page': page,
+        'param': param,
         'links': links,
         'previous_url': url(page.previous_page_number()) if page.has_previous() else None,
         'next_url': url(page.next_page_number()) if page.has_next() else None,
@@ -209,6 +212,16 @@ def pager_context(request, page, window=2):
 def pager(context, page, window=2):
     """ ``{% pager page %}``: the page links and "Go to page" box under a long list. Nothing for one page. """
     return pager_context(context.get('request'), page, window)
+
+
+@register.inclusion_tag('partials/_pager.html')
+def admin_pager(cl):
+    """ The same pager under a list of the Django admin, whose page is ``p`` in the address (``cl``, its ChangeList). """
+    from django.contrib.admin.views.main import PAGE_VAR
+    from django.http import QueryDict
+    params = QueryDict(cl.get_query_string()[1:], mutable=True)
+    pager = pager_context(None, cl.paginator.page(cl.page_num), param=PAGE_VAR, params=params)
+    return {**pager, 'jump_form': 'admin-pager-jump'}
 
 
 def line_cell(bound, label):

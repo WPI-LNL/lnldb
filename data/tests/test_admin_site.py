@@ -175,7 +175,7 @@ class FrontPageTests(ViewTestCase):
     def test_a_superusers_starts_with_what_is_changed_most_and_ends_with_the_logs(self):
         User.objects.update(is_superuser=True)
         names = list(self.sections())
-        self.assertEqual((names[0], names[1], names[-1]), ('Changed most', 'Changed on the site', LOGS[0]))
+        self.assertEqual((names[0], names[1], names[-1]), ('Shortcuts', 'Changed on the site', LOGS[0]))
         self.assertNotIn('Everything else', names)
 
     def test_a_list_nobody_placed_still_shows(self):
@@ -186,6 +186,35 @@ class FrontPageTests(ViewTestCase):
     def test_someone_with_one_list_sees_that_one(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_term'))
         self.assertEqual(self.sections(), {'Events': ['Terms']})
+
+    def test_every_page_says_it_is_the_admin(self):
+        User.objects.update(is_superuser=True)
+        for name in ('index', 'accounts_user_changelist', 'accounts_user_add', 'events_term_import'):
+            with self.subTest(page=name):
+                self.assertContains(self.client.get(reverse('admin:' + name)), 'id="admin-strip"', count=1)
+        self.client.logout()
+        self.assertNotContains(self.client.get(reverse('admin:login')), 'id="admin-strip"')
+
+    def test_a_long_list_has_the_sites_pager(self):
+        """It keeps the search and the filters, and its box sends a form of its own: the list is inside another. """
+        User.objects.update(is_superuser=True)
+        for _ in range(5):
+            UserFactory.create(first_name='Example', is_active=True)
+        address = reverse('admin:accounts_user_changelist')
+        with mock.patch.object(admin.site._registry[User], 'list_per_page', 2), \
+                mock.patch.object(admin.site._registry[User], 'list_max_show_all', 2):
+            page = self.client.get(address, {'q': 'Example', 'is_active__exact': 1, 'p': 2}).content.decode()
+            pager = '<nav' + page.split('class="admin-pager"')[1].split('<nav')[1].split('</nav>')[0] + '</nav>'
+            self.assertInHTML('<a class="page-link" href="?p=3&amp;is_active__exact=1&amp;q=Example">3</a>', pager)
+            self.assertIn('of 3 &middot; 5 in all', pager)
+            self.assertInHTML('<input type="hidden" name="q" value="Example" form="admin-pager-jump">', pager)
+            self.assertNotIn('<form', pager)
+            self.assertEqual(page.count('<form id="admin-pager-jump" method="get">'), 1)
+        self.assertContains(self.client.get(address, {'q': 'Example'}), '<span>5 users</span>')
+
+    def test_a_list_edited_in_place_keeps_its_save_button(self):
+        User.objects.update(is_superuser=True)
+        self.assertContains(self.client.get(reverse('admin:data_homesection_changelist')), 'name="_save"')
 
     def test_view_on_site_stays_on_this_site(self):
         Site.objects.update(domain='elsewhere.example.com')

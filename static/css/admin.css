@@ -1,0 +1,160 @@
+/* The Django admin in the site's shapes: its bar, page title, buttons, boxes, tables and pager, and the amber strip that
+   says this is the admin. Django's own sheets still lay the pages out. The colors are Django's variables, given LNL's
+   values in site_tmpl/admin/base_site.html, which loads this last. Sizes are in rem of 16px here (the site's are of
+   14px): .6875 is its label, .75 its caption and buttons, .8125 its body, .875 a panel's title, 1.25 a page's. */
+
+/* ---- The site's bar, then the strip ------------------------------------------ */
+html { scroll-padding-top: 3rem; }
+#container { height: auto; min-height: 100%; }  /* or the strip lets go of the top once a window has scrolled by */
+#header { gap: 0 1rem; padding: 0 1.5rem; }
+#branding { align-items: center; min-width: 0; }
+#site-name { margin-inline-end: .5rem; font-size: 1.125rem; font-weight: 400; }
+#site-areas { display: flex; overflow-x: auto; scrollbar-width: none; }
+#header #site-areas a { flex: none; padding: .75rem .65rem; color: var(--accent); font-size: .8125rem; }
+#user-tools, #logout-form button { font-size: .75rem; font-weight: 400; letter-spacing: 0; text-transform: none; }
+#user-tools { flex: none; }
+#admin-strip {
+    position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: .75rem; box-sizing: border-box;
+    min-height: 2rem; padding: .25rem 1.5rem; border-bottom: 1px solid var(--strip-border);
+    background: var(--message-warning-bg); color: var(--strip-fg); font-size: .75rem;
+}
+#admin-strip a { padding: .1rem .5rem; border-radius: 3px; background: var(--strip-fg); color: var(--body-bg); font-weight: 600; }
+#nav-sidebar.sticky, .toggle-nav-sidebar.sticky { top: 2rem; max-height: calc(100vh - 2rem); }
+div.breadcrumbs { padding: .5rem 1.5rem; border-bottom: 1px solid var(--hairline-color); background: var(--body-bg); font-size: .75rem; }
+
+/* ---- Titles and panels ------------------------------------------------------- */
+#content { padding: 1rem 1.5rem 2rem; }
+#content > h1 { margin-bottom: 1rem; font-weight: 600; }
+.module h2, .module caption, .inline-group h2, fieldset .fieldset-heading, fieldset .inline-heading, .collapse summary {
+    border-color: var(--hairline-color); background: var(--breadcrumbs-bg); color: var(--body-loud-color); font-size: .875rem;
+    font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+.module h2 a:link, .module h2 a:visited, .module caption a:link, .module caption a:visited { color: inherit; }
+#nav-sidebar .module caption, #changelist-filter h2 { font-size: .6875rem; letter-spacing: .4px; text-transform: uppercase; }
+#nav-sidebar .module { margin-bottom: 1rem; }
+#nav-sidebar .module :is(th, td) { padding-top: 6px; padding-bottom: 6px; }
+#nav-sidebar .current-model { background: var(--selected-bg); }
+#nav-sidebar .current-model th a { color: var(--body-loud-color); font-weight: 600; }
+.dashboard #content-main .module, .change-form fieldset.module.aligned, #changelist-filter { border: 1px solid var(--hairline-color); border-radius: 3px; }
+#changelist-filter { background: var(--body-bg); }
+#content > .help { margin-top: -.5rem; }
+.help, p.help, form p.help, div.help, form div.help, div.help li { font-size: .75rem; }
+
+/* ---- Buttons: 30px, and blue only for the one that goes on ---------------------- */
+.button, input[type=submit], input[type=button], .submit-row input, .submit-row a.deletelink, .submit-row a.closelink,
+.delete-confirmation form :is(input[type="submit"], .cancel-link), .object-tools a:link, .object-tools a:visited,
+#toolbar form input[type="submit"], #changelist .actions .button, .lnl-pager .btn {
+    box-sizing: border-box; height: auto; min-height: 1.875rem; padding: .3125rem .625rem; border: 1px solid var(--gray-button-border);
+    border-radius: 3px; background-color: var(--gray-button-bg); box-shadow: none; color: var(--body-loud-color); font-family: inherit;
+    font-size: .75rem; font-weight: 600; letter-spacing: 0; line-height: 1.125rem; text-transform: none; cursor: pointer;
+}
+:is(.button, input[type=submit], input[type=button], .submit-row a.closelink, .cancel-link, .object-tools a, .lnl-pager .btn):is(:hover, :focus),
+#toolbar form input[type="submit"]:is(:hover, :focus), #changelist .actions .button:is(:hover, :focus),
+.delete-confirmation form .cancel-link:is(:hover, :focus) {
+    border-color: var(--body-quiet-color); background-color: var(--gray-button-hover);
+}
+.button.default, input[type=submit].default, .submit-row input.default, .login .submit-row input, .object-tools a.addlink:link, .object-tools a.addlink:visited {
+    border-color: var(--default-button-bg); background-color: var(--default-button-bg); color: var(--button-fg);
+}
+:is(.button, input[type=submit]).default:is(:hover, :focus), .login .submit-row input:is(:hover, :focus), .object-tools a.addlink:is(:hover, :focus) {
+    border-color: var(--default-button-hover-bg); background-color: var(--default-button-hover-bg);
+}
+.submit-row a.deletelink, .delete-confirmation form input[type="submit"] { border-color: var(--delete-button-bg); background: var(--delete-button-bg); color: var(--button-fg); }
+.submit-row a.deletelink:is(:hover, :focus), .delete-confirmation form input[type="submit"]:is(:hover, :focus) { border-color: var(--delete-button-hover-bg); background: var(--delete-button-hover-bg); }
+.object-tools a.addlink:link, .object-tools a.addlink:visited, .object-tools a.viewsitelink:link, .object-tools a.viewsitelink:visited { padding-right: 1.75rem; }
+.object-tools li { height: auto; }
+.object-tools { margin-top: -3rem; }
+.submit-row input.default { text-transform: none; }
+.submit-row { padding: .625rem; border-radius: 3px; }
+
+/* ---- Boxes -------------------------------------------------------------------- */
+input:not([type]), input:is([type=text], [type=password], [type=email], [type=url], [type=number], [type=tel], [type=search]),
+textarea, select, .vTextField, #nav-filter, #toolbar #searchbar, #changelist .actions select {
+    box-sizing: border-box; padding: .25rem .5rem; border: 1px solid var(--box-border); border-radius: 3px;
+    background-color: var(--body-bg); font-size: .8125rem;
+}
+input:not([type]), input:is([type=text], [type=password], [type=email], [type=url], [type=number], [type=tel], [type=search]),
+#toolbar #searchbar, #changelist .actions select { height: 1.875rem; }
+:is(input, textarea, select):focus, #toolbar #searchbar:focus, #changelist .actions select:focus { border-color: var(--link-fg); }
+#toolbar { padding: 0; border: 0; background: none; }
+#toolbar #searchbar { width: 20rem; }
+#changelist .actions { padding: .5rem 0; }
+
+/* ---- Tables --------------------------------------------------------------------- */
+thead th, .inline-group thead th { border-bottom: 2px solid var(--border-color); color: var(--body-medium-color); font-weight: 600; letter-spacing: .4px; }
+#result_list tbody :is(td, th) { padding-top: 6px; padding-bottom: 6px; }
+#result_list tbody tr:not(.selected, :has(.action-select:checked)):hover { background: var(--selected-bg); }
+img[src*="icon-no"] { filter: grayscale(1); opacity: .6; }  /* a plain No is not a mistake */
+/* Prices are named by their own columns. */
+.inline-group .untitled tr.has_original td { padding-top: 8px; }
+.untitled td.original p { display: none; }
+
+/* ---- The site's pager (partials/_pager.html) --------------------------------------- */
+#changelist .admin-pager { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: 1rem 0; color: var(--body-quiet-color); font-size: .8125rem; }
+.lnl-pager { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.lnl-pager .pagination { display: flex; flex-wrap: wrap; margin: 0; padding: 0; }
+.lnl-pager .page-item { padding: 0; list-style: none; }
+.lnl-pager .page-link { display: block; margin-left: -1px; padding: .25rem .5rem; border: 1px solid var(--border-color); color: var(--link-fg); font-size: .75rem; }
+.lnl-pager a.page-link:is(:hover, :focus), .lnl-pager .disabled .page-link { background: var(--selected-bg); }
+.lnl-pager .disabled .page-link { color: var(--body-quiet-color); }
+.lnl-pager .active .page-link { border-color: var(--default-button-bg); background: var(--default-button-bg); color: var(--button-fg); }
+.lnl-pager-jump, .lnl-pager-jump label { display: flex; align-items: center; gap: .4rem; }
+.lnl-pager-jump label { font-weight: 600; }
+.lnl-pager-jump input[type=number] { width: 4.5rem; }
+
+/* ---- The front page --------------------------------------------------------------------- */
+@media (min-width: 1025px) { .dashboard #content { width: auto; } }
+.dashboard #content-main { columns: 20rem; column-gap: 1rem; }
+.dashboard #content-main .module { margin-bottom: 1rem; break-inside: avoid; }
+.dashboard #content-main .module table { width: 100%; }
+/* Shortcuts to lists that are in the sections below too, so they are a row of buttons over all the columns, not a panel. */
+.dashboard #content-main .app-in-shortcuts { column-span: all; border: 0; background: none; }
+.app-in-shortcuts :is(table, tbody) { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.app-in-shortcuts caption { display: block; padding: 0; background: none; color: var(--body-quiet-color); font-size: .75rem; }
+.app-in-shortcuts tr { background: none; }
+.app-in-shortcuts :is(thead, td, tr[hidden]) { display: none; }
+.app-in-shortcuts th { display: block; padding: 0; border: 0; }
+.app-in-shortcuts th a:is(:link, :visited) {
+    display: block; padding: .3125rem .625rem; border: 1px solid var(--gray-button-border); border-radius: 3px;
+    background: var(--gray-button-bg); color: var(--body-loud-color); font-size: .75rem; line-height: 1.125rem;
+}
+.app-in-shortcuts th a:is(:hover, :focus) { background: var(--gray-button-hover); }
+#find-list { width: 100%; max-width: 24rem; margin-bottom: 1rem; }
+
+/* ---- What the lists and forms need ---------------------------------------------------------- */
+/* A picker's cross deletes what it names from the whole site, and in a list a row's icons only crowd it. */
+.delete-related, #result_list .related-widget-wrapper-link { display: none; }
+/* A long name wraps before it reaches the History and View on site buttons, which float beside it. */
+@media (min-width: 768px) { #content > h2 { padding-right: 14rem; } }
+/* The filters' own button, and the strip it leaves when they are hidden. "on" shows that some are in use. */
+#hide-filters { display: flex; align-items: center; gap: .4rem; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+#hide-filters::before { content: '\00BB'; color: var(--link-fg); font-size: 1.25rem; line-height: 1; }
+#changelist-filter.is-hidden #hide-filters::before { content: '\00AB'; }
+#changelist-filter.is-hidden > :not(h2) { display: none; }
+#changelist-filter.is-hidden h2 { margin: 0; }
+#changelist-filter.is-hidden { flex-basis: auto; }
+@media (min-width: 768px) {
+    #changelist-filter.is-hidden h2 { padding: 10px 5px; }
+    #changelist-filter.is-hidden #hide-filters { flex-direction: column; }
+    #changelist-filter.is-hidden #hide-filters span { writing-mode: vertical-rl; }
+}
+
+@media (max-width: 1024px) {
+    #header { align-items: stretch; padding: .25rem 1rem; }
+    #branding { width: 100%; }
+    #site-name { margin-bottom: 0; }
+    #user-tools { padding-bottom: .25rem; }
+    #content, div.breadcrumbs, #admin-strip { padding-right: 1rem; padding-left: 1rem; }
+}
+@media (max-width: 767px) { .object-tools { margin-top: 0; } }
+/* An iPhone zooms the page in on a box under 16px, and a finger needs more room than a mouse. */
+@media (pointer: coarse) {
+    #toolbar #searchbar, #changelist :is(select, input:not([type="checkbox"], [type="submit"], [type="hidden"])), .form-row :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select:not([multiple])) { height: auto; min-height: 2.5rem; padding: 6px 8px; font-size: 1rem; }
+    #changelist-search > div, #changelist .actions label { align-items: center; }
+    #changelist .actions label { display: inline-flex; max-width: 100%; }  /* or on a tablet the menu runs under the filters */
+    #changelist .actions select { min-width: 0; }
+    #changelist :is(button, [type="submit"]), #changelist .actions .button, #toolbar form input[type="submit"], .submit-row :is(input, a.deletelink, a.closelink), .object-tools a:is(:link, :visited) { min-height: 2.5rem; padding-top: .6rem; padding-bottom: .6rem; }
+    input[type="checkbox"] { width: 1.5rem; height: 1.5rem; }
+    .module th a:not([class]) { padding-top: .6rem; padding-bottom: .6rem; }
+    .lnl-pager .page-link { min-width: 1.5rem; padding: .65rem .5rem; text-align: center; }
+}
