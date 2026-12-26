@@ -33,6 +33,7 @@ from pypdf import PdfWriter
 from events import crew, pricing
 from events.models import BaseEvent, Event2019, Quote, rows_of, with_2012
 from events.visibility import can_view
+from helpers.challenges import still_here
 from helpers.util import row_ids
 from projection.models import ALUMNI, LICENSE, NOT_COLUMNS, Projectionist, grid_levels, holding
 
@@ -149,13 +150,13 @@ def get_quote_data(event, document=None, by=None):
     pricing.load([event])  # drawing it only reads the prices
     services, extras = {}, {}
     for line in rows_of(event.serviceinstance_set, 'service__category'):
-        services.setdefault(line.service.category_id, []).append(line)
+        services.setdefault(line.priced_category.pk, []).append(line)
     for line in rows_of(event.extrainstance_set, 'extra__category'):
-        extras.setdefault(line.extra.category_id, []).append(line)
+        extras.setdefault(line.priced_category.pk, []).append(line)
     # Only a category with a line is printed, so the lines' own categories are all of them, in the order lists use
     categories = sorted({category.pk: category for category in [
-        *(line.service.category for lines in services.values() for line in lines),
-        *(line.extra.category for lines in extras.values() for line in lines)]}.values(),
+        *(line.priced_category for lines in services.values() for line in lines),
+        *(line.priced_category for lines in extras.values() for line in lines)]}.values(),
         key=lambda category: (category.order, category.name, category.pk))
     event_data = {
         'event': event,
@@ -195,9 +196,10 @@ def generate_projection_pdf(request):
     # The list prints each person's name and levels, and who is an alum, so all come with the rows
     people = Projectionist.objects.select_related('user').prefetch_related(
         'pitinstances__pit_level', 'user__groups').order_by(*BY_NAME)
-    licensed = holding(people, LICENSE)
+    current = people.filter(still_here('user__'))  # as on the grid; alumni stay listed
+    licensed = holding(current, LICENSE)
     data = {'now': datetime.datetime.now(timezone.get_current_timezone()), 'levels': grid_levels(),
-            'unlicensed_users': people.exclude(pk__in=licensed.values('pk')),
+            'unlicensed_users': current.exclude(pk__in=licensed.values('pk')),
             'licensed_users': licensed.exclude(ALUMNI), 'alumni_users': holding(people, *NOT_COLUMNS).filter(ALUMNI)}
     return generate_pdf(data, 'pdf_templates/projection.html', request)
 
@@ -301,7 +303,10 @@ def sent_to_client(user, event):
             or not user.has_perm('events.view_event_billing', event):
         return None
     from events.documents import history
-    return next((document for document in history(event) if document.counts), None)
+    from events.views.documents import can_read
+    sent = [document for document in history(event) if document.counts]
+    # A group's is only for those on every event in it, so one of their own comes first
+    return next((document for document in sent if can_read(user, document)), sent[0] if sent else None)
 
 
 @login_required

@@ -3,8 +3,8 @@
 {% load crispy_forms_field %}
 {% load lnldb_tags %}
 {% comment %}
-    Step two of Bulk add films (projection.forms.DateEntryFormSetBase): a row for each week. The week's Saturday is
-    written as a date, since nobody types it, and sent back by its hidden box.
+    Step two of Bulk add films (projection.forms.DateEntryFormSetBase): a row for each week, or on a phone a card
+    (lnl-weeks). The week's Saturday is written as a date, since nobody types it, and sent back by its hidden box.
 {% endcomment %}
 
 {% specialspaceless %}
@@ -20,7 +20,7 @@
     </div>
 
     <div class="lnl-table-wrap">
-    <table{% if form_id %} id="{{ form_id }}_table"{% endif%} class="table table-sm">
+    <table{% if form_id %} id="{{ form_id }}_table"{% endif%} class="table table-sm lnl-weeks">
         <thead>
             {% if formset.readonly and not formset.queryset.exists %}
             {% else %}
@@ -47,7 +47,14 @@
                     {% for field in form %}
                         {% if field.name == 'date' %}
                             <td class="text-nowrap align-middle">{{ field }}{{ form.initial.date|day }}</td>
-                        {% elif field.name != 'DELETE' %}{% include 'bootstrap5/field.html' with tag="td" form_show_labels=False %}{% endif %}
+                        {% elif field.name != 'DELETE' and field|is_checkbox %}
+                            <td data-label="{{ field.label }}" data-col="day">{% crispy_field field 'class' 'form-check-input' %}</td>
+                        {% elif field.name != 'DELETE' %}
+                            <td data-label="{{ field.label }}">
+                                {% if field.errors %}{% crispy_field field 'class' 'form-control is-invalid' %}{% else %}{% crispy_field field 'class' 'form-control' %}{% endif %}
+                                {% include 'bootstrap5/layout/help_text_and_errors.html' %}
+                            </td>
+                        {% endif %}
                     {% endfor %}
                     {# The X that removes a row (formset_rows.js), when the formset allows it #}
                     {% if formset.can_delete %}<td class="lnl-row-remove">{% include 'partials/_row_remove.html' %}</td>{% endif %}

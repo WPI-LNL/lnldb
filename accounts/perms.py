@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import prefetch_related_objects
 from permission.logics import PermissionLogic
 
+from data.backends import in_order
 from events.perms import AssocUsersCustomPermissionLogic, _kept
 from helpers.challenges import MEMBER_GROUPS
 
@@ -103,22 +104,22 @@ class EventUserPermLogic(PermissionLogic):
 
 class IntraOrgPermLogic(AssocUsersCustomPermissionLogic):
     """People of the same client."""
-    field_name = ['orgusers__associated_users', 'orgowner__associated_users',
-                  'orgusers__user_in_charge']
+    field_name = ['orgusers__user_in_charge', 'orgowner__associated_users', 'orgusers__associated_users']
     perms = ('accounts.view_user',)
 
 
 class AssocOrgPermLogic(AssocUsersCustomPermissionLogic):
     """People of a client associated with one of the person's clients. One step only, on purpose."""
-    field_name = ['orgusers__associated_orgs__associated_users',
-                  'orgowner__associated_orgs__associated_users',
-                  'orgusers__associated_orgs__user_in_charge',
-                  'orgowner__associated_orgs__user_in_charge']
+    field_name = ['orgusers__associated_orgs__user_in_charge',
+                  'orgowner__associated_orgs__user_in_charge',
+                  'orgusers__associated_orgs__associated_users',
+                  'orgowner__associated_orgs__associated_users']
     perms = ('accounts.view_user',)
 
 
-PERMISSION_LOGICS = (
+# Asked in this order, the one that reads the least first.
+PERMISSION_LOGICS = in_order((
     ('accounts.User', EventUserPermLogic()),
     ('accounts.User', IntraOrgPermLogic()),
     ('accounts.User', AssocOrgPermLogic()),
-)
+))

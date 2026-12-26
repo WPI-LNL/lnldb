@@ -8,8 +8,8 @@ It lists, from :func:`finance.billing.digest`:
   Configuration (14 to start), so the Treasurer can email them again;
 * ISDs still waiting for the client's approval after the days set there (21
   to start);
-* events paid, or needing no bill, that are still open, to close from the
-  Billing page.
+* the newest events paid, or needing no bill, that are still open, to close
+  from the Billing page, and how many older ones there are.
 
 It only reminds. Emailing a client again stays a button on the Billing page,
 because the Treasurer confirms every worktag personally. When every list is
@@ -40,7 +40,7 @@ LISTS = (
 
 def subject_for(found):
     """ "Billing digest: 2 waiting on the client, 3 to close", leaving out the empty lists. """
-    counts = ["%s %s" % (len(found[key]), words) for key, words in LISTS if found[key]]
+    counts = ["%s %s" % (len(found[key]) + found.get(key + '_older', 0), words) for key, words in LISTS if found[key]]
     return "Billing digest: %s" % ", ".join(counts)
 
 

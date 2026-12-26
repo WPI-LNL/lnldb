@@ -203,7 +203,6 @@ class PermissionTests(FinanceViewTestCase):
         self.assertContains(self.client.get(queue), 'fin-import-panel is-folded')
         response = self.client.get(queue + '?import=1')
         self.assertContains(response, 'class="card fin-import-panel"')
-        self.assertContains(response, 'aria-expanded="true"')
 
     def test_import_link_shows_no_panel_to_someone_who_cannot_import(self):
         self.grant('view_subledger')
@@ -767,7 +766,8 @@ class IngestionTests(FinanceViewTestCase):
         """ Importing happens monthly; reconciling is what the page is for. """
         self.make_txn(op='OT-UI6', amount='-40.00')
         html = self.client.get(reverse('finance:queue') + '?fy=2026').content.decode()
-        self.assertIn('fin-import-toggle', html)
+        self.assertEqual(html.count('Import Workday export</span>'), 1)  # the tab row's opens it, and no second one
+        self.assertNotIn('Import an export', html)
         self.assertIn('fin-import-panel is-folded', html)
 
     def test_folding_is_undone_when_the_script_is_not_running(self):

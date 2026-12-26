@@ -14,6 +14,7 @@ from django.utils.formats import date_format
 
 from events.states import OFF, PATH, UNDECIDED, State
 from events.tell import following, later, link_to, tell, tell_exec_now, tell_now
+from events.visibility import is_hidden
 
 #: Who a notice goes to.
 EXEC, CREW, FOLLOWERS = 'exec', 'crew', 'followers'
@@ -92,7 +93,10 @@ def crew_of(event):
                                    *event.signups.select_related('person')]}
 
 
-def tell_crew(event, subject, body):
-    """Tell an event's crew something, as each one's preferences say. A test tells nobody."""
+def tell_crew(event, subject, body, but=()):
+    """Tell an event's crew something, all ``but`` some of them, as each one's preferences say. A test tells nobody, and
+    someone who signed up before the event was hidden from them isn't told."""
     if not event.is_test:
-        tell(crew_of(event), subject, '%s\n\n%s' % (body, link_to(event)))
+        people = {person for person in crew_of(event) - set(but)
+                  if not is_hidden(event) or person.has_perm('events.view_hidden_event', event)}
+        tell(people, subject, '%s\n\n%s' % (body, link_to(event)))

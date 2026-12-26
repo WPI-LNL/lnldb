@@ -1,20 +1,26 @@
-"""Pages two people can have open at once: a save that would undo what someone else saved comes back instead."""
+"""Pages two people can have open at once. On Edit and Services a box nobody touched keeps what someone else saved, and a
+save comes back only when both changed the same box. Confirm, Review and a report come back over any change."""
 import datetime
 import re
+from unittest import mock
 
 from django.contrib.auth.models import Group, Permission
-from django.db.models import F
+from django.core import mail
+from django.db.models import F, QuerySet
 from django.urls import reverse
 from django.utils import timezone
 from lxml import html
 
+from accounts.models import UserPreferences
 from data.tests.util import ViewTestCase
 from events import workflow
-from events.models import (BaseEvent, CCReport, Discount, Event2019, EventDiscount, EventGroup, EventKind,
+from events.models import (BaseEvent, CCReport, Discount, Event2019, EventDiscount, EventFee, EventGroup, EventKind, Extra, Fee,
                            ServiceInstance)
 from events.states import State
+from events.visibility import Visibility
 
-from .generators import CCReportFactory, EventFactory, LeadFactory, LocationFactory, OrgFactory, ServiceFactory, UserFactory
+from .generators import (CCReportFactory, crew_row, EventFactory, LeadFactory, LocationFactory, OrgFactory, ServiceFactory,
+                         UserFactory)
 from .test_services_page import ServicesPage
 from .test_workflow import event_at
 
@@ -54,22 +60,52 @@ class EditAndConfirmTests(Stale):
         self.event = event_at(State.REQUESTED, description='As asked\nby phone')
         self.event.org.add(self.org)
 
-    def test_each_page_gives_way_to_what_someone_saved_meanwhile(self):
-        for name in ('edit', 'approve'):
-            with self.subTest(name):
-                url = reverse('events:' + name, args=[self.event.pk])
-                page = filled(self.client.get(url))
-                BaseEvent.objects.filter(pk=self.event.pk).update(description='A bigger stage for ' + name)
-                page['internal_notes'] = ['Typed on ' + name]
-                again = self.held_back(self.client.post(url, page), 'Description is now: A bigger stage for ' + name)
-                self.assertNotEqual(self.fresh().internal_notes, 'Typed on ' + name)
-                # The box nobody touched holds what was saved, the other what was typed, and saving again goes through
-                self.assertEqual((again['description'][0].strip(), again['internal_notes'][0].strip()),
-                                 ('A bigger stage for ' + name, 'Typed on ' + name))
-                self.assertEqual(self.client.post(url, dict(again, note='The client agreed')).status_code, 302)
-                self.assertEqual((self.fresh().description, self.fresh().internal_notes),
-                                 ('A bigger stage for ' + name, 'Typed on ' + name))
-        self.assertEqual(self.fresh().state, State.CONFIRMED)
+    def edit_page(self):
+        url = reverse('events:edit', args=[self.event.pk])
+        return url, filled(self.client.get(url))
+
+    def test_confirming_tells_of_any_change(self):
+        url = reverse('events:approve', args=[self.event.pk])
+        page = filled(self.client.get(url))
+        BaseEvent.objects.filter(pk=self.event.pk).update(description='A bigger stage')
+        page['internal_notes'] = ['Typed']
+        again = self.held_back(self.client.post(url, page), 'Description is now: A bigger stage')
+        self.assertNotEqual(self.fresh().internal_notes, 'Typed')
+        # The box nobody touched holds what was saved, the other what was typed, and saving again goes through
+        self.assertEqual((again['description'][0].strip(), again['internal_notes'][0].strip()), ('A bigger stage', 'Typed'))
+        self.assertEqual(self.client.post(url, dict(again, note='The client agreed')).status_code, 302)
+        self.assertEqual((self.fresh().description, self.fresh().internal_notes, self.fresh().state),
+                         ('A bigger stage', 'Typed', State.CONFIRMED))
+
+    def test_edit_keeps_every_kind_of_box_someone_else_changed(self):
+        """Text, times, places, people, clients, choices, ticks and lists of ticks, all saved while the page was open."""
+        self.event.lnl_contact = UserFactory.create()
+        self.event.save()
+        fee, place = Fee.objects.create(name='Late'), LocationFactory.create(show_in_wo_form=False)
+        ticked, not_ticked = 'send_survey', 'billed_in_bulk'
+        Event2019.objects.filter(pk=self.event.pk).update(**{ticked: True, not_ticked: False})
+        url, page = self.edit_page()
+        other, person = OrgFactory.create(name='Drama Club'), UserFactory.create()
+        later = self.event.datetime_end.replace(second=0, microsecond=0) + datetime.timedelta(hours=1)
+        kind = EventKind.objects.exclude(pk=self.event.kind_id).filter(priced_by_gear=False).first()
+        theirs = {ticked: False, not_ticked: True, 'description': 'Theirs\nin two lines', 'datetime_end': later,
+                  'datetime_setup_complete': self.event.datetime_start.replace(second=0, microsecond=0),
+                  'location': place, 'contact': person, 'lnl_contact': None, 'billing_org': other, 'kind': kind,
+                  'visibility': 'involved', 'reference_code': '2026-ABCDEF'}
+        Event2019.objects.filter(pk=self.event.pk).update(**theirs)
+        self.event.org.add(other)  # two now
+        EventFee.objects.create(event=self.event, fee=fee)
+        self.assertEqual(self.client.post(url, dict(page, event_name='Gala')).status_code, 302)
+        event = self.fresh()
+        self.assertEqual({name: getattr(event, name) for name in theirs}, theirs)
+        self.assertEqual((event.event_name, set(event.org.all()), list(event.applied_fees.all())),
+                         ('Gala', {self.org, other}, [fee]))
+
+    def test_an_untouched_page_changes_nothing_and_says_nothing(self):
+        url, page = self.edit_page()
+        BaseEvent.objects.filter(pk=self.event.pk).update(description='Theirs', datetime_end=F('datetime_end'))
+        self.assertEqual(self.client.post(url, page).status_code, 302)
+        self.assertEqual(self.fresh().description, 'Theirs')
 
     def test_both_changed_the_same_box(self):
         url = reverse('events:edit', args=[self.event.pk])
@@ -82,8 +118,8 @@ class EditAndConfirmTests(Stale):
         self.assertEqual(self.fresh().description, 'Mine')
 
     def test_clients_and_times_count_too(self):
-        url = reverse('events:edit', args=[self.event.pk])
-        page = filled(self.client.get(url))
+        url = reverse('events:approve', args=[self.event.pk])
+        page = dict(filled(self.client.get(url)), note='Fine')
         other = OrgFactory.create(name='Drama Club')
         self.event.org.add(other)
         later = self.event.datetime_end + datetime.timedelta(hours=1)
@@ -98,7 +134,14 @@ class EditAndConfirmTests(Stale):
         BaseEvent.objects.filter(pk=self.event.pk).update(description='Theirs')
         wrong = self.client.post(url, dict(page, event_name=''))
         self.assertEqual(wrong.status_code, 400)
-        self.held_back(self.client.post(url, dict(filled(wrong), event_name='Gala')))
+        mended = dict(filled(wrong), event_name='Gala')
+        self.assertEqual(mended['description'][0].strip(), 'Theirs')
+        # A box the page kept once is still one nobody touched
+        BaseEvent.objects.filter(pk=self.event.pk).update(description='A third')
+        self.assertEqual(self.client.post(url, mended).status_code, 302)
+        self.assertEqual(self.fresh().description, 'A third')
+        wrong = self.client.post(url, dict(page, event_name='', description='Mine'))
+        self.held_back(self.client.post(url, dict(filled(wrong), event_name='Gala')), 'Description is now: A third')
 
     def test_what_saves_at_once(self):
         """Nothing changed since, the same change made twice, and a page that says nothing or nonsense of what it held."""
@@ -148,6 +191,7 @@ class EditAndConfirmTests(Stale):
         page = dict(filled(self.client.get(url)), event_name='Gala', description='A tyop')
         for description in ('A typo', self.event.description, 'A typo, mended'):  # the second is what it was opened with
             self.assertEqual(self.client.post(url, page).status_code, 302)
+            self.assertEqual(self.fresh().description, page['description'])
             page['description'] = description
         # Someone else's change still counts, and only theirs is named
         BaseEvent.objects.filter(pk=self.event.pk).update(description='Theirs')
@@ -155,11 +199,22 @@ class EditAndConfirmTests(Stale):
         self.held_back(answer, 'Description is now: Theirs')
         self.assertNotContains(answer, 'Name is now', status_code=409)
 
+    def test_back_to_a_page_that_was_held_back(self):
+        """What a held back page didn't save isn't its own, even when someone else saves the same since."""
+        url = reverse('events:edit', args=[self.event.pk])
+        page = filled(self.client.get(url))
+        rows = BaseEvent.objects.filter(pk=self.event.pk)
+        rows.update(event_name='Theirs')
+        self.held_back(self.client.post(url, dict(page, event_name=['Mine'])), 'Theirs')
+        rows.update(event_name='Mine')
+        self.held_back(self.client.post(url, dict(page, event_name=['Another'])), 'Mine')
+
     def test_a_second_tab_doesnt_undo_the_first(self):
         url = reverse('events:edit', args=[self.event.pk])
         first, second = filled(self.client.get(url)), filled(self.client.get(url))
         self.assertEqual(self.client.post(url, dict(first, description='Mine')).status_code, 302)
-        self.held_back(self.client.post(url, dict(second, event_name='Gala')), 'Description is now: Mine')
+        self.assertEqual(self.client.post(url, dict(second, event_name='Gala')).status_code, 302)
+        self.assertEqual(self.fresh().description, 'Mine')
         self.held_back(self.client.post(url, dict(second, description='Mine too')), 'Description is now: Mine')
 
     def test_back_to_the_page_doesnt_undo_what_the_save_set(self):
@@ -169,7 +224,8 @@ class EditAndConfirmTests(Stale):
         page = dict(filled(self.client.get(url)), group=str(group.pk))
         self.assertEqual(self.client.post(url, page).status_code, 302)
         self.assertEqual(self.fresh().location, group.location)
-        self.held_back(self.client.post(url, page), 'Location is now')
+        self.assertEqual(self.client.post(url, page).status_code, 302)
+        self.assertEqual(self.fresh().location, group.location)
 
     def test_what_the_site_sets_by_itself_holds_nothing_back(self):
         """Confirming an event sets who can see it, and saving its services sets its discounts."""
@@ -198,7 +254,7 @@ class EditAndConfirmTests(Stale):
         BaseEvent.objects.filter(pk=self.event.pk).update(contact=client)
         self.client.force_login(client)
         url = reverse('events:edit', args=[self.event.pk])
-        page = filled(self.client.get(url))
+        page = dict(filled(self.client.get(url)), description='Mine')
         BaseEvent.objects.filter(pk=self.event.pk).update(internal_notes='Between ourselves', description='Theirs')
         answer = self.client.post(url, page)
         self.held_back(answer, 'Theirs')
@@ -209,7 +265,9 @@ class EditAndConfirmTests(Stale):
         url = reverse('events:edit', args=[self.event.pk])
         page = filled(self.client.get(url))
         BaseEvent.objects.filter(pk=self.event.pk).update(description='Theirs')
-        self.held_back(self.client.post(url, page), 'Description is now: Theirs')
+        self.held_back(self.client.post(url, dict(page, description='Mine')), 'Description is now: Theirs')
+        self.assertEqual(self.client.post(url, dict(page, event_name='Gala')).status_code, 302)
+        self.assertEqual((self.fresh().description, self.fresh().event_name), ('Theirs', 'Gala'))
 
     def test_a_page_opened_before_it_was_canceled_keeps_the_reason(self):
         url = reverse('events:edit', args=[self.event.pk])
@@ -259,25 +317,78 @@ class ReviewAndReportTests(Stale):
 
 
 class ServicesTests(ServicesPage, Stale):
-    def test_a_change_to_a_line_or_an_extra(self):
+    def line(self, service, box):
+        return 'line_%d_%s' % (self.lines[service.pk].pk, box)
+
+    def test_boxes_nobody_touched_keep_what_someone_else_saved(self):
+        page = filled(self.client.get(self.url))
+        ServiceInstance.objects.filter(pk=self.lines[self.lights.pk].pk).update(detail='Haze on stage', order=9)
+        self.event.extrainstance_set.update(quant=5)
+        page[self.line(self.desk, 'detail')] = ['Two desks']
+        self.assertEqual(self.client.post(self.url, page).status_code, 302)
+        self.assertEqual(sorted(self.event.serviceinstance_set.values_list('detail', flat=True)), ['Haze on stage', 'Two desks'])
+        self.assertTrue(self.event.serviceinstance_set.filter(order=9).exists())
+        self.assertEqual(self.event.extrainstance_set.get().quant, 5)
+
+    def test_removing_a_service_someone_else_changed(self):
+        """Removing it would write over their notes, so it asks once more."""
+        page = dict(filled(self.client.get(self.url)), **{self.line(self.lights, 'remove'): ['on']})
+        ServiceInstance.objects.filter(pk=self.lines[self.lights.pk].pk).update(detail='Haze on stage')
+        again = self.held_back(self.client.post(self.url, page), 'Notes is now: Haze on stage')
+        self.assertIn(self.line(self.lights, 'remove'), again)
+        self.assertEqual(self.client.post(self.url, again).status_code, 302)
+        self.assertFalse(self.event.serviceinstance_set.filter(service=self.lights).exists())
+
+    def test_the_order_is_one_box(self):
+        lights, desk = self.line(self.lights, 'order'), self.line(self.desk, 'order')
+        page = filled(self.client.get(self.url))
+        rows = self.event.serviceinstance_set
+        rows.filter(service=self.lights).update(order=8)
+        rows.filter(service=self.desk).update(order=7)
+        again = self.held_back(self.client.post(self.url, dict(page, **{desk: ['30']})), 'The order is now: changed')
+        self.assertEqual((again[desk], again[lights]), (['30'], page[lights]))
+        self.assertEqual(self.client.post(self.url, again).status_code, 302)
+        self.assertEqual(rows.get(service=self.desk).order, 30)
+
+    def test_an_extra_booked_since_that_had_no_box(self):
+        page = filled(self.client.get(self.url))
+        odd = Extra.objects.create(cost=1, name='Odd', category=self.lighting, disappear=True, checkbox=False)
+        self.event.extrainstance_set.create(extra=odd, quant=3)
+        self.assertEqual(self.client.post(self.url, page).status_code, 302)
+        self.assertEqual(self.event.extrainstance_set.get(extra=odd).quant, 3)
+
+    def test_a_removed_service_is_only_missed_when_something_was_typed_for_it(self):
+        page = filled(self.client.get(self.url))
+        ServiceInstance.objects.filter(service=self.lights).delete()
+        self.assertNotContains(self.client.post(self.url, page, follow=True), 'What you typed')
+        answer = self.client.post(self.url, dict(page, **{self.line(self.lights, 'detail'): ['Six & a spare']}), follow=True)
+        self.assertContains(answer, 'isn&#x27;t saved. &quot;Six &amp; a spare&quot;')
+
+    def test_both_changed_a_line_and_an_extra(self):
         page = filled(self.client.get(self.url))
         lights = self.lines[self.lights.pk]
         ServiceInstance.objects.filter(pk=lights.pk).update(detail='Haze on stage')
+        extra = self.event.extrainstance_set.get().extra_id
         self.event.extrainstance_set.update(quant=5)
         page['line_%d_detail' % self.lines[self.desk.pk].pk] = ['Two desks']
+        page['line_%d_detail' % lights.pk] = ['No haze']
+        page['extra_%d' % extra] = ['7']
         again = self.held_back(self.client.post(self.url, dict(page, **self.adding(self.sound, self.desk, 'A third'))),
                                'Haze on stage', 'Hazer is now: 5')
         self.assertEqual(self.event.serviceinstance_set.count(), 2)
         self.assertEqual(again['new_%d-0-detail' % self.sound.pk][0].strip(), 'A third')
         self.assertEqual(self.client.post(self.url, again).status_code, 302)
         self.assertEqual(sorted(self.event.serviceinstance_set.values_list('detail', flat=True)),
-                         ['A third', 'Haze on stage', 'Two desks'])
-        self.assertEqual(self.event.extrainstance_set.get().quant, 5)
+                         ['A third', 'No haze', 'Two desks'])
+        self.assertEqual(self.event.extrainstance_set.get().quant, 7)
 
     def test_an_extra_taken_off(self):
         page = filled(self.client.get(self.url))
+        extra = self.event.extrainstance_set.get().extra_id
         self.event.extrainstance_set.all().delete()
-        self.held_back(self.client.post(self.url, page), 'Hazer is now: 0')
+        self.held_back(self.client.post(self.url, dict(page, **{'extra_%d' % extra: ['9']})), 'Hazer is now: 0')
+        self.assertEqual(self.client.post(self.url, page).status_code, 302)
+        self.assertFalse(self.event.extrainstance_set.exists())
 
     def test_an_answer_typed_for_a_service_someone_swapped(self):
         lights = self.lines[self.lights.pk]
@@ -285,8 +396,8 @@ class ServicesTests(ServicesPage, Stale):
         page = filled(self.client.get(self.url))
         page['line_%d_answer_%d' % (lights.pk, prompt.pk)] = ['Blue']
         ServiceInstance.objects.filter(pk=lights.pk).update(service=ServiceFactory.create(category=self.lighting))
-        answer = self.client.post(self.url, page)
-        self.held_back(answer, "What you typed for it isn&#x27;t saved.")
+        answer = self.client.post(self.url, page, follow=True)
+        self.assertContains(answer, "What you typed for it isn&#x27;t saved. &quot;Blue&quot;")
         # Without anything lost, nothing is said
         self.assertNotContains(self.client.post(self.url, filled(self.client.get(self.url)), follow=True), 'What you typed')
 
@@ -318,32 +429,138 @@ class MovedTests(Stale):
             self.event.signups.create(person=UserFactory.create(), **times)
         return chief
 
-    def test_says_what_stayed_with_a_link_to_each(self):
-        self.booked()
-        said = self.move()
-        for name, words in (('occurrences', '1 part'), ('chiefs', '1 call time')):
-            self.assertIn('href="%s">%s</a>' % (reverse('events:' + name, args=[self.event.pk]), words), said)
-        self.assertIn('2 stagehand times</a>', said)
+    def times(self):
+        """When everything that goes with the event is, each as a local day and time."""
+        return [at and timezone.localtime(at).replace(tzinfo=None) for row in (
+            *self.event.occurrences.values_list('start', 'end'), *self.event.positions.values_list('call_time'),
+            *self.event.signups.order_by('pk').values_list('arrives', 'leaves')) for at in row]
 
-    def test_silent_when_nothing_stayed_or_the_day_is_the_same(self):
+    def test_its_parts_and_its_crews_times_move_with_it(self):
+        """By the same number of days, there and back, each at its own time of day even across a clock change."""
+        self.booked()
+        was = self.times()
+        for days in (3, -3, 200, -200):
+            before = self.times()
+            said = self.move(days)
+            self.assertEqual(self.times(), [at and at + datetime.timedelta(days=days) for at in before])
+            self.assertIn('The event moved %d days %s.' % (abs(days), 'later' if days > 0 else 'earlier'), said)
+            for name, words in (('occurrences', '1 part'), ('chiefs', '1 call time')):
+                self.assertIn('href="%s">%s</a>' % (reverse('events:' + name, args=[self.event.pk]), words), said)
+            self.assertIn('2 stagehand times</a>.', said)
+            self.assertNotIn('times of day', said)
+            self.event = self.fresh()
+        self.assertEqual(self.times(), was)
+
+    def test_silent_when_nothing_moved_with_it(self):
         self.assertEqual(self.move(), '')
         self.event = event_at(State.CONFIRMED)
         self.booked()
+        was = self.times()
         self.assertEqual(self.move(days=0, description='More'), '')
+        self.assertEqual(self.move(days=0, datetime_start_1=['00:01']), '')
+        self.assertEqual(self.times(), was)
+
+    def test_a_new_hour_as_well_moves_them_only_by_the_days(self):
+        self.booked()
+        was = self.times()
+        self.assertIn('They keep their times of day.', self.move(days=3, datetime_start_1=['00:01']))
+        self.assertEqual(self.times(), [at and at + datetime.timedelta(days=3) for at in was])
+
+    def test_a_canceled_events_go_too_and_nobody_is_told(self):
         self.event = event_at(State.CANCELLED)
         self.booked()
-        self.assertEqual(self.move(), '')
+        was = self.times()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.move()
+        self.assertEqual(self.times(), [at and at + datetime.timedelta(days=3) for at in was])
+        self.assertFalse([message for message in mail.outbox if 'moved' in message.subject])
 
-    def test_silent_about_what_is_at_the_new_times(self):
-        """What was moved first, and what is right again when the event moves back."""
+    def test_everyone_on_its_crew_hears_once(self):
+        """Assigned, a chief or signed up, however many parts moved, but not whoever moved it. A chief who follows the
+        event's time hears in the message about the edit instead. Nobody hears of a save that moved nothing, or of an old
+        event put right."""
+        chief, follower, hand, assigned, neither = (
+            UserFactory.create(is_superuser=False, email='%s@example.com' % name)
+            for name in ('chief', 'follower', 'hand', 'assigned', 'neither'))
+        for person in (chief, follower):
+            LeadFactory.create(event=self.event, crew_chief=person)
+        crew_row(event=self.event, person=assigned)
+        crew_row(event=self.event, person=self.user)
+        for person in (hand, neither):
+            self.event.signups.create(person=person)
+        for number in range(3):
+            self.event.occurrences.create(name='Night %d' % number, start=self.event.datetime_start,
+                                          end=self.event.datetime_end)
+        for person in (chief, follower, hand, assigned, neither, self.user):
+            prefs = UserPreferences.objects.get_or_create(user=person)[0]
+            prefs.cc_add_subscriptions = [] if person == neither else ['email']
+            prefs.event_edited_field_subscriptions = ['datetime_start'] if person == follower else []
+            prefs.event_edited_notification_methods = 'email'
+            prefs.save()
+
+        def heard(**values):
+            mail.outbox.clear()
+            with self.captureOnCommitCallbacks(execute=True):
+                self.move(**values)
+            self.event = self.fresh()
+            return {message.subject: message for message in mail.outbox}
+
+        messages = heard()
+        moved = [message for subject, message in messages.items() if subject.endswith(' moved')]
+        self.assertEqual([sorted(message.to + message.bcc) for message in moved],
+                         [['assigned@example.com', 'chief@example.com', 'hand@example.com']])
+        self.assertIn(' moved from ', moved[0].body)
+        self.assertIn('to %s.' % self.event.datetime_nice, moved[0].body)
+        edited = [message for message in messages.values() if 'follower@example.com' in message.to + message.bcc]
+        self.assertEqual(len(edited), 1)
+        self.assertIn('It moved from ', edited[0].body)
+        self.assertTrue([subject for subject in heard(days=0, datetime_start_1=['00:01']) if subject.endswith(' moved')])
+        self.assertFalse([subject for subject in heard(days=0, description='More') if subject.endswith(' moved')])
+        self.event = event_at(State.HAPPENED, over=True)
+        crew_row(event=self.event, person=assigned)
+        self.assertFalse([subject for subject in heard(days=-1) if subject.endswith(' moved')])
+
+    def test_two_saves_at_once_wait_for_each_other(self):
+        """Or both would move the parts from where they were."""
+        with mock.patch.object(QuerySet, 'select_for_update', autospec=True, side_effect=QuerySet.select_for_update) as lock:
+            self.client.get(reverse('events:edit', args=[self.event.pk]))
+            self.assertFalse(lock.called)
+            self.move()
+        self.assertIs(lock.call_args_list[0].args[0].model, BaseEvent)
+
+    def test_nobody_hears_of_an_event_hidden_from_them(self):
+        """Someone who signed up before it was hidden doesn't. Someone in a position still sees it, and does."""
+        hand, assigned = (UserFactory.create(is_superuser=False, email='%s@example.com' % name) for name in ('hand', 'assigned'))
+        self.event.signups.create(person=hand)
+        crew_row(event=self.event, person=assigned)
+        for person in (hand, assigned):
+            UserPreferences.objects.update_or_create(user=person, defaults={'cc_add_subscriptions': ['email']})
+        for visibility, told in ((Visibility.PUBLIC, {hand.email, assigned.email}), (Visibility.OFFICERS, {assigned.email})):
+            BaseEvent.objects.filter(pk=self.event.pk).update(visibility=visibility)
+            self.event = self.fresh()
+            mail.outbox.clear()
+            with self.captureOnCommitCallbacks(execute=True):
+                self.move()
+            self.assertEqual({to for message in mail.outbox if message.subject.endswith(' moved')
+                              for to in message.recipients()}, told)
+
+    def test_confirming_with_another_day_moves_them_and_tells_the_crew(self):
+        self.event = event_at(State.REQUESTED)
         self.booked()
-        later = datetime.timedelta(days=3)
-        self.event.occurrences.update(start=F('start') + later, end=F('end') + later)
-        self.assertNotIn('part', self.move())
-        self.event = self.fresh()
-        said = self.move(days=-3)
-        self.assertIn('1 part</a>.', said)
-        self.assertNotIn('time</a>', said)
+        was = self.times()
+        hand = self.event.signups.first().person
+        url = reverse('events:approve', args=[self.event.pk])
+        page = filled(self.client.get(url))
+        for name in ('datetime_start', 'datetime_end'):
+            day = timezone.localdate(getattr(self.event, name)) + datetime.timedelta(days=2)
+            page[name + '_0'] = [day.isoformat()]
+        with self.captureOnCommitCallbacks(execute=True):
+            answer = self.client.post(url, dict(page, note='No client yet'))
+        self.assertEqual(answer.status_code, 302, answer.context and answer.context['form'].errors)
+        self.assertEqual(self.fresh().state, State.CONFIRMED)
+        self.assertEqual(self.times(), [at and at + datetime.timedelta(days=2) for at in was])
+        self.assertTrue([message for message in mail.outbox
+                         if message.subject.endswith(' moved') and hand.email in message.to + message.bcc])
 
     def test_a_later_end_leaves_the_parts_alone(self):
         self.booked()

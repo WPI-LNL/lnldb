@@ -16,6 +16,7 @@ from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
+from helpers.challenges import still_here
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBase, ProjectionistForm,
                               ProjectionistUpdateForm, PITRequestForm, PITRequestAdminForm, PITFormset)
@@ -70,13 +71,13 @@ def plist(request):
 @login_required
 @permission_required('projection.view_pits', raise_exception=True)
 def plist_detail(request):
-    """ Grid view of projectionists and their completed PITs """
+    """ Grid view of projectionists and their completed PITs. A deactivated one is only in the plain list """
     users = Projectionist.objects.select_related('user').order_by(*BY_NAME)
-    licensed = holding(users, LICENSE)
+    now = users.filter(still_here('user__')).exclude(ALUMNI)
     return render(request, 'projectionlist_detail.html', {
-        'current_users': users.exclude(ALUMNI).filter(pitinstances__valid=True).distinct().prefetch_related(
+        'current_users': now.filter(pitinstances__valid=True).distinct().prefetch_related(
             'pitinstances__pit_level'),
-        'licensed_users': licensed.exclude(ALUMNI), 'alumni_users': licensed.filter(ALUMNI),
+        'licensed_users': holding(now, LICENSE), 'alumni_users': holding(users, LICENSE).filter(ALUMNI),
         'levels': grid_levels(), 'h2': "Projectionists by PIT"})
 
 
@@ -243,8 +244,26 @@ def send_request_notification(form, update=False):
     later(email.send)
 
 
+def tell_canceled(pit_request, by):
+    """ Tell the other side that a PIT request was canceled: the Head Projectionist when the trainee did it, else the
+    trainee """
+    trainee, own = pit_request.projectionist.user, pit_request.projectionist.user == by
+    if not own and not (trainee.is_active and trainee.email):
+        return
+    at = timezone.localtime(pit_request.scheduled_for).strftime(' on %b %d, %Y at %I:%M %p') \
+        if pit_request.scheduled_for else ''
+    email = DefaultLNLEmailGenerator(
+        subject="PIT Request Canceled", to_emails=settings.EMAIL_TARGET_HP if own else trainee.email,
+        reply_to=None if own else [settings.EMAIL_TARGET_HP],
+        body="%s canceled %s PIT request: %s%s.\n\n%s" % (
+            by.get_full_name() or by.username, "their" if own else "your", pit_request.level.name_long, at,
+            "The requests still open: %s" % (get_host() + reverse("projection:pit-schedule")) if own else
+            "To ask again: %s" % (get_host() + reverse("projection:pit-request"))))
+    later(email.send)
+
+
 class PITRequest(LoginRequiredMixin, HasPermMixin, FormView):
-    """ Create a new PIT request """
+    """ Create a new PIT request, under the person's own requests still open, each with Edit and Cancel """
     perms = 'projection.view_pits'
     model = PitRequest
     template_name = "projection_pit_request.html"
@@ -254,6 +273,8 @@ class PITRequest(LoginRequiredMixin, HasPermMixin, FormView):
         context = super().get_context_data(**kwargs)
         context['title'] = "Request PIT"
         context['desc'] = 'Pick a level, and a date and time if you want one.'
+        context['mine'] = PitRequest.objects.filter(projectionist__user=self.request.user).select_related(
+            'level').order_by('requested_on', 'pk')
         return context
 
     def form_valid(self, form):
@@ -264,7 +285,7 @@ class PITRequest(LoginRequiredMixin, HasPermMixin, FormView):
         form.save()
         send_request_notification(form)
         messages.success(self.request, 'Requested. The Head Projectionist will be in touch.')
-        return HttpResponseRedirect(reverse('projection:grid'))
+        return HttpResponseRedirect(reverse('projection:pit-request'))
 
 
 @login_required
@@ -298,15 +319,15 @@ def check_can_change_request(user, pit_request):
 
 
 def pit_requests_page(user):
-    """Where someone goes after a PIT request, and its name: everyone's requests for whoever manages them, else the
-    projectionists."""
+    """Where someone goes after a PIT request, and its name: everyone's requests for whoever manages them, else
+    *Request PIT*, which lists their own."""
     if user.has_perm('projection.edit_pits'):
         return {'back_url': reverse("projection:pit-schedule"), 'back_label': "Schedule PITs"}
-    return {'back_url': reverse("projection:grid"), 'back_label': "Projectionists"}
+    return {'back_url': reverse("projection:pit-request"), 'back_label': "Request PIT"}
 
 
 class CancelPITRequest(LoginRequiredMixin, HasPermMixin, DeleteView):
-    """ Cancel a PIT request: your own, or anyone's for whoever manages PITs """
+    """ Cancel a PIT request: your own, or anyone's for whoever manages PITs. The other side is emailed """
     model = PitRequest
     template_name = "form_cancel_request.html"
     perms = 'projection.view_pits'
@@ -322,6 +343,11 @@ class CancelPITRequest(LoginRequiredMixin, HasPermMixin, DeleteView):
     def get_success_url(self):
         return pit_requests_page(self.request.user)['back_url']
 
+    def form_valid(self, form):
+        tell_canceled(self.object, self.request.user)
+        messages.success(self.request, 'Canceled.')
+        return super().form_valid(form)
+
 
 @login_required
 @permission_required('projection.view_pits', raise_exception=True)
@@ -331,10 +357,13 @@ def pit_request_update(request, id):
     pit_request = get_object_or_404(PitRequest, pk=id)
     check_can_change_request(request.user, pit_request)
 
-    back = pit_requests_page(request.user)
+    back, changed_since = pit_requests_page(request.user), None
     if request.method == "POST":
-        form = PITRequestForm(request.POST, instance=pit_request, prefix="main")
-        if form.is_valid():
+        form = PITRequestForm(request.POST, instance=pit_request, prefix="main").sent_by(request)
+        if form.is_valid() and form.held_back():
+            sent, form = form, PITRequestForm(instance=PitRequest.objects.get(pk=id), prefix="main")
+            changed_since = form.put_back(sent)
+        elif form.is_valid():
             # What was approved was that level at that time: a change by the trainee is for the HP to approve again
             if pit_request.approved and form.changed_data and not request.user.has_perm('projection.edit_pits'):
                 form.instance.approved = False
@@ -346,7 +375,8 @@ def pit_request_update(request, id):
         form = PITRequestForm(instance=pit_request, prefix="main")
 
     return render(request, 'projection_pit_request.html', {
-        'title': "Update PIT request", 'pit_request': pit_request, 'form': form, **back})
+        'title': "Update PIT request", 'pit_request': pit_request, 'form': form, 'changed_since': changed_since,
+        **back}, status=409 if changed_since else 200)
 
 
 @login_required
@@ -356,9 +386,13 @@ def manage_pit_request(request, id):
     trainee the day and time with links to reschedule or cancel """
     pit_request = get_object_or_404(PitRequest, pk=id)
 
+    changed_since = None
     if request.method == "POST":
-        form = PITRequestAdminForm(request.POST, instance=pit_request, prefix="main")
-        if form.is_valid():
+        form = PITRequestAdminForm(request.POST, instance=pit_request, prefix="main").sent_by(request)
+        if form.is_valid() and form.held_back():
+            sent, form = form, PITRequestAdminForm(instance=PitRequest.objects.get(pk=id), prefix="main")
+            changed_since = form.put_back(sent)
+        elif form.is_valid():
             form.save()
             user = form.instance.projectionist.user.email
             pit = form.instance.level.name_long
@@ -369,11 +403,12 @@ def manage_pit_request(request, id):
                            get_host() + reverse("projection:cancel-request", args=[id])))
             email = DefaultLNLEmailGenerator(to_emails=user, subject="PIT Scheduled", body=message,
                                           reply_to=[settings.EMAIL_TARGET_HP])
-            if form.instance.approved is True:
+            if form.instance.approved is True and form.instance.projectionist.user.is_active:
                 later(email.send)
             return HttpResponseRedirect(reverse("projection:pit-schedule"))
     else:
         form = PITRequestAdminForm(instance=pit_request, prefix="main")
 
     return render(request, 'projection_pit_request.html', {
-        'title': "Manage PIT request", 'pit_request': pit_request, 'form': form, **pit_requests_page(request.user)})
+        'title': "Manage PIT request", 'pit_request': pit_request, 'form': form, 'changed_since': changed_since,
+        **pit_requests_page(request.user)}, status=409 if changed_since else 200)

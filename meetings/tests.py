@@ -324,14 +324,28 @@ class MeetingsViewTest(ViewTestCase):
         for name in ('Active', 'Alumni'):  # someone in two groups is still one person
             Group.objects.create(name=name).user_set.add(members[0])
         self.meeting.attendance.add(*members)
+        models.Meeting.objects.update(datetime=timezone.now() - timezone.timedelta(days=1))
         shown = {m.pk: (m.num_attendees, m.num_active)
                  for m in self.client.get(reverse("meetings:list")).context['past']}
         self.assertEqual(shown, {self.meeting.pk: (3, 1), self.meeting2.pk: (0, 0)})
+
+    def test_a_meeting_under_way_is_with_those_to_come_until_it_ends(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="list_mtgs"))
+        kind, now = self.meeting.meeting_type, timezone.now()
+        under_way, over = (models.Meeting.objects.create(
+            meeting_type=kind, datetime=now - timezone.timedelta(minutes=50), duration=timezone.timedelta(minutes=length))
+            for length in (60, 45))
+        page = self.client.get(reverse("meetings:list")).context
+        self.assertIn(under_way, page['future'])
+        self.assertNotIn(under_way, page['past'])
+        self.assertIn(over, page['past'])
+        self.assertNotIn(over, page['future'])
 
     def test_the_list_asks_no_more_for_more_meetings_or_people(self):
         self.user.user_permissions.add(Permission.objects.get(codename="list_mtgs"))
         active = Group.objects.create(name='Active')
         room = LocationFactory(name="Office", setup_only=False, available_for_meetings=True)
+        models.Meeting.objects.update(datetime=timezone.now() - timezone.timedelta(days=1))
 
         def add(n):
             for number in range(n):
@@ -454,6 +468,7 @@ class MeetingsViewTest(ViewTestCase):
 
         valid_data = {
             "events": [],
+            "no_events": "on",
             "addtl_message": "Hello again. Please come.",
             "email_to": str(recipient.pk),
             "save": "Save Changes"
@@ -1241,7 +1256,7 @@ class ScheduledNoticeTest(ViewTestCase):
     def test_a_crew_list_can_wait_too(self):
         day, time = timezone.localtime(timezone.now() + timezone.timedelta(hours=1)).strftime('%Y-%m-%d %H:%M').split()
         self.client.post(reverse('meetings:cc-email', args=[self.meeting.pk]), {
-            'events': [], 'addtl_message': 'Crew list.', 'email_to': self.recipient.pk, 'schedule': 'x',
+            'events': [], 'no_events': 'on', 'addtl_message': 'Crew list.', 'email_to': self.recipient.pk, 'schedule': 'x',
             'send_at_0': day, 'send_at_1': time})
         self.assertEqual(mail.outbox, [])
         row = 'Crew list <span class="lnl-tag lnl-tag-warn">Scheduled</span>'  # the row says which email it is
@@ -1326,7 +1341,7 @@ class ScheduledNoticeTest(ViewTestCase):
 
     def test_a_notice_the_mail_server_did_not_take_waits_to_be_tried_again(self):
         from unittest import mock
-        crew = {'events': [], 'addtl_message': 'Crew list.', 'email_to': self.recipient.pk, 'save': 'x'}
+        crew = {'events': [], 'no_events': 'on', 'addtl_message': 'Crew list.', 'email_to': self.recipient.pk, 'save': 'x'}
         with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')):
             self.assertContains(self.post(button='save'), 'tried again every 15 minutes')
             response = self.client.post(reverse('meetings:cc-email', args=[self.meeting.pk]), crew, follow=True)
@@ -1340,12 +1355,35 @@ class ScheduledNoticeTest(ViewTestCase):
     def test_one_that_can_not_be_sent_once_the_meeting_started_shows_as_not_sent(self):
         from unittest import mock
         models.Meeting.objects.update(datetime=timezone.now() - timezone.timedelta(hours=1))
-        crew = {'events': [], 'addtl_message': 'Crew list.', 'email_to': self.recipient.pk, 'save': 'x'}
+        crew = {'events': [], 'no_events': 'on', 'addtl_message': 'Crew list.', 'email_to': self.recipient.pk, 'save': 'x'}
         with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')):
             self.assertContains(self.post(button='save', events=[]), 'could not be sent')
             page = self.client.post(reverse('meetings:cc-email', args=[self.meeting.pk]), crew, follow=True)
-        self.assertContains(page, '>Not sent</span>', count=2)
+        self.assertContains(page, '>Not sent</span>', count=1)
+        # A crew list often goes after the meeting, so it is tried for a day
+        self.assertContains(page, 'tried again every 15 minutes for a day')
+        self.assertIsNotNone(models.CCNoticeSend.objects.get().send_at)
+        models.CCNoticeSend.objects.update(send_at=timezone.now() - timezone.timedelta(hours=25))
+        self.assertEqual(self.run_jobs()[0], '')
+        self.assertIn("within a day of the time set for it", mail.outbox[0].body)
         self.assertIsNone(models.CCNoticeSend.objects.get().send_at)
+
+    def test_a_crew_list_goes_after_its_meeting_and_asks_when_no_event_is_ticked(self):
+        models.Meeting.objects.update(datetime=timezone.now() - timezone.timedelta(hours=3))
+        day, time = timezone.localtime(timezone.now() + timezone.timedelta(hours=1)).strftime('%Y-%m-%d %H:%M').split()
+        url = reverse('meetings:cc-email', args=[self.meeting.pk])
+        self.assertNotContains(self.client.get(url), 'no_events')
+        crew = {'addtl_message': 'Crew list.', 'email_to': self.recipient.pk, 'send_at_0': day, 'send_at_1': time}
+        for button in ('save', 'schedule'):
+            page = self.client.post(url, {**crew, button: 'x'})
+            self.assertContains(page, 'No events are ticked. Tick this to send it anyway.')
+            self.assertContains(page, 'name="no_events"')
+        self.assertFalse(models.CCNoticeSend.objects.exists())
+        self.client.post(url, {**crew, 'events': [self.kept.pk], 'schedule': 'x'})
+        self.assertEqual(mail.outbox, [])
+        models.CCNoticeSend.objects.update(send_at=timezone.now())
+        self.assertEqual(self.run_jobs()[0], '1 notice sent.')
+        self.assertIn('Spring Show', mail.outbox[0].body)
 
     def test_a_meeting_put_off_is_nudged_about_again(self):
         def at_noon(days):

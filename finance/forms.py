@@ -15,6 +15,7 @@ the wrong option obviously wrong: the year a funding request belongs to,
 how much of a line is left, which purchase a refund is against.
 """
 import datetime
+import json
 from decimal import Decimal, InvalidOperation
 
 from ajax_select.fields import AutoCompleteSelectField
@@ -35,6 +36,7 @@ from django.utils.safestring import mark_safe
 from mptt.forms import TreeNodeChoiceField
 
 from data.forms import LinesInlineFormSet
+from data.since_opened import SinceOpened, mark
 from data.templatetags.lnldb_tags import share_choices
 from events.models import BaseEvent
 from finance.checks import check_form, note_override
@@ -846,17 +848,19 @@ class BaseAllocationForm(forms.ModelForm):
         # A submitted form keeps the full list so that picking another year
         # fails in clean() with an explanation, rather than as a bare "select a
         # valid choice". The narrowing below is about what gets *offered*.
-        if self.is_bound or self._cross_year_requested():
-            field.help_text = ("Every open funding request is listed, so check the year on the "
-                               "request you pick from.")
-            return lines
-
+        asked = self.is_bound or self._cross_year_requested()
         same_year = lines.filter(funding_request__fiscal_year=fiscal_year)
         # Whatever is already saved stays selectable, or editing an entry that
         # was deliberately charged across years would silently drop its line.
         current = self.instance.fr_line_target_id if self.instance.pk else None
-        if current and not same_year.filter(pk=current).exists():
+        crossing = current and not same_year.filter(pk=current).exists()
+        if crossing:
             self.initial.setdefault('allow_cross_year_fr', True)
+        if asked:
+            field.help_text = ("Every open funding request is listed, so check the year on the "
+                               "request you pick from.")
+            return lines
+        if crossing:
             field.help_text = "This entry is deliberately charged to another fiscal year."
             return lines.filter(Q(funding_request__fiscal_year=fiscal_year) | Q(pk=current))
         field.help_text = ("FY%s requests. Tick the box below to use another year."
@@ -1408,7 +1412,57 @@ class BaseAllocationForm(forms.ModelForm):
         return super()._update_errors(errors)
 
 
-class AllocationForm(BaseAllocationForm):
+class KeepsOthers(SinceOpened):
+    """
+    :class:`data.since_opened.SinceOpened` for the ledger: a save is held back
+    only when two people changed the same box. A receipt isn't compared: an
+    empty upload box keeps the file there is. The two boxes that find a funding
+    request line aren't saved, so they go with whichever line is in its box.
+    """
+    KEEP_OTHERS = True
+    WITH_LINE = ('fr_request', 'allow_cross_year_fr')
+
+    @property
+    def _marks(self):
+        return {name: mark(self.get_initial_for_field(field, name)) for name, field in self.fields.items()
+                if not field.disabled and not isinstance(field, forms.FileField) and name not in self.WITH_LINE}
+
+    def _fill(self, name):
+        for each in (name, *self.WITH_LINE) if name == 'fr_line_target' else (name,):
+            super()._fill(each)
+
+    def put_back(self, sent):
+        changed = super().put_back(sent)
+        if all('fr_line_target' in form.fields for form in (self, sent)) and sent.touched('fr_line_target'):
+            self.initial.update({name: sent[name].data for name in self.WITH_LINE})
+            self._narrow_fr_lines()  # so a line of another year is among the choices
+        return changed
+
+
+class RowSinceOpened(KeepsOthers):
+    """
+    :class:`KeepsOthers` for a page of several forms, such as
+    a table of lines: each carries its own marks, and one that would write over
+    what someone else saved in the same box says so at the box. Saving again
+    keeps this person's.
+    """
+
+    @cached_property
+    def opened_with(self):
+        return self.data.get(self.add_prefix('opened'), '') if self.is_bound else json.dumps(self._marks)
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.instance.pk and self._opened and self.held_back():
+            for name in self.overtaken:
+                self.add_error(name, "Changed while you had the page open. It is now: %s. Save again to keep yours."
+                               % (self.saved_as(name)[1] or "empty"))
+                self._opened[name] = self._marks[name]
+            self.opened_with = json.dumps(self._opened)
+        return cleaned
+
+
+class AllocationForm(KeepsOthers, BaseAllocationForm):
     """
     Full-page edit of a single slice (the Entry page).
 
@@ -1672,7 +1726,7 @@ def unname_receipt(form):
     form.fields['receipt_file'].widget = forms.FileInput()
 
 
-class EncumbranceForm(forms.ModelForm):
+class EncumbranceForm(RowSinceOpened, forms.ModelForm):
     """
     What an encumbrance's lines share: what the purchase is and the quote. The
     money itself is on the lines; see :class:`EncumbranceLineFormSet`.
@@ -1693,7 +1747,7 @@ class EncumbranceForm(forms.ModelForm):
         self.helper.layout = Layout(Div('description', 'receipt_file', css_class='fin-form-grid is-two'))
 
 
-class EncumbranceLineForm(BaseAllocationForm):
+class EncumbranceLineForm(RowSinceOpened, BaseAllocationForm):
     """
     One line of an encumbrance: an amount, and where it is charged.
 
@@ -1722,11 +1776,12 @@ class EncumbranceLineForm(BaseAllocationForm):
     def __init__(self, *args, **kwargs):
         self.encumbrance_date = kwargs.pop('encumbrance_date', None)
         self.encumbrance_description = kwargs.pop('encumbrance_description', '')
+        called = kwargs.pop('encumbrance_called', self.encumbrance_description)
         super().__init__(*args, **kwargs)
         # Shown unsigned, as it is typed: see clean_amount().
-        if self.instance.pk and not self.is_bound:
+        if self.instance.pk:
             self.initial['amount'] = abs(self.instance.amount)
-            if self.instance.description == self.encumbrance_description:
+            if self.instance.description == called:
                 self.initial['description'] = ''
         amount = self.fields['amount'].widget
         amount.attrs['step'] = '0.01'
@@ -1806,6 +1861,8 @@ class BaseEncumbranceLineFormSet(LinesInlineFormSet):
     def __init__(self, *args, **kwargs):
         self.encumbrance_date = kwargs.pop('encumbrance_date', None)
         self.encumbrance_description = kwargs.pop('encumbrance_description', '')
+        # What it was called before this save, which a line with nothing of its own is drawn blank for.
+        self.encumbrance_called = kwargs.pop('encumbrance_called', self.encumbrance_description)
         super().__init__(*args, **kwargs)
         # One empty line to fill in on a new encumbrance; none under the lines
         # an existing one already has. "Add a line" adds more.
@@ -1821,6 +1878,7 @@ class BaseEncumbranceLineFormSet(LinesInlineFormSet):
         kwargs = super().get_form_kwargs(index)
         kwargs['encumbrance_date'] = self.encumbrance_date
         kwargs['encumbrance_description'] = self.encumbrance_description
+        kwargs['encumbrance_called'] = self.encumbrance_called
         return kwargs
 
     def clean(self):
@@ -1859,7 +1917,7 @@ EncumbranceLineFormSet = inlineformset_factory(
 # Split purchases
 # ---------------------------------------------------------------------------
 
-class SplitLineForm(BaseAllocationForm):
+class SplitLineForm(RowSinceOpened, BaseAllocationForm):
     """
     One entry on the split form.
 
@@ -2048,6 +2106,9 @@ class BaseSplitFormSet(LinesInlineFormSet):
         about the total on top of that hides the error that matters.
         """
         super().clean()
+        if any(form.instance.pk is None and not self._should_delete_form(form) for form in self.initial_forms):
+            raise ValidationError(
+                "An entry here was removed since you opened the page. Open the page again to change how it is split.")
         if any(self.errors):
             return
 

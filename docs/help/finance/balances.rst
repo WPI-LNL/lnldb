@@ -58,6 +58,8 @@ A figure only shows when it applies. Underneath is a table with one row per fund
   owe.
 - **What it means**: for example, that a negative funding request balance is money SGA owes LNL.
 
+An encumbrance with no fund is in none of these rows. The page says how much there is, with a link: give each a fund.
+
 A fund with nothing in it and nothing moved this year is grayed out.
 
 The **Not settled yet** row is what lines still in the queue have no entry for yet. With it, the funds always add up to the account's cash;
@@ -103,7 +105,7 @@ Record a Workday Balance
 
 Workday's balance is the one figure the app can't work out for itself. Record it once a month, after importing:
 
-#. Click `Record Workday balance`.
+#. Click `Record`, then `Record Workday balance`.
 #. Choose the **account**, the day (**As of the end of**), and the **Workday balance** for that day, copied from
    Workday.
 #. Click `Save`.
@@ -130,7 +132,7 @@ Opening Balances
 
 The money an account held when the books started belongs to its own fund (Legacy, in 226-AG) unless you say otherwise.
 If some of it was SGA's (say SGA still owed LNL a reimbursement for spending from before the books started) click
-`Opening balances` and enter how much each fund held. Whatever you don't assign stays the account's own money. Saving
+`Record`, then `Opening balances`, and enter how much each fund held. Whatever you don't assign stays the account's own money. Saving
 replaces the previous split, so the page always shows the current one. Clearing the account's own box removes its Workday
 balance for that night.
 
@@ -139,7 +141,7 @@ Move Money Between Funds
 ------------------------
 
 Sometimes money changes funds without Workday seeing anything: for example, covering an overspent budget from LNL's
-own money. Click `Move money`, choose the **account**, the **date**, the fund it comes **From** and goes
+own money. Click `Record`, then `Move money`, choose the **account**, the **date**, the fund it comes **From** and goes
 **To**, the **amount** and why, and save. No cash moves, so the account's total doesn't change. Both funds are
 normally held in that account, unless the account's own lines were charged to the other fund: a funding request paid
 out of 315-AG, say. If one isn't, the form stops with an amber box: pick a fund held in that account, or, if it's really

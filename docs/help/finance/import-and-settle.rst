@@ -9,7 +9,7 @@ each line for you; your job is mostly to read and confirm.
     **Permission Required:** Import Workday CSV exports, Create and edit subledger entries, Settle Workday lines
 
     Importing needs permission to import Workday transactions, and settling lines needs permission to edit the subledger
-    and settle Workday lines. Officers have both. If you do not see `Import an export` on the `Queue` tab, your role
+    and settle Workday lines. Officers have both. If you do not see `Import Workday export` beside the Finance tabs, your role
     does not allow importing.
 
 -----
@@ -41,7 +41,7 @@ gets a revenue source, such as *Cash Sale and Deposits* or *Donations*.
 Import the File
 ---------------
 
-#. Open the `Queue` tab and click `Import an export`, or click `Import Workday export` at the right of the Finance tabs.
+#. Click `Import Workday export` at the right of the Finance tabs.
 #. Drop the file onto the box, or click `browse for a file`, then click `Import`. Tick `Preview only` if you just want to
    look at what is in the file.
 #. **Check the confirmation page before going on.** (A file with no new lines skips it.) It says how many new lines
@@ -245,6 +245,8 @@ Fix a Mistake
   encumbrance, the money goes back on the encumbrance, and a warning says so; see :doc:`encumbrances`.
 - **To change one detail** (a category, a project), open the entry from the `Ledger` and edit it. `Remove` on the
   entry's page takes one entry off its line; one that came from an encumbrance goes back on it, as with Undo.
+  If someone else changed the same box while you had the page open, it shows you both before saving; save again to keep
+  yours. What they changed elsewhere is kept. A split and an encumbrance work the same way.
 - **Many entries at once:** tick them in the `Ledger` and use the bar at the bottom.
 
 When a payment you undo, remove or link to another event had marked a bill paid, and what is still received no longer

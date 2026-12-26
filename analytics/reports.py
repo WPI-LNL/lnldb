@@ -30,8 +30,9 @@ from finance.models import ZERO, ClientType, dollars, fiscal_year_bounds, fiscal
 from finance.reports import Column, Period, Report, Row, Section, Stat, parse_period, percent, plural, short_year
 
 from . import charges, crew
-from .charts import (CLIENT_GROUPS, COUNTED_NOTE, NO_CLIENT, OUTSIDE, SERVICE_VALUE_NOTE, YEARS, Choice, client_group,
-                     day_of, find_visible, narrowing, own_client_warning, seen_by, span, upto_select, year_labels)
+from .charts import (CLIENT_GROUPS, COUNTED_NOTE, NO_CLIENT, ONLY_VISIBLE_NOTE, OUTSIDE, SERVICE_VALUE_NOTE, YEARS, Choice,
+                     client_group, day_of, find_visible, narrowing, only_visible, own_client_warning, seen_by, span,
+                     upto_select, year_labels)
 
 CLIENT_TYPE_NOTE = ("An event ticked LNL's own is LNL's own. Any other counts as its own category says, or else "
                     "its client's. With no category that says, Workday fund 810 is a student organization and any "
@@ -273,7 +274,7 @@ def events_address(period, **narrowed):
 def events_report(period, ask):
     """The events behind a figure: every one held in a period, narrowed as the tabs are (``charts.narrowing``), so the
     list is the events a chart's bar or a report's row counted. It names only the events the reader may see. The rest are
-    one line, so the total is still every event's."""
+    one line, so the total is still every event's, but for one client's events (``charts.only_visible``)."""
     work = activity.load_work(period.first, period.last, ask.today, billed=False, costs=False, related=('kind',),
                               filters=narrowing(ask, period.first))
     find_visible(ask, work)
@@ -295,7 +296,8 @@ def events_report(period, ask):
     warning = own_client_warning()
     return Report('events', 'Events', period.label, period.dates, period.file_part, columns, [section],
                   [Stat('Events', len(work), kind=Column.NUMBER), Stat('Service value', value)],
-                  [SERVICE_VALUE_NOTE, CLIENT_TYPE_NOTE, COUNTED_NOTE], [warning] if warning else [])
+                  [SERVICE_VALUE_NOTE, CLIENT_TYPE_NOTE, COUNTED_NOTE, *([ONLY_VISIBLE_NOTE] if only_visible(ask) else [])],
+                  [warning] if warning else [])
 
 
 # ---------------------------------------------------------------------------

@@ -189,6 +189,9 @@ rather than alphabetically.
 
 **Everything else**
 
+``test_two_at_once``
+    Two people with one page open: an entry, a split or an encumbrance is held
+    back only when both changed the same box.
 ``test_locks``
     Two people changing the books at once: that every page that changes money
     waits its turn, and reads the figures after the wait.

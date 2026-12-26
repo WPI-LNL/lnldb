@@ -8,13 +8,11 @@ read-only. That is how one event form serves a crew chief, the VP and the Treasu
 """
 import datetime
 import decimal
-import hashlib
-import json
 import re
 import uuid
 from operator import attrgetter
 
-from ajax_select import make_ajax_field, registry
+from ajax_select import make_ajax_field
 from ajax_select.fields import (AutoCompleteSelectField,
                                 AutoCompleteSelectMultipleField)
 from crispy_forms.bootstrap import FormActions
@@ -27,15 +25,15 @@ from django.db import transaction
 from django.db.models import Model, Q, prefetch_related_objects
 from django.forms import ModelChoiceField, ModelMultipleChoiceField, TextInput
 from django.utils import timezone
-from django.utils.crypto import get_random_string
-from django.utils.functional import cached_property
+from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from easymde.widgets import EasyMDEEditor
 
 from accounts.lookups import load_picked
 from data.forms import (DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst, Section,
                         SplitDateTimeField, form_footer)
-from data.templatetags.lnldb_tags import format_range, when
+from data.since_opened import SinceOpened, mark
+from data.templatetags.lnldb_tags import format_range
 from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent, CalendarNote, Category, CCReport, ClientCategory, CrewNote, CrewSignup,
                            Discount, Event, Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
@@ -91,100 +89,6 @@ def limit_length(field, before):
             raise ValidationError("That's {:,} characters. Keep it under {:,}, and attach anything longer as a file.".format(
                 len(text), LONGEST_TEXT))
     field.validators.append(check)
-
-
-def _mark(value):
-    """A short mark of what a box holds, the same whether it was read from the database or sent back by the browser."""
-    if isinstance(value, datetime.datetime):
-        value = value.astimezone(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M')
-    elif isinstance(value, Model):
-        value = value.pk
-    elif value is not None and not isinstance(value, str) and hasattr(value, '__iter__'):
-        value = sorted(str(getattr(each, 'pk', each)) for each in value)
-    text = '' if value is None else str(value).replace('\r\n', '\n').strip()
-    return hashlib.sha256(text.encode()).hexdigest()[:12]
-
-
-class SinceOpened:
-    """Stops a save from undoing what someone else saved while the page was open.
-
-    The page carries ``opened_with``, a mark of what each box held (``partials/_since_opened.html``). When a save would
-    write over something that changed since (``held_back``), the view makes the form again from what is saved now, puts
-    back what this person typed (``put_back``) and saves nothing. That page carries new marks, so pressing Save again
-    goes through. A page that sent no marks saves as if it was just opened."""
-
-    #: Boxes the site fills by itself too: confirming an event sets who can see it, and saving its services its automatic
-    #: discounts. One this person didn't touch keeps what it holds now.
-    SITE_SETS = ('visibility', 'applied_discounts')
-
-    def full_clean(self):
-        for name in set(self.SITE_SETS) & set(self.fields) if self.is_bound else ():
-            now, before = self.get_initial_for_field(self.fields[name], name), self._opened.get(name)
-            if _mark(now) != before == _mark(self[name].data):
-                self.data = self.data.copy()
-                self.data.setlist(name, [each.pk for each in now] if isinstance(now, list) else [now])
-        super().full_clean()
-
-    @property
-    def _marks(self):
-        return {name: _mark(self.get_initial_for_field(field, name)) for name, field in self.fields.items()
-                if not field.disabled}
-
-    @cached_property
-    def opened_with(self):
-        """What the page's hidden box holds. A page sent back with something to fix still says what it was opened with."""
-        return self.data.get('opened', '') if self.is_bound else json.dumps({**self._marks, 'page': get_random_string(8)})
-
-    @cached_property
-    def _opened(self):
-        try:
-            opened = json.loads(self.opened_with or '{}')
-        except (ValueError, RecursionError):
-            return {}
-        return opened if isinstance(opened, dict) else {}
-
-    def held_back(self, request):
-        """Whether a valid form has to wait, because it would write over boxes that changed since the page was opened
-        (``overtaken``). What the same page saved itself doesn't count, for someone who goes Back to it to mend a word."""
-        opened, page = self._opened, self._opened.get('page')
-        sent = {name: _mark(self.cleaned_data.get(name)) for name in self.changed_data}
-        last, mine = request.session.get('saved_from', (None, {}))
-        if last != page:
-            mine = {}
-        self.overtaken = [name for name, now in self._marks.items()
-                          if sent.get(name, now) != now != opened.get(name, now) and mine.get(name) != now]
-        if page:
-            request.session['saved_from'] = [page, {**mine, **sent}]
-        return bool(self.overtaken)
-
-    def _typed(self):
-        """What this person changed on the page, by box, as an unsent form takes it. For a form that is valid."""
-        typed = {name: self.cleaned_data.get(name) for name in self.changed_data}
-        return {name: value.pk if isinstance(value, Model) else value for name, value in typed.items()
-                if _mark(value) != self._opened.get(name)}
-
-    def put_back(self, sent):
-        """On a form just made from what is saved now: put back what was typed on ``sent``, and say what had changed, as
-        ``(box, what it holds now, whether theirs is in the box instead)``."""
-        may = json.loads(self.opened_with)  # the marks of what is saved, before the boxes take what was typed
-        typed = {name: value for name, value in sent._typed().items() if name in may}
-        changed = {self.saved_as(name): name in typed for name in sent.overtaken if name in may}
-        self.initial.update(typed)
-        return [(*saved, theirs) for saved, theirs in changed.items()]
-
-    def saved_as(self, name):
-        """A box's label and what it holds, in words."""
-        field, value = self.fields[name], self.get_initial_for_field(self.fields[name], name)
-        if hasattr(field, 'channel') or isinstance(field, ModelChoiceField):
-            keys = [getattr(each, 'pk', each) for each in (value if isinstance(value, (list, tuple)) else [value]) if each]
-            found = registry.get(field.channel).get_objects(keys) if hasattr(field, 'channel') \
-                else field.queryset.filter(pk__in=keys)
-            value = ', '.join(str(each) for each in found)
-        elif isinstance(field, forms.ChoiceField):
-            value = dict(field.choices).get(value, value)
-        elif isinstance(field, forms.BooleanField):
-            value = "ticked" if value else "not ticked"
-        return str(self[name].label), when(value)
 
 
 def may_move(user, event, start=False):
@@ -300,7 +204,7 @@ class IOrgForm(FieldAccessForm):
         fields = ('name', 'category', 'exec_email', 'address', 'phone', 'associated_orgs',
                   'workday_fund', 'worktag', 'user_in_charge', 'associated_users', 'notes', 'delinquent')
 
-    user_in_charge = AutoCompleteSelectField('Users', label="Person in charge")
+    user_in_charge = AutoCompleteSelectField('Users', label="Owner")
     associated_orgs = AutoCompleteSelectMultipleField('Orgs', required=False)
     associated_users = AutoCompleteSelectMultipleField('Users', required=False)
     worktag = forms.CharField(required=False, help_text='Ends in two letters, such as -AG, -CC, -GF, -GR or -DE')
@@ -409,6 +313,35 @@ def check_order(form, start, end, hint="Is the end date the next day?"):
         form.add_error(end if end in form.fields else start, "It ends before it starts. %s" % hint)
 
 
+def _far_off(day):
+    """What is odd about a day an event is put on, else None: more than two years ahead or more than a year back."""
+    away = (day - timezone.localdate()).days
+    if away > 2 * 365 + 1:
+        return "more than two years from now"
+    return "more than a year ago" if away < -366 else None
+
+
+def ask_about_far_days(form, *names):
+    """Ask once about a day that is probably a slip in the year, in any of these boxes whose day was changed. The question
+    is an error at the first of them, and brings along a hidden box with the days asked about, so sending the same ones
+    again goes through."""
+    if set(names) & set(form.errors):
+        return  # one question at a time: these days aren't right yet
+    odd, saved = {}, getattr(getattr(form, 'instance', None), 'pk', None)
+    for name in (name for name in names if name in form.changed_data):
+        day, was = (timezone.localdate(value) if isinstance(value, datetime.datetime) else value for value in (
+            form.cleaned_data.get(name), form.get_initial_for_field(form.fields[name], name)))
+        about = day and _far_off(day)
+        if about and not (saved and day == was):
+            odd[name] = day, about
+    asked = ' '.join(day.isoformat() for day, _ in odd.values())
+    if odd and form.data.get('far_days') != asked:
+        name, (day, about) = next(iter(odd.items()))
+        form.add_error(name, format_html(
+            'This is {}, {}. If that\'s right, press the button again.<input type="hidden" name="far_days" value="{}">',
+            date_format(day, 'D, M j, Y'), about, asked))
+
+
 class Times:
     """The date and time boxes on an event form. With "Time not known yet" ticked, only the dates are read: the event
     fills its whole days until real times are entered and the box is unticked."""
@@ -423,6 +356,7 @@ class Times:
     def clean(self):
         cleaned = super().clean()
         check_order(self, 'datetime_start', 'datetime_end')
+        ask_about_far_days(self, 'datetime_start', 'datetime_end')
         return cleaned
 
 
@@ -848,6 +782,12 @@ class EventAccess(KindAccess):
 class InternalEventForm(SinceOpened, KindAndVisibility, FieldAccessForm):
     """The edit form for a 2012 event. Which fields a person can change depends on their permissions on the event
     (``FieldAccess``)."""
+    KEEP_OTHERS = True
+
+    def clean(self):
+        cleaned = super().clean()
+        ask_about_far_days(self, 'datetime_start', 'datetime_end')
+        return cleaned
 
     def __init__(self, request_user, *args, **kwargs):
         super().__init__(request_user, *args, **kwargs)
@@ -1003,6 +943,8 @@ class InternalEventForm2019(SinceOpened, Times, KindAndVisibility, FieldAccessFo
     officers, times and the 25Live code with ``edit_event_times`` (and see ``may_move``), the payer with ``edit_event_fund``, the Workday flag with the site-wide
     ``bill_event``, the survey switch until the survey is sent, and the cancellation reason once the event is canceled, with the site-wide ``cancel_event`` (whoever sees the internal notes can read it).
     """
+
+    KEEP_OTHERS = True
 
     # The sections of the page (site_tmpl/event_form.html), in order, and the fields in each. The page draws them; the
     # view counts each section's errors from this, so the list beside the form can say where to look.
@@ -1406,7 +1348,7 @@ class SelfServiceOrgRequestForm(forms.Form):
         )
         super().__init__(*args, **kwargs)
 
-    client_name = forms.CharField(max_length=128, label="Client name", help_text='Such as Lens & Lights.')
+    client_name = forms.CharField(max_length=128, label="Organization name", help_text='Such as Lens & Lights.')
     email = forms.EmailField(help_text='Your exec board alias, such as lnl@wpi.edu.')
     address = forms.CharField(widget=forms.Textarea, help_text='Such as Campus Center 339.')
     phone = forms.CharField(max_length=15, help_text='Such as (508) 555-0100.')
@@ -1813,7 +1755,11 @@ class ServicesForm(SinceOpened, forms.Form):
 
     ``charges`` (``adjust_event_charges``) opens the services, their order and the extras; ``text``
     (``edit_event_text``) opens the notes and answers. Someone with only ``text`` sees the services and extras as text.
-    An extra belongs to its category, not to any one service."""
+    An extra belongs to its category, not to any one service.
+
+    Two people have changed the same box when both dragged the services into another order, however few of them each
+    moved, and when one removes a service the other changed (``touched``)."""
+    KEEP_OTHERS = True
 
     def __init__(self, *args, event, charges, text, **kwargs):
         super().__init__(*args, **kwargs)
@@ -1903,11 +1849,20 @@ class ServicesForm(SinceOpened, forms.Form):
                               if name and name not in self.data})
         return row
 
+    def touched(self, name):
+        """The order is one box, and removing a service writes over every box it has."""
+        if name.endswith('_order'):
+            return any(SinceOpened.touched(self, each) for each in self.fields if each.endswith('_order') and each in self._opened)
+        line = re.match(r'line_[0-9]+_', name)
+        return super().touched(name) or bool(line and self.data.get(line[0] + 'remove'))
+
     @property
     def gone(self):
-        """Whether the page sent something in a box that is gone: its service was removed since, or swapped for one with
-        other questions."""
-        return any(text and name not in self.fields and re.match(r'line_[0-9]+_', name) for name, text in self.data.items())
+        """What was typed in boxes that are gone: their service was removed since, or swapped for one with other
+        questions. Another service chosen on a removed one is an empty text here."""
+        boxes = [(re.match(r'line_[0-9]+_(service|detail|answer)', name), name, text) for name, text in self.data.items()]
+        return ['' if box[1] == 'service' else text for box, name, text in boxes
+                if box and text and name not in self.fields and mark(text) != self._opened.get(name)]
 
     def _extra(self, extra, prices):
         """The box for one extra: a tick for a yes-or-no extra, else how many. Only for ``charges``."""
@@ -1934,7 +1889,17 @@ class ServicesForm(SinceOpened, forms.Form):
         for group in self.groups:
             if group['new'] is not None:
                 group['new'] = added.get(group['category'], group['new'])
-        return super().put_back(sent)
+        changed = super().put_back(sent)
+        for group in self.groups:  # as this person dragged them, when they did
+            group['lines'].sort(key=lambda row: self.initial.get(row['order'], row['line'].order) or 0)
+        return changed
+
+    def _typed(self):
+        """The order whole, when any of it was changed."""
+        typed = super()._typed()
+        if any(name.endswith('_order') for name in typed):
+            typed.update({name: self.cleaned_data[name] for name in self.fields if name.endswith('_order')})
+        return typed
 
     def saved_as(self, name):
         label, value = super().saved_as(name)
@@ -2139,6 +2104,7 @@ class CopyForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
+        ask_about_far_days(self, 'date')
         if cleaned.get('repeat') and not cleaned.get('count') and 'count' not in self.errors:
             self.add_error('count', "Say how many there are.")
         return cleaned

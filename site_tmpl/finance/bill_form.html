@@ -2,10 +2,13 @@
 {% extends 'finance/base_billing.html' %}
 {% load crispy_forms_tags %}
 
+{% block area_bar %}{% endblock %}
+
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
 {% block page_sub %}{% if bill_event %}<a href="{% url 'events:detail' bill_event.pk %}">{{ bill_event.event_name }}</a>{% if extra %} &middot; {% endif %}{% endif %}{{ extra }}{% endblock %}
 
 {% block page %}
+    {% include 'finance/partials/_charge_warnings.html' %}
     <div class="row">
         <div class="col-md-9">
             <div class="card">

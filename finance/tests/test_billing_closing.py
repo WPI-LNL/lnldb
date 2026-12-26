@@ -327,9 +327,10 @@ class DigestTests(CacheResetMixin, TestCase):
         no_bill(show('Rehearsal', start=days_ago(5)))
         bill(show('Unpaid'), emailed_days_ago=3)
         found = billing.digest()
-        self.assertEqual([item.name for item in found['to_close']], ['Spring Gala', 'Rehearsal'])
-        self.assertEqual(found['to_close'][0].close_refusal, 'none of the $100.00 billed has been received')
-        self.assertIsNone(found['to_close'][1].close_refusal)
+        self.assertEqual([item.name for item in found['to_close']], ['Rehearsal', 'Spring Gala'])
+        self.assertEqual(found['to_close'][1].close_refusal, 'none of the $100.00 billed has been received')
+        self.assertIsNone(found['to_close'][0].close_refusal)
+        self.assertEqual(found['to_close_older'], 0)
 
     def test_test_events_are_left_out(self):
         bill(show('Practice', test_event=True), emailed_days_ago=30)
@@ -411,6 +412,18 @@ class DigestCommandTests(CacheResetMixin, TestCase):
         for number in range(2, 6):
             show('Unbilled Concert %s' % number, OrgFactory.create(name='Client %s' % number))
         self.assertLessEqual(asked(), few)
+
+    def test_only_the_newest_ready_to_close_are_listed(self):
+        for number in range(billing.DIGEST_TO_CLOSE + 1):
+            no_bill(show('Old show %s.' % number, start=days_ago(100 + number)))
+        self.run_command()
+        email = mail.outbox[0]
+        self.assertEqual(email.subject, 'Billing digest: 1 waiting on the client, 12 to close')
+        for text in (email.body, email.alternatives[0][0]):
+            self.assertIn('Rehearsal', text)
+            self.assertIn('Old show 8.', text)
+            self.assertNotIn('Old show 9.', text)
+            self.assertIn('And 2 older.', text)
 
     def test_it_can_go_somewhere_else(self):
         self.run_command('--to', 'a@wpi.edu', '--to', 'b@wpi.edu')

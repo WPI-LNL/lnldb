@@ -16,9 +16,9 @@ from django.utils import timezone
 from reversion.models import Version
 
 from data.tests.util import ViewTestCase
-from events.models import (Event, Event2019, EventAttachment, EventKind, Hours, LocationRole, OrganizationTransfer,
-                           Pricelist, ServiceInstance, ServicePrice, StatusChange, SurveyResponse)
-from events.tests.generators import (crew_row, Event2019Factory, EventFactory, OrgFactory, ServiceFactory,
+from events.models import (CCReport, Event, Event2019, EventAttachment, EventKind, Extra, ExtraInstance, Hours,
+                           LocationRole, OrganizationTransfer, PostEventSurvey, Pricelist, Quote, ServiceInstance, ServicePrice, StatusChange, SurveyResponse)
+from events.tests.generators import (crew_row, Event2019Factory, EventFactory, CategoryFactory, OrgFactory, ServiceFactory,
                                      UserFactory)
 from finance.models import Billing
 
@@ -303,13 +303,46 @@ class WhoOpensAnEventTests(ViewTestCase):
         self.allow(*self.SITE)  # and never without the admin's own permission
         self.assertEqual(self.client.get(pages[0]).status_code, 403)
 
+    def test_rows_that_name_their_event_take_the_same(self):
+        """Its hours, reports, quotes, extras and survey answers: their lists, their pages, and the event a new one's box
+        names. The list behind the box's look-up is the event list itself."""
+        event = Event2019Factory.create(event_name='Invented Banquet', visibility='officers')
+        person = UserFactory.create()
+        extra = Extra.objects.create(name='Hazer', cost=1, category=CategoryFactory.create())
+        answers = {field.name: 1 for field in PostEventSurvey._meta.fields if field.get_internal_type() == 'IntegerField'}
+        rows = [Hours.objects.create(event=event, user=person, hours=1),
+                CCReport.objects.create(event=event, crew_chief=person, report='All went well'),
+                Quote.objects.create(event=event),
+                ExtraInstance.objects.create(event=event, extra=extra, quant=1),
+                SurveyResponse.objects.create(event=event, person=person),
+                PostEventSurvey.objects.create(event=event, person=person, **answers)]
+        for row in rows:
+            name = row._meta.model_name
+            address = 'admin:events_%s_' % name
+            pages = [reverse(address + 'changelist'), reverse(address + 'change', args=[row.pk])]
+            if not name.endswith(('response', 'survey')):  # nobody adds an answer in the admin
+                pages += [reverse(address + 'add') + '?event=%d' % event.pk, reverse(address + 'delete', args=[row.pk])]
+            own = ['%s_%s' % (may, name) for may in ('view', 'add', 'change', 'delete')]
+            for missing in self.SITE:
+                self.user.user_permissions.clear()
+                self.allow(*own, *(each for each in self.SITE if each != missing))
+                for page in [*pages, reverse('admin:events_baseevent_changelist') + '?_popup=1']:
+                    self.assertEqual(self.client.get(page).status_code, 403, (missing, page))
+            self.allow(*self.SITE)
+            for page in pages:
+                self.assertEqual(self.client.get(page).status_code, 200, page)
+            self.assertContains(self.client.get(pages[1]), 'Invented Banquet')
+            self.user.user_permissions.clear()
+            self.allow(*self.SITE)
+            for page in pages:
+                self.assertEqual(self.client.get(page).status_code, 403, page)
+
     def test_a_report_not_handed_in_is_its_authors_alone(self):
-        from events.models import CCReport
         author, event = UserFactory.create(), Event2019Factory.create(event_name='Invented Banquet')
         draft = CCReport.objects.create(event=event, crew_chief=author, report='Half written', draft=True)
         handed_in = CCReport.objects.create(event=event, crew_chief=UserFactory.create(), report='All went well')
         mine = CCReport.objects.create(event=event, crew_chief=self.user, report='Mine so far', draft=True)
-        self.allow('view_ccreport', 'change_ccreport')
+        self.allow('view_ccreport', 'change_ccreport', *self.SITE)
 
         listed = self.client.get(reverse('admin:events_ccreport_changelist'))
         self.assertEqual({report.pk for report in listed.context['cl'].result_list}, {handed_in.pk, mine.pk})

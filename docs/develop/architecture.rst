@@ -161,7 +161,7 @@ The admin can also put an old version back (*History*) or a deleted record (*Rec
 ``helpers.admin.VersionAdmin``. It puts back that one record, with the rows its admin names in ``goes_back_with``, and
 leaves alone whatever else was saved in the same request. A field that isn't on the person's form, or that was added
 since, keeps what it has now. An admin with a rule of its own checks it in ``go_back`` and raises ``cannot_open``: an
-event that is still here is never put back, nor an entry whose money has changed since.
+event that is still here is never put back. An entry whose money has changed since goes back with a warning.
 
 How the apps depend on each other
 =================================

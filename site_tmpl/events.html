@@ -8,7 +8,7 @@
 {% include 'js_event_checkboxes.tmpl' %}
 {% endblock %}
 {% block title %}{{h2}} | Lens and Lights at WPI{% endblock %}
-{% block page_sub %}{% if events.paginator %}{{ events.paginator.count }} event{{ events.paginator.count|pluralize }}{% endif %}{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{% if events.paginator %}{{ events.paginator.count }} event{{ events.paginator.count|pluralize }}{% endif %}</span>{% endblock %}
 {% block page_actions %}
     {% if events %}
     <button type="button" class="btn btn-outline-secondary" id="showselect"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF select</button>

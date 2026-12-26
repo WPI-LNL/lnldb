@@ -46,6 +46,7 @@ from events.models import HAS_PROJECTION, BaseEvent, EventKind, Position, with_b
 from events.lists import LISTS, events_url
 from events.states import NOT_OFF, UNDER_WAY, State
 from events.visibility import visible_to
+from helpers.challenges import still_here
 
 #: How many rows a section shows before it points to the full list.
 SHOW = 5
@@ -409,7 +410,7 @@ def _trainings_expiring(now):
     days, soonest first. """
     from members.models import Trainee, current_standing
     today = timezone.localdate(now)
-    standing = current_standing(Trainee.objects.filter(person__groups__name='Active').distinct()
+    standing = current_standing(Trainee.objects.filter(still_here('person__'), person__groups__name='Active').distinct()
                                 .select_related('person', 'training__training_type'))
     soon = sorted((each for each in standing.values() if each.is_valid() and each.expiration_date
                    and each.expiration_date <= today + TRAINING_AHEAD), key=lambda each: each.expiration_date)
@@ -437,7 +438,7 @@ def _members_missing_details():
     """ Active members and officers with no WPI ID, or no first name, last name or email, which card access
     requests and emails need. """
     from django.contrib.auth import get_user_model
-    people = get_user_model().objects.filter(groups__name__in=('Active', 'Officer')).filter(
+    people = get_user_model().objects.filter(still_here(), groups__name__in=('Active', 'Officer')).filter(
         Q(student_id__isnull=True) | Q(first_name='') | Q(last_name='') | Q(email='')).distinct().order_by(
         'last_name', 'first_name')
     return [{'title': str(person), 'url': reverse('accounts:detail', args=[person.pk]), 'meta': 'No ' + ', '.join(

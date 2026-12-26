@@ -1,7 +1,15 @@
 """Quick checks on who someone is."""
+from django.db.models import Q
 
 #: The groups that make someone an LNL member. Anyone in none of them is a client or unaffiliated.
 MEMBER_GROUPS = ('Alumni', 'Active', 'Officer', 'Associate', 'Away', 'Inactive')
+
+
+def still_here(path=''):
+    """Only people whose account isn't deactivated, as a filter. ``path`` leads from the rows to the person, such as
+    ``person__``. Everything that counts, offers or tells people asks it, whatever groups they are still in. A record of
+    the past, such as who came to an old meeting, doesn't."""
+    return Q(**{path + 'is_active': True})
 
 
 def in_group(user, *names):

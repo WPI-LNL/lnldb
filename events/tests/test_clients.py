@@ -1,11 +1,13 @@
 """Client categories, the warnings they give, and the Clients page."""
 from django.contrib.auth.models import Permission
 from django.urls import reverse
+from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import clients
-from events.models import ClientCategory
+from events.models import BaseEvent, ClientCategory
 from events.states import State
+from finance.models import reset_finance_cache
 
 from .generators import Event2019Factory, OrgFactory
 
@@ -15,6 +17,9 @@ class ClientCategoryTests(ViewTestCase):
 
     def setUp(self):
         super().setUp()
+        # Finance keeps the categories in memory for a minute, past the end of a test that makes one
+        reset_finance_cache('client_categories')
+        self.addCleanup(reset_finance_cache, 'client_categories')
         self.student_org = ClientCategory.objects.get(name='WPI Student Organization')
         self.org = OrgFactory.create(name='Masque', category=self.student_org, workday_fund=810)
 
@@ -34,9 +39,28 @@ class ClientCategoryTests(ViewTestCase):
         self.assertIn('untick SGA-funded', clients.sga_warning(event))
         event.lnl_own = True
         self.assertIsNone(clients.sga_warning(event))
-        # A payer with no category can't be judged either way
+        # A payer with neither category nor fund can't be judged either way
         event.lnl_own, event.billing_org = False, OrgFactory.create(name='Unsorted', category=None)
-        self.assertIsNone(clients.sga_warning(event))
+        for event.is_sga_funded in (True, False):
+            self.assertIsNone(clients.sga_warning(event))
+
+    def test_what_a_client_counts_as_decides_who_is_a_student_organization(self):
+        counts = ClientCategory.CountsAs
+        clubs, plain = (ClientCategory.objects.create(name=name, counts_as=value) for name, value in (
+            ('Clubs', counts.STUDENT_ORG), ('Sorted by fund', '')))
+        department = ClientCategory.objects.get(name='WPI Department')
+        funded = ClientCategory.objects.create(name='Funded', counts_as=department.counts_as, expects_sga_funding=True)
+        payer = OrgFactory.create(name='Chess')
+        for payer.category, payer.workday_fund, warned in ((clubs, None, 'is down as Clubs'), (department, 810, None), (plain, 160, None),
+                                       (funded, None, 'is down as Funded'),
+                                       (plain, 810, 'counts as a student organization'),
+                                       (None, 810, 'counts as a student organization'), (None, 160, None)):
+            event = Event2019Factory.create(billing_org=payer)
+            said = clients.sga_warning(event)
+            self.assertEqual(said and said.split(',')[0], warned and 'Chess %s' % warned, (payer.category, payer.workday_fund))
+            if warned:
+                event.is_sga_funded = True
+                self.assertIsNone(clients.sga_warning(event))
 
     def test_confirming_warns_but_goes_ahead(self):
         from events.workflow import warnings_for
@@ -46,6 +70,22 @@ class ClientCategoryTests(ViewTestCase):
             found = [caution for caution in warnings_for(event, State.CONFIRMED) if 'SGA' in caution.text]
             self.assertEqual(len(found), 1)
             self.assertFalse(found[0].reason)
+
+    def test_a_review_warns_of_it_and_of_a_payer_chosen_on_its_page(self):
+        self.user.is_superuser = True
+        self.user.save()
+        past = timezone.now() - timezone.timedelta(days=3)
+        for payer, on_page in ((self.org, True), (None, False)):
+            event = Event2019Factory.create(billing_org=payer, state=State.HAPPENED, datetime_start=past, datetime_end=past)
+            url = reverse('events:review', args=[event.pk])
+            page = self.client.get(url)
+            self.assertEqual('Masque is down as' in page.content.decode(), on_page)
+            form = page.context['formset']
+            answer = self.client.post(url, {'opened': form.opened_with, 'org': '|%d|' % self.org.pk, 'note': 'Fine',
+                                            'billing_org': self.org.pk, 'internal_notes': ''}, follow=True)
+            self.assertEqual(BaseEvent.objects.get(pk=event.pk).state, State.REVIEWED)
+            said = [str(message) for message in answer.context['messages'] if "isn't SGA-funded" in str(message)]
+            self.assertEqual(len(said), 0 if on_page else 1)
 
     def test_the_event_page_warns_whoever_sets_sga(self):
         self.user.is_superuser = True

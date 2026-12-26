@@ -9,7 +9,6 @@ templates write the ``<form>`` and the buttons, and the helper comes from
 :func:`finance.forms.finance_form_helper`.
 """
 import re
-from collections import Counter
 
 from ajax_select.fields import AutoCompleteSelectField, AutoCompleteSelectMultipleField
 from crispy_forms.bootstrap import FormActions, PrependedText
@@ -24,7 +23,10 @@ from django.utils.formats import date_format
 from django.utils.html import format_html
 
 from events.models import BaseEvent, Event2019, Organization
-from events.states import State
+from events.states import BEFORE_REVIEW
+from finance.billing import (bill_label, billable_events, bills_with_isd, client_recipients, client_tally,
+                             set_entered_into_workday, too_much, worktag_prefill)
+from finance.calculators import latest_bill
 from finance.checks import check_form, note_override, stored_overrides, trip
 from finance.forms import finance_form_helper
 from finance.models import (ISD_NUMBER_FORMAT, ZERO, Billing, BillingEmail, MultiBilling, MultiBillingCharge,
@@ -56,8 +58,23 @@ class SecondarySubmit(Submit):
     field_classes = 'btn btn-outline-secondary'
 
 
+#: Finance's *Save anyway* box, inside a form crispy writes the ``<form>`` of.
+OVERRIDE_BOX = HTML("{% include 'finance/partials/_override_box.html' %}")
+
+
+def check_amount(form, amount, bill=None):
+    """ A bill below zero is a check: LNL would owe the client. ``bill`` is the form's own record unless it is given. """
+    if amount is not None and amount < 0:
+        check_form(form, None, 'bill-below-zero', "The bill is below zero: LNL would owe the client %s."
+                   % dollars(-amount), money(amount), record=bill)
+
+
 class BillingForm(forms.ModelForm):
-    """ A new bill for one event, filled in with its price as it is now. """
+    """
+    A new bill for one event, filled in with its price as it is now. Billing
+    an event that isn't reviewed, or one that has a bill already, is a check.
+    """
+    RULES = ('bill-below-zero', 'bill-not-reviewed', 'second-bill')
 
     def __init__(self, event, *args, **kwargs):
         self.helper = FormHelper()
@@ -67,6 +84,7 @@ class BillingForm(forms.ModelForm):
         self.helper.layout = Layout(
             'date_billed',
             PrependedText('amount', '$'),
+            OVERRIDE_BOX,
             FormActions(
                 Submit('save-and-return', 'Save and return'),
                 SecondarySubmit('save-and-make-email', 'Save and make email'),
@@ -77,6 +95,25 @@ class BillingForm(forms.ModelForm):
         self.fields['amount'].initial = "%.2f" % event.cost_total
         self.fields['amount'].help_text = "Filled in: what the event comes to now."
         self.fields['date_billed'].initial = timezone.localdate()
+
+    def clean(self):
+        cleaned = super().clean()
+        check_amount(self, cleaned.get('amount'))
+        event = self.event
+        if event.cancelled and not event.costs_billed:
+            check_form(self, None, 'bill-not-reviewed', "%s was canceled." % event.event_name, event.state)
+        elif event.state in BEFORE_REVIEW:
+            check_form(self, None, 'bill-not-reviewed',
+                       "%s isn't reviewed for billing yet, so its price may still change." % event.event_name,
+                       event.state)
+        # The bill that stands for the event is its latest by date (calculators.latest_bill).
+        last, day = latest_bill(event), cleaned.get('date_billed')
+        if last is not None and day:
+            check_form(self, None, 'second-bill', "%s already has a bill: %s, %s. %s" % (
+                event.event_name, dollars(last.amount), date_format(last.date_billed, 'M j, Y'),
+                "This one replaces it." if day >= last.date_billed else
+                "That one still counts, since this one is dated earlier."), last.pk)
+        return cleaned
 
     def save(self, commit=True):
         obj = super().save(commit=False)
@@ -96,6 +133,8 @@ class BillingUpdateForm(forms.ModelForm):
     and saying how when no payment from Workday covers it, is the *Mark paid*
     form's (:class:`BillPaidForm`).
     """
+    RULES = ('bill-below-zero',)
+
     def __init__(self, event, *args, **kwargs):
         self.event = event
         self.helper = FormHelper()
@@ -104,11 +143,17 @@ class BillingUpdateForm(forms.ModelForm):
 
         self.helper.layout = Layout(
             PrependedText('amount', '$'),
+            OVERRIDE_BOX,
             FormActions(
                 Submit('save', 'Save changes'),
             )
         )
         super().__init__(*args, **kwargs)
+
+    def clean(self):
+        cleaned = super().clean()
+        check_amount(self, cleaned.get('amount'))
+        return cleaned
 
     def save(self, commit=True):
         obj = super().save(commit=False)
@@ -120,52 +165,6 @@ class BillingUpdateForm(forms.ModelForm):
     class Meta:
         model = Billing
         fields = ('amount',)
-
-
-def billable_events(bill=None, include_unmarked=False):
-    """
-    The events a multi-bill may cover, earliest first.
-
-    Of a kind that can be billed, reviewed, still open, with no bill of their own, on no other multi-bill
-    (an event on two bills would be billed twice), and not marked *No bill
-    needed*, and, for an event in a group, once the whole group has been
-    reviewed. Only events marked to be billed in bulk unless
-    ``include_unmarked``. The events already on ``bill`` are always offered,
-    so editing it can keep them.
-    """
-    others = MultiBilling.objects.all()
-    if bill is not None and bill.pk:
-        others = others.exclude(pk=bill.pk)
-    events = (BaseEvent.objects.filter(state=State.REVIEWED, kind__billable=True, billings__isnull=True,
-                                       no_bill_needed__isnull=True)
-              .exclude(multibillings__in=others)
-              .exclude(group__isnull=False, group__reviewed_on__isnull=True))
-    if not include_unmarked:
-        events = events.filter(billed_in_bulk=True)
-    if bill is not None and bill.pk:
-        events = events | BaseEvent.objects.filter(multibillings=bill)
-    return (events.distinct().select_related('billing_org').prefetch_related('org')
-            .order_by('datetime_start', 'pk'))
-
-
-def client_tally(events):
-    """
-    The clients a set of events would be billed to, most events first, as
-    ``[(org, count)]``. Events with no client on file are left out. A tie goes
-    to the client of the earlier event.
-    """
-    clients = [event.org_to_be_billed for event in sorted(events, key=lambda e: (e.datetime_start, e.pk))]
-    return Counter(org for org in clients if org is not None).most_common()
-
-
-def too_much(total):
-    """
-    Why a multi-bill can't be saved at ``total``, or ``None`` when it can. It would have more digits than are kept:
-    MySQL refuses it, and SQLite keeps it and then stops every page that reads the bill.
-    """
-    if abs(total) < 1000000:    # MultiBilling.amount's max_digits
-        return None
-    return "That would bring the bill to %s. A bill can't come to $1,000,000 or more." % dollars(total)
 
 
 class BillableEventField(TickedRowsField):
@@ -192,6 +191,8 @@ class MultiBillForm(forms.ModelForm):
     but only once the Treasurer has seen the clients listed and ticked the
     box. The box appears only when the chosen events disagree.
     """
+    RULES = ('mixed-clients', 'bill-below-zero')
+
     events = BillableEventField(queryset=BaseEvent.objects.none(), widget=forms.CheckboxSelectMultiple)
     org = AutoCompleteSelectField('Orgs', required=False, label="Bill to", show_help_text=False,
                                   help_text="Leave blank to bill the client most of these events are for.")
@@ -271,9 +272,11 @@ class MultiBillForm(forms.ModelForm):
                               reason="Ticked “Bill these together”")
         events_total = sum((money(event.cost_total) for event in events), ZERO)
         charges = self.instance.charges.all() if self.instance.pk else ()
-        over = too_much(events_total + sum(sum(charge.amounts(events_total)) for charge in charges))
+        total = events_total + sum(sum(charge.amounts(events_total)) for charge in charges)
+        over = too_much(total)
         if over:
             self.add_error(None, over)
+        check_amount(self, total)
         return cleaned
 
     def save(self, commit=True):
@@ -464,37 +467,6 @@ class BillPaidForm(forms.Form):
 WORKTAG_FORMAT = re.compile(r'[0-9]+-[A-Z][A-Z]')
 
 
-def bill_events(bill):
-    """ The events a bill is for, as their own kind (an ``Event2019`` reads its worktag). """
-    if isinstance(bill, MultiBilling):
-        pks = list(bill.events.values_list('pk', flat=True))
-    else:
-        pks = [bill.event_id]
-    return sorted(BaseEvent.objects.filter(pk__in=pks), key=lambda e: (e.datetime_start, e.pk))
-
-
-def worktag_prefill(bill, events):
-    """
-    The worktag and fund to start a bill's form with, and where they came
-    from, as ``(worktag, fund, source)``. What the bill already records comes
-    first; then what the client sent through the bill's form; then what is on
-    file for the client from their last bill, which still has to be confirmed
-    with them.
-    """
-    if bill.worktag_charged:
-        return bill.worktag_charged, bill.fund_charged, "recorded on this bill."
-    if not isinstance(bill, MultiBilling) and events:
-        event = events[0]
-        if getattr(event, 'worktag', None):
-            return event.worktag, getattr(event, 'workday_fund', None), \
-                "sent by the client through the bill's form."
-    client = bill.org if isinstance(bill, MultiBilling) else (events[0].org_to_be_billed if events else None)
-    if client is not None and client.worktag:
-        return client.worktag, client.workday_fund, \
-            "on file for %s from their last bill. Confirm it with them." % client.retname
-    return '', None, ''
-
-
 def _fund_choices():
     """ The funds the client's own worktag form offers, after a blank. """
     return [('', '---------')] + list(Event2019._meta.get_field('workday_fund').choices)
@@ -634,67 +606,6 @@ class BillISDForm(BillWorktagForm):
         return bill
 
 
-def bill_label(bill):
-    """ "the bill for Spring Gala", or a multi-bill's name. """
-    if isinstance(bill, MultiBilling):
-        return bill.display_name
-    return "the bill for %s" % bill.event.event_name
-
-
-def bills_with_isd(number, besides=None):
-    """
-    Every bill, of either kind, that records ISD ``number``, except
-    ``besides``. More than one is possible: an ISD saved past the check that
-    it was already recorded.
-    """
-    if not number:
-        return []
-    found = []
-    for model in (Billing, MultiBilling):
-        bills = model.objects.filter(isd_number=number)
-        if isinstance(besides, model) and besides.pk is not None:
-            bills = bills.exclude(pk=besides.pk)
-        found.extend(bills.select_related('event') if model is Billing else bills)
-    return found
-
-
-def set_entered_into_workday(events, entered):
-    """
-    Tick, or untick, the events app's "entered into Workday" box on each of
-    these events that has one. The client's worktag form stays locked while it
-    is ticked.
-    """
-    for event in events:
-        if hasattr(event, 'entered_into_workday') and event.entered_into_workday != entered:
-            event.entered_into_workday = entered
-            event.save(update_fields=['entered_into_workday'])
-
-
-def clear_isd(bill, events):
-    """
-    Take a recorded ISD off a bill (one entered by mistake, or canceled in
-    Workday) so it is back at *Create ISD*, and unlock its events' worktag
-    form. The worktag stays.
-    """
-    bill.isd_number = None
-    bill.isd_amount = None
-    bill.isd_entered_on = None
-    bill.isd_entered_by = None
-    bill.save(update_fields=['isd_number', 'isd_amount', 'isd_entered_on', 'isd_entered_by'])
-    release_events(events)
-
-
-def release_events(events):
-    """
-    Unlock the worktag form of each of these events no bill holds an ISD for
-    any more. One still billed on a bill that has an ISD stays locked.
-    """
-    set_entered_into_workday(
-        [event for event in events
-         if not event.billings.filter(isd_number__isnull=False).exists()
-         and not event.multibillings.filter(isd_number__isnull=False).exists()], False)
-
-
 class NoBillNeededForm(forms.ModelForm):
     """
     Why an event reviewed for billing is not being billed. Offered with
@@ -722,19 +633,6 @@ class NoBillNeededForm(forms.ModelForm):
         if cleaned.get('reason') == NoBillNeeded.OTHER and not (cleaned.get('note') or '').strip():
             self.add_error('note', "Say why, when the reason is Other.")
         return cleaned
-
-
-def client_recipients(events, payer=None):
-    """
-    The clients a bill for ``events`` can be emailed to: everyone attached to
-    them, whoever pays for them, and the bill's own *Bill to*, who need not be
-    attached to any of them.
-    """
-    pks = {org.pk for event in events for org in event.org.all()}
-    pks.update(event.billing_org_id for event in events if event.billing_org_id)
-    if payer is not None:
-        pks.add(payer.pk)
-    return Organization.objects.filter(pk__in=pks)
 
 
 class BillEmailRecipientsForm(forms.ModelForm):

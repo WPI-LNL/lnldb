@@ -3,6 +3,8 @@
 {% load finance_extras %}
 {% load permissionif %}
 
+{% block area_bar %}{% endblock %}
+
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:fr-list' %}?{{ filter_state.querystring }}">&larr; SGA Funding</a>{% endblock %}
 {% block page_title %}
     {{ fr.name }}

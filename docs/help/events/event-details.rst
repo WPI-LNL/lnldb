@@ -21,14 +21,17 @@ something needs fixing when you save, it says which part it is in. Check the hel
 #. **When and where:** The start, end and location. Changing the start date moves the end date with it. If only the
    date is known, tick `Time not known yet`; pages then show the date with "time TBD". Fill in `Setup complete by` only
    when the client gave a real deadline. Plan LNL's own setup as an occurrence named "Setup" on the event's `Schedule`
-   tab, so setup crew can check in to it. The 25Live reference code is on the event's 25Live page.
+   tab, so setup crew can check in to it. The 25Live reference code is on the event's 25Live page. A day more than two
+   years ahead or more than a year back is asked about first; if it is right, click the button again. Moving an event to
+   another day later on takes its occurrences and its crew's call times along, and its crew are told. Check the
+   `Schedule` tab if only part of it moved.
 #. **People:** The *requester* is the one person LNL talks to about the event, and the client emails go to them. The
    *clients* are the organizations it is for. The *LNL contact* is responsible for it overall; left empty, a new event
    gets the one its program or kind names. Type a name in a box and pick it from the results. A box that takes one name
    shows it in the box, with an × to change it; *Clients* takes several, each shown above the box with its own ×. If the
    requester isn't a member of one of the clients, you are asked after saving whether to add them. Only do that for
    someone who should see that client's events and billing. Under the clients, each one's details on file are shown, and
-   the payer's too: its email, person in charge, phone and worktag. Check them with the client while you have them, and
+   the payer's too: its email, owner, phone and worktag. Check them with the client while you have them, and
    use `Edit client` (it opens in a new tab) to fix anything; the panel catches up when you come back.
 #. **Billing:** On a new event this is folded under one line saying what it will use, because the usual choices are
    nearly always right. Click `Change` to open it. The *payer* is the organization that is billed, which can be

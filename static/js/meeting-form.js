@@ -11,6 +11,7 @@
 //   unticked when the list is drawn again, and after a save the form sent back
 //   with an error (meeting-ticked: the dates that were ticked then).
 //   The most dates it lists is the form's data-repeat-most (meetings.forms.REPEAT_LIMIT, less the first).
+// - On Edit, the tick box about emailing the types' lists shows only while the type is another one.
 // It waits for the whole page, as it did when it was written in the page.
 document.addEventListener('DOMContentLoaded', function () {
     'use strict';
@@ -95,6 +96,12 @@ document.addEventListener('DOMContentLoaded', function () {
     if (type && !form.querySelector('[name=attendance]')) {
         type.addEventListener('change', function () { fill(true); });
         if (date) { date.addEventListener('change', function () { fill(false); }); }
+    }
+    var tell = form.querySelector('.lnl-tell-types');
+    if (type && tell) {
+        var offerTell = function () { tell.hidden = type.value === tell.getAttribute('data-saved-type'); };
+        type.addEventListener('change', offerTell);
+        offerTell();
     }
     if (start && end) {
         start.addEventListener('change', function () {

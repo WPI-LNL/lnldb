@@ -20,7 +20,7 @@ agendas, attendance and files.
    once, the Secretary uses `Make this term's meetings` under `Terms and meetings` instead.
 #. Pick the `Date`, then the `Start` and `End` times. Moving the start moves the end with it, so the meeting keeps its
    length. The end has to be after the start on the same day.
-#. Choose the `Location`. If the meeting will be virtual, select `Zoom – Virtual Meeting`.
+#. Choose the `Location`. If the meeting will be virtual, select `Zoom - Virtual Meeting`.
 #. To add the same meeting every week, or every two weeks, choose it in `How often`, under `Repeat it`, and pick the
    last date in `Until` (filled in with the term's last day of classes when the Secretary has set the meeting for the
    term). The page lists every date it will add; untick any you want to skip (a holiday, a break). One repeat adds up
@@ -37,7 +37,11 @@ deleting a meeting that is already over sends nothing.
    listed at the left on a wide screen. Click one to jump to it.
    For attendance, see :ref:`Update Attendance <Update Attendance>`.
 #. Click `Save changes`. If you changed the date, the times or the room, everyone who gets invites for that kind of
-   meeting gets an updated one. If you changed the type, nobody is told, so tell people yourself.
+   meeting gets an updated one. If you changed the type,
+   tick `Email about the new type` to send an invite to those who get the new type's and a cancellation to those who only
+   got the old one's. Left alone, nobody is told.
+   If a notice for the meeting already went out, the page offers to write a new one.
+   If someone else saved the same box while you had the page open, yours isn't saved yet: check it and save again.
 
 Once someone has signed in, the meeting page shows how many active members came, out of all active members (the Active
 group as it is today).
@@ -45,7 +49,8 @@ group as it is today).
 **To delete a meeting:**
 
 #. Open the meeting, click `More`, then `Delete meeting`.
-#. Confirm. Everyone who gets invites for that kind of meeting gets a cancellation for their calendars.
+#. Confirm. Everyone who gets invites for that kind of meeting gets a cancellation for their calendars. If a notice already
+   went out, its readers aren't told, so the page offers to write a new one first.
 
 A meeting with closed minutes or closed files can be deleted only by someone who may see them.
 
@@ -62,4 +67,4 @@ results to add them.
 
 Each person added shows above the box with an × after their name; click the × to take them off the list.
 
-`Last Modified: December 22, 2026`
+`Last Modified: December 25, 2026`

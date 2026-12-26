@@ -29,7 +29,9 @@ How it works
   or one that can't be written out at all (``name@``), is logged and left out, and the rest still go. An invite's times
   are in UTC (``events.cal.generate_ics``), the same for a meeting just saved as for one read back, so the file names no time
   zone it would have to describe. A meeting that is already over sends nothing when it is added, corrected
-  or deleted. Saving a new date, time or room sends an update, and ``DeleteMeeting.form_valid`` sends the cancellation, so a
+  or deleted. Saving a new date, time or room sends an update.
+  A new type tells nobody unless *Email about the new type* is ticked (``_send_retyped``): then those who only get the new
+  type's invites get one, those who only got the old type's get a cancellation, and those who get both an update. ``DeleteMeeting.form_valid`` sends the cancellation, so a
   meeting is deleted only by posting that form.
   Calendar files carry a link back to the page (``events.cal.generate_ics``, shared with events).
 - **Closed minutes and closed files** need ``meetings.view_mtg_closed`` everywhere: on the meeting's page and its
@@ -55,11 +57,19 @@ How it works
   when the mail server can't be reached. Once
   the meeting has started it stops trying: the notice is recorded as not sent, the meeting page shows *Not sent*, and
   the Secretary's list is emailed, so a time less than 15 minutes before the meeting (``notices.SENT_EVERY``), which the
-  job could miss, or after it starts is refused. It goes with the events that were
+  job could miss, or after it starts is refused. A crew list may be set for after its meeting, and is tried for a day past
+  its time instead (``notices.last_try``). One with no events ticked asks first, with a box to send it anyway. A notice goes with the events that were
   ticked, as they are when it sends; to change which, edit it. A crew list's ``sent_at`` is when it went, and a meeting
   notice's sends are in ``AnnounceSend``. The time starts blank when 32 hours before the meeting has passed. Moving a
   meeting (*Edit*, or moving a term's meetings) doesn't change a waiting notice, which was written with the old day and
-  time, so it warns with a link to the notice (``notices.warn_if_waiting``).
+  time, so it warns with a link to the notice (``notices.warn_after_moving``). One that already went out can't be changed, so
+  moving its meeting warns with a link to write a new one, and the meeting's delete page says the same first
+  (``notices.already_out``).
+- **A notice's web page** needs no login, nor does its *Add to calendar* (``emails.views.meeting_calendar``), found by the
+  same unguessable id. The file has the meeting's name, place and times and a link back to that page. The members' file,
+  ``meetings:invite``, still needs ``meetings.view_mtg``.
+- **The Meetings page** keeps a meeting under *Coming up* until it ends, its start plus its length. Every meeting has a
+  length, an hour unless set.
 - **A new notice's defaults:** it goes to the mailing list ticked *Default* in the admin
   (``TargetEmailList.is_default``, LNL General Body); the events from the meeting on start ticked and those before it
   don't; each event is offered with its day before its name, since a film's nights share a name; and a meeting notice's

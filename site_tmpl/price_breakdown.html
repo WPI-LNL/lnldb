@@ -80,15 +80,15 @@
     {% endif %}
 
     {% if event.uses_new_discounts %}
-        {% for fee_percent, value in event.fee_values.items %}
+        {% for row, percent, value in event.fees_listed %}
             <tr>
-                <td>{{ fee_percent.0.name }} ({{ fee_percent.1|floatformat }}% of {{ fee_percent.0.categories.all|join:", " }})</td>
+                <td>{{ row.item }} ({{ percent|floatformat }}% of {{ row.covers.values|join:", " }})</td>
                 <td class="lnl-num">${{ value|floatformat:2|intcomma }}</td>
             </tr>
         {% endfor %}
-        {% for discount_percent, value in event.discount_values.items %}
+        {% for row, percent, value in event.discounts_listed %}
             <tr>
-                <td>{{ discount_percent.0.name }} ({{ discount_percent.1|floatformat }}% of {{ discount_percent.0.categories.all|join:", " }})</td>
+                <td>{{ row.item }} ({{ percent|floatformat }}% of {{ row.covers.values|join:", " }})</td>
                 <td class="lnl-num text-danger-emphasis">-${{ value|floatformat:2|intcomma }}</td>
             </tr>
         {% endfor %}

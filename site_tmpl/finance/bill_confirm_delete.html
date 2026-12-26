@@ -1,6 +1,8 @@
 {# The last step before a bill or a multi-bill is deleted. #}
 {% extends 'finance/base_billing.html' %}
 
+{% block area_bar %}{% endblock %}
+
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
 
 {% block page %}

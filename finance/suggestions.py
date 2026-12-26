@@ -2316,7 +2316,7 @@ def _shared_isd_warning(bills):
     """ What a payment row says when its ISD is recorded on more than one bill. """
     if not bills:
         return ''
-    from finance.billing_forms import bill_label
+    from finance.billing import bill_label
 
     return ('ISD %s is recorded on %s, so nothing is filled in. Split the payment between them.'
             % (bills[0].isd_number, ' and '.join(bill_label(bill) for bill in bills)))

@@ -2,6 +2,8 @@
 {% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 
+{% block area_bar %}{% endblock %}
+
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% if txn %}{% url 'finance:txn-detail' txn.pk %}{% else %}{% url 'finance:ledger' %}{% endif %}">&larr; {% if txn %}Workday line{% else %}Ledger{% endif %}</a>{% endblock %}
 
 {% block page %}

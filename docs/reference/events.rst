@@ -152,17 +152,26 @@ a client who wants theirs called off asks LNL. The VP's list, the crew and anyon
 if it is reopened. The start of a confirmed event that has started stays as it is for the client, too
 (``forms.may_move``).
 
-**Moving an event** on its Edit page changes only its own start and end. When the day changes, the next page says what is
-still at its old times (nearer the old start than the new one): its parts, its crew's call times, the times stagehands
-gave, and a *Happened* status on an event that is now to come, each linked to where this person can change it
-(``mkedrm._say_what_stayed``).
+**Moving an event** to another day, on Edit or at Confirm, takes its parts, its crew's call times and the times stagehands
+gave with it (``events/moving.py``). They move by the same number of days and keep their time of day, whatever they were,
+so moving it back puts everything where it was. A new hour on the same day moves none of them, and *Setup complete by* is
+a box on both pages, so what is typed there stands. The next page says what moved, each a link for whoever may change it,
+and says so when an event marked *Happened* is now to come. Its crew hear once a save that it moved, day or hour: everyone
+in a position or signed up, as each one's preferences say, except whoever moved it and a chief who gets the message about
+the edit, which then says the same. Nobody is told about a test, an event that is off, or one that was and stays in the
+past, and someone who signed up before the event was hidden from them isn't told either.
+
+**A day that looks wrong is asked about.** More than two years ahead or more than a year back is probably a slip in the
+year, so New, Edit, Confirm and Duplicate say so at the box and save nothing. Sending the same days again goes through
+(``forms.ask_about_far_days``). An event whose day nobody changed is never asked about.
 
 **Two people on one page.** Edit, Confirm, Review, Services and a report that is already in carry a mark of what each box
-held when the page was opened (``forms.SinceOpened``). A save that would write over something changed since comes back
-unsaved and says what that is now. A box this person changed keeps what they typed, the rest hold what is saved, and
-saving again goes through. A page sent without marks saves as it is. Two things never hold a save back: what the same
-page saved itself, for someone who goes Back to it to mend a word, and a box the site fills by itself (who can see the
-event, its automatic discounts) that this person didn't touch, which keeps what it holds now.
+held when the page was opened (``data/since_opened.py``, which the other apps' forms use too). On Edit and Services a box
+this person didn't touch keeps what someone else saved in it, without a word, and the save comes back unsaved only when
+both changed the same box. Confirm, Review and a report come back over any change, since what is agreed to there is the
+whole page. The page that comes back says what each changed box is now, keeps what this person typed, and goes through when
+it is saved again. A page sent without marks saves as it is, and so does what the same page saved itself, for someone who
+goes Back to it to mend a word.
 
 **Not ours, keep on calendar** is for an event that still happens without LNL. It becomes a Placeholder on the same row,
 keeps its status, shows on the members' calendar, and drops out of the crew and billing lists and the ones waiting for
@@ -174,23 +183,26 @@ confirmed or turned down, but not the *Not ours* ones. *Gear still
 out* lists the rentals of LNL's gear with a line ticked Out and not Back.
 
 ``BaseEvent.status`` is the word pages and calendars show: the status, and once the event is reviewed, where its bill is
-(To Be Billed, Awaiting Payment, Paid, No Bill Needed). It reads the event's bills, multi-bills and *No bill needed*
+(To be billed, Awaiting payment, Paid, No bill needed). It reads the event's bills, multi-bills and *No bill needed*
 record, so a list that shows it fetches them with the events through ``events.models.with_bills``, or each reviewed
 event costs up to five queries. A list that shows services or crew chiefs passes its page of events through
 ``events.models.with_2012`` too, because a 2012 event keeps those on itself. *Paid* goes by the
 latest bill, as finance's pages do (:func:`~finance.calculators.latest_bill`): an event whose first bill was paid and
-which was then billed again is Awaiting Payment until the new bill is paid. ``events.progress.next_step`` says
+which was then billed again is Awaiting payment until the new bill is paid. ``events.progress.next_step`` says
 what happens next as a sentence for the top of the event page. ``events.progress.tab_flags`` puts the same thing on the
 tab it concerns: crew chiefs still needed on Crew before the event, reports still due on Reports after it. Both, and the
 *Upcoming* and *Pending billing review* lists, take an event to end with its last part, such as a strike, as the job
 that marks events Happened does.
 
-The event's client reads sentences of their own once it is reviewed (``views/flow._clients_step``), with a button to the
-Workday form for whoever it is open to. Officers, and anyone else who sees every event's billing, never read them, even
-on an event they entered. The link in the bill email stops working once a worktag is in, and then says so.
+The event's client reads sentences of their own, at every status: ``progress.clients_next_step`` until the review, and
+then ``views/flow._clients_step``, with a button to the Workday form for whoever it is open to. Their page also leaves out
+what officers and crew still have to do: the marks on the Crew and Reports tabs, a price that needs fixing, a quote to make
+again. On a rental, *N not back* stays, since they are who has the gear. A crew chief of the event who is also one of its
+client's people reads what crew do until the review, and the client's sentences after it. Officers, and anyone else who sees every event's
+billing, never read them, even on an event they entered. The link in the bill email stops working once a worktag is in, and then says so.
 
 A canceled event whose costs are billed (``costs_billed``) has the status of its bill, so lists put *Canceled* before it
-(``status_marks.off_mark``) and ``next_step`` starts with it. It is on the *Canceled and declined* list, not *Upcoming*.
+(``status_marks.off_mark``) and ``next_step`` starts with it. *Upcoming* leaves out every event that was called off: they are on the *Canceled and declined* list.
 
 Crew
 ----
@@ -229,7 +241,8 @@ against trainings. Code reads the tier and the department, never a role.
   saving warns when a department has two leads (``crew.double_leads``).
 - A new row starts as a crew chief.
 - *Needs a chief* (``crew.chief_gaps``, ``lists.needs_chief``) means the event has no chief, books a department no chief
-  covers, or has a chief row still wanted. The event page, the list and the daily email all use it.
+  covers, or has a chief row still wanted. A chief whose account is deactivated stays on the crew and doesn't count
+  (``crew.coming_chiefs``), so the event needs one again. The event page, the list and the daily email all use it.
 - The crew of a group is copied to each of its events. A later change to the group's person follows to the events that
   still had the old one and aren't closed, canceled or declined. Someone already in that department of an event's own crew keeps their own row there.
 - Being put on an event's crew sends chiefs and assigned crew alike an email with the workorder and a calendar invite, a
@@ -510,7 +523,10 @@ lines without them.
 
 **Prices freeze** (``events/pricing.py``) when a quote is made, or else when the event is billed, alone or on a
 multi-bill. Each service, extra, fee and discount keeps its price or percentage on its own row, and the rental fee's
-percentage goes on the event, so a price list can change without touching it. A gear line's price is typed, so it needs
+percentage goes on the event, so a price list can change without touching it. Which categories a fee or discount covers is
+kept on its row too (``frozen_categories``), and each service's and extra's own category on its (``frozen_category``), so
+changing either in the admin leaves a quote alone. That part began with migration 0103. An event quoted or billed before
+it has none kept, and its discounts go by today's categories until it is quoted or billed again. A gear line's price is typed, so it needs
 no freezing, but a priced line with no ``periods`` gets the number worked out from the dates, so moving them later
 doesn't change what was quoted. Before that, prices are read live from the list. A line added or changed after the
 freeze takes today's price until the next quote or bill, and the Billing tab names it. *Reprice*
@@ -603,7 +619,8 @@ Permissions come from two places, and most views check both:
   sends no signal, so code that changes an event's crew, clients or hours that way must not ask the same event object
   afterwards: load the event again.
 
-The Django admin's event pages show all of an event, so they open only for someone who holds
+The Django admin's event pages show all of an event, and its pages of hours, reports, quotes, extras and survey answers
+name the events they are about, so they open only for someone who holds
 ``view_hidden_event``, ``event_view_sensitive`` and ``view_event_billing`` as well as the admin's own permission
 for the model (``admin.SeesAllOfAnEvent``). Officers hold all three.
 
@@ -628,14 +645,18 @@ The ties, in short:
    * - Anyone with hours on it
      - View it, and leave a note for next time. How to reach the requester isn't shown for hours alone: it takes any other
        tie to the event, being signed up for it, or the site-wide ``events.view_events``
-   * - People of the client being billed, and whoever is in charge of it
-     - View it, even before it is confirmed. They hold ``bill_event`` on it, which lets someone who also sees its
-       billing details (the contact and the client's people do) open its quote and bill before it is confirmed;
-       making and sending a bill take it site-wide
+   * - The payer's associated people and its owner
+     - View it, even before it is confirmed, with its billing details, quote and bill. They hold ``bill_event`` on it,
+       which opens its quote and bill that early; making and sending a bill take it site-wide. They change nothing. A
+       group's quote is still only for someone who can see the billing of every event in it
    * - Client's associated people (on the client)
      - View it, its events, members and billing, start a transfer
    * - Client's owner (on the client)
      - The above, plus edit it, its billing and its people
+
+These rules are asked in the order ``PERMISSION_LOGICS`` lists them, the ones that read the least first, and the first yes
+ends it. ``data.backends.in_order`` keeps that order the same in every server process, where the library's own set did not.
+A new rule goes where its cost puts it; the order never changes an answer.
 
 The event edit form (``InternalEventForm2019``) is a ``FieldAccessForm`` (``data/forms.py``): each field is editable,
 read-only or hidden depending on these permissions, so one form serves a chief, the VP and the Treasurer. On the
@@ -867,10 +888,12 @@ Client categories
 
 Each client has a category (``ClientCategory``): WPI Student Organization, WPI Department, External, Joke/Test or LNL
 itself to start with, edited in the admin by officers who can open it (migration 0102). Officers set it on the client form; a client's own form doesn't have it. Code
-reads a category's boxes, never its name. *Expects SGA funding* warns both ways (``clients.sga_warning``): when such a client pays for an event that isn't ticked SGA-funded,
-and when an event is ticked SGA-funded but its payer's category doesn't expect it, which would charge nobody for LNL's
-services. LNL's own events, and payers with no category, are left out. The warning shows to whoever may set SGA-funded
-(``edit_event_fund``) after saving an event and on its Billing tab, and to everyone at Confirm, which still goes ahead,
+reads a category's boxes, never its name. A warning comes both ways (``clients.sga_warning``). One is when an event that isn't ticked SGA-funded would charge a
+client that counts as a student organization (below: its category, else its Workday fund) or whose category *Expects SGA
+funding*. The other is when an event is ticked SGA-funded but its payer's category is neither, which would charge nobody
+for LNL's services. LNL's own events are left out, and SGA-funded for a payer with no category. Finance asks the same on *New bill*, on a
+multi-bill and on its email. The warning shows to whoever may set SGA-funded
+(``edit_event_fund``) after saving an event and on its Billing tab, and to everyone at Confirm and Review, which still go ahead,
 because a student organization can pay from its own money and SGA can pay for something unusual.
 
 The category never decides what an event is charged; *SGA-funded* does. It does decide what finance and analytics count
@@ -891,7 +914,7 @@ The Clients page lists clients that aren't archived, filtered by category. Whoev
 admin. Archived clients are left out of the client pickers.
 
 On the New and Edit event pages, whoever can see clients gets a panel under *Clients* for each client and the payer
-picked: email (flagged when there is none), person in charge, phone, fund and worktag for those who see billing, when it
+picked: email (flagged when there is none), owner, phone, fund and worktag for those who see billing, when it
 last changed, and *Edit client* in a new tab (``orgs.details_for_event_form``, ``static/js/client-details.js``). It is
 fetched again as the pickers change and when the page is shown again, so details fixed in the other tab appear. That is
 the time to bring a client's details up to date, with the client on the phone or in the email being typed in.
@@ -905,11 +928,12 @@ Survey
 ------
 
 Once an event has happened, a scheduled job emails its requester the post-event survey, unless the event's *Send the survey*
-box is off, its kind isn't client facing or is priced from its pull list, it is LNL's own or it ended more than 30 days
-ago. ``events/surveys.py`` has the rules: the requester, the client's people and anyone with the emailed link can
+box is off, its kind isn't client facing or is priced from its pull list, it is LNL's own, its requester's account is deactivated or it ended more
+than 30 days ago. An event put back to Confirmed after its survey went out sends a new one once it has happened, but only
+if nobody answered the first (``surveys.answered``). ``events/surveys.py`` has the rules: the requester, the client's people and anyone with the emailed link can
 answer, signed in, once each, for 60 days, whether the event is closed or not. The Survey row on the event page's
 Detail tab goes by the same rule (``surveys.plan``, which a test holds to ``surveys.due``): *Sent*, *Will be sent* only while the job could still pick the event
-up, and otherwise *Will not be sent*, with the reason when it is only that the requester has no email address. Each answer is emailed to the VP's list,
+up, and otherwise *Will not be sent*, with the reason when it is only that the requester has no email address or a deactivated account. Each answer is emailed to the VP's list,
 with a link to the event's Survey tab. The Surveys page's response rate is out of the past year's events whose requester is asked (``surveys.asked``: the box on, a requester with an email address, not canceled with its costs billed), plus any other that was answered anyway. A page that comes back because a question was missed keeps the ratings already
 picked.
 
@@ -1045,6 +1069,9 @@ Workflow
     :members:
 
 .. automodule:: events.edits
+    :members:
+
+.. automodule:: events.moving
     :members:
 
 .. automodule:: events.tell

@@ -482,10 +482,10 @@ class FundingPageTests(FinanceViewTestCase):
         response = self.client.get(reverse('finance:fr-list'))
         content = response.content.decode()
         self.assertIn('>SGA Funding</a>', content)
-        # On the page, not in the finance bar every page shares.
-        self.assertIn('lnl-page-actions', content)
-        bar = content.split('lnl-areabar')[1].split('lnl-page-head')[0]
-        self.assertNotIn('?kind=budget', bar)
+        # This tab's own, beside the two every finance page shares.
+        own = content.split('lnl-tab-actions')[1].split('lnl-area-action-label')[0]
+        self.assertIn('?kind=budget', own)
+        self.assertNotIn('?kind=budget', self.client.get(reverse('finance:dashboard')).content.decode())
         self.assertIn('?kind=request', content)
         self.assertIn('?kind=budget', content)
         self.assertNotIn('New request', content)

@@ -34,6 +34,7 @@
     --lnl-border-soft: #eceff1;
     --lnl-border: #dfe3e8;
     --lnl-border-strong: #cbd2d9;
+    --lnl-field-border: #808c98;      /* the edge of a box to type in or pick from: 3:1 on every surface above */
 
     /* The ordinary button: a soft gray fill, a step darker than any panel it sits on. */
     --lnl-button-bg: #e9edf1;
@@ -152,6 +153,7 @@
     --lnl-border-soft: #30363d;
     --lnl-border: #3a414a;
     --lnl-border-strong: #4b545e;
+    --lnl-field-border: #75808c;
 
     --lnl-button-bg: #383f47;
     --lnl-button-bg-hover: #454e58;
@@ -260,6 +262,9 @@ html { font-size: 87.5%; }
 /* A menu's heading (the name over the account menu): Bootstrap's gray for it is one color in both modes, 3.2:1 on a
    dark menu, and the top bar's menus are always dark. */
 .dropdown-menu { --bs-dropdown-header-color: var(--bs-secondary-color); }
+/* The edge of a box is what shows where to type, so it is darker than the lines of a card or a table. */
+.form-control, .form-select, .input-group-text { border-color: var(--lnl-field-border); }
+.form-control:focus, .form-select:focus { border-color: var(--bs-primary); }  /* Bootstrap's pale blue is fainter than the edge it replaces */
 /* A box is the height of a standard button (30px), so a field and its button line up. */
 .form-control, .form-select, .input-group-text { padding-top: 4px; padding-bottom: 4px; }
 .form-control-sm, .form-select-sm { padding-top: 1px; padding-bottom: 1px; font-size: var(--lnl-fs-caption); }
@@ -633,7 +638,8 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-search .form-control { padding-left: 1.9rem; min-width: 14rem; }
 /* Every area and the search box have to fit beside each other where the bar has only just stopped folding. */
 @media print, (min-width: 992px) and (max-width: 1199.98px) {
-    .lnl-search .form-control { min-width: 0; width: 9rem; }
+    .lnl-search { flex: 0 1 11rem; min-width: 9rem; }  /* its words in full, unless a long name beside it needs the room */
+    .lnl-search .form-control { min-width: 0; }
     .lnl-search kbd { display: none; }
 }
 
@@ -673,7 +679,12 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     .lnl-tabs, .lnl-views, .fin-subnav, .lnl-scroll-tabs { padding-right: 1.5rem; }
     .lnl-tabs, .lnl-views { width: max-content; min-width: 100%; }  /* or the end padding isn't part of what scrolls */
 }
-.lnl-area-actions { flex: 0 0 auto; display: flex; gap: .4rem; }
+.lnl-area-actions, .lnl-tab-actions { flex: 0 0 auto; display: flex; gap: .4rem; }
+/* Where the tabs don't fit beside them (admin.nav.html measures it), the page's buttons keep only their icons, then the
+   area's. The words stay for screen readers, and as the button's tooltip. One with no icon keeps its words. */
+.is-tight .lnl-tab-actions .btn:has(> .bi) { display: flex; align-items: center; height: 100%; font-size: 0; }
+.is-tight .lnl-tab-actions .btn > .bi, .is-tight .lnl-tab-actions .btn::after { font-size: var(--lnl-fs-body); }
+.is-tighter .lnl-area-action-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .lnl-viewbar {
     padding-top: .5rem;
@@ -736,21 +747,16 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     .lnl-page-actions > .btn-link:first-child { margin-left: calc(-1 * var(--bs-btn-padding-x)); }  /* its words line up with the title */
 }
 
-/* A page a tab opens (is-tab, from data/navigation.py). The lit tab already names it, so its title is kept for screen
-   readers and paper, and what is left is one line: the page's facts at the left and its buttons at the right. The line
-   is as tall as a button whatever is on it, so the page starts at the same height on every tab. */
+/* A page a tab opens (is-tab, from data/navigation.py). The lit tab already names it and its buttons are in the tab row,
+   so its header is kept for screen readers and paper, and the page starts right under the tabs. Home keeps its greeting. */
 @media screen {
-    .lnl-page-head.is-tab { position: relative; align-items: center; min-height: 2.1429rem; margin-bottom: .75rem; padding-bottom: 0; border-bottom: 0; }
-    .lnl-page-head.is-tab > .lnl-page-heading { flex: 0 1 auto; }
-    .lnl-page-head.is-tab:not(.is-greeting) .lnl-page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .lnl-page-head.is-tab.is-greeting > .lnl-page-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; }
-    .lnl-page-head.is-tab .lnl-page-sub { margin-top: 0; }
-    .lnl-page-head.is-tab > .lnl-page-actions { margin-left: auto; }
+    .lnl-page-head.is-tab:not(.is-greeting) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+    .lnl-page-head.is-greeting { margin-bottom: .75rem; padding-bottom: 0; border-bottom: 0; }
+    .lnl-page-head.is-greeting > .lnl-page-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; }
+    .lnl-page-head.is-greeting .lnl-page-sub { margin-top: 0; }
     .lnl-page-head.is-tab + .lnl-rows { border-top: 1px solid var(--bs-border-color); }
-    /* In an area where no tab has anything to put on the line, there is none. */
-    .lnl-page-head.is-tab.is-bare { min-height: 0; margin-bottom: 0; }
+    .lnl-page-head.is-tab + .lnl-empty, .lnl-page-head.is-tab + .lnl-section > .lnl-empty:first-child { margin-top: 0; }
 }
-@media screen and (pointer: coarse) { .lnl-page-head.is-tab:not(.is-bare) { min-height: 3.1429rem; } }
 
 /* ---- Sections and row lists (Home, and any page that lists things to act on) ------
    A section is a heading, an optional count and a "see all" link, then rows. A row is
@@ -1498,12 +1504,29 @@ span.flatpickr-weekday {
 .lnl-new-services td { vertical-align: top; }
 .lnl-new-services .lnl-row-add { margin-bottom: 0; }
 .lnl-new-services + .lnl-extras-fold { margin-top: 1rem; }
-@media screen and (max-width: 767.98px) {
+@media screen and (max-width: 767.98px), screen and (max-width: 991.98px) and (pointer: coarse) {
     .lnl-new-services thead { display: none; }
     .lnl-new-services :is(table, tbody, tr, td) { display: block; width: 100%; }
     .lnl-new-services tr { position: relative; padding: .5rem 2.5rem .75rem 0; border-bottom: 1px solid var(--bs-border-color); }
     .lnl-new-services td { padding: .25rem 0; border: 0; background: none; }
     .lnl-new-services td.lnl-row-remove { position: absolute; top: .5rem; right: 0; width: auto; }
+}
+/* Bulk add films' weeks: on a phone each is a card, its Saturday over the film over the seven days in one line, each tick
+   box under its day's name. */
+@media screen and (max-width: 767.98px) {
+    .lnl-weeks > thead { display: none; }
+    .lnl-weeks, .lnl-weeks > tbody { display: block; }
+    .lnl-weeks > tbody > tr {
+        display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: .5rem;
+        position: relative; padding: .75rem 0; border-bottom: 1px solid var(--bs-border-color);
+    }
+    .lnl-weeks > tbody > tr > td { display: block; grid-column: 1 / -1; padding: 0; border: 0; background: none; box-shadow: none; }
+    .lnl-weeks > tbody > tr > td:first-child { font-weight: 600; }
+    .lnl-weeks > tbody > tr > td[data-col="day"] { grid-column: auto; text-align: center; }
+    .lnl-weeks > tbody > tr > td[data-label]::before {
+        content: attr(data-label); display: block; margin-bottom: .15rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption);
+    }
+    .lnl-weeks > tbody > tr > td.lnl-row-remove { position: absolute; top: .5rem; right: 0; }
 }
 /* Each category's extras table lines its price and how-many columns up with the others. */
 .lnl-extras-table { table-layout: fixed; }
@@ -1514,15 +1537,15 @@ span.flatpickr-weekday {
 }
 /* The editor's own sheet loads after this one, so these say :root to win. */
 :root .EasyMDEContainer .CodeMirror-placeholder { opacity: 1; color: var(--bs-secondary-color); }
+:root .EasyMDEContainer :is(.editor-toolbar, .CodeMirror) { border-color: var(--lnl-field-border); }
 :root .cm-s-easymde :is(.cm-link, .cm-url) { color: var(--bs-secondary-color); }
 textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMirror) { border-color: var(--bs-form-invalid-border-color); }
 [data-bs-theme="dark"] .EasyMDEContainer .CodeMirror {
     background: var(--bs-body-bg);
     color: var(--bs-body-color);
-    border-color: var(--bs-border-color);
 }
 [data-bs-theme="dark"] .EasyMDEContainer .CodeMirror-cursor { border-color: var(--bs-body-color); }
-[data-bs-theme="dark"] .editor-toolbar { border-color: var(--bs-border-color); background: var(--bs-tertiary-bg); }
+[data-bs-theme="dark"] .editor-toolbar { background: var(--bs-tertiary-bg); }
 [data-bs-theme="dark"] .editor-toolbar button { color: var(--bs-body-color) !important; }
 [data-bs-theme="dark"] .editor-toolbar button:hover, [data-bs-theme="dark"] .editor-toolbar button.active {
     background: var(--bs-secondary-bg);
@@ -1934,7 +1957,7 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
         left: 0;
         border-left: 3px solid var(--lnl-projection);
     }
-    :is(.lnl-table-wrap, .table-responsive):has(> :is(.lnl-stack-table, .lnl-lines:not(.lnl-new-services *))) { overflow-x: visible; }
+    :is(.lnl-table-wrap, .table-responsive):has(> .lnl-stack-table) { overflow-x: visible; }
 }
 /* lnl-pin-first: a grid read across (who holds each training) keeps its first column in place on a phone while the
    rest scrolls under it. */
@@ -2149,7 +2172,7 @@ div > .lnl-more:last-child { margin-bottom: 1rem; }
     padding: 4px 4px 4px .75rem;
     font-size: var(--lnl-fs-body);
     line-height: 1.5;
-    border: var(--bs-border-width) solid var(--bs-border-color);
+    border: var(--bs-border-width) solid var(--lnl-field-border);
     border-radius: var(--bs-border-radius);
     background: var(--bs-body-bg);
 }
@@ -2261,9 +2284,10 @@ input.form-select::placeholder { color: var(--bs-secondary-color); }  /* crispy 
     font-size: var(--lnl-fs-caption); }
 .lnl-file-kept a { overflow-wrap: anywhere; }
 .lnl-file-clear { display: inline-flex; align-items: center; gap: .35rem; color: var(--bs-secondary-color); font-weight: 400; }
-/* On a phone each line is a stack, every box under its column's name and the X at the top right, so nothing hides off
-   the side of the screen. The services page's new lines have their own stack (.lnl-new-services). */
-@media screen and (max-width: 767.98px) {
+/* On a phone or a touch tablet each line is a stack, every box under its column's name and the X at the top right, so
+   nothing hides off the side of the screen. The services page's new lines have their own stack (.lnl-new-services). */
+@media screen and (max-width: 767.98px), screen and (max-width: 991.98px) and (pointer: coarse) {
+    :is(.lnl-table-wrap, .table-responsive):has(> .lnl-lines:not(.lnl-new-services *)) { overflow-x: visible; }
     .lnl-lines:not(.lnl-new-services *) > thead { display: none; }
     .lnl-lines:not(.lnl-new-services *),
     .lnl-lines:not(.lnl-new-services *) > tbody,
@@ -2413,39 +2437,54 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
     .modal-header .btn-close { position: relative; }
     .modal-header .btn-close::after { content: ""; position: absolute; inset: -.75rem; }
 
-    .lnl-row-title, .lnl-row-tag a, .lnl-section-more, .lnl-jumps a, a.lnl-card-note, .table a:not(.btn), .lnl-links a, .lnl-goto a, summary > a,
-    :is(.card-title, .lnl-section-title, .lnl-subsection-title, .lnl-opening-what, .lnl-stat-sub) > a, .lnl-film-showings a,
-    .lnl-tap-list > li > a, .fin-kv dd a, :is(.card-body, .card-body > p, .card-header) > a:not(.btn), .tab-pane p > a:only-child,
-    .lnl-page-sub a:not(.btn), .lnl-section-note a, .alert a:not(.btn), .lnl-footer a {
+    .lnl-row-tag a, .table a:not(.btn), .lnl-film-showings a, .fin-kv dd a, :is(.card-body, .card-body > p) > a:not(.btn),
+    .lnl-page-sub a:not(.btn), .lnl-section-note a, .alert a:not(.btn) {
         padding-top: .6rem;
         padding-bottom: .6rem;
     }
+    /* A link that stands alone, the only one in its cell or on its line, is 38px. One among words keeps the size above,
+       or it would answer for the line over it. */
+    .lnl-row-title, .lnl-section-more, .lnl-jumps a, a.lnl-card-note, .lnl-links a, .lnl-goto a, summary > a, .lnl-tap-list > li > a,
+    :is(.card-title, .lnl-section-title, .lnl-subsection-title, .lnl-opening-what, .lnl-stat-sub, .card-header) > a:not(.btn),
+    .table a:not(.btn, a ~ a, a ~ * > a, :has(~ a, ~ * > a)), .tab-pane p > a:only-child, .lnl-page-sub > div > a:only-child, .lnl-file-kept a, .lnl-footer a {
+        padding-top: .8rem;
+        padding-bottom: .8rem;
+    }
+    .table thead a:not(.btn), .card-header > a.lnl-card-note { padding-top: .95rem; padding-bottom: .95rem; }  /* smaller type */
+    /* A row with a link is as tall as the link, so a press near its edge is never the next row's. */
+    .table > :not(caption) > * > :where(:has(> a:not(.btn), > * > a:not(.btn)), thead > :has(a) > *) { padding-top: .66rem; padding-bottom: .66rem; }
+    .lnl-facts-table > tbody > :has(> td > a:not(.btn), > td > * > a:not(.btn)) > th { padding-top: .66rem; }  /* level with the value */
     /* Links and tick boxes listed one under the other, with room between two. */
-    .lnl-tap-list > li { padding: .5rem 0; }
+    .lnl-tally a, .lnl-form-nav a { padding-top: .7rem; padding-bottom: .7rem; }
+    .lnl-tap-list > li, .lnl-links li { padding-top: .7rem; padding-bottom: .7rem; }
     .alert li:has(> a:not(.btn)) { padding: .45rem 0; }
     .lnl-page-sub > div { padding: .35rem 0; }  /* a line of links under the header: room between two */
     .lnl-film-showings li { padding-top: .35rem; padding-bottom: .35rem; }
     .lnl-film-showing-card-nights a { padding-top: .4rem; padding-bottom: .8rem; }  /* nearer its own night */
     .lnl-repeat-list { row-gap: .75rem; }
-    .table-sm > tbody > tr > * { padding-top: .5rem; padding-bottom: .5rem; }  /* room between one row's link and the next */
     .lnl-page-back { margin-top: -.75rem; padding: .75rem .75rem .75rem 0; margin-bottom: -.6rem; }
-    summary:not(.btn, .lnl-fold > summary) { padding-top: .6rem; padding-bottom: .6rem; }
+    summary:not(.btn, .lnl-fold > summary) { padding-top: .85rem; padding-bottom: .85rem; }
     /* The × in a chip or a picker answers beyond its mark. */
     .lnl-picker-remove { position: relative; }
     .lnl-picker-remove::after { content: ""; position: absolute; inset: -.75rem -.5rem; }
 
-    /* The larger words need wider boxes than a phone's in a table of lines, which scrolls inside its own box. */
-    @media print, (min-width: 768px) {
+    /* The larger words need wider boxes in a table of lines too wide to stack, which scrolls inside its own box. */
+    @media print, (min-width: 992px) {
         .lnl-lines td > :is(select.form-select, input.form-control, .lnl-picker-one) { min-width: 10.5rem; }
     }
 }
+@media screen and (max-width: 991.98px) and (pointer: coarse) {
+    .lnl-lines:not(.lnl-new-services *) > tbody > tr > td.lnl-row-remove { right: -.3rem; }  /* the larger × clear of the box beside it */
+}
 /* On a card's lines, two links one above the other would each answer for the other. */
 @media screen and (max-width: 767.98px) and (pointer: coarse) {
-    .lnl-lines:not(.lnl-new-services *) > tbody > tr > td.lnl-row-remove { right: -.3rem; }  /* the larger × clear of the box beside it */
-    .lnl-stack-table > tbody > tr > td[data-label]:not([data-col="title"], [data-col="event_name"]):has(> a:not(.btn), > * > a:not(.btn)) { padding-top: .4rem; padding-bottom: .4rem; }
-    .lnl-stack-table > tbody > tr > td[data-label]:not([data-col="title"], [data-col="event_name"]):has(> a:not(.btn), > * > a:not(.btn))::before { top: .5rem; }
+    .lnl-stack-table > tbody > tr > td[data-label]:not([data-col="title"], [data-col="event_name"]):has(> a:not(.btn), > * > a:not(.btn)) { padding-top: .66rem; padding-bottom: .66rem; }
+    .lnl-stack-table > tbody > tr > td[data-label]:not([data-col="title"], [data-col="event_name"]):has(> a:not(.btn), > * > a:not(.btn))::before { top: .76rem; }
+    .lnl-stack-table > tbody > tr > td:is([data-col="title"], [data-col="event_name"]):has(> a:not(.btn), > * > a:not(.btn)) { padding-top: .4rem; padding-bottom: .66rem; }
     /* A card's tick has no words of its own to press and sits beside the title's link, so the box is the whole target. */
     .lnl-stack-table > tbody > tr > td[data-col="tick"] input[type="checkbox"] { width: 2.75rem; height: 2.75rem; }
     .lnl-stack-table > tbody > tr > td[data-col="tick"] { top: .35rem; }
+    .lnl-weeks > tbody > tr > td[data-col="day"] input[type="checkbox"] { width: 2.75rem; height: 2.75rem; margin: 0; }
+    .lnl-weeks > tbody > tr > td.lnl-row-remove { top: 0; }
     .lnl-stack-table > tbody > tr:has(> td[data-col="tick"]:not(.d-none)) > td:is([data-col="title"], [data-col="event_name"]) { min-height: 2.75rem; padding-right: 3.25rem; }
 }

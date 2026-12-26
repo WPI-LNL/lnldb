@@ -83,7 +83,8 @@ class Link:
         self.external = external
         self.icon = icon
         self.group = group                # views in one group sit together; groups are divided
-        # What there is to do on this page alone, drawn in its page header. What can be done from every tab is the area's.
+        # What there is to do on this page alone, drawn left of the area's in the tab row. What can be done from every
+        # tab is the area's.
         self.actions = list(actions)
 
     def url(self):
@@ -239,17 +240,17 @@ AREAS = [
         Tab('Events', views=EVENT_VIEWS, carry=('from', 'to', 'projection'),
             paths=('/db/events/',)),
         Tab('Calendar', 'events:calendar', 'events.view_events', paths=('/db/events/calendar/',), actions=[
-            Link('Add notes', 'events:calendar-note-new', 'events.add_calendarnote', icon='plus-lg')]),
+            Link('Add notes', 'events:calendar-note-new', 'events.add_calendarnote', icon='journal-plus')]),
         Tab('Open positions', 'events:open-positions', 'events.view_events', paths=('/db/events/open-positions/',)),
         Tab('Programs', 'events:programs', 'events.view_events',
             paths=('/db/events/programs/', '/db/events/groups/'), actions=[
                 Link('New program', 'events:program-new', 'events.edit_event_groups', icon='folder-plus'),
-                Link('New group', 'events:group-new', 'events.edit_event_groups', icon='plus-lg'),
+                Link('New group', 'events:group-new', 'events.edit_event_groups', icon='collection'),
             ]),
         Tab('Clients', 'orgs:list', 'events.view_org', paths=('/db/clients/',), actions=[
-            Link('Add client', 'orgs:add', ADD_CLIENT, icon='plus-lg'),
+            Link('Add client', 'orgs:add', ADD_CLIENT, icon='building-add'),
             # Someone who may see clients but not add one asks for one.
-            Link('Request a client', 'my:org-request', lambda u: not ADD_CLIENT(u), icon='plus-lg'),
+            Link('Request an organization', 'my:org-request', lambda u: not ADD_CLIENT(u), icon='plus-lg'),
         ]),
         Tab('Surveys', 'survey-dashboard', 'events.view_posteventsurveyresults'),
     ], actions=[
@@ -508,7 +509,7 @@ def _opened(tab, view_name):
 
 
 def _page_actions(tab, view_name):
-    """ What the open tab and view add to the page header: on their own lists, not on a record or a form under them. """
+    """ The open tab's and view's own buttons, in the tab row left of the area's: on their own lists, not on a record or a form under them. """
     here = _opened(tab, view_name)
     if not here:
         return []

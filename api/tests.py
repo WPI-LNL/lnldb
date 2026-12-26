@@ -49,6 +49,13 @@ class APIViewTest(ViewTestCase):
         self.assertEqual(self.client.get("/api/v1/officers").content.decode('utf-8'),
                          '[{"title":"President","name":"Test User"},{"title":"Vice President","name":"Other Officer"}]')
 
+        # A deactivated account is still in its group, and isn't on the website
+        user2.is_active = False
+        user2.save()
+        self.assertNotContains(self.client.get("/api/v1/officers"), 'Vice President')
+        user2.is_active = True
+        user2.save()
+
         # Test that we can get a specific officer's info (based on title)
         self.assertEqual(self.client.get("/api/v1/officers?title=president").content.decode('utf-8'),
                          '[{"title":"President","name":"Test User"}]')

@@ -131,24 +131,27 @@ def _put_rows(shows, name, rows, *columns):
 def _load_booked(new, old, adjusted):
     """
     What 2019 events (``new``) and 2012 ones (``old``) booked, as lists on
-    each: ``priced_services`` of ``(service, frozen price)`` and
-    ``priced_extras`` of ``(extra, how many, frozen price)``. ``adjusted`` adds
-    the 2019 events' ``priced_discounts`` and ``priced_fees``, each of
-    ``(its pk, frozen percent, the pks of its categories)``.
+    each: ``priced_services`` of ``(service, frozen price, frozen category's
+    pk, its name)`` (2012 events' of ``(service, None)``) and ``priced_extras``
+    of ``(extra, how many, frozen price, frozen category's pk, its name)``.
+    ``adjusted`` adds the 2019 events' ``priced_discounts`` and
+    ``priced_fees``, each of ``(its pk, frozen percent, the pks of the
+    categories it covers)``.
     """
     from events.models import Discount, Event, EventDiscount, EventFee, Extra, ExtraInstance, Fee, Service, ServiceInstance
 
-    _put_rows(new, 'priced_services', ServiceInstance.objects, 'service', 'frozen_unit_price')
-    _put_rows(new + old, 'priced_extras', ExtraInstance.objects, 'extra', 'quant', 'frozen_unit_price')
+    kept = ('frozen_unit_price', 'frozen_category', 'frozen_category__name')
+    _put_rows(new, 'priced_services', ServiceInstance.objects, 'service', *kept)
+    _put_rows(new + old, 'priced_extras', ExtraInstance.objects, 'extra', 'quant', *kept)
     if old:
         _put_rows(old, 'priced_services', Event.otherservices.through.objects.order_by('service'), 'service')
     # After what was booked, so nothing booked a moment ago is missing from them.
     services = {row.pk: row for row in Service.objects.select_related('category').defer('help_desc')}
     extras = {row.pk: row for row in Extra.objects.select_related('category').defer('desc')}
     for show in new:
-        show.priced_services = [(services[pk], frozen) for pk, frozen in show.priced_services]
+        show.priced_services = [(services[pk], *rest) for pk, *rest in show.priced_services]
     for show in new + old:
-        show.priced_extras = [(extras[pk], quantity, frozen) for pk, quantity, frozen in show.priced_extras]
+        show.priced_extras = [(extras[pk], *rest) for pk, *rest in show.priced_extras]
     for show in old:
         levels = [getattr(show, level + '_id') for level in LEVELS_2012]
         show.priced_services = [(services[pk], None) for pk in levels if pk is not None] + [
@@ -157,12 +160,14 @@ def _load_booked(new, old, adjusted):
         for name, rows, model in (('priced_discounts', EventDiscount.objects, Discount),
                                   ('priced_fees', EventFee.objects, Fee)):
             field = model._meta.model_name
-            _put_rows(new, name, rows, field, 'frozen_percent')
+            _put_rows(new, name, rows, field, 'frozen_percent', 'frozen_categories')
             covered = {}
             for pk, category in model.categories.through.objects.values_list(field, 'category'):
                 covered.setdefault(pk, set()).add(category)
             for show in new:
-                setattr(show, name, [(pk, frozen, covered.get(pk, ())) for pk, frozen in getattr(show, name)])
+                setattr(show, name, [
+                    (pk, frozen, covered.get(pk, ()) if names is None else {int(category) for category in names})
+                    for pk, frozen, names in getattr(show, name)])
 
 
 def _load_clients(shows):
@@ -208,17 +213,21 @@ class Line:
 
     ``amount`` is its price; ``net`` is its price after its share of the
     show's discounts and fees, so the lines of a show add up to its value.
+    ``category`` is today's, which the reports group by. ``priced_as`` is the
+    pk and name of the one its discounts and fees go by: the one frozen with
+    its price, when there is one.
     """
 
     SERVICE, EXTRA = 'service', 'extra'
 
-    def __init__(self, kind, item, category, quantity, amount):
+    def __init__(self, kind, item, category, quantity, amount, frozen=(None, None)):
         self.kind = kind
         self.item = item
         self.category = category
         self.quantity = quantity
         self.amount = amount
         self.net = amount
+        self.priced_as = (category.pk, category.name) if frozen[0] is None else frozen
 
     @property
     def key(self):
@@ -261,26 +270,29 @@ def _percent_of(total, percent):
 
 
 def _lines_2019(event, book):
-    """ A 2019 event's services and extras, priced and with discounts and fees shared out. A frozen price wins. """
+    """
+    A 2019 event's services and extras, priced and with discounts and fees
+    shared out. A frozen price wins, and so does a frozen category.
+    """
     pricelist = event.pricelist_id
     lines = []
-    for service, cost in event.priced_services:
+    for service, cost, *frozen in event.priced_services:
         if cost is None and pricelist:
             cost = book.services.get((service.pk, pricelist))
         lines.append(Line(Line.SERVICE, service, service.category, 1,
-                          service.base_cost if cost is None else cost))
-    for extra, quantity, cost in event.priced_extras:
+                          service.base_cost if cost is None else cost, frozen))
+    for extra, quantity, cost, *frozen in event.priced_extras:
         if cost is None and pricelist:
             cost = book.extras.get((extra.pk, pricelist))
         cost = extra.cost if cost is None else cost
-        lines.append(Line(Line.EXTRA, extra, extra.category, quantity, quantity * cost))
+        lines.append(Line(Line.EXTRA, extra, extra.category, quantity, quantity * cost, frozen))
 
     if not event.uses_new_discounts:
         # Event2019.discount_applied and discount_value.
-        names = {line.category_name for line in lines if line.kind == Line.SERVICE}
+        names = {line.priced_as[1] for line in lines if line.kind == Line.SERVICE}
         if 'Lighting' in names and 'Sound' in names:
             covered = [line for line in lines
-                       if line.kind == Line.EXTRA or line.category_name in OLD_DISCOUNT_CATEGORIES]
+                       if line.kind == Line.EXTRA or line.priced_as[1] in OLD_DISCOUNT_CATEGORIES]
             total = sum((line.amount for line in covered), ZERO)
             discount = (total * OLD_DISCOUNT_RATE).quantize(CENT, rounding=decimal.ROUND_DOWN)
             _share_out(covered, discount, -1)
@@ -295,8 +307,7 @@ def _lines_2019(event, book):
                 percent = rates.get((adjustment, pricelist))
             if percent is None:
                 continue
-            covered = [line for line in lines if line.category is not None and
-                       line.category.pk in categories]
+            covered = [line for line in lines if line.priced_as[0] in categories]
             total = sum((line.amount for line in covered), ZERO)
             if total:
                 _share_out(covered, _percent_of(total, percent), sign)
@@ -305,7 +316,7 @@ def _lines_2019(event, book):
 
 def _legacy_extras(event):
     """ The extras a 2012 event counts, as ``(extra, how many)``. """
-    return [(extra, quantity) for extra, quantity, _ in event.priced_extras
+    return [(extra, quantity) for extra, quantity, *_ in event.priced_extras
             if extra.category.name in LEGACY_EXTRA_CATEGORIES]
 
 

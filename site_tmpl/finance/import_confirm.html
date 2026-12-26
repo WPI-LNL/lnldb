@@ -2,6 +2,8 @@
 {% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 
+{% block area_bar %}{% endblock %}
+
 {% comment %}
     Shown between choosing a file and importing it. The number is the whole
     point of the page: an export for the wrong month parses perfectly and
@@ -20,7 +22,7 @@
                     <div class="alert alert-warning fin-import-confirm-lede">
                         You are about to add
                         <strong>{{ created_count }} line{{ created_count|pluralize }} to settle</strong>
-                        to the queue. Are you sure you want to proceed?
+                        to the queue.
                     </div>
 
                     {% if new_books_start %}

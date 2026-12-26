@@ -68,7 +68,7 @@ class OffPageTests(ViewTestCase):
         event = Event2019Factory.create(state=State.REVIEWED, costs_billed=True, kind=EventKind.objects.get(name='Film'))
         event.datetime_start = event.datetime_end = timezone.now() - datetime.timedelta(days=2)
         event.save()
-        words = '<span class="bi bi-slash-circle" aria-hidden="true"></span>Canceled · To Be Billed</span>'
+        words = '<span class="bi bi-slash-circle" aria-hidden="true"></span>Canceled · To be billed</span>'
         self.assertContains(self.client.get(reverse('events:detail', args=[event.pk])), words)
         self.assertContains(self.client.get(reverse('projection:films') + '?when=past'), words)
         meeting = Meeting.objects.create(datetime=event.datetime_start, meeting_type=MeetingType.objects.create(name='General'))

@@ -6,12 +6,12 @@
 {% endcomment %}
 {% block title %}My radios | Lens and Lights at WPI{% endblock %}
 {% block page_title %}My radios{% endblock %}
-{% block page_sub %}{% if request.user.mdc %}Each sends your MDC, {{ request.user.mdc }}.{% endif %}{% endblock %}
 {% block page_actions %}
     <a class="btn btn-primary" href="{% url 'accounts:radio-mine-add' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a radio</a>
 {% endblock %}
 
 {% block page %}
+{% if request.user.mdc %}<p class="text-body-secondary">Each sends your MDC, {{ request.user.mdc }}.</p>{% endif %}
 {% if radios %}
 <div class="lnl-table-wrap">
 <table class="table align-middle lnl-table lnl-stack-table lnl-stack-side-actions">

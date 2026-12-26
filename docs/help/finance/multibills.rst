@@ -55,8 +55,8 @@ Fees, discounts and sub-rental fees are rounded down to the cent, the same way a
 and an X beside it, and the total updates as you go. The X asks before it takes the charge off the bill.
 
 A fee or discount beyond 100%, or a sub-rental with a price below zero, isn't how bills normally go, so the form stops with
-an amber box. Fix it, or tick `Save anyway` and say why. A discount over 100% takes the bill below zero, and its page and
-invoice show it that way. A credit is normally a one-off charge with a negative price.
+an amber box. So does anything that takes the whole bill below zero. Fix it, or tick `Save anyway` and say why. The bill's
+page and invoice show it below zero. A credit is normally a one-off charge with a negative price.
 
 
 Change a Multi-bill

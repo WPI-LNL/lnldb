@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from events.models import get_host
 from events.tell import tell_always
+from helpers.challenges import still_here
 from helpers.moves import missing_from
 
 from .models import Radio, RadioChange, RadioMove
@@ -33,7 +34,7 @@ REVOKED = "Your repeater access was revoked. Ask the Repeater Manager."
 def may_hold(user):
     """Whether they may take one of LNL's radios or be handed one: Active, an officer or an alum, and agreed to the
     repeater guidelines (R13)."""
-    return user.repeater_ok and user.groups.filter(name__in=GROUPS).exists()
+    return user.is_active and user.repeater_ok and user.groups.filter(name__in=GROUPS).exists()
 
 
 def record_agreement(user, answer):
@@ -122,7 +123,7 @@ def flagged():
 # --- Members' own radios (Phase 4, R15 and R16) -------------------------------------------------------------------
 
 def _managers():
-    return get_user_model().objects.filter(groups__name=MANAGERS, is_active=True).distinct()
+    return get_user_model().objects.filter(still_here(), groups__name=MANAGERS).distinct()
 
 
 def _log(radio, kind, by, note='', to=None):
@@ -148,7 +149,8 @@ def add(radio, owner, note=''):
 
 def may_transfer_to(person, radio):
     """Someone in LNL who has agreed to the repeater guidelines, other than the owner."""
-    return person is not None and person.pk != radio.owner_id and person.is_lnl and person.repeater_ok
+    return person is not None and person.is_active and person.pk != radio.owner_id and person.is_lnl \
+        and person.repeater_ok
 
 
 @transaction.atomic
@@ -189,6 +191,8 @@ def decide(radio, by, approve, note=''):
     taker = to or owner
     if approve and taker.repeater_agreement == taker.REVOKED:
         raise ValueError("%s's repeater access is revoked." % taker)
+    if approve and not taker.is_active:
+        raise ValueError("%s's account is deactivated." % taker)
     if radio.status == Radio.ASKED:
         radio.status = Radio.ACTIVE if approve else Radio.TURNED_DOWN
         kind = RadioChange.APPROVED if approve else RadioChange.TURNED_DOWN

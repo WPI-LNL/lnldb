@@ -21,6 +21,7 @@ from django.db import IntegrityError, transaction
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
+from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 
 from finance.billing import (bill_closed, bill_covered, bills_paid_from, mark_paid_on_settling, payment_offer,
@@ -28,7 +29,7 @@ from finance.billing import (bill_closed, bill_covered, bills_paid_from, mark_pa
 from finance.calculators import latest_bill
 from finance.filters import back_to, filter_context, get_filter_state
 from finance.checks import (OverrideForm, acknowledge, checks_payload, note_override, overrides_for,
-                            record_overrides, saved_past, stopped_page, take_checks, unique_checks)
+                            record_overrides, saved_past, stopped_page, take_checks, trip, unique_checks)
 from finance.encumbrances import (charged_to, credit_spent_since, draw_from_encumbrance, draw_message, draw_po_line,
                                   draw_whole_encumbrance, guarding_match, keep_po_line, po_draw_message,
                                   total_drawn, whole_draw_message, withdraw_entry)
@@ -44,7 +45,7 @@ from finance.models import (ZERO, Billing, Encumbrance, FundingRequest, FundTran
                             dollars, fiscal_year_for, money)
 from finance.purchase_orders import (POLineIndex, apply_review, build_review, encumbrance_date,
                                      give_back_to_encumbrance, obligations_check, open_po_lines,
-                                     po_line_description, read_purchase_orders, workday_status)
+                                     po_line_description, read_purchase_orders, twin_encumbrance, workday_status)
 from finance.suggestions import (SUGGESTED_FIELDS, Candidates, active_suggestion_rules, encumbrance_match_options,
                                  open_encumbrances, suggest_all, suggest_description, suggest_refund_targets)
 from finance.views.shared import EDIT_BOOKS, SETTLE_BOOKS, name_a_few, say_form_errors, say_refused
@@ -930,11 +931,24 @@ def encumbrance(request, pk=None):
     header = instance or Encumbrance()
     formset = EncumbranceLineFormSet(
         data, instance=header, prefix='lines',
-        encumbrance_date=header.logged_on, encumbrance_description=description)
+        encumbrance_date=header.logged_on, encumbrance_description=description,
+        encumbrance_called=old_description or '')
     override, fixes_needed = OverrideForm(prefix='override'), False
     if data is not None:
         posted = OverrideForm(data, prefix='override')
-        acknowledge([line.instance for line in formset.forms], posted.acknowledged())
+        acknowledge([form.instance] + [line.instance for line in formset.forms], posted.acknowledged())
+        formset.is_valid()  # so the amounts below are read
+        read = [getattr(line, 'cleaned_data', {}) for line in formset.forms]
+        total = sum((line.get('amount') or ZERO for line in read if not line.get('DELETE')), ZERO)
+        # Only a new one: an edit would be asked about itself or what was already said yes to.
+        twin = twin_encumbrance(description, total) if form_ok and instance is None and total else None
+        if twin is not None:
+            tripped = trip('encumbered-twice', "%s is already encumbered for “%s”, logged %s." % (
+                dollars(-total), twin.description, date_format(twin.logged_on, 'M j, Y')), form.instance, twin.pk)
+            if tripped is not None:
+                tripped.about = twin
+                form.add_error(None, tripped)
+                form_ok = False
 
     # Both validated, so a bad line and a missing description show together.
     if data is not None and formset.is_valid() and form_ok:
@@ -964,7 +978,7 @@ def encumbrance(request, pk=None):
                     line.full_clean()
                     line.save()
             # Every open line was validated, so every check was asked.
-            written = record_overrides([line.instance for line in formset.forms],
+            written = record_overrides([header] * (instance is None) + [line.instance for line in formset.forms],
                                        posted.reason_given, request.user)
 
         lines = list(header.open_lines())
@@ -998,7 +1012,7 @@ def encumbrance(request, pk=None):
         'workday': workday_status(instance),
         'override': override,
         'fixes_needed': fixes_needed,
-        'overrides': overrides_for(list(instance.open_lines())) if instance else [],
+        'overrides': overrides_for([instance, *instance.open_lines()]) if instance else [],
     }
     context.update(filter_context(request))
     return render(request, 'finance/encumbrance.html', context)

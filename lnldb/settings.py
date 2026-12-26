@@ -145,14 +145,8 @@ SLACK_SIGNING_SECRET = env.str('SLACK_SIGNING_SECRET', '')
 # Whether the Slack bot joins each new channel as it is made.
 SLACK_AUTO_JOIN = env.bool('SLACK_AUTO_JOIN', default=False)
 
-# The channels the site knows. Only exec's is used so far; the others wait for the Slack integration
-# (docs/plans/deploy.md).
-SLACK_TARGET_GENERAL = env.str('SLACK_TARGET_GENERAL', None)
+# The exec channel, which officers join and leave with their position.
 SLACK_TARGET_EXEC = env.str('SLACK_TARGET_EXEC', None)
-SLACK_TARGET_ACTIVE = env.str('SLACK_TARGET_ACTIVE', None)
-SLACK_TARGET_WEBDEV = env.str('SLACK_TARGET_WEBDEV', None)
-SLACK_TARGET_TESTING = env.str('SLACK_TARGET_TESTING', None)
-SLACK_TARGET_WEBMASTER = env.str('SLACK_TARGET_WEBMASTER', '')
 
 
 SAML2_AUTH = {
@@ -455,7 +449,6 @@ AJAX_LOOKUP_CHANNELS = {
     'Members': ('accounts.lookups', 'MemberLookup'),
     'AssocMembers': ('accounts.lookups', 'AssocMemberLookup'),
     'Events': ('finance.lookups', 'EventLookup'),
-    'ProjectTags': ('finance.lookups', 'ProjectTagLookup')
 }
 
 # For a local password (people without a WPI login); most sign in through Microsoft. docs/help/accounts/local-login.rst

@@ -13,21 +13,31 @@ def not_members_of(event, user):
 
 
 def sga_warning(event):
-    """What to say when SGA-funded and the payer's category disagree, else None. Either way round: a client whose
-    category expects SGA funding on an event that isn't SGA-funded, or SGA-funded ticked for a client whose category
-    doesn't (SGA-funded charges nothing for LNL's own services, so that one undercharges). Both are usually a slip, but
-    a student organization can pay from its own money and SGA can pay for something unusual, so it only ever warns.
-    LNL's own events, events nobody is billed for, 2012 events and payers with no category are left alone."""
+    """What to say when SGA-funded and what the payer is disagree, else None. Either way round: an event that would charge
+    a student organization, or SGA-funded ticked for a client whose category is neither one nor expects SGA funding
+    (SGA-funded charges nothing for LNL's own services, so that one undercharges). Both are usually a slip, but a student
+    organization can pay from its own money and SGA can pay for something unusual, so it only ever warns.
+
+    A student organization is what finance counts the event as (``finance.models.client_type_answer``: the category's
+    *Counts as*, else the Workday fund, so a payer with no category too) or a category that expects SGA funding. LNL's own
+    events, events nobody is billed for and 2012 events are left alone, and SGA-funded for a payer with no category.
+    A list of events loads their kind, ``billing_org__category`` and ``org__category``."""
     if not getattr(event, 'kind', None) or not event.kind.billable or event.lnl_own or not hasattr(event, 'is_sga_funded'):
         return None
     payer = event.org_to_be_billed
-    if payer is None or payer.category is None or event.is_sga_funded == payer.category.expects_sga_funding:
+    if payer is None:
+        return None
+    from finance.models import ClientType, client_type_answer  # finance imports the events models
+    category = payer.category
+    student = client_type_answer(event).group == ClientType.STUDENT_ORG or bool(category and category.expects_sga_funding)
+    if event.is_sga_funded == student or event.is_sga_funded and category is None:
         return None
     if event.is_sga_funded:
         return "%s is down as %s, but this event is ticked SGA-funded, so LNL's services are charged to nobody. Unless SGA " \
                "really is paying, untick SGA-funded under Billing." % (payer, payer.category)
-    return "%s is down as %s, but this event isn't SGA-funded. If SGA is paying, tick SGA-funded under Billing." % (
-        payer, payer.category)
+    known = category and (category.counts_as or category.expects_sga_funding)
+    return "%s %s, but this event isn't SGA-funded. If SGA is paying, tick SGA-funded under Billing." % (
+        payer, 'is down as %s' % category if known else 'counts as a student organization')
 
 
 def fund_mismatch(org):

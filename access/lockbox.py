@@ -20,7 +20,7 @@ def may_set_reminder(user, ring):
 
 def may_hold(user):
     """Whether they are in a group whose members may take a ring."""
-    return user.groups.filter(name__in=GROUPS).exists()
+    return user.is_active and user.groups.filter(name__in=GROUPS).exists()
 
 
 def expected_in_box(ring):

@@ -206,7 +206,7 @@ class BooksUndoTests(GoesBack):
             entry.refresh_from_db()
             self.assertEqual((entry.is_projection, entry.fr_line_target.side_is_projection), (True, True))
 
-    def test_an_encumbrance_that_was_drawn_on_is_not_made_whole(self):
+    def test_an_entry_whose_money_changed_since_goes_back_with_a_warning(self):
         header = Encumbrance.objects.create(description='Kites')
         entry = self.entry('-100', encumbrance=header, description='Kites')
         version = saved(entry)
@@ -215,8 +215,27 @@ class BooksUndoTests(GoesBack):
         self.assertEqual(self.go_back(version), '')
         self.entry('-60', 'B', status='settled', encumbrance=header)
         ParsedTransaction.objects.filter(pk=entry.pk).update(amount=-40)
-        self.assertIn('Change it on the finance pages', self.go_back(version))
-        self.assertEqual(sum(line.amount for line in header.lines.all()), Decimal('-100'))
+        url = reverse('admin:finance_parsedtransaction_revision', args=[entry.pk, version.pk])
+        self.assertContains(self.client.get(url), 'put them right by hand', count=1)
+        entry.refresh_from_db()
+        self.assertEqual(entry.amount, -40)  # looking changes nothing
+        self.assertEqual(self.go_back(version), '')
+        self.assertIn('put them right by hand', self.said(reverse('admin:index')))
+        entry.refresh_from_db()
+        self.assertEqual(entry.amount, -100)
+        # The rest of the encumbrance is as it was, which is what the warning is about.
+        self.assertEqual(sum(line.amount for line in header.lines.all()), Decimal('-160'))
+
+    def test_an_entry_goes_back_only_to_what_the_form_takes(self):
+        entry = self.entry('-100', 'A', status='settled')
+        version = saved(entry)
+        ParsedTransaction.objects.filter(pk=entry.pk).update(amount=-40)
+        ParsedTransaction.objects.create(
+            parent_transaction=entry.parent_transaction, amount=-60, status='settled', description='The rest',
+            fund_source=entry.fund_source, lnl_spend_category=entry.lnl_spend_category, effective_date=DAY)
+        self.assertNotEqual(self.go_back(version), '')
+        entry.refresh_from_db()
+        self.assertEqual(entry.amount, -40)
 
     def test_a_receipt_stays_for_someone_who_may_not_see_receipts(self):
         entry = self.entry('-100', description='Kites', receipt_file='finance/receipts/old.pdf')
@@ -224,7 +243,8 @@ class BooksUndoTests(GoesBack):
         ParsedTransaction.objects.filter(pk=entry.pk).update(description='Rope', receipt_file='finance/receipts/new.pdf')
         self.user.is_superuser = False
         self.user.save()
-        self.user.user_permissions.add(Permission.objects.get(codename='change_parsedtransaction'))
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=[
+            'change_parsedtransaction', 'view_hidden_event', 'event_view_sensitive', 'view_event_billing']))
         self.assertEqual(self.go_back(version), '')
         entry = ParsedTransaction.objects.get(pk=entry.pk)
         self.assertEqual((entry.description, entry.receipt_file.name), ('Kites', 'finance/receipts/new.pdf'))

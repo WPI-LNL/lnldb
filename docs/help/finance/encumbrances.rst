@@ -50,6 +50,9 @@ A line is checked the way a queue row is: an SGA line still pending approval, sa
 Fix it, or tick `Save anyway` and say why. When the Workday line arrives and you match it, the entry it becomes carries
 the same reason, so you aren't asked again.
 
+If an open encumbrance for the same total looks like the same purchase, the form stops and links to it. Tick `Save
+anyway` if it really is a second one.
+
 
 Encumber Purchase Orders From Workday
 -------------------------------------
@@ -60,7 +63,7 @@ fills them in.
 
 #. In Workday, run the **Purchase Order Status - CR V2** report for 226-AG for the whole fiscal year, and export it to
    Excel. Run it for the whole year every time: what is already encumbered or charged is recognized and skipped.
-#. On the `Queue` tab, click `Import an export` and drop the file onto the box. You can drop the journal export with it;
+#. Click `Import Workday export` at the right of the Finance tabs and drop the file onto the box. You can drop the journal export with it;
    the journal is imported first. Uploading the report needs permission to edit the subledger as well as to import,
    since it encumbers money. Without it, the queue says so and nothing is imported, not even a journal export dropped
    with it: upload the journal export on its own instead.

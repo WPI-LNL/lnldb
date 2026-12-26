@@ -125,7 +125,7 @@ class CrewListNoticeTests(ViewTestCase):
         self.assertEqual(AnnounceCCSendForm(self.meeting).fields['send_at'].help_text, 'For Schedule.')
 
         page = self.client.post(reverse('meetings:cc-email', args=[self.meeting.pk]),
-                                {'email_to': self.to.pk, 'addtl_message': 'Thanks, all.', 'save': 'x'}, follow=True)
+                                {'email_to': self.to.pk, 'addtl_message': 'Thanks, all.', 'no_events': 'on', 'save': 'x'}, follow=True)
         self.assertTrue(CCNoticeSend.objects.get().sent_success)
         self.assertNotContains(page, '24 hours')
         self.assertNotContains(page, 'bylaws')
@@ -137,9 +137,11 @@ class CrewListNoticeTests(ViewTestCase):
         self.assertContains(page, 'less than 24 hours before the meeting')
 
     def test_a_time_the_job_may_miss_is_refused(self):
-        # The job runs every 15 minutes and sends nothing once the meeting has started
-        for form_class, words in ((AnnounceSendForm, {'subject': 'GBM', 'message': 'Come.'}), (AnnounceCCSendForm, {})):
-            for minutes, taken in ((14, False), (15, True)):
+        # The job runs every 15 minutes and sends no notice once the meeting has started. A crew list can go after it.
+        for form_class, words in ((AnnounceSendForm, {'subject': 'GBM', 'message': 'Come.'}),
+                                  (AnnounceCCSendForm, {'no_events': 'on'})):
+            for minutes, taken in ((-60, False), (14, False), (15, True)):
+                taken = taken or form_class is AnnounceCCSendForm
                 when = timezone.localtime(self.meeting.datetime - datetime.timedelta(minutes=minutes))
                 form = form_class(self.meeting, data=dict(words, email_to=self.to.pk, schedule='x', send_at_0=when.date(),
                                                           send_at_1=when.strftime('%H:%M')))

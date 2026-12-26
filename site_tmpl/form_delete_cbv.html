@@ -2,7 +2,7 @@
 {% comment %}
     A DeleteView's page: the question as the title (the view's msg), what goes, and the two buttons, laid out as the
     other delete pages are (training_session_delete.html). Cancel and the back link go to the record when it has a page.
-    The record is named by the view's ``label``, else its own name.
+    The record is named by the view's ``label``, else its own name. ``warnings`` say what else deleting it means.
 {% endcomment %}
 
 {% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
@@ -12,6 +12,8 @@
 {% block page %}
 <div class="lnl-form-page">
     <p><strong>{% firstof label object %}</strong> will be deleted. This cannot be undone.</p>
+    {% for warning in warnings %}<div class="alert alert-warning">{{ warning }}</div>
+    {% endfor %}
     <form action="" method="post">{% csrf_token %}
         <button class="btn btn-danger" type="submit">Delete</button>
         {% if object.get_absolute_url %}

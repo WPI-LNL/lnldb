@@ -82,7 +82,7 @@ def needs_chief(events):
     wanted (``events.crew.chief_gaps`` says which). Kinds that need no crew, such as a rental, are left out."""
     from events.crew import needs_chief_filter
     return events.filter(kind__needs_crew=True).filter(needs_chief_filter()).annotate(num_ccs=Count(
-        'positions', filter=Q(positions__tier=Position.CHIEF, positions__person__isnull=False), distinct=True))
+        'positions', filter=Q(positions__tier=Position.CHIEF, positions__person__is_active=True), distinct=True))
 
 
 def to_answer(events):
@@ -106,8 +106,8 @@ def _asked(state):
 
 #: Every list, by its ``?status=``.
 LISTS = {
-    # Without the canceled ones whose costs are billed, which wait on nothing but their bill
-    'upcoming': EventList('Upcoming events', lambda: BaseEvent.objects.filter(still_on(), costs_billed=False),
+    # Without the called off, the canceled ones whose costs are billed included: they have a list of their own
+    'upcoming': EventList('Upcoming events', lambda: BaseEvent.objects.filter(still_on(), NOT_OFF),
                           old=('allfuture',)),
     'needs-chief': EventList('Needs a chief', lambda: needs_chief(BaseEvent.objects.filter(state=State.CONFIRMED)),
                              columns=(NAME, CLIENT, PLACE, STATUS, CONTACT, CHIEFS, STARTS, ENDS, CHIEF_COUNT, SERVICES),

@@ -446,6 +446,33 @@ def current_tab(context):
     return next((t for t in shell_row(context, 'tabs') if t.active), None)
 
 
+class PageButtonsNode(template.Node):
+    """See ``page_buttons``."""
+    child_nodelists = ('nodelist',)
+
+    def __init__(self, nodelist):
+        self.nodelist = nodelist
+
+    def render(self, context):
+        shell = context.get('shell')
+        if shell is None:  # drawn without a request
+            shell = context.dicts[0]['shell'] = {}
+        shell['page_buttons'] = mark_safe(self.nodelist.render(context).strip())
+        return ''
+
+
+@register.tag
+def page_buttons(parser, token):
+    """
+    ``{% page_buttons %}...{% endpage_buttons %}``: keep what is inside as ``shell.page_buttons`` instead of drawing it.
+    A page's buttons go in the tab row on a page a tab opens and in its header on any other, and a block can stand in one
+    place only. Only ``base_admin.html`` uses it.
+    """
+    nodelist = parser.parse(('endpage_buttons',))
+    parser.delete_first_token()
+    return PageButtonsNode(nodelist)
+
+
 @register.inclusion_tag('partials/_back_to_tab.html', takes_context=True)
 def back_to_tab(context):
     """ ``{% back_to_tab %}``: "← Members" above a record's title, back to the list it sits under. """

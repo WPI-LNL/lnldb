@@ -18,7 +18,7 @@ from django.urls.base import reverse
 from django.utils import timezone
 from reversion import create_revision
 
-from events import clients, pricing, workflow
+from events import clients, moving, pricing, workflow
 from events.checkin import last_end
 from events.forms import CancelForm, EventApprovalForm, EventDenialForm, EventReviewForm, ReopenForm, StepForm
 from events.models import BaseEvent, Event2019, StatusChange
@@ -133,7 +133,7 @@ def _cautions_once_saved(event, form):
     return cautions
 
 
-def _confirm(request, event, form, step_form, cautions):
+def _confirm(request, event, form, step_form, cautions, before):
     """Confirm the event and save what the officer corrected on the way, then say so and return where to go next."""
     with transaction.atomic():
         set_revision_comment("Approved", form)
@@ -142,6 +142,7 @@ def _confirm(request, event, form, step_form, cautions):
                       keep_hidden=step_form.cleaned_data['keep_hidden'], cautions=cautions)
         if moved:
             form.save()
+            moving.moved(request, event, before)
     if not moved:
         return _detail(event)
     # Exec are told (events/notices.py). The client isn't.
@@ -171,9 +172,10 @@ def approval(request, id):
         context['services'] = event.serviceinstance_set.select_related('service__category')
 
     if request.method == 'POST':
-        form = EventApprovalForm(request.POST, instance=event)
+        before = moving.Before(event)
+        form = EventApprovalForm(request.POST, instance=event).sent_by(request)
         step_form = StepForm(request.POST, confirming=event)
-        if form.is_valid() and form.held_back(request):
+        if form.is_valid() and form.held_back():
             event = context['event'] = BaseEvent.objects.get(pk=event.pk)  # as saved, without what was typed
             again = EventApprovalForm(instance=event)
             context.update(form=again, step_form=step_form, changed_since=again.put_back(form),
@@ -182,7 +184,7 @@ def approval(request, id):
         if form.is_valid() and step_form.is_valid():
             cautions = _cautions_once_saved(event, form)  # asked again, now that the form may name the clients
             if not step_form.needs_reason(cautions):
-                return _confirm(request, event, form, step_form, cautions)
+                return _confirm(request, event, form, step_form, cautions, before)
             context['cautions'] = cautions
         else:  # the warnings stay on the page while a box is being fixed
             context['cautions'] = workflow.warnings_for(event, State.CONFIRMED)
@@ -268,10 +270,10 @@ def review(request, id):
     # The save reads the price too, for its warnings and to see whether anything is owed, and changes no line of it
     pricing.load([event])
     cautions = workflow.warnings_for(event, State.REVIEWED)
-    form = EventReviewForm(request.POST or None, instance=event, event=event, cautions=cautions)
+    form = EventReviewForm(request.POST or None, instance=event, event=event, cautions=cautions).sent_by(request)
     free = event.kind.billable and event.cost_total == 0
     changed_since = None
-    if request.method == 'POST' and form.is_valid() and form.held_back(request):
+    if request.method == 'POST' and form.is_valid() and form.held_back():
         event = BaseEvent.objects.get(pk=event.pk)  # as saved, without what was typed
         pricing.load([event])
         sent, form = form, EventReviewForm(instance=event, event=event, cautions=cautions)
@@ -289,6 +291,9 @@ def review(request, id):
                 form.save()
         if moved:
             messages.info(request, _reviewed_words(event, free))
+            sga = clients.sga_warning(event)
+            if sga and sga not in [caution.text for caution in cautions]:  # the payer was changed on this page
+                messages.warning(request, sga)
         return _detail(event, '#billing')
     if form.errors:  # far down the page on a phone, which opens again at its top
         messages.warning(request, 'Not reviewed yet. Check the form and try again.')

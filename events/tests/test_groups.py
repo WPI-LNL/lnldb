@@ -15,8 +15,7 @@ from events.models import (BaseEvent, EventGroup, EventKind, EventLocation, Even
 from events.places import call_rain_plan
 from events.states import State
 from events.workflow import Refused, move, not_ours
-from finance.billing import billing_items
-from finance.billing_forms import billable_events
+from finance.billing import billable_events, billing_items
 from finance.models import MultiBilling, NoBillNeeded, ParsedTransaction
 
 from .generators import Event2019Factory, LocationFactory, OrgFactory, ServiceInstanceFactory, UserFactory

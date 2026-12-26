@@ -16,6 +16,7 @@ from unittest import mock
 import reversion
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
@@ -92,6 +93,27 @@ class RoundTripTests(ImportFixture, TestCase):
     def setUp(self):
         self.build()
         self.books = exported()
+
+    def test_a_receipt_that_is_a_web_page_is_kept_and_said(self):
+        def said(report):
+            return [warning for warning in report.warnings if 'web pages' in warning]
+        self.assertEqual(said(load.check(self.books, load.Options(replace=True))), [])
+        self.cost.receipt_file.save('order.html', ContentFile(b'<p>order</p>'))
+        name = self.cost.receipt_file.name
+        books = exported()
+        emptied()
+        self.new_store()
+        [warning] = said(load.check(books, load.Options()))
+        self.assertIn(name, warning)
+        report, log = load.load(books, load.Options())
+        self.assertIsNotNone(log, report.as_json())
+        self.assertEqual(said(report), [warning])
+        with ParsedTransaction.objects.get(pk=self.cost.pk).receipt_file.open('rb') as receipt:
+            self.assertEqual(receipt.read(), b'<p>order</p>')
+        # So is one the zip leaves out and the store here already has.
+        books = exported(with_files=False)
+        emptied()
+        self.assertEqual(said(load.check(books, load.Options())), [warning])
 
     def test_what_comes_back_exports_the_same_file(self):
         emptied()
@@ -588,6 +610,31 @@ class TakeBillingTests(ImportFixture, TestCase):
         self.assertTrue(Billing.objects.filter(pk=self.only_here.pk).exists())
         self.assertTrue(any('not in the file' in w for w in report.warnings), report.warnings)
         self.assertFalse(any('are left out' in n for n in report.notes), report.notes)
+
+    def test_the_categories_frozen_with_a_price_come_too(self):
+        from events.models import Category, EventFee, ServiceInstance
+        from events.tests.generators import ServiceFactory
+        lights, power = Category.objects.create(name='Lanterns'), Category.objects.create(name='Hoists')
+        line = ServiceInstance.objects.create(event=self.event, service=ServiceFactory.create(category=power),
+                                              frozen_unit_price=Decimal('40.00'), frozen_category=lights)
+        covers = {str(lights.pk): 'Lanterns'}
+        lines, fees = ServiceInstance.objects.filter(pk=line.pk), EventFee.objects.filter(pk=self.fee.pk)
+        fees.update(frozen_categories=covers)
+        self.books = exported()
+
+        def here():
+            return lines.get().frozen_category, fees.get().frozen_categories
+        lines.update(frozen_category=None)
+        fees.update(frozen_categories=None)
+        self.take()
+        self.assertEqual(here(), (lights, covers))
+        # A file from before categories were frozen says nothing about them.
+        emptied()
+        name = 'event_frozen_prices.csv'
+        self.books = edited(self.books, {name: lambda rows: [
+            {key: value for key, value in row.items() if key != 'categories'} for row in rows]})
+        self.take()
+        self.assertEqual(here(), (lights, covers))
 
     def test_a_bills_history_is_the_files_and_not_doubled(self):
         from reversion.models import Version

@@ -9,10 +9,13 @@ django-permission's backend answers the object form from ``*/perms.py``. This sh
 ``AUTHENTICATION_BACKENDS``: asked about an object, it answers with the global permission. So an officer with
 ``events.edit_event_text`` passes ``has_perm('events.edit_event_text', event)`` for any event, and a crew chief without
 it passes only for their own events. The shim also keeps a permission's rules to objects of the permission's own model.
+
+``in_order`` has the rules asked in the order ``*/perms.py`` lists them, cheapest first.
 """
 import hashlib
 import unicodedata
 
+from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import ModelBackend
@@ -81,6 +84,22 @@ class SignInLimitBackend(ModelBackend):
 def count_wrong_password(sender, credentials, request=None, **kwargs):
     if request and credentials.get('username'):
         count_try('login', request, _signs_in_as(credentials['username']))
+
+
+class _InOrder(dict):
+    """A model's rules in the order they were added. django-permission keeps them in a set, whose order differs from one
+    server process to the next, and so did what a page cost."""
+    add = dict.setdefault
+
+
+def in_order(logics):
+    """Has the rules in a ``PERMISSION_LOGICS`` asked in the order it lists them, in every process. The first one that says
+    yes ends the question, so list the ones that ask the database least first. Returns it."""
+    for name, _ in logics:
+        model = apps.get_model(name)
+        if not hasattr(model, '_permission_logics'):
+            model._permission_logics = _InOrder()
+    return logics
 
 
 class PermissionShimBackend:

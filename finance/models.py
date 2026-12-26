@@ -3225,7 +3225,7 @@ class PurchaseOrderLine(AccountLine, models.Model):
 class ReceiptFieldFile(PrivateFieldFile):
     """
     A receipt's address is the receipt page (``finance:receipt``), which checks
-    View uploaded receipts, never the file's own place in the media folder,
+    who may view it, never the file's own place in the media folder,
     which the web server would hand to anyone who has it. Every link to a
     receipt, the one above the upload box included, goes through ``url``.
     """
@@ -3244,22 +3244,31 @@ RECEIPT_MAX_BYTES = 25 * 1024 * 1024
 RECEIPT_REFUSED_EXTENSIONS = ('.html', '.htm', '.xhtml', '.shtml', '.svg', '.svgz', '.xml', '.js', '.mjs')
 
 
+def is_web_page(name):
+    """
+    Whether a file kept under this name would be a web page or a script. The
+    file store tidies a name first (``get_valid_filename``), so the tidied one
+    is looked at.
+    """
+    try:
+        return get_valid_filename(os.path.basename(name)).rstrip('.').lower().endswith(RECEIPT_REFUSED_EXTENSIONS)
+    except SuspiciousFileOperation:
+        return False  # nothing is left of the name
+
+
 def check_receipt_upload(receipt):
     """
     What a receipt or quote being uploaded may be: any document or picture up
     to ``RECEIPT_MAX_BYTES``, and never a web page. A file already kept is left
     as it is, so an old entry can still be saved.
-
-    The name looked at is the one the file will be kept under: the file store
-    tidies an uploaded name first (``get_valid_filename``).
     """
     if getattr(receipt, '_committed', True):
         return
     try:
-        kept_as = get_valid_filename(os.path.basename(receipt.name)).rstrip('.').lower()
+        get_valid_filename(os.path.basename(receipt.name))
     except SuspiciousFileOperation:
         raise ValidationError("This file's name can't be kept. Rename it and attach it again.") from None
-    if kept_as.endswith(RECEIPT_REFUSED_EXTENSIONS):
+    if is_web_page(receipt.name):
         raise ValidationError("A web page can't be kept as a receipt. Save it as a PDF and attach that.")
     if receipt.size > RECEIPT_MAX_BYTES:
         raise ValidationError("This file is larger than %s MB. Attach a smaller scan."

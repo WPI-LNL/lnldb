@@ -38,6 +38,26 @@ def tab_flags(event, now=None):
     return {'reports': '%d due' % missing} if missing else {}
 
 
+def clients_next_step(event, now=None):
+    """``next_step`` until the review, in words for its client: where it stands and what LNL needs from them, never what
+    officers still have to do. From the review on it goes by the bill (``views.flow._clients_step``)."""
+    now = now or timezone.now()
+    if event.state in SETTLED or event.not_ours:
+        return next_step(event, now)
+    if event.state == State.EXPECTED:
+        return 'waiting', "Expected. LNL hasn't agreed to it yet."
+    if event.state == State.REQUESTED:
+        return 'waiting', 'Requested. LNL will get back to you.'
+    if event.state == State.ACCEPTED:
+        return 'attention', 'LNL can do it. Tell us if you want to go ahead.'
+    if last_end(event) > now:
+        return 'waiting', ('Confirmed. On now.' if event.datetime_start <= now
+                           else 'Confirmed. Starts in %s.' % timeuntil(event.datetime_start, now))
+    if event.kind.billable and not event.lnl_own and event.cost_total:
+        return 'waiting', 'Over. LNL works out the bill next.'
+    return 'done', 'Over.'
+
+
 def next_step(event, now=None):
     """ ``(tone, sentence)``; tone is one of done, waiting, attention, for the label's color, or off for an event
     called off, whose label is hollow so it never reads as closed. A canceled event whose costs are billed says so first.

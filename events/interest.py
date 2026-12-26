@@ -50,7 +50,8 @@ def missing_chiefs(event, projection=None):
     a chief and there is no department to say, and nothing while a chief is wanted with no department said. A list
     prefetches ``crew.CHIEFS_AND_SERVICES`` and hands over the ``projection`` categories, so each event doesn't ask for
     them."""
-    chiefs = [position for position in event.positions.all() if position.is_chief]
+    chiefs = [position for position in event.positions.all()
+              if position.is_chief and (position.person_id is None or position.person.is_active)]
     wanted = [{area.category_id for area in chief.areas.all()} for chief in chiefs if chief.person_id is None]
     if not all(wanted):
         return []  # a chief is wanted for whatever there is; ask for that

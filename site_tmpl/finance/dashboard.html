@@ -6,7 +6,7 @@
 {% load static %}
 
 {% block page_title %}Dashboard{% endblock %}
-{% block page_sub %}{% year_dates filter_state.fiscal_year %}{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{% year_dates filter_state.fiscal_year %}</span>{% endblock %}
 
 {% block page %}
     {# ---- Action banner: only shown when something needs a decision ---- #}
@@ -109,7 +109,7 @@
         <div class="col-md-4">
             <div class="card">
                 <div class="card-header">
-                    <span>Department vs student org</span>
+                    <span>Clients by type</span>
                     <span class="lnl-card-note">
                         {{ client_type_shows }} show{{ client_type_shows|pluralize }}
                     </span>

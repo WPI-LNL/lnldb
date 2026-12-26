@@ -3,10 +3,11 @@ card over, moving a key ring and setting its reminder."""
 from ajax_select.fields import AutoCompleteSelectField
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Layout, Submit
+from crispy_forms.layout import HTML, Layout, Submit
 from django import forms
 from django.utils import timezone
 
+from data.since_opened import SinceOpened
 from events.crew import chiefs_of
 from events.lists import still_on
 from events.models import BaseEvent
@@ -30,12 +31,13 @@ def end_date(typed, reasons, person):
     return date
 
 
-class AccessForm(forms.ModelForm):
+class AccessForm(SinceOpened, forms.ModelForm):
     """A change to someone's access (new access is ``AddAccessForm``): its reasons, end date and note. The person and
     level are fixed, and the status moves on its own: a new end date on active access goes on the next request to WPI,
     unless *wpi* says WPI's system already has it. While a request waits for WPI the end date can't be changed here.
     Taking access away is ``RemoveAccessForm``; anything else is fixed in the admin. A blank end date is filled in from
     the reasons (``suggest_end``); it stays blank only when a reason never ends."""
+    KEEP_OTHERS = True
     SEND, RECORD = 'send', 'record'
     wpi = forms.ChoiceField(
         label="If the end date changes", widget=forms.RadioSelect, initial=SEND, required=False, choices=(
@@ -55,7 +57,8 @@ class AccessForm(forms.ModelForm):
         if self.instance.status != Access.ACTIVE:
             del self.fields['wpi']  # Not sent yet, it goes with whatever date it has; otherwise there's none to send.
         self.helper = FormHelper()
-        self.helper.layout = Layout(*(name for name in ('reasons', 'ends', 'wpi', 'note') if name in self.fields),
+        self.helper.layout = Layout(HTML("{% include 'partials/_since_opened.html' %}"),
+                                    *(name for name in ('reasons', 'ends', 'wpi', 'note') if name in self.fields),
                                     FormActions(Submit('save', 'Save changes')))
 
     def clean(self):

@@ -14,7 +14,7 @@ from data.templatetags.lnldb_tags import when
 from emails import letters
 from emails.generators import SurveyEmailGenerator
 from events import checkin, edits, office_hours as officehours, reports, surveys
-from events.crew import leave_unanswered
+from events.crew import coming_chiefs, leave_unanswered
 from events.live25 import LookupFailed, find_event_id
 from events.models import BaseEvent, CrewAttendanceRecord, Event2019, Hours, ReportReminder, get_host
 from events.progress import plural
@@ -209,14 +209,14 @@ def _owed(since):
     A report from before that day is still owed, but nobody is reminded of it any more, so it isn't read."""
     owed = {}
     for duty in reports.missing(event__datetime_end__gte=midnight(since)):
-        if not (duty.event and duty.event.is_test):
+        if duty.person.is_active and not (duty.event and duty.event.is_test):
             owed[duty.person, duty.event, duty.group] = Owed(duty.person, duty.event, duty.group, duty.ended, True, False)
     quiet = BaseEvent.objects.filter(
         state__in=OVER, kind__needs_crew=True, costs_billed=False, datetime_end__gte=midnight(since)).exclude(
         pk__in=Hours.objects.filter(hours__gt=0).values('event')).select_related('kind').prefetch_related(
         'positions__areas__category', 'positions__person')
     for event in quiet:
-        for lead in event.chiefs if not event.is_test else ():
+        for lead in coming_chiefs(event) if not event.is_test else ():
             key = (lead.person, event, None)
             owed[key] = owed.get(key, Owed(lead.person, event, None, event.datetime_end, False, True))._replace(hours=True)
     return owed.values()

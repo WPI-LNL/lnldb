@@ -1,6 +1,8 @@
 {# Close events from the Billing page with money still owed on them: how much, and why to close them anyway. #}
 {% extends 'finance/base_billing.html' %}
 
+{% block area_bar %}{% endblock %}
+
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
 
 {% block page %}

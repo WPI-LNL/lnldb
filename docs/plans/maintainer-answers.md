@@ -1,6 +1,6 @@
 # The maintainer's answers
 
-Asked 2026-12-24 and 25, while the agent files were checked against the code. Status: **answers recorded, and built 2026-12-25** ([maintainer-changes.md](maintainer-changes.md)), except the section *Answered 2026-12-25, in the afternoon*, the names read by code, the last section and what is marked *By hand*. Where an answer here differs from an older plan, a review or the code, this one is newer and wins.
+Asked 2026-12-24 and 25, while the agent files were checked against the code. Status: **answers recorded, and built 2026-12-25** ([maintainer-changes.md](maintainer-changes.md)), except the names read by code, the last section, what is marked *By hand*, and what the two sections *Answered 2026-12-25* list as not built. Where an answer here differs from an older plan, a review or the code, this one is newer and wins.
 
 *Change* means the code did something else when this was asked, and what follows it is how it was then. It has been changed since. *Keep* means the code is right and must not be "fixed". Answers about security are in a private file, not here.
 
@@ -95,7 +95,7 @@ Asked 2026-12-24 and 25, while the agent files were checked against the code. St
 
 ## Answered 2026-12-25, in the afternoon
 
-The questions of the fourth deep review (`deep-review-2026-12-24-2.md`). **Nothing in this section was built when it was written.** The session that ran the review builds it, after this branch is merged into `claudes-plan`. *Build* is a change; *Keep* means the code is right.
+The questions of the fourth deep review (`deep-review-2026-12-24-2.md`). *Build* was a change; *Keep* means the code is right. **Built the same evening,** except: what Outlook wants in an invite (it waits for a test send), the 2025 invoice's font (it waits for a bill drawn by CI), docutils and Pillow (the next round of updates), and the admin work with Workday's fund types, which is on a branch of its own.
 
 **Events**
 
@@ -150,6 +150,8 @@ The questions of the fourth deep review (`deep-review-2026-12-24-2.md`). **Nothi
 - Where Dependabot should point, and the dash in the online location's name, were settled in the evening, below.
 
 ## Answered 2026-12-25, in the evening
+
+All of it is built, the help page's hyphen included.
 
 - *Build:* undoing a ledger entry in the admin when its amount or Workday line has changed since is allowed, with a warning that its encumbrance and line then have to be put right by hand.
 - Putting back an old version of an event that still exists stays refused in the admin. *Keep.* A deleted event can still be recovered.

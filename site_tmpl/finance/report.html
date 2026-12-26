@@ -2,6 +2,9 @@
 {% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 
+{# Overrides are listed whatever the year and side. #}
+{% block area_bar %}{% if report.slug != 'overrides' %}{{ block.super }}{% endif %}{% endblock %}
+
 {% block page_head_class %}d-print-none{% endblock %}
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:reports' %}?{{ filter_state.querystring }}">&larr; Reports</a>{% endblock %}
 {% block page_title %}{{ report.title }} <span class="fin-page-note">{{ report.period }}{% if report.dates and report.dates != report.period %} &middot; {{ report.dates }}{% endif %}{% if partition_words %} &middot; {{ partition_words }}{% endif %}</span>{% endblock %}
@@ -129,7 +132,7 @@
                 </p>
             {% else %}
                 <p class="text-body-secondary m-0">
-                    Always as of today, whichever year is chosen above.
+                    Always as of today{% if report.slug != 'overrides' %}, whichever year is chosen above{% endif %}.
                 </p>
             {% endif %}
             {% if period_error %}

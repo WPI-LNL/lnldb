@@ -3,6 +3,8 @@
 {% load crispy_forms_tags %}
 {% load finance_extras %}
 
+{% block area_bar %}{% endblock %}
+
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
 
 {% block page %}
@@ -25,6 +27,7 @@
                     </p>
                     <form method="post">
                         {% csrf_token %}
+                        {% include 'finance/partials/_override_box.html' %}
                         {% crispy form %}
                         <div class="text-end">
                             <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>

@@ -2,6 +2,8 @@
 {% extends 'finance/base_billing.html' %}
 {% load finance_extras projection_marks %}
 
+{% block area_bar %}{% endblock %}
+
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:multibill-list' %}">&larr; All multi-bills</a>{% endblock %}
 {% block page_title %}
     {{ bill.display_name }}
@@ -46,6 +48,7 @@
 {% endblock %}
 
 {% block page %}
+    {% include 'finance/partials/_charge_warnings.html' %}
     {% comment %}
         The saved total is what finance matches payments against and splits
         between the events; the events and charges are what the invoice draws.

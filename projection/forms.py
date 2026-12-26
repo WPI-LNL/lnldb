@@ -14,6 +14,7 @@ from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from data.forms import LinesInlineFormSet, Section, SplitDateTimeField, form_footer
+from data.since_opened import SinceOpened
 from events.fields import GroupedModelChoiceField
 from events.making import prepare, settle
 from events import terms
@@ -299,7 +300,7 @@ class DateEntryFormSetBase(forms.Form):
 
     # Nobody types the week's Saturday: the page writes it out, and this box only sends it back.
     date = forms.DateField(label="Saturday", widget=forms.HiddenInput)
-    # Wide enough to read a title on a phone, where the table scrolls sideways
+    # Wide enough to read a title where the week is a row of a table
     name = forms.CharField(required=False, label="Film", widget=forms.TextInput(attrs={'style': 'min-width: 12rem'}))
 
     monday = forms.BooleanField(required=False, label="Mon")
@@ -397,8 +398,9 @@ def _charge_client(event, basics, film_showing, first):
                              cost=basics['rights_cost'], rental_fee_applied=False)
 
 
-class PITRequestForm(forms.ModelForm):
+class PITRequestForm(SinceOpened, forms.ModelForm):
     """A member asks for a PIT level, with a preferred time."""
+    KEEP_OTHERS = True
     #: The boxes after the level and the time, and what the button says. The Head Projectionist's version has its own.
     more, save_label = (), 'Request PIT'
 
@@ -421,7 +423,9 @@ class PITRequestForm(forms.ModelForm):
 
 
 class PITRequestAdminForm(PITRequestForm):
-    """The Head Projectionist's version: also approve and schedule."""
+    """The Head Projectionist's version: also approve and schedule. It approves what is on the page, so anything the
+    trainee changed since comes back first."""
+    KEEP_OTHERS = False
     more, save_label = ('approved',), 'Save changes'
 
     scheduled_for = SplitDateTimeField(label="Date and time", required=True)

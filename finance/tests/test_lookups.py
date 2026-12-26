@@ -1,11 +1,9 @@
 """
-The ajax-select channels: Events, behind the event picker, and ProjectTags,
-which no page uses since projects are picked from a dropdown.
+The ajax-select channel behind the event picker, Events.
 
-Both are registered in ``settings.AJAX_LOOKUP_CHANNELS`` and reached over HTTP
-by django-ajax-selects rather than by any view in this app, which is exactly
-why they are worth testing directly: nothing else here imports them, so a
-change that breaks one is invisible until somebody types in the box.
+It is registered in ``settings.AJAX_LOOKUP_CHANNELS`` and reached over HTTP by
+django-ajax-selects rather than by any view in this app, so a change that
+breaks it is invisible until somebody types in the box.
 """
 import datetime
 import json
@@ -19,8 +17,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from events.tests.generators import Event2019Factory, OrgFactory
-from finance.lookups import EventLookup, ProjectTagLookup
-from finance.models import ProjectTag
+from finance.lookups import EventLookup
 
 
 def _request(user):
@@ -31,12 +28,12 @@ def _request(user):
 
 class LookupPermissionTests(TestCase):
     """
-    Both channels are reachable by URL by anyone who can guess it, so the
-    permission check is the only thing standing in front of them.
+    The channel is reachable by URL by anyone who can guess it, so the
+    permission check is the only thing standing in front of it.
 
     The check has to *raise*. ``ajax_select.views.ajax_lookup`` calls
     ``check_auth(request)`` and discards the result, so a channel that returns
-    ``False`` is not protected at all, which is what these two did until the
+    ``False`` is not protected at all, which is what this one did until the
     endpoint was tested over HTTP rather than by calling the method. Asserting
     on a return value is therefore exactly the wrong test, and
     :class:`LookupEndpointPermissionTests` below checks the thing that actually
@@ -54,45 +51,36 @@ class LookupPermissionTests(TestCase):
         self.treasurer = User.objects.get(pk=treasurer.pk)
 
     def test_an_anonymous_visitor_is_refused(self):
-        for channel in (EventLookup(), ProjectTagLookup()):
-            with self.subTest(channel=channel.__class__.__name__):
-                with self.assertRaises(PermissionDenied):
-                    channel.check_auth(_request(AnonymousUser()))
+        with self.assertRaises(PermissionDenied):
+            EventLookup().check_auth(_request(AnonymousUser()))
 
     def test_a_signed_in_user_without_the_permission_is_refused(self):
-        for channel in (EventLookup(), ProjectTagLookup()):
-            with self.subTest(channel=channel.__class__.__name__):
-                with self.assertRaises(PermissionDenied):
-                    channel.check_auth(_request(self.nobody))
+        with self.assertRaises(PermissionDenied):
+            EventLookup().check_auth(_request(self.nobody))
 
     def test_the_subledger_view_permission_is_enough(self):
         """ Permitted callers pass through; the method returns nothing. """
-        for channel in (EventLookup(), ProjectTagLookup()):
-            with self.subTest(channel=channel.__class__.__name__):
-                self.assertIsNone(channel.check_auth(_request(self.treasurer)))
+        self.assertIsNone(EventLookup().check_auth(_request(self.treasurer)))
 
     def test_refusal_is_raised_rather_than_returned(self):
         """
         A falsy return is not a refusal, because nothing reads the return value.
 
-        This is the regression guard for the actual defect: both channels used
+        This is the regression guard for the actual defect: it used
         to ``return False``, and the endpoint served every event name, date and
         billing org to anonymous callers regardless.
         """
-        for channel in (EventLookup(), ProjectTagLookup()):
-            with self.subTest(channel=channel.__class__.__name__):
-                try:
-                    channel.check_auth(_request(AnonymousUser()))
-                except PermissionDenied:
-                    continue
-                self.fail('%s.check_auth returned instead of raising; the ajax_select '
-                          'view discards the return value, so this endpoint is open'
-                          % channel.__class__.__name__)
+        try:
+            EventLookup().check_auth(_request(AnonymousUser()))
+        except PermissionDenied:
+            return
+        self.fail('EventLookup.check_auth returned instead of raising; the ajax_select '
+                  'view discards the return value, so this endpoint is open')
 
 
 class LookupEndpointPermissionTests(TestCase):
     """
-    The channels over HTTP, which is the only way they are ever really called.
+    The channel over HTTP, which is the only way it is ever really called.
 
     Testing ``check_auth`` directly cannot catch the bug these guard against:
     the method looked perfectly correct in isolation. Only a request through
@@ -221,56 +209,15 @@ class EventLookupTests(TestCase):
         self.assertEqual(self.channel.get_result(self.event), str(self.event))
 
 
-class ProjectTagLookupTests(TestCase):
-    def setUp(self):
-        self.channel = ProjectTagLookup()
-        self.tag = ProjectTag.objects.create(name='New Equipment List 2026')
-
-    def _names(self, query):
-        return [t.name for t in self.channel.get_query(query, _request(None))]
-
-    def test_it_matches_on_the_name(self):
-        self.assertIn('New Equipment List 2026', self._names('equipment'))
-
-    def test_an_archived_project_is_not_offered(self):
-        """ Archived means "file no new spending here". """
-        ProjectTag.objects.create(name='Old Rig', archived=True)
-        self.assertNotIn('Old Rig', self._names('old'))
-
-    def test_the_list_is_capped(self):
-        for index in range(30):
-            ProjectTag.objects.create(name='Rig %s' % index)
-        self.assertEqual(len(self._names('rig')), 25)
-
-    def test_the_display_is_the_name(self):
-        html = self.channel.format_item_display(self.tag)
-        self.assertIn('New Equipment List 2026', html)
-
-    def test_the_display_escapes_what_people_typed(self):
-        self.tag.name = '<b>bold</b>'
-        html = self.channel.format_item_display(self.tag)
-        self.assertNotIn('<b>bold</b>', html)
-        self.assertIn('&lt;b&gt;', html)
-
-    def test_the_match_and_the_item_read_the_same(self):
-        self.assertEqual(self.channel.format_match(self.tag),
-                         self.channel.format_item_display(self.tag))
-
-    def test_the_result_is_the_tags_own_label(self):
-        self.assertEqual(self.channel.get_result(self.tag), str(self.tag))
-
-
 class LookupRegistrationTests(TestCase):
     """
     A channel is reached by the name the form field asks for, not by import, so
     a rename that misses the settings entry fails only in the browser.
     """
 
-    def test_both_channels_are_registered_under_the_names_the_forms_use(self):
+    def test_the_channel_is_registered_under_the_name_the_form_uses(self):
         from django.conf import settings
-        channels = settings.AJAX_LOOKUP_CHANNELS
-        self.assertEqual(channels.get('Events'), ('finance.lookups', 'EventLookup'))
-        self.assertEqual(channels.get('ProjectTags'), ('finance.lookups', 'ProjectTagLookup'))
+        self.assertEqual(settings.AJAX_LOOKUP_CHANNELS.get('Events'), ('finance.lookups', 'EventLookup'))
 
     def test_the_event_field_asks_for_the_registered_channel(self):
         from finance.forms import BaseAllocationForm

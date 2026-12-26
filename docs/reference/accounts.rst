@@ -78,17 +78,17 @@ groups, away date and officer title, and ``accounts.edit_mdc`` for the radio ID 
 Someone with only the last two gets only those fields. A locked person (``User.locked``) can change nothing of their
 own, on the profile or in onboarding.
 
-Usernames and emails are how people log in, so ``User.may_change_login`` asks more of them, on the site and in the
-admin:
+Usernames and emails are how people log in, so more is asked of them, on the site and in the admin. Only a superuser
+changes a username, even their own. ``User.may_change_login`` says whose email someone may change:
 
 - everyone may change their own;
 - a superuser may change anyone's;
-- someone else with ``accounts.change_user`` may change a member's or a client's, but not those of a superuser, an
-  officer or another staff account.
+- someone else with ``accounts.change_user`` may change a member's or a client's, but not that of a superuser, an
+  officer, another staff account or anyone with an LNLDB password, since *Forgot password?* writes to it. The profile
+  form says so under the box.
 
 A password is stricter: only the person themselves or a superuser sets one (``User.may_set_password``), on the site and
-in the admin. On the profile form only a superuser changes a username; in the admin, whoever may change that person's
-login does. Changing another person's email on that form also takes ``accounts.change_user``.
+in the admin.
 
 In the admin, only a superuser uses *Add user*, and only a superuser may change, deactivate or delete a superuser. Groups and staff status are read only there
 without ``accounts.change_membership``, and only a superuser may add, change or delete a group itself (whoever has
@@ -96,12 +96,34 @@ without ``accounts.change_membership``, and only a superuser may add, change or 
 Taking someone out of the Officer group on their profile takes it away again, unless they are a superuser, and says so;
 it can be ticked again in the admin.
 
+*Impersonate* on a profile lets a superuser act as that person. ``accounts/acting.py`` writes it to the admin's log when
+it begins and when it ends, by *stop impersonating* or by logging out: who, as whom and when. A superuser reads it under
+*Log entries* in the admin, or in that person's *History* there; the log is read only. Someone who goes on from one
+person to another is named as themselves throughout. A login that runs out, or one replaced by another login, has no row
+for its end.
+
 A profile shows someone's phone number, address and WPI box to themselves, to whoever has ``accounts.view_user``, and,
 for people in LNL, to whoever may open the profile. People of the same client see each other's profile without them.
 
 An account made without a password (by a people picker, a WPI login or *Add user*) has an unusable one, so its person
 logs in with WPI, and can set a password from their profile. For someone with no WPI login, a superuser sets their first
 one, on *Add user*, from the profile or in the admin. After that, *Forgot password?* works for them.
+
+**A deactivated account counts nowhere,** whatever groups it is still in. ``helpers.challenges.still_here`` is the one
+filter that says so, and everything that counts, offers or tells people asks it: the people pickers, the lists of
+officers, active, associate and Away members, the Secretary's suggestions and count, a meeting's active members and
+invites, who may take or be given a radio, key ring or temp ID, the reminder jobs, the training list, CPD authorization
+and the projectionist grid. Records keep them: *All*, *Alumni* and *Inactive* mark them as deactivated, the Radio IDs
+page and its files keep an ID that is still theirs (*Active and officers* and *Alumni* don't), and a past meeting,
+training or event shows who was there. A box that already holds one shows them and saves.
+
+Edit profile asks for a first name from whoever may change it; an account with none is refused nothing else. An officer
+title saved for someone outside the Officer group is kept, with a warning that they have no officer permissions.
+
+**Two people on one record:** Edit profile, Edit meeting, a training session, one person's training, someone's card
+access and the *Edit radios* table carry marks of what each box held (``data/since_opened.py``). A box this person didn't
+touch keeps what someone else saved meanwhile, and only a box both changed stops the save, once. The radio table does it
+row by row, with the message on the box (``forms.RadioForm``).
 
 Radio IDs
 ---------
@@ -125,7 +147,7 @@ the name a radio shows for it. *Members* keeps the list to *Active and officers*
 Members without an MDC are left out of both. LNL's own radios (``Radio``), such as spares that aren't any one
 member's, follow the members in the table and in both files: the radio name is the radio's name in capitals, cut to 12
 characters (``Radio.mdc_name``), and the XPR contact name is its name cut to 16. Whoever has ``accounts.edit_mdc``
-(the Repeater Manager group; ``fixtures/groups.json`` gives it to Officer too) adds, changes and removes them on *Edit radios* (``/db/members/mdc/radios/``,
+(the Repeater Manager and Officer groups; migration ``accounts.0037`` gives it to an Officer group from before) adds, changes and removes them on *Edit radios* (``/db/members/mdc/radios/``,
 ``accounts.views.radios``), opened from the Checkout view; the admin has them too. Radios only read an MDC's first
 four characters, so the form refuses a radio whose first four match a member's or another radio's
 (``accounts.models.mdc_key``). Radios are compared by what the table holds once saved, so an MDC can move from one
@@ -373,6 +395,14 @@ Terms and meetings
 WPI directory
 -------------
 .. automodule:: accounts.graph
+    :members:
+    :undoc-members:
+
+-----
+
+Acting as someone
+-----------------
+.. automodule:: accounts.acting
     :members:
     :undoc-members:
 

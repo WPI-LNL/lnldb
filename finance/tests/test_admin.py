@@ -13,14 +13,16 @@ from decimal import Decimal
 
 from django.contrib.admin.sites import site
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from events.tests.generators import Event2019Factory
 from finance.admin import ColumnAliasAdmin, VocabularyAdmin
 from finance.importers import COLUMN_ALIASES
-from finance.models import (ColumnAlias, FinanceSettings, FRLineItem, FundingRequest, ParsedTransaction, PartitionCode,
+from finance.models import (Billing, ColumnAlias, FinanceSettings, FRLineItem, FundingRequest, ParsedTransaction, PartitionCode,
                             RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayTransaction)
 from finance.tests.util import category, fund
 
@@ -112,6 +114,32 @@ class AdminSmokeTests(TestCase):
         self.assertNotContains(self.client.get(reverse('admin:finance_billing_add')), '<select name="event"')
         self.assertNotContains(self.client.get(reverse('admin:finance_parsedtransaction_add')),
                                '<select name="created_by"')
+
+
+class RowsThatNameAnEventTests(TestCase):
+    """ A bill and an entry name their event, so their pages open for the people the event's own admin pages open for. """
+
+    def test_they_take_seeing_all_of_an_event(self):
+        event = Event2019Factory.create(event_name='Invented Banquet', visibility='officers')
+        rows = [Billing.objects.create(event=event, amount=10, date_billed=datetime.date(2026, 1, 5)),
+                ParsedTransaction.objects.create(description='Gel', amount=10, linked_event=event,
+                                                 effective_date=datetime.date(2026, 1, 5))]
+        user = get_user_model().objects.create_user(username='clerk', email='clerk@example.com', password='x', is_staff=True)
+        self.client.force_login(user)
+        own = Permission.objects.filter(content_type__app_label='finance',
+                                        content_type__model__in=['billing', 'parsedtransaction'])
+        site_wide = Permission.objects.filter(content_type__app_label='events', codename__in=[
+            'view_hidden_event', 'event_view_sensitive', 'view_event_billing'])
+        for row in rows:
+            address = 'admin:finance_%s_' % row._meta.model_name
+            pages = [reverse(address + 'changelist'), reverse(address + 'change', args=[row.pk])]
+            for missing in site_wide:
+                user.user_permissions.set([*own, *site_wide.exclude(pk=missing.pk)])
+                for page in pages:
+                    self.assertEqual(self.client.get(page).status_code, 403, (missing.codename, page))
+            user.user_permissions.set([*own, *site_wide])
+            for page in pages:
+                self.assertEqual(self.client.get(page).status_code, 200, page)
 
 
 class VocabularyGuardTests(TestCase):

@@ -1,6 +1,7 @@
 """Web versions of meeting notices and crew lists, found by their notice's UUID (no login: the link is in the
-email, which goes to a mailing list), the officers' preview of every email with invented data, and the editor of
-the letters (``emails/letters.py``): their words, a live preview, a test send to the editor and their history."""
+email, which goes to a mailing list) with a notice's calendar file, the officers' preview of every email with
+invented data, and the editor of the letters (``emails/letters.py``): their words, a live preview, a test send to the
+editor and their history."""
 import re
 
 from django import forms
@@ -9,13 +10,15 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.mail import EmailMultiAlternatives
 from django.http import Http404, HttpResponse, HttpResponseRedirect
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 from easymde.widgets import EasyMDEEditor
 from reversion.models import Version
 from django.views.generic.detail import DetailView
 
+from events.cal import generate_ics
+from events.models import get_host
 from helpers.challenges import is_officer_or_superuser
 
 from . import letters, previews
@@ -31,6 +34,17 @@ class MeetingAnnounceView(DetailView):
     template_name = "emails/email_notice.html"
 
 
+def meeting_calendar(request, slug):
+    """ The *Add to calendar* link on a meeting announcement: the meeting's name, place and times as a calendar file, for
+    anyone, as the announcement's page is. It links to that page, not to the meeting's, which is for members """
+    notice = get_object_or_404(MeetingAnnounce.objects.select_related('meeting__meeting_type', 'meeting__location'),
+                               uuid=slug)
+    page = get_host() + reverse('emails:pre-meeting', args=[notice.uuid])
+    notice.meeting.cal_link = lambda: page
+    return HttpResponse(generate_ics([notice.meeting], None), content_type='text/calendar', headers={
+        'Content-Disposition': 'attachment; filename=meeting.ics'})
+
+
 class MeetingAnnounceCCView(DetailView):
     """ Web version of a crew chief meeting notice email """
     model = CCNoticeSend
@@ -41,6 +55,16 @@ class MeetingAnnounceCCView(DetailView):
 def _officers_only(request):
     if not is_officer_or_superuser(request.user):
         raise PermissionDenied
+
+
+def _may_edit(request, key):
+    return key in letters.KINDS and request.user.has_perm(letters.KINDS[key].perm)
+
+
+def _preview_allowed(request, key):
+    """Officers may look at every email, and whoever may edit a letter at that one."""
+    if not _may_edit(request, key):
+        _officers_only(request)
 
 
 @login_required
@@ -59,21 +83,21 @@ def preview_list(request):
 @login_required
 def preview(request, key):
     """One email: its subject, the HTML as a mail client shows it, and the plain-text part."""
-    _officers_only(request)
+    _preview_allowed(request, key)
     if key not in previews.SAMPLES:
         raise Http404
     subject, _, text = previews.build(key, _saved(key))
     label = previews.SAMPLES[key].label
-    kind = letters.KINDS.get(key)
     return render(request, 'emails/preview.html', {'key': key, 'label': label, 'subject': subject, 'text': text,
-                                                   'may_edit': kind and request.user.has_perm(kind.perm)})
+                                                   'may_edit': _may_edit(request, key),
+                                                   'may_list': is_officer_or_superuser(request.user)})
 
 
 @login_required
 def preview_html(request, key):
     """The HTML alone, for the preview's frame. ``?nostyle=1`` drops the <style> block, as some versions of Outlook
     and Gmail do, to show what the inline styles hold up on their own."""
-    _officers_only(request)
+    _preview_allowed(request, key)
     if key not in previews.SAMPLES:
         raise Http404
     _, html, _ = previews.build(key, _saved(key))

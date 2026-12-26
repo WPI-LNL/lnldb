@@ -61,14 +61,7 @@ The whole site was gone over six times, by eight to ten readers a sweep, and eac
 
 ## Questions
 
-The maintainer answered nearly all of them on 2026-12-25. The answers are in `maintainer-answers.md` (*Answered 2026-12-25, in the afternoon*), which arrives with the branch `agent-docs`, and are built after it is merged. Still open, the most important first:
-
-1. **Undoing a ledger entry in the admin when its amount or its line has changed since.** It is refused, because the site's own pages keep the encumbrance and the line in step and an old version can't. The choices are to keep refusing, or to allow it with a warning. Recommended: keep refusing.
-2. **Putting back an old version of an event that is still open** is refused in the admin, because its parts, crew and prices have a history of their own. The choices are to keep refusing, or to allow it for the event's own fields. Recommended: keep refusing.
-3. **A client whose category decides what it counts as** can have any fund, and its page still says that the two disagree. Recommended: drop the warning there.
-4. **Edit and Services when someone else saved meanwhile.** The page comes back and says what changed, also when nobody touched the same box. It could keep the other person's change without a word there and ask only when two people changed the same box. Confirm and Review would go on telling, since they approve what is on the page. Recommended: do that on Edit and Services.
-5. **Where should Dependabot point?** It names a branch that doesn't exist, so it can open no pull request. The choices are `claudes-plan` until the deploy or `master`. Recommended: `claudes-plan`.
-6. **Smaller ones the maintainer wasn't sure of:** a second survey after an event was put back to Confirmed, a warning on odd dates, a report reminder by email for someone who chose Slack and isn't on it, the price box on a pull list whose lines still have prices, a crew list scheduled after its meeting has started, asking before a crew list with nothing ticked, and showing a meeting under *Coming up* until it ends. Each stays as it is.
+The maintainer answered them on 2026-12-25, and the answers are built. They are in `maintainer-answers.md`, which has the evening's too once the branch `agent-docs` is merged: an old ledger entry goes back with a warning, an event still here is never put back, a client's fund that disagrees with its category is still pointed out, and Edit and Services stop a save only over the same box. Dependabot stays as it is.
 
 ## Fixed
 

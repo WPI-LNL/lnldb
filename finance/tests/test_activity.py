@@ -16,7 +16,7 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from events import terms
+from events import pricing, terms
 from events.models import (Category, Discount, DiscountPrice, Event, Event2019, EventArbitrary, Extra,
                            ExtraInstance, ExtraPrice, Fee, FeePrice, Lighting, Pricelist, PullItem, Rental,
                            Service, ServiceInstance, ServicePrice, Sound, Term)
@@ -153,6 +153,21 @@ class PricingTests(Catalog, TestCase):
         work = self.assertAgrees(self.book(event, self.l2, self.s2, self.dp, self.pd, haze=1))
         # Discount: 10% of 400 + 300 + 25 = 72.50. Fee: 7.5% of 300 + 50 = 26.25.
         self.assertEqual(work.value, Decimal('875.00') - Decimal('72.50') + Decimal('26.25'))
+
+    def test_a_category_changed_after_the_bill_moves_a_row_and_no_total(self):
+        pricelist = Pricelist.objects.create(name='2027')
+        package = Discount.objects.create(name='Package')
+        package.categories.set([self.lighting, self.sound])
+        DiscountPrice.objects.create(discount=package, pricelist=pricelist, percent=Decimal('10'))
+        event = show('Formal', when(2026, 3, 1), pricelist=pricelist, uses_new_discounts=True)
+        event.applied_discounts.set([package])
+        pricing.freeze(self.book(event, self.l2, self.s2, self.pd))
+        package.categories.set([self.power])
+        Service.objects.filter(pk=self.s2.pk).update(category=self.projection)
+        work = self.assertAgrees(event)
+        self.assertEqual(work.value, Decimal('680.00'))
+        self.assertEqual([work.value_in(name) for name in ('Lighting', 'Sound', 'Projection', 'Power')],
+                         [Decimal('360.00'), Decimal('0.00'), Decimal('270.00'), Decimal('50.00')])
 
     def test_a_category_split_that_needs_rounding_still_adds_up(self):
         pricelist = Pricelist.objects.create(name='Odd')

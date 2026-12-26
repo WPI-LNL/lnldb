@@ -7,7 +7,7 @@
     (page_obj) has its find box look through every page on the server instead.
 {% endcomment %}
 {% block title %}{{ h2 }} | Lens and Lights at WPI{% endblock %}
-{% block page_sub %}{% if page_obj %}{{ page_obj.paginator.count }} {{ page_obj.paginator.count|pluralize:"person,people" }}{% else %}<span id="member-count">{{ users|length }}</span> {{ users|length|pluralize:"person,people" }}{% endif %}{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{% if page_obj %}{{ page_obj.paginator.count }} {{ page_obj.paginator.count|pluralize:"person,people" }}{% else %}<span id="member-count">{{ users|length }}</span> {{ users|length|pluralize:"person,people" }}{% endif %}</span>{% endblock %}
 
 {% block page %}
     {% if student_filter %}

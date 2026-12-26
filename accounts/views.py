@@ -77,6 +77,7 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
         """The person, read once: who may change them is asked before the form is made."""
         if getattr(self, 'object', None) is None:
             self.object = super().get_object(queryset)
+            self.saved_name = str(self.object)  # a form that comes back has put what was typed on the person
         return self.object
 
     def user_passes_test(self, request, *args, **kwargs):
@@ -86,20 +87,33 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['msg'] = "Edit profile: %s" % self.object
+        context.update(msg="Edit profile: %s" % self.saved_name, back_label=self.saved_name)
         return context
 
+    def get_form(self, form_class=None):
+        return super().get_form(form_class).sent_by(self.request)
+
     def form_valid(self, form):
+        if form.held_back():
+            self.object = self.queryset.get(pk=self.object.pk)  # as saved, without what was typed
+            again = self.form_class(request_user=self.request.user, instance=self.object)
+            return self.render_to_response(self.get_context_data(form=again, changed_since=again.put_back(form)),
+                                           status=409)
         if 'groups' in form.changed_data and 'groups' in form.cleaned_data:
             old, new = form.initial['groups'], form.cleaned_data['groups']
-            if not old and Group.objects.get(name='Associate') in new:
+            if not old and self.object.is_active and Group.objects.get(name='Associate') in new:
                 self.send_welcome()
             self.follow_officers(old, new)
             # Not done: putting new active members in the active Slack channel (and taking others out) waits for the Slack
             # integration, a long-term project (docs/plans/deploy.md).
 
         messages.success(self.request, "Profile saved.", extra_tags='success')
-        return super().form_valid(form)
+        answer = super().form_valid(form)
+        title = form.cleaned_data.get('title')
+        if title and 'title' in form.changed_data and not self.object.groups.filter(name='Officer').exists():
+            messages.warning(self.request, "%s is %s but isn't in the Officer group, so has no officer permissions. "
+                                           "Tick Officer on their profile if they should." % (self.object, title))
+        return answer
 
     def send_welcome(self):
         """Email someone who was unaffiliated and is now an associate member: the Secretary's words
@@ -135,7 +149,7 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
             if slack_user and exec_group in old:
                 user_kick(settings.SLACK_TARGET_EXEC, slack_user)
         elif exec_group not in old:
-            slack_user = lookup_user(self.object.email)
+            slack_user = self.object.is_active and lookup_user(self.object.email)
             if slack_user:
                 user_add(settings.SLACK_TARGET_EXEC, slack_user)
 
@@ -217,6 +231,8 @@ class BaseUserList(mixins.HasPermMixin, generic.ListView):
     name = "User List"
     group = None
     positions = False
+    #: Whether the list is a record that keeps deactivated accounts, marked in a column of their own. The others say
+    #: who is in the club now, and leave them out.
     accounts_disabled_column = False
     #: Whether the list offers "Still a student", which leaves out those whose class year has passed.
     student_filter = False
@@ -232,6 +248,8 @@ class BaseUserList(mixins.HasPermMixin, generic.ListView):
         people = super().get_queryset().order_by('last_name', 'first_name', 'username')
         if self.group:
             people = people.filter(groups__name=self.group)
+        if not self.accounts_disabled_column:
+            people = people.filter(challenges.still_here())
         if self.students_only():
             from data.search import People
             people = people.filter(People.still_students())
@@ -283,6 +301,7 @@ class AssociateList(BaseUserList):
 class AlumniList(BaseUserList):
     """Lists LNL alumni"""
     group = name = "Alumni"
+    accounts_disabled_column = True
 
 
 class InactiveList(BaseUserList):
@@ -296,6 +315,7 @@ class AllMembersList(BaseUserList):
     """Lists everyone in any group"""
     queryset = get_user_model().objects.filter(groups__isnull=False).distinct()
     name = "All members"
+    accounts_disabled_column = True
     paginate_by = 100
 
 
@@ -304,6 +324,7 @@ class LimboList(BaseUserList):
     perms = ['accounts.view_user']
     queryset = get_user_model().objects.filter(groups__isnull=True)
     name = "Unaffiliated users"
+    accounts_disabled_column = True
     paginate_by = 100
 
 
@@ -580,7 +601,7 @@ def secretary_dashboard(request):
     (``accounts/secretary.py``).
     """
     context = membership_changes()
-    num_active = get_user_model().objects.filter(groups__name='Active').count()
+    num_active = get_user_model().objects.filter(challenges.still_here(), groups__name='Active').count()
     context['num_active'] = num_active
     context['simple_majority'] = num_active // 2 + 1
     context['two_thirds_majority'] = math.ceil(num_active * 2 / 3)

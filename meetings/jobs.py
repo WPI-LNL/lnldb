@@ -20,23 +20,24 @@ def _claim(model, notice):
 
 
 def _too_late(model, notice):
-    """A claimed notice whose meeting has started: recorded as not sent, and the Secretary told, instead of sending
-    it late or trying again forever."""
+    """A claimed notice past its ``last_try``: recorded as not sent, and the Secretary told, instead of sending it late
+    or trying again forever."""
     notices.record_not_sent(notice)
-    what = 'The meeting notice "%s"' % notice.subject if model is MeetingAnnounce else 'The crew list'
+    what, when = ('The meeting notice "%s"' % notice.subject, 'before the meeting started') if model is MeetingAnnounce \
+        else ('The crew list', 'within a day of the time set for it')
     DefaultLNLEmailGenerator(
         subject='Not sent: a notice for %s' % notice.meeting.name, to_emails=[settings.EMAIL_TARGET_S],
-        body="%s for %s wasn't sent before the meeting started, so it wasn't sent at all.\n\n%s" % (
-            what, notice.meeting.name, get_host() + reverse('meetings:detail', args=[notice.meeting_id]))).send()
+        body="%s for %s wasn't sent %s, so it wasn't sent at all.\n\n%s" % (
+            what, notice.meeting.name, when, get_host() + reverse('meetings:detail', args=[notice.meeting_id]))).send()
 
 
 def _send_due(notice, sender, now):
-    """Send one notice whose time has come with ``sender``, and say whether it went. One another run has, or whose
-    meeting has started, doesn't go."""
+    """Send one notice whose time has come with ``sender``, and say whether it went. One another run has, or that is
+    past its ``last_try``, doesn't go."""
     model, when = type(notice), notice.send_at
     if not _claim(model, notice):
         return False
-    if notice.meeting.datetime <= now:
+    if notices.last_try(notice, when) <= now:
         _too_late(model, notice)
         return False
     try:

@@ -2,8 +2,15 @@
 {% load letters lnldb_tags %}
 {# A meeting notice to a mailing list, and its web version (emails.views, no subject there). Events go through #}
 {# meetings.models.notice_events, so only Public ones are listed. #}
+{# On a phone the events' table is a stack: when, the event, where, then its services. A mail client that drops this shows the table. #}
+{% block phone_styles %}
+            .lnl-events, .lnl-events tbody, .lnl-events tr, .lnl-events td { display: block !important; }
+            .lnl-events tr.lnl-events-head { display: none !important; }
+            .lnl-events tr { padding: 10px 0 !important; border-bottom: 1px solid #d9d9d9 !important; }
+            .lnl-events td { padding: 0 !important; border: 0 !important; }
+            .lnl-events a { display: inline-block !important; padding: 9px 0 !important; font-size: 16px !important; }{% endblock %}
 {% block title %}{% get_base_url as base %}
-<p style="margin:0 0 16px; font-size:13px; color:#555555;"><a href="{{ base }}{% url "emails:pre-meeting" object.uuid %}">View online</a> &middot; <a href="{{ base }}{% url "meetings:invite" object.meeting.pk %}">Add to calendar</a></p>
+<p style="margin:0 0 16px; font-size:13px; color:#555555;"><a href="{{ base }}{% url "emails:pre-meeting" object.uuid %}">View online</a> &middot; <a href="{{ base }}{% url "emails:pre-meeting-calendar" object.uuid %}">Add to calendar</a></p>
 {% with on=object.meeting.datetime|day where=object.meeting.location|default_if_none:""|stringformat:"s" %}
 {% if where %}{% include "emails/parts/title.html" with text="Meeting notice for "|add:on|add:" in "|add:where %}{% else %}{% include "emails/parts/title.html" with text="Meeting notice for "|add:on %}{% endif %}
 {% endwith %}{% endblock %}
@@ -13,8 +20,8 @@
 {% with events=object.reverse_ordered_events %}{% if events %}
 {% include "emails/parts/heading.html" with text="Events this week" %}
 {# #904: a real table, a heading row and a line between events. Not role="presentation": its headings are headings. #}
-<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4;">
-    <tr>
+<table class="lnl-events" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4;">
+    <tr class="lnl-events-head">
         <th align="left" style="padding:6px 8px 6px 0; border-bottom:2px solid #1a1a1a;">When</th>
         <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Event</th>
         <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Where</th>

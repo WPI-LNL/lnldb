@@ -285,8 +285,8 @@ class FilmPageTests(ViewTestCase):
         url = self.film_showing.get_absolute_url()
         self.assertQueriesHold(url, add)
         page = self.client.get(url)
-        self.assertContains(page, 'Awaiting Payment', count=3)
-        self.assertContains(page, 'To Be Billed', count=2)
+        self.assertContains(page, 'Awaiting payment', count=3)
+        self.assertContains(page, 'To be billed', count=2)
 
     def test_the_list_and_the_search_for_nights_ask_no_more_for_more_rows(self):
         self.grant('view_filmshowing', 'change_filmshowing')

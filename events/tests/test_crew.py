@@ -4,6 +4,7 @@ from decimal import Decimal
 from unittest import mock
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.db import connection
@@ -15,13 +16,15 @@ from django.utils import timezone
 from accounts.models import UserPreferences
 from data.jobs import SomeFailed
 from data.tests.util import ViewTestCase
-from events import checkin, crew, groups, jobs, workflow
+from events import (checkin, crew, edits, groups, home, interest, jobs, reminders, reports, surveys, tell,
+                    workflow)
 from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, EventGroup, EventKind,
                            Hours)
 from events.states import State
 from events.lists import needs_chief
 from events.notices import tell_crew
 from events.workflow import Refused
+from members.models import Trainee, Training, TrainingType
 
 from .generators import (crew_row, LeadFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
                          ServiceInstanceFactory, UserFactory)
@@ -50,6 +53,112 @@ class Categories:
 
     def book(self, event, category):
         return ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=category))
+
+
+class DeactivatedTests(Categories, TestCase):
+    """A deactivated account counts nowhere in what is to come: not as an event's chief, and nobody is told through it. It
+    stays on the event."""
+
+    def setUp(self):
+        super().setUp()
+        self.gone = person(email='gone@example.com')
+        self.gone.groups.add(Group.objects.get_or_create(name='Active')[0])
+        UserPreferences.objects.update_or_create(user=self.gone, defaults={'cc_add_subscriptions': ['email']})
+        self.event = Event2019Factory.create(
+            event_name='Spring Gala', state=State.CONFIRMED, datetime_start=timezone.now() + 48 * HOUR,
+            datetime_end=timezone.now() + 50 * HOUR)
+        self.book(self.event, self.sound)
+
+    def leave(self):
+        self.gone.is_active = False
+        self.gone.save()
+        self.event = BaseEvent.objects.get(pk=self.event.pk)
+
+    def told(self, tell_them):
+        mail.outbox = []
+        with self.captureOnCommitCallbacks(execute=True):
+            tell_them()
+        return sorted(address for message in mail.outbox for address in message.recipients())
+
+    def test_the_event_needs_a_chief_again(self):
+        crew_row(event=self.event, tier='chief', person=self.gone, departments=[self.sound])
+        self.assertTrue(crew.may_be_chief(self.gone))
+        self.assertEqual((crew.chief_gaps(self.event), interest.missing_chiefs(self.event)), ([], []))
+        self.assertFalse(needs_chief(BaseEvent.objects.all()).exists())
+        self.leave()
+        self.assertFalse(crew.may_be_chief(self.gone))
+        self.assertEqual(crew.who_may_be_chief([self.gone.pk]), set())
+        self.assertEqual((crew.chief_gaps(self.event), interest.missing_chiefs(self.event)),
+                         (['no crew chief'], [self.sound]))
+        self.assertEqual(needs_chief(BaseEvent.objects.all()).get().num_ccs, 0)
+        self.assertEqual([row.person for row in self.event.chiefs], [self.gone])
+        # Someone else in another department covers only theirs
+        crew_row(event=self.event, tier='chief', person=person(), departments=[self.lighting])
+        self.assertEqual(crew.chief_gaps(self.event), ['no Sound chief'])
+        self.assertEqual(needs_chief(BaseEvent.objects.all()).get().num_ccs, 1)
+        crew_row(event=self.event, tier='chief', person=person(), departments=[self.sound])
+        self.assertFalse(needs_chief(BaseEvent.objects.all()).exists())
+
+    def test_with_nothing_booked_the_missing_chief_is_still_offered(self):
+        self.event.serviceinstance_set.all().delete()
+        crew_row(event=self.event, tier='chief', person=self.gone, departments=[self.sound])
+        self.leave()
+        self.assertEqual(interest.missing_chiefs(self.event), [self.sound])
+        self.assertTrue(needs_chief(BaseEvent.objects.all()).exists())
+
+    def test_nobody_is_told_through_it(self):
+        for told in (['gone@example.com'], []):
+            self.event.positions.all().delete()
+            self.assertEqual(self.told(lambda: crew_row(event=self.event, tier='chief', person=self.gone)), told)
+            self.assertEqual(self.told(lambda: tell_crew(self.event, 'Moved', 'To Friday')), told)
+            self.assertEqual(self.told(lambda: tell.tell_always([self.gone], 'Card', 'Bring it back')), told)
+            self.assertEqual(self.told(lambda: tell.tell_now({self.gone: ['email']}, 'Card', 'Bring it back')), told)
+            self.assertEqual(self.told(lambda: edits.tell_of_files(self.event, person())), told)
+            prefs = self.gone.preferences
+            prefs.event_edited_field_subscriptions, prefs.event_edited_notification_methods = ['location'], 'email'
+            prefs.save()
+            self.assertEqual([address for address in self.told(lambda: edits.tell_of_edit(
+                self.event, person(), ['location'], False, ['Location'])) if address == 'gone@example.com'], told)
+            if told:
+                self.leave()
+
+    def test_a_client_in_no_group_is_still_told(self):
+        client = person(email='client@example.com')
+        self.assertEqual(self.told(lambda: tell.tell_always([client], 'Card', 'Bring it back')), ['client@example.com'])
+
+    def test_it_owes_nothing_to_be_reminded_of(self):
+        event = Event2019Factory.create(state=State.HAPPENED, datetime_start=timezone.now() - 26 * HOUR,
+                                        datetime_end=timezone.now() - 24 * HOUR)
+        crew_row(event=event, tier='chief', person=self.gone)
+        since = timezone.localdate() - datetime.timedelta(days=5)
+        self.assertEqual(len(jobs._owed(since)), 1)
+        self.assertEqual([row['person'] for row in reports.shame()], [self.gone])
+        self.leave()
+        self.assertEqual(len(jobs._owed(since)), 0)
+        self.assertEqual(reports.shame(), [])
+        with self.assertRaises(reminders.Unreachable):
+            reminders.remind(self.gone, event=event)
+
+    def test_its_client_gets_no_survey(self):
+        event = Event2019Factory.create(state=State.HAPPENED, contact=self.gone, datetime_start=timezone.now() - 26 * HOUR,
+                                        datetime_end=timezone.now() - 24 * HOUR)
+        self.assertEqual((surveys.due().count(), surveys.plan(event)), (1, 'Will be sent'))
+        self.leave()
+        self.assertEqual(surveys.due().count(), 0)
+        self.assertIn('deactivated', surveys.plan(BaseEvent.objects.get(pk=event.pk)))
+
+    def test_home_lists_neither_its_missing_details_nor_its_training(self):
+        kind = TrainingType.objects.create(name='Lift')
+        training = Training.objects.create(training_type=kind, date=timezone.localdate(), recorded_by=self.gone)
+        Trainee.objects.create(training=training, person=self.gone,
+                               expiration_date=timezone.localdate() + datetime.timedelta(days=5))
+        get_user_model().objects.filter(pk=self.gone.pk).update(student_id=None)
+
+        def rows():
+            return len(home._trainings_expiring(timezone.now())), len(home._members_missing_details())
+        self.assertEqual(rows(), (1, 1))
+        self.leave()
+        self.assertEqual(rows(), (0, 0))
 
 
 class PositionTests(Categories, TestCase):
@@ -802,7 +911,7 @@ class TypedHoursTests(Categories, ViewTestCase):
                          'hours-%d-category' % i: self.sound.pk})
         with CaptureQueriesContext(connection) as queries:
             self.assertEqual(self.client.post(url, data).status_code, 302)
-        self.assertEqual(len([q for q in queries if '"hours" IS NOT NULL' in q['sql']]), 1)
+        self.assertEqual(len([q for q in queries if 'hours" IS NOT NULL' in q['sql'].replace('`', '"')]), 1)
         self.assertEqual(set(Hours.objects.values_list('hours', flat=True)), {3})
 
     def test_say_who_typed_them_and_replace_an_empty_row(self):

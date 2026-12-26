@@ -36,7 +36,7 @@ def templates():
 
 
 class HeaderTests(SimpleTestCase):
-    """ The line under a title is for facts, not for saying what the page is. """
+    """ A tab's page has no line of facts on screen. Paper says the days its year covers. """
 
     TABS = ('dashboard', 'ledger', 'queue', 'event_pnl', 'billing', 'projects', 'funding_list',
             'multibillings')
@@ -46,7 +46,7 @@ class HeaderTests(SimpleTestCase):
         for tab in self.TABS:
             sub = re.search(r'{% block page_sub %}(.*?){% endblock %}', pages['%s.html' % tab])
             if sub:
-                self.assertEqual(sub.group(1), '{% year_dates filter_state.fiscal_year %}', tab)
+                self.assertEqual(sub.group(1), '<span class="d-none d-print-inline">{% year_dates filter_state.fiscal_year %}</span>', tab)
 
 
 class SharedPiecesTests(SimpleTestCase):

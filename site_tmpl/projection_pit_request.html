@@ -2,7 +2,7 @@
 {% load crispy_forms_tags lnldb_tags %}
 {% comment %}
     Asking for a PIT, and changing or reviewing a request (projection.views). One already made says whose it is, and
-    has a way back.
+    has a way back. Asking for one lists the reader's own that are still open (mine).
 {% endcomment %}
 
 {% block title %}{{title}} | Lens and Lights at WPI{% endblock %}
@@ -11,12 +11,41 @@
 {% block page_sub %}{{ pit_request.projectionist.user }}{% endblock %}
 
 {% block page %}
+    {% if mine %}
+    <section class="lnl-section">
+        <h2 class="lnl-section-title">Your open requests</h2>
+        <div class="lnl-table-wrap">
+            <table class="table lnl-table lnl-stack-table">
+                <thead><tr>
+                    <th scope="col">PIT</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">When</th>
+                    <th scope="col">Actions</th>
+                </tr></thead>
+                <tbody>
+                {% for pit in mine %}
+                    <tr>
+                        <td data-col="title">{{ pit.level }}</td>
+                        <td data-label="Status">{% if pit.approved %}Approved{% else %}Waiting for approval{% endif %}</td>
+                        <td data-label="When">{{ pit.scheduled_for|when|or_dash }}</td>
+                        <td data-col="actions">
+                            <a href="{% url 'projection:edit-request' pit.id %}" class="btn btn-outline-primary">Edit</a>
+                            <a href="{% url 'projection:cancel-request' pit.id %}" class="btn btn-outline-secondary">Cancel</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
     <div class="row">
         <div class="col-md-6">
             {% if desc %}
                 <p>{{ desc }}</p>
             {% endif %}
             <form method="post" action="" class="lnl-form-page">
+                {% if pit_request %}{% include 'partials/_since_opened.html' %}{% endif %}
                 {% crispy form %}
             </form>
             {% if back_url %}{% include 'partials/_form_cancel.html' %}{% endif %}

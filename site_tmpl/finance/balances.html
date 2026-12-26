@@ -5,24 +5,24 @@
 {% load projection_marks %}
 
 {% block page_title %}Balances{% endblock %}
-{% block page_sub %}
-    FY{{ year.fiscal_year|stringformat:"s"|slice:"2:" }}, {{ year.first|date:"M j, Y" }} &ndash; {{ year.last|date:"M j, Y" }}{% if not year.year_over %} (so far){% endif %}
-{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">FY{{ year.fiscal_year|stringformat:"s"|slice:"2:" }}, {{ year.first|date:"M j, Y" }} &ndash; {{ year.last|date:"M j, Y" }}{% if not year.year_over %} (so far){% endif %}</span>{% endblock %}
 {% block page_actions %}
     {% with short=year.fiscal_year|stringformat:"s"|slice:"2:" %}
         {% permission request.user has 'finance.edit_subledger' %}
-            <a href="{% url 'finance:checkpoint-new' %}" class="btn btn-outline-secondary">
-                <span class="bi bi-piggy-bank"></span> Record Workday balance
-            </a>
-            <a href="{% url 'finance:transfer-new' %}" class="btn btn-outline-secondary">
-                <span class="bi bi-arrow-left-right"></span> Move money
-            </a>
-            {% if year.books_start %}
-                <a href="{% url 'finance:opening-balances' %}" class="btn btn-outline-secondary">Opening balances</a>
-            {% endif %}
+            {# One menu: the tab row has finance's nine tabs and two buttons to fit beside these. #}
+            <div class="dropdown">
+                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span class="bi bi-piggy-bank"></span> Record
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="{% url 'finance:checkpoint-new' %}">Record Workday balance</a></li>
+                    <li><a class="dropdown-item" href="{% url 'finance:transfer-new' %}">Move money</a></li>
+                    {% if year.books_start %}<li><a class="dropdown-item" href="{% url 'finance:opening-balances' %}">Opening balances</a></li>{% endif %}
+                </ul>
+            </div>
         {% endpermission %}
         {% if can_close %}
-            <a href="{% url 'finance:close-year' year.fiscal_year %}" class="btn btn-primary">
+            <a href="{% url 'finance:close-year' year.fiscal_year %}" class="btn btn-outline-secondary">
                 <span class="bi bi-lock"></span> Close FY{{ short }}
             </a>
         {% endif %}
@@ -78,6 +78,12 @@
                     carr{{ year.unassigned_lines|pluralize:"ies,y" }} no account code that lnldb knows, so
                     {{ year.unassigned_lines|pluralize:"it is,they are" }} left out of every balance here.
                     Add the code under Partition Codes in the admin.
+                </div>
+            {% endif %}
+            {% if year.encumbered_no_fund %}
+                <div class="alert alert-warning m-0 mt-3">
+                    <a href="{% url 'finance:ledger' %}?fy=all&amp;partition=all&amp;kind=encumbrance&amp;fund=none">{{ year.encumbered_no_fund|money }}
+                    is encumbered with no fund</a>, so it is in no balance here.
                 </div>
             {% endif %}
         </div>

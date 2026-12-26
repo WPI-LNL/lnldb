@@ -1,9 +1,13 @@
 """Frozen prices, and the checks and repairs around them.
 
 An event is priced from its price list until a quote for it is made or it is billed. Then ``freeze`` copies each price and
-percentage onto the event, so the client pays what they agreed to and a price list can change without touching it. A line
+percentage onto the event, and which categories each discount and fee covers, with each line's own. So the client pays
+what they agreed to, and a price list or a discount can change without touching it. A line
 added or changed afterwards is priced from the list until the next freeze: a revised quote or a correction bill.
 ``reprice`` undoes it all on purpose.
+
+The categories are frozen only since migration 0103. An event quoted or billed before it has none, and a discount on it
+still covers what the discount covers today, until the event is quoted or billed again.
 
 The sums themselves are ``Event2019.cost_total`` and its parts, which read a frozen price when there is one. Finance works
 the same sums out in bulk in ``finance/activity.py``, so a change to one is a change to both.
@@ -45,16 +49,20 @@ def _percent_rows(event):
 
 
 def freeze(event):
-    """Fix every price on the event that isn't fixed yet."""
+    """Fix every price on the event that isn't fixed yet, and what its discounts and fees cover."""
     if not priced(event):
         return
     with transaction.atomic():
         for line in _lines(event):
             if line.frozen_unit_price is None:
                 type(line).objects.filter(pk=line.pk).update(frozen_unit_price=line.cost)
+            if line.frozen_category_id is None:
+                type(line).objects.filter(pk=line.pk).update(frozen_category=line.priced_category)
         for row in _percent_rows(event):
             if row.frozen_percent is None and row.percent is not None:
                 type(row).objects.filter(pk=row.pk).update(frozen_percent=row.percent)
+            if row.frozen_categories is None and row.percent is not None:
+                type(row).objects.filter(pk=row.pk).update(frozen_categories=row.covers)
         # A gear line's typed price is already fixed; fix how many weeks or days too, so moving the dates later
         # doesn't change a quote that was made
         for line in event.pull_list.filter(unit_price__isnull=False, periods=None).exclude(per=PullItem.RENTAL):
@@ -69,10 +77,10 @@ def reprice(event):
     """Let go of every frozen price, so the event is priced from its price list again, and its gear by the weeks or days
     between its dates."""
     with transaction.atomic():
-        event.serviceinstance_set.update(frozen_unit_price=None)
-        event.extrainstance_set.update(frozen_unit_price=None)
-        event.discount_rows.update(frozen_percent=None)
-        event.fee_rows.update(frozen_percent=None)
+        event.serviceinstance_set.update(frozen_unit_price=None, frozen_category=None)
+        event.extrainstance_set.update(frozen_unit_price=None, frozen_category=None)
+        event.discount_rows.update(frozen_percent=None, frozen_categories=None)
+        event.fee_rows.update(frozen_percent=None, frozen_categories=None)
         # A number of weeks someone typed can't be told from a fixed one, so it goes too; the reprice page says so
         event.pull_list.filter(unit_price__isnull=False).exclude(per=PullItem.RENTAL).update(periods=None)
         event.frozen_rental_fee_percent = event.prices_frozen_on = None
@@ -124,7 +132,7 @@ def apply_automatic_discounts(event):
     ticked by hand stays."""
     if not priced(event) or not event.uses_new_discounts:
         return
-    booked = {category.pk for category in event.categories}
+    booked = {line.priced_category.pk for line in rows_of(event.serviceinstance_set, 'service__category')}
     for discount in Discount.objects.prefetch_related('required_categories'):
         needs = {category.pk for category in discount.required_categories.all()}
         if needs and needs <= booked:

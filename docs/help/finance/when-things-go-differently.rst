@@ -58,7 +58,7 @@ On entries in the queue, on a line's page and on an entry's page:
 - SGA's payment in a fund that doesn't draw on it
 - a line its fund doesn't draw on
 
-An encumbrance's lines are checked the same way.
+An encumbrance's lines are checked the same way, and so is a new encumbrance that looks like one already open.
 
 In Billing:
 
@@ -70,6 +70,9 @@ In Billing:
 - a multi-bill fee or discount beyond 100%
 - a rental priced below zero
 - closing an event with money still owed on it
+- a bill or multi-bill below zero
+- a bill for an event not reviewed yet, or canceled
+- a second bill for an event that has one
 
 On Balances, a transfer naming a fund held in another account.
 

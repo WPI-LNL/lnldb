@@ -100,7 +100,12 @@ class EveryPageAgreesTests(EdgeTestCase):
         self.assertEqual(self.stage('Spring Gala'), ('waiting-on-client', Decimal('0.00'), Decimal('500.00')))
 
         # Corrected with a second bill, which stands for the event from here on.
-        self.send('bill-new', gala.pk, date_billed=days_ago(20), amount='450.25')
+        page = self.client.post(reverse('finance:bill-new', args=[gala.pk]),
+                                {'date_billed': days_ago(20), 'amount': '450.25'})
+        self.assertContains(page, 'This one replaces it.')
+        self.send('bill-new', gala.pk, date_billed=days_ago(20), amount='450.25', **{
+            'override-tokens': page.context['override'].initial['tokens'], 'override-confirm': 'on',
+            'override-reason': 'Corrected'})
         fixed = Billing.objects.exclude(pk=made.pk).get()
         self.assertEqual(self.owed(gala), Decimal('450.25'))
         self.send('bill-sent', gala.pk, fixed.pk, sent_on=days_ago(19), sent_note='Handed over')

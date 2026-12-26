@@ -16,6 +16,7 @@ from events.lists import still_on
 from events.models import BaseEvent, Position, get_host
 from events.states import OFF
 from events.tell import tell_always as tell
+from helpers.challenges import still_here
 
 from .models import Access, TempIDRequest, TempIDSettings
 from .tempids import around, held, held_by, may_ask, span, what_it_does
@@ -88,7 +89,7 @@ def uncovered(settings=None):
         return []
     now = timezone.now()
     positions = Position.objects.filter(
-        tier=Position.CHIEF, person__isnull=False, event__in=BaseEvent.objects.filter(still_on()),
+        still_here('person__'), tier=Position.CHIEF, event__in=BaseEvent.objects.filter(still_on()),
         event__datetime_start__lte=now + AHEAD).exclude(event__state__in=OFF).exclude(
         event__costs_billed=True).select_related(
         'event__kind', 'person').prefetch_related('event__occurrences').order_by('event__datetime_start')

@@ -19,12 +19,13 @@ Click `Edit profile`. The form is in parts, listed at its left: `Name and login`
 `Student` and `Membership` too. To change a field you can't edit, write to the Secretary at
 `lnl-s@wpi.edu <mailto:lnl-s@wpi.edu>`_. When you're done, click `Save changes`.
 
-You can fill in your WPI ID while it's blank. Once it's there, only an officer can change it.
+You can fill in your WPI ID while it's blank. Once it's there, only an officer can change it. Only the Webmaster
+changes a username.
 
 
 .. note::
     Only officers can edit `Membership`, except your radio ID (`MDC`) and your answer to the repeater guidelines, which
-    take the *Change the MDC of a user* permission. The Repeater Manager has it. If yours is wrong, write to the
+    take the *Change the MDC of a user* permission. Officers and the Repeater Manager have it. If yours is wrong, write to the
     Secretary.
 
 `Last Modified: December 25, 2026`

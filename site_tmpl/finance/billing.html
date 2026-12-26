@@ -5,7 +5,7 @@
 
 {% block page_title %}Billing{% endblock %}
 {% block page_actions %}
-    <a href="{% url 'finance:multibill-list' %}" class="btn btn-outline-secondary">All multi-bills</a>
+    <a href="{% url 'finance:multibill-list' %}" class="btn btn-outline-secondary"><i class="bi bi-files" aria-hidden="true"></i> All multi-bills</a>
 {% endblock %}
 
 {% block page %}
@@ -67,6 +67,7 @@
                                         <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                         <span class="lnl-tag lnl-tag-warn">Not sent</span>
                                         {% if item.is_multibill %}<span class="lnl-tag">Multi-bill</span>{% endif %}
+                                        {% with paid=item.paid_multibill %}{% if paid %}<br><small>Also on the paid multi-bill <a href="{% url 'finance:multibill-detail' paid.pk %}">{{ paid.display_name }}</a></small>{% endif %}{% endwith %}
                                     </td>
                                     <td data-label="Client">{{ item.client.retname|or_dash }}</td>
                                     <td data-label="Made" class="text-nowrap">{{ item.bill.date_billed|date:"M j, Y" }}</td>
@@ -213,6 +214,39 @@
                 </div>
             {% endif %}
         </form>
+
+        {% if canceled %}
+            <div class="card" id="canceled">
+                <div class="card-header"><span>Canceled, with costs nobody has billed</span></div>
+                <div class="lnl-table-wrap">
+                    <table class="table table-hover lnl-table lnl-stack-table">
+                        <thead>
+                        <tr>
+                            <th>Event</th>
+                            <th>Client</th>
+                            <th>Event date</th>
+                            <th class="lnl-num" title="Spent or encumbered for it, less refunds">Costs</th>
+                            <th></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% projection_rows canceled as films %}
+                        {% for row in canceled %}{% with event=row.event %}
+                            <tr class="{{ event|projection_class:films }}">
+                                <td data-col="title"><a href="{% url 'events:detail' event.pk %}#billing">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
+                                <td data-label="Client">{{ event.org_to_be_billed.retname|or_dash }}</td>
+                                <td data-label="Event date" class="text-nowrap">{{ event.datetime_start|date:"M j, Y" }}</td>
+                                <td data-label="Costs" class="lnl-num">{{ row.cost|money }}</td>
+                                <td data-col="actions" class="text-end text-nowrap">
+                                    {% if perms.events.review_event %}<a href="{% url 'events:review' event.pk %}" class="btn btn-outline-secondary">Bill costs</a>{% endif %}
+                                </td>
+                            </tr>
+                        {% endwith %}{% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% endif %}
 
     {% elif stage == 'no-bill-needed' and rows %}
         <div class="card">

@@ -20,7 +20,7 @@
             </p>
             <h2 class="lnl-section-title">Enter payment</h2>
             {% crispy form %}
-            <p>I, {{ request.user }}, represent {{ object.org_to_be_billed|default:"the client" }} and agree for {{ object.cost_total|money }} to be charged to the worktag I have entered. I will approve the Internal Service Delivery when I receive it through Workday.</p>
+            <p>I, {{ request.user }}, represent {{ object.org_to_be_billed|default:"the organization" }} and agree for {{ object.cost_total|money }} to be charged to the worktag I have entered. I will approve the Internal Service Delivery when I receive it through Workday.</p>
         </div>
         <div class="col-md-6">
             <h2 class="lnl-section-title">Event details</h2>

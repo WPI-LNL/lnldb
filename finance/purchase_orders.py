@@ -27,6 +27,7 @@ from decimal import Decimal
 
 import reversion
 from django.db import transaction
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from finance.activity import _allocate
@@ -655,6 +656,32 @@ def _names_the_order(entry, lines):
         if entry.fr_line_target_id and target is not None and target.value == entry.fr_line_target_id:
             return True
     return False
+
+
+def twin_encumbrance(description, total):
+    """
+    An encumbrance still waiting for its charge that a new one looks like: it
+    holds the same ``total``, and the two share a distinctive word (in the
+    description, a line's or the supplier's name) or the PO's number, or are
+    called the same. A small number both mention, such as a size or a year, is
+    nothing alike. ``None`` when there isn't one.
+    """
+    total = -abs(total)
+    half = Decimal('0.005')  # SQLite adds amounts up as floats
+    open_now = (Encumbrance.objects
+                .annotate(held=Sum('lines__amount', filter=Q(lines__parent_transaction__isnull=True)))
+                .filter(held__range=(total - half, total + half)).select_related('purchase_order').prefetch_related('lines'))
+    called = normalize_term(description)
+    numbers = set(re.findall(r'\d{5,}', description))
+    for held in open_now:
+        order = held.purchase_order
+        text = ' '.join([held.description, *(line.description for line in held.lines.all()),
+                         *([order.supplier, order.number] if order else ())])
+        if (normalize_term(held.description) == called
+                or _shares_a_word(description, {word for word in _words(text) if not word.isdigit()})
+                or numbers.intersection(re.findall(r'\d{5,}', text))):
+            return held
+    return None
 
 
 def _close(amount, target):

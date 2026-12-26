@@ -137,6 +137,8 @@ Our own styles and scripts
     ``lnl-form-inline``, ``lnl-check``, ``lnl-tick-tiles`` (a crispy field's ``wrapper_class``: its tick boxes as tiles
     to tap on a phone), ``lnl-has-error``, ``lnl-accordion``, ``lnl-icon-2x`` and ``lnl-icon-4x``.
     It also gives third-party widgets (jQuery UI, flatpickr, the Markdown editor, the calendar) their dark-mode colors.
+    A box to type in or pick from has an edge of its own color, ``--lnl-field-border``, 3:1 against the page in both
+    modes. A box a page draws itself takes it too; every other line is ``--lnl-border``.
 
 ``static/css/local_styles.css``, ``static/css/finance.css``, ``static/css/centered.css``
     Page styles for the app, for finance and for ``base_centered.html``. ``finance.css`` holds only what no other page
@@ -321,26 +323,36 @@ screen.
 Page headers
 ------------
 
-A page starts with the shared header: an optional way back, the title, one line of key facts and the actions on the
-right. ``base_admin.html`` draws it, so a page never writes one. It fills in these blocks, and leaves out the ones it
-has nothing for:
+A record, a form or a list under a tab starts with the shared header: an optional way back, the title, one line of key
+facts and the actions on the right. ``base_admin.html`` draws it, so a page never writes one.
+
+A page that a tab or a view opens has no header on screen (``is-tab``): it starts right under the tabs, at the same
+height on every tab of the site. The lit tab says its title, which is still read aloud and printed. Its buttons are in
+the tab row, left of the area's. A page fills in the same blocks either way, and ``base_admin.html`` puts them where
+they go (``{% page_buttons %}`` in ``lnldb_tags`` keeps the buttons until it knows). Home alone keeps a line, its
+greeting.
+
+The blocks, of which a page leaves out the ones it has nothing for:
 
 ======================  =============================================================================================
 Block                   What goes in it
 ======================  =============================================================================================
-``page_title``          The title. Left out, it is the view's ``h2``. Always fill it in: on a page that a tab or a view opens
-                        it is only read aloud and printed, because the lit tab says it (``is-tab``).
+``page_title``          The title. Left out, it is the view's ``h2``. Always fill it in, on a tab's page too.
 ``page_back``           The way back to the page above: ``<a class="lnl-page-back" href="...">&larr; Clients</a>``.
                         An event's forms include ``partials/_back_to_event.html``.
-``page_sub``            Facts about this record or list: its date, place or count. Never what the page is for. What
-                        someone has to do or know first is a short paragraph at the top of ``page``.
+``page_sub``            Facts about this record: its date, its place. Never what the page is for. What someone has to do or
+                        know first is a short paragraph at the top of ``page``. A tab's page has none on screen. What a
+                        printed list needs (its dates, its count) goes here in a ``<span class="d-none d-print-inline">``.
 ``page_actions``        The buttons that do something to this page, the main one first. A button for a tab or a list in
-                        the menus is its ``actions`` in ``data/navigation.py`` instead, drawn before these. On a list, all of them are
-                        gray when the tab row has a blue button (``DESIGN.md``, "Layout").
+                        the menus is its ``actions`` in ``data/navigation.py`` instead, drawn before these. On a tab's
+                        page they are all gray when the area has a button, which is the blue one (``DESIGN.md``,
+                        "Layout"), and each has an icon, because where the tabs don't fit beside them the buttons keep
+                        only their icons. More than two there go in one menu, as Balances' *Record* does.
 ``page_top``            What comes before the header: a warning.
-``page_head_class``     A class for the header, for the rare page that needs one. ``is-bare`` is for a tab in an area where no
-                        tab has facts or buttons for the line under the tabs. ``is-greeting`` is Home's.
-``area_bar``            What narrows every page of an area, joined to its tab row: finance's fiscal year and side.
+``page_head_class``     A class for the header, for the rare page that needs one. ``is-greeting`` is Home's.
+``area_bar``            What narrows the lists and reports of an area, joined to its tab row: finance's fiscal year and side. A
+                        form or a record it doesn't narrow leaves it empty.
+``bars``                The navbar and the tab row. Only the full-screen board of open positions empties it.
 ``page``                Everything under the header.
 ======================  =============================================================================================
 
@@ -351,8 +363,7 @@ A new page is this, plus an entry in ``data/navigation.py``::
 
     {% block title %}Cables | Lens and Lights at WPI{% endblock %}
     {% block page_title %}Cables{% endblock %}
-    {% block page_sub %}{{ cables|length }} cable{{ cables|length|pluralize }}{% endblock %}
-    {% block page_actions %}<a class="btn btn-primary" href="...">Add a cable</a>{% endblock %}
+    {% block page_actions %}<a class="btn btn-primary" href="..."><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a cable</a>{% endblock %}
 
     {% block page %}
         <div class="lnl-table-wrap">
@@ -444,8 +455,8 @@ something a class can say; the exceptions are a table column's width and what a 
   ``lnldb_tags.file_box``: a table of lines here, and a crispy form through ``site_tmpl/bootstrap5/layout/field_file.html``,
   which stands in for crispy's own. The link is named as the file was uploaded: the row's ``file_name`` when the model
   keeps one beside a random stored name, else the stored name without its folders. The
-  table (``lnl-lines``) has no stripes, since its boxes already mark each row. On a phone each row stacks: every box
-  under its column's name (the cell's ``data-label``), the X at the row's top right. A formset of saved lines uses
+  table (``lnl-lines``) has no stripes, since its boxes already mark each row. On a phone, and on a touch
+  screen under 992px wide, each row stacks: every box under its column's name (the cell's ``data-label``), the X at the row's top right. A formset of saved lines uses
   ``data.forms.LinesInlineFormSet`` or ``LinesModelFormSet`` (or mixes in ``SavedLinesFirst``), so it opens with its
   saved lines and no blank ones, or one blank line when nothing is saved. A page of them has Cancel beside Save.
 - **List filters:** a ``form.lnl-filters`` straight after the page header, each filter an ``lnl-filter`` holding a
@@ -565,6 +576,9 @@ so nothing scrolls sideways. Every cell then says what it is:
 - ``data-col="spacer"`` is a cell that only fills a column on a desktop, and is left out when stacked.
 - ``lnl-clamp-phone`` on a cell shows three lines of a long value (a multi-bill's events) when stacked.
 
+Bulk add films' second step has a card of its own on a phone (``lnl-weeks``): the week's Saturday, the film's box and the
+seven days in one line, each tick box under its day's name.
+
 Stacked, amounts and buttons start at the left like every other value. Most lists use it: events, films, card access,
 trainings, radios, and finance's billing, balances and reports. A grid, like the projectionists by PIT, reads better
 scrolled. Give it ``lnl-pin-first``, so its names stay on screen while it scrolls. A table that scrolls keeps its first
@@ -584,7 +598,9 @@ phone or a tablet, whatever its width). A page needs to do nothing for it as lon
   A tick with no words on screen, in the corner of a stacked table's card (``td[data-col="tick"]``), is 38px itself.
   Every page number in a pager is as wide as it is tall, and a row of tabs that scrolls hides its bar.
 - A link keeps its look and answers further out, in a notice (``alert``) too. ``padding`` above and below an inline
-  link moves nothing around it.
+  link moves nothing around it. One that stands alone (the only link in its cell, a row's or a heading's title, a card's
+  note, the footer) is 38px, and a table row that holds one is as tall. One among words, or one of several in a cell, is
+  34px, or it would answer for the line above it.
 - A plain list whose lines are only links (files, people) takes ``lnl-tap-list``, which spreads them out here and does
   nothing for a mouse.
 

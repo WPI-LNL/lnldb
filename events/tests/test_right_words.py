@@ -62,6 +62,10 @@ class RemindTests(ViewTestCase):
         self.assertContains(page, 'Not sent to Robin Vale: no email address here, or not on Slack.')
         self.assertNotContains(page, 'Try again')
         self.assertEqual(mail.outbox, [])
+        type(chief).objects.filter(pk=chief.pk).update(email='chief@example.com', is_active=False)
+        page = self.client.post(reverse('events:remind', args=[event.pk, chief.pk]), follow=True)
+        self.assertContains(page, 'Not sent to Robin Vale: deactivated.')
+        self.assertEqual(mail.outbox, [])
 
 
 class CanceledTests(ViewTestCase):

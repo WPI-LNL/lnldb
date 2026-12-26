@@ -113,6 +113,7 @@ can open each file, and its README says what every column means. Keep it as priv
 billing in it. Each copy taken is listed there, with who took it and when.
 
 Bringing a copy back in (**Import a books file**) is for the webmaster, who checks it first: it only goes into empty
-books, or replaces them.
+books, or replaces them. A receipt in the file that is a web page is kept, with a warning that names it: save it as a
+PDF and attach that in its place.
 
 `Last Modified: December 25, 2026`

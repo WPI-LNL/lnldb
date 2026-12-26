@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load lnldb_tags %}
 {% comment %}
     Every members' page: the navbar and tabs, the page header, then the page.
     The header is drawn here and nowhere else, so it can't differ from page to
@@ -6,20 +7,26 @@
 
     page_top         what comes before the header: a warning
     page_back        the way back to the page above, an lnl-page-back link
-    page_title       the title, if the view's h2 is not it. On a page a tab opens it is only read aloud and printed,
-                     because the lit tab says it
-    page_sub         facts about this record or list: its date, place or count
+    page_title       the title, if the view's h2 is not it
+    page_sub         facts about this record: its date, its place
     page_actions     the buttons that do something to this page. The open tab's own (Add client on Clients) come
-                     first, from data/navigation.py: gray under an area's blue button, so a page starts with one blue
+                     first, from data/navigation.py: gray beside an area's blue button, so a page starts with one blue
     page_head_class  a class for the header, for the rare page that needs one
-    area_bar         what narrows every page of the area, joined to its tab row (finance's year and side)
+    area_bar         what narrows the area's lists and reports, joined to its tab row (finance's year and side). Empty on
+                     a form or a record it doesn't narrow
+    bars             the navbar and the tab row, which only the full-screen board of open positions empties
     page             everything under the header
+
+    A page that a tab or a view opens has no header on screen. The lit tab says its title, which is only read aloud and
+    printed, its buttons are at the right end of the tab row, and its page_sub holds nothing but what paper needs
+    (d-none d-print-inline).
 
     data/tests/test_front_end.py fails on a header written by hand.
 {% endcomment %}
 
 {% block nav %}
-    {% include 'admin.nav.html' %}
+    {% page_buttons %}{% for act in shell.page_actions %}<a class="btn {% if forloop.first and not shell.actions %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ act.url }}"><i class="bi bi-{{ act.icon }}" aria-hidden="true"></i> {{ act.label }}</a>{% endfor %}{% block page_actions %}{% endblock %}{% endpage_buttons %}
+    {% block bars %}{% include 'admin.nav.html' %}{% endblock %}
     {% block area_bar %}{% endblock %}
 {% endblock %}
 
@@ -27,11 +34,11 @@
     {% block page_top %}{% endblock %}
     <div class="lnl-page-head{% if shell.names_page %} is-tab{% endif %} {% block page_head_class %}{% endblock %}">
         <div class="lnl-page-heading">
-            {% block page_back %}{% endblock %}
+            {% if not shell.names_page %}{% block page_back %}{% endblock %}{% endif %}
             <h1 class="lnl-page-title">{% block page_title %}{{ h2 }}{% endblock %}</h1>
             <div class="lnl-page-sub">{% block page_sub %}{% endblock %}</div>
         </div>
-        <div class="lnl-page-actions d-print-none">{% for act in shell.page_actions %}<a class="btn {% if forloop.first and not shell.actions %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ act.url }}"><i class="bi bi-{{ act.icon }}" aria-hidden="true"></i> {{ act.label }}</a>{% endfor %}{% block page_actions %}{% endblock %}</div>
+        {% if not shell.names_page %}<div class="lnl-page-actions d-print-none">{{ shell.page_buttons }}</div>{% endif %}
     </div>
     {% block page %}{% endblock %}
 {% endblock %}

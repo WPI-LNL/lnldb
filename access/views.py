@@ -94,8 +94,13 @@ def access_edit(request, pk):
     """Change someone's reasons, end date or note (``AccessForm``), with *Remove access* in the header while it can be
     taken away, and *Keep it* while a removal waits to be sent."""
     access = get_object_or_404(Access.objects.select_related('person', 'level'), pk=pk)
-    form = AccessForm(request.POST or None, instance=access)
-    if request.method == 'POST' and form.is_valid():
+    form = AccessForm(request.POST or None, instance=access).sent_by(request)
+    changed_since = None
+    if request.method == 'POST' and form.is_valid() and form.held_back():
+        access = Access.objects.select_related('person', 'level').get(pk=pk)  # as saved, without what was typed
+        sent, form = form, AccessForm(instance=access)
+        changed_since = form.put_back(sent)
+    elif request.method == 'POST' and form.is_valid():
         sends = form.sends_new_date
         response = _save(form, request, 'Changed')
         if sends:
@@ -103,7 +108,8 @@ def access_edit(request, pk):
         return response
     return render(request, 'access/access_edit.html', {
         'form': form, 'msg': str(access), 'access': access, 'back_url': reverse('access:list'),
-        'back_label': "Card access", 'may_remove': removal.removable(access)})
+        'back_label': "Card access", 'may_remove': removal.removable(access),
+        'changed_since': changed_since}, status=409 if changed_since else 200)
 
 
 @login_required
