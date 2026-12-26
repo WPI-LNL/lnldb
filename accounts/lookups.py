@@ -10,6 +10,8 @@ refuses whoever may not search.
 ``check_auth`` must **raise** ``PermissionDenied``. ``ajax_select`` calls it
 and throws away what it returns, so a check that returns ``False`` protects
 nothing. ``finance/lookups.py`` has the longer story.
+
+No picker offers a deactivated account (``still_here``). One already on a record still shows in its box and saves.
 """
 from collections import Counter
 
@@ -21,6 +23,7 @@ from django.db.models import Q, Count, Exists, OuterRef, prefetch_related_object
 from django.utils.html import format_html
 
 from data.search import text_matches
+from helpers.challenges import still_here
 
 from . import graph
 
@@ -97,7 +100,7 @@ class UserLookup(LookupChannel):
     def get_query(self, q, request, search_ldap=True):
         """Accounts matching every word typed, Active members first. With none, and enough typed, WPI's directory is
         searched once and the accounts it makes are returned, when a picker's box is what asked."""
-        results = text_matches(get_user_model().objects.all(), q.split(), NAME_FIELDS).\
+        results = text_matches(get_user_model().objects.filter(still_here()), q.split(), NAME_FIELDS).\
             annotate(is_prioritized=Count("groups", filter=Q(groups__name="Active"))).\
             order_by("-is_prioritized", "last_name", "first_name", "class_year").\
             prefetch_related('groups').distinct()[:LIMIT]
@@ -148,7 +151,7 @@ class AttendeeLookup(UserLookup):
         qs = Q()
         for term in terms:
             qs &= (Q(first_name__istartswith=term) | Q(last_name__istartswith=term))
-        results = get_user_model().objects.filter(qs) \
+        results = get_user_model().objects.filter(still_here(), qs) \
             .annotate(is_prioritized=Count("groups", filter=Q(groups__name="Active"))) \
             .order_by("-is_prioritized", "first_name", "last_name", "class_year") \
             .prefetch_related('groups').distinct()[:LIMIT]
@@ -171,7 +174,7 @@ class MemberLookup(LookupChannel):
         """People in this picker's groups matching every word typed, Active members first, as the Users picker has
         them: with two letters typed, alumni and associates alone can fill the list. Nothing typed finds nobody."""
         terms = q.split()
-        people = get_user_model().objects.filter(groups__name__in=self.groups).distinct()
+        people = get_user_model().objects.filter(still_here(), groups__name__in=self.groups).distinct()
         if not terms:
             return people.none()
         active = Group.objects.filter(user=OuterRef('pk'), name='Active')

@@ -3,7 +3,7 @@
 {# A meeting notice to a mailing list, and its web version (emails.views, no subject there). Events go through #}
 {# meetings.models.notice_events, so only Public ones are listed. #}
 {% block title %}{% get_base_url as base %}
-<p style="margin:0 0 16px; font-size:13px; color:#555555;"><a href="{{ base }}{% url "emails:pre-meeting" object.uuid %}">View online</a> &middot; <a href="{{ base }}{% url "meetings:invite" object.meeting.pk %}">Add to calendar</a></p>
+<p style="margin:0 0 16px; font-size:13px; color:#555555;"><a href="{{ base }}{% url "emails:pre-meeting" object.uuid %}">View online</a> &middot; <a href="{{ base }}{% url "emails:pre-meeting-calendar" object.uuid %}">Add to calendar</a></p>
 {% with on=object.meeting.datetime|day where=object.meeting.location|default_if_none:""|stringformat:"s" %}
 {% if where %}{% include "emails/parts/title.html" with text="Meeting notice for "|add:on|add:" in "|add:where %}{% else %}{% include "emails/parts/title.html" with text="Meeting notice for "|add:on %}{% endif %}
 {% endwith %}{% endblock %}

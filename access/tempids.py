@@ -19,7 +19,7 @@ from .models import Access, TempCard, TempCardLog, TempIDRequest, TempIDSettings
 
 def may_ask(user):
     """Active members, officers and alumni may ask for a temp ID, for themselves."""
-    return user.is_authenticated and (
+    return user.is_active and (
         user.is_superuser or in_group(user, 'Active', 'Officer', 'Alumni'))
 
 

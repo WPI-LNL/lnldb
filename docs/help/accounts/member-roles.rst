@@ -24,4 +24,8 @@ the foot of the screen.
     Taking someone out of `Officer` also takes away their access to the admin site. If they still need it, tick `Staff
     status` on their page there.
 
+.. note::
+    An `Officer title` alone gives no officer permissions. Tick `Officer` under `Groups` too; the page warns you when it
+    isn't.
+
 `Last Modified: December 25, 2026`

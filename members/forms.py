@@ -8,6 +8,8 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.utils import dateformat, timezone
 
+from data.since_opened import SinceOpened
+
 from .models import TrainingType, Training, Trainee
 
 
@@ -95,10 +97,13 @@ class TrainingForm(TrainerCheckMixin):
         return cleaned_data
 
 
-class TrainingEditForm(TrainerCheckMixin, forms.ModelForm):
+class TrainingEditForm(SinceOpened, TrainerCheckMixin, forms.ModelForm):
     """ Change a session's details; optionally pass a new default expiry on to the people who had the old one. Its type
     is shown and changes only in the admin. """
-    layout_fields = (HTML('<div class="mb-3"><div class="form-label">Training type</div>'
+    KEEP_OTHERS = True
+
+    layout_fields = (HTML("{% include 'partials/_since_opened.html' %}"),
+                     HTML('<div class="mb-3"><div class="form-label">Training type</div>'
                           '{{ form.instance.training_type }}</div>'),
                      'date', 'trainer', 'expiration_date', 'apply_expiry', 'notes')
 
@@ -128,6 +133,12 @@ class TrainingEditForm(TrainerCheckMixin, forms.ModelForm):
                 trainer))
         self.check_trainer({**cleaned_data, 'training_type': self.instance.training_type})
         return cleaned_data
+
+    def put_back(self, sent):
+        """A page held back keeps *Record anyway* when it was ticked."""
+        self.offer_override = sent.offer_override
+        self.helper.layout = self._layout()
+        return super().put_back(sent)
 
     def save(self, commit=True):
         """Save; if asked, move the people who still had the old default expiry to the new one."""
@@ -164,8 +175,10 @@ class AddPeopleForm(forms.Form):
         return list(people)
 
 
-class TraineeForm(forms.ModelForm):
+class TraineeForm(SinceOpened, forms.ModelForm):
     """ One person's record: their expiry and notes (each only for those allowed to change it) """
+    KEEP_OTHERS = True
+
     class Meta:
         model = Trainee
         fields = ('expiration_date', 'notes')
@@ -180,7 +193,8 @@ class TraineeForm(forms.ModelForm):
         if not can_edit_notes:
             del self.fields['notes']
         self.helper = FormHelper()
-        self.helper.layout = Layout(*self.fields, FormActions(Submit('save', 'Save')))
+        self.helper.layout = Layout(HTML("{% include 'partials/_since_opened.html' %}"), *self.fields,
+                                    FormActions(Submit('save', 'Save')))
 
 
 class ReasonForm(forms.Form):

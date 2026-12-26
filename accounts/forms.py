@@ -1,5 +1,6 @@
 """Forms for people: LNL's radios and members', the repeater guidelines, login, the profile form, adding an account,
 Preferences and officer photos."""
+import json
 import re
 
 from crispy_forms.bootstrap import FormActions
@@ -17,6 +18,7 @@ from django.utils.functional import cached_property
 from ajax_select.fields import AutoCompleteSelectField
 
 from data.forms import FieldAccessForm, FieldAccessLevel, LinesModelFormSet, Section
+from data.since_opened import SinceOpened
 from helpers.moves import TickedMoveForm
 from meetings.models import MeetingType
 from . import graph, radios
@@ -24,9 +26,21 @@ from .mdc import members_by_mdc
 from .models import Officer, ProfilePhoto, Radio, event_fields, mdc_key, UserPreferences
 
 
-class RadioForm(forms.ModelForm):
+class _Opened(forms.CharField):
+    """What a row's boxes held when the page was opened. Never a change to the row."""
+    widget = forms.HiddenInput
+
+    def has_changed(self, initial, data):
+        return False
+
+
+class RadioForm(SinceOpened, forms.ModelForm):
     """One of LNL's own radios. Its MDC can't be one a member already sends, since radios use the first four characters
-    and couldn't tell the two apart. ``RadioFormSet`` checks the radios against each other."""
+    and couldn't tell the two apart. ``RadioFormSet`` checks the radios against each other. Each row
+    carries its own marks of what it held (``opened``), and a box that was changed since is one to fix, once."""
+    KEEP_OTHERS = True
+
+    opened = _Opened(required=False)
 
     class Meta:
         model = Radio
@@ -36,6 +50,25 @@ class RadioForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.table = table  # the RadioFormSet it is a row of, which reads the members once for every row
         self.fields['name'].required = self.fields['mdc'].required = True  # blank only on members' radios
+        self.initial['opened'] = json.dumps(self._marks)
+
+    @property
+    def _marks(self):
+        return {name: held for name, held in super()._marks.items() if name != 'opened'}
+
+    @cached_property
+    def opened_with(self):
+        return self.data.get(self.add_prefix('opened'), '') if self.is_bound else self.initial['opened']
+
+    def clean(self):
+        data = super().clean()
+        if self.held_back():
+            for name in self.overtaken:
+                self.add_error(name, "Changed while you had the page open. It is now: %s. Save again to keep yours."
+                               % (self.saved_as(name)[1] or "empty"))
+            self.data = self.data.copy()
+            self.data[self.add_prefix('opened')] = self.initial['opened']
+        return data
 
     def clean_mdc(self):
         mdc = self.cleaned_data['mdc'].strip()
@@ -207,7 +240,7 @@ class LoginForm(AuthenticationForm):
         self.helper.add_input(Submit('submit', 'Log in', css_class="w-100"))
 
 
-class UserEditForm(FieldAccessForm):
+class UserEditForm(SinceOpened, FieldAccessForm):
     """A person's profile form. Who can change what (``FieldAccess``):
 
     - the person themselves, unless their account is locked: their name, email and contact details, WPI box, class year,
@@ -221,8 +254,10 @@ class UserEditForm(FieldAccessForm):
 
     On someone else's profile, a person with only the last two gets only the fields they may change. A username shows and
     nobody but a superuser changes it. People outside LNL never see the student and internal fields. Choosing an officer
-    title moves that position (and its photo) to this person.
+    title moves that position (and its photo) to this person. Whoever may change the name has to give a first name.
     """
+    KEEP_OTHERS = True
+
     title = forms.ModelChoiceField(queryset=Officer.objects.filter(user__isnull=True), required=False,
                                    label="Officer title")
 
@@ -236,6 +271,7 @@ class UserEditForm(FieldAccessForm):
             <a class="lnl-section-more" href="{% url 'accounts:password' object.pk %}">Set an LNLDB password</a></p>"""))
         # In parts, listed beside the form (data.forms.Section), as every form in parts is.
         layout = [
+            HTML("{% include 'partials/_since_opened.html' %}"),
             Section("Name and login", *about),
             Section("Contact", Field('phone', data_lnl_phone="true"), Field('addr', rows=3)),
         ]
@@ -248,6 +284,8 @@ class UserEditForm(FieldAccessForm):
         self.helper.layout = Layout(*layout)
         super().__init__(*args, **kwargs)
 
+        if not self.fields['first_name'].disabled:
+            self.fields['first_name'].required = True
         self.fields['title'].queryset = Officer.objects.filter(Q(user__isnull=True) | Q(user=instance_user))
         self.fields['title'].initial = Officer.objects.filter(user=instance_user).first()
 

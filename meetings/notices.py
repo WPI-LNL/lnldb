@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
 
+from data.templatetags.lnldb_tags import day
 from emails.generators import generate_notice_cc_email, generate_notice_email
 from events.cal import generate_ics
 from events.models import Event2019
@@ -25,6 +26,8 @@ BYLAWS_NOTICE = datetime.timedelta(hours=24)
 NUDGE_BEFORE = datetime.timedelta(hours=48)
 #: A new scheduled notice goes this long before the meeting, leaving 8 hours to spare.
 SCHEDULE_BEFORE = datetime.timedelta(hours=32)
+#: A crew list the mail server won't take is tried again for this long after the time it was to go.
+CREW_LIST_TRIES = datetime.timedelta(days=1)
 #: The job that sends scheduled notices runs every this many minutes (``meetings/jobs.py``), so one can go this late.
 SENT_EVERY = 15
 
@@ -39,10 +42,28 @@ def offered(meeting, days_after):
         state__in=(State.CONFIRMED, State.HAPPENED, State.REVIEWED), costs_billed=False))
 
 
-def warn_if_waiting(request, meetings):
+def already_out(user, meetings, says, link):
+    """A warning for each of these meetings still to come whose notice has gone out: which lists it went to, then what
+    the caller ``says``, then a ``link`` to write a new notice for whoever may send one."""
+    went = {}
+    for send in AnnounceSend.objects.filter(
+            announce__meeting__in=[meeting for meeting in meetings if meeting.endtime >= timezone.now()],
+            sent_success=True).select_related('announce__meeting__meeting_type', 'announce__email_to').order_by('pk'):
+        went.setdefault(send.announce.meeting, {})[send.announce.email_to.name] = True
+    return [format_html(
+        'The notice for the {} meeting on {} already went to {}. {}{}', meeting.meeting_type, day(meeting.datetime),
+        ' and '.join(lists), says, format_html(
+            ' <a href="{}">{}</a>.', reverse('meetings:email', args=[meeting.pk]), link)
+        if user.has_perm('meetings.send_mtg_notice', meeting) else '') for meeting, lists in went.items()]
+
+
+def warn_after_moving(request, meetings):
     """After meetings moved: a warning for each scheduled meeting notice still waiting on one, since its words were
     written with the old day and time and it still goes at the time it was set for. A waiting crew list gets none: its
-    subject is worked out from the meeting when it goes."""
+    subject is worked out from the meeting when it goes. One whose notice already went out gets a warning to write a
+    new one."""
+    for warning in already_out(request.user, meetings, 'It has the old day, time or place.', 'Write a new one'):
+        messages.warning(request, warning)
     for notice in MeetingAnnounce.objects.filter(meeting__in=meetings, send_at__isnull=False).select_related('meeting'):
         messages.warning(request, format_html(
             'A notice for {} is still scheduled, written for the old day and time. '
@@ -79,6 +100,12 @@ def calendar_part(calendar, method):
     part.add_header('Filename', 'meeting.ics')
     part.add_header('Path', 'meeting.ics')
     return part
+
+
+def last_try(notice, due):
+    """When to give up on sending a notice that was to go at ``due``: once its meeting has started, or a day later for a
+    crew list, which often goes after the meeting."""
+    return due + CREW_LIST_TRIES if isinstance(notice, CCNoticeSend) else notice.meeting.datetime
 
 
 def record_not_sent(notice):

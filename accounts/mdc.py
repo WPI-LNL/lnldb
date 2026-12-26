@@ -3,6 +3,8 @@ CPS2 contact file's format. The pages and downloads are in ``views.py``; Home co
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 
+from helpers.challenges import still_here
+
 from .models import Radio, mdc_key
 
 
@@ -25,10 +27,12 @@ MDC_WHO = {'active': ('Active', 'Officer'), 'alumni': ('Alumni',)}
 
 
 def people_with_mdc(who=None):
-    """The people with a radio ID, kept to one of ``MDC_WHO`` when ``who`` names it."""
+    """The people with a radio ID, kept to one of ``MDC_WHO`` when ``who`` names it. Everyone takes in deactivated
+    accounts, since the ID is still theirs; one of the kinds doesn't."""
     users = with_mdc(get_user_model().objects)
     if who in MDC_WHO:
-        users = users.filter(pk__in=get_user_model().objects.filter(groups__name__in=MDC_WHO[who]).values('pk'))
+        users = users.filter(still_here(), pk__in=get_user_model().objects.filter(
+            groups__name__in=MDC_WHO[who]).values('pk'))
     return users
 
 
@@ -38,7 +42,7 @@ def radios_with_mdc():
 
 
 def _members():
-    return get_user_model().objects.filter(groups__name__in=['Officer', 'Active', 'Away']).distinct()
+    return get_user_model().objects.filter(still_here(), groups__name__in=['Officer', 'Active', 'Away']).distinct()
 
 
 def waiting_for_mdc():

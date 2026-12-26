@@ -663,7 +663,7 @@ class ProjViewTest(ViewTestCase):
         form = forms.PITRequestForm(data=data)
         self.assertTrue(form.is_valid())
 
-        self.assertRedirects(self.client.post(reverse("projection:pit-request"), data), reverse("projection:grid"))
+        self.assertRedirects(self.client.post(reverse("projection:pit-request"), data), reverse("projection:pit-request"))
 
         # Test that new projectionist has been created
         self.assertTrue(models.Projectionist.objects.filter(user=self.user).exists())
@@ -716,10 +716,10 @@ class ProjViewTest(ViewTestCase):
         self.user.user_permissions.add(permission)
 
         page = self.client.get(reverse("projection:edit-request", args=[request.id]))
-        self.assertContains(page, '<a class="lnl-page-back" href="%s">' % reverse("projection:grid"))
+        self.assertContains(page, '<a class="lnl-page-back" href="%s">' % reverse("projection:pit-request"))
         self.assertOk(self.client.get(reverse("projection:cancel-request", args=[request.id])), 200)
 
-        # On valid post, without edit permissions, should redirect to projection:grid
+        # On valid post, without edit permissions, should redirect to Request PIT
         valid_data = {
             'main-level': str(level.pk),
             'main-scheduled_for_0': timezone.datetime.today().date(),
@@ -728,7 +728,7 @@ class ProjViewTest(ViewTestCase):
             'submit': 'Update'
         }
         self.assertRedirects(self.client.post(reverse("projection:edit-request", args=[request.id]), valid_data),
-                             reverse("projection:grid"))
+                             reverse("projection:pit-request"))
 
         # Only those with edit access should be able to manage/approve PIT requests
         self.assertOk(self.client.get(reverse("projection:manage-request", args=[request.id])), 403)
@@ -839,10 +839,10 @@ class ProjViewTest(ViewTestCase):
         # Says whose request it is, and Keep it leads somewhere even when the page was opened from an email
         page = self.client.get(reverse("projection:cancel-request", args=[1]))
         self.assertContains(page, str(self.user))
-        self.assertContains(page, '<a class="btn btn-outline-secondary" href="%s">Keep it</a>' % reverse("projection:grid"))
+        self.assertContains(page, '<a class="btn btn-outline-secondary" href="%s">Keep it</a>' % reverse("projection:pit-request"))
 
         self.assertRedirects(self.client.post(reverse("projection:cancel-request", args=[1])),
-                             reverse("projection:grid"))
+                             reverse("projection:pit-request"))
 
         # Check redirect on edit perms
         permission = Permission.objects.get(codename="edit_pits")

@@ -82,18 +82,18 @@ class DueNoticeTests(TestCase):
         self.assertEqual(jobs.send_meeting_notices(), '1 notice sent.')  # the next run sends the notice, and only it
         self.assertEqual(len(mail.outbox), 2)
 
-    def test_once_the_meeting_has_started_neither_is_sent_and_the_secretary_is_told_of_each(self):
+    def test_once_the_meeting_has_started_only_the_crew_list_goes_and_the_secretary_is_told(self):
         Meeting.objects.update(datetime=timezone.now() - datetime.timedelta(minutes=5))
-        self.assertEqual(jobs.send_meeting_notices(), '')
+        self.assertEqual(jobs.send_meeting_notices(), '1 notice sent.')
         self.assertEqual(self.waiting(), (None, None))
         self.assertFalse(AnnounceSend.objects.get().sent_success)
-        self.assertFalse(CCNoticeSend.objects.get().sent_success)
+        self.assertTrue(CCNoticeSend.objects.get().sent_success)
         name = Meeting.objects.get().name
-        self.assertEqual([(m.subject, m.to) for m in mail.outbox],
-                         [('Not sent: a notice for %s' % name, [settings.EMAIL_TARGET_S])] * 2)
+        self.assertEqual((mail.outbox[0].subject, mail.outbox[0].to),
+                         ('Not sent: a notice for %s' % name, [settings.EMAIL_TARGET_S]))
         self.assertIn('The meeting notice "Invented" for %s wasn\'t sent before the meeting started' % name,
                       mail.outbox[0].body)
-        self.assertIn('The crew list for %s wasn\'t sent before the meeting started' % name, mail.outbox[1].body)
+        self.assertEqual(mail.outbox[1].to, [self.to.email])
 
 
 class OfferedEventsTests(TestCase):

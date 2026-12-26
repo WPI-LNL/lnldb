@@ -8,6 +8,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from events.models import Category, Hours
+from helpers.challenges import still_here
 from meetings.models import Meeting
 from projection.models import PitInstance
 
@@ -58,7 +59,7 @@ def membership_changes():
     ``meeting_type``. Someone in no group with any hours or meeting in those weeks is suggested for associate.
 
     Hours and attendance are counted apart: in one query each meeting would be joined to every hour. A row with no hours
-    in it, as an old check-in left, is no work and counts for nothing.
+    in it, as an old check-in left, is no work and counts for nothing. Nobody deactivated is suggested for anything.
     """
     rules = MembershipSettings.load()
     semester_ago = timezone.now() - timedelta(weeks=rules.activation_weeks)
@@ -68,7 +69,8 @@ def membership_changes():
     hours = worked.filter(event__kind__counts_for_activity=True)
     attended = Meeting.attendance.through.objects
 
-    activation_candidates = get_user_model().objects.filter(
+    people = get_user_model().objects.filter(still_here())
+    activation_candidates = people.filter(
         groups__name='Associate',
         pk__in=_with_at_least(rules.activation_events, hours.filter(event__datetime_start__gte=semester_ago), 'event')
         & _with_at_least(rules.activation_meetings, attended.filter(meeting__datetime__gte=semester_ago),
@@ -90,14 +92,14 @@ def membership_changes():
     kept_active = attended.filter(meeting__datetime__gte=term_ago)
     if rules.meeting_type_id:
         kept_active = kept_active.filter(meeting__meeting_type=rules.meeting_type_id)
-    members_to_deactivate = get_user_model().objects.filter(groups__name='Active').exclude(groups__name='Away') \
+    members_to_deactivate = people.filter(groups__name='Active').exclude(groups__name='Away') \
         .exclude(pk__in=_with_at_least(rules.inactive_hours, hours.filter(event__datetime_start__gte=term_ago), 'pk')
                  | _with_at_least(rules.inactive_meetings, kept_active, 'meeting')).order_by(*BY_SURNAME)
-    members_to_associate = get_user_model().objects.filter(
+    members_to_associate = people.filter(
         groups=None, pk__in={*attended.filter(meeting__datetime__gte=term_ago).values_list('user', flat=True),
                              *worked.filter(event__datetime_start__gte=term_ago).values_list('user', flat=True)}) \
         .order_by(*BY_SURNAME)
-    members_on_away = get_user_model().objects.filter(groups__name='Away').order_by(*BY_SURNAME)
+    members_on_away = people.filter(groups__name='Away').order_by(*BY_SURNAME)
 
     return {'rules': rules, 'members_to_activate': members_to_activate,
             'members_waiting_on_pit': members_waiting_on_pit, 'members_missing_categories': members_missing_categories,

@@ -50,7 +50,7 @@ class BodyTests(ViewTestCase):
         level = PITLevel.objects.create(name_short='P1', name_long='PIT1', ordering=1)
         with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')), \
                 self.captureOnCommitCallbacks(execute=True):
-            self.assertRedirects(self.client.post(reverse('projection:pit-request'), {'level': level.pk}), reverse('projection:grid'))
+            self.assertRedirects(self.client.post(reverse('projection:pit-request'), {'level': level.pk}), reverse('projection:pit-request'))
             asked = PitRequest.objects.get()
             self.client.post(reverse('projection:manage-request', args=[asked.pk]), {
                 'main-level': level.pk, 'main-scheduled_for_0': '2030-01-05', 'main-scheduled_for_1': '20:00',

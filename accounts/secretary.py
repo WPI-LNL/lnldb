@@ -223,7 +223,7 @@ def move_meetings(request, pk):
                 messages.warning(request, "The calendar updates for %d meeting%s could not be sent. The meetings are "
                                           "moved." % (len(failed), '' if len(failed) == 1 else 's'))
             messages.success(request, "Moved %d meeting%s." % (len(done), '' if len(done) == 1 else 's'))
-            meeting_notices.warn_if_waiting(request, done)
+            meeting_notices.warn_after_moving(request, done)
         return HttpResponseRedirect(back)
     return render(request, 'secretary_move_meetings.html', {'term': term, 'found': found, 'back': back})
 

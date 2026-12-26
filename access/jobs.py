@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from data.jobs import daily, each
 from events.tell import tell_now, ways
+from helpers.challenges import still_here
 
 from .models import KeyRing, TempCard, TempIDSettings
 
@@ -33,7 +34,8 @@ def _remind(row, person, today, subject, body):
 @daily('remind-temp-cards', hour=10)
 def remind_temp_cards():
     """Whoever has a physical temp card is reminded once its request's end date is the set number of days past, and
-    again every that many days until it's back."""
+    again every that many days until it's back. Not someone whose account is deactivated: the Temp cards page still
+    shows they have it."""
     days = TempIDSettings.load().card_reminder_days
     if not days:
         return ''
@@ -47,7 +49,7 @@ def remind_temp_cards():
                        'You still have LNL\'s temp card %s, which was for %s to %s. Please give it back to an officer.' % (
                            card, loan.starts, loan.ends))
 
-    return _report(each(TempCard.objects.filter(state=TempCard.OUT, holder__isnull=False).select_related('holder'),
+    return _report(each(TempCard.objects.filter(still_here('holder__'), state=TempCard.OUT).select_related('holder'),
                         remind))
 
 
@@ -55,7 +57,7 @@ def remind_temp_cards():
 def remind_key_rings():
     """A key ring's owner is reminded who has it once it has been out the ring's set number of days, and again every
     that many days until it's back, so they can get it back. Not when the owner has it, and not for a ring with no
-    owner (A16)."""
+    owner (A16) or one whose account is deactivated."""
     today = timezone.localdate()
 
     def remind(ring):
@@ -68,6 +70,6 @@ def remind_key_rings():
                        "Your key ring %s has been out of the lockbox since %s and is with %s. It should be put back and "
                        "checked in on the Keys page." % (ring, ring.since, ring.holder))
 
-    rings = KeyRing.objects.filter(holder__isnull=False, owner__isnull=False, since__isnull=False,
+    rings = KeyRing.objects.filter(still_here('owner__'), holder__isnull=False, since__isnull=False,
                                    remind_days__gt=0).select_related('holder', 'owner')
     return _report(each(rings, remind))

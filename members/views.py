@@ -14,6 +14,7 @@ from django.utils.formats import date_format
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.perms import open_profiles
+from helpers.challenges import still_here
 from helpers.util import own_page
 
 from .forms import AddPeopleForm, ReasonForm, TraineeForm, TrainingEditForm, TrainingForm
@@ -36,7 +37,7 @@ def training_list(request):
     """
     everyone = request.GET.get('who') == 'all'
     trained = get_user_model().objects.filter(trainings__isnull=False).distinct()
-    active = trained.filter(groups__name="Active")
+    active = trained.filter(still_here(), groups__name="Active")
     users = list(trained if everyone else active)
     training_types = list(TrainingType.objects.all())
     standing = current_standing(
@@ -139,13 +140,19 @@ def session_detail(request, pk):
 def session_edit(request, pk):
     """ Change a session's details """
     training = get_object_or_404(Training, pk=pk)
-    form = TrainingEditForm(_sent(request), instance=training)
-    if form.is_valid():
+    form = TrainingEditForm(_sent(request), instance=training).sent_by(request)
+    changed_since = None
+    if form.is_valid() and form.held_back():
+        training = Training.objects.get(pk=pk)  # as saved, without what was typed
+        sent, form = form, TrainingEditForm(instance=training)
+        changed_since = form.put_back(sent)
+    elif form.is_valid():
         form.save()
         messages.success(request, 'Session saved.')
         return HttpResponseRedirect(_session_url(training))
     return render(request, 'form_crispy.html', {'form': form, 'msg': 'Edit {}'.format(training),
-                                                'back_url': _session_url(training), 'back_label': training})
+                                                'back_url': _session_url(training), 'back_label': training,
+                                                'changed_since': changed_since}, status=409 if changed_since else 200)
 
 
 @login_required
@@ -187,14 +194,20 @@ def trainee_edit(request, pk):
         raise PermissionDenied
     back = _next_or(request, _session_url(trainee.training))
     form = TraineeForm(_sent(request), instance=trainee, can_edit_expiry=can_edit_expiry,
-                       can_edit_notes=can_edit_notes)
-    if form.is_valid():
+                       can_edit_notes=can_edit_notes).sent_by(request)
+    changed_since = None
+    if form.is_valid() and form.held_back():
+        trainee = Trainee.objects.select_related('training', 'person').get(pk=pk)  # as saved, without what was typed
+        sent, form = form, TraineeForm(instance=trainee, can_edit_expiry=can_edit_expiry, can_edit_notes=can_edit_notes)
+        changed_since = form.put_back(sent)
+    elif form.is_valid():
         form.save()
         messages.success(request, 'Saved.')
         return HttpResponseRedirect(back)
     return render(request, 'form_crispy.html', {'form': form, 'back_url': back,
                                                 'back_label': _back_label(back, trainee),
-                                                'msg': '{}: {}'.format(trainee.person, trainee.training)})
+                                                'msg': '{}: {}'.format(trainee.person, trainee.training),
+                                                'changed_since': changed_since}, status=409 if changed_since else 200)
 
 
 @login_required
@@ -277,14 +290,14 @@ def authorization(request):
     (data/navigation.py).
     """
     standing = current_standing(
-        Trainee.objects.filter(training__training_type__authorizes_above_stage=True)
+        Trainee.objects.filter(still_here('person__'), training__training_type__authorizes_above_stage=True)
         .select_related('training', 'person__exec_position'))
     # One row per person: if several types authorize, the first valid one found is shown
     authorized = {}
     for trainee in standing.values():
         if trainee.is_valid():
             authorized.setdefault(trainee.person_id, trainee)
-    active = get_user_model().objects.filter(is_active=True)
+    active = get_user_model().objects.filter(still_here())
     return render(request, 'traininglist_authorization.html', {
         'batten_users': sorted(authorized.values(),
                                key=lambda t: (t.person.last_name.lower(), t.person.first_name.lower())),

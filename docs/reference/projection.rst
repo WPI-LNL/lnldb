@@ -22,7 +22,10 @@ How it works
 - **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it. Only
   the person who asked, and whoever has ``projection.edit_pits``, can change or cancel a request. When the person who
   asked changes the level or the time of an approved request, it goes back to waiting for approval, unless they can edit
-  PITs themselves.
+  PITs themselves. *Request PIT* lists a person's own open requests, with *Edit* and *Cancel*. Canceling one emails the other
+  side: the Head Projectionist when the person did it, else the person. Approving a request the person changed since the
+  page was opened comes back first (``data/since_opened.py``); on their own page, a time the Head Projectionist set
+  meanwhile stays unless they changed it too.
 - **Bulk showings** (``views.bulk_projection``): step one, in three parts (``data.forms.Section``), says whether the
   showings are on the films page (``listing``: films) or not (film showings not advertised, presented by their
   ``series`` name, which is then required and otherwise dropped; ``data-shown-for`` shows the box only for that choice),

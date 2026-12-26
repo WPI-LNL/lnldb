@@ -248,6 +248,7 @@ class AccountsTestCase(ViewTestCase):
     def test_a_member_list_in_pages_is_searched_on_every_page(self):
         self.setup()
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "view_member")))
+        UserFactory.reset_sequence(3000)  # no username of theirs holds the class year searched for below
         UserFactory.create_batch(101, first_name="Extra", last_name="Aardvark")
         UserFactory.create(first_name="Zoe", last_name="Zimmer", username="zzimmer", class_year=2031)
         for name in ("accounts:allmembers", "accounts:limbo"):

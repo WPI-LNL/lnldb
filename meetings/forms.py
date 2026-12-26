@@ -16,6 +16,7 @@ from multiupload.fields import MultiFileField
 from easymde.widgets import EasyMDEEditor
 
 from data.forms import FieldAccessForm, FieldAccessLevel, SplitDateTimeField
+from data.since_opened import SinceOpened
 from data.templatetags.lnldb_tags import day
 from emails import letters
 from events.models import Event2019, Location
@@ -72,13 +73,15 @@ def meeting_defaults():
     return out
 
 
-class MeetingAdditionForm(FieldAccessForm):
+class MeetingAdditionForm(SinceOpened, FieldAccessForm):
     """
     A meeting: when (a date, a start and an end, like a calendar), where, and
     what it is about. ``datetime`` and ``duration`` are worked out from the
     date and times and stored as before. On a new meeting the form can also
     repeat it weekly or every two weeks until a date (#994).
     """
+    KEEP_OTHERS = True  # one person takes attendance while another writes the minutes
+
     date = forms.DateField(widget=forms.DateInput(attrs={'type': 'date'}))
     start = forms.TimeField(widget=forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'))
     end = forms.TimeField(widget=forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
@@ -88,6 +91,9 @@ class MeetingAdditionForm(FieldAccessForm):
 
     attendance = AutoCompleteSelectMultipleField('Attendees', required=False,
                                                  help_text="Type a first or last name.", show_help_text=False)
+    tell_types = forms.BooleanField(
+        required=False, label="Email about the new type",
+        help_text="An invite to those who get the new type's, and a cancellation to those who only got the old one's.")
     location = forms.ModelChoiceField(queryset=Location.objects.filter(available_for_meetings=True), label="Location",
                                       required=False)
     meeting_type = forms.ModelChoiceField(queryset=MeetingType.objects.filter(archived=False), required=True,
@@ -104,7 +110,7 @@ class MeetingAdditionForm(FieldAccessForm):
 
     #: The page's sections, in order: its id, its title and the fields in it (``meeting_form.html`` lays them out).
     SECTIONS = (
-        ('when', "When and where", ('meeting_type', 'location', 'date', 'start', 'end')),
+        ('when', "When and where", ('meeting_type', 'tell_types', 'location', 'date', 'start', 'end')),
         ('repeat', "Repeat it", ('repeat', 'until')),
         ('attendance', "Attendance", ('attendance',)),
         ('agenda-section', "Agenda", ('agenda',)),
@@ -120,7 +126,7 @@ class MeetingAdditionForm(FieldAccessForm):
         hasperm = FieldAccessLevel(
             lambda user, instance: user.has_perm('meetings.edit_mtg', instance) or
                                    user.has_perm('meetings.create_mtg', instance),
-            enable=('meeting_type', 'location', 'date', 'start', 'end', 'repeat', 'until', 'attendance', 'agenda',
+            enable=('meeting_type', 'tell_types', 'location', 'date', 'start', 'end', 'repeat', 'until', 'attendance', 'agenda',
                     'minutes', 'attachments')
         )
         edit_closed = FieldAccessLevel(
@@ -135,6 +141,7 @@ class MeetingAdditionForm(FieldAccessForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.is_new = self.instance.pk is None
+        self.saved_type = self.instance.meeting_type_id  # for the page's script: checking the form puts the typed one on it
         # A room or kind no longer offered stays on the meeting that has it.
         for name, offered in (('location', Q(available_for_meetings=True)), ('meeting_type', Q(archived=False))):
             if name in self.fields and not self.is_new:
@@ -143,11 +150,12 @@ class MeetingAdditionForm(FieldAccessForm):
                     offered | Q(pk=getattr(self.instance, name + '_id')))
         if self.is_new:
             # Nothing to record yet on a meeting that hasn't happened.
-            for name in ('attendance', 'minutes', 'minutes_private', 'attachments', 'attachments_private'):
+            for name in ('attendance', 'minutes', 'minutes_private', 'attachments', 'attachments_private', 'tell_types'):
                 self.fields.pop(name, None)
             self.fields['date'].initial = timezone.localdate()
         else:
-            for name in ('repeat', 'until'):
+            # Nobody is told of a change to a meeting that is over.
+            for name in ('repeat', 'until') + (('tell_types',) if self.instance.endtime < timezone.now() else ()):
                 self.fields.pop(name, None)
             if 'end' in self.fields:
                 self.fields['end'].help_text = ''
@@ -274,8 +282,10 @@ class MtgAttachmentEditForm(forms.ModelForm):
 
 class _SentNowOrLater(forms.ModelForm):
     """What both notices share: the events offered, and *Send now* or *Schedule* for a time (E15 in
-    ``docs/plans/emails.md``). A new one's time is 32 hours before the meeting."""
+    ``docs/plans/emails.md``). A new one's time is 32 hours before the meeting. ``before_meeting`` says whether it has to
+    go before the meeting starts."""
     days_after = None
+    before_meeting = True
     send_at = SplitDateTimeField(required=False, label="Send at", help_text="For Schedule.")
 
     def __init__(self, meeting, *args, **kwargs):
@@ -319,9 +329,9 @@ class _SentNowOrLater(forms.ModelForm):
                 raise forms.ValidationError("Give the time to send it.")
             if when <= timezone.now():
                 raise forms.ValidationError("That time has passed. Send it now instead.")
-            if when >= self.meeting.datetime:
+            if self.before_meeting and when >= self.meeting.datetime:
                 raise forms.ValidationError("The meeting has started by then. Pick an earlier time.")
-            if when > self.meeting.datetime - datetime.timedelta(minutes=notices.SENT_EVERY):
+            if self.before_meeting and when > self.meeting.datetime - datetime.timedelta(minutes=notices.SENT_EVERY):
                 # The job may next run once the meeting has started, and then it sends nothing
                 raise forms.ValidationError("Too close to the meeting to be sure it goes. Pick a time at least %d minutes "
                                             "before it, or send it now." % notices.SENT_EVERY)
@@ -354,8 +364,10 @@ class AnnounceSendForm(_SentNowOrLater):
 
 class AnnounceCCSendForm(_SentNowOrLater):
     """A crew list notice. Offers Public events from 4 days before the meeting to 17 days after, never a test
-    (``notices.offered``)."""
+    (``notices.offered``). It can go after the meeting. With no events ticked it asks first (``no_events``)."""
     days_after = notices.CREW_LIST_DAYS
+    before_meeting = False
+    no_events = forms.BooleanField(required=False, label="Send it with no events")
 
     class Meta:
         model = CCNoticeSend
@@ -365,6 +377,14 @@ class AnnounceCCSendForm(_SentNowOrLater):
             'addtl_message': EasyMDEEditor(),
             'events': forms.CheckboxSelectMultiple,
         }
+
+    def clean(self):
+        cleaned = super().clean()
+        if 'events' in cleaned and not cleaned['events']:
+            self.helper.layout.fields.insert(-1, 'no_events')
+            if not cleaned.get('no_events'):
+                self.add_error('no_events', "No events are ticked. Tick this to send it anyway.")
+        return cleaned
 
 
 class TermMeetingForm(forms.ModelForm):

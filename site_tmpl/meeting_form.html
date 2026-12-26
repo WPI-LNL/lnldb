@@ -25,6 +25,7 @@
     <form method="post" enctype="multipart/form-data" class="lnl-form-parts lnl-meeting-form" novalidate
           data-defaults-id="meeting-defaults"{% if repeat_most %} data-repeat-most="{{ repeat_most }}"{% endif %}>
         {% csrf_token %}
+        {% if meeting %}{% include 'partials/_since_opened.html' %}{% endif %}
         {% if form.non_field_errors %}
             <div class="alert alert-danger">
                 {{ form.non_field_errors }}
@@ -43,6 +44,7 @@
             <div class="row g-3">
                 <div class="col-sm-6">{{ form.meeting_type|as_crispy_field }}</div>
                 <div class="col-sm-6">{{ form.location|as_crispy_field }}</div>
+                {% if form.tell_types %}<div class="col-12 lnl-tell-types" data-saved-type="{{ form.saved_type }}">{{ form.tell_types|as_crispy_field }}</div>{% endif %}
                 <div class="col-sm-4">{{ form.date|as_crispy_field }}</div>
                 <div class="col-6 col-sm-4">{{ form.start|as_crispy_field }}</div>
                 <div class="col-6 col-sm-4">{{ form.end|as_crispy_field }}</div>

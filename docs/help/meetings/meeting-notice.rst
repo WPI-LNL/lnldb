@@ -44,10 +44,11 @@ club. The Secretary usually does.
     before still sends, with a warning.
 
 The crew list can be scheduled the same way. Its button, `Write crew list`, shows on the `Emails` tab once the meeting
-has an email, sent or scheduled. The 24 hours are asked of the notice only, so a crew list sent late has no warning.
+has an email, sent or scheduled. The 24 hours are asked of the notice only, so a crew list sent late has no warning,
+and it can be scheduled for after the meeting. If you tick no events, the page asks before it sends.
 
 .. tip::
     The `Message` box uses Markdown and shows the formatting as you type. In the row of buttons above it, the eye shows
     the message as it will read, and the question mark opens a guide to Markdown.
 
-`Last Modified: December 17, 2026`
+`Last Modified: December 25, 2026`

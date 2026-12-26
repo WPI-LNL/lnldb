@@ -103,6 +103,22 @@ An account made without a password (by a people picker, a WPI login or *Add user
 logs in with WPI, and can set a password from their profile. For someone with no WPI login, a superuser sets their first
 one, on *Add user*, from the profile or in the admin. After that, *Forgot password?* works for them.
 
+**A deactivated account counts nowhere,** whatever groups it is still in. ``helpers.challenges.still_here`` is the one
+filter that says so, and everything that counts, offers or tells people asks it: the people pickers, the lists of
+officers, active, associate and Away members, the Secretary's suggestions and count, a meeting's active members and
+invites, who may take or be given a radio, key ring or temp ID, the reminder jobs, the training list, CPD authorization
+and the projectionist grid. Records keep them: *All*, *Alumni* and *Inactive* mark them as deactivated, the Radio IDs
+page and its files keep an ID that is still theirs (*Active and officers* and *Alumni* don't), and a past meeting,
+training or event shows who was there. A box that already holds one shows them and saves.
+
+Edit profile asks for a first name from whoever may change it; an account with none is refused nothing else. An officer
+title saved for someone outside the Officer group is kept, with a warning that they have no officer permissions.
+
+**Two people on one record:** Edit profile, Edit meeting, a training session, one person's training, someone's card
+access and the *Edit radios* table carry marks of what each box held (``data/since_opened.py``). A box this person didn't
+touch keeps what someone else saved meanwhile, and only a box both changed stops the save, once. The radio table does it
+row by row, with the message on the box (``forms.RadioForm``).
+
 Radio IDs
 ---------
 
@@ -125,7 +141,7 @@ the name a radio shows for it. *Members* keeps the list to *Active and officers*
 Members without an MDC are left out of both. LNL's own radios (``Radio``), such as spares that aren't any one
 member's, follow the members in the table and in both files: the radio name is the radio's name in capitals, cut to 12
 characters (``Radio.mdc_name``), and the XPR contact name is its name cut to 16. Whoever has ``accounts.edit_mdc``
-(the Repeater Manager group; ``fixtures/groups.json`` gives it to Officer too) adds, changes and removes them on *Edit radios* (``/db/members/mdc/radios/``,
+(the Repeater Manager and Officer groups; migration ``accounts.0037`` gives it to an Officer group from before) adds, changes and removes them on *Edit radios* (``/db/members/mdc/radios/``,
 ``accounts.views.radios``), opened from the Checkout view; the admin has them too. Radios only read an MDC's first
 four characters, so the form refuses a radio whose first four match a member's or another radio's
 (``accounts.models.mdc_key``). Radios are compared by what the table holds once saved, so an MDC can move from one

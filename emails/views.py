@@ -1,6 +1,7 @@
 """Web versions of meeting notices and crew lists, found by their notice's UUID (no login: the link is in the
-email, which goes to a mailing list), the officers' preview of every email with invented data, and the editor of
-the letters (``emails/letters.py``): their words, a live preview, a test send to the editor and their history."""
+email, which goes to a mailing list) with a notice's calendar file, the officers' preview of every email with
+invented data, and the editor of the letters (``emails/letters.py``): their words, a live preview, a test send to the
+editor and their history."""
 import re
 
 from django import forms
@@ -9,13 +10,15 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.mail import EmailMultiAlternatives
 from django.http import Http404, HttpResponse, HttpResponseRedirect
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 from easymde.widgets import EasyMDEEditor
 from reversion.models import Version
 from django.views.generic.detail import DetailView
 
+from events.cal import generate_ics
+from events.models import get_host
 from helpers.challenges import is_officer_or_superuser
 
 from . import letters, previews
@@ -29,6 +32,17 @@ class MeetingAnnounceView(DetailView):
     model = MeetingAnnounce
     slug_field = "uuid"
     template_name = "emails/email_notice.html"
+
+
+def meeting_calendar(request, slug):
+    """ The *Add to calendar* link on a meeting announcement: the meeting's name, place and times as a calendar file, for
+    anyone, as the announcement's page is. It links to that page, not to the meeting's, which is for members """
+    notice = get_object_or_404(MeetingAnnounce.objects.select_related('meeting__meeting_type', 'meeting__location'),
+                               uuid=slug)
+    page = get_host() + reverse('emails:pre-meeting', args=[notice.uuid])
+    notice.meeting.cal_link = lambda: page
+    return HttpResponse(generate_ics([notice.meeting], None), content_type='text/calendar', headers={
+        'Content-Disposition': 'attachment; filename=meeting.ics'})
 
 
 class MeetingAnnounceCCView(DetailView):

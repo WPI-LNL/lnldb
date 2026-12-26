@@ -17,7 +17,14 @@ Requesting a PIT
 
 The Head Projectionist gets your request and confirms a date and time with you.
 
+Changing or canceling a request
+-------------------------------
+
+The same page lists `Your open requests`, each `Waiting for approval` or `Approved`. Click `Edit` to change the level or
+the time; an approved one then has to be approved again. Click `Cancel` if you no longer want it. The Head Projectionist
+is emailed either way, and you are emailed if they cancel it.
+
 .. hint::
     If you haven't done any PITs yet, ask for PIT 1.
 
-`Last Modified: December 24, 2026`
+`Last Modified: December 25, 2026`
