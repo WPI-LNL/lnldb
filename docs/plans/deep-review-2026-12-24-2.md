@@ -61,9 +61,7 @@ The whole site was gone over six times, by eight to ten readers a sweep, and eac
 
 ## Questions
 
-The maintainer answered them on 2026-12-25, and the answers are built. They are in `maintainer-answers.md`, which has the evening's too once the branch `agent-docs` is merged: an old ledger entry goes back with a warning, an event still here is never put back, a client's fund that disagrees with its category is still pointed out, and Edit and Services stop a save only over the same box. Still open:
-
-1. **Where should Dependabot point?** It names a branch that doesn't exist, so it can open no pull request. The choices are `claudes-plan` until the deploy or `master`. Recommended: `claudes-plan`.
+The maintainer answered them on 2026-12-25, and the answers are built. They are in `maintainer-answers.md`, which has the evening's too once the branch `agent-docs` is merged: an old ledger entry goes back with a warning, an event still here is never put back, a client's fund that disagrees with its category is still pointed out, and Edit and Services stop a save only over the same box. Dependabot stays as it is.
 
 ## Fixed
 

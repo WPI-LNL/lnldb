@@ -1,6 +1,6 @@
 # The maintainer's answers
 
-Asked 2026-12-24 and 25, while the agent files were checked against the code. Status: **answers recorded, and built 2026-12-25** ([maintainer-changes.md](maintainer-changes.md)), except the section *Answered 2026-12-25, in the afternoon*, the names read by code, the last section and what is marked *By hand*. Where an answer here differs from an older plan, a review or the code, this one is newer and wins.
+Asked 2026-12-24 and 25, while the agent files were checked against the code. Status: **answers recorded, and built 2026-12-25** ([maintainer-changes.md](maintainer-changes.md)), except the names read by code, the last section, what is marked *By hand*, and what the two sections *Answered 2026-12-25* list as not built. Where an answer here differs from an older plan, a review or the code, this one is newer and wins.
 
 *Change* means the code did something else when this was asked, and what follows it is how it was then. It has been changed since. *Keep* means the code is right and must not be "fixed". Answers about security are in a private file, not here.
 
@@ -95,7 +95,7 @@ Asked 2026-12-24 and 25, while the agent files were checked against the code. St
 
 ## Answered 2026-12-25, in the afternoon
 
-The questions of the fourth deep review (`deep-review-2026-12-24-2.md`). **Nothing in this section was built when it was written.** The session that ran the review builds it, after this branch is merged into `claudes-plan`. *Build* is a change; *Keep* means the code is right.
+The questions of the fourth deep review (`deep-review-2026-12-24-2.md`). *Build* was a change; *Keep* means the code is right. **Built the same evening,** except: what Outlook wants in an invite (it waits for a test send), the 2025 invoice's font (it waits for a bill drawn by CI), docutils and Pillow (the next round of updates), and the admin work with Workday's fund types, which is on a branch of its own.
 
 **Events**
 
@@ -104,7 +104,7 @@ The questions of the fourth deep review (`deep-review-2026-12-24-2.md`). **Nothi
 - *Build:* a client reads words of its own before the review too, never the officers' to-dos.
 - *Build:* *Upcoming* leaves out every canceled and declined event. They are under *Called off*.
 - *Build:* the payer's people see an event's billing and quote on the site.
-- **Not decided** (the maintainer wasn't sure): a second survey after an event put back to Confirmed; a warning on odd dates; a report reminder by email for someone who chose Slack and isn't on it; the price box on a pull list whose lines still have prices.
+- Four that the maintainer wasn't sure of here (a second survey, odd dates, a reminder for someone not on Slack, old gear prices) were answered in the evening, below.
 
 **People and meetings**
 
@@ -118,7 +118,7 @@ The questions of the fourth deep review (`deep-review-2026-12-24-2.md`). **Nothi
 - *Build:* *Add to calendar* on a public notice works for anyone, signed in or not.
 - `edit_mdc` is for both Officer and the Repeater Manager. *Build:* give it to existing databases' Officer group.
 - Card access that was removed is not offered again on the site. *Keep.*
-- **Not decided:** scheduling a crew list after its meeting has started; asking before a crew list with nothing ticked; showing a meeting under *Coming up* until it ends.
+- Three that weren't decided here (a crew list scheduled after its meeting starts, one with nothing ticked, a meeting under way) were answered in the evening, below.
 
 **Finance**
 
@@ -147,7 +147,25 @@ The questions of the fourth deep review (`deep-review-2026-12-24-2.md`). **Nothi
 - **The admin is to be clean, powerful, easy to use and in control of everything.** Nothing is hardcoded without a really good reason. The review's session does this work, and takes the names read by code with it.
 - Close the site in Apache while the deploy migrates.
 - *Build:* object rules in a fixed order, cheapest first; the rules in `finance/billing_forms.py` moved to `billing.py`; docutils and Pillow updated with the next round; the `ProjectTags` picker and the five Slack settings no code reads removed.
-- **Not decided:** where Dependabot should point. To check in the database: whether the meeting location in `docs/help/meetings/meeting-details.rst` really has a long dash.
+- Where Dependabot should point, and the dash in the online location's name, were settled in the evening, below.
+
+## Answered 2026-12-25, in the evening
+
+All of it is built, the help page's hyphen included.
+
+- *Build:* undoing a ledger entry in the admin when its amount or Workday line has changed since is allowed, with a warning that its encumbrance and line then have to be put right by hand.
+- Putting back an old version of an event that still exists stays refused in the admin. *Keep.* A deleted event can still be recovered.
+- **Both client warnings.** *Build:* a warning when an event or bill would charge a client that counts as a student organization (an event's Edit page already gives one, ``events.clients.sga_warning``). *Keep:* the one on a client's page when its category and its Workday fund disagree. Asked twice; this is the later and clearer answer.
+- *Build:* on Edit and Services, a save is stopped only when someone else has changed the same box since the page was opened. Confirm and Review still tell of every change.
+- *Build:* an event put back to Confirmed that then happens sends its client a new survey only if the first was never answered.
+- *Build:* a question before saving an event more than two years ahead or more than a year back. Saving again goes through.
+- *Build:* a crew list can be scheduled for a time after its meeting has started. A meeting notice still can't.
+- *Build:* a question before sending or scheduling a crew list with no events ticked. It can be sent anyway.
+- *Build:* a meeting under way stays with the upcoming ones on the Meetings page until it ends.
+- Old prices on the pull list of a rental that became an ordinary event stay stored, hidden and not charged. *Keep.*
+- **Slack is for later.** The maintainer: "All of the Slack integration in the DB needs work/thought, flag it for the future". So what happens to a reminder for someone who chose Slack alone and isn't on it stays as it is. See number 10 below.
+- **Dependabot stays as it is.** Change nothing.
+- The online location's name has a plain hyphen, `Zoom - Virtual Meeting`. *Build:* correct the long dash in `docs/help/meetings/meeting-details.rst`.
 
 ## For the other developer
 
@@ -162,3 +180,4 @@ The maintainer wasn't sure of these and asked to save them. Nobody has decided t
 7. **Crew invites** (`crew-invites.md`): its eight questions. Only the sixth is answered, above.
 8. **Event series** (`event-series.md`): its five questions.
 9. **Development data** (`dev-data.md`): who runs the export, the Webmaster on the server or the maintainer on a copy? Which rooms and services count as in use is decided from the first export.
+10. **Slack as a whole** (flagged by the maintainer 2026-12-25): all of the site's Slack integration needs thought before more is built on it. Numbers 3 and 6 belong to it, and so does what to do for someone who chose Slack alone and isn't on it.
