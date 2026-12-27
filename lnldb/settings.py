@@ -548,6 +548,8 @@ MARKDOWN_DEUX_STYLES = {
             "link-patterns": None,
             "cuddled-lists": None,
             "task_list": None,  # "- [ ]" and "- [x]" draw as check boxes nobody can tick
+            "fenced-code-blocks": None,  # ``` blocks
+            "highlightjs-lang": None,  # a language after ``` leaves the block plain instead of Pygments' tags
             "demote-headers": 3,  # a page has one h1 and its sections h2 and h3, so what people type starts at h4
         },
         "safe_mode": "escape",

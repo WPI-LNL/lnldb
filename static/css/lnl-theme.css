@@ -301,12 +301,17 @@ small, .small { font-size: var(--lnl-fs-caption); }
     line-height: 1.3;
     margin-bottom: .5rem;
 }
+/* Markdown's headings are h4 to h6 (demote-headers in MARKDOWN_DEUX_STYLES) and carry no class: one step each, so
+   # and ## and ### look different. */
+.content :where(h4:not([class])) { font-size: var(--lnl-fs-section); }
+.content :where(h5:not([class])) { font-size: var(--lnl-fs-panel); }
 .content :where(h1, h2, h3, h4, h5, h6) small { font-size: .8em; font-weight: 400; color: var(--bs-secondary-color); }
 
 /* Sentences stop at a length that is easy to read; tables, lists and boxes keep the whole width. */
 .content :where(p:not(.lnl-empty-state, .lnl-next-step, .lnl-checkin-text), .form-text) { max-width: 75ch; }
 .content .text-center :where(p) { margin-inline: auto; }
 .content :is(.note-body, .text-break, blockquote) > :is(ul, ol) { max-width: 75ch; }  /* a list written in Markdown */
+.content :where(p, li, td, th) > img:not([class]) { max-width: 100%; height: auto; }  /* a picture in Markdown fits its box */
 
 /* Bootstrap's warning text is a yellow that fails 4.5:1 on white; the warning token's
    brown-amber reads in both modes. */

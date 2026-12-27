@@ -44,6 +44,8 @@ class MarkdownTests(SimpleTestCase):
                       '<img src="/media/films/plot.png" alt="Plot" />', '<ol>'):
             self.assertIn(piece, html)
         self.assertIn('<ol start="3">', render('3. Third\n4. Fourth'))
+        for fenced in ('```\nx = 1 < 2\n```', '```python\nx = 1 < 2\n```'):
+            self.assertEqual('<pre><code>x = 1 &lt; 2\n</code></pre>', render(fenced).strip())
         self.assertInHTML('<ul><li>Lighting<ul><li>Six fixtures</li></ul></li><li>Sound</li></ul>', html)
 
     def test_only_our_own_attributes_are_kept(self):
