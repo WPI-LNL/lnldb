@@ -323,6 +323,7 @@ LEFT_OUT = {
     ('ProjectTag', 'tree_id'): "the project tree's own bookkeeping, rebuilt on import",
     ('ProjectTag', 'level'): "the project tree's own bookkeeping, rebuilt on import",
     ('BooksTransfer', '*'): "the log of exports and imports belongs to each database",
+    ('KeptReport', '*'): "copies of what the reports said, which no figure is worked out from",
 }
 
 #: The files in the zip besides the sheets.

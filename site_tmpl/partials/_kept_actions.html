@@ -1,0 +1,4 @@
+{# A kept copy's page actions. Takes "copy" (finance.kept.listed). #}
+<a href="{{ copy.url }}?format=csv" class="btn btn-outline-secondary"><span class="bi bi-download" aria-hidden="true"></span> Download CSV</a>
+<button type="button" class="btn btn-outline-secondary" onclick="window.print();"><span class="bi bi-printer" aria-hidden="true"></span> Print</button>
+{% if copy.delete_url %}{% include 'partials/_kept_delete.html' %}{% endif %}

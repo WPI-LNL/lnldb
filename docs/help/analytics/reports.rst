@@ -60,8 +60,9 @@ keep the figures you gave somebody:
 #. Open the report and pick what it covers.
 #. Click `Keep a copy`.
 
-The copy is listed under *Kept copies* on the *Reports* tab, with the day and who kept it. `CSV` downloads the figures
-as they were. `As it is now` opens the same report today.
+The copy is listed under *Kept copies* on the *Reports* tab, with the day and who kept it. `View` opens it with the
+figures as they were that day, and `CSV` downloads the same figures. At the top of the copy, `See the report with today's
+figures` opens the report itself. `Delete` removes the copy for good and leaves the report alone. You can delete the copies you kept, and an officer can delete any copy they can open.
 
 .. note::
     You see your own copies. You see somebody else's only if you can see hidden events and events' billing, because

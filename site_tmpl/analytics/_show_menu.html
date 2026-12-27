@@ -1,0 +1,25 @@
+{% comment %}
+What is on a chart, as a menu of boxes to tick (analytics.views._show_menu). Takes "show" and the chart's "key". analytics.js
+writes what is ticked into the address and draws the chart again, with the menu still open.
+{% endcomment %}
+<div class="lnl-filter" data-lnl-show="{{ key }}">
+    <span class="lnl-filter-label" id="show-{{ key }}-label">Show</span>
+    <div class="dropdown">
+        <button type="button" class="btn btn-outline-secondary dropdown-toggle" id="show-{{ key }}" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-labelledby="show-{{ key }}-label show-{{ key }}">{% if show.on == show.of %}All{% else %}{{ show.on }} of {{ show.of }}{% endif %}</button>
+        <div class="dropdown-menu lnl-cal-menu lnl-show-menu">
+            {% if show.long %}<input type="search" class="form-control" placeholder="Find" aria-label="Find a name in this menu" autocomplete="off">{% endif %}
+            <div class="lnl-show-all">
+                <button type="button" class="btn btn-link" data-lnl-tick="all"{% if show.on == show.of %} disabled{% endif %}>Show all</button>
+                <button type="button" class="btn btn-link" data-lnl-tick="none"{% if not show.on %} disabled{% endif %}>Hide all</button>
+            </div>
+            <div class="lnl-show-list">
+                {% for words, names in show.groups %}
+                    <div class="lnl-cal-menu-part" role="group"{% if words %} aria-label="{{ words }}"{% endif %}>
+                        {% if show.groups|length > 1 %}<span class="lnl-filter-label">{{ words }}</span>{% endif %}
+                        {% for name, on in names %}<label class="lnl-cal-option"><input type="checkbox" class="form-check-input" value="{{ name }}" autocomplete="off"{% if on %} checked{% endif %}> {{ name }}</label>{% endfor %}
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>

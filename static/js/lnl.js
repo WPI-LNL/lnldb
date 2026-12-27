@@ -68,10 +68,12 @@
         Chart.defaults.global.animation.duration = 0;  // drawn at once: bars that grow for a second make a page feel slow
         var text = cssVar('--bs-secondary-color');
         var grid = cssVar('--bs-border-color-translucent');
+        var zero = cssVar('--lnl-border-strong');
         Chart.defaults.global.defaultFontColor = text;
         Chart.defaults.global.defaultFontFamily = getComputedStyle(document.body).fontFamily;
         if (Chart.defaults.scale && Chart.defaults.scale.gridLines) {
             Chart.defaults.scale.gridLines.color = grid;
+            Chart.defaults.scale.gridLines.zeroLineColor = zero;
         }
         Chart.helpers.each(Chart.instances, function (chart) {
             var opts = chart.options;
@@ -79,6 +81,8 @@
             if (opts.scales) {
                 (opts.scales.xAxes || []).concat(opts.scales.yAxes || []).forEach(function (axis) {
                     if (axis.ticks) { axis.ticks.fontColor = text; }
+                    /* Or the lines drawn for a dark page stay white on a light one. */
+                    if (axis.gridLines) { axis.gridLines.color = grid; axis.gridLines.zeroLineColor = zero; }
                 });
             }
             chart.update();

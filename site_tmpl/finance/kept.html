@@ -1,0 +1,9 @@
+{# A report as it stood when somebody kept a copy of it. Neither the year nor the side changes it. #}
+{% extends 'finance/base_finance.html' %}
+{% block area_bar %}{% endblock %}
+{% block page_head_class %}d-print-none{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:reports' %}">&larr; Reports</a>{% endblock %}
+{% block page_title %}{{ copy.title }} <span class="lnl-tag">Saved copy</span>{% endblock %}
+{% block page_sub %}{{ copy.period }}{% if copy.note %} &middot; {{ copy.note }}{% endif %}{% endblock %}
+{% block page_actions %}{% include 'partials/_kept_actions.html' %}{% endblock %}
+{% block page %}{% include 'partials/_kept_copy.html' %}{% endblock %}

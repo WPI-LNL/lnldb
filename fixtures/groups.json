@@ -1471,6 +1471,21 @@
         "bookstransfer"
       ],
       [
+        "change_keptreport",
+        "finance",
+        "keptreport"
+      ],
+      [
+        "delete_keptreport",
+        "finance",
+        "keptreport"
+      ],
+      [
+        "view_keptreport",
+        "finance",
+        "keptreport"
+      ],
+      [
         "add_workdayfund",
         "finance",
         "workdayfund"

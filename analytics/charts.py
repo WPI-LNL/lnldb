@@ -57,6 +57,14 @@ SHADE_INK = ('--lnl-heat-ink', '--lnl-heat-ink-strong')
 MANY_ROWS, VERY_MANY_ROWS = 12, 30
 #: The column of days no term is typed in for.
 NO_TERM = 'No term'
+#: What the address says of one chart, each with its key after it: the parts taken off it, the only ones left on it, and
+#: whether its figures are percents. Names are joined by ``BETWEEN``, and ``only`` says ``NO_PART`` with none left.
+HIDE, ONLY, AS = 'hide-', 'only-', 'as-'
+BETWEEN, NO_PART, SHARE = '|', 'none', 'percent'
+#: A chart's Show menu has at least this many parts, and names at most this many, the biggest.
+FEWEST_PARTS, MOST_PARTS = 3, 60
+#: The groups too small to name, added up.
+OTHER = 'Other'
 #: A chart has at most this many series, but for a heatmap. The smallest are added up as one, such as Other.
 MOST = 6
 
@@ -94,6 +102,8 @@ class Series:
     color: str
     unit: str = ''
     drawn: bool = True
+    #: The figures as counted, where ``data`` is their percents.
+    counted: list = None
 
 
 @dataclass
@@ -101,7 +111,11 @@ class Answer:
     """What a chart shows. ``first`` heads the column of labels in the table. ``muted`` is the labels drawn gray.
     ``covers`` is the line under the chart saying what it counts, ``empty`` what to say with nothing to draw,
     ``missing`` why a figure in the table isn't there, ``percent`` that a count is a share of a hundred,
-    and ``spans`` the first and last day of each label, where they are terms or years, for the milestones."""
+    and ``spans`` the first and last day of each label, where they are terms or years, for the milestones.
+
+    ``parts`` is what a reader can take off the chart, as ``(what they are, names)`` groups. Without it, it is the series
+    of a stack or of lines, and the rows of bars. ``whole`` is what a figure is a percent of, from its series' label and
+    its own, and ``whole_words`` what that is in words. A stack needs neither: its whole is its bar."""
     labels: list
     series: list
     first: str
@@ -115,6 +129,65 @@ class Answer:
     percent: bool = False
     missing: str = 'Not reached yet'
     marks: list = field(default_factory=list)
+    parts: tuple = ()
+    whole: Callable = field(default=None, repr=False, compare=False)
+    whole_words: str = ''
+    counted_in: str = ''
+
+    @property
+    def drawn(self):
+        return [series for series in self.series if series.drawn]
+
+    @property
+    def is_shared(self):
+        """Whether these are percents of figures counted in something else."""
+        return any(series.counted is not None for series in self.series)
+
+    @property
+    def can_share(self):
+        """Whether a figure here is part of a whole."""
+        return not self.percent and (self.whole is not None or self.shape == STACKED and len(self.drawn) > 1)
+
+    def groups(self):
+        """What can be taken off the chart, as ``(what they are, names)`` groups. Empty for a chart of too few."""
+        found = self.parts
+        if not found and self.shape in (STACKED, LINES):
+            found = (('', [series.label for series in self.drawn]),)
+        elif not found and self.shape in (BARS, RANGE):
+            found = ((self.first, self.labels),)
+        return [(words, list(names)[:MOST_PARTS]) for words, names in found if len(names) >= FEWEST_PARTS]
+
+    def without(self, hidden):
+        """Take these parts off: series and rows by their names."""
+        self.series = [series for series in self.series if not series.drawn or series.label not in hidden]
+        left = [index for index, label in enumerate(self.labels) if label not in hidden]
+        if len(left) < len(self.labels):
+            self.labels = [self.labels[index] for index in left]
+            self.spans = [self.spans[index] for index in left if index < len(self.spans)] if self.spans else self.spans
+            for series in self.series:
+                series.data = [series.data[index] for index in left]
+
+    def share(self):
+        """Turn each figure into its percent of the whole. A series only in the table stays as counted."""
+        drawn = self.drawn
+        bars = [sum(series.data[index] or 0 for series in drawn) for index in range(len(self.labels))]
+
+        def percent(series, index):
+            whole = self.whole(series.label, self.labels[index]) if self.whole else bars[index]
+            if series.data[index] is None or not whole or whole < 0:
+                return None
+            found = round(float(100 * series.data[index] / whole), 0 if self.shape == HEAT else 1)
+            return int(found) if found == int(found) else found
+        shares = [[percent(series, index) for index in range(len(self.labels))] for series in drawn]
+        for series, data in zip(drawn, shares):
+            series.data, series.counted = data, series.data
+        if self.shape == LINES:  # a line that is no part of the whole, such as what is booked, has nothing to draw
+            self.series = [series for series in self.series if not series.drawn or any(v is not None for v in series.data)]
+        for series in self.series:
+            if not series.drawn:
+                series.unit = series.unit or self.unit
+        self.counted_in, self.unit, self.percent = self.unit, COUNT, True
+        self.covers = ('%s Percent of %s.' % (self.covers, self.whole_words or 'what each bar shows')).strip()
 
     @property
     def is_empty(self):
@@ -148,17 +221,22 @@ class Answer:
     def payload(self):
         """What the script draws, as plain JSON. ``quiet`` is the token the muted labels are drawn in and ``mark`` the
         one a range's median is. A range leaves out a label with no bar, which is only in the table."""
-        drawn = [series for series in self.series if series.drawn]
+        drawn = self.drawn
         shown = [index for index in range(len(self.labels)) if self.shape != RANGE or drawn[0].data[index] is not None]
         labels = [self.labels[index] for index in shown]
 
-        def plain(value):
-            return float(value) if self.unit == MONEY and value is not None else value
+        def plain(value, unit=self.unit):
+            return float(value) if unit == MONEY and value is not None else value
+        shared = self.is_shared
         return {'labels': labels, 'unit': self.unit, 'shape': self.shape, 'quiet': GRAY, 'mark': MARK, 'marks': self.marks,
-                'percent': self.percent, **({'shades': SHADES, 'ink': SHADE_INK} if self.shape == HEAT else {}),
+                'percent': self.percent, 'whole': shared and self.shape == STACKED,
+                **({'countedIn': self.counted_in} if shared else {}),
+                **({'shades': SHADES, 'ink': SHADE_INK} if self.shape == HEAT else {}),
                 'muted': [labels.index(label) for label in self.muted if label in labels],
                 'series': [{'label': series.label, 'color': series.color,
-                            'data': [plain(series.data[index]) for index in shown]} for series in drawn]}
+                            'data': [plain(series.data[index]) for index in shown],
+                            **({'counted': [plain(series.counted[index], self.counted_in) for index in shown]}
+                               if shared else {})} for series in drawn]}
 
 
 @dataclass(frozen=True)
@@ -244,6 +322,16 @@ class Ask:
         """Those of ``years`` that are over: all of them for a page ending at an earlier year, else all but this one."""
         return [year for year in self.years if self.past or year < self.fiscal_year]
 
+    def shows(self, key, name):
+        """Whether the reader left this part on the chart with this key."""
+        only, hidden = self.picks.get(ONLY + key), self.picks.get(HIDE + key)
+        if only:
+            return name in only.split(BETWEEN)
+        return not hidden or name not in hidden.split(BETWEEN)
+
+    def as_percent(self, key):
+        return self.picks.get(AS + key) == SHARE
+
     def may_see(self, event):
         """Whether this reader may see the event with this id by name."""
         return self.visible is None or event in self.visible
@@ -260,11 +348,23 @@ class Ask:
 
 @dataclass(frozen=True)
 class Select:
-    """One choice a chart offers: the name it has in the address, its label, its options and the one chosen."""
+    """One choice a chart offers: the name it has in the address, its label, its options and the one chosen. ``grouped``
+    is the options again as the menu lists them, in ``(heading, options)`` groups, '' for no heading. ``quiet`` is what an
+    address may ask for that isn't on the menu and needs no warning."""
     name: str
     label: str
     options: tuple
     chosen: str
+    grouped: tuple = ()
+    quiet: tuple = ()
+
+
+@dataclass(frozen=True)
+class Switch:
+    """A row of joined buttons, each a ``(words, what it is in full, what it changes in the address, whether it is on)``.
+    A change to None takes that name out of the address."""
+    label: str
+    buttons: tuple
 
 
 @dataclass(frozen=True)
@@ -624,6 +724,45 @@ def biggest(ranked, most=MOST):
     return (ranked, []) if len(ranked) <= most else (ranked[:most - 1], ranked[most - 1:])
 
 
+def picked(ask, key, ranked, most=MOST, fixed=None):
+    """``biggest`` of the groups the reader left on a chart: ``(the ones to name, the rest, the color of each and of
+    OTHER)``. Taking one off lets the next biggest be named. The ones that stay keep their colors, so a color never
+    changes hands, and a newly named one takes a color nobody has. ``fixed`` is colors that are already decided."""
+    fixed = fixed or {}
+    palette = iter(COLORS)
+    colors = {name: fixed.get(name) or next(palette) for name in biggest(ranked, most)[0]}
+    colors[OTHER] = next(palette)
+    kept, rest = biggest([name for name in ranked if ask.shows(key, name)], most)
+    taken = {colors.get(name) for name in kept} | ({colors[OTHER]} if rest else set())
+    spare = iter([color for color in COLORS if color not in taken])
+    return kept, rest, {**{name: colors.get(name) or fixed.get(name) or next(spare) for name in kept},
+                        OTHER: colors[OTHER]}
+
+
+def with_other(ranked, most=MOST):
+    """The names a Show menu lists for groups ``picked`` ranks: all of them, and OTHER where some are added up."""
+    return [*ranked, OTHER] if len(ranked) > most else list(ranked)
+
+
+def viewed(ask, key, answer):
+    """An answer as its reader asked to see it: without the parts they took off, and in percents if they chose that.
+    Returns the answer, the groups its Show menu lists as ``(what they are, [(name, whether it is on)])``, and whether
+    it can be in percents. The table and the CSV are drawn from the same answer, so they change with the chart."""
+    if answer.is_empty and not any(ask.picks.get(name + key) for name in (HIDE, ONLY)):
+        return answer, [], False
+    groups = [(words, [(name, ask.shows(key, name)) for name in names]) for words, names in answer.groups()]
+    can_share = answer.can_share
+    hidden = [name for _, names in groups for name, on in names if not on]
+    if hidden:
+        answer.without(hidden)
+        answer.covers = ('%s Not shown: %s.' % (answer.covers, ', '.join(hidden) if len(hidden) <= MOST
+                                                else '%d of them' % len(hidden))).strip()
+        answer.empty = 'Nothing is ticked under Show.'
+    if can_share and ask.as_percent(key):
+        answer.share()
+    return answer, groups, can_share
+
+
 def none_seen(hidden):
     """What a chart that names clients says with nothing to draw, when ``hidden`` events are left out of it."""
     return 'No events you can see. %d left out.' % hidden if hidden else 'No events'
@@ -645,7 +784,7 @@ def not_choices(picks, selects):
     found = []
     for select in selects:
         asked_for = picks.get(select.name)
-        if asked_for and asked_for not in [value for value, _ in select.options]:
+        if asked_for and asked_for not in select.quiet and asked_for not in [value for value, _ in select.options]:
             found.append('%s "%s" is not a choice here, so this shows %s.'
                          % (select.label, asked_for, dict(select.options)[select.chosen]))
     return found

@@ -1,0 +1,26 @@
+{# The copies people kept of a tab's reports (finance.kept.listed). Takes "copies". Finance's Reports and analytics' share it. #}
+{% if copies %}
+<div class="card mt-3">
+    <div class="card-header"><h2 class="card-title">Kept copies</h2><span class="lnl-card-note">Figures as they were on the day kept</span></div>
+    <div class="lnl-table-wrap">
+        <table class="table table-hover lnl-table lnl-stack-table">
+            <thead><tr><th scope="col">Saved copy</th><th scope="col">Covers</th><th scope="col">Kept</th><th scope="col">By</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+                {% for copy in copies %}
+                    <tr>
+                        <td data-col="title"><a href="{{ copy.url }}">{{ copy.title }}</a>{% if copy.note %}<div class="text-body-secondary">{{ copy.note }}</div>{% endif %}</td>
+                        <td data-label="Covers">{{ copy.period }}</td>
+                        <td data-label="Kept" class="text-nowrap">{{ copy.kept_on|date }}</td>
+                        <td data-label="By">{{ copy.kept_by|default:"Somebody who has left" }}</td>
+                        <td data-col="actions" class="text-end text-nowrap">
+                            <a href="{{ copy.url }}" class="btn btn-outline-secondary">View</a>
+                            <a href="{{ copy.url }}?format=csv" class="btn btn-outline-secondary"><span class="bi bi-download" aria-hidden="true"></span> CSV</a>
+                            {% if copy.delete_url %}{% include 'partials/_kept_delete.html' %}{% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}

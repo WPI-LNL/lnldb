@@ -12,15 +12,16 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse, HttpResponseRedirect
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from finance import brf, frrf, reports
 from finance.downloads import csv_response, file_response
 from finance.filters import filter_context, get_filter_state
-from finance.models import FundingRequest, FundSource, current_fiscal_year
+from finance.kept import listed
+from finance.models import FundingRequest, FundSource, KeptReport, current_fiscal_year
 from helpers.util import row_id
 
 #: Reports about what LNL did, which analytics has now. Their old addresses go there with everything they asked for.
@@ -37,6 +38,7 @@ def report_list(request):
         'h2': "Reports",
         'reports': [{'slug': slug, 'title': title, 'summary': summary, 'takes': takes}
                     for slug, (title, summary, takes) in reports.REPORTS.items()],
+        'copies': listed(KeptReport.objects.select_related('kept_by').defer('figures'), request.user),
     }
     context.update(filter_context(request))
     return render(request, 'finance/reports.html', context)
@@ -144,11 +146,9 @@ def _budget_report_form(request, state, slug, title):
     return reports.budget_report_form(budget, budget_form, name_files=name_files), extra
 
 
-@login_required
-@permission_required('finance.view_subledger', raise_exception=True)
-def report(request, slug):
+def _build(request, slug):
     """
-    One report, for the filter bar's fiscal year and partition.
+    The report at this address, for the filter bar's fiscal year and partition: ``(report or response, context)``.
 
     ``?from=&to=`` reports on any dates instead of the year, for the reports
     that can; ``?fund=<slug>`` narrows income and spending to one fund;
@@ -162,12 +162,6 @@ def report(request, slug):
     Owed to LNL are narrowed to a side, so the rest clear ``projection`` and
     the printed header says nothing about it.
     """
-    if slug in MOVED:
-        params = request.GET.copy()
-        year = get_filter_state(request).fiscal_year
-        if year:
-            params['fy'] = year
-        return HttpResponseRedirect('%s?%s' % (reverse('analytics:report', args=[slug]), params.urlencode()))
     if slug not in reports.REPORTS:
         raise Http404
     title, _, takes = reports.REPORTS[slug]
@@ -201,24 +195,96 @@ def report(request, slug):
             built, extra = _budget_report_form(request, state, slug, title)
         else:
             built = reports.overrides_report()
+    return built, {'takes': takes, 'period_error': period_error, 'fund': None,
+                   'partition_words': PARTITION_WORDS.get(projection, ''), **extra}
+
+
+def _kept_address(request, context):
+    """
+    The report's address with everything it was made with in it: the year and side, which a page may have from the last
+    choice this person made, and the request or budget it opened on.
+    """
+    state = get_filter_state(request)
+    params = request.GET.copy()
+    for name in ('format', 'line'):
+        params.pop(name, None)
+    params['fy'], params['partition'] = state.fiscal_year or 'all', state.partition or 'all'
+    for name, record in (('request', context.get('fr')), ('budget', context.get('budget'))):
+        if record is not None:
+            params[name] = record.pk
+    return params.urlencode()
+
+
+@login_required
+@permission_required('finance.view_subledger', raise_exception=True)
+@require_POST
+def keep_report(request, slug):
+    """ Keep the report at this address as it stands now. """
+    built, context = _build(request, slug)
+    if isinstance(built, HttpResponse) or not built.sections:
+        raise Http404
+    fund = context['fund']
+    covers = ', '.join(filter(None, (
+        built.dates or built.period, context['partition_words'], '%s only' % fund.name if fund else '')))
+    copy = KeptReport.keep(request, built, covers, _kept_address(request, context))
+    messages.success(request, 'Kept a copy of %s, %s. It is under Kept copies.' % (copy.title, copy.period))
+    return redirect('finance:reports')
+
+
+@login_required
+@permission_required('finance.view_subledger', raise_exception=True)
+@require_GET
+def kept_report(request, pk):
+    """ A kept copy, as a page or with ``?format=csv`` as the file it was that day. """
+    copy = get_object_or_404(KeptReport, pk=pk)
+    if request.GET.get('format') == 'csv':
+        return csv_response(copy.figures, copy.saved_as)
+    listed([copy], request.user)
+    context = {'h2': copy.title, 'copy': copy}
+    context.update(filter_context(request))
+    return render(request, 'finance/kept.html', context)
+
+
+@login_required
+@permission_required('finance.view_subledger', raise_exception=True)
+@require_POST
+def delete_kept_report(request, pk):
+    """ Delete a kept copy. The report itself and the books behind it are untouched. """
+    copy = get_object_or_404(KeptReport, pk=pk)
+    if not copy.may_delete(request.user):
+        raise PermissionDenied
+    copy.delete()
+    messages.success(request, 'Deleted the copy of %s, %s.' % (copy.title, copy.period))
+    return redirect('finance:reports')
+
+
+@login_required
+@permission_required('finance.view_subledger', raise_exception=True)
+def report(request, slug):
+    """ One report as a page, or with ``?format=`` as a file. ``_build`` says what the address can ask for. """
+    if slug in MOVED:
+        params = request.GET.copy()
+        year = get_filter_state(request).fiscal_year
+        if year:
+            params['fy'] = year
+        return HttpResponseRedirect('%s?%s' % (reverse('analytics:report', args=[slug]), params.urlencode()))
+    built, found = _build(request, slug)
     if isinstance(built, HttpResponse):
         return built
 
     if request.GET.get('format') == 'csv':
         return csv_response(reports.as_csv(built), built.filename)
 
+    title = reports.REPORTS[slug][0]
     params = request.GET.copy()
     params['format'] = 'csv'
     context = {
         'h2': title,
         'report': built,
-        'takes': takes,
-        'period_error': period_error,
         'range_from': (request.GET.get('from') or '').strip(),
         'range_to': (request.GET.get('to') or '').strip(),
-        'fund': None,
         'fund_choices': None,
-        'partition_words': PARTITION_WORDS.get(projection, ''),
+        'keep_query': _kept_address(request, found) if built.sections else '',
         'csv_url': '?' + params.urlencode(),
         'fr': None,
         'fr_choices': None,
@@ -231,7 +297,7 @@ def report(request, slug):
         'can_view_receipts': request.user.has_perm('finance.view_subledger_receipts'),
         'printed_on': timezone.localtime(),
     }
-    context.update(extra)
+    context.update(found)
     context.update(filter_context(request))
     return render(request, 'finance/report.html', context)
 

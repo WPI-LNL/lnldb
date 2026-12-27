@@ -5,6 +5,7 @@ Without autocomplete a browser going Back leaves it on what was picked last, whi
 <div class="lnl-filter">
     <label for="f-{{ select.name }}">{{ select.label }}</label>
     <select id="f-{{ select.name }}" class="form-select" name="{{ select.name }}" autocomplete="off" onchange="this.form.submit()">
-        {% for value, label in select.options %}<option value="{{ value }}"{% if value == select.chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        {% if select.grouped %}{% for heading, options in select.grouped %}{% if heading %}<optgroup label="{{ heading }}">{% endif %}{% for value, label in options %}<option value="{{ value }}"{% if value == select.chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}{% if heading %}</optgroup>{% endif %}{% endfor %}
+        {% else %}{% for value, label in select.options %}<option value="{{ value }}"{% if value == select.chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}{% endif %}
     </select>
 </div>

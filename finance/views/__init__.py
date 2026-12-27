@@ -22,4 +22,5 @@ from finance.views.ingest import (bulk_match_encumbrance, bulk_match_purchase_or
 from finance.views.ledger import bulk_action, ledger
 from finance.views.projects import (funding_detail, funding_edit, funding_list, project_edit,
                                     project_explorer)
-from finance.views.reports import budget_report_save, report, report_list
+from finance.views.reports import (budget_report_save, delete_kept_report, keep_report, kept_report, report,
+                                   report_list)

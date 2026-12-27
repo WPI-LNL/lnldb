@@ -34,6 +34,8 @@ CHANGE_NO_FIGURES = {
     'multibill-sent-pdf',
     # An import adds Workday's lines and works nothing out from the books. The database refuses the same line twice.
     'upload', 'upload-confirm',
+    # Copies of what a report said, which no figure is worked out from.
+    'keep', 'kept', 'delete-kept',
     # Names, and a count of students, that no figure is worked out from; and an email of a bill as it is.
     'project-new', 'project-edit', 'budget-report-save', 'bill-email',
 }

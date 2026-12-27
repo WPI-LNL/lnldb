@@ -1,0 +1,7 @@
+{# A row of joined buttons on a chart, each a link to the page with that choice (analytics.views._switches). Takes "switch". #}
+<div class="lnl-filter" role="group" aria-label="{{ switch.label }}">
+    <span class="lnl-filter-label" aria-hidden="true">{{ switch.label }}</span>
+    <div class="btn-group" data-lnl-switch="{{ switch.names }}">
+        {% for words, title, address, on in switch.buttons %}<a class="btn btn-outline-secondary{% if on %} active{% endif %}" href="{{ address }}"{% if on %} aria-current="true"{% endif %}{% if title %} title="{{ title }}"{% endif %}>{{ words }}</a>{% endfor %}
+    </div>
+</div>

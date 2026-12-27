@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from finance.kept import listed as readable
 from finance.reports import as_csv
 from finance.downloads import csv_response, file_response
 
@@ -42,8 +43,8 @@ def report_list(request):
     found = [(slug, listed) for slug, listed in REPORTS.items() if _may_open(request.user, listed)]
     if not found:
         raise PermissionDenied
-    copies = [copy for copy in KeptReport.objects.filter(slug__in=[slug for slug, _ in found]).select_related('kept_by')
-              .defer('figures') if copy.may_read(request.user)]
+    copies = readable(KeptReport.objects.filter(slug__in=[slug for slug, _ in found]).select_related('kept_by')
+                      .defer('figures'), request.user)
     return render(request, 'analytics/reports.html', {
         'reports': found, 'years': [years for years, _ in YEARS.options], 'copies': copies,
         'workbook': WORKBOOK if request.user.has_perm('analytics.view_analytics') else None})
@@ -71,23 +72,41 @@ def keep(request, slug):
     """Keep the report at this address as it stands now. Its choices are in the address, as they are on its page."""
     _, built, _ = _opened(request, slug)
     report = built.report
-    KeptReport.objects.create(slug=slug, title=report.title, period=report.dates or report.period,
-                              address=request.GET.urlencode()[:500], filename=report.filename, figures=as_csv(report),
-                              note=request.POST.get('note', '').strip()[:120], kept_by=request.user)
+    KeptReport.keep(request, report, report.dates or report.period, request.GET.urlencode())
     messages.success(request, 'Kept a copy of %s, %s. It is under Kept copies.' % (report.title, report.period))
+    return redirect('analytics:reports')
+
+
+def _copy(request, pk):
+    """The kept copy with this id, or a refusal if this person may not read it."""
+    copy = get_object_or_404(KeptReport, pk=pk)
+    listed = REPORTS.get(copy.slug)
+    if listed is None or not _may_open(request.user, listed) or not copy.may_read(request.user):
+        raise PermissionDenied
+    return copy
+
+
+@login_required
+@require_POST
+def delete_kept(request, pk):
+    """Delete a kept copy. The report itself and the events behind it are untouched."""
+    copy = _copy(request, pk)
+    if not copy.may_delete(request.user):
+        raise PermissionDenied
+    copy.delete()
+    messages.success(request, 'Deleted the copy of %s, %s.' % (copy.title, copy.period))
     return redirect('analytics:reports')
 
 
 @login_required
 @require_GET
 def kept(request, pk):
-    """A kept copy, as the file it was that day."""
-    copy = get_object_or_404(KeptReport, pk=pk)
-    listed = REPORTS.get(copy.slug)
-    if listed is None or not _may_open(request.user, listed) or not copy.may_read(request.user):
-        raise PermissionDenied
-    name, _, ending = copy.filename.rpartition('.')
-    return csv_response(copy.figures, '%s-kept-%s.%s' % (name, timezone.localtime(copy.kept_on).date().isoformat(), ending))
+    """A kept copy, as a page or with ``?format=csv`` as the file it was that day."""
+    copy = _copy(request, pk)
+    if request.GET.get('format') == 'csv':
+        return csv_response(copy.figures, copy.saved_as)
+    readable([copy], request.user)
+    return render(request, 'analytics/kept.html', {'copy': copy})
 
 
 @login_required

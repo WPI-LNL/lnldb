@@ -28,6 +28,13 @@
     <button type="button" class="btn btn-outline-secondary" onclick="window.print();">
         <span class="bi bi-printer" aria-hidden="true"></span> Print
     </button>
+    {% if keep_query %}
+        {# A copy of the figures as they stand now. A later entry or correction doesn't change it. #}
+        <form method="post" action="{% url 'finance:keep' report.slug %}?{{ keep_query }}" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-secondary" title="Save these figures as they stand today"><span class="bi bi-archive" aria-hidden="true"></span> Keep a copy</button>
+        </form>
+    {% endif %}
 {% endblock %}
 
 {% block page %}

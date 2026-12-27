@@ -10,16 +10,17 @@
     {% for name, value in kept %}{% if name not in page_names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
     {% for select in selects %}{% include 'analytics/_select.html' %}{% endfor %}
     <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
-    <div class="lnl-filter ms-md-auto">
-        {% include 'partials/_projection_filter.html' %}
-    </div>
     {# Open when one of them is narrowing the page, so nothing that changes a figure is out of sight. #}
     <details class="lnl-more-filters"{% if more_open %} open{% endif %}>
         <summary>More filters</summary>
         <div class="lnl-filters lnl-chart-menus">{% for select in more %}{% include 'analytics/_select.html' %}{% endfor %}</div>
     </details>
-    {# A link, not a button, so Money's cards start where the other tabs' do. #}
-    {% if key == 'money' and perms.analytics.edit_analytics %}<a class="lnl-section-more ms-md-auto" href="{% url 'analytics:charges' %}">What charges were for</a>{% endif %}
+    {# Under every menu, on a line of its own, so it stays put however many menus there are. #}
+    <div class="lnl-filter-line">
+        <div class="lnl-filter">{% include 'partials/_projection_filter.html' %}</div>
+        {# A link, not a button, so Money's cards start where the other tabs' do. #}
+        {% if key == 'money' and perms.analytics.edit_analytics %}<a class="lnl-section-more" href="{% url 'analytics:charges' %}">What charges were for</a>{% endif %}
+    </div>
 </form>
 
 {% for warning in warnings %}<div class="alert alert-warning" role="status">{{ warning }}</div>{% endfor %}
@@ -32,12 +33,15 @@
     <div class="card h-100 mb-0" id="chart-{{ card.chart.key }}">
         <div class="card-header"><h2 class="card-title">{{ card.title }}</h2></div>
         <div class="card-body">
-            {% if card.selects %}
+            {% if card.selects or card.switches or card.show or card.share %}
                 {# The address it sends ends at this card, so the chart that was changed is the one in view. #}
                 <form class="lnl-filters lnl-chart-menus d-print-none" method="get" action="#chart-{{ card.chart.key }}">
-                    {% for name, value in kept %}{% if name not in card.names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+                    {% if card.selects %}{% for name, value in kept %}{% if name not in card.names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}{% endif %}
+                    {% for switch in card.switches %}{% include 'analytics/_switch.html' %}{% endfor %}
                     {% for select in card.selects %}{% include 'analytics/_select.html' %}{% endfor %}
-                    <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
+                    {% if card.selects %}<noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>{% endif %}
+                    {% if card.show %}{% include 'analytics/_show_menu.html' with show=card.show key=card.chart.key %}{% endif %}
+                    {% if card.share %}{% include 'analytics/_switch.html' with switch=card.share %}{% endif %}
                 </form>
             {% endif %}
             {% if card.answer.is_empty %}

@@ -30,6 +30,12 @@ How a Tab Works
   booked one service. They stay open while one of them is narrowing the page.
 - **The menus at the top follow you** from tab to tab. To send somebody what you see, copy the address.
 - **Partition** shows everything, only *Event Production*, or only *Projection* (the films).
+- **Show**, on a chart, is what the chart has on it: services, clients, buildings and so on. Untick one to take it off,
+  or click its name under the chart. *Hide all*, then tick a few, to compare only those. A long list has a box to find a
+  name. The figures and the file under the chart leave out the same things.
+- **As**, on a chart, turns its numbers into percents, so years with more events and years with fewer can be compared.
+  The line under the chart says what they are a percent of. Point at the chart to see both. Something you took off with
+  *Show* isn't in the percents of a stacked bar.
 - **Click a year or a term** on a chart to list the events it counted. The same links are under *Figures*.
 - **Figures**, under each chart, opens a table of the numbers behind it. *Download CSV* there saves them as a file
   a spreadsheet can open.
@@ -45,7 +51,8 @@ Overview
   pale part of a bar is events that are booked and still to come. *Still to come* can add the ones not confirmed yet, or
   leave both out.
 - **One term against another** adds up the events week by week through each term. It opens on this term and the same one
-  a year before. Pick any two under *Compare* and *with*, or *Nothing* for one line. The chart's title is the two terms.
+  a year before. Click another *Term*, or pick another *Year*, and it stays beside the year before. *Against* picks any
+  other term, or *Nothing* for one line. The chart's title is the two terms.
 - **What people book** shows how many events booked each service this fiscal year, beside the same dates last year.
 - **Who we work for** shows the ten clients with the most events this fiscal year.
 

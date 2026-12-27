@@ -13,6 +13,8 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 
+from finance.kept import KeptCopy
+
 
 class Analytics(models.Model):
     """No table and no rows: it holds the app's permissions, as ``data.GlobalPerms`` holds ``data.search``."""
@@ -193,7 +195,7 @@ class ChargeSplit(models.Model):
 
 
 @reversion.register()
-class KeptReport(models.Model):
+class KeptReport(KeptCopy):
     """A report as it stood when somebody kept it: its figures as the CSV it downloaded as that day, so a later change to
     an event, a price or a client's category doesn't change them. Nothing reads these to work anything out.
 
@@ -202,24 +204,10 @@ class KeptReport(models.Model):
     #: The permissions that change what a report shows its reader.
     SHAPED_BY = ('events.view_hidden_event', 'events.view_event_billing')
 
-    slug = models.SlugField(max_length=40, help_text="Which report it is.")
-    title = models.CharField(max_length=120)
-    period = models.CharField(max_length=120, help_text="What it covers, in words.")
-    address = models.CharField(max_length=500, blank=True, help_text="The choices it was made with.")
-    filename = models.CharField(max_length=160)
-    figures = models.TextField(help_text="The report's tables, as CSV.")
-    note = models.CharField(max_length=120, blank=True, help_text="What it was kept for.")
-    kept_on = models.DateTimeField(auto_now_add=True)
     kept_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
 
-    class Meta:
-        ordering = ('-kept_on', '-pk')
-
-    def __str__(self):
-        return '%s, %s' % (self.title, self.period)
-
-    def may_read(self, user):
-        return self.kept_by_id == user.pk or user.has_perms(self.SHAPED_BY)
+    class Meta(KeptCopy.Meta):
+        abstract = False
 
 
 @reversion.register()

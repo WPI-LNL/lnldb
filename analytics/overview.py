@@ -12,9 +12,9 @@ from finance.reports import Column, plural
 
 from . import charts
 from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, COUNTS, FEE, GRAY, LINES, MONEY, MOST, NO_CLIENT, NO_TERM, NOTHING,
-                     PER, PURPLE, STACKED, VALUE_NOTES, YEAR_BEFORE, YEARS, Answer, Chart, Choice, Select, Series,
-                     biggest, client_group, columns, counting_for, drop_empty_no_term, during, none_seen, served,
-                     started_terms, tile)
+                     PER, PURPLE, STACKED, VALUE_NOTES, YEAR_BEFORE, YEARS, Answer, Chart, Choice, Select, Series, Switch,
+                     client_group, columns, counting_for, drop_empty_no_term, during, none_seen,
+                     picked, served, started_terms, tile, with_other)
 
 TITLE = 'Overview'
 #: What the foot of the tab says.
@@ -27,7 +27,7 @@ NOTES = (
 #: How many clients "Who we work for" names.
 TOP_CLIENTS = 10
 #: The first chart's groups for the ones too small to name, and for an event with no service.
-OTHER, NOTHING_BOOKED = 'Other', 'Nothing booked'
+OTHER, NOTHING_BOOKED = charts.OTHER, 'Nothing booked'
 #: The first chart's group for LNL's fee on sub-rentals, which belongs to no service.
 RENTAL_FEE = 'Rental fee'
 #: The steps either side of a term's weeks.
@@ -149,21 +149,26 @@ def over_time(work, ask):
     ranked = sorted(figures, key=lambda label: (-totals[label], label))
     coming = _to_come(ask, column, counting, len(labels))
     later = sum(1 for shows in ask.coming.values() for item in shows if column(item) is None)
-    kept, rest = biggest(ranked, MOST - len(coming))
-    palette = iter(COLORS)
-    series = [Series(label, figures[label], colors[label] or next(palette)) for label in kept]
+    most = MOST - len(coming)
+    kept, rest, colors = picked(ask, 'over-time', ranked, most, colors)
+    series = [Series(label, figures[label], colors[label]) for label in kept]
     if rest:
-        series.append(Series(OTHER, _other(work, column, split, counting, figures, rest, overlaps), next(palette)))
+        series.append(Series(OTHER, _other(work, column, split, counting, figures, rest, overlaps), colors[OTHER]))
     if overlaps:
         # A line of what was held stops at today. Running on to a term still to come, it would fall to nothing there.
         for each in series:
             each.data = [None if index < len(spans) and spans[index][0] > ask.today else figure
                          for index, figure in enumerate(each.data)]
     series += coming
+    held = Counter(labels[index] for index in map(column, work) if index is not None) if overlaps else None
+    booked = {each.label for each in coming}  # not held yet, so no part of the events held
     labels = drop_empty_no_term(ask, labels, series)
     return Answer(labels, series, PER.words(ask), counting.unit, LINES if overlaps else STACKED,
                   _notes(counting, split, PER.of(ask), overlaps, coming, later),
-                  title='%s by %s' % (counting.label, PER.words(ask).lower()), muted=(NO_TERM,), spans=spans)
+                  title='%s by %s' % (counting.label, PER.words(ask).lower()), muted=(NO_TERM,), spans=spans,
+                  parts=((split.label, with_other(ranked, most)),),
+                  whole=(lambda name, label: None if name in booked else held[label]) if overlaps else None,
+                  whole_words='the events held then')
 
 
 def this_term(work, ask):
@@ -212,8 +217,10 @@ def services(work, ask):
         series.append((period.label, used, color))
     order = activity.category_names()
     labels = sorted(names, key=lambda name: (-series[0][1][name], order.index(name) if name in order else len(order)))
+    held = {period.label: len(during(work, period)) for period in (ask.this_year, ask.last_year)}
     return Answer(labels, [Series(label, [used[name] for name in labels], color) for label, used, color in series],
-                  'Service', shape=BARS, covers='Events that booked each service. An event counts under each.')
+                  'Service', shape=BARS, covers='Events that booked each service. An event counts under each.',
+                  whole=lambda period, _: held[period], whole_words='the events held in those dates')
 
 
 def clients(work, ask):
@@ -226,13 +233,15 @@ def clients(work, ask):
         key = item.client.pk if item.client is not None else None
         counts[key] += 1
         names[key] = item.client.name if item.client is not None else NO_CLIENT
-    top = sorted(counts, key=lambda key: (-counts[key], names[key]))[:TOP_CLIENTS]
+    ranked = sorted(counts, key=lambda key: (-counts[key], names[key]))
+    top = [key for key in ranked if ask.shows('clients', names[key])][:TOP_CLIENTS]
     hidden = len(held) - len(seen)
     covers = "Events held, %s. LNL's own events are left out." % ask.this_year.label
     if hidden:
         covers += " %s left out." % plural(hidden, "event you can't see is", "events you can't see are")
     return Answer([names[key] for key in top], [Series('Events', [counts[key] for key in top], COLORS[0])], 'Client',
-                  shape=BARS, covers=covers, empty=none_seen(hidden))
+                  shape=BARS, covers=covers, empty=none_seen(hidden), parts=(('Client', [names[key] for key in ranked]),),
+                  whole=lambda *_: len(held), whole_words='those events')
 
 
 def _over_time_selects(ask):
@@ -240,12 +249,41 @@ def _over_time_selects(ask):
 
 
 def _term_selects(ask):
-    if ask.term is None:
+    """The term, as a button for each term of the year and a menu of years, and what it is compared with: the same term of
+    another year first, since that is what most people want, then any other."""
+    term, started = ask.term, started_terms(ask.today)
+    if term is None:
         return []
-    codes = tuple((period.code, period.code) for period in started_terms(ask.today))
-    others = tuple(code for code in codes if code[0] != ask.term.code)
-    return [Select('term', 'Compare', codes, ask.term.code),
-            Select('against', 'with', ((YEAR_BEFORE, 'A year before'), (NOTHING, 'Nothing')) + others, ask.against)]
+    by_code = {period.code: period for period in started}
+    before, compared = terms.year_before(term), ask.compared
+
+    def leads(name):
+        """The term a button opens: this year's, or the last one there was while this year's is still to come. A term
+        compared with one some years before stays that many years from it."""
+        same = [period for period in started if period.term == name]
+        to = next((period for period in same if period.year == term.year), same[0])
+        against = ask.against
+        if against not in (YEAR_BEFORE, NOTHING):
+            apart = terms.code_of(name, to.year - term.year + compared.year) if compared.term == term.term else None
+            against = apart if apart in by_code and apart != to.code else None
+        return to, {'term': to.code, 'against': against if against != YEAR_BEFORE else None}
+    buttons = []
+    for name in terms.LABELS:
+        if any(period.term == name for period in started):
+            to, changes = leads(name)
+            buttons.append((name, '%s %d' % (to.label, to.year), changes, name == term.term))
+    others = [period for period in started if period not in (term, before)]
+    usual = ((YEAR_BEFORE, '%s, a year before' % before.code if before is not None else 'A year before'),
+             (NOTHING, 'Nothing'))
+    same = tuple((period.code, period.code) for period in others if period.term == term.term)
+    rest = tuple((period.code, period.code) for period in others if period.term != term.term)
+    against = YEAR_BEFORE if before is not None and ask.against == before.code else ask.against
+    return [Switch('Term', tuple(buttons)),
+            Select('term', 'Year', tuple((period.code, str(period.year)) for period in started if period.term == term.term),
+                   term.code),
+            Select('against', 'Against', usual + same + rest, against,
+                   grouped=tuple(group for group in (('', usual), ('Other years', same), ('Other terms', rest)) if group[1]),
+                   quiet=(term.code, before.code if before is not None else ''))]
 
 
 def selects(ask):

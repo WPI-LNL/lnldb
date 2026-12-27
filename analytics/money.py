@@ -18,9 +18,9 @@ from finance.reports import Column, plural, short_year
 
 from . import charts
 from .charges import NO_KIND, for_page, hired_by_type, to_sort
-from .charts import (BARS, CLIENT_GROUPS, COLORS, COUNT, COUNTED_NOTE, FEE, GRAY, MONEY, RANGE, STACKED, VALUE_NOTES,
-                     YEARS, Answer, Chart, Choice, Series, biggest, client_group, counting_for, during, in_years,
-                     span, tile, year_labels, year_spans)
+from .charts import (BARS, CLIENT_GROUPS, COLORS, COUNT, COUNTED_NOTE, FEE, GRAY, MONEY, MOST, RANGE, STACKED,
+                     VALUE_NOTES, YEARS, Answer, Chart, Choice, Series, client_group, counting_for, during, in_years,
+                     picked, span, tile, year_labels, year_spans)
 from .models import ChargeKind, EquipmentType
 
 TITLE = 'Money'
@@ -139,8 +139,9 @@ def spending(loaded, ask):
         return _by_kind(loaded, ask)
     covers = 'What sub-rentals cost, passed on to clients at that price. ' + to_sort(
         charge for charge in loaded.charges if charge.is_hired)
-    return Answer(year_labels(ask), _grouped(hired_by_type(loaded.charges), ask.years), 'Fiscal year', unit=MONEY,
-                  shape=STACKED, covers=covers.strip(), spans=year_spans(ask), title='Sub-rentals', empty='No charges')
+    groups = hired_by_type(loaded.charges)
+    return Answer(year_labels(ask), _grouped(ask, groups), 'Fiscal year', unit=MONEY,
+                  shape=STACKED, parts=(('Equipment type', _ranked(groups, menu=True)),), covers=covers.strip(), spans=year_spans(ask), title='Sub-rentals', empty='No charges')
 
 
 def _by_kind(loaded, ask):
@@ -153,7 +154,7 @@ def _by_kind(loaded, ask):
     for item in in_years(loaded.work, ask):
         if item.rental_fee:
             groups[str(fee or NO_KIND)][fiscal_year_for(item.day)] += item.rental_fee
-    series, covers = _grouped(groups, ask.years), ['Every charge that is not a service or an extra.']
+    series, covers = _grouped(ask, groups), ['Every charge that is not a service or an extra.']
     if credits:
         covers.append('Credits are in the table.')
         series.append(Series('Credits', [credits[year] for year in ask.years], GRAY, drawn=False))
@@ -161,17 +162,25 @@ def _by_kind(loaded, ask):
     if unsure:
         covers.append(unsure)
     return Answer(year_labels(ask), series, 'Fiscal year', unit=MONEY, shape=STACKED, covers=' '.join(covers),
+                  parts=(('What it was for', _ranked(groups, menu=True)),),
                   spans=year_spans(ask), title='Charges besides services', empty='No charges')
 
 
-def _grouped(groups, years):
-    """The biggest groups by name, the rest as one, each with a figure for every year."""
+def _ranked(groups, menu=False):
+    """The groups' names, the biggest first, with the one for the rest where the Show ``menu`` lists them."""
     totals = {name: sum(by_year.values(), ZERO) for name, by_year in groups.items()}
-    kept, rest = biggest(sorted(groups, key=lambda name: (-totals[name], name)))
-    series = [Series(name, [groups[name][year] for year in years], color) for name, color in zip(kept, COLORS)]
+    ranked = sorted(groups, key=lambda name: (-totals[name], name))
+    return [*ranked, OTHER] if menu and len(ranked) > MOST else ranked
+
+
+def _grouped(ask, groups):
+    """The biggest groups by name, the rest as one, each with a figure for every year."""
+    years = ask.years
+    kept, rest, colors = picked(ask, 'charges', _ranked(groups))
+    series = [Series(name, [groups[name][year] for year in years], colors[name]) for name in kept]
     if rest:
         series.append(Series(OTHER, [sum((groups[name][year] for name in rest), ZERO) for year in years],
-                             COLORS[len(kept)]))
+                             colors[charts.OTHER]))
     return series
 
 

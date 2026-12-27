@@ -101,6 +101,7 @@ SECTIONS = (
         'finance.BalanceCheckpoint',
         'finance.FundTransfer',
         'finance.FiscalYearClose',
+        'finance.KeptReport',
     )),
     ('Analytics', (
         'analytics.ChargeKind',

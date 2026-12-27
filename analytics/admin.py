@@ -1,6 +1,7 @@
 """The analytics lists people edit in the Django admin."""
 from django.contrib import admin
 
+from finance.admin import KeptCopyAdmin
 from helpers.admin import KeepsPurposeMixin, VersionAdmin
 
 from .models import ChargeKind, ChargeRule, EquipmentType, HourValue, KeptReport, Milestone
@@ -54,28 +55,7 @@ class ChargeRuleAdmin(VersionAdmin):
     )
 
 
-@admin.register(KeptReport)
-class KeptReportAdmin(VersionAdmin):
-    """Reports kept as they stood. They are made on a report's page. Here one can be given a note or deleted, and
-    nothing else about it changes. Its figures show only to whoever may read the copy on the site."""
-    list_display = ('title', 'period', 'note', 'kept_on', 'kept_by')
-    list_filter = ('slug', 'kept_on')
-    list_select_related = ('kept_by',)
-    search_fields = ('title', 'period', 'note')
-    readonly_fields = ('slug', 'title', 'period', 'address', 'filename', 'figures', 'kept_on', 'kept_by')
-
-    def has_add_permission(self, request):
-        return False
-
-    def get_fields(self, request, obj=None):
-        fields = super().get_fields(request, obj)
-        if obj is None or obj.may_read(request.user):
-            return fields
-        return [name for name in fields if name != 'figures']
-
-    def lookup_allowed(self, lookup, value, request):
-        """The list can't be narrowed by the figures."""
-        return not lookup.startswith('figures') and super().lookup_allowed(lookup, value, request)
+admin.site.register(KeptReport, KeptCopyAdmin)
 
 
 @admin.register(HourValue)

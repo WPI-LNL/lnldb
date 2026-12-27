@@ -81,7 +81,10 @@ urlpatterns = [
 
     # Reports to print and download
     re_path(r'^reports/$', views.report_list, name="reports"),
+    re_path(r'^reports/kept/(?P<pk>\d+)/$', views.kept_report, name="kept"),
+    re_path(r'^reports/kept/(?P<pk>\d+)/delete/$', views.delete_kept_report, name="delete-kept"),
     re_path(r'^reports/(?P<slug>[a-z-]+)/$', views.report, name="report"),
+    re_path(r'^reports/(?P<slug>[a-z-]+)/keep/$', views.keep_report, name="keep"),
     re_path(r'^reports/budget-report-form/(?P<pk>\d+)/save/$', views.budget_report_save,
             name="budget-report-save"),
 

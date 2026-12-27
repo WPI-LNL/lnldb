@@ -147,12 +147,29 @@ The form also warns about purchases with no receipt, lines with no Request ID or
 past what SGA approved, spending on the budget still in the queue, and money still encumbered.
 
 
+Keep a Copy
+-----------
+
+A report is worked out again every time it is opened, so its figures move when somebody settles a line or corrects an
+entry. To keep the figures you handed over:
+
+#. Open the report and pick what it covers.
+#. Click `Keep a copy`.
+
+The copy is listed under *Kept copies* on the `Reports` tab, with the day and who kept it. `View` opens it with the
+figures as they were that day, and `CSV` downloads the same figures. At the top of the copy, `See the report with today's
+figures` opens the report itself. Everyone who can open finance's reports can open the copies. You can delete the ones
+you kept, and an Officer can delete any.
+
+A copy has the report's tables, not the headline figures, the warnings or a PDF for SGA.
+
+
 Reading a Report
 ----------------
 
 - **Lines still in the queue aren't counted.** *Income and spending* says how many there are, and *Fund balances* how
   much they come to. Settle them first for final figures.
-- **Figures are always as they stand today.** A closed year's report shows today's figures. *Fund balances* lists at the
+- **Figures are always as they stand today,** except on a kept copy. A closed year's report shows today's figures. *Fund balances* lists at the
   top anything that has changed since the close.
 - **Costs SGA pays for aren't LNL's losses.** On the *Events* report, costs paid from a funding request or the SGA
   budget are shown separately and don't reduce an event's margin.

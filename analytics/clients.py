@@ -80,7 +80,9 @@ def regulars(work, ask):
         names[item.client.pk] = item.client.name
         counts[item.client.pk, fiscal_year_for(item.day)] += 1
         totals[item.client.pk] += 1
-    top = sorted(totals, key=lambda pk: (-totals[pk], names[pk]))[:TOP_CLIENTS]
+    ranked = sorted(totals, key=lambda pk: (-totals[pk], names[pk]))
+    top = [pk for pk in ranked if ask.shows('regulars', names[pk])][:TOP_CLIENTS]
+    whole = dict(zip(year_labels(ask), (sum(counts[pk, year] for pk in ranked) for year in ask.years)))
     covers = 'Events held each year for the clients with the most.'
     hidden = len(held) - len(seen)
     if hidden:
@@ -90,7 +92,8 @@ def regulars(work, ask):
                    for label, year in zip(year_labels(ask), ask.years)]
                   + [Series('All of them', [totals[pk] for pk in top], GRAY, drawn=False)],
                   'Client', shape=HEAT, covers=covers,
-                  empty=none_seen(hidden))
+                  empty=none_seen(hidden), parts=(('Client', [names[pk] for pk in ranked]),),
+                  whole=lambda year, _: whole.get(year), whole_words="that year's events for clients")
 
 
 def _building(item):
@@ -102,10 +105,14 @@ def buildings(work, ask):
     """Where the events are: this fiscal year, beside the same days of last year."""
     this, last = ask.this_year, ask.last_year
     now, then = (Counter(_building(item) for item in during(work, period)) for period in (this, last))
-    top = sorted({*now, *then}, key=lambda name: (-now[name], -then[name], name))[:TOP_BUILDINGS]
+    ranked = sorted({*now, *then}, key=lambda name: (-now[name], -then[name], name))
+    top = [name for name in ranked if ask.shows('buildings', name)][:TOP_BUILDINGS]
+    whole = {this.label: sum(now.values()), last.label: sum(then.values())}
     return Answer(top, [Series(this.label, [now[name] for name in top], COLORS[0]),
                         Series(last.label, [then[name] for name in top], GRAY)],
-                  'Building', shape=BARS, muted=(NO_BUILDING,), covers='Events held in each building, the busiest first.')
+                  'Building', shape=BARS, muted=(NO_BUILDING,), covers='Events held in each building, the busiest first.',
+                  parts=(('Building', ranked),), whole=lambda period, _: whole[period],
+                  whole_words='the events held in those dates')
 
 
 def building_services(work, ask):
@@ -117,12 +124,15 @@ def building_services(work, ask):
         totals[name] += 1
         for service in item.booked:
             grid[name, service] += 1
-    top = sorted(totals, key=lambda name: (-totals[name], name))[:TOP_BUILDINGS]
+    ranked = sorted(totals, key=lambda name: (-totals[name], name))
+    top = [name for name in ranked if ask.shows('building-services', name)][:TOP_BUILDINGS]
     services = [name for name in activity.category_names() if any(grid[building, name] for building in top)]
     return Answer(top, [Series(service, [grid[name, service] for name in top], COLORS[0]) for service in services]
                   + [Series('Events', [totals[name] for name in top], GRAY, drawn=False)],
                   'Building', shape=HEAT, empty='Nothing booked',
-                  covers='Events that booked each service, %s. An event counts under each.' % span(ask.years))
+                  covers='Events that booked each service, %s. An event counts under each.' % span(ask.years),
+                  parts=(('Building', ranked), ('Service', services)), whole=lambda _, name: totals[name],
+                  whole_words='the events in each building')
 
 
 #: Every chart on the tab, in the order the page shows them.

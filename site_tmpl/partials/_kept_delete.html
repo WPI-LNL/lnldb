@@ -1,0 +1,5 @@
+{# Delete a kept copy, asking first. Takes "copy" (finance.kept.listed). #}
+<form method="post" action="{{ copy.delete_url }}" class="d-inline" data-confirm="Delete this copy of {{ copy.title }}, {{ copy.period }}? Its figures can't be brought back." data-confirm-danger>
+    {% csrf_token %}
+    <button type="submit" class="btn btn-link text-danger">Delete</button>
+</form>

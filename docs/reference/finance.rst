@@ -468,6 +468,11 @@ Migration                                   What it does
                                             code had and the student organization fund marked;
                                             that setting is dropped, and how close an encumbrance
                                             must be to warn or to stretch joins the settings
+``0028_names_in_sentence_case``             Names of the lists in the admin; no change to the
+                                            tables
+``0029_kept_report``                        Reports kept as they stood
+``0030_officer_kept_reports``               Lets the Officer group note, open and delete those in
+                                            the admin, on a database that already has the group
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on
@@ -3433,6 +3438,20 @@ Overrides               everything so far       Every check saved past, with its
                                                 and overrides*
 ======================  ======================  ==========================================
 
+**A kept copy.** `Keep a copy` on a report saves its CSV as it stands
+(:class:`finance.models.KeptReport`), with who and when, and *Reports* lists the
+copies. Its page is drawn from that CSV (:func:`finance.kept.tables`), so it
+has the tables and not the headline figures or the warnings, its figures carry
+no dollar sign, and it doesn't mark what is Projection's, which the CSV doesn't
+say. The address kept with it has the year and side in it even when the page
+took them from the session. Whoever may read the reports may open any copy: the
+tables are the same for every reader, and only the warnings name receipts'
+files. Its keeper deletes it, or anybody with ``delete_keptreport``, which
+Officers have. Nothing reads a copy to work a figure out, and it isn't in the
+books file. Analytics keeps its own the same way, on the same base
+(:class:`finance.kept.KeptCopy`) and templates (``partials/_kept_copies.html``,
+``_kept_copy.html``).
+
 **How a figure is written.** One rule holds across the finance pages, the
 reports, flash messages, form labels and the dashboard's charts, set by the
 Treasurer: below zero is in parentheses and above zero has none, zero is
@@ -4320,6 +4339,14 @@ Balances
 Reports
 ~~~~~~~
 .. automodule:: finance.reports
+    :members:
+    :undoc-members:
+
+-----
+
+Kept copies of reports
+~~~~~~~~~~~~~~~~~~~~~~
+.. automodule:: finance.kept
     :members:
     :undoc-members:
 

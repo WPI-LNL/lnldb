@@ -36,7 +36,7 @@ from finance.importers import COLUMN_ALIASES
 from finance.locks import locks_books
 from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCategory, ColumnAlias, FinanceSettings,
                             FiscalYearClose, FRLineItem, FundingRequest, FundSource, FundTransfer, MultiBilling,
-                            MultiBillingCharge, ParsedTransaction, PartitionCode, ProjectTag, RevenueSource,
+                            MultiBillingCharge, KeptReport, ParsedTransaction, PartitionCode, ProjectTag, RevenueSource,
                             RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayFund,
                             WorkdayTransaction, check_request_ids, fiscal_year_for)
 from helpers.admin import KeepsMixin, OneRowMixin, ReadOnlyAdmin, SuperuserRepairs, VersionAdmin, cannot_open
@@ -937,3 +937,29 @@ class BooksImportForm(forms.Form):
         data = self.cleaned_data
         return Options(people=data['people'], credit_to=data.get('credit_to', ''), replace=bool(data.get('replace')),
                        take_billing=bool(data.get('take_billing')))
+
+
+class KeptCopyAdmin(VersionAdmin):
+    """Reports kept as they stood. They are made on a report's page. Here one can be given a note or deleted, and
+    nothing else about it changes. Its figures show only to whoever may read the copy on the site."""
+    list_display = ('title', 'period', 'note', 'kept_on', 'kept_by')
+    list_filter = ('slug', 'kept_on')
+    list_select_related = ('kept_by',)
+    search_fields = ('title', 'period', 'note')
+    readonly_fields = ('slug', 'title', 'period', 'address', 'filename', 'figures', 'kept_on', 'kept_by')
+
+    def has_add_permission(self, request):
+        return False
+
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        if obj is None or obj.may_read(request.user):
+            return fields
+        return [name for name in fields if name != 'figures']
+
+    def lookup_allowed(self, lookup, value, request):
+        """The list can't be narrowed by the figures."""
+        return not lookup.startswith('figures') and super().lookup_allowed(lookup, value, request)
+
+
+admin.site.register(KeptReport, KeptCopyAdmin)

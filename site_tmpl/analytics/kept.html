@@ -1,0 +1,11 @@
+{# A report as it stood when somebody kept a copy of it. #}
+{% extends 'base_admin.html' %}
+{% load finance_extras %}
+{% block title %}{{ copy.title }}, saved copy | Analytics | Lens and Lights at WPI{% endblock %}
+{% block extras %}<link href="{% asset 'css/finance.css' %}" rel="stylesheet" type="text/css">{% endblock %}
+{% block page_head_class %}d-print-none{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'analytics:reports' %}">&larr; Reports</a>{% endblock %}
+{% block page_title %}{{ copy.title }} <span class="lnl-tag">Saved copy</span>{% endblock %}
+{% block page_sub %}{{ copy.period }}{% if copy.note %} &middot; {{ copy.note }}{% endif %}{% endblock %}
+{% block page_actions %}{% include 'partials/_kept_actions.html' %}{% endblock %}
+{% block page %}{% include 'partials/_kept_copy.html' %}{% endblock %}

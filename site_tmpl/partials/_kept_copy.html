@@ -1,0 +1,20 @@
+{# What a kept copy says, from its own CSV (finance.kept.tables). Takes "copy". Finance and analytics share it. #}
+<div class="fin-print-header">
+    <h3>Lens and Lights &middot; {{ copy.title }}</h3>
+    <div>{{ copy.period }}</div>
+</div>
+<div class="alert alert-info">Saved {{ copy.kept_on|date }}{% if copy.kept_by %} by {{ copy.kept_by }}{% endif %}. These figures don't change. <a class="d-print-none" href="{{ copy.today_url }}">See the report with today's figures</a></div>
+{% for table in copy.tables %}
+    <div class="card fin-report-section">
+        {% if table.title %}<div class="card-header"><h2 class="card-title">{{ table.title }}</h2></div>{% endif %}
+        <div class="lnl-table-wrap">
+            <table class="table table-hover lnl-table fin-report-table lnl-pin-first">
+                <thead><tr>{% for name, figure in table.header %}<th scope="col"{% if figure %} class="lnl-num"{% endif %}>{{ name }}</th>{% endfor %}</tr></thead>
+                <tbody>
+                    {% for row in table.rows %}<tr>{% for words, figure in row %}<td{% if figure %} class="lnl-num"{% endif %}>{{ words }}</td>{% endfor %}</tr>
+                    {% empty %}<tr><td colspan="{{ table.header|length }}" class="text-body-secondary">Nothing in it.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endfor %}

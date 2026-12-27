@@ -211,6 +211,8 @@
     function figuresAxis(answer) {
         if (answer.shape === 'heat') { return columnsAxis(answer); }
         var axis = {ticks: {beginAtZero: true, callback: writer(answer)}};
+        /* Percents of a bar fill it, and rounding must not add a step past 100. */
+        if (answer.whole) { axis.ticks.max = 100; }
         if (answer.unit !== 'money') {
             /* A count's axis has no half events on it, and no line for one. */
             axis.afterBuildTicks = function (scale) {
@@ -248,7 +250,8 @@
     }
 
     /* A swatch is its series' own color, also where its first bar is a gray one, and for a line its points' shape.
-       Pressing one hides the series, with its muted points. A range and a heatmap have no legend. */
+       Pressing one hides the series: it unticks it in the chart's Show menu, or on a chart with no menu takes it off the
+       drawing with its muted points. A range and a heatmap have no legend. */
     function legend(answer) {
         var lines = answer.shape === 'lines';
         var none = answer.shape === 'range' || answer.shape === 'heat';
@@ -257,6 +260,7 @@
             position: 'bottom',
             onClick: function (event, item) {
                 var chart = this.chart;
+                if (untick(chart.chart.canvas, answer.series[item.datasetIndex].label)) { return; }
                 var hide = chart.isDatasetVisible(item.datasetIndex);
                 chart.data.datasets.forEach(function (dataset, index) {
                     if (index % answer.series.length === item.datasetIndex) {
@@ -281,12 +285,18 @@
         var range = answer.shape === 'range';
         var heat = answer.shape === 'heat';
         var across = isAcross(answer);
-        var written = writer(answer);
+        var figure = writer(answer);
+        var count = writer({unit: answer.countedIn});
+        /* A percent has what it is made of after it. */
+        function written(value, series, index) {
+            var of = series && series.counted ? series.counted[index] : null;
+            return figure(value) + (of === null ? '' : ' (' + count(of) + ')');
+        }
         function words(item, data) {
             var dataset = data.datasets[item.datasetIndex];
             if (heat) {
                 var value = answer.series[item.datasetIndex].data[item.index];
-                return dataset.label + ': ' + (value === null ? 'none' : written(value));
+                return dataset.label + ': ' + (value === null ? 'none' : written(value, answer.series[item.datasetIndex], item.index));
             }
             if (range) {
                 return dataset.clear ? [] : 'Median ' + written(answer.series[1].data[item.index]) + ', middle half ' +
@@ -294,7 +304,8 @@
             }
             /* A figure there isn't, such as a price nobody typed in, is not $0. */
             if (dataset.data[item.index] === null) { return dataset.label + ': none'; }
-            return dataset.label + ': ' + written(across ? item.xLabel : item.yLabel);
+            return dataset.label + ': ' + written(across ? item.xLabel : item.yLabel,
+                answer.series[item.datasetIndex % answer.series.length], item.index);
         }
         return {
             backgroundColor: token('--lnl-inverse'),
@@ -368,13 +379,13 @@
     drawAll(document.getElementById('analytics-charts'));
 
     /* ---- The page drawn again in place -----------------------------------
-       A menu, the partition switch and a tab fetch the page they lead to and put its content where this page's is. The
+       A menu, a switch and a tab fetch the page they lead to and put its content where this page's is. The
        page never goes blank and stays where the reader had scrolled to, and the scripts and styles are not read again.
        The address changes as it would have, so Back, a bookmark and a reload work as before. Anything that goes wrong
        follows the link the usual way. */
     var CONTENT = '.container-fluid.content';
     var TABS = '.lnl-tabs-wrap a[href]';
-    var LINKS = TABS + ', .lnl-partition a[href]';
+    var LINKS = TABS + ', .lnl-partition a[href], [data-lnl-switch] a[href]';
     /* A page fetched when the pointer rested on its link is used if it is asked for within this long. */
     var FRESH = 10000;
     var REST = 80;
@@ -485,13 +496,15 @@
     }
 
     /* On a slow line a second choice can be made before the first is drawn, from a form or a switch that still says
-       what the page shows. The one name the second changes is put on top of the first, so neither is lost. */
-    function onto(url, name) {
+       what the page shows. The names the second changes are put on top of the first, so neither is lost. */
+    function onto(url, names) {
         var to = new URL(url, window.location.href);
         var first = coming && new URL(coming, window.location.href);
         if (!first || first.pathname !== to.pathname || to.pathname !== window.location.pathname) { return to.href; }
-        first.searchParams.delete(name);
-        if (to.searchParams.has(name)) { first.searchParams.set(name, to.searchParams.get(name)); }
+        names.forEach(function (name) {
+            first.searchParams.delete(name);
+            if (to.searchParams.has(name)) { first.searchParams.set(name, to.searchParams.get(name)); }
+        });
         return first.href;
     }
 
@@ -503,12 +516,102 @@
         /* The site's note of which menu to give the focus back to after a reload (lnl.js): there is no reload. */
         try { sessionStorage.removeItem('lnl-picked'); } catch (e) { /* no storage, so no note */ }
         var asked = new URLSearchParams(new FormData(menu.form)).toString();
-        go(onto(window.location.pathname + (asked ? '?' + asked : ''), menu.name), {push: true, focus: function () {
+        go(onto(window.location.pathname + (asked ? '?' + asked : ''), [menu.name]), {push: true, focus: function () {
             return document.getElementById(menu.id);
         }});
     }, true);
 
-    /* The link an event is on, if its page can be drawn here: the partition switch, and a tab of charts. Another tab
+    /* ---- A chart's Show menu -----------------------------------------------
+       What is ticked goes in the address as the names taken off (hide-<chart>), or as the ones left on (only-<chart>)
+       when those are fewer, joined by |. The names are analytics/charts.py's. The menu is part of what is drawn again,
+       so it is opened again where it was. */
+    var MENU = '[data-lnl-show]';
+
+    function boxes(menu) { return Array.prototype.slice.call(menu.querySelectorAll('input[type="checkbox"]')); }
+
+    /* The new page's menu, opened at the place the old one was scrolled to, with what was typed in its find box. */
+    function reopen(key, was) {
+        var menu = document.querySelector('[data-lnl-show="' + key + '"]');
+        if (!menu) { return null; }
+        if (was.open) {
+            var find = menu.querySelector('input[type="search"]');
+            if (find && was.find) { find.value = was.find; findIn(menu, was.find); }
+            bootstrap.Dropdown.getOrCreateInstance(menu.querySelector('.dropdown-toggle')).show();
+            menu.querySelector('.lnl-show-list').scrollTop = was.scrolled;
+        }
+        if (was.tick) {
+            var button = menu.querySelector('[data-lnl-tick="' + was.tick + '"]');
+            return button.disabled ? menu.querySelector('[data-lnl-tick]:not(:disabled)') : button;
+        }
+        return was.value === null ? null : boxes(menu).filter(function (box) { return box.value === was.value; })[0];
+    }
+
+    function show(menu, used) {
+        var key = menu.getAttribute('data-lnl-show');
+        var on = boxes(menu).filter(function (box) { return box.checked; });
+        var off = boxes(menu).filter(function (box) { return !box.checked; });
+        var to = new URL(window.location.href);
+        var names = ['hide-' + key, 'only-' + key];
+        function joined(some) { return some.map(function (box) { return box.value; }).join('|'); }
+        to.hash = '';
+        names.forEach(function (name) { to.searchParams.delete(name); });
+        if (!on.length) { to.searchParams.set(names[1], 'none'); }
+        else if (on.length < off.length) { to.searchParams.set(names[1], joined(on)); }
+        else if (off.length) { to.searchParams.set(names[0], joined(off)); }
+        go(onto(to.href, names), {push: true, focus: function () {
+            /* As the menu is when the page has come, not when it was asked for: it may have been closed since. */
+            return reopen(key, {
+                open: menu.querySelector('.dropdown-menu').classList.contains('show'), value: used.value, tick: used.tick,
+                scrolled: menu.lnlScrolled || 0, find: menu.lnlFind || ''
+            });
+        }});
+    }
+
+    /* Untick a series in its chart's menu. False when the chart has no menu, or none with that name. */
+    function untick(canvas, name) {
+        var menu = canvas.closest('.card').querySelector(MENU);
+        var box = menu && boxes(menu).filter(function (each) { return each.value === name; })[0];
+        if (!box) { return false; }
+        box.checked = false;
+        show(menu, {value: null});
+        return true;
+    }
+
+    function findIn(menu, words) {
+        words = words.trim().toLowerCase();
+        boxes(menu).forEach(function (box) {
+            box.parentElement.hidden = box.value.toLowerCase().indexOf(words) === -1;
+        });
+    }
+
+    document.addEventListener('change', function (event) {
+        var menu = event.target.type === 'checkbox' && event.target.closest(MENU);
+        if (menu) { show(menu, {value: event.target.value}); }
+    });
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest ? event.target.closest('[data-lnl-tick]') : null;
+        if (!button) { return; }
+        var tick = button.getAttribute('data-lnl-tick');
+        var menu = button.closest(MENU);
+        /* With something in the find box, only the names it found. */
+        boxes(menu).forEach(function (box) { if (!box.parentElement.hidden) { box.checked = tick === 'all'; } });
+        show(menu, {value: null, tick: tick});
+    });
+    document.addEventListener('input', function (event) {
+        var menu = event.target.type === 'search' && event.target.closest(MENU);
+        if (menu) { menu.lnlFind = event.target.value; findIn(menu, menu.lnlFind); }
+    });
+    /* Kept as it scrolls: once the page is replaced the old list is at the top again. */
+    document.addEventListener('scroll', function (event) {
+        var list = event.target;
+        if (list.matches && list.matches('.lnl-show-list')) { list.closest(MENU).lnlScrolled = list.scrollTop; }
+    }, true);
+    /* Enter in the find box would send the form it is in. */
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' && event.target.matches('.lnl-show-menu input')) { event.preventDefault(); }
+    });
+
+    /* The link an event is on, if its page can be drawn here: a switch, and a tab of charts. Another tab
        (Reports) has a stylesheet this page never read, so the browser opens it. */
     function linked(event) {
         var link = event.target.closest ? event.target.closest(LINKS) : null;
@@ -521,10 +624,11 @@
         if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey ||
                 event.altKey || (link.target && link.target !== '_self') || link.origin !== window.location.origin) { return; }
         event.preventDefault();
-        /* The partition switch is drawn again with the page, so the link in its place takes the focus this one had. */
+        /* A switch is drawn again with the page, so the link in its place takes the focus this one had. */
         var place = Array.prototype.indexOf.call(document.querySelectorAll(LINKS), link);
         var tab = link.matches(TABS);
-        go(tab ? link.href : onto(link.href, 'projection'), {
+        var own = link.closest('[data-lnl-switch]');
+        go(tab ? link.href : onto(link.href, own ? own.getAttribute('data-lnl-switch').split(' ') : ['projection']), {
             push: true, top: tab, focus: document.activeElement === link && function () {
                 return document.querySelectorAll(LINKS)[place];
             }

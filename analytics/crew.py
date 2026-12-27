@@ -25,9 +25,8 @@ from finance.reports import percent, plural, short_year
 from projection.models import PitInstance
 
 from .charts import (COLORS, COUNT, GRAY, HEAT, LINES, MONEY, MOST, NO_TERM, PER, SHADES, STACKED, YEARS, Answer, Chart, Choice,
-                     Series,
-                     biggest, columns, day_of, drop_empty_no_term, during, is_narrowed, narrowing, tile, year_labels,
-                     year_spans)
+                     Series, columns, day_of, drop_empty_no_term, during, is_narrowed, narrowing, picked, tile, with_other,
+                     year_labels, year_spans)
 from .models import HourValue
 
 TITLE = 'Crew'
@@ -242,24 +241,24 @@ def _whole(hours):
 def by_term(crew, ask):
     """Crew-hours in each term or fiscal year by department, how many people worked, or what the hours are worth."""
     labels, spans, column = columns(ask)
-    unit = COUNT
+    unit, parts = COUNT, ()
     if COUNTED.of(ask) == 'worth':
         if not crew.rates:
             return Answer([], [], PER.words(ask), empty='No hourly value typed in yet. An officer adds one in the admin.')
-        series, unit = _department_series(crew, column, len(labels), crew.worth, money), MONEY
+        (series, parts), unit = _department_series(ask, crew, column, len(labels), crew.worth, money), MONEY
         covers = "The crew's hours at what an hour of a volunteer's work is valued at, by department. Nobody is paid it."
     elif COUNTED.of(ask) == 'people':
         series = _people_series(crew, column, len(labels))
         covers = ('People with hours or a check-in. Someone who worked in two %s counts in both.'
                   % ('years' if PER.of(ask) == 'year' else 'terms'))
     else:
-        series = _department_series(crew, column, len(labels))
+        series, parts = _department_series(ask, crew, column, len(labels))
         covers = 'Hours worked, by department. General is hours under none.' + no_hours(crew, ask)
     if crew.impossible:
         covers += ' %s left out.' % plural(crew.impossible, 'impossible row', 'impossible rows')
     labels = drop_empty_no_term(ask, labels, series)
     return Answer(labels, series, PER.words(ask), unit, STACKED, covers=covers, muted=(NO_TERM,), spans=spans,
-                  title='%s by %s' % (COUNTED.words(ask), PER.words(ask).lower()), empty='No hours')
+                  title='%s by %s' % (COUNTED.words(ask), PER.words(ask).lower()), empty='No hours', parts=parts)
 
 
 def _people_series(crew, column, width):
@@ -271,9 +270,10 @@ def _people_series(crew, column, width):
     return [Series('People who worked', [len(found) for found in people], COLORS[0])]
 
 
-def _department_series(crew, column, width, of=lambda row: row.hours, shown=None):
+def _department_series(ask, crew, column, width, of=lambda row: row.hours, shown=None):
     """Hours in each of ``width`` columns: the departments with the most, the rest as one, and those under none. ``of``
-    is a row's figure where it isn't its hours, and ``shown`` how a sum of them is rounded."""
+    is a row's figure where it isn't its hours, and ``shown`` how a sum of them is rounded. Returns the series and the
+    chart's ``Answer.parts``."""
     shown = shown or _whole
     figures, totals = defaultdict(lambda: [ZERO] * width), Counter()
     for row in crew.worked:
@@ -281,14 +281,15 @@ def _department_series(crew, column, width, of=lambda row: row.hours, shown=None
             figures[row.department][column(row)] += of(row)
             totals[row.department] += of(row)
     ranked = sorted((name for name in figures if name != GENERAL), key=lambda name: (-totals[name], name))
-    kept, rest = biggest(ranked, MOST - (GENERAL in figures))
-    series = [Series(name, [shown(hours) for hours in figures[name]], color) for name, color in zip(kept, COLORS)]
+    most = MOST - (GENERAL in figures)
+    kept, rest, colors = picked(ask, 'crew-hours', ranked, most)
+    series = [Series(name, [shown(hours) for hours in figures[name]], colors[name]) for name in kept]
     if rest:
         series.append(Series(OTHER, [shown(sum(hours, ZERO)) for hours in zip(*(figures[name] for name in rest))],
-                             COLORS[len(kept)]))
+                             colors[OTHER]))
     if GENERAL in figures:
         series.append(Series(GENERAL, [shown(hours) for hours in figures[GENERAL]], GRAY))
-    return series
+    return series, (('Department', with_other(ranked, most) + ([GENERAL] if GENERAL in figures else [])),)
 
 
 def _per_person(crew, ask):
@@ -373,11 +374,13 @@ def training(crew, ask):
     """Projectionist training: the PIT levels passed each fiscal year, by level, in the levels' own order."""
     passed = Counter((fiscal_year_for(day), name) for day, name, _ in crew.trained)
     place = {name: order for _, name, order in crew.trained}
-    kept, rest = biggest(sorted(place, key=lambda name: (place[name], name)))
-    series = [Series(name, [passed[year, name] for year in ask.years], color) for name, color in zip(kept, COLORS)]
+    ranked = sorted(place, key=lambda name: (place[name], name))
+    kept, rest, colors = picked(ask, 'training', ranked)
+    series = [Series(name, [passed[year, name] for year in ask.years], colors[name]) for name in kept]
     if rest:
         series.append(Series(OTHER, [sum(passed[year, name] for name in rest) for year in ask.years], GRAY))
     return Answer(year_labels(ask), series, 'Fiscal year', shape=STACKED, empty='No training on file',
+                  parts=(('Level', with_other(ranked)),),
                   spans=year_spans(ask),
                   covers='Projectionist in Training levels passed, by level. One taken away since is left out.'
                          + _not_narrowed(ask))

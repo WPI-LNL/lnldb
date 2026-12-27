@@ -32,6 +32,8 @@ TABS = {'overview': overview, 'timing': timing, 'clients': clients, 'money': mon
 PARTITION = ('show', 'hide', 'only')
 #: What the address carries that isn't a choice to keep.
 NOT_KEPT = ('csv',)
+#: A Show menu this long has a box to find a name in.
+LONG_MENU = 10
 #: The choices the list of events takes from the page it was reached from: every menu that narrows a tab.
 LISTED = ('building', 'funding', 'type', 'kind', 'service', 'client', 'projection')
 
@@ -113,20 +115,53 @@ def _csv(chart, answer):
     out = io.StringIO()
     out.write('\ufeff')  # without it Excel misreads anything outside plain ASCII
     writer = csv.writer(out)
-    writer.writerow([csv_cell(answer.first)] + [csv_cell(series.label) for series in answer.series])
+    writer.writerow([csv_cell(answer.first)] + [csv_cell(series.label + (' (%)' if series.counted is not None else ''))
+                                                for series in answer.series])
     for label, values in answer.rows():
         writer.writerow([csv_cell(label)] + [cell(*each) for each in values])
     return csv_response(out.getvalue(), 'lnl-analytics-%s.csv' % chart.key)
 
 
-def _card(kept, chart, loaded, ask, milestones):
+def _address(params, changes):
+    """This page's address with some of it changed. A change to None takes that name out."""
+    kept = {name: value for name, value in params.items() if name not in NOT_KEPT and name not in changes}
+    return '?' + urlencode({**kept, **{name: value for name, value in changes.items() if value is not None}})
+
+
+def _switches(selects, params):
+    """A chart's switches (``charts.Switch``), each button with the address it leads to."""
+    return [{'label': switch.label, 'buttons': [(words, title, _address(params, changes), on)
+                                                for words, title, changes, on in switch.buttons],
+             'names': ' '.join(sorted({name for _, _, changes, _ in switch.buttons for name in changes}))}
+            for switch in selects if isinstance(switch, charts.Switch)]
+
+
+def _show_menu(groups):
+    """A chart's Show menu, or None with nothing to take off: its groups, how many parts are on, and of how many."""
+    parts = [on for _, names in groups for _, on in names]
+    return {'groups': groups, 'on': sum(parts), 'of': len(parts), 'long': len(parts) > LONG_MENU} if parts else None
+
+
+def _share_switch(key, answer, ask, params):
+    """A chart's switch between its figures and their percents, as one of ``_switches``."""
+    name, on = charts.AS + key, ask.as_percent(key)
+    counted = 'Dollars' if charts.MONEY in (answer.unit, answer.counted_in) else 'Numbers'
+    return {'label': 'As', 'names': name, 'buttons': [
+        (counted, '', _address(params, {name: None}), not on),
+        ('Percent', 'Each as a percent of %s' % (answer.whole_words or 'its bar'), _address(params, {name: charts.SHARE}), on)]}
+
+
+def _card(kept, chart, loaded, ask, milestones, params):
     """A chart as the template draws it. ``names`` is the choices its own menus make, which its form doesn't carry along.
     ``rows`` is its table, each label with where it leads, and ``links`` those addresses if there are any."""
-    answer = chart.answer(loaded, ask)
+    answer, groups, can_share = charts.viewed(ask, chart.key, chart.answer(loaded, ask))
     answer.mark(milestones)
-    selects = chart.selects(ask) if chart.selects else []
+    offered = chart.selects(ask) if chart.selects else []
+    selects = [each for each in offered if isinstance(each, Select)]
     links = _event_links(kept, chart, answer, ask)
     return {'chart': chart, 'answer': answer, 'title': answer.title or chart.title, 'selects': selects,
+            'switches': _switches(offered, params), 'show': _show_menu(groups),
+            'share': _share_switch(chart.key, answer, ask, params) if can_share else None,
             'names': [select.name for select in selects], 'links': links if any(links) else None,
             'rows': [(label, values, link) for (label, values), link in zip(answer.rows(), links)]}
 
@@ -157,11 +192,11 @@ def page(request, key):
         ask.years = (ask.fiscal_year,)
     loaded = tab.load(ask)
     if asked is not None:
-        return _csv(asked, asked.answer(loaded, ask))
+        return _csv(asked, charts.viewed(ask, asked.key, asked.answer(loaded, ask))[0])
 
     milestones = list(Milestone.objects.all())
     listed = _listed(ask, [*top, *more])
-    cards = [_card(listed, chart, loaded, ask, milestones) for chart in tab.CHARTS]
+    cards = [_card(listed, chart, loaded, ask, milestones, request.GET) for chart in tab.CHARTS]
     # The menus at the top change every chart: the tab's own, and the building and funding every tab can be narrowed to.
     selects = [*tab.selects(ask), *top]
     return render(request, 'analytics/charts.html', {

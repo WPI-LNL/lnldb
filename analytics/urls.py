@@ -14,6 +14,7 @@ urlpatterns = [
     path('reports/', report_views.report_list, name='reports'),
     path('reports/workbook/', report_views.workbook, name='workbook'),
     path('reports/kept/<int:pk>/', report_views.kept, name='kept'),
+    path('reports/kept/<int:pk>/delete/', report_views.delete_kept, name='delete-kept'),
     path('reports/<slug:slug>/', report_views.report, name='report'),
     path('reports/<slug:slug>/keep/', report_views.keep, name='keep'),
     path('charges/', charge_views.charges, name='charges'),

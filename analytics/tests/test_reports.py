@@ -420,7 +420,11 @@ class PageTests(PageShows, ViewTestCase):
         BaseEvent.objects.filter(event_name='Fall Show 2').update(event_name='Renamed Show')
         listed = self.client.get(reverse('analytics:reports'))
         self.assertContains(listed, 'For the budget hearing')
-        kept = self.client.get(reverse('analytics:kept', args=[copy.pk]))
+        page = self.client.get(reverse('analytics:kept', args=[copy.pk]))
+        self.assertContains(page, 'Fall Show 2')
+        self.assertContains(page, "See the report with today's figures")
+        self.assertContains(page, reverse('analytics:report', args=['events']) + '?fy=2027&amp;type=student_org')
+        kept = self.client.get(reverse('analytics:kept', args=[copy.pk]), {'format': 'csv'})
         self.assertIn('Fall Show 2', kept.content.decode())
         self.assertIn('-kept-', kept['Content-Disposition'])
         # Somebody else reads it only if they may see hidden events and billing, as its keeper might have.
@@ -431,6 +435,27 @@ class PageTests(PageShows, ViewTestCase):
         self.assertNotContains(self.client.get(reverse('analytics:reports')), 'Kept copies')
         other.user_permissions.add(*Permission.objects.filter(codename__in=('view_hidden_event', 'view_event_billing')))
         self.assertEqual(self.client.get(reverse('analytics:kept', args=[copy.pk])).status_code, 200)
+
+    def test_a_kept_copy_is_deleted_by_its_keeper_or_an_officer_who_can_read_it(self):
+        from analytics.models import KeptReport
+
+        def made(keeper):
+            return KeptReport.objects.create(slug='events', title='Events', period='FY27', filename='events-fy27.csv',
+                                             figures='Event\n', kept_by=keeper)
+
+        def delete(copy):
+            return self.client.post(reverse('analytics:delete-kept', args=[copy.pk])).status_code
+
+        self.allow('view_analytics')
+        mine, theirs = made(self.user), made(UserFactory.create())
+        self.assertEqual(self.client.get(reverse('analytics:delete-kept', args=[mine.pk])).status_code, 405)
+        self.assertContains(self.client.get(reverse('analytics:reports')), 'Delete</button>', count=1)
+        self.assertEqual((delete(mine), delete(theirs)), (302, 403))
+        self.allow('delete_keptreport')  # not enough for a copy they can't read
+        self.assertEqual(delete(theirs), 403)
+        self.allow('view_hidden_event', 'view_event_billing')
+        self.assertEqual(delete(theirs), 302)
+        self.assertFalse(KeptReport.objects.exists())
 
     def test_the_admin_shows_a_kept_copys_figures_to_whoever_may_read_it_on_the_site(self):
         from analytics.models import KeptReport

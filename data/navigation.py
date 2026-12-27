@@ -360,7 +360,7 @@ AREAS = [
         Tab('SGA Funding', 'finance:fr-list', all_of('finance.view_subledger', 'finance.view_fundingrequest'),
             names=('finance:fr-*',)),
         Tab('Reports', 'finance:reports', 'finance.view_subledger',
-            names=('finance:report', 'finance:budget-report-save')),
+            names=('finance:report', 'finance:budget-report-save', 'finance:kept')),
     ], actions=[
         # The Treasurer's monthly job, and the one way in for someone who may
         # import but not settle (they cannot see the Queue tab). The import box

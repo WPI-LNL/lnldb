@@ -158,7 +158,8 @@ Our own styles and scripts
 ``static/js/analytics.js``
     Draws every chart on the Analytics tabs from its answer (:doc:`../reference/analytics`). The page loads Chart.js
     itself. A chart's box is ``lnl-chart``, the line under it ``lnl-chart-covers`` and its folded table ``lnl-figures``.
-    ``lnl-chart-menus`` puts a tab's menus two to a line on a phone. On the tabs of charts a menu, the partition switch
+    ``lnl-chart-menus`` puts a tab's menus two to a line on a phone, and ``lnl-filter-line`` is the last line of the
+    filters, with the partition switch. ``lnl-show-menu`` is a chart's *Show* menu, a list of boxes to tick. On the tabs of charts a menu, the partition switch
     and a tab of charts draw the new page in place, without a reload (:doc:`../reference/analytics`, "The menus"). The
     page names those tabs in ``data-lnl-chart-tabs``; any other tab (Reports) loads whole. Elsewhere a menu
     that loads the page again when it is picked from gets the focus back (``lnl.js``).

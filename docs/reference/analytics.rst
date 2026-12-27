@@ -102,6 +102,24 @@ fee* is the one to compare with them. Only an event that was charged the fee add
 what gross profit would be if every client were charged: crew are volunteers, sub-rentals are passed on at cost and
 supplies are overhead. Only one-off charges and LNL's own gear rented out are missing from it.
 
+What is on a chart, and percents
+--------------------------------
+
+Every chart's card has the same two controls, where they make sense, and no chart does anything to get them.
+``charts.viewed`` changes the ``Answer`` a chart returned, so its drawing, table and CSV change together.
+
+- **Show** (``?hide-<chart>=`` or, when fewer are left on than off, ``?only-<chart>=``, names joined by ``|``) takes
+  parts off. They are the series of a stack or of lines and the rows of bars and ranges, or the groups an ``Answer``
+  names in ``parts``. A chart that names only its biggest groups asks ``ask.shows`` or ``charts.picked`` first, so with
+  one taken off the next biggest is named, and the rest are still added up as *Other*. A color stays with its group. A
+  chart of fewer than three parts has no menu.
+- **As** (``?as-<chart>=percent``) turns the figures into percents of a whole. A stack's whole is what its bar still
+  shows. Any other chart has the switch only if its ``Answer`` says what the ``whole`` is, and that doesn't change with
+  what is taken off: overlapping groups, such as services, are each a percent of the events held.
+
+The menu stays open while things are ticked (``show`` and ``reopen`` in ``analytics.js``), and pressing a name in the
+legend unticks it there.
+
 The Overview tab
 ----------------
 
@@ -117,7 +135,9 @@ The Overview tab
   on a day no term is typed in for goes in a gray *No term* column, and the note under the chart counts the ones booked
   for after this fiscal year, which are in no column.
 - **One term against another.** Events held, added up week by week. It opens on this term and the same one a year
-  before; ``?term=`` and ``?against=`` take any term that has begun, and ``against=none`` draws one line. Weeks run
+  before; ``?term=`` and ``?against=`` take any term that has begun, and ``against=none`` draws one line. The term is
+  a row of buttons and the year a menu (``overview._term_selects``, a ``charts.Switch`` and two ``Select``). A button
+  keeps how many years apart the two terms are. Weeks run
   Monday to Sunday and the week classes start in is week 1 (``events.terms.week_of``). The days before it are one step,
   *Before classes*, and the days after the week classes end in are one step, *After classes*. A line for a term still
   running stops at today.
@@ -268,11 +288,13 @@ totals still hold. *Events* narrowed to one client has no such line and leaves t
 event) by client. *Charged* is ``Work.charged``, *Not charged* the full price less that, and crew-hours the hours typed
 in, less the rows the Crew tab leaves out (``reports.hours_on``).
 
-**A kept copy** (``analytics.models.KeptReport``) is a report's CSV as it was when somebody clicked `Keep a copy`
+**A kept copy** (``analytics.models.KeptReport``, on the base finance's copies share, ``finance.kept.KeptCopy``) is a report's CSV as it was when somebody clicked `Keep a copy`
 (``report_views.keep``, a POST to ``keep/`` under the report's address, with the same choices), with who and when. Nothing reads one to work anything out.
 A report shows more to a reader who may see hidden events or events' billing, and a copy is what its keeper saw, so it
-is opened by its keeper or by somebody with both permissions (``KeptReport.may_read``). It keeps the tables, not the
-headline figures or the warnings. In the admin a copy is given a note, which the list shows under its title, or
+is opened by its keeper or by somebody with both permissions (``KeptReport.may_read``), and deleted
+by its keeper or by a reader with ``delete_keptreport`` (``may_delete``). It keeps the tables, not the
+headline figures or the warnings. Its page is drawn from that CSV (``finance.kept.tables``) and says that it is saved
+and when, with a link to the report as it is today. In the admin a copy is given a note, which the list shows under its title, or
 deleted. Nothing else about it can be changed, its figures show there only to somebody who may read it on the site, and
 the admin's list can't be narrowed by them.
 
@@ -405,7 +427,9 @@ template or script.
    invented events and for the number of queries.
 
 A chart that offers a choice of its own makes a ``Choice``, gives ``Chart`` a function for ``selects`` that returns
-``CHOICE.select(ask)`` in a list, and reads what was picked with ``CHOICE.of(ask)``.
+``CHOICE.select(ask)`` in a list, and reads what was picked with ``CHOICE.of(ask)``. *Show* and *As* come by themselves
+("What is on a chart, and percents"). Give the ``Answer`` its ``parts`` if it names only the biggest of its groups, and
+its ``whole`` if it isn't a stack and its figures are part of something.
 
 Another thing for the first chart to count is a row in ``COUNTS`` (``charts.py``), and another way to split it a row in
 ``SPLITS`` (``overview.py``). A split that reads which services a show booked says ``booked=True``, so the shows older

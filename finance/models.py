@@ -51,6 +51,7 @@ from mptt.models import MPTTModel, TreeForeignKey
 from data.dates import day_end, midnight
 from data.storage import PrivateFieldFile, PrivateFileField, delete_files_with_rows, random_file_name
 from finance.checks import check, note_override, trip
+from finance.kept import KeptCopy
 
 # ---------------------------------------------------------------------------
 # Money
@@ -5023,3 +5024,16 @@ class BooksTransfer(models.Model):
 
     def __str__(self):
         return '%s of %s' % (self.get_direction_display(), self.file_name)
+
+
+@reversion.register()
+class KeptReport(KeptCopy):
+    """
+    A report as it stood when somebody kept it on its page. A later entry, bill or correction doesn't change it, and
+    nothing reads it to work a figure out. Every reader of finance's reports is shown the same tables, so any of them
+    may open one.
+    """
+    kept_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
+
+    class Meta(KeptCopy.Meta):
+        abstract = False
