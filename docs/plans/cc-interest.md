@@ -40,7 +40,7 @@ Several calls can be open at once, each with its own link: the term's call and a
 
 **A member** opens a call and answers:
 
-- for each option: tick any choices (ticking none means not interested). Ticking one opens that option's questions: the standard ones, fresh each call (the VP's four: which services, the favorite and which parts of it they're comfortable with, who they want to work with or not, anything else, edited in the admin), and any it adds (C29);
+- for each option: tick any choices (ticking none means not interested). Ticking one opens that option's questions: the standard ones, fresh each call (the VP's four, less which services (C31): the favorite and which parts of it they're comfortable with, who they want to work with or not, anything else, edited in the admin), and any it adds (C29);
 - any questions the call asks once.
 
 They can change their answers until the call closes. An option added after they answered is marked *Added since you answered*.
@@ -83,6 +83,7 @@ They can change their answers until the call closes. An option added after they 
 | C28 | **The slides are drawn on the server with Pillow**, already a dependency, using its own font, so no library was added and they look the same everywhere. Black with LNL's yellow, the picture at the right. The *Slides* page shows the same pictures, so what is on screen at the meeting is what was downloaded. Members can open the slides once the call is published, for looking ahead. | 2026-12-21 |
 | C29 | **The standard questions are asked about each event**, copied onto every card, and folded away until the member ticks something on that card (the maintainer, after Phase 4). Each standard question has *Ask about each event* in the admin; unticked, it is asked once in the call, as all four were before. A call made before this keeps its questions where they were. | 2026-12-25 |
 | C30 | **The card's one text box is gone** (the maintainer), since the questions asked about each event take its place (C29); "which would you prefer" belongs in one of them. Replaces C5's text box. Migration 0101 drops its column and its answers. | 2026-12-25 |
+| C31 | **No "which services" question on a card** (the maintainer): the card's own tick boxes already ask it. Migration 0115 switches the standard one off and deletes its unanswered copies on cards. It stays in the admin, switched off, and a departments question can still be asked once in a call. | 2026-12-27 |
 
 ## Phases
 

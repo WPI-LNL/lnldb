@@ -45,10 +45,11 @@ class CallTests(ViewTestCase):
         self.assertFalse(self.call.questions.exists())  # the four seeded are all asked about each event
         option = calls.add(self.call, event=self.show('Concert', services=[self.sound]))
         self.assertEqual(option.questions.count(), standard.filter(active=True).count())
-        self.assertTrue(option.questions.filter(kind=CallQuestion.DEPARTMENTS, required=True).exists())
+        # The card's tick boxes already ask which services (cc-interest C31)
+        self.assertFalse(option.questions.filter(kind=CallQuestion.DEPARTMENTS).exists())
         standard.update(text='Changed')
         self.assertFalse(option.questions.filter(text='Changed').exists())
-        once = standard.first()
+        once = standard.filter(active=True).first()
         standard.exclude(pk=once.pk).update(active=False)
         standard.filter(pk=once.pk).update(per_event=False)
         later = calls.start(self.user, CrewCall(title='Later'))
@@ -223,6 +224,8 @@ class AnswerTests(ViewTestCase):
         self.sound = CategoryFactory.create(name='Sound', order=1)
         exec_ = UserFactory.create()
         self.call = calls.start(exec_, CrewCall(title='C term'))
+        # A departments question on the card, which the seeded one no longer is (C31), to answer below
+        CallQuestion.objects.filter(kind=CallQuestion.DEPARTMENTS, call=None, option=None).update(active=True)
         start = timezone.now() + 10 * DAY
         self.event = Event2019Factory.create(event_name='Concert', state=State.CONFIRMED, datetime_start=start,
                                              datetime_end=start + DAY / 8, visibility='members')
