@@ -1,4 +1,5 @@
 {% extends 'base_admin.html' %}
+{% load markdown_deux_tags %}
 {% load crispy_forms_filters %}
 {% comment %}
     A call for crew chiefs as members see it, and their answer while it is open (events.views.calls.answer).
@@ -11,7 +12,7 @@
 
 {% block page %}
     {% if makes %}<p class="form-text">This is what members see{% if left_off %}. {{ left_off }} event{{ left_off|pluralize }} {{ left_off|pluralize:"is,are" }} left off, since members can&rsquo;t see {{ left_off|pluralize:"it,them" }} yet{% endif %}.</p>{% endif %}
-    {% if call.intro %}<p>{{ call.intro|linebreaksbr }}</p>{% endif %}
+    {% if call.intro %}<div class="text-break">{{ call.intro|markdown }}</div>{% endif %}
     {% if call.state == 'published' %}
         <p class="lnl-empty">Answers open soon. Read through the events and think about which you would chief.</p>
     {% elif not answers %}

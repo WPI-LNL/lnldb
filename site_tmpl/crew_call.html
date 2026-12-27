@@ -1,4 +1,5 @@
 {% extends 'base_admin.html' %}
+{% load markdown_deux_tags %}
 {% comment %}
     One call for crew chiefs as exec sees it: its cards, its questions and its next move (events.views.calls.call).
 {% endcomment %}
@@ -29,7 +30,7 @@
 {% endblock %}
 
 {% block page %}
-    {% if call.intro %}<p>{{ call.intro|linebreaksbr }}</p>{% endif %}
+    {% if call.intro %}<div class="text-break">{{ call.intro|markdown }}</div>{% endif %}
 
     <section class="lnl-section">
         <div class="lnl-section-head">

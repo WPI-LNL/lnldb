@@ -284,6 +284,7 @@ the Officer group) makes a call, puts in Event Production's events still to come
 and an event in a group goes in as its group), and edits each card: what members tick (a department, with a role to
 split it, such as Sound with FOH and Monitors, and a pitch), the services it shows, the picture and its own questions.
 A card lists the event's parts shown on the calendar, such as a rehearsal, or a group's events, with their times.
+The call's introduction is Markdown, and like all Markdown on the site it shows a picture only from this site.
 The standard questions are kept in the admin (*Crew chief call questions*, seeded by
 migration 0098, edited by officers and the AVP since 0114): each is asked about each event (``per_event``, migration 0100), and copied onto every card put in a
 call, or asked once, and copied into each new call. Changing them never changes a call already made. A call moves from draft

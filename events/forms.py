@@ -2494,7 +2494,8 @@ class CrewCallForm(forms.ModelForm):
     class Meta:
         model = CrewCall
         fields = ('title', 'intro', 'closes')
-        widgets = {'intro': forms.Textarea(attrs={'rows': 4})}
+        widgets = {'intro': EasyMDEEditor()}
+        help_texts = {'intro': "Shown above the events, for members. Markdown. A picture shows only from this site."}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

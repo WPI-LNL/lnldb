@@ -128,6 +128,11 @@ class CallTests(ViewTestCase):
         self.client.post(url)
         self.assertFalse(CrewCall.objects.filter(pk=self.call.pk).exists())
 
+    def test_the_introduction_is_markdown(self):
+        self.call.intro = 'Read **this** first'
+        self.call.save()
+        self.assertContains(self.client.get(self.call.get_absolute_url()), '<strong>this</strong>')
+
     def test_the_pages_need_the_permission(self):
         option = calls.add(self.call, event=self.show('Concert', services=[self.sound]))
         pages = [reverse('events:call-new'), reverse('events:call-edit', args=[self.call.pk]),
