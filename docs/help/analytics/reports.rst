@@ -30,6 +30,8 @@ SGA-funded work                         a fiscal year, or any  Everything about 
                                                                hired gear and crew-hours.
 Events                                  a fiscal year, or any  The events behind a figure, each with its client, kind
                                         dates                  and service value. It has the same menus as the tabs.
+What if                                 a fiscal year, or any  What our events would come to on another price list. See
+                                        dates                  below.
 Clients                                 3, 5 or 10 years       Every client, with its events and what they were worth
                                                                each year. Type in *Find a client* to jump to one.
 Charges                                 3, 5 or 10 years       What sub-rentals cost, by sort of gear, and every
@@ -46,9 +48,33 @@ its events the same way. An event you can't see is counted and not named. Narrow
 events you can see.
 
 #. Click a report's name, or `View`.
-#. Pick what it covers from the menus at the top. For *Student organizations and departments*, *SGA-funded work* and
-   *Events* you can type two dates instead of a year, then click `Show`.
+#. Pick what it covers from the menus at the top. For *Student organizations and departments*, *SGA-funded work*,
+   *Events* and *What if* you can type two dates instead of a year, then click `Show`.
 #. Click `Print`, or `Download CSV` for a file a spreadsheet can open. To save a PDF, print and choose *Save as PDF*.
+
+
+Try Other Prices
+----------------
+
+*What if* prices a year's events again on another price list, so you can see what a change in prices would do before
+anyone is charged it.
+
+#. Open *What if* and pick the year of events, or type two dates.
+#. Pick a *Price list*.
+#. To try the same list with everything a little higher, type a number in *Percent on top*. ``3`` adds 3%.
+
+*Now* is what the events come to at the prices they have, and the next column is what they would come to. *Change for
+clients* is only the events SGA doesn't fund, because an SGA-funded event isn't charged for our work. Sub-rentals and one-off
+charges aren't in any of it, since they cost the same on every list.
+
+*Largest changes* lists the events that move the most. *Prices to look at* lists what the new list has no price for, or
+has at $0 when it cost something before. Check those first: one missing price can hide a change.
+
+**To try next year's prices:** in the admin, duplicate the price list, change the copy and leave *Used for new events*
+unticked. Then pick the copy here. Nothing is charged by it until somebody ticks that box.
+
+Only events on a price list can be priced again. Those from before FY26 were on none, and a line at the top says how many
+were left out.
 
 
 Keep a Copy
@@ -102,4 +128,4 @@ Nothing you change goes back to the site. *Read me* says how the figures are wor
 
 An event you can't see on the site is in the workbook without its name or client, so the totals still hold.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

@@ -101,3 +101,4 @@ It is a goal somebody typed. It forecasts nothing, holds no money back and stops
 
 - 2026-12-27: planned, from the maintainer's answers. `pricing.md` keeps what needs the inventory. Approved the same day.
 - 2026-12-27: phase 1 built. What each discount and fee came to is recorded where the price is worked out (`Work.adjustments` in `finance/activity.py`), so the chart can't disagree with the price. The original 15% discount has a row of its own, since it is older than the discounts on a price list.
+- 2026-12-27: phase 2 built (`analytics/what_if.py`). It compares LNL's own part of a price, service value and the rental fee, and leaves out sub-rentals and one-off charges, which would only make a change look smaller. What the list has no price for keeps the price it had and is listed. An event is priced on the other list by the code that priced it the first time, and tests hold it to the events app both ways.

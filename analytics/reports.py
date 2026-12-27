@@ -30,7 +30,7 @@ from finance import activity
 from finance.models import ZERO, ClientType, dollars, fiscal_year_bounds, fiscal_year_for, started_between, workday_funds
 from finance.reports import Column, Period, Report, Row, Section, Stat, parse_period, percent, plural, short_year
 
-from . import charges, crew
+from . import charges, crew, what_if
 from .charts import (CLIENT_GROUPS, COUNTED_NOTE, NO_CLIENT, ONLY_VISIBLE_NOTE, OUTSIDE, SERVICE_VALUE_NOTE, YEARS, Choice,
                      client_group, day_of, find_visible, narrowing, only_visible, own_client_warning, seen_by, span,
                      upto_select, year_labels)
@@ -948,11 +948,12 @@ def _impossible_hours(events):
 # ---------------------------------------------------------------------------
 
 class Opened(NamedTuple):
-    """A report as its page shows it: the figures, the menus that change them, and what was wrong with the dates asked for,
-    if anything."""
+    """A report as its page shows it: the figures, the menus that change them, what was wrong with the dates asked for, if
+    anything, and any menus that have to stay as they are when the year or the dates change."""
     report: Report
     selects: list
     error: str = ''
+    menus: tuple = ()
 
 
 def _fiscal_year(ask):
@@ -975,13 +976,14 @@ def by_year(build):
     return lambda ask: Opened(build(ask), [YEARS.select(ask), upto_select(ask)])
 
 
-def dated(build):
+def dated(build, menus=lambda ask: ()):
     """A report of one fiscal year, or of any dates asked for in its place (``?from=&to=``), with the menu of years.
-    ``build`` takes the period and the ``Ask``. Dates that can't be read fall back to the year, and ``Opened`` says so."""
+    ``build`` takes the period and the ``Ask``. Dates that can't be read fall back to the year, and ``Opened`` says so.
+    ``menus`` gives any more the report has."""
     def opened(ask):
         year = _fiscal_year(ask)
         period, error = parse_period(int(year.chosen), ask.picks.get('from'), ask.picks.get('to'), ask.today)
-        return Opened(build(period, ask), [year], error)
+        return Opened(build(period, ask), [year], error, menus(ask))
     return opened
 
 
@@ -1012,6 +1014,8 @@ REPORTS = OrderedDict((
                    'not charged and the crew-hours.', 'Fiscal year or any dates', dated(sga_report), takes_dates=True)),
     ('events', Listed('Events', 'The events behind a figure: every one held in a year or any dates, narrowed as the tabs are.',
                       'Fiscal year or any dates', dated(events_report), takes_dates=True, narrowed=True)),
+    ('what-if', Listed('What if', 'What events would come to on another price list, with a percent on top if you like.',
+                       'Fiscal year or any dates', dated(what_if.report, what_if.menus), takes_dates=True)),
     ('clients', Listed('Clients', 'Every client, with its events and what they were worth each year.',
                        LAST_FEW, by_year(clients_report))),
     ('charges', Listed('Charges', 'Sub-rentals by type, and every charge by what it was for.',

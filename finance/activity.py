@@ -24,9 +24,10 @@ service, each category and each show add up to the cent. The arithmetic
 mirrors the events app's; ``finance.tests.test_activity`` holds the two
 together.
 """
+import copy
 import datetime
 import decimal
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from typing import NamedTuple
 
 from django.db.models import Prefetch, Q, prefetch_related_objects
@@ -639,6 +640,52 @@ def load_coming(states, today=None, related=(), priced=True, filters=()):
     out = [Work(event, _lines_2019(event, book) if priced else None, None) for event in shows]
     out.sort(key=lambda work: (work.event.datetime_start, work.event.pk))
     return out
+
+
+class OtherList:
+    """
+    What events would come to on another price list, with ``percent`` on top
+    of every price on it.
+
+    :meth:`priced` puts the list's prices and rates where an event keeps its
+    frozen ones and prices it again with :func:`_lines_2019`, so the two
+    prices can differ only by the list. What the list has no price for keeps
+    the one it had. ``missing`` counts the events with each such thing, by its
+    :attr:`Line.key` or :attr:`Adjustment.key`.
+    """
+
+    def __init__(self, pricelist, percent=ZERO):
+        self.pricelist = pricelist
+        self.factor = 1 + decimal.Decimal(percent) / 100
+        self.book = PriceBook()
+        self.missing = Counter()
+
+    def _on_list(self, rows, kind, prices, at, missing):
+        """ ``rows`` with the price or rate at index ``at`` of each replaced by the list's. """
+        scaled = kind in (Line.SERVICE, Line.EXTRA)
+        for row in rows:
+            pk = row[0].pk if scaled else row[0]
+            price = prices.get((pk, self.pricelist.pk))
+            if price is None:
+                missing.add((kind, pk))
+                yield row
+            else:
+                yield (*row[:at], money(price * self.factor) if scaled else price, *row[at + 1:])
+
+    def priced(self, work):
+        """
+        The :class:`Work` of a 2019 event, loaded with its prices
+        (:func:`load_work`), as it would be on this list.
+        """
+        event, missing, applied = copy.copy(work.event), set(), []
+        for name, kind, prices, at in (('priced_services', Line.SERVICE, self.book.services, 1),
+                                       ('priced_extras', Line.EXTRA, self.book.extras, 2),
+                                       ('priced_discounts', DISCOUNT, self.book.discounts, 1),
+                                       ('priced_fees', FEE, self.book.fees, 1)):
+            setattr(event, name, list(self._on_list(getattr(event, name), kind, prices, at, missing)))
+        event.frozen_rental_fee_percent = self.pricelist.rental_fee_percentage
+        self.missing.update(missing)
+        return Work(event, _lines_2019(event, self.book, applied), None, applied)
 
 
 def terms_in(fiscal_years):

@@ -58,12 +58,12 @@ def _opened(request, slug):
         raise Http404
     if not _may_open(request.user, listed):
         raise PermissionDenied
-    ask, narrow = asked(request), []
     if listed.narrowed:
         # The year a tab ends at isn't offered: this report's own dates say that.
         ask, top, more = narrowed(request)
-        narrow = [*top, *more[1:]]
-    return listed, listed.build(ask), narrow
+        return listed, listed.build(ask), [*top, *more[1:]]
+    built = listed.build(asked(request))
+    return listed, built, built.menus
 
 
 @login_required
@@ -119,7 +119,8 @@ def report(request, slug):
         return csv_response(as_csv(built.report), built.report.filename)
     return render(request, 'analytics/report.html', {
         'report': built.report, 'selects': built.selects, 'error': built.error, 'takes_dates': listed.takes_dates,
-        # Each form of a narrowed report carries what the others chose (``kept``), all but what it sets itself.
+        'narrowed': listed.narrowed,
+        # Each form of a report with more menus carries what the others chose (``kept``), all but what it sets itself.
         'narrow': narrow, 'narrow_names': [select.name for select in narrow],
         'own_names': [select.name for select in built.selects] + ['from', 'to'],
         'kept': [(name, value) for name, value in request.GET.items() if value and name != 'format'] if narrow else [],

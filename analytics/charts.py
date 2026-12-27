@@ -361,6 +361,17 @@ class Select:
 
 
 @dataclass(frozen=True)
+class Number:
+    """A box a number is typed in, among a report's menus: its name in the address, its label and what is in it. It has no
+    options, so whatever reads it says what was wrong with a number (``not_choices`` can't)."""
+    name: str
+    label: str
+    chosen: str
+    options: tuple = ()
+    is_number = True
+
+
+@dataclass(frozen=True)
 class Switch:
     """A row of joined buttons, each a ``(words, what it is in full, what it changes in the address, whether it is on)``.
     A change to None takes that name out of the address."""
@@ -785,7 +796,7 @@ def not_choices(picks, selects):
     found = []
     for select in selects:
         asked_for = picks.get(select.name)
-        if asked_for and asked_for not in select.quiet and asked_for not in [value for value, _ in select.options]:
+        if select.options and asked_for and asked_for not in select.quiet and asked_for not in [value for value, _ in select.options]:
             found.append('%s "%s" is not a choice here, so this shows %s.'
                          % (select.label, asked_for, dict(select.options)[select.chosen]))
     return found

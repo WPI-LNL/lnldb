@@ -1033,6 +1033,7 @@ html:has(.lnl-form-actions-sticky) { scroll-padding-bottom: 6rem; }
 .lnl-filter .form-control { width: auto; }
 .lnl-filter { min-width: 0; max-width: 100%; }
 .lnl-filter :is(.lnl-when-date, input[type="date"]) { flex: 0 1 auto; width: 11.25rem; min-width: 0; }
+.lnl-filter input[type="number"] { flex: 0 0 auto; width: 6rem; }
 .lnl-page-head:has(+ .lnl-filters) { margin-bottom: .75rem; padding-bottom: 0; border-bottom: 0; }
 /* The event lists fold their filters behind a Filters button on a phone (lnl-filters-fold). From 768px the
    button is hidden and the filters join the header as above; on a phone the header keeps its own line. On paper neither

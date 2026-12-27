@@ -295,6 +295,8 @@ SGA-funded work                         a fiscal year, or any  SGA-funded events
                                         dates                  hired gear and crew-hours
 Events                                  a fiscal year, or any  The events behind a figure, narrowed as the tabs are
                                         dates
+What if                                 a fiscal year, or any  What events would come to on another price list, with a
+                                        dates                  percent on top
 Clients                                 3, 5 or 10 years       Every client's events and their service value each year
 Charges                                 3, 5 or 10 years       Sub-rentals by type, and every charge by what it was
                                                                for
@@ -313,6 +315,18 @@ totals still hold. *Events* narrowed to one client has no such line and leaves t
 *SGA-funded work* (``reports.sga_report``) is every SGA-funded event of a period (``Work.is_sga_funded``, the box on the
 event) by client. *Charged* is ``Work.charged``, *Not charged* the full price less that, and crew-hours the hours typed
 in, less the rows the Crew tab leaves out (``crew.hours_on``).
+
+*What if* (``analytics/what_if.py``) prices the events of a period again on a price list that is picked, with a percent
+on every service's and extra's price if one is typed. ``finance.activity.OtherList`` does the pricing: it puts the
+list's prices and rates where an event keeps its frozen ones, and hands the event to the code that prices every other
+one, so the two prices can differ only by the list. A test prices events on their own list and expects no change, and
+another picks the list on them and expects what the events app then charges. An event keeps what it booked, its discounts
+and its fees. What the list has no price for keeps the price it had, and is listed under *Prices to look at* with
+anything that costs something on only one of the two. Events on no price list (all from before FY26) are counted in a
+warning and left out. What is compared is service value and the rental fee, because sub-rentals and one-off charges cost
+the same on any list. *Change for clients* is the change on the events SGA doesn't fund. *Largest changes* names only
+events the reader may see. To try next year's prices, duplicate the price list in the admin and change the copy: a list
+nobody has ticked for new events prices nothing but this.
 
 **A kept copy** (``analytics.models.KeptReport``, on the base finance's copies share, ``finance.kept.KeptCopy``) is a report's CSV as it was when somebody clicked `Keep a copy`
 (``report_views.keep``, a POST to ``keep/`` under the report's address, with the same choices), with who and when. Nothing reads one to work anything out.
@@ -491,7 +505,8 @@ Adding a report
 
 1. Write a function in ``analytics/reports.py`` that returns a ``Report``. One that covers the last few fiscal years
    takes the ``Ask`` and goes in ``by_year``, which adds the *Years* and *Up to* menus. One of a fiscal year or any dates takes the
-   period and the ``Ask`` and goes in ``dated``, which adds the menu of years and reads the dates. Any other takes the
+   period and the ``Ask`` and goes in ``dated``, which adds the menu of years and reads the dates. Give ``dated`` a
+   second function for any ``menus`` that have to stay as they are when the year changes (*What if* has two). Any other takes the
    ``Ask`` and returns an ``Opened``: the report, its menus and what was wrong with the dates asked for, if anything.
 2. Add a ``Listed`` row to ``REPORTS``: its title, what it answers, what it covers and the function.
 
@@ -540,6 +555,14 @@ The Clients tab's charts
 The Services tab's charts
 -------------------------
 .. automodule:: analytics.services
+    :members:
+    :undoc-members:
+
+-----
+
+The What if report
+------------------
+.. automodule:: analytics.what_if
     :members:
     :undoc-members:
 

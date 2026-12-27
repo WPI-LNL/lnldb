@@ -17,8 +17,8 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from events import pricing, terms
-from events.models import (Category, Discount, DiscountPrice, Event, Event2019, EventArbitrary, Extra,
-                           ExtraInstance, ExtraPrice, Fee, FeePrice, Lighting, Pricelist, PullItem, Rental,
+from events.models import (Category, Discount, DiscountPrice, Event, Event2019, EventArbitrary, EventDiscount,
+                           EventFee, Extra, ExtraInstance, ExtraPrice, Fee, FeePrice, Lighting, Pricelist, PullItem, Rental,
                            Service, ServiceInstance, ServicePrice, Sound, Term)
 from events.tests.generators import CategoryFactory, Event2019Factory, EventFactory, OrgFactory
 from finance import activity
@@ -330,6 +330,79 @@ class EventPriceTests(Catalog, TestCase):
             return len(captured)
 
         self.assertEqual(queries_for(2), queries_for(12))
+
+
+class OtherListTests(Catalog, TestCase):
+    """
+    An event priced again on another price list comes to what the events app
+    would charge with that list picked on it, on every pricing path.
+    """
+
+    def setUp(self):
+        self.build_catalog()
+        self.package = Discount.objects.create(name='Package')
+        self.package.categories.set([self.lighting, self.sound])
+        self.late = Fee.objects.create(name='Late booking')
+        self.late.categories.set([self.sound, self.power])
+        self.old = self.price_list('Old', '333.33', '19.99', 10, '7.5', 15)
+        self.new = self.price_list('New', '410.05', '22.22', 12, '5', 20)
+        self.events = []
+        for new in (False, True):
+            for sga_funded in (False, True):
+                event = self.book(show('Show %s %s' % (new, sga_funded), when(2026, 9, 1), pricelist=self.old,
+                                       uses_new_discounts=new, is_sga_funded=sga_funded), self.l2, self.s2, self.pd, haze=3)
+                Rental.objects.create(event=event, name='Truss', cost=Decimal('301.00'), quantity=1)
+                event.applied_discounts.set([self.package])
+                event.applied_fees.set([self.late])
+                self.events.append(event)
+
+    def price_list(self, name, lighting, haze, discount, fee, rental_fee):
+        pricelist = Pricelist.objects.create(name=name, rental_fee_percentage=rental_fee)
+        for service, cost in ((self.l2, lighting), (self.s2, 200), (self.pd, 45)):
+            ServicePrice.objects.create(service=service, pricelist=pricelist, cost=cost)
+        ExtraPrice.objects.create(extra=self.haze, pricelist=pricelist, cost=haze)
+        DiscountPrice.objects.create(discount=self.package, pricelist=pricelist, percent=discount)
+        FeePrice.objects.create(fee=self.late, pricelist=pricelist, percent=fee)
+        return pricelist
+
+    def figures(self, work):
+        return work.value, work.rental_fee, work.charged, work.adjustments, [line.net for line in work.lines]
+
+    def test_on_its_own_list_nothing_changes(self):
+        other = activity.OtherList(self.old)
+        for work in load_work(today=TODAY, billed=False):
+            self.assertEqual(self.figures(other.priced(work)), self.figures(work), work.event.event_name)
+        self.assertFalse(other.missing)
+
+    def test_on_another_it_comes_to_what_the_events_app_charges_there(self):
+        for event in self.events[::2]:
+            pricing.freeze(event)  # what an event was quoted doesn't hold on a list it was never quoted on
+        other = activity.OtherList(self.new)
+        there = {work.event.pk: other.priced(work) for work in load_work(today=TODAY, billed=False)}
+        Event2019.objects.update(pricelist=self.new, frozen_rental_fee_percent=None, prices_frozen_on=None)
+        for rows, frozen in ((ServiceInstance, 'frozen_unit_price'), (ExtraInstance, 'frozen_unit_price'),
+                             (EventDiscount, 'frozen_percent'), (EventFee, 'frozen_percent')):
+            rows.objects.update(**{frozen: None})
+        for event in Event2019.objects.all():
+            self.assertEqual((there[event.pk].value, there[event.pk].charged), (event.lnl_services_subtotal, event.cost_total),
+                             event.event_name)
+
+    def test_a_percent_on_top_goes_on_every_price_and_no_rate(self):
+        work = next(work for work in load_work(today=TODAY, billed=False) if work.event.pk == self.events[2].pk)
+        more = activity.OtherList(self.old, 10).priced(work)
+        self.assertEqual([line.amount for line in more.lines],
+                         [Decimal('366.66'), Decimal('220.00'), Decimal('49.50'), 3 * Decimal('21.99')])
+        self.assertEqual(more.rental_fee, work.rental_fee)
+
+    def test_what_the_list_has_no_price_for_keeps_the_one_it_had(self):
+        ServicePrice.objects.filter(service=self.l2, pricelist=self.new).delete()
+        DiscountPrice.objects.filter(pricelist=self.new).delete()
+        other = activity.OtherList(self.new, 50)
+        work = next(work for work in load_work(today=TODAY, billed=False) if work.event.pk == self.events[2].pk)
+        there = other.priced(work)
+        self.assertEqual([line.amount for line in there.lines][:2], [Decimal('333.33'), Decimal('300.00')])
+        self.assertEqual(there.adjustments[0].key, ('discount', self.package.pk))
+        self.assertEqual(other.missing, {('service', self.l2.pk): 1, ('discount', self.package.pk): 1})
 
 
 class LoadWorkTests(Catalog, TestCase):

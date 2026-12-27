@@ -1,0 +1,5 @@
+{# A box for a number among a report's menus, drawn from an analytics.charts.Number. Takes "box". The page is drawn again once it is typed. #}
+<div class="lnl-filter">
+    <label for="f-{{ box.name }}">{{ box.label }}</label>
+    <input id="f-{{ box.name }}" class="form-control" type="number" name="{{ box.name }}" value="{{ box.chosen }}" step="any" placeholder="0" autocomplete="off" onchange="this.form.submit()">
+</div>
