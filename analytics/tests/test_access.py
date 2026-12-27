@@ -66,6 +66,15 @@ class AccessTests(PageShows, ViewTestCase):
                 self.assertIn('login', nobody.get(address, params)['Location'])
                 self.assertEqual(chief.get(address, params).status_code, 200)
 
+    def test_the_list_of_rules_reads_as_words(self):
+        self.allow('view_chargerule')
+        kind = ChargeKind.objects.first()
+        for pattern in ('example lamp|example cable', 'example (fee|surcharge)'):
+            ChargeRule.objects.create(pattern=pattern, kind=kind)
+        page = self.client.get(reverse('admin:analytics_chargerule_changelist'))
+        for words in ('example lamp, example cable', 'example (fee|surcharge)', 'Any name', 'Only below zero'):
+            self.assertContains(page, words)
+
     def test_the_old_addresses_open_nothing_by_themselves(self):
         old = [reverse('finance:report', args=[slug]) for slug in ('activity', 'work-split')]
         for names, status in (((), 403), ((SEE,), 403), ((BOOKS,), 302)):

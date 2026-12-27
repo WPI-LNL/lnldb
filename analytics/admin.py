@@ -1,4 +1,6 @@
 """The analytics lists people edit in the Django admin."""
+import re
+
 from django.contrib import admin
 
 from finance.admin import KeptCopyAdmin
@@ -39,20 +41,37 @@ class EquipmentTypeAdmin(KeepsPurposeMixin, VersionAdmin):
     )
 
 
+def words_of(pattern, empty):
+    """A rule's pattern as a list of words, or as it is when it is more than words with a bar between them."""
+    return pattern if re.search(r'[\\^$.*+?()\[\]{}]', pattern) else ', '.join(pattern.split('|')) or empty
+
+
 @admin.register(ChargeRule)
 class ChargeRuleAdmin(VersionAdmin):
     """How a charge is placed by its name. A change shows on the charts at once: nothing is saved on the charges."""
-    list_display = ('order', 'pattern', 'event_pattern', 'source', 'kind', 'equipment', 'is_word', 'active')
-    list_display_links = ('pattern', 'event_pattern')
+    list_display = ('order', 'name_has', 'event_has', 'source', 'credit', 'kind', 'equipment', 'is_word', 'active')
+    list_display_links = ('name_has',)
     list_select_related = ('kind', 'equipment')
     list_editable = ('order', 'active')
     list_filter = ('active', 'kind', 'equipment')
     search_fields = ('pattern', 'event_pattern', 'notes')
+    search_help_text = ("Rules say what a charge was for from its name, lowest order first. A rule matches a name with any "
+                        "of its words. One word of several: a charge that matches more than one type of gear is mixed. "
+                        "A change shows on the charts at once. To fix a single charge, use What charges were for on the "
+                        "Money tab.")
     fieldsets = (
         ("When a charge has", {'fields': ('pattern', 'event_pattern', 'source', 'credit')}),
         ("It is", {'fields': ('kind', 'equipment', 'is_word')}),
         (None, {'fields': ('order', 'active', 'notes')}),
     )
+
+    @admin.display(description="name has", ordering='pattern')
+    def name_has(self, rule):
+        return words_of(rule.pattern, 'Any name')
+
+    @admin.display(description="event's name has", ordering='event_pattern')
+    def event_has(self, rule):
+        return words_of(rule.event_pattern, None)
 
 
 admin.site.register(KeptReport, KeptCopyAdmin)

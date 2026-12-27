@@ -268,7 +268,8 @@ at once. In order:
 
 ``ChargeKind``, ``EquipmentType`` (with its purchase price, upkeep and how much of the hiring it would replace) and
 ``ChargeRule`` are lists edited in the admin, seeded by migration 0005 with words any club would use. A rule that names
-a real event or client is added on the site and never committed. Only gear has an equipment type or parts.
+a real event or client is added on the site and never committed. Only gear has an equipment type or parts. The list of
+rules shows a pattern that is only words with ``|`` between them as words with commas. A rule's own page has the pattern.
 
 *What charges were for* on the Money tab (``/db/analytics/charges/``, ``analytics/charge_views.py``) opens on the ones no
 rule placed and the mixed ones, the largest first. *Show* has every charge a person can say something about, or the ones
