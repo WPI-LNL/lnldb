@@ -136,7 +136,7 @@ class PageTests(PageShows, ViewTestCase):
 
     def test_the_page_names_the_tabs_drawn_in_its_place(self):
         """Reports has a stylesheet a tab of charts never read, so the script leaves it to the browser."""
-        paths = [reverse('analytics:' + name) for name in ('charts', 'timing', 'clients', 'money', 'crew')]
+        paths = [reverse('analytics:' + name) for name in ('charts', 'timing', 'clients', 'services', 'money', 'crew')]
         self.assertContains(self.get(), 'data-lnl-chart-tabs="%s"' % ' '.join(paths), count=1)
         self.assertNotIn(reverse('analytics:reports'), paths)
 
@@ -221,11 +221,11 @@ class PageTests(PageShows, ViewTestCase):
         choices = ({'type': 'department'}, {'service': Category.objects.get(name='Sound').pk},
                    {'client': self.department.pk})
         with mock.patch('finance.activity.load_any', side_effect=load_any):
-            for tab in ('charts', 'timing', 'clients', 'money', 'crew'):
+            for tab in ('charts', 'timing', 'clients', 'services', 'money', 'crew'):
                 for choice in choices:
                     self.assertOk(self.client.get(reverse('analytics:' + tab), choice))
             # Once a page, whatever on it reads the events.
-            self.assertEqual(len(read), 15)
+            self.assertEqual(len(read), 18)
             self.assertEqual([names for names in read if 'Long Ago' in names], [])
             self.assertEqual([names for names in read if 'Concert' not in names], [])
             # Ten years reach it and count it, and so does a list of the events of its year.
@@ -235,7 +235,7 @@ class PageTests(PageShows, ViewTestCase):
             listed = self.client.get(reverse('analytics:report', args=['events']),
                                      {'from': '2019-07-01', 'to': '2020-06-30', 'type': 'department'})
             self.assertContains(listed, 'Long Ago')
-            self.assertEqual(len(read), 17)
+            self.assertEqual(len(read), 20)
 
     def test_a_page_can_end_at_an_earlier_fiscal_year(self):
         answer = self.drawn(per='year', upto='2026')['over-time']

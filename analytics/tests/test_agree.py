@@ -8,7 +8,8 @@ from django.urls import reverse
 from openpyxl import load_workbook
 
 from analytics import crew, timing, workbook
-from analytics.reports import events_report, hours_on
+from analytics.crew import hours_on
+from analytics.reports import events_report
 from analytics.tests.util import PageShows, Shows, new_client
 from data.tests.util import ViewTestCase
 from events.models import BaseEvent, EventArbitrary, EventKind, Hours, Position

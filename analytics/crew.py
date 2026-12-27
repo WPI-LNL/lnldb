@@ -163,6 +163,18 @@ def is_impossible(hours, start, end):
     return hours > Decimal((end - start).total_seconds()) / 3600 + SETUP_AND_STRIKE
 
 
+def hours_on(work):
+    """The crew-hours typed in for each of these shows, by the event's id. A row far longer than its event is left out,
+    as everywhere here (``is_impossible``)."""
+    times = {item.event.pk: (item.event.datetime_start, item.event.datetime_end) for item in work}
+    found = Counter()
+    rows = Hours.objects.filter(event__in=times, hours__gt=0, event__kind__counts_for_activity=True).order_by()
+    for event, hours in rows.values_list('event', 'hours'):
+        if not is_impossible(hours, *times[event]):
+            found[event] += hours
+    return found
+
+
 def selects(ask):
     return [YEARS.select(ask)]
 

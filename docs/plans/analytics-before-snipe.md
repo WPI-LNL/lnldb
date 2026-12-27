@@ -100,3 +100,4 @@ It is a goal somebody typed. It forecasts nothing, holds no money back and stops
 ## Progress
 
 - 2026-12-27: planned, from the maintainer's answers. `pricing.md` keeps what needs the inventory. Approved the same day.
+- 2026-12-27: phase 1 built. What each discount and fee came to is recorded where the price is worked out (`Work.adjustments` in `finance/activity.py`), so the chart can't disagree with the price. The original 15% discount has a row of its own, since it is older than the discounts on a price list.

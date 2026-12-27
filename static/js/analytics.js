@@ -181,6 +181,7 @@
             if (!answer) { return; }
             var context = chart.chart.ctx;
             var ink = answer.ink.map(token);
+            var write = writer(answer);
             context.save();
             context.textAlign = 'center';
             context.textBaseline = 'middle';
@@ -188,7 +189,7 @@
             answer.series.forEach(function (series, column) {
                 chart.getDatasetMeta(column).data.forEach(function (cell, row) {
                     var value = series.data[row];
-                    var words = String(value) + (answer.percent ? '%' : '');
+                    var words = write(value || 0);
                     var from = cell._view.base;
                     if (!value || context.measureText(words).width + 2 > cell._view.x - from || cell._view.height < 12) { return; }
                     context.fillStyle = ink[strength(answer, value) > 3 ? 1 : 0];

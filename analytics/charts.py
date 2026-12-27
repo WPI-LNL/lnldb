@@ -1,7 +1,8 @@
 """What every analytics tab is built from: what a chart's answer is, what a page can be asked for, and the shows the
 charts read.
 
-A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``money.py``, ``crew.py``) and a row in ``views.TABS``.
+A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``services.py``, ``money.py``, ``crew.py``) and a row in
+``views.TABS``.
 ``views.page`` draws any of them from these names, which every tab has:
 
 - ``TITLE``: the page's heading.

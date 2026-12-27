@@ -313,18 +313,6 @@ def events_report(period, ask):
 # SGA-funded work
 # ---------------------------------------------------------------------------
 
-def hours_on(work):
-    """The crew-hours typed in for each of these shows, by the event's id. A row far longer than its event is left out,
-    as the Crew tab leaves it out (``crew.is_impossible``)."""
-    times = {item.event.pk: (item.event.datetime_start, item.event.datetime_end) for item in work}
-    found = Counter()
-    rows = Hours.objects.filter(event__in=times, hours__gt=0, event__kind__counts_for_activity=True).order_by()
-    for event, hours in rows.values_list('event', 'hours'):
-        if not crew.is_impossible(hours, *times[event]):
-            found[event] += hours
-    return found
-
-
 #: What the foot of the SGA-funded work report says.
 SGA_NOTES = (
     SERVICE_VALUE_NOTE,
@@ -348,7 +336,7 @@ def sga_report(period, ask):
     work = [item for item in activity.load_work(period.first, period.last, ask.today, billed=False)
             if item.is_sga_funded]
     find_visible(ask, work)
-    hours = hours_on(work)
+    hours = crew.hours_on(work)
     groups, about = defaultdict(Counter), {}
     for item in work:
         key = _client_key(item, ask.may_see(item.event.pk))

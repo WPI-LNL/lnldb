@@ -1,28 +1,41 @@
-"""The Clients tab: who comes back, how often, and where their events are."""
+"""The Clients tab: who comes back, how often, where their events are, and whether SGA-funded events are treated as the
+rest are."""
+import statistics
 from collections import Counter, defaultdict
+from typing import NamedTuple
 
 from django.db.models import Min, Q
 from django.utils import timezone
 
 from events.models import BaseEvent
-from events.states import WENT_AHEAD
+from events.states import WENT_AHEAD, State
 from finance import activity
-from finance.models import fiscal_year_for
+from finance.models import fiscal_year_for, started_between
+from finance.reports import short_year
 
 from . import charts
-from .charts import (BARS, COLORS, COUNTED_NOTE, GRAY, HEAT, STACKED, YEARS, Answer, Chart, Series, day_of, during,
-                     in_years, none_seen, only_visible, served, span, tile, year_labels, year_spans)
+from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, GRAY, HEAT, LINES, NO_TERM, PER, STACKED, YEARS, Answer, Chart,
+                     Choice, Series, columns, day_of, drop_empty_no_term, during, in_years, narrowing, none_seen,
+                     only_visible, served, span, tile, year_labels, year_spans)
+from .crew import hours_on
+from .timing import days_ahead
 
 TITLE = 'Clients'
 #: How many clients and buildings a chart names.
 TOP_CLIENTS, TOP_BUILDINGS = 15, 10
 NO_BUILDING = 'No place given'
+#: What the last chart sets SGA-funded events beside the rest by.
+MEASURE = Choice('measure', 'Compare', (('declined', 'Declined'), ('canceled', 'Canceled'), ('notice', 'Days of notice'),
+                                        ('hours', 'Crew-hours an event')))
+FUNDED, REST = 'SGA-funded', 'Not SGA-funded'
 #: What the foot of the tab says.
 NOTES = (
     "A client is who the event was billed to, or else the first client on it. LNL's own events and events with no client "
     "are left out of the charts about clients.",
     "A client is new in the fiscal year of its first event on file, in any year, whatever the menus at the top leave out.",
     "A place is where the event happened, under the name it has in the database.",
+    "Declined and canceled are the share of every event put in that would have started by now, whatever became of it. "
+    "Days of notice and crew-hours are of events held. An event is SGA-funded when the box on it says so.",
     COUNTED_NOTE,
 )
 
@@ -135,12 +148,87 @@ def building_services(work, ask):
                   whole_words='the events in each building')
 
 
+class Put(NamedTuple):
+    """An event somebody put in, whatever became of it: its day, whether SGA funds it and its status."""
+    day: object
+    is_sga_funded: bool
+    state: str
+
+
+def _put_in(ask):
+    """Every event put in that would have started by now, in the years asked for, narrowed as the page is. One query."""
+    rows = BaseEvent.objects.non_polymorphic().filter(
+        started_between(ask.first_day, ask.today), datetime_start__lte=timezone.now(), kind__counts_in_stats=True,
+        *narrowing(ask, ask.first_day)).order_by()
+    return [Put(day_of(start), bool(funded), state)
+            for start, funded, state in rows.values_list('datetime_start', 'event2019__is_sga_funded', 'state')]
+
+
+def _measured(work, ask, measure):
+    """``(the shows or events, what each comes to)`` for one measure, None for one that can't say."""
+    if measure in ('declined', 'canceled'):
+        state = State.DECLINED if measure == 'declined' else State.CANCELLED
+        return [(item, 100 * (item.state == state)) for item in _put_in(ask)]
+    held = in_years(work, ask)
+    if measure == 'notice':
+        return [(item, days_ahead(item.event)) for item in held]
+    hours = hours_on(held)
+    return [(item, hours.get(item.event.pk)) for item in held]
+
+
+#: How the line under the chart says each measure.
+MEASURED = {
+    'declined': 'Events LNL declined, as a percent of those put in.',
+    'canceled': 'Events canceled, as a percent of those put in.',
+    'notice': 'Days from being put in to the start, for the middle event.',
+    'hours': 'Average crew-hours of the events with hours in.',
+}
+
+
+#: What to say in place of a chart with nothing but zeros on it.
+NONE_AT_ALL = {'declined': 'None declined', 'canceled': 'None canceled', 'notice': 'No notice given'}
+
+
+def by_funding(work, ask):
+    """SGA-funded events beside the rest, by term or year: whether LNL declines, cancels or staffs one more than the
+    other, and how much notice each gives. How many events are behind each figure is in the table."""
+    measure = MEASURE.of(ask)
+    labels, spans, column = columns(ask)
+    found, first = {True: [[] for _ in labels], False: [[] for _ in labels]}, None
+    for item, figure in _measured(work, ask, measure):
+        index = column(item)
+        if item.is_sga_funded:
+            first = min(first or item.day, item.day)
+        if index is not None and figure is not None:
+            found[item.is_sga_funded][index].append(figure)
+    middle = statistics.median if measure == 'notice' else statistics.mean
+
+    def figures(groups):
+        return [round(float(middle(values)), 1) if values else None for values in groups]
+    series = [Series(FUNDED, figures(found[True]), COLORS[0]), Series(REST, figures(found[False]), COLORS[1]),
+              Series(FUNDED + ' events', [len(values) for values in found[True]], COLORS[0], unit=COUNT, drawn=False),
+              Series(REST + ' events', [len(values) for values in found[False]], COLORS[1], unit=COUNT, drawn=False)]
+    covers = MEASURED[measure]
+    if first is None:
+        covers += ' None of them is SGA-funded.'
+    elif fiscal_year_for(first) > ask.years[0]:
+        covers += ' The first SGA-funded one is in %s.' % short_year(fiscal_year_for(first))
+    labels = drop_empty_no_term(ask, labels, series)
+    return Answer(labels, series, PER.words(ask), shape=LINES, percent=measure in ('declined', 'canceled'), spans=spans,
+                  muted=(NO_TERM,), missing='No events', empty=NONE_AT_ALL.get(measure, 'No events') if any(
+                      series[2].data + series[3].data) else 'No events',
+                  covers=covers + ' Few events make a figure jump: see Figures.')
+
+
 #: Every chart on the tab, in the order the page shows them.
 CHARTS = (
     Chart('new', 'New and returning clients', new_and_returning, all_years=True, tall=True),
     Chart('regulars', 'Who comes back', regulars, all_years=True),
     Chart('buildings', 'Where events are', buildings),
     Chart('building-services', 'What each building books', building_services, all_years=True),
+    # The Events report lists only events held, so it can't show what this counted as declined or canceled.
+    Chart('funded', 'SGA-funded beside the rest', by_funding, lambda ask: [MEASURE.select(ask), PER.select(ask)], wide=True,
+          all_years=True, events=False),
 )
 
 

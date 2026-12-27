@@ -25,8 +25,8 @@ from finance.reports import short_year
 
 from . import charts
 from .charges import for_page
+from .crew import hours_on
 from .models import ChargeKind, EquipmentType
-from .reports import hours_on
 from .timing import days_ahead
 
 HIDDEN, HIDDEN_CHARGE = 'Hidden event', 'Hidden charge'
@@ -207,7 +207,7 @@ def _events_sheet(book, work, clients, ask):
 
 def _about(item, hours, term):
     """What else an event's row says: its ``term``, kind, building, its crew-hours as the Crew tab counts them
-    (``reports.hours_on``) and how many whole days before it started it was put in, as Timing counts them
+    (``crew.hours_on``) and how many whole days before it started it was put in, as Timing counts them
     (``timing.days_ahead``, empty when it was put in afterward)."""
     event = item.event
     place = event.location.building.name if event.location is not None and event.location.building is not None else ''

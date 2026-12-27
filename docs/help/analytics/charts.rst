@@ -3,8 +3,8 @@ See the Charts
 ==============
 
 *Analytics* shows how LNL is doing in a few charts. Open it from *Analytics* in the top bar. There is a tab for each
-topic: *Overview*, *Timing*, *Clients*, *Money* and *Crew*. *Reports*, the last tab, has tables to print or download
-(see :doc:`reports`).
+topic: *Overview*, *Timing*, *Clients*, *Services*, *Money* and *Crew*. *Reports*, the last tab, has tables to
+print or download (see :doc:`reports`).
 
 .. caution::
     **Permission Required:** See analytics
@@ -19,7 +19,7 @@ out, except where a chart says it shows what is booked.
 How a Tab Works
 ---------------
 
-- **The figures at the top** (three, or four on *Money*) are this fiscal year so far. Under each is the same figure
+- **The figures at the top** (three, or four on *Services* and *Money*) are this fiscal year so far. Under each is the same figure
   for the same dates last year.
 - **The menus at the top** change every chart on the tab. A menu on a chart changes only that chart. The page changes as
   soon as you pick something.
@@ -60,7 +60,7 @@ Overview
     *Service value* is what LNL's services and extras come to after discounts and fees. It is what the work was worth,
     not what was billed or paid.
 
-    The *Service value* menu, on *Overview* and *Money*, adds LNL's fee on sub-rentals or leaves it out. The page
+    The *Service value* menu, on *Overview*, *Services* and *Money*, adds LNL's fee on sub-rentals or leaves it out. The page
     opens with it. Choose *Without rental fee* to compare with the reports, which never have it.
 
 
@@ -84,6 +84,22 @@ Clients
   mode) for more events.
 - **Where events are** shows the ten busiest buildings this fiscal year, beside the same dates last year.
 - **What each building books** has a box for each service, darker (lighter in dark mode) for more events.
+- **SGA-funded beside the rest** compares the events SGA funds with all the others. *Compare* picks what: the share LNL
+  declined, the share canceled, how many days ahead they were put in, or how many crew-hours each one took. *Figures*
+  says how many events are behind each point. With only a few, one event can move it a lot.
+
+
+Services
+--------
+
+- **What the value is made of** splits what each year's work was worth into the services by category, extras, and LNL's
+  fee on sub-rentals.
+- **Fees and discounts** has a row for each and a box for each year. *Count* is how many events had it, or the dollars it
+  took off or added.
+- **Services booked** shows how many events booked each service of one category. Pick the category with *Service*. Use it
+  to see events moving between the small, medium and large sizes.
+- **Prices across lists** shows what each service costs on every price list. It is the price lists themselves, so nothing
+  at the top changes it.
 
 
 Money
@@ -161,6 +177,8 @@ Things That Look Odd
 - **A mark with no bar** in *The typical event* means at least half the events came to the same price, as films do.
 - **A group missing from The typical event** had fewer than five events with a price. It is under *Figures*.
 - **The rental fee seems too low** in older years. Events on the original 15% discount were never charged one.
+- **A line that starts partway across** has nothing before that. Today's services, fees and discounts came in with the
+  FY26 price list, and SGA-funded events start in FY27.
 - **A dashed line with a number** marks a day that explains a change, such as a new price list. The words under the
   chart say what it is. They are added in the admin, under *Milestones*.
 - **Who stays, New people and Projectionist training aren't narrowed** by the menus at the top: only *Years* and
@@ -168,4 +186,4 @@ Things That Look Odd
 - **A yellow line at the top saying something "is not a choice here"** means the link you followed asked for something
   that isn't there any more, such as a building that was deleted. The page shows that menu's first choice.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

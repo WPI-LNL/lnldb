@@ -9,6 +9,7 @@ urlpatterns = [
     path('', views.page, {'key': 'overview'}, name='charts'),
     path('timing/', views.page, {'key': 'timing'}, name='timing'),
     path('clients/', views.page, {'key': 'clients'}, name='clients'),
+    path('services/', views.page, {'key': 'services'}, name='services'),
     path('money/', views.page, {'key': 'money'}, name='money'),
     path('crew/', views.page, {'key': 'crew'}, name='crew'),
     path('reports/', report_views.report_list, name='reports'),

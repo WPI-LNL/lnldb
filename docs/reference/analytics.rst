@@ -3,9 +3,11 @@ Analytics
 
 Charts and reports that show officers how LNL is doing. There is a tab of charts for each topic. *Overview* has how many
 events, when, who for and what they booked, and one term against another. *Timing* has when LNL is busy and how far
-ahead people ask. *Clients* has who comes back and where events are. *Money* has what the work was worth, what a typical
-event comes to and what sub-rentals cost. *Crew* has the hours worked, who stays, and crew chiefs and their reports.
-*Reports* has tables to print or download. The plan and its decisions are in ``docs/plans/event-analytics.md``.
+ahead people ask. *Clients* has who comes back, where events are, and SGA-funded events beside the rest. *Services* has
+what the work was made of, what is booked, fees and discounts, and each service's price on every price list. *Money* has
+what the work was worth, what a typical event comes to and what sub-rentals cost. *Crew* has the hours worked, who
+stays, and crew chiefs and their reports. *Reports* has tables to print or download. The plans and their decisions are in ``docs/plans/event-analytics.md`` and
+``docs/plans/analytics-before-snipe.md``.
 
 How it works
 ------------
@@ -20,8 +22,8 @@ How it works
 - Nothing worked out is saved to be read back. The database holds only what people typed or chose to keep: milestones,
   the lists that sort charges, what somebody said a charge was for, what an hour of a volunteer's work is valued at,
   and the reports somebody kept a copy of.
-- A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``money.py``, ``crew.py``) with a ``TITLE``,
-  ``selects``, a ``load``, its ``CHARTS``, ``tiles`` and ``NOTES``. ``analytics/charts.py`` says what each is, and has
+- A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``services.py``, ``money.py``, ``crew.py``) with a
+  ``TITLE``, ``selects``, a ``load``, its ``CHARTS``, ``tiles`` and ``NOTES``. ``analytics/charts.py`` says what each is, and has
   what the tabs share. One view (``analytics.views.page``) and one template draw them all, from ``views.TABS``.
 - A tab loads what it reads once and hands it to every chart. For the tabs that read events that is
   ``analytics.charts.load``, which calls ``finance.activity.load_work`` without their bills or one-off charges. *Money*
@@ -29,7 +31,7 @@ How it works
   its parts when a chart first asks for it, so one chart's file reads only what that chart draws.
 - Only the days a chart reads are loaded (``charts.stretches``): last fiscal year and this one, the older years asked
   for, and the two terms of *One term against another* where those are older still.
-- Prices are most of what a load costs, so a tab loads them only where a chart reads them: *Money* for every event,
+- Prices are most of what a load costs, so a tab loads them only where a chart reads them: *Money* and *Services* for every event,
   *Overview* for last fiscal year and this one, and for the older years only when its first chart counts service value.
   *Timing* and *Clients* load none. An event loaded without them has ``lines`` of ``None``. ``Work.booked`` still says
   what it booked where the tab asked for that.
@@ -95,7 +97,7 @@ over. *Charges* has the menu too, and a report's link to *To check* or *Charges*
 *Years* is how many fiscal years are covered: 3, 5 or 10. It is at the top of every tab but *Overview*, where only the
 first chart reads it.
 
-*Service value* is at the top of *Overview* and *Money*. It adds LNL's fee on sub-rentals (``Work.rental_fee``) to
+*Service value* is at the top of *Overview* and *Money*, and on the one chart of *Services* that reads it. It adds LNL's fee on sub-rentals (``Work.rental_fee``) to
 service value or leaves it out (``?fee=without``). The page opens with it. The reports leave it out, so *Without rental
 fee* is the one to compare with them. Only an event that was charged the fee adds one: the original discount system
 (``uses_new_discounts`` off) never did. The gear's own cost is never counted. With the fee, service value is close to
@@ -172,6 +174,30 @@ The Clients tab
 - **Where events are.** The ten busiest buildings this fiscal year, beside the same dates of last year.
 - **What each building books.** A heatmap of the events in the ten busiest buildings that used each service, over the
   years chosen.
+- **SGA-funded beside the rest.** By term or year, one of four things (*Compare*) for the events SGA funds and for the
+  others. *Declined* and *Canceled* are a percent of every event put in that would have started by now, whatever became
+  of it (``clients._put_in`` asks for those itself, since the rest of the page loads only events held). *Days of notice*
+  is the middle event's (``timing.days_ahead``), and *Crew-hours an event* is the average of the events with hours in
+  (``crew.hours_on``). How many events are behind each figure is in the table. It has no links to *Events*, which lists
+  only events held.
+
+The Services tab
+----------------
+
+``/db/analytics/services/``. Every figure but the last chart's is read from the events, at the prices
+``finance/activity.py`` works out. The tiles are services booked, extras booked, what discounts took off and what fees
+added.
+
+- **What the value is made of.** A bar for each fiscal year: the services by category, every extra as one part, and the
+  rental fee when service value has it. The parts add up to the service value on *Money*.
+- **Fees and discounts.** A heatmap with a row for each discount and then each fee, and a column for each year: how many
+  events it was on, or what it took off or added (*Count*). The figures are the amounts the price was made with
+  (``Work.adjustments``), so one that covered nothing on an event isn't counted there. The 15% for lighting and sound
+  together, from before price lists had discounts, is a rule in code and has a row of its own.
+- **Services booked.** The events that booked each service of one category, by term or year. An event that booked
+  several counts under each, and once in *Other*.
+- **Prices across lists.** The price of each service of a category on the six newest price lists. It reads the price
+  lists and no event, so the menus at the top don't change it.
 
 The Money tab
 -------------
@@ -286,7 +312,7 @@ totals still hold. *Events* narrowed to one client has no such line and leaves t
 
 *SGA-funded work* (``reports.sga_report``) is every SGA-funded event of a period (``Work.is_sga_funded``, the box on the
 event) by client. *Charged* is ``Work.charged``, *Not charged* the full price less that, and crew-hours the hours typed
-in, less the rows the Crew tab leaves out (``reports.hours_on``).
+in, less the rows the Crew tab leaves out (``crew.hours_on``).
 
 **A kept copy** (``analytics.models.KeptReport``, on the base finance's copies share, ``finance.kept.KeptCopy``) is a report's CSV as it was when somebody clicked `Keep a copy`
 (``report_views.keep``, a POST to ``keep/`` under the report's address, with the same choices), with who and when. Nothing reads one to work anything out.
@@ -323,7 +349,7 @@ are formulas over them, and *Read me*. Changing a client's type or a price there
 the site. The type is picked from a list, because the summaries look for its exact words. Anything a person typed is
 written as text, so it can't run as a formula. An event the reader can't see keeps its row, without its name or client,
 and a multi-bill's charge says *Multi-bill* and names no event. An event's crew-hours are the Crew tab's
-(``reports.hours_on``: no impossible row, and only kinds that count toward activation) and its days of notice Timing's
+(``crew.hours_on``: no impossible row, and only kinds that count toward activation) and its days of notice Timing's
 (``timing.days_ahead``), so the file agrees with both.
 
 What the work was worth
@@ -506,6 +532,14 @@ The Timing tab's charts
 The Clients tab's charts
 ------------------------
 .. automodule:: analytics.clients
+    :members:
+    :undoc-members:
+
+-----
+
+The Services tab's charts
+-------------------------
+.. automodule:: analytics.services
     :members:
     :undoc-members:
 

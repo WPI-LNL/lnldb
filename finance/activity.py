@@ -27,6 +27,7 @@ together.
 import datetime
 import decimal
 from collections import OrderedDict
+from typing import NamedTuple
 
 from django.db.models import Prefetch, Q, prefetch_related_objects
 from django.utils import timezone
@@ -238,6 +239,26 @@ class Line:
         return self.category.name if self.category is not None else 'Other'
 
 
+class Adjustment(NamedTuple):
+    """
+    What one discount took off a show, or one fee added: which, by its pk (the
+    original 15% discount, which is a rule and not a row, has none), and how
+    much, always above zero.
+    """
+    kind: str
+    pk: object
+    amount: decimal.Decimal
+
+    @property
+    def key(self):
+        """ Which one it is, across shows. """
+        return (self.kind, self.pk)
+
+
+#: The kinds of :class:`Adjustment`.
+DISCOUNT, FEE = 'discount', 'fee'
+
+
 def _allocate(amount, weights):
     """
     ``amount`` split across ``weights`` in proportion, to the cent, adding up
@@ -268,15 +289,17 @@ def _percent_of(total, percent):
     return value.quantize(CENT, rounding=decimal.ROUND_DOWN)
 
 
-def _lines_2019(event, book):
+def _lines_2019(event, book, applied=None):
     """
     A 2019 event's services and extras, priced and with discounts and fees
-    shared out. A frozen price wins, and so does a frozen category.
+    shared out. A frozen price wins, and so does a frozen category. What each
+    discount and fee came to is added to the list ``applied``, if there is
+    one, as an :class:`Adjustment`.
     """
     from events.models import Category
 
     pricelist = event.pricelist_id
-    lines = []
+    lines, applied = [], [] if applied is None else applied
     for service, cost, *frozen in event.priced_services:
         if cost is None and pricelist:
             cost = book.services.get((service.pk, pricelist))
@@ -297,12 +320,13 @@ def _lines_2019(event, book):
             total = sum((line.amount for line in covered), ZERO)
             discount = (total * OLD_DISCOUNT_RATE).quantize(CENT, rounding=decimal.ROUND_DOWN)
             _share_out(covered, discount, -1)
+            applied.append(Adjustment(DISCOUNT, None, discount))
         return lines
 
     # Event2019.get_discount_values and get_fee_values: each one only with a
     # frozen rate or a price list that gives it one, over the categories it names.
-    for rows, rates, sign in ((event.priced_discounts, book.discounts, -1),
-                              (event.priced_fees, book.fees, 1)):
+    for kind, rows, rates, sign in ((DISCOUNT, event.priced_discounts, book.discounts, -1),
+                                    (FEE, event.priced_fees, book.fees, 1)):
         for adjustment, percent, categories in rows:
             if percent is None and pricelist:
                 percent = rates.get((adjustment, pricelist))
@@ -311,7 +335,9 @@ def _lines_2019(event, book):
             covered = [line for line in lines if line.priced_as[0] in categories]
             total = sum((line.amount for line in covered), ZERO)
             if total:
-                _share_out(covered, _percent_of(total, percent), sign)
+                amount = _percent_of(total, percent)
+                _share_out(covered, amount, sign)
+                applied.append(Adjustment(kind, adjustment, amount))
     return lines
 
 
@@ -326,11 +352,12 @@ def _lighting_and_sound(event):
     return [service for service, _ in event.priced_services[:2]] if event.lighting_id and event.sound_id else []
 
 
-def _lines_legacy(event):
+def _lines_legacy(event, applied):
     """
     A 2012 event's services and extras, as ``Event.cost_total`` prices them:
     list prices, extras only in the four categories it counts, and 15% off the
-    lighting and sound services when the show has both.
+    lighting and sound services when the show has both, which is added to the
+    list ``applied``.
     """
     lines = [Line(Line.SERVICE, service, service.category, 1, service.base_cost)
              for service, _ in event.priced_services]
@@ -340,6 +367,7 @@ def _lines_legacy(event):
     if both:
         discount = money(sum(service.base_cost for service in both) * OLD_DISCOUNT_RATE)
         _share_out(lines[:2], discount, -1)
+        applied.append(Adjustment(DISCOUNT, None, discount))
     return lines
 
 
@@ -391,15 +419,17 @@ class Work:
     One show: who it was for, what LNL brought to it, and what that was worth.
 
     ``lines`` is ``None`` for a show loaded without its prices, which can be
-    counted and placed but has no value. Its hired gear, one-off charges and
+    counted and placed but has no value. ``adjustments`` is what each discount
+    and fee on it came to (:class:`Adjustment`). Its hired gear, one-off charges and
     own gear are added up when first asked for, so a show loaded without them
     (:func:`load_work` with ``costs=False``) fails loudly there instead of
     reading as $0.
     """
 
-    def __init__(self, event, lines, billed):
+    def __init__(self, event, lines, billed, adjustments=()):
         self.event = event
         self.lines = lines
+        self.adjustments = adjustments
         self.billed = billed
         self.day = timezone.localtime(event.datetime_start).date()
         self.is_sga_funded = getattr(event, 'is_sga_funded', False)
@@ -562,12 +592,13 @@ def load_work(first=None, last=None, today=None, billed=True, related=(), priced
         price_multibilled(shows, prices, loaded=shows)
     cache = {'prices': prices}
 
-    def lines(event):
-        if not priced:
-            return None
-        return _lines_2019(event, prices.book) if isinstance(event, Event2019) else _lines_legacy(event)
-
-    out = [Work(event, lines(event), event_billed(event, cache)[0] if billed else None) for event in shows]
+    out = []
+    for event in shows:
+        lines, applied = None, []
+        if priced:
+            lines = (_lines_2019(event, prices.book, applied) if isinstance(event, Event2019)
+                     else _lines_legacy(event, applied))
+        out.append(Work(event, lines, event_billed(event, cache)[0] if billed else None, applied))
     out.sort(key=lambda work: (work.event.datetime_start, work.event.pk))
     return out
 

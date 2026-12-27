@@ -21,13 +21,13 @@ from finance.models import money
 from finance.reports import csv_cell
 from finance.downloads import csv_response
 
-from . import charts, clients, crew, overview, timing
+from . import charts, clients, crew, overview, services, timing
 from . import money as money_tab
 from .charts import FUNDING, TYPE, Select
 from .models import Milestone
 
 #: Each tab's module, by its key in ``urls.py``. What a tab has to have is at the top of ``charts.py``.
-TABS = {'overview': overview, 'timing': timing, 'clients': clients, 'money': money_tab, 'crew': crew}
+TABS = {'overview': overview, 'timing': timing, 'clients': clients, 'services': services, 'money': money_tab, 'crew': crew}
 #: What the partition switch can say (``events.models.projection_q``).
 PARTITION = ('show', 'hide', 'only')
 #: What the address carries that isn't a choice to keep.
