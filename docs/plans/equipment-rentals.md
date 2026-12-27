@@ -45,7 +45,7 @@ tab's *Edit rentals*). They stay as they are, except for their name on screen (R
    lists show what is still out, and a returned rental with something not back says so. Tests, docs.
 3. **Sub-rentals on screen (R7).** Labels only. Small, and can go first if wanted.
 
-Later, not planned yet: R4's price list or Snipe-IT prices.
+Later: R4's prices, read from Snipe-IT (`pricing.md`, Phase 1).
 
 ## Open questions
 

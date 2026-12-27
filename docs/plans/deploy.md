@@ -86,7 +86,7 @@ Filled in during Stage 2. From the Django upgrade plan: log in and out through M
 - Merge into `master` (the repository's main branch), and settle where branches come from (`CLAUDE.md` names `dev`, which GitHub does not have).
 
 ## Long-term projects, after the deploy
-Slack integration (including the old TODO to add new active members to the active channel, `accounts/views.py`), Snipe-IT integration, SharePoint integration, the event intake forms, quoting on the web, moving to PostgreSQL, and moving to RHEL 9 with a newer Python and WeasyPrint. Event series (`event-series.md`) stays parked.
+Slack integration (including the old TODO to add new active members to the active channel, `accounts/views.py`), Snipe-IT integration, prices, wear and depreciation worked out from the gear in it (`pricing.md`, which lists everything that waits), SharePoint integration, the event intake forms, quoting on the web, moving to PostgreSQL, and moving to RHEL 9 with a newer Python and WeasyPrint. Event series (`event-series.md`) stays parked.
 
 ## Progress
 - 2026-12-16: written from the maintainer's road map.

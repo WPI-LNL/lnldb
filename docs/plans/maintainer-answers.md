@@ -15,7 +15,7 @@ Asked 2026-12-24 and 25, while the agent files were checked against the code. St
 - **No hardcoded vocabularies,** still. A list found in code is a debt to fix, not an exception. The membership numbers are settings, and group names, PIT short names and service category names are read by role and purpose (`admin.md`).
 - **Real data:** rooms, services and types may be real. Prices, people, clients, events and money never are, nor anything that seems sensitive.
 - **Permissions go on the Officer group.** No groups for elected offices. The helper-role groups stay and hold less than Officer.
-- **After the deploy:** a client request form, equipment checkout through Snipe-IT, and more Slack.
+- **After the deploy:** a client request form, equipment checkout through Snipe-IT, and more Slack. Also gear values, the rental price list, wear and depreciation, all read from Snipe-IT once it is accurate (`pricing.md`, 2026-12-27).
 
 ## Events
 
