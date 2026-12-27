@@ -1,0 +1,400 @@
+"""Calls for crew chief interest, exec's side: making a call, putting events and groups in it, its cards, and moving it
+from draft to closed (docs/plans/cc-interest.md, Phase 1)."""
+import datetime
+
+from django.contrib.auth.models import Group, Permission
+from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from django.utils import timezone
+
+from data.tests.util import ViewTestCase
+from events import calls
+from events.models import (CallAnswer, CallChoice, CallReply, CallOption, CallQuestion, CrewCall, Event2019,
+                           EventGroup, EventKind, EventOccurrence, OptionAnswer, Position)
+from events.states import State
+
+from .generators import (CategoryFactory, crew_row, Event2019Factory, ServiceFactory, ServiceInstanceFactory,
+                         UserFactory)
+
+DAY = datetime.timedelta(days=1)
+# A one-pixel GIF, for the picture
+GIF = (b'GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00'
+       b'\x01\x00\x01\x00\x00\x02\x02D\x01\x00;')
+
+
+class CallTests(ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('make_crew_calls', 'view_events')))
+        self.sound = CategoryFactory.create(name='Sound', order=1)
+        self.lights = CategoryFactory.create(name='Lighting', order=2)
+        self.call = calls.start(self.user, CrewCall(title='C term'))
+
+    def show(self, name, days=10, services=(), **values):
+        start = timezone.now() + days * DAY
+        event = Event2019Factory.create(**dict(dict(
+            event_name=name, state=State.CONFIRMED, datetime_start=start, datetime_end=start + DAY / 8,
+            visibility='members'), **values))
+        for category in services:
+            ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=category))
+        return event
+
+    def test_each_event_gets_its_own_copy_of_the_standard_questions(self):
+        standard = CallQuestion.objects.filter(call__isnull=True, option__isnull=True)
+        self.assertFalse(self.call.questions.exists())  # the four seeded are all asked about each event
+        option = calls.add(self.call, event=self.show('Concert', services=[self.sound]))
+        self.assertEqual(option.questions.count(), standard.filter(active=True).count())
+        self.assertTrue(option.questions.filter(kind=CallQuestion.DEPARTMENTS, required=True).exists())
+        standard.update(text='Changed')
+        self.assertFalse(option.questions.filter(text='Changed').exists())
+        once = standard.first()
+        standard.exclude(pk=once.pk).update(active=False)
+        standard.filter(pk=once.pk).update(per_event=False)
+        later = calls.start(self.user, CrewCall(title='Later'))
+        self.assertEqual([question.text for question in later.questions.all()], ['Changed'])
+        self.assertFalse(calls.add(later, event=self.show('Gala', services=[self.sound])).questions.exists())
+
+    def test_an_event_starts_with_a_choice_for_each_department_it_books(self):
+        option = calls.add(self.call, event=self.show('Concert', services=[self.lights, self.sound, self.sound]))
+        self.assertEqual([str(choice) for choice in option.choices.all()], ['Sound', 'Lighting'])
+        self.assertEqual(option.services.count(), 3)
+        card = calls.card(option)
+        self.assertEqual([len(choice.booked) for choice in card['choices']], [2, 1])
+        self.assertEqual(card['departments'], [])
+        # a department with nothing to tick keeps its own line; a split one lists its services once, at its first
+        option.choices.filter(department=self.lights).delete()
+        option.choices.update(role='FOH')
+        CallChoice.objects.create(option=option, department=self.sound, role='Monitors', order=99)
+        card = calls.card(option)
+        self.assertEqual([len(choice.booked) for choice in card['choices']], [2, 0])
+        self.assertEqual([(str(department), len(services)) for department, services in card['departments']],
+                         [('Lighting', 1)])
+
+    def test_a_group_is_one_option_for_all_its_days(self):
+        group = EventGroup.objects.create(name='Orientation setup')
+        self.show('Day 1', group=group, services=[self.sound])
+        self.show('Day 2', days=11, group=group, services=[self.lights])
+        self.show('On its own')
+        self.show('A film', kind=EventKind.objects.get(purpose=EventKind.Purpose.FILM))
+        self.assertEqual([event.event_name for event in calls.upcoming_events()], ['On its own'])
+        self.assertEqual(list(calls.upcoming_groups()), [group])
+        option = calls.add(self.call, group=group)
+        self.assertEqual([str(choice) for choice in option.choices.all()], ['Sound', 'Lighting'])
+        self.assertEqual(len(calls.card(option)['events']), 2)
+
+    def test_adding_shows_where_each_event_and_group_stands(self):
+        self.show('Asked for', state=State.REQUESTED, visibility='officers', visibility_by_hand=True)
+        group = EventGroup.objects.create(name='Orientation setup')
+        self.show('Day 1', group=group)
+        self.show('Day 2', days=11, group=group, state=State.REQUESTED)
+        response = self.client.get(reverse('events:call-add', args=[self.call.pk]))
+        self.assertContains(response, 'Requested</span> <span class="lnl-tag lnl-tag-warn">Members can')
+        self.assertContains(response, '1 of 2 confirmed')
+
+    def test_what_exec_is_warned_of(self):
+        hidden = calls.add(self.call, event=self.show('Hidden', state=State.REQUESTED, visibility='officers',
+                                                      visibility_by_hand=True))
+        self.assertFalse(calls.members_see(hidden))
+        self.assertEqual(calls.warnings(hidden), [
+            "Members can't see this event yet, so it is left off their view of the call.", "Not confirmed yet.",
+            "Nothing to tick: it books no services yet. Add a department."])
+        self.assertEqual(calls.warnings(calls.add(self.call, event=self.show('Fine', services=[self.sound]))), [])
+
+    def test_the_moves(self):
+        for to in (CrewCall.PUBLISHED, CrewCall.OPEN, CrewCall.CLOSED, CrewCall.OPEN):
+            calls.move(self.call, to)
+        self.assertEqual(self.call.state, CrewCall.OPEN)
+        with self.assertRaises(calls.Refused):
+            calls.move(self.call, CrewCall.DRAFT)
+
+    def test_a_call_closes_at_its_time_and_reopening_clears_it(self):
+        self.call.closes = timezone.now() - DAY
+        self.call.status = CrewCall.PUBLISHED
+        with self.assertRaises(calls.Refused):
+            calls.move(self.call, CrewCall.OPEN)  # its time has already passed
+        self.call.status = CrewCall.OPEN
+        self.assertEqual(self.call.state, CrewCall.CLOSED)
+        calls.move(self.call, CrewCall.OPEN)
+        self.assertIsNone(self.call.closes)
+        self.assertEqual(self.call.state, CrewCall.OPEN)
+
+    def test_only_a_draft_is_deleted(self):
+        url = reverse('events:call-delete', args=[self.call.pk])
+        calls.move(self.call, CrewCall.PUBLISHED)
+        self.client.post(url)
+        self.assertTrue(CrewCall.objects.filter(pk=self.call.pk).exists())
+        calls.move(self.call, CrewCall.DRAFT)
+        self.client.post(url)
+        self.assertFalse(CrewCall.objects.filter(pk=self.call.pk).exists())
+
+    def test_the_pages_need_the_permission(self):
+        option = calls.add(self.call, event=self.show('Concert', services=[self.sound]))
+        pages = [reverse('events:call-new'), reverse('events:call-edit', args=[self.call.pk]),
+                 reverse('events:call-add', args=[self.call.pk]), reverse('events:call-questions', args=[self.call.pk]),
+                 reverse('events:call-option', args=[option.pk])]
+        for page in pages + [self.call.get_absolute_url()]:
+            self.assertOk(self.client.get(page))
+        self.user.user_permissions.remove(Permission.objects.get(codename='make_crew_calls'))
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+        for page in pages:
+            self.assertOk(self.client.get(page), 403)
+        # A member is sent to the members' page, where a draft isn't there yet
+        answer = reverse('events:call-answer', args=[self.call.pk])
+        self.assertRedirects(self.client.get(self.call.get_absolute_url()), answer, target_status_code=404)
+        self.assertNotContains(self.client.get(reverse('events:calls')), 'C term')
+
+    def test_making_a_call_and_adding_events(self):
+        self.client.post(reverse('events:call-new'), {'title': 'D term', 'intro': 'Pick what you like'})
+        made = CrewCall.objects.get(title='D term')
+        self.assertEqual(made.made_by, self.user)
+        self.assertEqual(made.state, CrewCall.DRAFT)
+        event = self.show('Concert', services=[self.sound])
+        hidden = self.show('Hidden', visibility='officers', visibility_by_hand=True)
+        response = self.client.post(reverse('events:call-add', args=[made.pk]), {'events': [event.pk, hidden.pk]},
+                                    follow=True)
+        self.assertContains(response, "Members can&#x27;t see Hidden yet")
+        self.assertEqual(made.options.count(), 2)
+        self.assertNotContains(self.client.get(reverse('events:call-add', args=[made.pk])), 'Concert')
+
+    def test_splitting_a_department_and_adding_a_question_on_a_card(self):
+        option = calls.add(self.call, event=self.show('Concert', services=[self.sound]))
+        choice = option.choices.get()
+        data = {
+            'order': 10, 'picture': SimpleUploadedFile('stage.gif', GIF, 'image/gif'),
+            'choices-TOTAL_FORMS': 2, 'choices-INITIAL_FORMS': 1, 'choices-MIN_NUM_FORMS': 0,
+            'choices-MAX_NUM_FORMS': 1000,
+            'choices-0-id': choice.pk, 'choices-0-option': option.pk, 'choices-0-department': self.sound.pk,
+            'choices-0-role': 'FOH', 'choices-0-pitch': 'A big mix',
+            'choices-1-option': option.pk, 'choices-1-department': self.sound.pk, 'choices-1-role': 'Monitors',
+            'questions-TOTAL_FORMS': 1, 'questions-INITIAL_FORMS': 0, 'questions-MIN_NUM_FORMS': 0,
+            'questions-MAX_NUM_FORMS': 1000,
+            'questions-0-text': 'Which night?', 'questions-0-kind': 'ticks', 'questions-0-choices': 'Fri\nSat'}
+        self.assertRedirects(self.client.post(reverse('events:call-option', args=[option.pk]), data),
+                             self.call.get_absolute_url() + '#option-%d' % option.pk)
+        self.assertEqual([str(choice) for choice in option.choices.all()], ['Sound (FOH)', 'Sound (Monitors)'])
+        night = option.questions.get(text='Which night?')
+        self.assertEqual(night.choice_list, ['Fri', 'Sat'])
+        self.assertNotIn(night, self.call.questions.all())
+        event = Event2019.objects.get(pk=option.event_id)  # the picture is the event's, for its slides too
+        self.assertOk(self.client.get(event.picture.url), binary=True)
+        self.assertContains(self.client.get(self.call.get_absolute_url()), 'A big mix')
+
+    def test_a_card_lists_the_parts_on_the_calendar_or_the_groups_events(self):
+        event = self.show('Concert', services=[self.sound])
+        EventOccurrence.objects.create(event=event, name='Rehearsal', start=event.datetime_start - DAY,
+                                       end=event.datetime_start - DAY / 2)
+        EventOccurrence.objects.create(event=event, name='Load-in', start=event.datetime_start - DAY,
+                                       end=event.datetime_start - DAY / 2, display_on_cal=False)
+        calls.add(self.call, event=event)
+        group = EventGroup.objects.create(name='Fest')
+        self.show('Fest night one', group=group, services=[self.sound])
+        calls.add(self.call, group=group)
+        page = self.client.get(self.call.get_absolute_url())
+        self.assertContains(page, 'Rehearsal · ')
+        self.assertNotContains(page, 'Load-in')
+        self.assertContains(page, 'Fest night one · ')
+
+    def test_tick_boxes_need_their_list(self):
+        data = {'questions-TOTAL_FORMS': 1, 'questions-INITIAL_FORMS': 0, 'questions-MIN_NUM_FORMS': 0,
+                'questions-MAX_NUM_FORMS': 1000, 'questions-0-text': 'Which?', 'questions-0-kind': 'ticks'}
+        response = self.client.post(reverse('events:call-questions', args=[self.call.pk]), data)
+        self.assertContains(response, 'List what can be ticked')
+
+    def test_removing_a_card(self):
+        option = calls.add(self.call, event=self.show('Concert', services=[self.sound]))
+        self.client.post(reverse('events:call-option-remove', args=[option.pk]))
+        self.assertFalse(self.call.options.exists())
+        self.assertFalse(CallChoice.objects.exists())
+
+
+class AnswerTests(ViewTestCase):
+    """Phase 2: members reading a call and answering it."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        self.user.groups.add(Group.objects.get_or_create(name='Active')[0])
+        self.sound = CategoryFactory.create(name='Sound', order=1)
+        exec_ = UserFactory.create()
+        self.call = calls.start(exec_, CrewCall(title='C term'))
+        start = timezone.now() + 10 * DAY
+        self.event = Event2019Factory.create(event_name='Concert', state=State.CONFIRMED, datetime_start=start,
+                                             datetime_end=start + DAY / 8, visibility='members')
+        ServiceInstanceFactory.create(event=self.event, service=ServiceFactory.create(category=self.sound))
+        self.option = calls.add(self.call, event=self.event)
+        self.foh = self.option.choices.get()
+        self.foh.role = 'FOH'
+        self.foh.save()
+        self.monitors = CallChoice.objects.create(option=self.option, department=self.sound, role='Monitors')
+        self.night = CallQuestion.objects.create(option=self.option, text='Which night?', kind='ticks',
+                                                 choices='Fri\nSat', required=True)
+        self.page = reverse('events:call-answer', args=[self.call.pk])
+        self.services = self.option.questions.get(kind=CallQuestion.DEPARTMENTS)
+
+    def post(self, **values):
+        data = {'q%d' % self.services.pk: ['Sound'], 'o%d' % self.option.pk: [self.foh.pk, self.monitors.pk],
+                'q%d' % self.night.pk: ['Sat']}
+        data.update(values)
+        return self.client.post(self.page, data)
+
+    def test_members_read_it_once_published_and_answer_once_open(self):
+        self.assertOk(self.client.get(self.page), 404)
+        calls.move(self.call, CrewCall.PUBLISHED)
+        self.assertContains(self.client.get(self.page), 'Answers open soon')
+        self.assertContains(self.client.get(reverse('events:calls')), 'C term')
+        self.assertOk(self.post(), 403)
+        calls.move(self.call, CrewCall.OPEN)
+        self.assertEqual(calls.waiting(self.user), [self.call])
+        self.assertContains(self.client.get(reverse('home')), 'Want to be a crew chief?')
+        self.assertRedirects(self.post(), self.page)
+        answer = CallAnswer.objects.get(call=self.call, person=self.user)
+        mine = answer.options.get()
+        self.assertEqual(set(mine.choices.all()), {self.foh, self.monitors})
+        self.assertEqual(answer.replies.get(question=self.night).text, 'Sat')
+        self.assertEqual(answer.replies.get(question=self.services).text, 'Sound')
+        self.assertEqual(calls.waiting(self.user), [])
+        calls.move(self.call, CrewCall.CLOSED)
+        self.assertOk(self.client.get(self.page), 404)
+
+    def test_changing_an_answer_and_unticking_everything(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        self.post()
+        self.post(**{'o%d' % self.option.pk: [], 'q%d' % self.night.pk: []})
+        self.assertEqual(CallAnswer.objects.count(), 1)
+        self.assertFalse(OptionAnswer.objects.exists())
+
+    def test_a_cards_required_question_only_for_those_who_tick_it(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        self.assertContains(self.post(**{'q%d' % self.night.pk: []}), 'Answer this for Concert, or untick it.')
+        self.assertFalse(CallAnswer.objects.exists())
+        self.assertRedirects(self.post(**{'q%d' % self.night.pk: [], 'o%d' % self.option.pk: []}), self.page)
+
+    def test_only_those_who_may_be_chief_answer(self):
+        self.user.groups.clear()
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        self.assertContains(self.client.get(self.page), 'Only active members, alumni and officers')
+        self.assertOk(self.post(), 403)
+        self.assertEqual(calls.waiting(self.user), [])
+
+    def test_a_card_with_nothing_to_tick_asks_nothing(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        self.option.choices.all().delete()
+        self.assertNotContains(self.client.get(self.page), 'Which night?')
+
+    def test_a_card_members_cant_see_is_left_off(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        self.event.picture = SimpleUploadedFile('stage.gif', GIF, 'image/gif')
+        self.event.save()
+        Event2019.objects.filter(pk=self.event.pk).update(visibility='officers')
+        self.assertNotContains(self.client.get(self.page), 'Concert')
+        self.assertOk(self.client.get(self.event.picture.url), 403)
+
+    def test_a_card_added_after_answering_is_marked(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        self.post()
+        CallAnswer.objects.update(changed_on=timezone.now() - DAY)
+        CallOption.objects.filter(pk=self.option.pk).update(added_on=timezone.now() - 2 * DAY)
+        self.assertNotContains(self.client.get(self.page), 'Added since you answered')
+        CallOption.objects.filter(pk=self.option.pk).update(added_on=timezone.now())
+        self.assertContains(self.client.get(self.page), 'Added since you answered')
+
+
+class ChoosingTests(ViewTestCase):
+    """Phase 3: exec reading the answers and making someone crew chief from them."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_events', 'see_crew_interest', 'assign_positions')))
+        self.sound = CategoryFactory.create(name='Sound', order=1)
+        self.call = calls.start(self.user, CrewCall(title='C term'))
+        self.event = self.show('Concert')
+        self.option = calls.add(self.call, event=self.event)
+        self.choice = self.option.choices.get()
+        self.choice.role = 'FOH'
+        self.choice.save()
+        self.member = UserFactory.create(email='member@example.com')
+        self.member.groups.add(Group.objects.get_or_create(name='Active')[0])
+        self.answer(self.member, self.choice, 'Did it last year')
+        self.page = reverse('events:call-answers', args=[self.call.pk])
+
+    def show(self, name, days=10, **values):
+        start = timezone.now() + days * DAY
+        event = Event2019Factory.create(**dict(dict(
+            event_name=name, state=State.CONFIRMED, datetime_start=start, datetime_end=start + DAY / 8,
+            visibility='members'), **values))
+        ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=self.sound))
+        return event
+
+    def answer(self, person, choice, reply=''):
+        answer = CallAnswer.objects.get_or_create(call=self.call, person=person)[0]
+        OptionAnswer.objects.create(answer=answer, option=choice.option).choices.add(choice)
+        if reply:  # to the card's first question
+            CallReply.objects.create(answer=answer, question=choice.option.questions.first(), text=reply)
+
+    def test_the_page_and_who_sees_it(self):
+        response = self.client.get(self.page)
+        self.assertContains(response, 'Did it last year')
+        self.assertContains(response, 'ticked 1 in all')
+        self.user.user_permissions.remove(Permission.objects.get(codename='see_crew_interest'))
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+        self.assertOk(self.client.get(self.page), 403)
+
+    def test_making_someone_chief_tells_nobody_unless_asked(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.page, {'choice': self.choice.pk, 'person': self.member.pk})
+        row = self.event.positions.get(person=self.member)
+        self.assertEqual((row.tier, row.role, row.department), (Position.CHIEF, 'FOH', self.sound))
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(calls.holders(self.choice), [self.member])
+        other = UserFactory.create(email='other@example.com')
+        other.groups.add(Group.objects.get(name='Active'))
+        lights = CallChoice.objects.create(option=self.option, department=CategoryFactory.create(name='Lighting'))
+        self.answer(other, lights)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.page, {'choice': lights.pk, 'person': other.pk, 'tell': '1'})
+        self.assertEqual([message.to for message in mail.outbox], [['other@example.com']])
+
+    def test_a_wanted_row_is_filled_and_crew_in_the_department_keep_their_row(self):
+        wanted = crew_row(event=self.event, tier=Position.CHIEF, departments=[self.sound])
+        calls.give(self.choice, self.member)
+        wanted.refresh_from_db()
+        self.assertEqual((wanted.person, wanted.role), (self.member, 'FOH'))
+        other = UserFactory.create()
+        other.groups.add(Group.objects.get(name='Active'))
+        theirs = crew_row(event=self.event, person=other, departments=[self.sound], roles=['A2'])
+        calls.give(self.choice, other)
+        theirs.refresh_from_db()
+        self.assertEqual((theirs.tier, theirs.role), (Position.CHIEF, 'A2'))
+
+    def test_only_someone_who_may_be_chief_and_ticked_it(self):
+        stranger = UserFactory.create()
+        self.client.post(self.page, {'choice': self.choice.pk, 'person': stranger.pk})
+        self.assertFalse(self.event.positions.filter(person=stranger).exists())
+        self.member.groups.clear()
+        with self.assertRaises(calls.Refused):
+            calls.give(self.choice, self.member)
+
+    def test_a_group_gets_one_chief_for_all_its_days(self):
+        group = EventGroup.objects.create(name='Orientation setup')
+        days = [self.show('Day 1', group=group), self.show('Day 2', days=11, group=group)]
+        choice = calls.add(self.call, group=group).choices.get()
+        calls.give(choice, self.member)
+        self.assertTrue(group.positions.filter(person=self.member, tier=Position.CHIEF).exists())
+        for day in days:
+            self.assertTrue(day.positions.filter(person=self.member, tier=Position.CHIEF).exists())
+        self.assertEqual(calls.holders(choice), [self.member])
+
+    def test_home_counts_the_answers_for_exec(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        page = self.client.get(reverse('home'))
+        self.assertContains(page, 'Crew chief calls open')  # the VP's section, beside Crew wanted
+        self.assertContains(page, reverse('events:call-answers', args=[self.call.pk]))
+        self.assertNotContains(page, 'answers so far')

@@ -425,6 +425,10 @@ def _more_links(user, event):
     if getattr(event, 'event_id', None):  # only a 2019 event has one, once 25Live knows it
         links.append({'label': "Open in 25Live", 'icon': 'box-arrow-up-right', 'new_tab': True,
                       'url': 'https://25live.collegenet.com/pro/wpi#!/home/event/%s/details' % event.event_id})
+    if isinstance(event, Event2019) and (user.has_perm('events.make_slide_decks')
+                                         or user.has_perm('events.make_crew_calls')):
+        links.append({'label': "Picture for calls and slides", 'url': reverse('events:picture-edit', args=[event.pk]),
+                      'icon': 'image'})
     if user.has_perm('events.add_raw_event'):
         links.append({'label': "Duplicate", 'url': reverse('events:duplicate', args=[event.pk]), 'icon': 'copy'})
     return links

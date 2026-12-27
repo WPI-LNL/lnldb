@@ -656,6 +656,17 @@ class ReportPromptAdmin(VersionAdmin):
     list_editable = ('order',)
 
 
+class CallQuestionAdmin(admin.ModelAdmin):
+    """The standard questions calls for crew chiefs start with: asked about each event, or once in the call. A call keeps
+    its own copies, so a change here reaches only calls made, and events added, after it."""
+    list_display = ('text', 'kind', 'per_event', 'required', 'active', 'order')
+    list_editable = ('per_event', 'required', 'active', 'order')
+    fields = ('text', 'kind', 'choices', 'per_event', 'required', 'active', 'order')
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(call__isnull=True, option__isnull=True)
+
+
 class OfficeHourAdmin(PicksMixin, CopiesMixin, admin.ModelAdmin):
     """Every officer's office hours, by term. Officers set their own on the Office hours page."""
     list_display = ('officer', 'term', 'day', 'hour_start', 'hour_end', 'location')
@@ -1078,6 +1089,7 @@ admin.site.register(models.Event2019, Event2019Admin)
 admin.site.register(models.BaseEvent, BaseEventAdmin)
 admin.site.register(models.CCReport, ReportAdmin)
 admin.site.register(models.ReportPrompt, ReportPromptAdmin)
+admin.site.register(models.CallQuestion, CallQuestionAdmin)
 admin.site.register(models.ClientCategory, ClientCategoryAdmin)
 admin.site.register(models.Organization, OrgAdmin)
 admin.site.register(models.OrganizationTransfer, OTAdmin)

@@ -311,6 +311,26 @@
         "surveyquestion"
       ],
       [
+        "add_callquestion",
+        "events",
+        "callquestion"
+      ],
+      [
+        "change_callquestion",
+        "events",
+        "callquestion"
+      ],
+      [
+        "delete_callquestion",
+        "events",
+        "callquestion"
+      ],
+      [
+        "view_callquestion",
+        "events",
+        "callquestion"
+      ],
+      [
         "add_serviceprompt",
         "events",
         "serviceprompt"
@@ -1154,6 +1174,16 @@
         "see_crew_interest",
         "events",
         "baseevent"
+      ],
+      [
+        "make_crew_calls",
+        "events",
+        "crewcall"
+      ],
+      [
+        "make_slide_decks",
+        "events",
+        "slidedeck"
       ],
       [
         "send_event_documents",

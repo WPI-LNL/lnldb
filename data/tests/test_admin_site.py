@@ -24,7 +24,7 @@ from data.models import HomeSection, QuickLink
 from data.tests.test_fixtures import avp_permissions
 from data.tests.util import ViewTestCase
 from events.admin import SeesAllOfAnEvent
-from events.models import BaseEvent, EventKind, Location, LocationRole, Organization, Quote
+from events.models import BaseEvent, CallQuestion, EventKind, Location, LocationRole, Organization, Quote
 from events.tests.generators import Event2019Factory, LocationFactory, OrgFactory, UserFactory
 from finance.models import FinanceSettings, ParsedTransaction, ProjectTag
 from helpers.admin import OneRowMixin, ReadOnlyAdmin
@@ -47,6 +47,8 @@ ABOUT_EVENTS = ('Events', 'Prices and services', 'Clients')
 #: The database refuses an entry that is spending and income at once, so a row of one is spending.
 SPENDING = {'amount': -1, 'non_event_revenue_type': None, 'linked_multibill': None, 'refund_of': None,
             'funding_request': None}
+#: The admin lists only the standard call questions, in no call and on no card.
+STANDARD_QUESTION = {'call': None, 'option': None}
 
 
 def a_row(model, depth=0):
@@ -55,7 +57,7 @@ def a_row(model, depth=0):
         return Event2019Factory.create()
     if model is User:
         return UserFactory.create()
-    n, values = next(number), dict(SPENDING if model is ParsedTransaction else {})
+    n, values = next(number), dict({ParsedTransaction: SPENDING, CallQuestion: STANDARD_QUESTION}.get(model, {}))
     for field in model._meta.concrete_fields:
         if field.name in values or (field.primary_key and not field.is_relation):
             continue

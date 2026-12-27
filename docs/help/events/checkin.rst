@@ -20,6 +20,15 @@ Ask to be a chief or assigned crew
 Click `I'm interested`, add a note for exec if it helps, and click `Ask for it`. You hear if you get it. Only exec and
 AVPs see who asked.
 
+At the start of a term, or for a big event, the VP asks who wants to be crew chief with a call instead. `Events` >
+`Crew chief calls` lists the calls that are out, and Home tells you when one is open. Each event lists its rehearsals and other parts with their times. Tick every
+department you would chief, and a few questions about that event open under it. Tick nothing on an
+event you don't want. You can change your answer until the call closes, and an event added after you answered is
+marked. Only active members, alumni and officers can answer, and only exec and AVPs see the answers.
+
+`Events` > `Slides` has the slides for each general body meeting once exec shares them: the events coming up, who is
+crew chief of each department, and where one is still wanted.
+
 Sign up as a stagehand
 ----------------------
 

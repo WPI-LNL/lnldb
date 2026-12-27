@@ -29,6 +29,7 @@ SECTIONS = (
         'events.EventRules',
         'events.ReportPrompt',
         'events.SurveyQuestion',
+        'events.CallQuestion',
     )),
     ('Prices and services', (
         'events.Pricelist',

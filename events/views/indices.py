@@ -10,7 +10,7 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import render, reverse
 from django.utils import timezone
 
-from events import surveys
+from events import calls, surveys
 from events.charts import SurveyChart
 from data.models import QuickLink
 from events import home
@@ -54,6 +54,7 @@ def admin(request):
     context['quick_links'] = QuickLink.objects.visible_to(request.user)
     # Asked on every visit until they agree or choose Not now (docs/plans/radios.md, R17)
     context['ask_repeater'] = request.user.is_lnl and request.user.repeater_agreement == ''
+    context['open_calls'] = calls.waiting(request.user)  # crew chief calls they may answer and haven't (C22)
 
     context['missing_roles'] = missing_roles() if request.user.is_superuser else []
 

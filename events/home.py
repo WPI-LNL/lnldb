@@ -517,6 +517,12 @@ def _for_running_events(user, now, allowed):
     if allowed('crew') and user.has_perm('events.view_events'):
         yield Section('crew', 'Crew wanted', **_top(_crew_wanted(user)), more_url=reverse('events:open-positions'),
                       more_label='Open positions', empty='No crew is wanted on coming events.')
+    if allowed('calls'):
+        from events import calls
+        counts = [(call.title, answered, reverse('events:call-answers', args=[call.pk]))
+                  for call, answered in calls.answer_counts(user)]
+        if counts:
+            yield Section('calls', 'Crew chief calls open', counts=counts, note='Answers so far')
     if allowed('access'):
         from access.bulk import waiting
         from access.models import TempIDRequest
