@@ -1,0 +1,7 @@
+{% extends parent %}
+{% comment %} Django's page that asks before deleting. When a row is kept, it says what to do instead, then why (helpers/admin.py's KeepsMixin). {% endcomment %}
+{% block delete_protected %}
+{% if instead %}<p>{{ instead }}</p>{% endif %}
+<p>The {{ object_name }} "{{ object }}" can't be deleted:</p>
+<ul id="deleted-objects">{{ reasons|unordered_list }}</ul>
+{% endblock %}

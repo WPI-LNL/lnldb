@@ -660,7 +660,7 @@ class SettleViewTests(FinanceViewTestCase):
         entry = self.txn.slices.get()
         version, = Version.objects.get_for_object(entry)
         self.assertEqual(version.field_dict['status'], TransactionStatus.SETTLED)
-        self.assertEqual(version.revision.get_comment(), 'Settled from the ingestion queue')
+        self.assertEqual(version.revision.get_comment(), 'Settled from the queue')
 
         with reversion.create_revision():
             entry.description = 'Gaff tape'

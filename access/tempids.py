@@ -230,7 +230,7 @@ def hand_over(request, card, user):
     request.status, request.put_in_by, request.put_in_on, request.card = TempIDRequest.DONE, user, timezone.now(), card
     request.save()
     tell([request.person], 'Your temp card',
-         'You have temp card %s for %s to %s. Please give it back to an officer once you are done.\n%s' % (
+         'You have temp card %s for %s to %s. Give it back to an officer once you are done.\n%s' % (
              card, request.starts, request.ends, link_to(request)))
 
 

@@ -11,9 +11,9 @@
 {% block page_sub %}<span class="d-none d-print-inline">{% if events.paginator %}{{ events.paginator.count }} event{{ events.paginator.count|pluralize }}{% endif %}</span>{% endblock %}
 {% block page_actions %}
     {% if events %}
-    <button type="button" class="btn btn-outline-secondary" id="showselect"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF select</button>
-    <button type="button" class="btn d-none btn-outline-secondary eventselect" id="submitselect-workorders" disabled>Get workorders</button>
-    <button type="button" class="btn d-none btn-outline-secondary eventselect" id="submitselect-bills" disabled>Get bills</button>
+    <button type="button" class="btn btn-outline-secondary" id="showselect"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Select for PDF</button>
+    <button type="button" class="btn d-none btn-outline-secondary eventselect" id="submitselect-workorders" disabled><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Get workorders</button>
+    <button type="button" class="btn d-none btn-outline-secondary eventselect" id="submitselect-bills" disabled><i class="bi bi-receipt" aria-hidden="true"></i> Get bills</button>
     {% endif %}
 {% endblock %}
 
@@ -73,13 +73,13 @@
     </p>
 {% else %}
 <div class="lnl-table-wrap">
-        <table class="table lnl-table lnl-stack-table event-list" id="event-table">
+        <table class="table table-hover lnl-table lnl-stack-table event-list" id="event-table">
             <thead>
             <tr>
-                <th class="d-none eventselect"><span class="visually-hidden">Select</span></th>
+                <th scope="col" class="d-none eventselect"><span class="visually-hidden">Select</span></th>
                 {% for field in cols %}
                     {% with down='-'|add:field.name %}
-                    <th scope="col" data-col="{{ field.name }}"{% if request.GET.sort == field.name %} aria-sort="ascending"{% elif request.GET.sort == down %} aria-sort="descending"{% endif %}>
+                    <th scope="col" data-col="{{ field.name }}"{% if field.figure %} class="lnl-num"{% endif %}{% if request.GET.sort == field.name %} aria-sort="ascending"{% elif request.GET.sort == down %} aria-sort="descending"{% endif %}>
                         {% if field.sortable %}
                             {# One click sorts by the column, a second reverses it; the arrow shows which way, and aria-sort on the heading says it. #}
                             <a class="lnl-sort" href="{% if request.GET.sort == field.name %}{% append_to_get sort=down page=None %}{% else %}{% append_to_get sort=field.name page=None %}{% endif %}">{{ field.label }}{% if request.GET.sort == field.name %} <i class="bi bi-arrow-up" aria-hidden="true"></i>{% elif request.GET.sort == down %} <i class="bi bi-arrow-down" aria-hidden="true"></i>{% endif %}</a>
@@ -107,7 +107,7 @@
                         {% elif field.name == 'org' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-orgs">
                                 {% for org in event.org.all %}
-                                    {% if perms.events.view_org or org.pk in own_clients %}<a href="{% url "orgs:detail" org.id %}">{{ org.name }}</a>{% else %}{{ org.name }}{% endif %}
+                                    {% if perms.events.view_org or org.pk in own_clients %}<a href="{% url "orgs:detail" org.id %}">{{ org.name }}</a>{% else %}{{ org.name }}{% endif %}{% if not forloop.last %}, {% endif %}
                                 {% empty %}
                                     {{ None|or_dash }}
                                 {% endfor %}
@@ -146,7 +146,7 @@
                         {% elif field.name == 'tasks' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="tasks">
                                 {% if event.approved %}
-                                    <span class="crewtask"><a href="{% url "events:add-crew" event.id %}">Crew</a></span>
+                                    <span class="crewtask"><a class="btn btn-link px-0" href="{% url "events:add-crew" event.id %}">Crew</a></span>
                                 {% endif %}
                                 {% if event.approved and not event.reviewed and event.crew_needing_reports %}
                                     {% permission request.user has 'events.review_event' of event %}
@@ -162,8 +162,10 @@
                                     {% endpermission %}
                                 {% endif %}
                             </td>
+                        {% elif field.name == 'submitted_on' %}
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="submitted_on">{{ event.submitted_on|or_dash }}</td>
                         {% else %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="{{ field.name }}">{{ event|getattribute:field.name|when|or_dash }}</td>
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="{{ field.name }}{% if field.figure %} lnl-num{% endif %}">{{ event|getattribute:field.name|when|or_dash }}</td>
                         {% endif %}
                     {% endfor %}
 

@@ -4,14 +4,14 @@
 {% load lnldb_tags %}
 <div class="lnl-table-wrap">
 <table class="table align-middle lnl-table lnl-stack-table">
-    <thead><tr><th>When</th><th>Radio</th><th>What</th><th>Note</th></tr></thead>
+    <thead><tr><th scope="col">When</th><th scope="col">Radio</th><th scope="col">What</th><th scope="col">Note</th></tr></thead>
     <tbody>
     {% for entry in log %}
         <tr>
-            <td data-col="title" class="text-nowrap">{{ entry.on|when }}</td>
+            <td data-col="title" class="text-nowrap">{{ entry.on }}</td>
             <td data-label="Radio">{{ entry.radio }}{% if entry.radio.owner %} <span class="text-body-secondary">({{ entry.radio.owner }})</span>{% endif %}</td>
             <td data-label="What">{{ entry.get_kind_display }}{% if entry.to %} to {{ entry.to }}{% endif %} by {{ entry.by }}</td>
-            <td data-label="Note">{{ entry.note|default:"" }}{% if not entry.note %}<span class="lnl-na">&mdash;</span>{% endif %}</td>
+            <td data-label="Note">{{ entry.note|or_dash }}</td>
         </tr>
     {% endfor %}
     </tbody>

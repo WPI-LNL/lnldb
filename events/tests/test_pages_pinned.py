@@ -55,7 +55,8 @@ class MoreMenuTests(Pinned):
                 <i class="bi bi-file-earmark-pdf me-2" aria-hidden="true"></i>Workorder PDF</a></li>
             <li><a class="dropdown-item" target="_blank" rel="noopener"
                    href="https://25live.collegenet.com/pro/wpi#!/home/event/4242/details">
-                <i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>Open in 25Live</a></li>
+                <i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>Open in 25Live
+                <span class="visually-hidden">(opens in a new tab)</span></a></li>
             <li><a class="dropdown-item" href="/db/events/duplicate/{pk}/">
                 <i class="bi bi-copy me-2" aria-hidden="true"></i>Duplicate</a></li>
             <li><hr class="dropdown-divider"></li>
@@ -66,16 +67,15 @@ class MoreMenuTests(Pinned):
         self.allow('view_events')
         plain, booked = self.event(), self.event(event_id=4242)
         self.assertIsNone(self.menu(plain))
-        self.assertHTMLEqual(self.menu(booked), '''
-            <ul class="dropdown-menu dropdown-menu-end">
-            <li><a class="dropdown-item" target="_blank" rel="noopener"
-                   href="https://25live.collegenet.com/pro/wpi#!/home/event/4242/details">
-                <i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>Open in 25Live</a></li>
-            </ul>''')
+        self.assertIsNone(self.menu(booked))  # one link is a button, not a menu of one
+        self.assertContains(self.client.get(reverse('events:detail', args=[booked.pk])), '''
+            <a class="btn btn-outline-secondary" target="_blank" rel="noopener"
+               href="https://25live.collegenet.com/pro/wpi#!/home/event/4242/details">
+                <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Open in 25Live
+                <span class="visually-hidden">(opens in a new tab)</span></a>''', html=True)
         self.allow('cancel_event')
         self.assertHTMLEqual(self.menu(plain), '''
             <ul class="dropdown-menu dropdown-menu-end">
-            <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item text-danger" href="/db/events/cancel/%d/">Cancel event</a></li>
             </ul>''' % plain.pk)
 
@@ -89,7 +89,7 @@ class WhoAndWhenTests(Pinned):
         card = page.split('>Progress</h2>', 1)[1].split('</table>', 1)[0]
         found = {}
         for row in card.split('<tr>')[1:]:
-            label = row.split('<th>', 1)[1].split('</th>', 1)[0]
+            label = row.split('<th scope="row">', 1)[1].split('</th>', 1)[0]
             found[label] = ' '.join(row.split('<td>', 1)[1].split('</td>', 1)[0].split())
         return found
 
@@ -134,7 +134,8 @@ class ConfirmAndReviewWordsTests(Pinned):
         url = reverse('events:approve', args=[event.pk])
         answer = self.client.post(url, self.confirm_data(event, org=event.org.get().pk, datetime_start_0='nonsense'))
         self.assertEqual(answer.status_code, 200)
-        self.assertEqual(self.said(answer), ['Not confirmed yet. Check the form and try again.'])
+        self.assertContains(answer, "The event isn't confirmed yet.")
+        self.assertContains(answer, '1 box needs fixing')
         self.assertTrue(answer.context['cautions'])  # what it warned about stays while the date is fixed
         answer = self.client.post(url, self.confirm_data(event, org=event.org.get().pk, description='Typed'))
         self.assertRedirects(answer, reverse('events:detail', args=[event.pk]))
@@ -147,7 +148,7 @@ class ConfirmAndReviewWordsTests(Pinned):
         event = self.event(State.REQUESTED)  # no client, which asks why
         answer = self.client.post(reverse('events:approve', args=[event.pk]), self.confirm_data(event))
         self.assertEqual(answer.status_code, 200)
-        self.assertEqual(self.said(answer), ['Not confirmed yet. Check the form and try again.'])
+        self.assertContains(answer, "The event isn't confirmed yet.")
         self.assertTrue(answer.context['cautions'])
         self.assertEqual(BaseEvent.objects.get(pk=event.pk).state, State.REQUESTED)
 

@@ -17,11 +17,11 @@ class StandingTests(test.TestCase):
         groups = {name: Group.objects.get_or_create(name=name)[0]
                   for name in (*self.ORDER, 'Alumni', 'Repeater Manager')}
         person = User.objects.create(username='pexample')
-        self.assertEqual(person.group_str, 'Unclassified')
+        self.assertEqual(person.group_str, 'Unaffiliated')
         for size in range(1, len(groups) + 1):
             for names in combinations(groups, size):
                 person.groups.set([groups[name] for name in names])
-                standing = next((name for name in self.ORDER if name in names), 'Unclassified')
+                standing = next((name for name in self.ORDER if name in names), 'Unaffiliated')
                 self.assertEqual(User.objects.get(pk=person.pk).group_str,
                                  ('Alum ' if 'Alumni' in names else '') + standing, names)
 

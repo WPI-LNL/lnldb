@@ -1,6 +1,6 @@
 {% extends "emails/email_base.html" %}
 {% load lnldb_tags letters %}
-{# The post-event survey, sent to the event's contact. #}
+{# The post-event survey, sent to the requester. #}
 {% block content %}
 {% letter "survey" "html" event=event.event_name %}
 {% get_base_url as base %}{% url 'my:post-event-survey' event.pk as survey %}

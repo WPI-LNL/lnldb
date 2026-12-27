@@ -18,25 +18,27 @@
         <h3 class="lnl-subsection-title">People who have taken the survey</h3>
         <p>{% for person in survey.people %}{% person_link person %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
         <h3 class="lnl-subsection-title">Rating questions</h3>
-        <table class="table">
+        <div class="lnl-table-wrap lnl-form-page">
+        <table class="table lnl-table lnl-stack-table">
             <thead><tr>
-                <th>Question</th>
-                <th>Average (4.0 scale)</th>
-                <th>Count</th>
+                <th scope="col">Question</th>
+                <th scope="col" class="lnl-num">Average (4.0 scale)</th>
+                <th scope="col" class="lnl-num">Count</th>
             </tr></thead>
             <tbody>
                 {% for row in survey.ratings %}
                     <tr>
-                        <td>{{ row.question }}</td>
-                        <td>{{ row.average|floatformat:2|or_dash }}</td>
-                        <td>{{ row.count }}</td>
+                        <td data-col="title">{{ row.question }}</td>
+                        <td class="lnl-num" data-label="Average">{{ row.average|floatformat:2|or_dash }}</td>
+                        <td class="lnl-num" data-label="Count">{{ row.count }}</td>
                     </tr>
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% for question, answers in survey.written %}
             <h3 class="lnl-subsection-title">{{ question }}</h3>
-            {% for answer in answers %}<p>{{ answer }}</p>{% empty %}<p class="text-body-secondary">Nobody answered this question.</p>{% endfor %}
+            {% for answer in answers %}<p>{{ answer }}</p>{% empty %}<p class="lnl-empty">Nobody answered this question.</p>{% endfor %}
         {% endfor %}
     {% else %}
         <p class="lnl-empty">No survey answers yet.</p>

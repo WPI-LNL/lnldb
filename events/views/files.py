@@ -29,10 +29,14 @@ def uploaded(formset, user):
     EventAttachment.objects.filter(pk__in=[file.pk for file in formset.new_objects]).update(uploaded_by=user)
 
 
+def _tab(event):
+    """The tab with the pull list: Resources, or Gear on a rental of LNL's gear, which has no Resources tab."""
+    return 'gear' if event.kind.priced_by_gear else 'files'
+
+
 def _files_of(event):
-    """The address of the tab with the pull list: Resources, or Gear on a rental of LNL's gear, which has no Resources
-    tab."""
-    return reverse('events:detail', args=[event.pk]) + ('#gear' if event.kind.priced_by_gear else '#files')
+    """That tab's address."""
+    return reverse('events:detail', args=[event.pk]) + '#' + _tab(event)
 
 
 def _pull_list_editor(request, id):
@@ -64,7 +68,8 @@ def edit_pull_list(request, id):
             tell_of_charges(event, request.user, 'Gear')
         return HttpResponseRedirect(_files_of(event))
     return render(request, 'event_pull_list.html', {'event': event, 'formset': formset, 'priced': priced,
-                                                    'msg': 'Gear and prices' if priced else 'Pull list'})
+                                                    'back_tab': _tab(event),
+                                                    'msg': 'Edit gear and prices' if priced else 'Edit pull list'})
 
 
 @login_required
@@ -109,7 +114,8 @@ def copy_pull_list(request, id):
     else:
         sources = sources.filter(positions__person=request.user)
     sources = sources.distinct().select_related('location').prefetch_related('pull_list__source').order_by('-datetime_start')
-    return render(request, 'event_pull_list_copy.html', {'event': event, 'sources': sources[:COPY_FROM]})
+    return render(request, 'event_pull_list_copy.html', {'event': event, 'sources': sources[:COPY_FROM],
+                                                         'back_tab': _tab(event)})
 
 
 @login_required

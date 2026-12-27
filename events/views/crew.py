@@ -35,7 +35,7 @@ EPOCH = '1970-01-01T00:00:00+00:00'
 
 def _notice(request, title, why, body='', back_url=None, back_label='Check in or out'):
     """A page saying why a check-in step can't go on, with a way back: to the check-in menu unless ``back_url`` says
-    otherwise. ``title`` names the step, as its own page would; ``why`` is the short line under it."""
+    otherwise. ``title`` names the step, as its own page would; ``why`` is the sentence that says so."""
     return render(request, 'crew_notice.html', {'msg': title, 'why': why, 'body': body,
                                                 'back_url': back_url or reverse('events:crew-tracker'),
                                                 'back_label': back_label})
@@ -74,7 +74,8 @@ def positions(request, id):
         for sentence in crew.clashes(rows) + crew.double_leads(rows):
             messages.warning(request, sentence)
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#crew')
-    return render(request, 'formset_crispy_positions.html', {'formset': formset, 'event': event, 'msg': "Crew"})
+    return render(request, 'formset_crispy_positions.html', {
+        'formset': formset, 'event': event, 'msg': "Edit crew", 'back_tab': 'crew'})
 
 
 @login_required
@@ -101,7 +102,7 @@ def group_positions(request, id):
             messages.warning(request, sentence)
         return HttpResponseRedirect(reverse('events:group', args=[group.pk]))
     return render(request, 'formset_crispy_positions.html', {
-        'formset': formset, 'event': group, 'group': group, 'msg': "Crew for the whole group"})
+        'formset': formset, 'event': group, 'group': group, 'msg': "Edit crew"})
 
 
 # --- Signing up -----------------------------------------------------------------------------------------------------
@@ -155,10 +156,10 @@ def crew_tracker(request):
 def checkin(request):
     """ Check in to an event that is on now """
     if crew.current_check_in(request.user):
-        return _notice(request, "Check in", "You're already checked in to an event")
+        return HttpResponseRedirect(reverse("events:crew-tracker"))  # it names the event, and has Check out
     events = crew.events_for(request.user)
     if not events:
-        return _notice(request, "Check in", "No events available to check in to")
+        return _notice(request, "Check in", "No events are open for check-in.")
     form = CrewCheckinForm(request.POST or None, events=events, title="Check in")
     if request.method == 'POST' and form.is_valid():
         event = next(event for event in events if str(event.pk) == form.cleaned_data['event'])
@@ -245,10 +246,10 @@ def checkout(request):
     """ Check out of the event you are checked in to """
     record = crew.current_check_in(request.user)
     if record is None:
-        return _notice(request, "Check out", "You haven't checked in yet")
+        return HttpResponseRedirect(reverse("events:crew-tracker"))  # it says so, and has Check in
     if record.event is None:  # deleted while they were checked in: there is nothing to file hours on
         crew.finish(record, timezone.now(), {})
-        return _notice(request, "Check out", "That event no longer exists", "You're checked out, with no hours.")
+        return _notice(request, "Check out", "That event no longer exists.", "You're checked out, with no hours.")
     return _check_out(request, record)
 
 
@@ -268,7 +269,7 @@ def share_hours(request, id):
     event = get_object_or_404(BaseEvent, pk=id)
     now = crew.split_of(request.user, event)
     if not now:
-        return _notice(request, "Your hours", "You have no hours on this event", back_url=reverse('my:events') + '#worked',
+        return _notice(request, "Your hours", "You have no hours on this event.", back_url=reverse('my:events') + '#worked',
                        back_label="My events")
     form = CheckoutHoursForm(request.POST or None, categories=crew.categories_to_share(request.user, event),
                              total_hrs=sum(now.values()), split=now)
@@ -305,7 +306,7 @@ def bulk_checkin(request):
     if request.GET.get('id'):
         event = events.filter(pk=row_id(request.GET['id'])).first()
         if event is None:
-            return _notice(request, "Bulk check-in", "Check-in isn't open for that event", "Either it isn't on now, or it isn't yours.")
+            return _notice(request, "Bulk check-in", "Check-in isn't open for that event.", "Either it isn't on now, or it isn't yours.")
         result, name = None, ""
         if request.method == 'POST':
             swiped = BulkCheckinForm(request.POST, result=None, user_name=None, event=event.event_name)
@@ -314,7 +315,7 @@ def bulk_checkin(request):
         form = BulkCheckinForm(result=result, user_name=name, event=event.event_name)
         return _step(request, form, "Bulk check-in", reverse("events:crew-bulk"), "Pick another event", sub=event)
     if not events.exists():
-        return _notice(request, "Bulk check-in", "No events open for check-in",
+        return _notice(request, "Bulk check-in", "No events are open for check-in.",
                        "It opens for officers, and for an event's crew chiefs, while the event is on. To check yourself "
                        "in or out, go back.")
     form = CrewCheckinForm(request.POST or None, events=events, title="Bulk check-in")

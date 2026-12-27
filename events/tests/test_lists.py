@@ -94,6 +94,14 @@ class EmptyCellTests(ViewTestCase):
         self.assertNotRegex(page.content.decode(), r'>\s*None\s*<')
 
 
+class ClientColumnTests(ViewTestCase):
+    def test_two_clients_have_a_comma_between(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        Event2019Factory.create(state='confirmed').org.add(OrgFactory.create(name='Band'), OrgFactory.create(name='Drama'))
+        self.assertRegex(self.client.get(reverse('events:list'), {'status': 'upcoming'}).content.decode(),
+                         r'Band,\s+Drama\s+</td>')
+
+
 class SortTests(ViewTestCase):
     def setUp(self):
         super().setUp()

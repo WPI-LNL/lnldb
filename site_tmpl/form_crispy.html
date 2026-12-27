@@ -4,12 +4,14 @@
     The page for any form that is only a form: the view gives ``form`` and the title as ``msg`` (and facts under it
     as ``sub``, and what to do above the form as ``intro``), and ``helper`` when the layout is not the form's own (a formset). Cancel goes to ``back_url``, else the record being edited, else the open tab, and the header links back there
     too (``form_back_link``), named by ``back_label``, the record, the tab or a list in the tab's row of views.
+    A long form also gives ``what`` ("The client"), which draws the red summary over it when it is sent back
+    (partials/_form_refused.html, with ``to_fix`` and ``trouble``).
     Crispy writes the form tag and loads what the fields need. A form whose layout is in parts (data.forms.Section,
     the client form) has its parts listed at the left, as the event form does. An event's form in parts, with its
     services, extends form_crispy_tabs.html.
 {% endcomment %}
 
-{% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
+{% block title %}{{ msg }}{% form_back_link as back %}{% if back %} | {{ back.1 }}{% endif %} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% form_back_link as back %}{% if back %}<a class="lnl-page-back" href="{{ back.0 }}">&larr; {{ back.1 }}</a>{% endif %}{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
 {% block page_sub %}{{ sub }}{% endblock %}
@@ -19,6 +21,7 @@
     {% if intro %}<p class="text-body-secondary">{{ intro }}</p>{% endif %}
     <div class="{% if sections %}lnl-form-with-nav{% else %}lnl-form-page{% endif %}">
         {% if sections %}{% include 'partials/_form_nav.html' %}<div class="lnl-form-parts">{% endif %}
+        {% if what %}{% include 'partials/_form_refused.html' with own_errors=True %}{% endif %}
         {% if helper %}
             {% crispy form helper %}
         {% else %}

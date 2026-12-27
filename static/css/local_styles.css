@@ -11,8 +11,9 @@ ul.ui-autocomplete {
 
 /* A canceled event's name is struck through and the rest of its row dimmed, so the
    column labels a phone shows beside each value stay readable. */
-.event-list .event-status-canceled td[data-col="event_name"] a,
-.event-list .event-status-declined td[data-col="event_name"] a { text-decoration: line-through; }
+.event-list :is(.event-status-canceled, .event-status-declined, tr:has(.lnl-off-mark)) td[data-col="event_name"] a,
+.lnl-row:has(.lnl-off-mark) .lnl-row-title,
+.lnl-links li:has(.lnl-off-mark) > a:first-of-type { text-decoration: line-through; }
 .event-list .event-status-canceled td,
 .event-list .event-status-declined td { color: var(--bs-secondary-color); }
 
@@ -59,10 +60,6 @@ ul.ui-autocomplete {
     .lnl-navbar, .lnl-areabar, .lnl-viewbar, .lnl-page-actions, .lnl-page-back, .lnl-footer,
     .lnl-row-actions, .btn { display: none !important; }
     .content { overflow: visible; min-height: 0; padding: 0; }
-}
-
-footer {
-    margin-top: 2em;
 }
 
 input[type="file"] {
@@ -153,13 +150,14 @@ body>.djhj>.djhj-notification>.djhj-actions>.djhj-button {
 .event-finance-flags li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 0; }
 .event-finance-flags li .bi { margin-right: 6px; }
 
-/* A price breakdown (price_breakdown.html): a service line, a subtotal and the total, in weight and rules rather than colored bands. */
+/* A price breakdown (price_breakdown.html), no wider than a form so a cost stays near its item: a service line, a subtotal and the total, in weight and rules rather than colored bands. */
+.lnl-price { max-width: 64rem; }
 .lnl-price .lnl-price-service > td { font-weight: 600; }
 .lnl-price .lnl-price-sub > td { font-weight: 600; border-top: 1px solid var(--lnl-border-strong); }
 .lnl-price .lnl-price-total > td { font-weight: 700; border-top: 2px solid var(--lnl-border-strong); background: var(--lnl-surface-soft); }
 
 /* A password shown once (laptops): large and in a fixed-width face, so 0 and O, 1 and l can be told apart. */
-.lnl-secret { display: inline-block; max-width: 100%; overflow-wrap: anywhere; font-family: Consolas, "Courier New", monospace; font-size: 1.75rem; }
+.lnl-secret { display: inline-block; max-width: 100%; overflow-wrap: anywhere; font-family: Consolas, "Courier New", monospace; font-size: var(--lnl-fs-record); }
 
 /* Preferences (preferences.html): one table of notifications with an Email and a Slack column, then grids of tick boxes. */
 .lnl-prefs { max-width: 52rem; }
@@ -171,7 +169,7 @@ body>.djhj>.djhj-notification>.djhj-actions>.djhj-button {
 .lnl-pref-channel .form-check-input:disabled { opacity: .7; }  /* "always on": still readable in dark mode */
 .lnl-pref-name { display: block; font-weight: 600; color: var(--bs-emphasis-color); }
 .lnl-pref-help { display: block; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption); }
-.lnl-pref-error > * { background-color: var(--lnl-alert-bg); }
+.lnl-pref-table > tbody > .lnl-pref-error > * { background-color: var(--lnl-alert-bg); box-shadow: none; }
 .lnl-pref-lead { margin-bottom: .5rem; color: var(--bs-secondary-color); }
 .lnl-pref-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .15rem 1.5rem; margin: 0; padding: 0; list-style: none; }
 .lnl-pref-grid .form-check { margin: 0; padding-top: .3rem; padding-bottom: .3rem; cursor: pointer; }
@@ -179,7 +177,6 @@ body>.djhj>.djhj-notification>.djhj-actions>.djhj-button {
 /* With Every kind of meeting ticked, the kinds fade; meeting-invites.js also ticks and locks them. */
 section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
 .lnl-pref-always { color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption); font-weight: normal; }
-.lnl-pref-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding-top: 1rem; border-top: 1px solid var(--bs-border-color); }
 /* A box in the table is alone in its cell, so on a touch screen the whole cell ticks it; the others have words to tap. */
 .lnl-pref-tap { display: block; margin: 0; }
 @media (pointer: coarse) {
@@ -208,6 +205,9 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
 .lnl-checkin-form .form-check-label { font-size: var(--lnl-fs-panel); cursor: pointer; }
 .lnl-checkin-form .form-check-label::after { content: ""; position: absolute; inset: 0; }
 .lnl-checkin-form .form-check:has(.form-check-input:checked) { border-color: var(--bs-primary); background-color: var(--bs-primary-bg-subtle); }
+/* The reason a pick was refused goes under the last event's box, not in it, where it reads as that event's. */
+.lnl-checkin-form .form-check:has(> .invalid-feedback) { margin-bottom: 2.5rem; }
+.lnl-checkin-form .form-check > .invalid-feedback { position: absolute; top: 100%; left: 0; }
 .lnl-checkin-form .form-control { min-height: 2.75rem; font-size: var(--lnl-fs-section); }
 .lnl-checkin-links { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: 1.25rem; }
 .lnl-checkin-links a { padding: .25rem 0; }
@@ -231,8 +231,8 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
     .lnl-chart-menus > .lnl-filter { flex: 1 1 40%; flex-direction: column; align-items: stretch; gap: .25rem; }
     .lnl-chart-menus > .lnl-filter:has(> .lnl-partition) { flex-basis: 100%; }
 }
-/* While a choice's page is on its way (analytics.js) the page it replaces fades, after a moment so a quick one never does. */
-.content[aria-busy="true"] { opacity: .55; transition: opacity .15s linear .2s; }
+/* While a choice's page (analytics.js) or a calendar's events are on their way, what they replace fades, after a moment so a quick one never does. */
+:is(.content, .lnl-calendar)[aria-busy="true"] { opacity: .55; transition: opacity .15s linear .2s; }
 .lnl-chart-covers { margin: .5rem 0; font-size: var(--lnl-fs-caption); color: var(--bs-secondary-color); }
 .lnl-figures > summary { cursor: pointer; color: var(--bs-link-color); }
 /* The menus used less often, on a line of their own under the rest. */

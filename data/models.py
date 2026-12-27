@@ -53,7 +53,7 @@ class GlobalPerms(models.Model):
 class ResizedRedirect(models.Model):
     """An old address and where it now goes, edited in the admin (*Redirects*). A blank new address answers 410
     Gone. Ones marked for the sitemap are listed in the API's sitemap for the club's website."""
-    name = models.CharField(max_length=64, help_text='User friendly name', blank=True, null=True)
+    name = models.CharField(max_length=64, help_text='What to call it.', blank=True, null=True)
     site = models.ForeignKey(Site, on_delete=models.CASCADE, verbose_name=_('site'))
     old_path = models.CharField(
         _('redirect from'),
@@ -65,9 +65,9 @@ class ResizedRedirect(models.Model):
         _('redirect to'),
         max_length=200,
         blank=True,
-        help_text=_('A path, as above, or a full URL starting with http://.'),
+        help_text=_('A path, as above, or a full URL starting with https://.'),
     )
-    sitemap = models.BooleanField(default=False, verbose_name='Include in Sitemap')
+    sitemap = models.BooleanField(default=False, verbose_name='Include in the sitemap')
 
     class Meta:
         verbose_name = _('redirect')
@@ -77,7 +77,7 @@ class ResizedRedirect(models.Model):
         ordering = ('old_path',)
 
     def __str__(self):
-        return "%s ---> %s" % (self.old_path, self.new_path)
+        return "%s to %s" % (self.old_path, self.new_path or "nowhere")
 
     def clean(self):
         if not self.name and self.sitemap:

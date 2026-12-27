@@ -4,7 +4,7 @@
 
 {% block area_bar %}{% endblock %}
 
-{% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:multibill-list' %}">&larr; All multi-bills</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:multibill-list' %}">&larr; Multi-bills</a>{% endblock %}
 {% block page_title %}
     {{ bill.display_name }}
     {% if bill.date_paid %}
@@ -17,7 +17,7 @@
 {% block page_actions %}
     {# What comes next for this bill first: its ISD once the worktag is charged, then its payment. #}
     {% if can_change and bill.worktag_charged and not bill.isd_number %}
-        <a href="{% url 'finance:multibill-isd' bill.pk %}" class="btn btn-primary">Record ISD</a>
+        <a href="{% url 'finance:multibill-isd' bill.pk %}?next={{ request.path|urlencode }}" class="btn btn-primary">Record ISD</a>
     {% endif %}
     {% if not has_closed_events and not bill.date_paid %}
         {# Blue only when Record ISD beside it isn't. #}
@@ -25,26 +25,35 @@
     {% endif %}
     {% if can_change %}
         <a href="{% url 'finance:multibill-edit' bill.pk %}" class="btn btn-outline-primary"><span class="bi bi-pencil"></span> Edit</a>
-        <a href="{% url 'finance:multibill-charge-new' bill.pk %}" class="btn btn-outline-secondary"><span class="bi bi-plus-lg"></span> Add a charge</a>
     {% endif %}
-    <a href="{% url 'finance:multibill-email' bill.pk %}" class="btn btn-outline-secondary">Email client</a>
-    {% if can_change %}
-        {% if bill.isd_number %}
-            <a href="{% url 'finance:multibill-isd' bill.pk %}" class="btn btn-outline-secondary">Change ISD</a>
-        {% elif not bill.worktag_charged %}
-            <a href="{% url 'finance:multibill-worktag' bill.pk %}" class="btn btn-outline-secondary">Enter worktag</a>
-        {% endif %}
-    {% endif %}
-    {% if not has_closed_events and bill.date_paid %}
-        <form class="d-inline" method="post" action="{% url 'finance:multibill-unpaid' bill.pk %}">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-outline-secondary">Mark unpaid</button>
-        </form>
-    {% endif %}
-    <a href="{% url 'finance:multibill-pdf' bill.pk %}" class="btn btn-outline-secondary"><span class="bi bi-file-earmark"></span> Invoice PDF</a>
-    {% if can_change %}
-        <a href="{% url 'finance:multibill-delete' bill.pk %}" class="btn btn-link text-danger">Delete</a>
-    {% endif %}
+    {# Everything else is under More, so the header has the next step and Edit. #}
+    <div class="dropdown">
+        <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            {% if can_change %}<li><a class="dropdown-item" href="{% url 'finance:multibill-charge-new' bill.pk %}">Add charge</a></li>{% endif %}
+            <li><a class="dropdown-item" href="{% url 'finance:multibill-email' bill.pk %}">Email client</a></li>
+            {% if can_change %}
+                {% if bill.isd_number %}
+                    <li><a class="dropdown-item" href="{% url 'finance:multibill-isd' bill.pk %}?next={{ request.path|urlencode }}">Change ISD</a></li>
+                {% elif not bill.worktag_charged %}
+                    <li><a class="dropdown-item" href="{% url 'finance:multibill-worktag' bill.pk %}?next={{ request.path|urlencode }}">Enter worktag</a></li>
+                {% endif %}
+            {% endif %}
+            <li><a class="dropdown-item" href="{% url 'finance:multibill-pdf' bill.pk %}">Bill PDF</a></li>
+            {% if not has_closed_events and bill.date_paid %}
+                <li>
+                    <form method="post" action="{% url 'finance:multibill-unpaid' bill.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="dropdown-item">Mark unpaid</button>
+                    </form>
+                </li>
+            {% endif %}
+            {% if can_change %}
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item text-danger" href="{% url 'finance:multibill-delete' bill.pk %}">Delete</a></li>
+            {% endif %}
+        </ul>
+    </div>
 {% endblock %}
 
 {% block page %}
@@ -96,7 +105,7 @@
                 <div class="lnl-stat">
                     <div class="lnl-stat-label">Bill to</div>
                     <div class="lnl-stat-value is-text">
-                        {% if bill.org %}{{ bill.org.name }}{% else %}<span class="text-body-secondary">not set</span>{% endif %}
+                        {{ bill.org.retname|or_dash }}
                     </div>
                 </div>
                 <div class="lnl-stat">
@@ -105,7 +114,7 @@
                 </div>
                 <div class="lnl-stat">
                     <div class="lnl-stat-label">Payments received</div>
-                    <div class="lnl-stat-value is-text">{{ received|money }}</div>
+                    <div class="lnl-stat-value">{{ received|money }}</div>
                     {% if last_payment %}<div class="lnl-stat-sub">last on {{ last_payment|date:"M j, Y" }}</div>{% endif %}
                     {% if perms.finance.view_subledger %}
                         <div class="lnl-stat-sub d-print-none"><a href="{% url 'finance:ledger' %}?multibill={{ bill.pk }}">See them in the ledger</a></div>
@@ -158,7 +167,7 @@
                     </tr>
                 {% endfor %}
                 {% if breakdown.charges %}
-                    <tr>
+                    <tr class="lnl-row-apart">
                         <td data-col="title"><strong>Events</strong></td>
                         <td data-col="spacer"></td>
                         <td data-label="Amount" class="lnl-num"><strong>{{ breakdown.events_total|money }}</strong></td>
@@ -181,7 +190,7 @@
                             <td data-label="Amount" class="lnl-num">{{ row.total|money }}</td>
                             <td data-col="actions" class="d-print-none text-end text-nowrap">
                                 {% if can_change %}
-                                    <a href="{% url 'finance:multibill-charge-edit' bill.pk charge.pk %}" class="btn btn-link">Change</a>
+                                    <a href="{% url 'finance:multibill-charge-edit' bill.pk charge.pk %}" class="btn btn-link">Edit</a>
                                     <form class="d-inline" method="post" action="{% url 'finance:multibill-charge-delete' bill.pk charge.pk %}"
                                           data-confirm="Remove this charge from the bill?" data-confirm-danger>
                                         {% csrf_token %}
@@ -192,7 +201,7 @@
                         </tr>
                     {% endwith %}
                 {% endfor %}
-                <tr>
+                <tr class="fin-report-total lnl-row-apart">
                     <td data-col="title"><strong>Total</strong></td>
                     <td data-col="spacer"></td>
                     <td data-label="Amount" class="lnl-num"><strong>{{ breakdown.total|money }}</strong></td>
@@ -205,7 +214,7 @@
 
     <div class="card">
         <div class="card-header">
-            <span>Emails sent</span>
+            <h2 class="card-title">Emails sent</h2>
             {% if not bill.date_paid and not has_closed_events %}
                 <span class="d-print-none">
                     <a href="{% url 'finance:multibill-sent' bill.pk %}" class="btn btn-outline-secondary" title="It reached the client some other way, such as by hand">{% if bill.sent_on %}Change sent date{% else %}Mark sent…{% endif %}</a>
@@ -227,10 +236,10 @@
                             <td data-col="title">{% if email.sent_at %}{{ email.sent_at|date:"DATETIME_FORMAT" }}{% else %}<span class="text-warning">Not sent</span>{% endif %}</td>
                             <td data-label="Subject">{{ email.subject }}</td>
                             <td data-label="To">
-                                {% for user in email.email_to_users.all %}{{ user.get_full_name|default:user.email }}{% if not forloop.last or email.email_to_orgs.all %}, {% endif %}{% endfor %}
+                                {% for user in email.email_to_users.all %}{{ user }}{% if not forloop.last or email.email_to_orgs.all %}, {% endif %}{% endfor %}
                                 {% for org in email.email_to_orgs.all %}{{ org.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
                             </td>
-                            <td data-label="Invoice" class="d-print-none">{% if email.invoice %}<a href="{{ email.invoice.url }}">As it was sent</a>{% else %}<span class="text-body-secondary">not kept</span>{% endif %}</td>
+                            <td data-label="Invoice" class="d-print-none">{% if email.invoice %}<a href="{{ email.invoice.url }}">As it was sent</a>{% else %}<span class="text-body-secondary">Not kept</span>{% endif %}</td>
                         </tr>
                     {% endfor %}
                     </tbody>

@@ -14,6 +14,7 @@ from django.utils.formats import date_format
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.perms import open_profiles
+from data.forms import DeclineSubmit
 from helpers.challenges import Role, still_here, with_role
 from helpers.util import own_page
 
@@ -61,9 +62,12 @@ def _session_url(training):
     return reverse('members:training:session', args=(training.pk,))
 
 
-def _back_label(back, trainee):
-    """What the way back is called: the session, or else the person, whose profile has the same buttons."""
-    return trainee.training if back == _session_url(trainee.training) else trainee.person
+def _whose(back, trainee):
+    """What the way back is called: the session, or else the person, whose profile has the same buttons. The line under
+    the title gives the other one."""
+    if back == _session_url(trainee.training):
+        return {'back_label': trainee.training, 'sub': trainee.person}
+    return {'back_label': trainee.person, 'sub': trainee.training}
 
 
 def _sent(request):
@@ -91,7 +95,7 @@ def enter_training(request):
                                    expiration_date=training.expiration_date)
         messages.success(request, 'Training recorded.')
         return HttpResponseRedirect(_session_url(training))
-    return render(request, 'form_crispy.html', {'form': form, 'msg': "Record a training",
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "Record training",
                                                 'back_url': reverse('members:training:sessions'),
                                                 'back_label': "Training sessions"})
 
@@ -145,7 +149,7 @@ def session_edit(request, pk):
         form.save()
         messages.success(request, 'Session saved.')
         return HttpResponseRedirect(_session_url(training))
-    return render(request, 'form_crispy.html', {'form': form, 'msg': 'Edit {}'.format(training),
+    return render(request, 'form_crispy.html', {'form': form, 'msg': 'Edit training session',
                                                 'back_url': _session_url(training), 'back_label': training,
                                                 'changed_since': changed_since}, status=409 if changed_since else 200)
 
@@ -162,7 +166,7 @@ def session_add_people(request, pk):
                                    expiration_date=form.cleaned_data['expiration_date'])
         messages.success(request, 'People added.')
         return HttpResponseRedirect(_session_url(training))
-    return render(request, 'form_crispy.html', {'form': form, 'msg': 'Add people to {}'.format(training),
+    return render(request, 'form_crispy.html', {'form': form, 'msg': 'Add people',
                                                 'back_url': _session_url(training), 'back_label': training})
 
 
@@ -200,8 +204,8 @@ def trainee_edit(request, pk):
         messages.success(request, 'Saved.')
         return HttpResponseRedirect(back)
     return render(request, 'form_crispy.html', {'form': form, 'back_url': back,
-                                                'back_label': _back_label(back, trainee),
-                                                'msg': '{}: {}'.format(trainee.person, trainee.training),
+                                                **_whose(back, trainee),
+                                                'msg': 'Edit training',
                                                 'changed_since': changed_since}, status=409 if changed_since else 200)
 
 
@@ -238,20 +242,20 @@ def revoke_training(request, pk):
     trainee = get_object_or_404(Trainee.objects.select_related('training', 'person'), pk=pk)
     back = _next_or(request, _session_url(trainee.training))
     if trainee.revoked:
-        messages.error(request, 'Cannot revoke a training that is already revoked.')
+        messages.error(request, 'That training is already revoked.')
         return HttpResponseRedirect(back)
     if not trainee.is_valid():
-        messages.error(request, 'Cannot revoke a training that is not currently valid.')
+        messages.error(request, "That training has expired, so there's nothing to revoke.")
         return HttpResponseRedirect(back)
-    form = ReasonForm(_sent(request), submit='Revoke',
+    form = ReasonForm(_sent(request), submit='Revoke', kind=DeclineSubmit,
                       help_text='Kept on their record. The training can be restored later.')
     if form.is_valid():
         trainee.revoke(request.user, form.cleaned_data['reason'])
         messages.success(request, 'Training revoked.')
         return HttpResponseRedirect(back)
     return render(request, 'form_crispy.html', {'form': form, 'back_url': back,
-                                                'back_label': _back_label(back, trainee),
-                                                'msg': 'Revoke {}\'s {}'.format(trainee.person, trainee.training)})
+                                                **_whose(back, trainee),
+                                                'msg': 'Revoke training'})
 
 
 @login_required
@@ -261,7 +265,7 @@ def restore_training(request, pk):
     trainee = get_object_or_404(Trainee.objects.select_related('training', 'person', 'revoked_by'), pk=pk)
     back = _next_or(request, _session_url(trainee.training))
     if not trainee.revoked:
-        messages.error(request, 'That training is not revoked.')
+        messages.error(request, "That training isn't revoked.")
         return HttpResponseRedirect(back)
     form = ReasonForm(_sent(request), submit='Restore',
                       help_text='The revocation and this reason are added to the notes.')
@@ -270,8 +274,8 @@ def restore_training(request, pk):
         messages.success(request, 'Training restored.')
         return HttpResponseRedirect(back)
     return render(request, 'form_crispy.html', {'form': form, 'back_url': back,
-                                                'back_label': _back_label(back, trainee),
-                                                'msg': 'Restore {}\'s {}'.format(trainee.person, trainee.training)})
+                                                **_whose(back, trainee),
+                                                'msg': 'Restore training'})
 
 
 @login_required

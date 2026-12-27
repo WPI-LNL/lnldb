@@ -1,38 +1,18 @@
-{# Create a project tag, or change one: its name, parent, description, side and whether it is archived. #}
+{# Add a project, or change one: its name, parent, description, side and whether it is archived. #}
 {% extends 'finance/base_finance.html' %}
 {% load crispy_forms_tags %}
 
 {% block area_bar %}{% endblock %}
 
-{% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:projects' %}">&larr; Projects</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-7">
-            <div class="card">
-                <div class="card-body">
-                    <form method="post">
-                        {% csrf_token %}
-                        {% crispy form %}
-                        <div class="text-end">
-                            <a href="{% url 'finance:projects' %}" class="btn btn-outline-secondary">Cancel</a>
-                            <button type="submit" class="btn btn-primary">Save</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
+    <form method="post" class="lnl-form-page">
+        {% csrf_token %}
+        {% crispy form %}
+        <div class="lnl-form-actions">
+            <button type="submit" class="btn btn-primary">{% if instance %}Save changes{% else %}Add project{% endif %}</button>
+            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
         </div>
-        <div class="col-md-5">
-            <div class="card">
-                <div class="card-header">Project tags</div>
-                <div class="card-body">
-                    <p class="text-body-secondary">
-                        Tags nest: <em>New Equipment List 2026</em> holds the assets bought under it,
-                        such as <em>D60 Lustrs</em>. A parent's cost includes everything beneath it,
-                        across every fiscal year.
-                    </p>
-                </div>
-            </div>
-        </div>
-    </div>
+    </form>
 {% endblock %}

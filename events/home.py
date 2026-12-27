@@ -37,9 +37,10 @@ from django.conf import settings
 from django.db.models import Count, Q, Sum
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import localize
 
 from data.models import HOME_SECTIONS, HomeSection
-from data.templatetags.lnldb_tags import day, when
+from data.templatetags.lnldb_tags import day
 from events import reports
 from events.crew import open_chiefs
 from events.models import HAS_PROJECTION, BaseEvent, EventKind, EventRules, Position, with_bills
@@ -429,7 +430,8 @@ def _job_problems(now):
     rows, last = [], quiet_since(now)
     if last:
         rows.append({'title': 'The scheduled jobs have stopped', 'url': url,
-                     'meta': 'They have never run here' if last == 'never' else 'Last ran %s' % when(last)})
+                     'meta': 'They have never run here' if last == 'never'
+                     else 'Last ran %s' % localize(timezone.localtime(last))})
     for run in JobRun.objects.filter(failed=True).order_by('-finished'):
         rows.append({'title': '%s failed' % run.name, 'url': url, 'meta': run.message.splitlines()[0][:120]
                      if run.message else 'No message'})
@@ -597,7 +599,7 @@ def _for_secretary(user, now, allowed):
         changes = membership_changes()
         level = changes['rules'].activation_level
         url = reverse('accounts:secretary_dashboard')
-        yield Section('membership', 'Active status changes', note='Suggested on the Secretary dashboard', counts=[
+        yield Section('membership', 'Active status changes', note='Suggested on the Membership page', counts=[
             (label, len(changes[key]), url) for label, key in (
                 ('To activate', 'members_to_activate'),
                 *([('Waiting on %s' % level.name_long, 'members_waiting_on_pit')] if level else []),

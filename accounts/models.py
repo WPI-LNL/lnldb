@@ -65,19 +65,19 @@ class User(AbstractUser):
         if self.class_year is not None and self.class_year > timezone.localdate().year + 6:
             raise ValidationError("Class year must be no greater than 6 years in the future", code="yearerror")
 
-    wpibox = IntegerField(null=True, blank=True, verbose_name="WPI Box Number")
-    phone = CharField(max_length=24, null=True, blank=True, verbose_name="Phone Number")
-    carrier = CharField(choices=carrier_choices, max_length=25, verbose_name="Cellular Carrier",
+    wpibox = IntegerField(null=True, blank=True, verbose_name="WPI box number")
+    phone = CharField(max_length=24, null=True, blank=True, verbose_name="Phone number")
+    carrier = CharField(choices=carrier_choices, max_length=25, verbose_name="Cellular carrier",
                         help_text="Unused: nothing sends texts any more.",
                         null=True, blank=True, default='')
-    addr = TextField(null=True, blank=True, verbose_name="Address / Office Location")
+    addr = TextField(null=True, blank=True, verbose_name="Address or office location")
     mdc = CharField(max_length=32, null=True, blank=True, verbose_name="MDC")
     nickname = CharField(max_length=32, null=True, blank=True, verbose_name="Nickname")
     student_id = PositiveIntegerField(null=True, blank=True, verbose_name="WPI ID")
     class_year = PositiveIntegerField(null=True, blank=True, validators=[MinValueValidator(1962)])
     locked = BooleanField(default=False)
-    away_exp = DateField(verbose_name="Away Status Expiration", null=True, blank=True)
-    onboarded = BooleanField(default=False, verbose_name="Onboarding Complete")
+    away_exp = DateField(verbose_name="Away until", null=True, blank=True)
+    onboarded = BooleanField(default=False, verbose_name="Onboarding complete")
     repeater_agreement = CharField(max_length=10, choices=REPEATER_AGREEMENT, blank=True, default='',
                                    verbose_name="Repeater guidelines",
                                    help_text="Agreed on paper is for the paper forms signed before this was asked here.")
@@ -166,11 +166,11 @@ class User(AbstractUser):
     @property
     def group_str(self):
         """The person's standing in one word: Officer, Active, Associate, Away or Inactive, with "Alum" in front for
-        alumni, or Unclassified."""
+        alumni, or Unaffiliated."""
         groups = list(self.groups.all())
         # The first of these they are in, highest standing first
         standing = next((role.label for role in (Role.OFFICER, Role.ACTIVE, Role.ASSOCIATE, Role.AWAY, Role.INACTIVE)
-                         if any_has_role(groups, role)), 'Unclassified')
+                         if any_has_role(groups, role)), 'Unaffiliated')
         out_str = ('Alum ' if any_has_role(groups, Role.ALUMNI) else '') + standing
         return out_str
 
@@ -266,7 +266,7 @@ class Radio(Model):
     Manager approves each, and each transfer to another member (``transfer_to`` while one waits). Each step is a
     ``RadioChange``. Code that means LNL's radios asks for ``Radio.objects.lnl()``."""
     ASKED, ACTIVE, TURNED_DOWN, RETIRED = 'asked', 'active', 'turned-down', 'retired'
-    STATUSES = ((ASKED, 'Waiting for approval'), (ACTIVE, 'In use'), (TURNED_DOWN, 'Turned down'), (RETIRED, 'Retired'))
+    STATUSES = ((ASKED, 'Waiting for approval'), (ACTIVE, 'In use'), (TURNED_DOWN, 'Declined'), (RETIRED, 'Retired'))
 
     name = CharField(max_length=40, blank=True, help_text="What LNL calls it, such as Spare 3 or Shop.")
     mdc = CharField(max_length=32, unique=True, null=True, blank=True, verbose_name="MDC",
@@ -302,13 +302,13 @@ class Radio(Model):
 
 @reversion.register()
 class RadioChange(Model):
-    """One step in a member's radio's life, with the note left on it: added, approved or turned down, retired, or a
-    transfer asked for, approved or turned down (R15). Never edited."""
+    """One step in a member's radio's life, with the note left on it: added, approved or declined, retired, or a
+    transfer asked for, approved or declined (R15). Never edited."""
     ADDED, APPROVED, TURNED_DOWN, RETIRED = 'added', 'approved', 'turned-down', 'retired'
     TRANSFER_ASKED, TRANSFERRED, TRANSFER_TURNED_DOWN = 'transfer-asked', 'transferred', 'transfer-turned-down'
-    KINDS = ((ADDED, 'Added'), (APPROVED, 'Approved'), (TURNED_DOWN, 'Turned down'), (RETIRED, 'Retired'),
+    KINDS = ((ADDED, 'Added'), (APPROVED, 'Approved'), (TURNED_DOWN, 'Declined'), (RETIRED, 'Retired'),
              (TRANSFER_ASKED, 'Asked to transfer'), (TRANSFERRED, 'Transferred'),
-             (TRANSFER_TURNED_DOWN, 'Turned down transfer'))
+             (TRANSFER_TURNED_DOWN, 'Declined transfer'))
 
     kind = CharField(max_length=24, choices=KINDS)
     radio = ForeignKey(Radio, on_delete=CASCADE, related_name='changes')  # deleted with it only in the admin
@@ -449,8 +449,9 @@ class MembershipSettings(Model):
 class Officer(Model):
     """An officer position, such as Treasurer, and who holds it. The club's website reads these through the API."""
     user = OneToOneField(User, on_delete=SET_NULL, blank=True, null=True, related_name="exec_position")
-    title = CharField(max_length=60, verbose_name="Officer Position")
-    img = OneToOneField(ProfilePhoto, on_delete=SET_NULL, blank=True, null=True, related_name="officer_img")
+    title = CharField(max_length=60, verbose_name="Position")
+    img = OneToOneField(ProfilePhoto, on_delete=SET_NULL, blank=True, null=True, related_name="officer_img",
+                        verbose_name="Photo")
     stands_in_for = ForeignKey(
         'self', on_delete=SET_NULL, blank=True, null=True, related_name='stand_ins',
         help_text="For an interim or incoming officer: the position they act for. New events go to whoever holds this "
@@ -488,12 +489,12 @@ event_fields = [
     ('event_status', 'Status'),  # told at every status change (events/notices.py)
     ('description', 'Description'),
     ('location', 'Location'),
-    ('contact', 'Contact'),
+    ('contact', 'Requester'),
     ('lnl_contact', 'LNL contact'),
-    ('billing_org', 'Billing org'),
-    ('datetime_setup_complete', 'Datetime setup complete'),
-    ('datetime_start', 'Datetime start'),
-    ('datetime_end', 'Datetime end'),
+    ('billing_org', 'Payer'),
+    ('datetime_setup_complete', 'Setup complete by'),
+    ('datetime_start', 'Starts'),
+    ('datetime_end', 'Ends'),
     ('internal_notes', 'Internal notes'),
     ('billed_in_bulk', 'Billed in bulk'),
     ('org', 'Client'),

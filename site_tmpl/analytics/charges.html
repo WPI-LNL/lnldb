@@ -13,7 +13,7 @@
 {% if page.object_list %}
 <div class="lnl-table-wrap">
     <table class="table lnl-table lnl-stack-table">
-        <thead><tr><th>Charge</th><th>Event</th><th>Date</th><th class="lnl-num">Amount</th><th>What it was for</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col">Charge</th><th scope="col">Event</th><th scope="col">Date</th><th scope="col" class="lnl-num">Amount</th><th scope="col">What it was for</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
         <tbody>
             {% projection_rows page as films %}
             {% for charge in page %}
@@ -24,12 +24,12 @@
                     <td data-label="Amount" class="lnl-num">{{ charge.amount|money }}</td>
                     <td data-label="What it was for">{{ charge.kind|default:'No kind' }}{% if charge.equipment %}, {{ charge.equipment }}{% endif %}
                         <div class="text-body-secondary">{% if charge.splits %}Split in {{ charge.splits|length }}{% elif charge.chosen %}Set by somebody{% else %}By the rules{% endif %}</div></td>
-                    <td data-col="actions"><a class="btn btn-outline-primary" href="{% url 'analytics:charge' charge.table charge.pk %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">Change</a></td>
+                    <td data-col="actions" class="text-end"><a class="btn btn-outline-primary" href="{% url 'analytics:charge' charge.table charge.pk %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">Change</a></td>
                 </tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
 {% pager page %}
-{% else %}<p class="lnl-empty">No charges to show</p>{% endif %}
+{% else %}<p class="lnl-empty-state">No charges to show.</p>{% endif %}
 {% endblock %}

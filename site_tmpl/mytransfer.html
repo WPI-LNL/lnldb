@@ -1,16 +1,20 @@
 {% extends 'base_admin.html' %}
 
 {% block title %}Transfer an organization | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'my:orgs' %}">&larr; My organizations</a>{% endblock %}
 {% block page_title %}Transfer an organization{% endblock %}
 
 {% block page %}
 {% if transfer %}
     <form method="post" class="lnl-form-page">
         {% csrf_token %}
-        <p>{{ transfer.initiator }} has asked to hand {{ transfer.org }} over from {{ transfer.old_user_in_charge }} to {{ transfer.new_user_in_charge }}.</p>
-        <button type="submit" class="btn btn-primary">Accept</button>
+        <p class="text-body-secondary">{{ transfer.initiator }} has asked to hand {{ transfer.org }} over from {{ transfer.old_user_in_charge }} to {{ transfer.new_user_in_charge }}.</p>
+        <div class="lnl-form-actions">
+            <button type="submit" class="btn btn-primary">Accept</button>
+            <a class="btn btn-outline-secondary" href="{% url 'my:orgs' %}">Cancel</a>
+        </div>
     </form>
 {% else %}
-    <div class="alert {{ msgclass|default:"alert-warning" }}"><h2 class="h4">{{ status }}</h2>{{ msg }}</div>
+    <div class="alert {{ msgclass|default:"alert-warning" }}"><strong>{{ status }}.</strong> {{ msg }}</div>
 {% endif %}
 {% endblock %}

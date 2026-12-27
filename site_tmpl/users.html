@@ -7,36 +7,39 @@
     (page_obj) has its find box look through every page on the server instead.
 {% endcomment %}
 {% block title %}{{ h2 }} | Lens and Lights at WPI{% endblock %}
-{% block page_sub %}<span class="d-none d-print-inline">{% if page_obj %}{{ page_obj.paginator.count }} {{ page_obj.paginator.count|pluralize:"person,people" }}{% else %}<span id="member-count">{{ users|length }}</span> {{ users|length|pluralize:"person,people" }}{% endif %}</span>{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{% if page_obj is not None %}{{ page_obj.paginator.count }} {{ page_obj.paginator.count|pluralize:"person,people" }}{% else %}<span id="member-count">{{ users|length }}</span> {{ users|length|pluralize:"person,people" }}{% endif %}</span>{% endblock %}
 
 {% block page %}
-    {% if student_filter %}
-        <form method="get" class="lnl-filters d-print-none">
-            <div class="lnl-filter form-check">
-                <input class="form-check-input" type="checkbox" id="f-student" name="student" value="1"{% if students_only %} checked{% endif %}>
-                <label class="form-check-label" for="f-student" title="Class year not passed yet, or none given">Still a student</label>
-            </div>
-            <button class="btn btn-outline-secondary" type="submit">Show</button>
-        </form>
-    {% endif %}
-    {% if page_obj %}{% include 'partials/_find_form.html' with label="Find a member" placeholder="Find by name, username, email or year" %}{% endif %}
-    {% if users %}
-        {% if not page_obj %}
+    {% if page_obj is not None %}
+        {% include 'partials/_find_form.html' with label="Find a member" placeholder="Find by name, username, email or year" %}
+    {% elif users or student_filter %}
         <div class="lnl-filters d-print-none">
-            <div class="lnl-filter flex-grow-1">
+            {% if student_filter %}
+            <form method="get" class="lnl-filter">
+                <div class="form-check mb-0">
+                    <input class="form-check-input" type="checkbox" id="f-student" name="student" value="1"{% if students_only %} checked{% endif %}>
+                    <label class="form-check-label" for="f-student" title="Class year not passed yet, or none given">Still a student</label>
+                </div>
+                <button class="btn btn-outline-secondary" type="submit">Show</button>
+            </form>
+            {% endif %}
+            {% if users %}
+            <div class="lnl-filter">
                 <label for="member-find" class="visually-hidden">Find a member</label>
                 <input id="member-find" class="form-control lnl-find" type="search" placeholder="Find by name, username, email or year"
                        data-lnl-find="#member-table" data-lnl-find-count="#member-count" data-lnl-find-none="#member-none" autocomplete="off">
             </div>
+            {% endif %}
         </div>
-        {% endif %}
-        <div class="table-responsive">
+    {% endif %}
+    {% if users %}
+        <div class="lnl-table-wrap">
             <table class="table table-sm table-hover align-middle lnl-table lnl-pin-first" id="member-table">
                 <thead>
                     <tr>
                         <th scope="col">Name</th>
                         {% if positions_column %}<th scope="col">Position</th>{% endif %}
-                        <th scope="col">Username</th>
+                        <th scope="col" class="d-none d-md-table-cell">Username</th>
                         <th scope="col">Email</th>
                         <th scope="col">Class year</th>
                         {% permission request.user has 'accounts.view_user' %}
@@ -49,10 +52,10 @@
 {% for user in users %}<tr>
 <td><a href="{% url "accounts:detail" user.id %}">{{ user }}</a></td>
 {% if positions_column %}<td>{{ user.exec_position.title|or_dash }}</td>
-{% endif %}<td class="text-body-secondary">{{ user.username }}</td>
-<td>{% if user.email %}<a href="mailto:{{ user.email }}">{{ user.email }}</a>{% else %}{{ None|or_dash }}{% endif %}</td>
+{% endif %}<td class="d-none d-md-table-cell text-body-secondary">{{ user.username }}</td>
+<td class="text-nowrap">{% if user.email %}<a href="mailto:{{ user.email }}">{{ user.email }}</a>{% else %}{{ None|or_dash }}{% endif %}</td>
 <td>{% if user.class_year %}{{ user.class_year }}{% else %}{{ None|or_dash }}{% endif %}</td>
-{% if accounts_disabled_column %}{% permission request.user has 'accounts.view_user' %}<td>{% if not user.is_active %}Disabled{% else %}{{ None|or_dash }}{% endif %}</td>
+{% if accounts_disabled_column %}{% permission request.user has 'accounts.view_user' %}<td>{% if not user.is_active %}<span class="lnl-tag">Disabled</span>{% else %}{{ None|or_dash }}{% endif %}</td>
 {% endpermission %}{% endif %}</tr>
 {% endfor %}                </tbody>
             </table>
@@ -60,6 +63,6 @@
         <p class="lnl-empty-state" id="member-none" hidden>No matches.</p>
         {% if page_obj %}{% pager page_obj %}{% endif %}
     {% else %}
-        <p class="lnl-empty-state">{% if request.GET.q %}No matches.{% elif missing_roles %}No group is set as {{ missing_roles|join:", " }}, so nobody counts as one.{% else %}No one is on this list.{% endif %}</p>
+        <p class="lnl-empty-state">{% if request.GET.q %}No matches.{% elif missing_roles %}No group is set as {{ missing_roles|join:", " }}, so nobody counts as one.{% else %}Nobody is on this list.{% endif %}</p>
     {% endif %}
 {% endblock %}

@@ -23,6 +23,7 @@ Everything built so far is merged into `claudes-plan` and pushed (as of 2026-12-
 
 | Plan | What it is | Where it stands |
 |---|---|---|
+| [design-review.md](design-review.md) | Every page of the site, the Django admin, the emails and the PDFs checked against `DESIGN.md` and the impeccable design rules, and made to look and read as one site | Done 2026-12-27; seven small migrations and eight questions |
 | [admin.md](admin.md) | The Django admin grouped by job, with lists that search and filter, pickers by typing, history, next year's price list in one click, and settings and rows for what used to be in code | Done. Merged 2026-12-26 |
 | [access.md](access.md) | Card access levels and who holds them, the SAO's bulk request form, temp ID requests with approval and the advisor's queue, physical temp cards, and the lockbox's key rings | Done 2026-12-18; the UI pass waiting for review |
 | [deep-review-2026-12-24-2.md](deep-review-2026-12-24-2.md) | A fourth six-sweep review, of the whole site and every app, with eight readers in each sweep and two reviewers who try to prove each sweep's fixes wrong before it is committed | All six sweeps done 2026-12-25 on `claudes-plan` itself, with a Before merging list. The maintainer answered nearly all its questions the same day, and six are open |

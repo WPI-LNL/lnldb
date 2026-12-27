@@ -16,8 +16,10 @@
     </p>
     <form method="post">
         {% csrf_token %}
-        <button class="btn btn-danger" type="submit">Delete session</button>
-        <a class="btn btn-outline-secondary" href="{% url 'members:training:session' training.pk %}">Cancel</a>
+        <div class="lnl-form-actions">
+            <button class="btn btn-danger" type="submit">Delete session</button>
+            <a class="btn btn-outline-secondary" href="{% url 'members:training:session' training.pk %}">Cancel</a>
+        </div>
     </form>
 </div>
 {% endblock %}

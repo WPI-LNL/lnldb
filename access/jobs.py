@@ -45,8 +45,8 @@ def remind_temp_cards():
         loan = card.loan
         if loan is None or today < loan.ends + gap or (card.reminded_on and today < card.reminded_on + gap):
             return False
-        return _remind(card, card.holder, today, 'Please bring back temp card %s' % card,
-                       'You still have LNL\'s temp card %s, which was for %s to %s. Please give it back to an officer.' % (
+        return _remind(card, card.holder, today, 'Bring back temp card %s' % card,
+                       'You still have LNL\'s temp card %s, which was for %s to %s. Give it back to an officer.' % (
                            card, loan.starts, loan.ends))
 
     return _report(each(TempCard.objects.filter(still_here('holder__'), state=TempCard.OUT).select_related('holder'),

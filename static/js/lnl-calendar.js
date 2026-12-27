@@ -11,7 +11,7 @@
    what it shows keeps the week at the top where it was, though rows above it grow or shrink. The address keeps the day
    and the view as you move and scroll (?date= and ?calview=), and it opens at them, so a reload, the back button or a
    filter link brings you back where you were. It says a view only once somebody has picked one, so a phone opens on its
-   list whenever nobody has.
+   list whenever nobody has. A list opened with no day in the address goes down to today.
 
    Every change is drawn at once. The feed is asked for a month at a time, with every kind and stage the reader may see,
    and kept; the months either side are asked for ahead. The month the page opens at and the one either side come with
@@ -45,6 +45,10 @@
             firstDay: 1,
             slotLabelFormat: function (arg) { return clock(arg.date.hour, arg.date.minute, true); },
             eventTimeFormat: function (arg) { return clock(arg.date.hour, arg.date.minute); },
+            // A list's days as the site writes them, "Tue, Dec 1, 2026", with nothing at the right
+            listDayFormat: {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'},
+            listDaySideFormat: false,
+            allDayText: 'All day',
             eventDisplay: 'block',
             slotEventOverlap: false,  // things at the same time side by side, none hidden under another
             scrollTimeReset: false  // Previous and Next keep the hour in sight
@@ -268,7 +272,8 @@
 
         // A change to what shows holds the week at the top, and puts it back where it was once the entries are drawn
         // again: rows above it may have grown or shrunk. A new view or range (view: true) only scrolls a calendar that
-        // scrolls inside itself; the page is left where the reader has it.
+        // scrolls inside itself; the page is left where the reader has it. The one time it moves the page is a list just
+        // opened (find: true): it starts at the 1st, so it goes down to today unless today is already on screen.
         var held = null;
         function hold() { held = topDay(); }
         function restore() {
@@ -279,6 +284,7 @@
             }
             var scroller = cell && cell.closest('.fc-scroller');
             if (!scroller) { return; }
+            if (held.find && inSight(cell)) { return; }
             var by = cell.getBoundingClientRect().top - frame(scroller).top - held.at;
             if (scrolls(scroller)) { scroller.scrollTop += by; } else if (!held.view && by) { window.scrollBy(0, by); }
         }
@@ -364,6 +370,10 @@
         var chosen = first === asked.get('calview');  // the address says a view only once somebody picked one
         var LOADING = 'Loading…', failed = false;
         var inList = first.indexOf('list') === 0;  // whether bands keep their times, as asBand draws them
+        var find = inList && !asked.get('date') && !window.location.hash;  // to go to today, once, unless the address says where to be
+        // A list says a failed load in its own words; the other views have none, so it is said over them.
+        var TROUBLE = "The calendar couldn't be loaded. Reload the page.";
+        var said = document.querySelector('[data-lnl-calendar-said]');
         var calendar = new FullCalendar.Calendar(el, options({
             initialView: first,
             // ?date=2027-03-14 opens at that month, as after saving a calendar note or changing a filter. A date that
@@ -376,9 +386,14 @@
             eventSourceFailure: function () { failed = true; },
             loading: function (on) {
                 if (on) { failed = false; }
+                el.setAttribute('aria-busy', on ? 'true' : 'false');
+                if (said) {
+                    said.hidden = on || !failed || inList;
+                    said.textContent = said.hidden ? '' : TROUBLE;
+                }
                 if (calendar && inList) {
                     calendar.setOption('noEventsText', on ? LOADING :
-                        failed ? "The calendar couldn't be loaded. Reload the page." : 'No events to display');
+                        failed ? TROUBLE : 'Nothing on.');
                 }
             },
             monthStartFormat: {month: phone ? 'short' : 'long', day: 'numeric'},  // Year's "Dec 1" fits a phone's day
@@ -393,7 +408,9 @@
                 // so it is held and put back once they are, whether they are here already or still to come: a year at the
                 // day, a month or a list from its start.
                 var day = info.view.calendar.formatIso(info.view.calendar.getDate(), true);
-                held = {date: info.view.type === 'dayGridYear' ? day : day.slice(0, 8) + '01', at: 0, view: true};
+                held = find ? {date: today(), at: 80, find: true} :
+                    {date: info.view.type === 'dayGridYear' ? day : day.slice(0, 8) + '01', at: 0, view: true};
+                find = false;
                 window.requestAnimationFrame(restore);
                 remember(chosen ? {date: place(), calview: info.view.type} : {date: place()});
             },
@@ -401,8 +418,10 @@
             height: inList ? 'auto' : undefined,  // a list runs its full length on the page (viewDidMount keeps it so)
             customButtons: {
                 listButton: {text: 'List', click: function () { window.location.href = list; }},
-                subscribeButton: {text: 'Subscribe', click: function () {
-                    bootstrap.Modal.getOrCreateInstance(document.getElementById('calInfoModal')).show();
+                subscribeButton: {text: 'Subscribe', click: function (e, button) {
+                    var box = document.getElementById('calInfoModal');
+                    box.addEventListener('hidden.bs.modal', function () { button.focus(); }, {once: true});
+                    bootstrap.Modal.getOrCreateInstance(box).show();
                 }}
             },
             headerToolbar: {
@@ -473,6 +492,8 @@
             }
         }));
         calendar.render();
+        // Previous, Next and the views change the title, which is then read aloud.
+        el.querySelector('.fc-toolbar-title').setAttribute('aria-live', 'polite');
 
         function inSight(cell) {
             var box = frame(cell.closest('.fc-scroller')), at = cell.getBoundingClientRect();

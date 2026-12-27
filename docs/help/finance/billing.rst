@@ -95,7 +95,7 @@ This tab has up to four sections:
   the worktag the client sent, or `Mark paid...` if they have paid. A day after today, or before the bill was made,
   stops the form; tick `Save anyway` and say why if it's right. `Mark paid...` does the same for a day after today.
 - **Bill on its own.** Click `Bill` to make the event's bill, as on the event page. An event in a group has `Bill with
-  its group` instead, which opens the group's page: click `Create group bill` there.
+  its group` instead, which opens the group's page: click `Add group bill` there.
 - **Bill in bulk.** Events marked to be billed in bulk, grouped by client. Click `Multi-bill these` to start
   a multi-bill with all of one client's events.
 - **Canceled, with costs nobody has billed.** A canceled event that LNL spent money on, whatever its year. Click `Bill
@@ -172,7 +172,7 @@ The *Create ISD* tab shows everything to type into Workday, each with a `Copy` b
   and the client then used the form with a different one, it says *Form says ...*: check with the client.
 - **Requester**: the event's contact, or for a multi-bill, the client's owner, or its first event's
   contact if the client has none.
-- **Memo**: *Lens and Lights services for* and the event's name, or the multi-bill's name. The ingestion queue reads
+- **Memo**: *Lens and Lights services for* and the event's name, or the multi-bill's name. The queue reads
   the event back out of this memo when the payment arrives, so keep it as it is.
 
 `Bill PDF` opens the invoice. Once the ISD is in Workday, type the number Workday gives it (such as 25000001-ISD; the
@@ -305,7 +305,7 @@ The Event Page
 --------------
 
 The top of an event's `Billing` tab shows a **Next step** box once the event is reviewed. It says which stage the bill
-is at and gives the button for the next step, such as `Create bill`, `No bill needed`, `Enter worktag`, `Record ISD` or
+is at and gives the button for the next step, such as `Add bill`, `No bill needed`, `Enter worktag`, `Record ISD` or
 `Mark paid...`. It also says how much has been received for the bill so far. The box reads the same stages and figures
 as the Billing page.
 
@@ -325,10 +325,10 @@ Events Billed, Pending Payment         Billing > Waiting on client
 Events Awaiting Workday Entry          Billing > Create ISD
 Events Entered Into Workday            Billing > Waiting on approval
 Events Paid                            Billing > Paid
-MultiBills                             Billing > `All multi-bills`
+MultiBills                             Billing > `Multi-bills`
 =====================================  =================================================
 
-*Pending review* is one of the lists on the `Events` page. The `Mark Entered Into Workday` button the event lists had is
+*Waiting for review* is one of the lists on the `Events` page. The `Mark Entered Into Workday` button the event lists had is
 gone: recording the ISD does the same, and keeps its number. The `Mark paid` buttons on the event lists and the event's
 bills open the *Mark paid* form, instead of marking the bill paid today.
 

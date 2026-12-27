@@ -1,2 +1,2 @@
-{# The way back to an event from one of its forms. An event that isn't saved yet has no page to go to. #}
-{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}
+{# The way back to an event from one of its forms, to the tab the form belongs to (back_tab, "crew") when it is given. An event that isn't saved yet has no page to go to. #}
+{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}{% if back_tab %}#{{ back_tab }}{% endif %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}

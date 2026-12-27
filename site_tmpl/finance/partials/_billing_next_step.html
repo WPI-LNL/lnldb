@@ -55,7 +55,7 @@
                 <a href="{{ item.url }}" class="btn {% if item.covered %}btn-outline-secondary{% else %}btn-primary{% endif %}">Open the multi-bill</a>
             {% elif item.stage == 'ready' %}
                 {% if item.not_sent %}
-                    <a href="{% url 'finance:bill-email' event.pk item.bill.pk %}" class="btn btn-primary">Email the client</a>
+                    <a href="{% url 'finance:bill-email' event.pk item.bill.pk %}" class="btn btn-primary">Email client</a>
                     <a href="{{ item.sent_url }}?next={{ request.get_full_path|urlencode }}%23billing" class="btn btn-outline-secondary" title="It reached the client some other way, such as by hand">Mark sent…</a>
                     <a href="{{ item.worktag_url }}?next={{ request.get_full_path|urlencode }}" class="btn btn-outline-secondary" title="The client sent the worktag without being emailed the bill">Enter worktag</a>
                     <a href="{{ item.paid_url }}?next={{ request.get_full_path|urlencode }}%23billing" class="btn btn-outline-secondary" title="Paid without being emailed: give the day and how">Mark paid…</a>
@@ -66,10 +66,10 @@
                     {% if event.group_id %}
                         <a href="{% url 'events:group' event.group_id %}" class="btn {% if item.suggest_no_bill %}btn-outline-secondary{% else %}btn-primary{% endif %}" title="A group is billed together, on one bill">Bill with its group</a>
                     {% elif event.billed_in_bulk %}
-                        <a href="{% url 'finance:multibill-new' %}?events={{ event.pk }}" class="btn {% if item.suggest_no_bill %}btn-outline-secondary{% else %}btn-primary{% endif %}">Start a multi-bill</a>
+                        <a href="{% url 'finance:multibill-new' %}?events={{ event.pk }}" class="btn {% if item.suggest_no_bill %}btn-outline-secondary{% else %}btn-primary{% endif %}">Add multi-bill</a>
                         <a href="{% url 'finance:bill-new' event.pk %}" class="btn btn-outline-secondary">Bill it on its own</a>
                     {% else %}
-                        <a href="{% url 'finance:bill-new' event.pk %}" class="btn {% if item.suggest_no_bill %}btn-outline-secondary{% else %}btn-primary{% endif %}">Create bill</a>
+                        <a href="{% url 'finance:bill-new' event.pk %}" class="btn {% if item.suggest_no_bill %}btn-outline-secondary{% else %}btn-primary{% endif %}">Add bill</a>
                     {% endif %}
                     {% if not item.suggest_no_bill %}
                         <a href="{% url 'finance:no-bill-needed' event.pk %}?next={{ request.get_full_path|urlencode }}" class="btn btn-outline-secondary">No bill needed</a>

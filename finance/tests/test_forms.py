@@ -322,9 +322,9 @@ class FundingRequestLineDropdownTests(TestCase):
         # The entry the entry page edits has spent $250 of Mains.
         for name, form in self._forms():
             self.assertEqual(self._groups(form.fields['fr_line_target']), [
-                ('FY26 · A.26.16 Speakers', ['\xa0' * 4 + '└ Mains — $650.00 left']),
-                ('FY26 · F.26.6 A Term Films', ['\xa0' * 4 + '└ Film Rights — $5,000.00 left',
-                                                '\xa0' * 4 + '└ Posters — $120.00 left']),
+                ('FY26 · A.26.16 Speakers', ['\xa0' * 4 + '└ Mains · $650.00 left']),
+                ('FY26 · F.26.6 A Term Films', ['\xa0' * 4 + '└ Film Rights · $5,000.00 left',
+                                                '\xa0' * 4 + '└ Posters · $120.00 left']),
             ], name)
 
     def test_the_requests_render_as_headings_that_cannot_be_picked(self):

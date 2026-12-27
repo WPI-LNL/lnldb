@@ -101,14 +101,14 @@ class OffersTests(ViewTestCase):
             self.assertEqual(reverse('events:sign-up', args=[event.pk]) in page.content.decode(), offered)
             event.delete()
 
-    def test_edit_crew_is_only_named_to_who_has_it(self):
+    def test_edit_crew_is_only_offered_to_who_has_it(self):
         event = event_at(State.CONFIRMED)
         url = reverse('events:detail', args=[event.pk])
         self.client.force_login(someone('view_events'))
         self.assertContains(self.client.get(url), 'Nobody assigned yet.')
-        self.assertNotContains(self.client.get(url), 'on Edit crew')
+        self.assertNotContains(self.client.get(url), 'Edit crew')
         self.client.force_login(someone('view_events', 'assign_positions'))
-        self.assertContains(self.client.get(url), 'on Edit crew')
+        self.assertContains(self.client.get(url), 'Edit crew')
 
     def test_a_new_quote_is_asked_of_who_can_send_one(self):
         group = EventGroup.objects.create(name='Spring Festival')

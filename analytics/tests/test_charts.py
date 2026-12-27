@@ -53,8 +53,8 @@ class EveryChartTests(Shows, TestCase):
         static = Path(__file__).resolve().parents[2] / 'static'
         defined = set(re.findall(r'(--lnl-[\w-]+):', (static / 'css' / 'lnl-theme.css').read_text(encoding='utf-8')))
         named = set(re.findall(r"'(--lnl-[\w-]+)'", (static / 'js' / 'analytics.js').read_text(encoding='utf-8')))
-        # The script names no color itself: each series and the muted gray come in the answer.
-        self.assertEqual(named, set())
+        # The script names only a tooltip's color: each series and the muted gray come in the answer.
+        self.assertEqual(named, {'--lnl-inverse'})
         self.assertLessEqual(named | set(charts.COLORS) | {PURPLE, GRAY}, defined)
         # The first colors are the ones that show on a white panel, and none of them is the purple one.
         self.assertEqual(charts.COLORS[:4], tuple('--lnl-chart-%d' % n for n in (1, 8, 4, 3)))
@@ -64,6 +64,11 @@ class EveryChartTests(Shows, TestCase):
         self.assertTrue(self.answer('over-time').covers.startswith('Events held, by kind of event.'))
         self.assertTrue(self.answer('over-time', count='value', split='service', fee='without').covers
                         .startswith('Service value of events held, by service.'))
+
+    def test_a_tile_writes_last_years_thousands_with_a_comma(self):
+        ask = self.ask()
+        self.assertTrue(charts.tile(ask, 'Crew-hours', 1, 2282).sub.startswith('2,282 in '))
+        self.assertTrue(charts.tile(ask, 'Share', 1, '12%').sub.startswith('12% in '))
 
     def test_no_chart_asks_the_database_more_as_events_are_added(self):
         def count():

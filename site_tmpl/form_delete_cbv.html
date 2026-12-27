@@ -1,26 +1,26 @@
 {% extends 'base_admin.html' %}
 {% comment %}
     A DeleteView's page: the question as the title (the view's msg), what goes, and the two buttons, laid out as the
-    other delete pages are (training_session_delete.html). Cancel and the back link go to the record when it has a page.
+    other delete pages are (training_session_delete.html). Cancel and the back link go to the record's page, or for a
+    record without one to the view's ``back_url``, named ``back_label``.
     The record is named by the view's ``label``, else its own name. ``warnings`` say what else deleting it means.
 {% endcomment %}
 
-{% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
-{% block page_back %}{% if object.get_absolute_url %}<a class="lnl-page-back" href="{{ object.get_absolute_url }}">&larr; {% firstof label object %}</a>{% endif %}{% endblock %}
+{% block title %}{{ msg }} | {% firstof label object %} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% firstof back_url object.get_absolute_url as back %}{% if back %}<a class="lnl-page-back" href="{{ back }}">&larr; {% firstof back_label label object %}</a>{% endif %}{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
 
 {% block page %}
 <div class="lnl-form-page">
-    <p><strong>{% firstof label object %}</strong> will be deleted. This cannot be undone.</p>
-    {% for warning in warnings %}<div class="alert alert-warning">{{ warning }}</div>
+    <p><strong>{% firstof label object %}</strong> will be deleted. This can't be undone.</p>
+    {% for warning in warnings %}<div class="alert alert-warning"><span class="bi bi-exclamation-triangle me-1" aria-hidden="true"></span>{{ warning }}</div>
     {% endfor %}
     <form action="" method="post">{% csrf_token %}
-        <button class="btn btn-danger" type="submit">Delete</button>
-        {% if object.get_absolute_url %}
-            <a class="btn btn-outline-secondary" href="{{ object.get_absolute_url }}">Cancel</a>
-        {% else %}
-            <button class="btn btn-outline-secondary" type="button" onclick="window.history.go(-1);">Cancel</button>
-        {% endif %}
+        {% firstof back_url object.get_absolute_url as back %}
+        <div class="lnl-form-actions">
+            <button class="btn btn-danger" type="submit">Delete</button>
+            {% if back %}<a class="btn btn-outline-secondary" href="{{ back }}">Cancel</a>{% endif %}
+        </div>
     </form>
 </div>
 {% endblock %}

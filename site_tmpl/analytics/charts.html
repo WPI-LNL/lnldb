@@ -1,6 +1,6 @@
 {# An analytics tab. Every card is one row of the tab's CHARTS, drawn by analytics.js. #}
 {% extends 'base_admin.html' %}
-{% load static append_get finance_extras %}
+{% load static append_get finance_extras humanize %}
 {% block title %}{{ title }} | Analytics | Lens and Lights at WPI{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
 
@@ -45,24 +45,24 @@
             {% else %}
                 {# A canvas can't be read aloud or copied, so the same figures are in the table under it. #}
                 <div class="lnl-chart{% if card.answer.height %} {{ card.answer.height }}{% elif card.chart.tall %} is-tall{% endif %}">
-                    <canvas data-lnl-chart="{{ card.chart.key }}" role="img" aria-label="{{ card.title }}. The figures are under Show figures."></canvas>
+                    <canvas data-lnl-chart="{{ card.chart.key }}" role="img" aria-label="{{ card.title }}. The numbers are under Figures."></canvas>
                 </div>
                 {% if card.answer.covers or card.links %}<p class="lnl-chart-covers">{{ card.answer.covers }}{% if card.links %} Click a {{ card.answer.first|lower }} for its events.{% endif %}</p>{% endif %}
                 <details class="lnl-figures">
-                    <summary>Show figures</summary>
+                    <summary>Figures</summary>
                     <div class="lnl-table-wrap">
                         <table class="table lnl-table lnl-pin-first">
                             <thead>
                                 <tr>
-                                    <th>{{ card.answer.first }}</th>
-                                    {% for series in card.answer.series %}<th class="lnl-num">{{ series.label }}</th>{% endfor %}
+                                    <th scope="col">{{ card.answer.first }}</th>
+                                    {% for series in card.answer.series %}<th scope="col" class="lnl-num">{{ series.label }}</th>{% endfor %}
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for label, values, link in card.rows %}
                                     <tr>
                                         <th scope="row">{% if link %}<a href="{{ link }}" title="The events of {{ label }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</th>
-                                        {% for value, unit in values %}<td class="lnl-num">{% if value is None %}<span class="lnl-na" title="{{ card.answer.missing }}">&mdash;</span>{% elif unit == 'money' %}{{ value|money }}{% else %}{{ value }}{% if unit == 'percent' %}%{% endif %}{% endif %}</td>{% endfor %}
+                                        {% for value, unit in values %}<td class="lnl-num">{% if value is None %}<span class="lnl-na" title="{{ card.answer.missing }}">&mdash;</span>{% elif unit == 'money' %}{{ value|money }}{% else %}{{ value|intcomma }}{% if unit == 'percent' %}%{% endif %}{% endif %}</td>{% endfor %}
                                     </tr>
                                 {% endfor %}
                             </tbody>

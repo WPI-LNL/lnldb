@@ -4,7 +4,7 @@
 {% block page_title %}Programs{% endblock %}
 
 {% block page %}
-    {% for title, items in sections %}
+    {% for title, items in sections %}{% if items or forloop.first %}
         <section class="lnl-section">
             {# The first section is the programs, which the page title already names #}
             {% if not forloop.first %}<h2 class="lnl-section-title">{{ title }} <span class="lnl-count">{{ items|length }}</span></h2>{% endif %}
@@ -15,8 +15,8 @@
                     {% endfor %}
                 </ul>
             {% else %}
-                <p class="lnl-empty">None yet</p>
+                <p class="lnl-empty-state">No programs yet.</p>
             {% endif %}
         </section>
-    {% endfor %}
+    {% endif %}{% endfor %}
 {% endblock %}

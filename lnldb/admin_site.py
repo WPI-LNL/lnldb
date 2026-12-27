@@ -183,6 +183,7 @@ class LNLAdminSite(admin.AdminSite):
     site_header = site_title = 'LNLDB admin'
     index_title = 'Admin'
     site_url = '/db/'
+    empty_value_display = '—'
 
     def get_app_list(self, request, app_label=None):
         """The sections, for the front page and the menu beside every list. One app's own page stays as Django has it."""

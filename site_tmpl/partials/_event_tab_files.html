@@ -29,7 +29,7 @@
         <tr>
             <td data-col="title" class="text-break"><a href="{{ a.address }}"{% if not a.attachment %} target="_blank" rel="noopener"{% endif %}><i class="bi bi-{% if a.attachment %}download{% else %}box-arrow-up-right{% endif %}" aria-hidden="true"></i> {{ a.file_name }}</a></td>
             <td data-label="Note" class="text-break">{{ a.note|or_dash }}</td>
-            <td data-label="From">{% if a.externally_uploaded %}The client{% else %}{{ a.uploaded_by|or_dash }}{% endif %}</td>
+            <td data-label="From">{% if a.externally_uploaded %}The client{% else %}{% person_link a.uploaded_by opens=opens %}{% endif %}</td>
         </tr>
         {% endfor %}
     </table>

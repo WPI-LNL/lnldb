@@ -22,16 +22,18 @@ them all.
 *Edit profile* (``accounts.views.UserUpdateView``) opens for the person themselves and for whoever holds
 ``accounts.change_user``, ``accounts.change_membership`` or ``accounts.edit_mdc``. The last two open someone else's
 with only their own fields to change. Which fields each may change is in ``accounts.forms.UserEditForm``; the rest are
-shown read-only, or left out on someone else's for whoever may change only the memberships or the MDC. Making
+shown read-only, or left out: the membership fields for anyone who may not change them (but their away date, when they
+have one), and on someone else's everything else for whoever may change only the memberships or the MDC. A form sent back
+says at its top how many boxes need fixing and in which parts. Making
 someone with no group an associate member sends them the welcome email (:doc:`emails`), or says there is no address to send it to. Taking someone out of Officer
-empties the position they held, and exec's Slack channel follows who is put in or taken out. *Update officer photo*
-(``accounts.views.officer_photos``, ``accounts.change_membership``) sets the headshot the club's website shows.
+empties the position they held, and exec's Slack channel follows who is put in or taken out. *Change officer photo*
+(on the profile, ``accounts.views.officer_photos``, ``accounts.change_membership``) sets the headshot the club's website shows.
 In the admin, giving a position to someone else shows the new holder's own photo, or none.
 
 The member lists (``accounts.views.BaseUserList`` and a class for each group, template ``users.html``,
 ``accounts.view_member``) are one page each, by surname, with a find box. The Associate list has a *Still a student*
 box (``student_filter``, ``?student=1``), which keeps those whose class year hasn't passed and anyone with none, the
-same rule as the people search (``data.search.People.still_students``). The *Unaffiliated users* list needs
+same rule as the people search (``data.search.People.still_students``). The *Unaffiliated* list needs
 ``accounts.view_user`` instead.
 
 Logging in
@@ -54,7 +56,7 @@ Preferences
   (``tell_always``).
 - ``cc_report_reminders`` and ``event_edited_notification_methods`` store ``email``, ``slack`` or ``all``, so their
   rows refuse to save with neither box ticked.
-- ``event_edited_field_subscriptions`` always includes location, setup time, start time and end time
+- ``event_edited_field_subscriptions`` always includes location, *Setup complete by*, *Starts* and *Ends*
   (``EVENT_FIELDS_ALWAYS``); the page shows them as fixed ticks. ``services`` is any save of the event's services page.
 - ``meeting_invites`` is set on save from whether any ``meeting_invite_subscriptions`` are ticked, or
   ``meeting_invites_all``, so there is no separate switch. ``meeting_invites_all`` (*Every kind of meeting, new kinds
@@ -226,14 +228,14 @@ goes in the MDC files, the Radio IDs page, Edit radios or Checkout. Code that me
 ``Radio.objects.lnl()``. ``accounts/radios.py`` holds the rules, and each step is a ``RadioChange`` with the note left
 on it, which can't be edited.
 
-- *My radios* (``/db/members/mdc/mine/``, anyone in LNL) lists a member's radios with their status. *Add a radio* asks
+- *My radios* (``/db/members/mdc/mine/``, anyone in LNL) lists a member's radios with their status. *Add radio* asks
   for the manufacturer, model, serial number, whether they need help programming it and a note, with the paper form's
   acknowledgment ticked; it records their agreement to the repeater guidelines if they hadn't given it. The radio
   waits for approval and the Repeater Manager group is told.
 - The owner retires a radio at once. A transfer to another member, who must be in LNL and have agreed, waits for the
   Repeater Manager, since the radio is reprogrammed with the new owner's MDC; the Repeater Manager group is told.
-- *Requests* (``/db/members/mdc/requests/``, ``accounts.edit_mdc``) lists what waits, each with *Approve* and *Turn
-  down*, which take a note, then every member's radio in use with its owner's MDC, and the log. The owner is told of
+- *Requests* (``/db/members/mdc/requests/``, ``accounts.edit_mdc``) lists what waits, each with *Approve* and
+  *Decline*, which take a note, then every member's radio in use with its owner's MDC, and the log. The owner is told of
   each decision, and for a transfer the new owner too, by their notification preferences
   (``events.tell.tell_always``).
 - Home's Radios box counts members' radios to approve.
@@ -357,8 +359,8 @@ migration 0079 gave the Officer group both terms permissions. Making a weekly me
 ``meetings.create_mtg`` as well, and moving them after a change ``meetings.edit_mtg`` (:doc:`meetings`). The edit buttons show only to someone who has them.
 Notes are added and changed on the Calendar page's own pages, which come back here.
 
-The Hall of Shame (``/db/members/shame/``, ``accounts.view_member``) lists active members who owe crew chief reports. No
-menu or page links to it.
+The Hall of Shame (``/db/members/shame/``, ``accounts.view_member``) lists active members with a crew chief report due on an
+event that is over, and how many are missing. No menu or page links to it.
 
 Models
 ------

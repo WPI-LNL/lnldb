@@ -131,7 +131,7 @@ class ProfilePageTests(ViewTestCase):
         for total, shown in (('0.75', '0.75'), ('8.50', '8.50'), ('9.00', '9')):
             Hours.objects.filter(pk=hours.pk).update(hours=total)
             self.assertContains(self.client.get(self.address),
-                                '<tr><th>Hours worked</th><td>%s</td></tr>' % shown, html=True)
+                                '<tr><th scope="row">Hours worked</th><td>%s</td></tr>' % shown, html=True)
 
 
 class LockedTests(ViewTestCase):

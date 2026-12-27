@@ -1159,7 +1159,7 @@ class EncumberedWithNoFundTests(LedgerFixture, FinanceViewTestCase):
         lost = ParsedTransaction.objects.create(amount=Decimal('-12.50'), description='Lost', **spec)
         ParsedTransaction.objects.create(amount=Decimal('-99.00'), description='Known', fund_source=fund('legacy'), **spec)
         page = self.client.get(url + '?fy=2027&partition=projection')
-        self.assertContains(page, '$12.50\n                    is encumbered with no fund')
+        self.assertContains(page, '$12.50\n                is encumbered with no fund')
         link = '%s?fy=all&partition=all&kind=encumbrance&fund=none' % reverse('finance:ledger')
         self.assertContains(page, link.replace('&', '&amp;'))
         self.assertEqual([entry.pk for entry in self.client.get(link).context['page'].object_list], [lost.pk])

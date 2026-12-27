@@ -85,7 +85,7 @@ class SummaryTests(TestCase):
         from events.forms import InternalEventForm2019
         starts, place = (InternalEventForm2019.base_fields[name].label or pretty_name(name)
                          for name in ('datetime_start', 'location'))
-        for comment in ('Edited services', 'Edited billing charges', 'Edited the gear and prices', 'Canceled',
+        for comment in ('Edited services', 'Edited billing charges', 'Edited one-off charges', 'Edited the gear and prices', 'Canceled',
                         'Edited - Fields changed: Description, %s' % starts, 'Edited - Fields changed: %s' % place):
             self.edit(comment)
         self.edit('Edited', Event2019Factory.create(event_name='A joke', test_event=True))

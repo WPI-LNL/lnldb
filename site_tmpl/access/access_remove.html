@@ -3,18 +3,18 @@
 {% comment %}
     Taking access away before its end date (access.views.access_remove): what will happen, why, and the red button.
 {% endcomment %}
-{% block title %}Remove {{ access }} | Lens and Lights at WPI{% endblock %}
+{% block title %}Remove access | {{ access }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{{ back }}">&larr; {{ access }}</a>{% endblock %}
-{% block page_title %}Remove {{ access.person }}'s {{ access.level }} access{% endblock %}
+{% block page_title %}Remove access{% endblock %}
 {% block page_sub %}{% include 'access/_access_status.html' %}{% if access.ends %} Ends {{ access.ends|day }}{% endif %}{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-form-page">
         {% csrf_token %}
-        <p>{% if sent %}This goes on the next request to WPI, asking them to take the access away. Until it is sent, <em>Keep it</em> on the access undoes it.{% elif access.in_wpi %}It has ended in WPI's system, so only its new date is dropped and nothing goes to them.{% else %}It hasn't been sent to WPI yet, so it is removed now and nothing goes to them.{% endif %}
+        <p class="text-body-secondary">{% if sent %}This goes on the next request to WPI, asking them to take the access away. Until it is sent, <em>Keep access</em> on the access undoes it.{% elif access.in_wpi %}It has ended in WPI's system, so only its new date is dropped and nothing goes to them.{% else %}It hasn't been sent to WPI yet, so it is removed now and nothing goes to them.{% endif %}
             Access that simply runs out needs nothing: it ends on its end date.</p>
         {% crispy form %}
-        <div class="mb-3">
+        <div class="lnl-form-actions">
             <button type="submit" class="btn btn-danger">Remove access</button>
             <a class="btn btn-outline-secondary" href="{{ back }}">Cancel</a>
         </div>

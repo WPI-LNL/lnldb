@@ -12,7 +12,7 @@ How it works
   through the Laptops page. The admin has no old versions of a laptop to put back, since they would keep its old
   passwords.
 - *Laptops* (``/db/laptops/``, under Equipment) lists the rest with ``devices.view_laptop``. Each has the buttons the
-  person may use: *Password* (``devices.retrieve_user_password``), *Admin password*
+  person may use: *Show password* (``devices.retrieve_user_password``), *Show admin password*
   (``devices.retrieve_admin_password``) and *Who looked* (``devices.view_laptop_history``), the log, fifty to a page
   with a box to find a person. Active members and officers may see both passwords (``fixtures/groups.json``, and
   migration ``devices`` 0015 for an Active group already there).

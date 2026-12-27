@@ -138,11 +138,11 @@ class EventKind(models.Model):
     billable = models.BooleanField(default=True, help_text="Can have charges, quotes and invoices.")
     needs_crew = models.BooleanField(default=True, help_text="Listed where crew chiefs are found and assigned.")
     client_facing = models.BooleanField(default=True, help_text="The client gets the survey after it.")
-    checkin_allowed = models.BooleanField(default=True, help_text="Crew can check in to it.")
+    checkin_allowed = models.BooleanField("Check-in allowed", default=True, help_text="Crew can check in to it.")
     counts_for_activity = models.BooleanField(default=True, help_text="Its hours count toward member activation.")
     times_required = models.BooleanField(default=True, help_text="Confirming one without its times warns.")
     counts_in_stats = models.BooleanField(default=True, help_text="Counts in finance's figures and the club's stats.")
-    needs_cc_report = models.BooleanField(default=True, help_text="Its crew chiefs owe a report.")
+    needs_cc_report = models.BooleanField("Needs a crew chief report", default=True, help_text="Its crew chiefs owe a report.")
     priced_by_gear = models.BooleanField(
         default=False, verbose_name="Rents out LNL's gear",
         help_text="No services: each line of its pull list has a price, which is what it is quoted and billed for, and "
@@ -431,7 +431,7 @@ class BaseEvent(PolymorphicModel):
     location = models.ForeignKey('Location', on_delete=models.PROTECT)
     # Pages call these three the requester (a person), the clients and the payer.
     contact = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, verbose_name="Requester", related_name="contact")
-    lnl_contact = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, verbose_name="LNL Contact", related_name="lnl_contact")
+    lnl_contact = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, verbose_name="LNL contact", related_name="lnl_contact")
     org = models.ManyToManyField('Organization', blank=True, verbose_name="Client", related_name='events')
     billing_org = models.ForeignKey('Organization', on_delete=models.PROTECT, null=True, blank=True, verbose_name="Payer", related_name="billedevents")
     category_override = models.ForeignKey(
@@ -764,7 +764,7 @@ class BaseEvent(PolymorphicModel):
             ("view_hidden_event", "Show hidden events"),
             ("edit_event_visibility", "Choose who can see an event"),
             ("cancel_event", "Declare an event to be canceled"),
-            ("event_attachments", "Upload attachments to an event"),
+            ("event_attachments", "Add files to an event"),
             ("edit_event_times", "Modify the dates for an event"),
             ("add_event_report", "Add reports about the event"),
             ("edit_event_fund", "Change where money for an event comes from"),
@@ -1098,13 +1098,13 @@ class Event2019(BaseEvent):
     workday_entered_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                                            related_name="workdayentries", null=True, blank=True)
     entered_into_workday = models.BooleanField(
-        default=False,
+        "Entered into Workday", default=False,
         help_text='The Treasurer has created an ISD in Workday for this event.'
     )
 
     # Post-event survey
     send_survey = models.BooleanField(
-        default=True, help_text='Email the event contact the survey after the event.'
+        default=True, help_text='Email the requester the survey after the event.'
     )
     survey_sent = models.BooleanField(default=False, help_text='The survey has been sent to the client.')
 
@@ -1372,7 +1372,7 @@ class Building(models.Model):
     """A campus building. Groups locations in pickers."""
 
     name = models.CharField(max_length=128)
-    shortname = models.CharField(max_length=4)
+    shortname = models.CharField("Short name", max_length=4)
 
     def __str__(self):
         return self.name
@@ -1529,7 +1529,7 @@ class ExtraInstance(models.Model):
     """An extra booked on an event, with how many. On a 2019 event whose prices are frozen it keeps its own price."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE)
     extra = models.ForeignKey('Extra', on_delete=models.PROTECT)
-    quant = models.PositiveIntegerField()
+    quant = models.PositiveIntegerField("Quantity")
     order = models.PositiveIntegerField(default=0, editable=False)
     frozen_unit_price = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, editable=False)
     frozen_category = models.ForeignKey('Category', on_delete=models.PROTECT, null=True, blank=True, editable=False,
@@ -1671,7 +1671,7 @@ class Service(models.Model):
     longname = models.CharField("name", max_length=64)
     base_cost = models.DecimalField("price with no price list", max_digits=8, decimal_places=2, default=0, help_text=NO_LIST)
     #: Unused.
-    addtl_cost = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    addtl_cost = models.DecimalField("Additional cost", max_digits=8, decimal_places=2, default=0)
     category = models.ForeignKey('Category', models.PROTECT)
 
     # What the service includes, shown under it on the services page and the event's page.
@@ -2088,7 +2088,7 @@ class Organization(models.Model):
     """
     icon = 'mortarboard'
     name = models.CharField(max_length=128, unique=True)
-    shortname = models.CharField(max_length=8, null=True, blank=True)
+    shortname = models.CharField("Short name", max_length=8, null=True, blank=True)
     email = models.EmailField(null=True, blank=True, verbose_name="normal_email_unused")
     exec_email = models.EmailField(null=True, verbose_name="Email")
 
@@ -2104,7 +2104,7 @@ class Organization(models.Model):
     user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='orgowner')
     associated_users = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='orgusers')
 
-    associated_orgs = models.ManyToManyField("self", blank=True, verbose_name="Associated Clients")
+    associated_orgs = models.ManyToManyField("self", blank=True, verbose_name="Associated clients")
 
     notes = models.TextField(null=True, blank=True)
     category = models.ForeignKey(ClientCategory, on_delete=models.PROTECT, null=True, blank=True,
@@ -2173,6 +2173,9 @@ class OrganizationTransfer(models.Model):
 
     class Meta:
         verbose_name = 'client transfer'
+
+    def __str__(self):
+        return '%s to %s' % (self.org, self.new_user_in_charge)
 
     @property
     def is_expired(self):
@@ -2548,7 +2551,7 @@ class EventOccurrence(models.Model):
     end = models.DateTimeField()
     location = models.ForeignKey(Location, on_delete=models.PROTECT, null=True, blank=True, related_name='+',
                                  help_text="Only if it isn't where the event is.")
-    display_on_cal = models.BooleanField(default=True)
+    display_on_cal = models.BooleanField("On the calendar", default=True)
 
     # Calendar entry for this part (see BaseEvent's cal_* methods).
     cal_kind = 'part'
@@ -2768,8 +2771,8 @@ class OfficeHour(models.Model):
     officer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     term = models.ForeignKey(Term, on_delete=models.PROTECT, null=True, blank=True, related_name='office_hours')
     day = models.IntegerField(choices=DAYS_OF_WEEK)
-    hour_start = models.TimeField(auto_now=False, auto_now_add=False, verbose_name="Start Time")
-    hour_end = models.TimeField(auto_now=False, auto_now_add=False, verbose_name="End Time")
+    hour_start = models.TimeField(auto_now=False, auto_now_add=False, verbose_name="Start time")
+    hour_end = models.TimeField(auto_now=False, auto_now_add=False, verbose_name="End time")
     location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name="office_hours")
 
     def __str__(self):

@@ -61,7 +61,7 @@ Step one has three parts: the showings, who and billing, and when and where.
   afterwards.
 - **Confirm them now:** If you can confirm events, the films are made Confirmed and go straight on the calendar.
 
-Once you have filled out the form, click `Continue`.
+Once you have filled out the form, click `Next`.
 
 
 Step 2
@@ -109,4 +109,4 @@ others empty.
 
 A showing renamed by hand is no longer listed here.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

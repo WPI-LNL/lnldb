@@ -106,7 +106,7 @@
                                         </td>
                                     </tr>
                                     <tr>
-                                        <td>Bill To:</td>
+                                        <td>Bill to:</td>
                                         <td>{{ billing_org|default:"" }}</td>
                                     </tr>
                                     {% if orgs_differ %}
@@ -120,11 +120,11 @@
                                         <td>{{ events|length }}</td>
                                     </tr>
                                     <tr>
-                                        <td>First Event:</td>
+                                        <td>First event:</td>
                                         <td>{{ first_start|localtime|date:"D, N j, Y" }}</td>
                                     </tr>
                                     <tr>
-                                        <td>Last Event:</td>
+                                        <td>Last event:</td>
                                         <td>{{ last_end|localtime|date:"D, N j, Y" }}</td>
                                     </tr>
                                 </table>
@@ -154,7 +154,7 @@
                 <th class="date">Date</th>
                 <th>Event</th>
                 {% if mixed_clients %}<th class="client">Organization</th>{% endif %}
-                <th class="price">Total Price</th>
+                <th class="price">Total price</th>
             </tr>
             <tr>
                 <td colspan="{% if mixed_clients %}4{% else %}3{% endif %}" class="double"></td>
@@ -191,9 +191,9 @@
         <table class="category">
             <tr>
                 <th>Quantity</th>
-                <th>Item/Package</th>
-                <th>Unit Price/Percent</th>
-                <th>Total Price</th>
+                <th>Item or package</th>
+                <th>Unit price or percent</th>
+                <th>Total price</th>
             </tr>
             <tr>
                 <td colspan="4" class="double"></td>
@@ -209,7 +209,7 @@
             {% for percent, fee in rental_fees %}
             <tr>
                 <td>-</td>
-                <td>LNL Sub-rental Fee</td>
+                <td>LNL sub-rental fee</td>
                 <td>{{ percent|floatformat }}%</td>
                 <td>{{ fee|invoice_money }}</td>
             </tr>
@@ -227,16 +227,16 @@
 
         {% if oneoffs %}
         <div class="category-header">
-            <span class="left category-header">Additional Fees</span>
+            <span class="left category-header">Additional fees</span>
             <span class="right category-header">{{ oneoffs_total|invoice_money }}</span>
         </div>
         <hr class="double">
         <table class="category">
             <tr>
                 <th>Quantity</th>
-                <th>Item/Package</th>
-                <th>Unit Price/Percent</th>
-                <th>Total Price</th>
+                <th>Item or package</th>
+                <th>Unit price or percent</th>
+                <th>Total price</th>
             </tr>
             <tr>
                 <td colspan="4" class="double"></td>
@@ -260,7 +260,7 @@
         {% endif %}
 
         <div class="grand-total">
-            <span class="left grand-total">Grand Total</span>
+            <span class="left grand-total">Grand total</span>
             <span class="right grand-total">{{ total_cost|invoice_money }}</span>
         </div>
 

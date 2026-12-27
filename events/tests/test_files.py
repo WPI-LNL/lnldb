@@ -60,7 +60,9 @@ class FileTests(ViewTestCase):
         self.allow('event_attachments', 'view_events')
         for row in ({'note': 'Nothing here'}, {'link': 'https://example.com/a', 'attachment': picture()}):
             self.assertContains(self.post_files(**row), 'one or the other')
-        self.assertContains(self.post_files(link='javascript:alert(1)'), 'Enter a valid URL')
+        bad_link = self.post_files(link='javascript:alert(1)')
+        self.assertContains(bad_link, 'Enter a valid URL')
+        self.assertNotContains(bad_link, 'one or the other')
         self.assertFalse(EventAttachment.objects.exists())
 
     def test_a_client_adding_one(self):

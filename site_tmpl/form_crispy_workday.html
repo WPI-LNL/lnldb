@@ -4,7 +4,7 @@
 {% load lnldb_tags %}
 {% load finance_extras %}
 
-{% block title %}Bill payment form | Lens and Lights at WPI{% endblock %}
+{% block title %}Bill payment form | {{ object }} | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Bill payment form{% endblock %}
 {% block page_sub %}{{ object.event_name }} &middot; {{ object.cost_total|money }} to be charged to {{ object.org_to_be_billed|or_dash }}{% endblock %}
 
@@ -27,47 +27,47 @@
             <h2 class="lnl-section-title">Event details</h2>
             <table class="lnl-facts-table table">
                 <tr>
-                    <th>Event name</th>
+                    <th scope="row">Event name</th>
                     <td>{{ object.event_name }}</td>
                 </tr>
                 <tr>
-                    <th>Posted description</th>
-                    <td>{% if object.description %}{{ object.description|markdown }}{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                    <th scope="row">Posted description</th>
+                    <td>{% if object.description %}{{ object.description|markdown }}{% else %}{{ None|or_dash }}{% endif %}</td>
                 </tr>
                 <tr>
-                    <th>Event contact name</th>
+                    <th scope="row">Event contact name</th>
                     <td>{% person_link object.contact %}</td>
                 </tr>
                 <tr>
-                    <th>Event contact phone</th>
+                    <th scope="row">Event contact phone</th>
                     <td>{{ object.contact.phone|or_dash }}</td>
                 </tr>
                 <tr>
-                    <th>Event contact email</th>
+                    <th scope="row">Event contact email</th>
                     <td>{{ object.contact.email|or_dash }}</td>
                 </tr>
                 <tr>
-                    <th>Location</th>
+                    <th scope="row">Location</th>
                     <td>{{ object.location }}{% if object.location.building %} <span class="text-body-secondary">({{ object.location.building }})</span>{% endif %}</td>
                 </tr>
                 <tr>
-                    <th>Setup completion</th>
+                    <th scope="row">Setup completion</th>
                     <td>{{ object.datetime_setup_complete|when|or_dash }}</td>
                 </tr>
                 <tr>
-                    <th>When</th>
+                    <th scope="row">When</th>
                     <td>{{ object.datetime_nice }}</td>
                 </tr>
                 <tr>
-                    <th>Submitted by</th>
+                    <th scope="row">Submitted by</th>
                     <td>{% person_link object.submitted_by %}</td>
                 </tr>
                 <tr>
-                    <th>Submitted on</th>
+                    <th scope="row">Submitted on</th>
                     <td>{{ object.submitted_on|or_dash }}</td>
                 </tr>
             </table>
-            <h2 class="lnl-section-title mt-4">Price breakdown</h2>
+            <h2 class="lnl-section-title">Price breakdown</h2>
             {% include "price_breakdown.html" with event=object condensed=True only %}
         </div>
     </div>

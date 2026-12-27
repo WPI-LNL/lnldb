@@ -3,22 +3,24 @@
 {% load lnldb_tags %}
 {% comment %}
     One status change (events/views/steps.py): what it does, the warnings, and a box for a reason. Also the question
-    after saving an event (mkedrm.add_to_clients), whose skip_url goes on to where the event was headed.
+    after saving an event (mkedrm.add_to_clients), whose skip_url goes on to where the event was headed. ``style`` is the
+    button's color when it isn't blue.
 {% endcomment %}
 
-{% block title %}{{ title }}: {{ event.event_name }} | Lens and Lights at WPI{% endblock %}
+{% block title %}{{ title }} | {{ event }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
-{% block page_sub %}{{ event.get_state_display }} · {{ event.location }} · {{ event.datetime_nice }}{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{{ event }} · </span>{{ event.get_state_display }} · {{ event.datetime_nice }} · {{ event.location }}{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-form-page">
         {% csrf_token %}
-        <p>{{ sentence }}</p>
+        {% include 'partials/_form_refused.html' with what="The event" not_yet="changed" own_errors=True %}
+        <p class="text-body-secondary">{{ sentence }}</p>
         {% include 'partials/_cautions.html' %}
         {% crispy form %}
-        <div class="mb-3">
-            <button type="submit" class="btn {% if danger %}btn-danger{% else %}btn-primary{% endif %}">{{ button }}</button>
+        <div class="lnl-form-actions">
+            <button type="submit" class="btn {{ style|default:"btn-primary" }}">{{ button }}</button>
             <a class="btn btn-outline-secondary" href="{% if skip_url %}{{ skip_url }}{% else %}{% url 'events:detail' event.id %}{% endif %}">{{ skip|default:"Cancel" }}</a>
         </div>
     </form>

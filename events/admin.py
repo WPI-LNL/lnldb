@@ -21,8 +21,8 @@ from django.utils.html import format_html
 from polymorphic.admin import PolymorphicChildModelAdmin, PolymorphicParentModelAdmin
 
 from finance.models import Billing
-from helpers.admin import (CopiesMixin, KeepsMixin, KeepsPurposeMixin, OldRecordAdmin, OneRowMixin, PicksMixin, ReadOnlyAdmin,
-                           VersionAdmin, cannot_open, flag_action, last_of)
+from helpers.admin import (KEPT_FILES, CopiesMixin, KeepsMixin, KeepsPurposeMixin, OldRecordAdmin, OneRowMixin, PicksMixin, ReadOnlyAdmin,
+                           VersionAdmin, cannot_open, flag_action, last_of, titled)
 from . import models, term_import
 from .fields import WorkdayFundField, keep_fund
 from .making import default_pricelist, prepare, settle
@@ -103,6 +103,7 @@ class EventAttachmentInline(Rows):
     verbose_name, verbose_name_plural = 'file', 'files'
     fields = ('attachment', 'link', 'note', 'for_service')
     menus = ('for_service',)
+    formfield_overrides = {**Rows.formfield_overrides, **KEPT_FILES}
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related('for_service')
@@ -110,6 +111,7 @@ class EventAttachmentInline(Rows):
 
 class EventHoursInline(Rows):
     model = models.Hours
+    classes = ('untitled',)
     autocomplete_fields = raw_id_fields = ('user',)
     menus = ('category', 'service')
     named_after = ('event', 'user')
@@ -122,6 +124,7 @@ FROZEN_PERCENT = ['frozen_percent']
 class ServiceInstanceInline(Rows):
     model = models.ServiceInstance
     verbose_name, verbose_name_plural = 'service', 'services'
+    classes = ('untitled',)
     menus = ('service',)
     named_after = ('service', 'event')
 
@@ -129,6 +132,7 @@ class ServiceInstanceInline(Rows):
 class EventFeeInline(Rows):
     model = models.EventFee
     verbose_name, verbose_name_plural = 'fee', 'fees'
+    classes = ('untitled',)
     readonly_fields = FROZEN_PERCENT
     menus = ('fee',)
     named_after = ('fee', 'event')
@@ -137,6 +141,7 @@ class EventFeeInline(Rows):
 class EventDiscountInline(Rows):
     model = models.EventDiscount
     verbose_name, verbose_name_plural = 'discount', 'discounts'
+    classes = ('untitled',)
     readonly_fields = FROZEN_PERCENT
     menus = ('discount',)
     named_after = ('discount', 'event')
@@ -189,7 +194,7 @@ def prices_of(rows, thing, frozen, event):
 
 class PriceRows(Rows):
     """Prices, on a price list's page or on the page of what they are for. ``thing`` is what they price. Their title is
-    left out (``untitled``, in ``base_site.html``): it only says both again."""
+    left out (``untitled``, in ``css/admin.css``): it only says both again."""
     form = PriceForm
     classes = ('untitled',)
     thing = price = None
@@ -477,19 +482,13 @@ def change_kind(kind):
     return action
 
 
-class StartsFilter(admin.DateFieldListFilter):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.title = 'start'
-
-
 class BaseEventAdmin(SeesAllOfAnEvent, EventVersionAdmin, PolymorphicParentModelAdmin):
     """The admin's event list. Opening an event shows the admin for its own model, 2012 or 2019."""
     child_models = models.Event, models.Event2019
     kept_by = {**EventVersionAdmin.kept_by, 'event__crew': "crew", 'event__crew_chief': "crew chiefs"}  # a 2012 event's
     list_display = ('name', 'starts', 'state', 'clients', 'where', 'kind', 'visibility')
     # shortcut: no jump by year (``date_hierarchy``): on a MySQL without its time zone tables it finds nothing
-    list_filter = (('datetime_start', StartsFilter), 'state', 'kind', LooksLikeAnotherKind, 'visibility')
+    list_filter = (('datetime_start', titled('start')), 'state', 'kind', LooksLikeAnotherKind, 'visibility')
     list_select_related = ('kind', 'location')
     search_fields = ['event_name', 'org__name', 'location__name']
     search_help_text = "By name, client or location."
@@ -954,7 +953,11 @@ class OTAdmin(OldRecordAdmin):
     """Requests to hand a client to someone else, to read."""
     list_display = (
         'org', 'initiator', 'old_user_in_charge', 'new_user_in_charge', 'created', 'expiry',
-        'completed_on', 'completed', 'is_expired', 'uuid')
+        'completed_on', 'completed', 'expired')
+
+    @admin.display(boolean=True, description='Expired')
+    def expired(self, transfer):
+        return transfer.is_expired and not transfer.completed
 
 
 #: What a location can be offered for.
@@ -1099,5 +1102,7 @@ admin.site.register(models.EventGroup, EventGroupAdmin)
 admin.site.register(models.LocationRole, LocationRoleAdmin)
 admin.site.register(models.CalendarNote, CalendarNoteAdmin)
 admin.site.register(models.Term, TermAdmin)
-admin.site.register(models.Quote, old_records('event', list_display=('event', 'date_generated', 'is_invoice'),
-                                              list_filter=('is_invoice', 'date_generated')))
+admin.site.register(models.Quote, old_records(
+    'event', list_display=('event', 'date_generated', 'is_invoice'), list_filter=('is_invoice', 'date_generated'),
+    fieldsets=((None, {'fields': ('event', 'date_generated', 'is_invoice')}),
+               ('As it was stored', {'classes': ('collapse',), 'fields': ('html',)}))))

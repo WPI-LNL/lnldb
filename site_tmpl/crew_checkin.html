@@ -2,11 +2,12 @@
 {% load lnldb_tags %}
 {% comment %}
     The check-in menu (events.views.crew.crew_tracker): in, out, and bulk check-in (the door scanner) for members.
-    Opened on a phone at the venue, so the buttons come first, a thumb's height, in one narrow column, and the links to
-    other pages sit under them rather than in the header, where a phone would put them above.
+    Opened on a phone at the venue, so the buttons come first, a thumb's height, in one narrow column, and bulk
+    check-in sits under them rather than in the header, where a phone would put it above.
 {% endcomment %}
 
-{% block title %}Check in or out | Lens and Lights at WPI{% endblock %}
+{% block title %}Check in or out | My calls | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% back_to_tab %}{% endblock %}
 {% block page_title %}Check in or out{% endblock %}
 {% block page_sub %}{% if record.event %}You're checked in to <a href="{% url 'events:detail' record.event_id %}">{{ record.event }}</a>, since {{ record.checkin|when }}.{% elif record %}You're checked in to an event that no longer exists. Check out to clear it.{% else %}You aren't checked in to anything.{% endif %}{% endblock %}
 
@@ -17,11 +18,10 @@
         {% else %}
             <a class="btn btn-primary w-100" href="{% url 'events:crew-checkin' %}">Check in</a>
         {% endif %}
+        {% if request.user.is_lnl %}
         <div class="lnl-checkin-links">
-            <a href="{% url 'my:calls' %}">My calls</a>
-            {% if request.user.is_lnl %}
-                <a href="{% url 'events:crew-bulk' %}" target="_blank" rel="noopener">Bulk check-in <i class="bi bi-box-arrow-up-right small" aria-hidden="true"></i></a>
-            {% endif %}
+            <a href="{% url 'events:crew-bulk' %}" target="_blank" rel="noopener">Bulk check-in <i class="bi bi-box-arrow-up-right small" aria-hidden="true"></i></a>
         </div>
+        {% endif %}
     </div>
 {% endblock %}

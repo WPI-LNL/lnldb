@@ -810,7 +810,7 @@ def reconcile(request, pk):
     with transaction.atomic(), reversion.create_revision():
         reversion.set_user(request.user)
         reversion.set_comment("Settled despite open encumbrance on %s" % guard.po_line.reference
-                              if guard is not None else "Settled from the ingestion queue")
+                              if guard is not None else "Settled from the queue")
         entry = form.save(commit=False)
         entry.created_by = request.user
         entry.full_clean()
@@ -1093,7 +1093,7 @@ def match_encumbrance(request, pk):
     try:
         with transaction.atomic(), reversion.create_revision():
             reversion.set_user(request.user)
-            reversion.set_comment("Matched to %s from the ingestion queue" % txn.reference)
+            reversion.set_comment("Matched to %s from the queue" % txn.reference)
             results = draw(lines, txn, request.user)
     except ValidationError as exc:
         # Attaching a parent brings the partition rules into play for the first
@@ -1312,7 +1312,7 @@ def bulk_reconcile(request):
 
     with reversion.create_revision():
         reversion.set_user(request.user)
-        reversion.set_comment("Settled in bulk from the ingestion queue")
+        reversion.set_comment("Settled in bulk from the queue")
         for txn in lines:
             try:
                 entry = _bulk_entry(txn, form.cleaned_data, request.user)
@@ -1478,7 +1478,7 @@ def bulk_match_encumbrance(request):
 
     with reversion.create_revision():
         reversion.set_user(request.user)
-        reversion.set_comment("Drawn from an encumbrance in bulk from the ingestion queue")
+        reversion.set_comment("Drawn from an encumbrance in bulk from the queue")
         for index, txn in enumerate(lines):
             if exhausted:
                 # Nothing left to draw, so every remaining line is untouched
@@ -1583,7 +1583,7 @@ def bulk_match_purchase_orders(request):
 
     with reversion.create_revision():
         reversion.set_user(request.user)
-        reversion.set_comment("Matched to their purchase orders from the ingestion queue")
+        reversion.set_comment("Matched to their purchase orders from the queue")
         for txn, match in ready:
             # Read again without the queue's sums, which are from before the draw.
             txn = WorkdayTransaction.objects.get(pk=txn.pk)

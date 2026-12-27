@@ -9,14 +9,14 @@ department. It has its own page, where you can see what it comes to and why, ema
     **Permission Required:** Send bills and mark event paid
 
     Officers, and anyone else with this permission, can create and change multi-bills. Find them under `Finance` >
-    `Billing` > `All multi-bills`.
+    `Billing` > `Multi-bills`.
 
 -----
 
 Create a Multi-bill
 -------------------
 
-#. On the multi-bills list click `New multi-bill`. Or, on the Billing page's *Ready to bill* tab, tick the events and
+#. On the multi-bills list click `Add multi-bill`. Or, on the Billing page's *Ready to bill* tab, tick the events and
    click `Multi-bill ticked events`, or click `Multi-bill these` beside a client's events; the
    form then opens with them ticked (see :doc:`billing`).
 #. Tick the events it covers. The list shows reviewed events that are marked to be billed in bulk and have no bill yet.
@@ -27,7 +27,7 @@ Create a Multi-bill
    is in the email's subject. With no name, it is called something like *3 events for Film Society*.
 #. Tick **Add each event's invoice** if the client should get each event's itemized invoice as well (see
    `The Invoice`_).
-#. Click `Create`, or `Create and email` to go straight to the email.
+#. Click `Add multi-bill`, or `Add and email` to go straight to the email.
 
 There is no total to type. The bill comes to what each event would be billed on its own, plus any charges you add.
 
@@ -40,7 +40,7 @@ box is listed on the **Overrides** report, so it's clear later that it was meant
 Add Charges to the Whole Bill
 -----------------------------
 
-On the bill's page, click `Add a charge`. There are three kinds:
+On the bill's page, click `More`, then `Add charge`. There are three kinds:
 
 ==========================  ===========================================================================================
 Kind                        What to fill in
@@ -74,7 +74,7 @@ difference.
 Once a bill is paid, nothing about it can change, and it can't be deleted, until you mark it unpaid. Once any event on
 it is closed, it cannot be changed at all.
 
-**After its ISD is recorded**, the `Edit` and `Add a charge` pages warn you that changing what the bill comes to leaves
+**After its ISD is recorded**, the `Edit` and `Add charge` pages warn you that changing what the bill comes to leaves
 the ISD in Workday charging the old figure. If you change it anyway, the bill's page says what the ISD charges beside
 what the bill now comes to. Change the ISD in Workday, then record the new amount with `Change ISD`.
 
@@ -82,12 +82,12 @@ what the bill now comes to. Change the ISD in Workday, then record the new amoun
 The Invoice
 -----------
 
-Click `Invoice PDF` on the bill's page, or `PDF` on the list. The invoice is laid out like an event's 2025 invoice:
+Click `Bill PDF`, on the list or under `More` on the bill's page. The invoice is laid out like an event's 2025 invoice:
 the bill's name and description, who it is billed to, its events with their dates and prices, its own charges, and the
 grand total.
 
 - A percentage fee or discount is listed under the events, since it is a percentage of what they come to.
-- Rentals are listed as *Sub-rentals*, with LNL's sub-rental fee, as on an event. One-offs are listed under *Additional Fees*. A credit shows
+- Rentals are listed as *Sub-rentals*, with LNL's sub-rental fee, as on an event. One-offs are listed under *Additional fees*. A credit shows
   as a negative amount, such as *-$25.00*.
 - When the events are for different clients, each event's client is shown beside it.
 - An SGA-funded event is marked, with a note that SGA-funded events are charged only for sub-rentals and additional fees.

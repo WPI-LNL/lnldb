@@ -13,7 +13,7 @@
 {% if rings %}
 <div class="lnl-table-wrap">
 <table class="table align-middle lnl-table lnl-stack-table lnl-stack-side-actions">
-    <thead><tr><th>Ring</th><th>Where</th><th>Reminder</th><th><span class="visually-hidden">Move</span></th></tr></thead>
+    <thead><tr><th scope="col">Ring</th><th scope="col">Where</th><th scope="col">Reminder</th><th scope="col"><span class="visually-hidden">Move</span></th></tr></thead>
     <tbody>
     {% for ring, missing, may_remind in rings %}
         <tr>
@@ -22,7 +22,7 @@
                 <div class="small text-body-secondary">{{ ring.owner|default:"No owner" }}</div>
             </td>
             <td data-col="note">
-                {% if ring.holder %}<span class="lnl-tag lnl-tag-info">Out</span> with {{ ring.holder }} since {{ ring.since|when }}
+                {% if ring.holder %}<span class="lnl-tag lnl-tag-info">Out</span> with {{ ring.holder }} since {{ ring.since }}
                 {% elif missing %}<span class="lnl-tag lnl-tag-danger">Missing</span> not ticked at the last box check
                 {% else %}<span class="lnl-tag lnl-tag-ok">In the box</span>{% endif %}
             </td>

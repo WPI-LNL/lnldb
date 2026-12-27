@@ -163,6 +163,13 @@ class CCRDelete(SetFormMsgMixin, HasPermOrTestMixin, LoginRequiredMixin, DeleteV
             raise PermissionDenied
         return report
 
+    def get_context_data(self, **kwargs):
+        # A report is read on its event's page, so that is where the way back and Cancel go
+        report = self.object
+        return super().get_context_data(
+            back_url=self.get_success_url(), back_label=report.event,
+            label="%s's report on %s" % (report.crew_chief, report.event), **kwargs)
+
     def user_passes_test(self, request, *args, **kwargs):
         return request.user.has_perm(self.perms, self.get_object())
 
@@ -184,7 +191,7 @@ def crew_note(request, id, note_id=None):
     note = get_object_or_404(CrewNote, pk=note_id, event=event, author=request.user) if note_id else None
     if note is None and not reports.may_note(request.user, event):
         raise PermissionDenied
-    back = reverse('events:detail', args=[event.pk])
+    back = reverse('events:detail', args=[event.pk]) + '#crew'
     if note is not None and request.method == 'POST' and 'delete' in request.POST:
         note.delete()
         messages.info(request, "Note deleted.")

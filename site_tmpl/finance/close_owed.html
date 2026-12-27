@@ -3,26 +3,20 @@
 
 {% block area_bar %}{% endblock %}
 
-{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-7">
-            <div class="card">
-                <div class="card-body">
-                    <form method="post" action="{% url 'finance:billing-close' %}">
-                        {% csrf_token %}
-                        <input type="hidden" name="next" value="{{ cancel_url }}">
-                        {% for item in items %}<input type="hidden" name="close" value="{{ item.key }}">{% endfor %}
-                        {% include 'finance/partials/_override_box.html' %}
-                        <p class="text-body-secondary">If the money is in Workday, settle it in the queue instead. Closing locks each event and is hard to undo.</p>
-                        <div class="text-end">
-                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
-                            <button type="submit" class="btn btn-primary">Close</button>
-                        </div>
-                    </form>
-                </div>
+    <div class="lnl-form-page">
+        <form method="post" action="{% url 'finance:billing-close' %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ cancel_url }}">
+            {% for item in items %}<input type="hidden" name="close" value="{{ item.key }}">{% endfor %}
+            <p class="text-body-secondary">If the money is in Workday, settle it in the queue instead. Closing locks each event and is hard to undo.</p>
+            {% include 'finance/partials/_override_box.html' %}
+            <div class="lnl-form-actions">
+                <button type="submit" class="btn btn-primary">Close</button>
+                <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
             </div>
-        </div>
+        </form>
     </div>
 {% endblock %}

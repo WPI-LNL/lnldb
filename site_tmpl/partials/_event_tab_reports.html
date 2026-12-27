@@ -13,7 +13,7 @@
             {% endif %}
     </div>
     {% include 'partials/_reports.html' %}
-    {% if group_reports %}<p>Still owed for the whole group: {% for duty in group_reports %}{{ duty.person }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+    {% if group_reports %}<p>Still owed for the whole group: {% for duty in group_reports %}{% person_link duty.person opens=opens %}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
     {% if event.crew_needing_reports %}
         <div class="lnl-section-head">
             <h2 class="lnl-section-title">Crew chiefs needing reports</h2>
@@ -23,7 +23,7 @@
         </div>
         <ul class="lnl-tap-list">
         {% for crew in event.crew_needing_reports %}
-            <li>{% person_link crew.person %}</li>
+            <li>{% person_link crew.person opens=opens %}</li>
         {% endfor %}
         </ul>
     {% endif %}
@@ -36,28 +36,29 @@
     {% if not hours %}
     <p class="lnl-empty">No hours yet.</p>
     {% else %}
-    <table class="table">
+    <div class="lnl-table-wrap lnl-form-page">
+    <table class="table lnl-table lnl-stack-table">
         <thead>
         <tr>
-            <th>Member</th>
-            <th>Hours</th>
-            <th>Category</th>
+            <th scope="col">Member</th>
+            <th scope="col" class="lnl-num">Hours</th>
+            <th scope="col">Category</th>
         </tr>
         </thead>
         {% for hour in hours %}
             <tr>
-                <td>{% person_link hour.user %}
-                </td>
-                <td>
+                <td data-col="title">{% person_link hour.user opens=opens %}</td>
+                <td class="lnl-num" data-label="Hours">
                         {% if hour.hours is None %}
                             Pending
                         {% else %}
-                            {{ hour.hours }}{% if hour.typed_by %} <span class="text-body-secondary" title="Not from their own check-out">typed by {{ hour.typed_by }}</span>{% endif %}
+                            {{ hour.hours }}{% if hour.typed_by %}<div class="small text-body-secondary" title="Not from their own check-out">typed by {% person_link hour.typed_by opens=opens %}</div>{% endif %}
                         {% endif %}
                 </td>
-                <td>{% firstof hour.category hour.service.category "General" %}</td>
+                <td data-label="Category">{% firstof hour.category hour.service.category "General" %}</td>
             </tr>
         {% endfor %}
     </table>
+    </div>
     {% endif %}
 </div>

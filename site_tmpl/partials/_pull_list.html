@@ -9,7 +9,7 @@
     <h2 class="lnl-section-title">Pull list</h2>
     {% if can_pull %}<div class="d-flex flex-wrap gap-2">
         <a class="btn btn-outline-secondary" href="{% url 'events:pull-list-copy' event.id %}"><i class="bi bi-copy" aria-hidden="true"></i> Copy from another event</a>
-        {% if places %}<a class="btn btn-outline-primary" href="{% url 'events:pull-list' event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Fix or remove lines</a>{% endif %}
+        {% if places and not edits_gear %}<a class="btn btn-outline-primary" href="{% url 'events:pull-list' event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% if out_and_back %}Edit gear and prices{% else %}Edit pull list{% endif %}</a>{% endif %}
     </div>{% endif %}
 </div>
 <p class="visually-hidden" role="status" data-pull-said></p>

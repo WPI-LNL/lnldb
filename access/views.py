@@ -15,6 +15,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.perms import open_profiles
 from data.templatetags.lnldb_tags import when
 from data.views import serve_file
 from helpers.moves import VERBS, narrow_log
@@ -75,8 +76,7 @@ def access_new(request):
     if not pk.isdecimal():
         pick = PickPersonForm(request.GET if request.GET.get('person') == '' else None)
         return render(request, 'form_crispy.html', {
-            'form': pick, 'msg': "Add access", 'back_url': reverse('access:list'), 'back_label': "Card access",
-            'intro': "Whose access is it?"})
+            'form': pick, 'msg': "Add access", 'back_url': reverse('access:list'), 'back_label': "Card access"})
     person = get_object_or_404(get_user_model(), pk=pk)
     form = AddAccessForm(person, request.POST or None, tick=request.GET.get('level'))
     if request.method == 'POST' and form.is_valid():
@@ -92,7 +92,7 @@ def access_new(request):
 @permission_required('access.change_access', raise_exception=True)
 def access_edit(request, pk):
     """Change someone's reasons, end date or note (``AccessForm``), with *Remove access* in the header while it can be
-    taken away, and *Keep it* while a removal waits to be sent."""
+    taken away, and *Keep access* while a removal waits to be sent."""
     access = get_object_or_404(Access.objects.select_related('person', 'level'), pk=pk)
     form = AccessForm(request.POST or None, instance=access).sent_by(request)
     changed_since = None
@@ -132,7 +132,7 @@ def access_remove(request, pk):
             reversion.set_comment(why)
             removal.remove(access, why)
         if sent:
-            messages.success(request, "%s goes on the next request to WPI, to be removed. Keep it undoes that until "
+            messages.success(request, "%s goes on the next request to WPI, to be removed. Keep access undoes that until "
                                       "then." % access)
         elif access.in_wpi:
             messages.success(request, "%s has ended again: its new date won't be sent to WPI." % access)
@@ -214,7 +214,8 @@ def request_detail(request, pk):
             messages.error(request, "Say why WPI refused it: %s." % ', '.join(missing))
         return HttpResponseRedirect(made.get_absolute_url())
     return render(request, 'access/request_detail.html', {
-        'made': made, 'lines': lines, 'waiting': any(line.outcome == RequestLine.WAITING for line in lines)})
+        'made': made, 'lines': lines, 'waiting': any(line.outcome == RequestLine.WAITING for line in lines),
+        'opens': open_profiles(request.user, [line.access.person for line in lines])})
 
 
 @login_required
@@ -258,6 +259,8 @@ def temp_id_list(request):
         'to_approve': to_approve, 'to_put_in': to_put_in, 'to_hand_over': to_hand_over, 'no_cover': no_cover,
         'mine': mine,
         'chiefs': [position for position, _, _ in no_cover or []],
+        'opens': open_profiles(request.user, [position.person for position, _, _ in no_cover or []]),
+        'acts': to_approve is not None or to_put_in is not None,
         'set_up': level is not None, 'office': settings.office})
 
 
@@ -369,7 +372,7 @@ def temp_id_decline(request, pk):
         else:
             messages.success(request, "Declined. %s is told why." % made.person)
         return HttpResponseRedirect(made.get_absolute_url())
-    return render(request, 'form_crispy.html', {'form': form, 'msg': "Decline the temp ID for %s" % made.person,
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "Decline temp ID",
                                                 'back_url': made.get_absolute_url(), 'back_label': str(made)})
 
 
@@ -391,8 +394,8 @@ def temp_id_hand_over(request, pk):
             messages.success(request, "%s has card %s." % (made.person, form.cleaned_data['card']))
             return HttpResponseRedirect(made.get_absolute_url())
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "Hand a temp card to %s" % made.person, 'back_url': made.get_absolute_url(),
-        'back_label': str(made), 'sub': "%s to %s" % (when(made.starts), when(made.ends))})
+        'form': form, 'msg': "Hand over a card", 'back_url': made.get_absolute_url(),
+        'back_label': str(made), 'sub': "%s – %s" % (when(made.starts), when(made.ends))})
 
 
 @login_required
@@ -470,12 +473,12 @@ def key_move(request, pk, kind):
         except ValueError as error:
             messages.error(request, str(error))
         else:
-            messages.success(request, "Key ring %s %s." % (ring, event.get_kind_display().lower()))
+            messages.success(request, "%s %s." % (ring, event.get_kind_display().lower()))
             if event.missing.exists():
-                messages.warning(request, "Exec have been told what wasn't in the box.")
+                messages.warning(request, "The President has been told what wasn't in the box.")
             return HttpResponseRedirect(back)
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "%s key ring %s" % (VERBS[kind], ring), 'back_url': back,
+        'form': form, 'msg': "%s %s" % (VERBS[kind], ring), 'back_url': back,
         'sub': "With %s" % ring.holder if ring.holder else "In the box"})
 
 
@@ -491,4 +494,4 @@ def key_remind(request, pk):
         messages.success(request, "Reminder for %s saved." % ring)
         return HttpResponseRedirect(reverse('access:keys'))
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "Reminder for key ring %s" % ring, 'back_url': reverse('access:keys')})
+        'form': form, 'msg': "Reminder for %s" % ring, 'back_url': reverse('access:keys')})

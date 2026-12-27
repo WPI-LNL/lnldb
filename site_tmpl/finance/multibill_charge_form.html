@@ -5,51 +5,33 @@
 
 {% block area_bar %}{% endblock %}
 
-{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ bill.display_name }}</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
 
 {% block page %}
-    {% if bill.isd_number %}
-        <div class="alert alert-warning">
-            ISD {{ bill.isd_number }} was created for {{ bill.isd_amount|money }}. If this changes what the bill comes to,
-            the ISD in Workday will no longer match it: change the ISD in Workday too, then record the new amount.
-        </div>
-    {% endif %}
-    <div class="row">
-        <div class="col-md-7">
-            <div class="card">
-                <div class="card-body">
-                    {% include 'finance/partials/_overrides_note.html' %}
-                    <form method="post">
-                        {% csrf_token %}
-                        {% include 'finance/partials/_override_box.html' %}
-                        {% crispy form %}
-                        <div class="text-end">
-                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
-                            <button type="submit" class="btn btn-primary">Save</button>
-                        </div>
-                    </form>
-                </div>
+    <div class="lnl-form-page">
+        {% if bill.isd_number %}
+            <div class="alert alert-warning">
+                ISD {{ bill.isd_number }} was created for {{ bill.isd_amount|money }}. If this changes what the bill comes to,
+                the ISD in Workday will no longer match it: change the ISD in Workday too, then record the new amount.
             </div>
-        </div>
-        <div class="col-md-5">
-            <div class="card">
-                <div class="card-header">Kinds of charge</div>
-                <div class="card-body">
-                    <p class="text-body-secondary">
-                        <strong>One-off:</strong> something the whole bill pays for once, such as an extra crew call.
-                        A negative price is a credit.
-                    </p>
-                    <p class="text-body-secondary">
-                        <strong>Sub-rental:</strong> gear hired in for the whole run. LNL's sub-rental fee is added on top, as
-                        it would be on an event, unless you untick it.
-                    </p>
-                    <p class="text-body-secondary m-0">
-                        <strong>Percentage:</strong> a fee or discount on what the events come to, such as 10 for a
-                        10% fee or -10 for a 10% discount. It is rounded down to the cent, as an event's own fees and
-                        discounts are.
-                    </p>
-                </div>
+        {% endif %}
+        {% include 'finance/partials/_overrides_note.html' %}
+        <details class="fin-howto mb-3">
+            <summary>Kinds of charge</summary>
+            <ul>
+                <li><strong>One-off:</strong> something the whole bill pays for once, such as an extra crew call. A negative price is a credit.</li>
+                <li><strong>Sub-rental:</strong> gear hired in for the whole run. LNL's sub-rental fee is added on top, as it would be on an event, unless you untick it.</li>
+                <li><strong>Percentage:</strong> a fee or discount on what the events come to, such as 10 for a 10% fee or -10 for a 10% discount. It is rounded down to the cent, as an event's own fees and discounts are.</li>
+            </ul>
+        </details>
+        <form method="post">
+            {% csrf_token %}
+            {% include 'finance/partials/_override_box.html' %}
+            {% crispy form %}
+            <div class="lnl-form-actions">
+                <button type="submit" class="btn btn-primary">{% if form.instance.pk %}Save changes{% else %}Add charge{% endif %}</button>
+                <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
             </div>
-        </div>
+        </form>
     </div>
 {% endblock %}

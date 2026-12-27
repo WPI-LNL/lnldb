@@ -2,7 +2,7 @@
 Duplicating events
 ===================
 
-To run something again, open last time's event and choose `More` > `Duplicate`. For a whole group, use `Duplicate` on the
+To run something again, open last time's event and choose `More` > `Duplicate`. For a whole group, do the same on the
 group's page.
 
 1. Set the name and the day it starts. The date begins at the same weekday next year, and everything moves by the same

@@ -11,7 +11,7 @@ templates write the ``<form>`` and the buttons, and the helper comes from
 import re
 
 from ajax_select.fields import AutoCompleteSelectField, AutoCompleteSelectMultipleField
-from crispy_forms.bootstrap import FormActions, PrependedText
+from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import HTML, Layout, Submit
 from django import forms
@@ -22,6 +22,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
 
+from data.forms import SecondarySubmit
 from events.models import BaseEvent, Organization
 from events.states import BEFORE_REVIEW
 from finance.billing import (bill_label, billable_events, bills_with_isd, client_recipients, client_tally,
@@ -53,14 +54,9 @@ class CustomOrganizationEmailModelMultipleChoiceField(TickedRowsField):
         return '%s (%s)' % (org.name, org.exec_email)
 
 
-class SecondarySubmit(Submit):
-    """A second way to save, drawn as the site's gray button: a group of buttons has one blue one."""
-    field_classes = 'btn btn-outline-secondary'
-
-
+#: After the buttons that save, as at the foot of every form.
+CANCEL = HTML('{% if cancel_url %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancel</a>{% endif %}')
 #: Finance's *Save anyway* box, inside a form crispy writes the ``<form>`` of.
-#: Before the save button, at the right, as on every other finance form.
-CANCEL = HTML('{% if cancel_url %}<a class="btn btn-outline-secondary me-1" href="{{ cancel_url }}">Cancel</a>{% endif %}')
 OVERRIDE_BOX = HTML("{% include 'finance/partials/_override_box.html' %}")
 
 
@@ -85,13 +81,13 @@ class BillingForm(forms.ModelForm):
         self.event = event
         self.helper.layout = Layout(
             'date_billed',
-            PrependedText('amount', '$'),
+            'amount',
             OVERRIDE_BOX,
             FormActions(
+                Submit('save-and-return', 'Add bill'),
+                SecondarySubmit('save-and-make-email', 'Add and email'),
                 CANCEL,
-                Submit('save-and-return', 'Save and return'),
-                SecondarySubmit('save-and-make-email', 'Save and make email'),
-                css_class='text-end',
+                css_class='lnl-form-actions',
             )
         )
         super().__init__(*args, **kwargs)
@@ -146,12 +142,12 @@ class BillingUpdateForm(forms.ModelForm):
         self.helper.form_action = ""
 
         self.helper.layout = Layout(
-            PrependedText('amount', '$'),
+            'amount',
             OVERRIDE_BOX,
             FormActions(
-                CANCEL,
                 Submit('save', 'Save changes'),
-                css_class='text-end',
+                CANCEL,
+                css_class='lnl-form-actions',
             )
         )
         super().__init__(*args, **kwargs)
@@ -179,7 +175,7 @@ class BillableEventField(TickedRowsField):
     def label_from_instance(self, event):
         client = event.org_to_be_billed
         when = date_format(timezone.localtime(event.datetime_start), 'M j, Y')
-        return '%s — %s (%s)' % (event.event_name, client.retname if client else 'no client on file', when)
+        return '%s · %s (%s)' % (event.event_name, client.retname if client else 'no client on file', when)
 
 
 class MultiBillForm(forms.ModelForm):
@@ -655,14 +651,14 @@ class BillEmailRecipientsForm(forms.ModelForm):
     def clean(self):
         cleaned_data = super().clean()
         if not cleaned_data.get('email_to_users', None) and not cleaned_data.get('email_to_orgs', None):
-            raise ValidationError('No recipients')
+            raise ValidationError('Choose at least one person or client to send this to.')
         for user_id in cleaned_data.get('email_to_users', []):
             user = get_user_model().objects.get(id=user_id)
             if not user.email:
-                raise ValidationError('User %s has no email address on file' % user.get_full_name())
+                raise ValidationError('%s has no email address on file, so take them off or add one.' % user)
         for org in cleaned_data.get('email_to_orgs', []):
             if not org.exec_email:
-                raise ValidationError('Organization %s has no email address on file' % org.name)
+                raise ValidationError('%s has no exec email on file, so take it off or add one.' % org.name)
         return cleaned_data
 
 
@@ -685,9 +681,9 @@ class BillingEmailForm(BillEmailRecipientsForm):
             'email_to_users',
             'email_to_orgs',
             FormActions(
-                CANCEL,
                 Submit('save', 'Send email'),
-                css_class='text-end',
+                CANCEL,
+                css_class='lnl-form-actions',
             )
         )
 
@@ -725,9 +721,9 @@ class MultiBillingEmailForm(BillEmailRecipientsForm):
             'email_to_users',
             'email_to_orgs',
             FormActions(
-                CANCEL,
                 Submit('save', 'Send email'),
-                css_class='text-end',
+                CANCEL,
+                css_class='lnl-form-actions',
             )
         )
 

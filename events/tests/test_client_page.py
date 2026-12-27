@@ -20,6 +20,42 @@ def someone(*codenames):
     return person
 
 
+class HeaderTests(ViewTestCase):
+    """The top of the event page: the way back, and what happens next."""
+
+    def page(self, person, event):
+        self.client.force_login(person)
+        return self.client.get(reverse('events:detail', args=[event.pk]))
+
+    def test_the_way_back_is_to_a_page_that_opens(self):
+        event = event_at(State.CONFIRMED)
+        client, chief = someone(), someone()
+        event.org.add(OrgFactory.create(user_in_charge=client))
+        LeadFactory.create(event=event, crew_chief=chief)
+        self.assertContains(self.page(client, event), '&larr; My workorders')
+        self.assertContains(self.page(chief, event), '&larr; My events')
+        self.assertNotContains(self.page(someone('view_events'), event), '&larr; My ')
+
+    def test_nothing_is_next_once_it_is_settled(self):
+        officer = someone('view_events')
+        self.assertContains(self.page(officer, event_at(State.CONFIRMED)), 'Next: </span>')
+        for state in (State.CLOSED, State.CANCELLED, State.DECLINED):
+            with self.subTest(state):
+                self.assertNotContains(self.page(officer, event_at(state)), 'Next: </span>')
+
+    def test_a_client_is_offered_edit_services_only_once_something_is_booked(self):
+        client, event = someone(), event_at(State.REQUESTED)
+        org = OrgFactory.create(user_in_charge=client)
+        event.org.add(org)
+        event.contact = event.submitted_by = client
+        event.save()
+        self.assertTrue(client.has_perm('events.edit_event_text', event))
+        self.assertFalse(client.has_perm('events.adjust_event_charges', event))
+        self.assertFalse(self.page(client, event).context['edits_services'])
+        ServiceInstanceFactory.create(event=event)
+        self.assertTrue(self.page(client, event).context['edits_services'])
+
+
 class ClientsBillTests(ViewTestCase):
     """A reviewed event, read by the one in charge of its client, one of the client's people, and an officer."""
 

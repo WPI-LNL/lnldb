@@ -296,7 +296,7 @@ class MakingMeetingsPageTests(ViewTestCase):
         move_url = reverse('accounts:secretary-term-move', args=[self.term.pk])
         page = self.client.get(move_url)
         self.assertContains(page, '5:00\xa0PM – 6:00\xa0PM')
-        self.assertContains(page, '6:00\xa0PM – 7:30 PM')
+        self.assertContains(page, '6:00\xa0PM – 7:30\xa0PM')
         self.client.post(move_url, {'move': '1'})
         self.assertEqual(self.row.made.get().duration, datetime.timedelta(hours=1, minutes=30))
 

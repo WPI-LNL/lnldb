@@ -7,11 +7,11 @@
 {% block title %}{{ film_showing }} | Film showings | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'projection:film-showings' %}">&larr; Film showings</a>{% endblock %}
 {% block page_title %}{{ film_showing }}{% if film_showing.advertised %} <span class="lnl-tag lnl-tag-info">Advertised</span>{% endif %}{% endblock %}
-{% block page_sub %}{{ film_showing.presents }}{% if film_showing.format %} · {{ film_showing.format }}{% endif %}{% if film_showing.rating %} · {{ film_showing.rating }}{% endif %}{% if film_showing.runtime %} · {{ film_showing.runtime }} min{% endif %}{% endblock %}
+{% block page_sub %}{{ film_showing.presents }}{% if film_showing.format %}{% if film_showing.presents %} · {% endif %}{{ film_showing.format }}{% endif %}{% if film_showing.rating %} · {{ film_showing.rating }}{% endif %}{% if film_showing.runtime %} · {{ film_showing.runtime }} min{% endif %}{% endblock %}
 {% block page_actions %}
     {% if perms.projection.change_filmshowing %}
         <a class="btn btn-primary" href="{% url 'projection:film-showing-attach' film_showing.pk %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Attach nights</a>
-        <a class="btn btn-outline-primary" href="{% url 'projection:film-showing-edit' film_showing.pk %}">Edit</a>
+        <a class="btn btn-outline-primary" href="{% url 'projection:film-showing-edit' film_showing.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
     {% endif %}
     {% if perms.projection.delete_filmshowing %}
         <a class="btn btn-link text-danger" href="{% url 'projection:film-showing-delete' film_showing.pk %}" data-confirm="Delete this film showing? Its nights stay as events, no longer linked to it." data-confirm-button="Delete film showing" data-confirm-danger data-confirm-post>Delete</a>
@@ -22,22 +22,22 @@
     {% if film_showing.poster %}<img class="lnl-film-showing-poster" src="{{ film_showing.poster.url }}" alt="Poster for {{ film_showing.title }}">{% endif %}
     <div>
         {% if film_showing.blurb %}<p>{{ film_showing.blurb|linebreaksbr }}</p>{% endif %}
-        <p class="text-body-secondary">{% if film_showing.advertised %}Advertised: it is on the public films page while it has a public night.{% else %}Not advertised: it isn't on the public films page.{% endif %}</p>
+        <p class="text-body-secondary mb-0">{% if film_showing.advertised %}Advertised: it is on the public films page while it has a public night.{% else %}Not advertised: it isn't on the public films page.{% endif %}</p>
     </div>
 </div>
 
 <h2 class="lnl-section-title">Nights</h2>
 {% if not nights %}
-    <p class="lnl-empty-state">No nights yet.{% if perms.projection.change_filmshowing %} <a href="{% url 'projection:film-showing-attach' film_showing.pk %}">Attach the events that show it</a>.{% endif %}</p>
+    <p class="lnl-empty">No nights yet.{% if perms.projection.change_filmshowing %} <a href="{% url 'projection:film-showing-attach' film_showing.pk %}">Attach the events that show it</a>.{% endif %}</p>
 {% else %}
 <div class="lnl-table-wrap">
-    <table class="table lnl-table lnl-stack-table align-middle">
+    <table class="table lnl-table lnl-stack-table event-list align-middle">
         <thead>
             <tr>
-                <th scope="col">When</th>
                 <th scope="col">Event</th>
+                <th scope="col">When</th>
                 <th scope="col">Status</th>
-                <th scope="col">Where</th>
+                <th scope="col">Location</th>
                 <th scope="col">MyWPI</th>
                 {% if perms.projection.change_filmshowing %}<th scope="col" class="lnl-x-col"><span class="visually-hidden">Remove</span></th>{% endif %}
             </tr>
@@ -45,13 +45,13 @@
         <tbody>
         {% projection_rows events as films %}
         {% for night in nights %}{% with event=night.event %}
-            <tr class="{{ event|projection_class:films }}">
-                <td data-col="title">{{ event.datetime_nice }}</td>
-                <td data-label="Event"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
+            <tr class="event-status-{{ event.status|slugify }} {{ event|projection_class:films }}">
+                <td data-col="event_name"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}
                     <span class="lnl-tag">{{ event.kind }}</span></td>
+                <td data-label="When">{{ event.datetime_nice }}</td>
                 <td data-label="Status">{{ event|off_mark }}{{ event.status }}</td>
-                <td data-label="Where">{{ event.location|or_dash }}</td>
-                <td class="text-nowrap" data-label="MyWPI">{% if night.mywpi_url %}<a href="{{ night.mywpi_url }}" target="_blank" rel="noopener">Event page</a>{% else %}{{ None|or_dash }}{% endif %}
+                <td data-label="Location">{{ event.location|or_dash }}</td>
+                <td class="text-nowrap" data-label="MyWPI">{% if night.mywpi_url %}<a href="{{ night.mywpi_url }}" target="_blank" rel="noopener">Event page<span class="visually-hidden"> (opens in a new tab)</span></a>{% else %}{{ None|or_dash }}{% endif %}
                     {% if perms.projection.change_filmshowing %}<a class="ms-2" href="{% url 'projection:night-edit' night.pk %}">{% if night.mywpi_url %}Change{% else %}Add{% endif %}</a>{% endif %}</td>
                 {% if perms.projection.change_filmshowing %}
                 <td class="lnl-row-remove" data-col="tick"><a href="{% url 'projection:night-remove' night.pk %}" class="btn btn-link text-danger lnl-x" title="Take {{ event.event_name }} off this film showing" aria-label="Take {{ event.event_name }} off this film showing" data-confirm="Take this event off the film showing? The event is unchanged." data-confirm-danger data-confirm-post>&times;</a></td>

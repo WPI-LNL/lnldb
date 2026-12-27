@@ -1,24 +1,18 @@
 {% extends 'base_admin.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}Post-event survey | Lens and Lights at WPI{% endblock %}
+{% block title %}Post-event survey | {{ event }} | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Post-event survey{% endblock %}
-{% block page_sub %}{{ event.event_name }}{% endblock %}
+{% block page_sub %}{{ event.event_name }} · {{ event.datetime_nice }} · {{ event.location }}{% endblock %}
 
 {% block page %}
     <div class="lnl-form-page">
-        <div>
-            <p>
-                Thank you for choosing Lens and Lights to provide sound, lighting, or projection services for your
-                recent event! In order to improve our services, we would like your honest feedback. This survey is not
-                anonymous. Your answers are not saved until you press Send answers at the bottom of the page.
-            </p>
-            <p class="pb-4">
-                You are completing this survey for {{ event.event_name }}, which took place in
-                {{ event.location }} ({{ event.datetime_nice }}). See
-                <a target="_blank" rel="noopener" href="{% url 'events:detail' event.id %}">full details of this event</a>.
-            </p>
-        </div>
+        <p>
+            Thank you for choosing Lens and Lights. Tell us how it went. Your answers carry your name, and are saved when
+            you press <em>Send answers</em>.
+            <a target="_blank" rel="noopener" href="{% url 'events:detail' event.id %}">See the event <span class="visually-hidden">(opens in a new tab)</span></a>
+        </p>
+        {% include 'partials/_form_refused.html' with what="The survey" not_yet="sent" own_errors=True %}
         {% crispy form %}
     </div>
 {% endblock %}

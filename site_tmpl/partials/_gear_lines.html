@@ -5,14 +5,14 @@
 {% endcomment %}
 {% load humanize %}
 {% if event.gear_lines %}
-    <div class="table-responsive">
+    <div class="lnl-table-wrap">
         <table class="table lnl-table">
             <thead>
                 <tr>
                     <th scope="col">Item</th>
-                    <th scope="col" class="text-end">Qty</th>
+                    <th scope="col" class="lnl-num">Qty</th>
                     <th scope="col" class="d-none d-md-table-cell">Charged</th>
-                    <th scope="col" class="text-end">Cost</th>
+                    <th scope="col" class="lnl-num">Cost</th>
                 </tr>
             </thead>
             <tbody>
@@ -35,5 +35,5 @@
         </table>
     </div>
 {% else %}
-    <p class="lnl-empty">No priced gear yet. Add lines with a price to the pull list.</p>
+    <p class="lnl-empty">No priced gear yet.</p>
 {% endif %}

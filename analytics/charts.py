@@ -24,6 +24,7 @@ import datetime
 from dataclasses import dataclass, field
 from typing import Callable
 
+from django.contrib.humanize.templatetags.humanize import intcomma
 from django.db.models import Min, Prefetch, Q
 from django.utils import timezone
 
@@ -653,4 +654,4 @@ def not_choices(picks, selects):
 def tile(ask, label, now, then, kind=Column.NUMBER):
     """A figure of this fiscal year so far, with the one of the same days of last year (``then``, if any) under it."""
     return Stat('%s, %s' % (label, ask.this_year.label), now,
-                '%s in %s' % (then, ask.last_year.label) if then is not None else '', kind=kind)
+                '%s in %s' % (intcomma(then), ask.last_year.label) if then is not None else '', kind=kind)

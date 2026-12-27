@@ -59,7 +59,7 @@ While a year is still running, the report covers it up to today and calls it, fo
 On the *Events* and *Owed to LNL* reports, `Projection` shows the films and `Event Production` every other event, each
 with all its payments and costs, whichever account they went through.
 
-The type of client comes from the client's category. *Departments and external* has outside clients in it too. See
+The type of client comes from the client's category. See
 :doc:`/help/events/client-categories`.
 
 Reports that can cover any dates have **From** and **To** boxes on the report page. Leave them blank for the whole
@@ -127,7 +127,7 @@ form also asks how each was paid (purchase order, invoice, P-Card and so on); th
 It isn't known yet whether SGA wants one payment request per line or one per purchase, so the form gives both: each
 line's totals, and every purchase under it with its own amounts, date and receipt.
 
-#. Open it from the budget's own page (`Budget Report Form`), or from the `Reports` tab and pick the budget.
+#. Open it from the budget's own page (`Report form`), or from the `Reports` tab and pick the budget.
 #. Read the warnings at the top. **Lines with nothing spent on them come first, in red**: SGA will cut them next year.
 #. For each line, type how many **Undergraduates** benefited, then click `Save answers`.
 
@@ -162,7 +162,8 @@ Reading a Report
 - **Money going out is in parentheses.** On *Income and spending*, *Money in* plus *Money out* is the Net, and on the
   *Events* report a cost is in parentheses wherever it is shown. The CSV files carry the same signs, as a minus. The
   two forms for SGA keep the figures SGA asks for, as their PDFs do.
-- **Fund balances adds up across.** As on the *Balances* tab, *Money out* and *Encumbrances* are in parentheses, so
-  Opening + Money in + Money out + Transfers is the Closing, and Closing + Encumbrances is what is Available.
+- **Fund balances adds up across.** As on the *Balances* tab, *Spent* and *Encumbered* are in parentheses, so
+  Opening + Came in + Spent + Transfers is the Closing (*Now*, while the year is open), and that plus Encumbered is what is
+  Available.
 
 `Last Modified: December 25, 2026`

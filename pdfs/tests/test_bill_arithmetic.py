@@ -16,13 +16,13 @@ D = Decimal
 
 
 def headings(html):
-    """What the 2025 bill prints at the right of each section's heading, in order, and its Grand Total."""
+    """What the 2025 bill prints at the right of each section's heading, in order, and its grand total."""
     return (re.findall(r'<span class="right category-header">(.*?)</span>', html),
             re.search(r'<span class="right grand-total">(.*?)</span>', html).group(1))
 
 
 def old_total(html):
-    return re.search(r'\*\*\*EVENT TOTAL\*\*\*.*?<b>\$ (.*?)</b>', html, re.S).group(1)
+    return re.search(r'Grand total.*?<b>\$(.*?)</b>', html, re.S).group(1)
 
 
 class Bills(TestCase):
@@ -141,7 +141,7 @@ class OldBillTests(Bills):
 
     def test_an_old_bill_is_its_lines_less_the_combo_discount(self):
         html = views._event_html(self.old_bill())
-        for amount in ('$ 400.00', '$ 300.00', '$ 37.50', '$ 40.00', '$ 777.50', '-$ 110.62'):
+        for amount in ('$400.00', '$300.00', '$37.50', '$40.00', '$777.50', '-$110.62'):
             self.assertIn(amount, html)
         self.assertEqual(old_total(html), '666.88')
         self.assertNotIn('SGA-funded', html)
@@ -150,8 +150,8 @@ class OldBillTests(Bills):
         # It pays its one-off charges alone, so the 666.88 less 40.00 is taken off in a line of its own.
         html = views._event_html(self.old_bill(is_sga_funded=True))
         self.assertEqual(old_total(html), '40.00')
-        self.assertIn('SGA-funded Student Organization', html)
-        self.assertIn('-$ 626.88', html)
+        self.assertIn('SGA-funded student organization', html)
+        self.assertIn('-$626.88', html)
 
     def test_a_2012_bill_is_its_lines_less_15_percent_of_lighting_and_sound(self):
         lights = Lighting.objects.create(longname='Example Lighting', base_cost=D('400.00'), addtl_cost=0, category=self.lighting)

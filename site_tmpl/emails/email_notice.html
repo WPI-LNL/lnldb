@@ -2,16 +2,9 @@
 {% load letters lnldb_tags %}
 {# A meeting notice to a mailing list, and its web version (emails.views, no subject there). Events go through #}
 {# meetings.models.notice_events, so only Public ones are listed. #}
-{# On a phone the events' table is a stack: when, the event, where, then its services. A mail client that drops this shows the table. #}
-{% block phone_styles %}
-            .lnl-events, .lnl-events tbody, .lnl-events tr, .lnl-events td { display: block !important; }
-            .lnl-events tr.lnl-events-head { display: none !important; }
-            .lnl-events tr { padding: 10px 0 !important; border-bottom: 1px solid #d9d9d9 !important; }
-            .lnl-events td { padding: 0 !important; border: 0 !important; }
-            .lnl-events a { display: inline-block !important; padding: 9px 0 !important; font-size: 16px !important; }{% endblock %}
 {% block title %}{% get_base_url as base %}
 <p style="margin:0 0 16px; font-size:13px; color:#555555;"><a href="{{ base }}{% url "emails:pre-meeting" object.uuid %}">View online</a> &middot; <a href="{{ base }}{% url "emails:pre-meeting-calendar" object.uuid %}">Add to calendar</a></p>
-{% with on=object.meeting.datetime|day where=object.meeting.location|default_if_none:""|stringformat:"s" %}
+{% with on=object.meeting.datetime|when where=object.meeting.location|default_if_none:""|stringformat:"s" %}
 {% if where %}{% include "emails/parts/title.html" with text="Meeting notice for "|add:on|add:" in "|add:where %}{% else %}{% include "emails/parts/title.html" with text="Meeting notice for "|add:on %}{% endif %}
 {% endwith %}{% endblock %}
 {% block unsub %}<a href="{{ club.opt_out_url }}" style="color:#ffffff; text-decoration:underline;">Unsubscribe</a> &middot; {% endblock %}
@@ -24,7 +17,7 @@
     <tr class="lnl-events-head">
         <th align="left" style="padding:6px 8px 6px 0; border-bottom:2px solid #1a1a1a;">When</th>
         <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Event</th>
-        <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Where</th>
+        <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Location</th>
         <th align="left" style="padding:6px 0 6px 8px; border-bottom:2px solid #1a1a1a;">Services</th>
     </tr>
     {% for e in events %}

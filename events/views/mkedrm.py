@@ -1,6 +1,6 @@
 """Making and editing events.
 
-``eventnew`` is both the New and the Edit page. New events are always 2019 events (``events/making.py`` has what each starts
+``eventnew`` is both the Add and the Edit page. New events are always 2019 events (``events/making.py`` has what each starts
 with). A 2019 event's page is ``event_form.html``, one page in the sections ``InternalEventForm2019.SECTIONS`` lists; a
 2012 event keeps its tabs (``form_crispy_event.html``). Each field on the form opens by permission. Services aren't on the
 form: a new event goes on to the services page (``lines.services``) once it is saved, or a rental of LNL's gear to its
@@ -32,7 +32,7 @@ from helpers.util import row_id
 
 @login_required
 def eventnew(request, id=None):
-    """The New event page, or with an ``id`` the Edit page for that event."""
+    """The Add event page, or with an ``id`` the Edit page for that event."""
     if id:
         if request.method == 'POST':  # one save at a time, or a page sent twice at once moves the event's parts twice
             BaseEvent.objects.non_polymorphic().select_for_update().filter(pk=id).first()
@@ -41,7 +41,7 @@ def eventnew(request, id=None):
 
 
 def _new(request):
-    """The New event page, for whoever may add events (``add_raw_event``). Saving makes a 2019 event through
+    """The Add event page, for whoever may add events (``add_raw_event``). Saving makes a 2019 event through
     ``making.prepare`` and ``making.settle``."""
     if not request.user.has_perm('events.add_raw_event'):
         raise PermissionDenied
@@ -119,9 +119,9 @@ def _starting_values(request):
 
 
 def _page(request, form, event=None, changed_since=None):
-    """The New or Edit page. ``changed_since`` is what others saved while it was open (``data/since_opened.py``)."""
+    """The Add or Edit page. ``changed_since`` is what others saved while it was open (``data/since_opened.py``)."""
     is_event2019 = event is None or isinstance(event, Event2019)
-    context = {'form': form, 'msg': "Edit event" if event else "New event", 'new': event is None, 'event': event,
+    context = {'form': form, 'msg': "Edit event" if event else "Add event", 'new': event is None, 'event': event,
                'changed_since': changed_since,
                'is_event2019': is_event2019, 'kinds': _kinds(new=event is None),
                'programs': _programs() if event is None else None,
@@ -231,7 +231,7 @@ def add_to_clients(request, id):
             event.save()  # saving the event puts it in the event's history
         return HttpResponseRedirect(onward)
     return render(request, 'event_step.html', {
-        'title': "Add the requester to the client?", 'event': event, 'form': form, 'button': "Save", 'skip': "Not now",
+        'title': "Add the requester to the client?", 'event': event, 'form': form, 'button': "Add to client", 'skip': "Not now",
         'skip_url': onward,
         'sentence': "The event is saved. %s isn't a member of %s." % (
             event.contact, "this client" if len(asked) == 1 else "these clients")})

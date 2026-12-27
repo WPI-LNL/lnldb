@@ -30,8 +30,8 @@ How a Tab Works
   booked one service. They stay open while one of them is narrowing the page.
 - **The menus at the top follow you** from tab to tab. To send somebody what you see, copy the address.
 - **Partition** shows everything, only *Event Production*, or only *Projection* (the films).
-- **Click a year or a term** on a chart to list the events it counted. The same links are under *Show figures*.
-- **Show figures**, under each chart, opens a table of the numbers behind it. *Download CSV* there saves them as a file
+- **Click a year or a term** on a chart to list the events it counted. The same links are under *Figures*.
+- **Figures**, under each chart, opens a table of the numbers behind it. *Download CSV* there saves them as a file
   a spreadsheet can open.
 - **How these figures are worked out**, at the foot of the tab, says what counts and what doesn't.
 
@@ -90,11 +90,11 @@ charts are about those.
   because SGA funds the event, and the work on LNL's own events.
 - **The typical event** shows what one event comes to for each client type, kind of event or fiscal year. The mark is the middle
   event: half came to less and half to more. The bar around it is the middle half of the events, so a few very large
-  ones don't stretch it. The largest is under *Show figures*.
+  ones don't stretch it. The largest is under *Figures*.
 - **Gear we hire in** shows what sub-rentals cost each year, by sort of gear. Set *Split by* to *What it was for* to see
   every charge that isn't a service.
 - **Buy or rent** shows what hiring each sort of gear costs in an average year. Once somebody types in what buying it
-  would cost, *Show figures* also says how many years that would take to pay off. Prices are typed in the admin, under
+  would cost, *Figures* also says how many years that would take to pay off. Prices are typed in the admin, under
   *Equipment types*. The line under the chart says how much hiring is left out because nobody has said what it was.
 
 **To say what a charge was for:** the site works out what a charge was for from its name. When it can't tell, or one charge was
@@ -152,7 +152,7 @@ Things That Look Odd
 - **A client seems to be missing** if you can't see its events. The line under the chart says how many were left out.
 - **One client's page counts only the events you can see.** The foot of the page says so.
 - **A mark with no bar** in *The typical event* means at least half the events came to the same price, as films do.
-- **A group missing from The typical event** had fewer than five events with a price. It is under *Show figures*.
+- **A group missing from The typical event** had fewer than five events with a price. It is under *Figures*.
 - **The rental fee seems too low** in older years. Events on the original 15% discount were never charged one.
 - **A dashed line with a number** marks a day that explains a change, such as a new price list. The words under the
   chart say what it is. They are added in the admin, under *Milestones*.

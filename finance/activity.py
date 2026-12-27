@@ -46,7 +46,7 @@ from finance.models import (ZERO, ClientType, as_lists, client_of, client_type_a
 #: :func:`finance.models.client_type_answer`.
 CLIENT_GROUPS = OrderedDict((
     (ClientType.STUDENT_ORG, 'Student organizations'),
-    (ClientType.DEPARTMENT, 'Departments and external'),
+    (ClientType.DEPARTMENT, 'Departments and outside clients'),
     (ClientType.INTERNAL, "LNL's own events"),
     (ClientType.UNKNOWN, 'Not classified'),
 ))

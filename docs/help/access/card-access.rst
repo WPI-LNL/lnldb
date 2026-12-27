@@ -16,11 +16,11 @@ Add someone
 #. Click **Add access**, pick the person and click **Next**.
 #. Tick each level to add. For each, tick why they have it (Current Exec, Former Exec, Advisor and so on) and set the
    end date: click one of the dates under the box (such as May 31 of their graduation year), type one, or leave it
-   blank to have it worked out from the reasons. If the reasons can't suggest one, such as for an interim officer, the
+   empty to have it worked out from the reasons. If the reasons can't suggest one, such as for an interim officer, the
    form asks you to type it. For a new exec member, tick Current Executive Board and Office Group together, each with
    its own date. The temp ID level isn't listed: temp ID access goes through **Ask for a temp ID**.
 #. Leave the status at **To request**, so it goes on the next request to WPI. Pick **Active** only for access WPI's
-   system already has. Then click **Add**. After that the status moves by itself as the request is sent and answered.
+   system already has. Then click **Add access**. After that the status moves by itself as the request is sent and answered.
 
 To change someone's reasons or end date later, click **Change** on their row. For active access, a new end date goes to
 WPI on the next request, unless you pick **It's already changed in WPI's system**. While access is **Requested**, its
@@ -37,7 +37,7 @@ Changes go to WPI through the Student Activities Office, on their bulk request f
 #. Click **Download the file** and send it to the Student Activities Office. The access you sent is now
    **Requested** (or **Removal requested**).
 #. When WPI answers, open the request under **Sent**, choose **Done**, **Refused, send again** or **Refused, drop
-   it** for each person, and click **Save**. Done makes the access active (or removed). A refusal needs a reason, which
+   it** for each person, and click **Save changes**. Done makes the access active (or removed). A refusal needs a reason, which
    goes in the access's note. Send again puts it back on **To send**. Drop it puts the access back to what WPI's system
    has: active with WPI's end date, or removed if WPI never had it.
 
@@ -98,7 +98,7 @@ Take access away early
 Access ends by itself on its end date, so there is nothing to do when someone's term or graduation comes. Only take it
 away early when someone leaves an elected or appointed position before their term ends, or misuses their access: click
 **Change** on the row, then **Remove access**, and say why. Access WPI has becomes **To remove** and goes out in the
-next request file, with "Please remove this access level" in its notes; until it is sent, **Keep it** undoes that.
+next request file, with "Please remove this access level" in its notes; until it is sent, **Keep access** undoes that.
 Access never sent to WPI is removed at once. Access that is still **Requested** can't be removed until WPI's answer
 is saved.
 
@@ -110,4 +110,4 @@ Access ending soon
 On **Card access**, **Show**, **Ending soon** lists access that ends in the next two months. After an election, check
 it for who to renew.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

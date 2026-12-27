@@ -18,12 +18,21 @@ document.addEventListener('DOMContentLoaded', function () {
         const mine = ++asked;
         if (!query.get('clients') && !query.get('payer')) {
             box.replaceChildren();
+            box.removeAttribute('aria-busy');
             return;
         }
+        box.setAttribute('aria-busy', 'true');
         fetch(box.dataset.url + '?' + query, {credentials: 'same-origin'})
-            .then(function (response) { return response.ok ? response.text() : ''; })
-            .then(function (html) { if (mine === asked) box.innerHTML = html; })
-            .catch(function () {});
+            .then(function (response) {
+                if (!response.ok) throw new Error(response.status);
+                return response.text();
+            })
+            .catch(function () { return '<p class="lnl-section-note">Couldn\'t load what is on file.</p>'; })
+            .then(function (html) {
+                if (mine !== asked) return;
+                box.innerHTML = html;
+                box.removeAttribute('aria-busy');
+            });
     }
 
     // The pickers (django-ajax-selects) say "added" and "killed" through jQuery on their lists of picked items.

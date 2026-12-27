@@ -3,7 +3,7 @@
     screen. Pass label and placeholder. A list on one page has the box that narrows its rows as you type instead
     (data-lnl-find, lnl.js).
 {% endcomment %}<form method="get" class="lnl-filters d-print-none" role="search">
-    <div class="lnl-filter flex-grow-1">
+    <div class="lnl-filter">
         <label for="list-find" class="visually-hidden">{{ label }}</label>
         <input id="list-find" class="form-control lnl-find" type="search" name="q" value="{{ request.GET.q }}"
                placeholder="{{ placeholder }}" autocomplete="off">

@@ -2,38 +2,25 @@
 {% load crispy_forms_tags %}
 {% load lnldb_tags %}
 
-{% block title %}{{msg}} | Lens and Lights at WPI{% endblock %}
+{% block title %}{{ msg }} | Projectionists | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% back_to_tab %}{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-12">
-                <form method="post" action="" class="lnl-form-page">
-                {% crispy form %}
-                <hr>
-                {# What Delete projectionist takes with it is said once, by the question it asks. #}
-                {% if formset %}{% formset_table formset add_label="Add a PIT" pit_level="PIT level" created_on="Date passed" valid="Valid" %}{% endif %}
-                <div class="lnl-form-actions">
-                    <input name="submit" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit">
-                    {% if pk %}<a class="btn btn-link text-danger" href="{% url "projection:remove" pk %}" data-confirm="Delete everything on this page? They stop being listed as a projectionist. This can't be undone." data-confirm-button="Delete projectionist" data-confirm-danger data-confirm-post>Delete projectionist</a>{% endif %}
-                </div>
-            </form>
+    <form method="post" action="" class="lnl-form-page">
+        {% crispy form %}
+        <h2 class="lnl-section-title">PITs</h2>
+        {% if formset %}{% formset_table formset add_label="Add a PIT" pit_level="PIT level" created_on="Date passed" valid="Valid" %}{% endif %}
+        {# What Delete projectionist takes with it is said once, by the question it asks. #}
+        <div class="lnl-form-actions">
+            <input name="submit" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit">
             {% include 'partials/_form_cancel.html' %}
+            {% if pk %}<a class="btn btn-link text-danger" href="{% url "projection:remove" pk %}" data-confirm="Delete everything on this page? They stop being listed as a projectionist. This can't be undone." data-confirm-button="Delete projectionist" data-confirm-danger data-confirm-post>Delete projectionist</a>{% endif %}
         </div>
-    </div>
+    </form>
 {% endblock %}
 
 {% block extras %}
-
-<script type="text/javascript">
-$(document).ready(function () { 
-    $("#resetdate").click(function(){
-        // The calendar shows the box is empty only when told it changed (lnl.js), which jQuery's trigger doesn't do.
-        $("#id_main-license_expiry").val("")[0].dispatchEvent(new Event('change'));
-    });
-});
-</script>
 {{ form.media|deferred }}
 {{ formset.media|deferred }}
 {% endblock %}

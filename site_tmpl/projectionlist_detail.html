@@ -1,17 +1,17 @@
 {% extends 'base_admin.html' %}
-{% load permissionif %}
+{% load permissionif lnldb_tags %}
 {% block title %}{{h2}} | Lens and Lights at WPI{% endblock %}
-{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url "projection:pdf" %}"><i class="bi bi-printer" aria-hidden="true"></i> PDF</a>{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url "projection:pdf" %}"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF</a>{% endblock %}
 
 {% block page %}
 <div class="lnl-filters d-print-none">
     <div class="lnl-filter flex-grow-1">
         <label for="projectionist-table-find" class="visually-hidden">Find a projectionist</label>
         <input id="projectionist-table-find" class="form-control lnl-find" type="search" placeholder="Find a projectionist"
-               data-lnl-find="#projectionist-table" autocomplete="off">
+               data-lnl-find="#projectionist-table" data-lnl-find-none="#projectionist-none" autocomplete="off">
     </div>
 </div>
-<div class="table-responsive">
+<div class="lnl-table-wrap">
 <table class="table table-sm table-hover align-middle lnl-table lnl-pin-first" id="projectionist-table">
     <thead><tr> 
         <th scope="col">Name</th>
@@ -26,7 +26,7 @@
                     {% permission request.user has 'projection.edit_pits' %}
                         <a href="{% url "projection:edit" user.id %}">{{ user.user }}</a>
                     {% else %}
-                        <a href="{% url "accounts:detail" user.user.id %}">{{ user.user }}</a>
+                        {% person_link user.user opens %}
                     {% endpermission %}
                     {% if user in licensed_users %}
                         <span class="lnl-tag lnl-tag-info">Licensed</span>
@@ -48,6 +48,7 @@
 </tbody>
 </table>
 </div>
+<p class="lnl-empty-state" id="projectionist-none" hidden>No matches.</p>
 
 {% if alumni_users %}
 <section class="lnl-section">

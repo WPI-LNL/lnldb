@@ -1,17 +1,20 @@
 {% extends 'base_admin.html' %}
 {% load crispy_forms_tags finance_extras %}
 
-{% block title %}Quote accepted | Lens and Lights at WPI{% endblock %}
-{% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}{% include 'partials/_back_to_event.html' %}{% endif %}{% endblock %}
+{% block title %}Quote accepted | {{ document.about }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}{% include 'partials/_back_to_event.html' with back_tab='billing' %}{% endif %}{% endblock %}
 {% block page_title %}The client accepted the quote{% endblock %}
-{% block page_sub %}Quote {{ document.version }} for {{ document.about }} · {{ document.total|money }}{% endblock %}
+{% block page_sub %}Quote {{ document.version }}<span class="d-none d-print-inline"> for {{ document.about }}</span> · {{ document.total|money }}{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-form-page">
         {% csrf_token %}
-        <p>Exec are told.{% if waiting %} The event isn't confirmed until an officer confirms it.{% endif %}</p>
+        {% include 'partials/_form_refused.html' with what="Their answer" not_yet="saved" own_errors=True %}
+        <p class="text-body-secondary">Exec are told.{% if waiting %} The event isn't confirmed until an officer confirms it.{% endif %}</p>
         {% crispy form %}
-        <button type="submit" class="btn btn-primary">Record it</button>
-        <a class="btn btn-outline-secondary" href="{% if group %}{{ group.get_absolute_url }}{% else %}{% url 'events:detail' event.pk %}#billing{% endif %}">Cancel</a>
+        <div class="lnl-form-actions">
+            <button type="submit" class="btn btn-primary">Record their yes</button>
+            <a class="btn btn-outline-secondary" href="{% if group %}{{ group.get_absolute_url }}{% else %}{% url 'events:detail' event.pk %}#billing{% endif %}">Cancel</a>
+        </div>
     </form>
 {% endblock %}

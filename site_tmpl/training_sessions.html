@@ -12,17 +12,17 @@
 <div class="lnl-table-wrap">
 <table class="table table-hover align-middle lnl-table lnl-stack-table">
     <thead><tr>
-        <th>Date</th>
-        <th>Type</th>
-        <th>Trainer</th>
-        <th class="lnl-num">People</th>
-        <th>Default expiry</th>
+        <th scope="col">Type</th>
+        <th scope="col">Date</th>
+        <th scope="col">Trainer</th>
+        <th scope="col" class="lnl-num">People</th>
+        <th scope="col">Default expiry</th>
     </tr></thead>
     <tbody>
     {% for s in sessions %}
         <tr>
-            <td class="text-nowrap" data-col="title"><a href="{% url 'members:training:session' s.pk %}">{{ s.date }}</a></td>
-            <td data-label="Type"><a href="{% url 'members:training:session' s.pk %}">{{ s.training_type }}</a></td>
+            <td data-col="title"><a href="{% url 'members:training:session' s.pk %}">{{ s.training_type }}</a></td>
+            <td class="text-nowrap" data-label="Date">{{ s.date }}</td>
             <td data-label="Trainer"{% if not s.trainer %} class="d-none d-md-table-cell"{% endif %}>{{ s.trainer|or_dash }}</td>
             <td class="lnl-num" data-label="People">{{ s.people }}</td>
             <td data-label="Default expiry"{% if not s.expiration_date %} class="d-none d-md-table-cell"{% endif %}>{{ s.expiration_date|or_dash }}</td>

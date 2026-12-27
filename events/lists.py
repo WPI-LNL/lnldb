@@ -24,10 +24,12 @@ VIEW, DECIDE, REVIEW = 'events.view_events', 'events.approve_event', 'events.rev
 
 @dataclass(frozen=True)
 class Column:
-    """One column of a list: a field or property of the event, and its heading. ``sortable`` ones sort by clicking it."""
+    """One column of a list: a field or property of the event, and its heading. ``sortable`` ones sort by clicking it,
+    and a ``figure`` lines up at the right."""
     name: str
     label: str
     sortable: bool = True
+    figure: bool = False
 
 
 NAME, CLIENT, PLACE = Column('event_name', 'Event'), Column('org', 'Client'), Column('location', 'Location')
@@ -35,8 +37,8 @@ STARTS, ENDS = Column('datetime_start', 'Starts'), Column('datetime_end', 'Ends'
 ASKED = Column('submitted_on', 'Submitted on')
 STATUS, CONTACT = Column('state', 'Status', sortable=False), Column('lnl_contact', 'LNL contact', sortable=False)
 CHIEFS, SERVICES = Column('crew_chief', 'Crew chief', sortable=False), Column('service_categories', 'Services', sortable=False)
-REPORTS = Column('num_crew_needing_reports', 'Missing reports')
-CHIEF_COUNT = Column('num_ccs', 'Crew chiefs so far', sortable=False)
+REPORTS = Column('num_crew_needing_reports', 'Missing reports', figure=True)
+CHIEF_COUNT = Column('num_ccs', 'Crew chiefs so far', sortable=False, figure=True)
 TASKS, CONFIRMED = Column('tasks', 'Tasks', sortable=False), Column('approval', 'Confirmed', sortable=False)
 TERM = Column('term', 'Term', sortable=False)
 
@@ -119,7 +121,7 @@ LISTS = {
     'open': EventList('Open events', lambda: BaseEvent.objects.filter(UNDER_WAY),
                       columns=(NAME, CLIENT, PLACE, CHIEFS, CONTACT, STARTS, SERVICES, TASKS), old=('open',)),
     'pending-review': EventList(
-        'Pending billing review', lambda: BaseEvent.objects.filter(~still_on(), state__in=REVIEWABLE),
+        'Waiting for billing review', lambda: BaseEvent.objects.filter(~still_on(), state__in=REVIEWABLE),
         REVIEW, (NAME, CLIENT, PLACE, STARTS, CONTACT, CHIEFS, REPORTS, SERVICES, TASKS), old=('unreviewed',)),
     'closed': EventList('Closed events', _in(State.CLOSED), columns=(NAME, CLIENT, PLACE, STARTS, CHIEFS, SERVICES),
                         newest_first=True, old=('closed',)),
@@ -132,7 +134,8 @@ LISTS = {
     'all': EventList('All events', lambda: BaseEvent.objects.all(), newest_first=True, old=('all',)),
     'never-settled': EventList(
         'Past requests never settled', lambda: to_answer(BaseEvent.objects.filter(
-            state__in=UNDECIDED, datetime_end__lt=timezone.now())), DECIDE, (STATUS, *SETTLING), old=('never-settled',)),
+            state__in=UNDECIDED, datetime_end__lt=timezone.now())), DECIDE,
+        (NAME, CLIENT, PLACE, STATUS, CONTACT, ASKED, STARTS, TERM, SERVICES), old=('never-settled',)),
 }
 
 #: What three lists were called before, in bookmarks and old emails.

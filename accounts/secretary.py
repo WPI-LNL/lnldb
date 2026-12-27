@@ -75,7 +75,7 @@ def edit_term(request, pk):
         messages.success(request, "Saved %s's days of classes." % term.code)
         return HttpResponseRedirect(back_to(term))
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "%s %d days of classes" % (term.get_term_display(), term.year),
+        'form': form, 'msg': "Edit days of classes", 'sub': "%s %d" % (term.get_term_display(), term.year),
         'back_url': back_to(term), 'back_label': 'Terms and meetings'})
 
 

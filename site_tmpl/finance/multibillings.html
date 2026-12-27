@@ -6,7 +6,7 @@
 {% block page_title %}Multi-bills{% endblock %}
 {% block page_actions %}
     <a href="{% url 'finance:multibill-new' %}" class="btn btn-outline-secondary">
-        <span class="bi bi-plus-lg"></span> New multi-bill
+        <span class="bi bi-plus-lg"></span> Add multi-bill
     </a>
 {% endblock %}
 
@@ -35,7 +35,7 @@
                     {% for bill in page.object_list %}
                         <tr class="{{ bill|projection_class:films }}">
                             <td data-col="title"><a href="{% url 'finance:multibill-detail' bill.pk %}">{{ bill.display_name }}</a>{{ bill|projection_word:films }}</td>
-                            <td data-label="Bill to">{% if bill.org %}{{ bill.org.retname }}{% else %}<span class="text-body-secondary">not set</span>{% endif %}</td>
+                            <td data-label="Bill to">{{ bill.org.retname|or_dash }}</td>
                             <td data-label="Events" class="lnl-clamp-phone">
                                 {% for event in bill.events.all %}{{ event.event_name }}{% if not forloop.last %}, {% endif %}{% endfor %}
                             </td>
@@ -55,7 +55,7 @@
                                     <a href="{% url 'finance:multibill-paid' bill.pk %}?next={{ request.get_full_path|urlencode }}"
                                        class="btn btn-outline-secondary">Mark paid…</a>
                                 {% endif %}
-                                <a href="{% url 'finance:multibill-pdf' bill.pk %}" class="btn btn-link"><span class="bi bi-file-earmark"></span> PDF</a>
+                                <a href="{% url 'finance:multibill-pdf' bill.pk %}" class="btn btn-link"><span class="bi bi-file-earmark"></span> Bill PDF</a>
                             </td>
                         </tr>
                     {% endfor %}
@@ -66,14 +66,11 @@
                 <div class="card-body">{% pager page %}</div>
             {% endif %}
         {% else %}
-            <div class="lnl-empty-state">
-                <span class="bi bi-inbox"></span>
-                {% if elsewhere or filter_state.partition != 'all' %}
+            <p class="lnl-empty-state">{% if elsewhere or filter_state.partition != 'all' %}
                     No multi-bills here.
                 {% else %}
                     No multi-bills yet. One invoice for several events, such as a term of films.
-                {% endif %}
-            </div>
+                {% endif %}</p>
         {% endif %}
     </div>
 {% endblock %}

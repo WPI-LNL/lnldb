@@ -2,7 +2,7 @@
 no versions to go back to: its page is on the site, and one would keep a copy of closed minutes."""
 from django.contrib import admin
 
-from helpers.admin import KeepsMixin, OldRecordAdmin, VersionAdmin
+from helpers.admin import KEPT_FILES, KeepsMixin, OldRecordAdmin, VersionAdmin
 
 from . import models
 
@@ -103,6 +103,7 @@ class MeetingAdmin(admin.ModelAdmin):
 
 class MtgAttachmentAdmin(admin.ModelAdmin):
     """Meetings' files. Closed ones are left out for whoever may not see them."""
+    formfield_overrides = KEPT_FILES
     list_display = ('name', 'meeting', 'private', 'author', 'created')
     list_filter = ('private', 'created')
     list_select_related = ('meeting__meeting_type', 'author')

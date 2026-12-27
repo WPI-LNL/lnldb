@@ -14,21 +14,21 @@
                     <th scope="col">Name</th>
                     <th scope="col">PIT</th>
                     <th scope="col">Scheduled for</th>
-                    <th scope="col">Actions</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
                 </tr></thead>
                 <tbody>
                 {% for pit in approved %}
                     <tr>
-                        <td data-col="title">{{ pit.projectionist.user }}</td>
+                        <td data-col="title">{% person_link pit.projectionist.user opens %}</td>
                         <td data-label="PIT">{{ pit.level }}</td>
                         <td data-label="Scheduled for">{{ pit.scheduled_for|when|or_dash }}</td>
-                        <td data-col="actions">
+                        <td class="text-end text-nowrap" data-col="actions">
                             <form class="d-inline" action="{% url 'projection:pit-complete' pit.id %}" method="post">
                                 {% csrf_token %}
                                 <button class="btn btn-primary" type="submit">Complete</button>
                             </form>
                             <a href="{% url "projection:manage-request" pit.id %}" class="btn btn-outline-primary">Edit</a>
-                            <a href="{% url "projection:cancel-request" pit.id %}" class="btn btn-outline-secondary">Cancel</a>
+                            <a href="{% url "projection:cancel-request" pit.id %}" class="btn btn-link text-danger">Cancel</a>
                         </td>
                     </tr>
                 {% endfor %}
@@ -39,7 +39,7 @@
     </section>
 
     <section class="lnl-section">
-        <h2 class="lnl-section-title">Pending</h2>
+        <h2 class="lnl-section-title">Waiting for approval</h2>
         {% if pending %}
         <div class="lnl-table-wrap">
             <table class="table lnl-table lnl-stack-table">
@@ -48,24 +48,24 @@
                     <th scope="col">PIT</th>
                     <th scope="col">Preferred time</th>
                     <th scope="col">Submitted</th>
-                    <th scope="col">Actions</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
                 </tr></thead>
                 <tbody>
                 {% for pit in pending %}
                     <tr>
-                        <td data-col="title">{{ pit.projectionist.user }}</td>
+                        <td data-col="title">{% person_link pit.projectionist.user opens %}</td>
                         <td data-label="PIT">{{ pit.level }}</td>
                         <td data-label="Preferred time">{{ pit.scheduled_for|when|or_dash }}</td>
                         <td data-label="Submitted">{{ pit.requested_on }}</td>
-                        <td data-col="actions">
+                        <td class="text-end text-nowrap" data-col="actions">
                             <a href="{% url "projection:manage-request" pit.id %}" class="btn btn-primary">Review</a>
-                            <a href="{% url "projection:cancel-request" pit.id %}" class="btn btn-outline-secondary">Cancel</a>
+                            <a href="{% url "projection:cancel-request" pit.id %}" class="btn btn-link text-danger">Cancel</a>
                         </td>
                     </tr>
                 {% endfor %}
                 </tbody>
             </table>
         </div>
-        {% else %}<p class="lnl-empty">No requests to review.</p>{% endif %}
+        {% else %}<p class="lnl-empty">Nothing is waiting for approval.</p>{% endif %}
     </section>
 {% endblock %}

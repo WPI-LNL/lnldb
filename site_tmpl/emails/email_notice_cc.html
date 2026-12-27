@@ -7,8 +7,8 @@
 {% block content %}
 {% if object.addtl_message %}{{ object.addtl_message|letter_html }}{% endif %}
 {% include "emails/parts/heading.html" with text="Events" %}
-<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4;">
-    <tr>
+<table class="lnl-events" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4;">
+    <tr class="lnl-events-head">
         <th align="left" style="padding:6px 8px 6px 0; border-bottom:2px solid #1a1a1a;">When</th>
         <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Event</th>
         <th align="left" style="padding:6px 0 6px 8px; border-bottom:2px solid #1a1a1a;">Crew chiefs</th>
@@ -17,7 +17,7 @@
     <tr>
         <td valign="top" style="padding:8px 8px 8px 0; border-bottom:1px solid #d9d9d9;">{{ e.datetime_nice }}{% if e.datetime_setup_complete %}<br>Set up by {{ e.datetime_setup_complete|when }}{% endif %}{% for part in e.occurrences.all %}<br>{{ part.name }}: {{ part.start|when }}{% endfor %}</td>
         <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;"><strong>{{ e.event_name }}</strong>{% if e.location %}<br>{{ e.location }}{% endif %}</td>
-        <td valign="top" style="padding:8px 0 8px 8px; border-bottom:1px solid #d9d9d9;">{% for lead in e.chiefs %}{{ lead.person }}{% if not forloop.last %}<br>{% endif %}{% empty %}None yet{% endfor %}</td>
+        <td valign="top" style="padding:8px 0 8px 8px; border-bottom:1px solid #d9d9d9;"><span class="lnl-phone" style="display:none; mso-hide:all;">Crew chiefs: </span>{% for lead in e.chiefs %}{{ lead.person.get_full_name|default:lead.person }}{% if not forloop.last %}<br>{% endif %}{% empty %}None yet{% endfor %}</td>
     </tr>
     {% endfor %}
 </table>

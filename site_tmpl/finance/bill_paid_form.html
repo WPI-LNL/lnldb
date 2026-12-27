@@ -5,39 +5,35 @@
 
 {% block area_bar %}{% endblock %}
 
-{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
+{# The record, unless the way back already names it. #}
+{% block page_sub %}{% if title_of != back_label %}<a href="{{ record_url }}">{{ title_of }}</a>{% endif %}{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-7">
-            <div class="card">
-                <div class="card-body">
-                    <p>
-                        {{ received|money }} of the {{ owed|money }} billed has been received for
-                        {% if is_multibill %}these events{% else %}this event{% endif %}.
-                        {% if covered %}
-                            That covers it, so the date below is the day the last of it reached Workday.
-                        {% else %}
-                            The date below is today. Change it to the day the money arrived, and say how it was paid.
-                        {% endif %}
-                    </p>
-                    {% if before_books and not covered %}
-                        <p class="text-body-secondary">
-                            The books start on {{ books_start|date:"M j, Y" }}, after this bill's
-                            event{% if is_multibill %}s{% endif %}, so a payment for it was never imported.
-                        </p>
-                    {% endif %}
-                    <form method="post">
-                        {% csrf_token %}
-                        {% include 'finance/partials/_override_box.html' %}
-                        {% crispy form %}
-                        <div class="text-end">
-                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
-                            <button type="submit" class="btn btn-primary">Mark paid</button>
-                        </div>
-                    </form>
-                </div>
+    <div class="lnl-form-page">
+        <p class="text-body-secondary">
+            {{ received|money }} of the {{ owed|money }} billed has been received for
+            {% if is_multibill %}these events{% else %}this event{% endif %}.
+            {% if covered %}
+                That covers it, so the date below is the day the last of it reached Workday.
+            {% else %}
+                The date below is today. Change it to the day the money arrived, and say how it was paid.
+            {% endif %}
+        </p>
+        {% if before_books and not covered %}
+            <p class="text-body-secondary">
+                The books start on {{ books_start|date:"M j, Y" }}, after this bill's
+                event{% if is_multibill %}s{% endif %}, so a payment for it was never imported.
+            </p>
+        {% endif %}
+        <form method="post">
+            {% csrf_token %}
+            {% include 'finance/partials/_override_box.html' %}
+            {% crispy form %}
+            <div class="lnl-form-actions">
+                <button type="submit" class="btn btn-primary">Mark paid</button>
+                <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
             </div>
-        </div>
+        </form>
     </div>
 {% endblock %}

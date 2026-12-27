@@ -127,7 +127,7 @@ class LedgerFacetTests(LedgerRowsTestCase):
         response = self._ledger()
         self.assertEqual([label for _, label in response.context['type_choices']],
                          ['Revenue', 'Expense', 'Refund', 'Encumbrance'])
-        self.assertContains(response, '<option value="">Any type</option>', html=True)
+        self.assertContains(response, '<label for="f-kind">Type</label>', html=True)
         self.assertContains(response, '<option value="encumbrance">Encumbrance</option>', html=True)
 
     def test_each_type_shows_exactly_the_rows_the_type_column_gives_it(self):

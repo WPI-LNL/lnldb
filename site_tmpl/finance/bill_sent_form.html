@@ -4,33 +4,29 @@
 
 {% block area_bar %}{% endblock %}
 
-{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
+{# The record, unless the way back already names it. #}
+{% block page_sub %}{% if title_of != back_label %}<a href="{{ record_url }}">{{ title_of }}</a>{% endif %}{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-7">
-            <div class="card">
-                <div class="card-body">
-                    <p>
-                        For a bill that reached the client without its email from LNLDB, such as one handed over at a
-                        meeting. It then waits on the client for the worktag, as an emailed bill does.
-                    </p>
-                    <form method="post">
-                        {% csrf_token %}
-                        {% include 'finance/partials/_override_box.html' %}
-                        {% crispy form %}
-                        <div class="text-end">
-                            {% if bill.sent_on %}
-                                {# Posts the form below: Enter in a box presses the first button of its own form. #}
-                                <button type="submit" form="fin-unsend" name="unsend" value="1" class="btn btn-link float-start">Mark not sent</button>
-                            {% endif %}
-                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
-                            <button type="submit" class="btn btn-primary">Mark sent</button>
-                        </div>
-                    </form>
-                    {% if bill.sent_on %}<form method="post" id="fin-unsend">{% csrf_token %}</form>{% endif %}
-                </div>
+    <div class="lnl-form-page">
+        <p class="text-body-secondary">
+            For a bill that reached the client without its email from LNLDB, such as one handed over at a
+            meeting. It then waits on the client for the worktag, as an emailed bill does.
+        </p>
+        <form method="post">
+            {% csrf_token %}
+            {% include 'finance/partials/_override_box.html' %}
+            {% crispy form %}
+            <div class="lnl-form-actions">
+                <button type="submit" class="btn btn-primary">{% if bill.sent_on %}Save changes{% else %}Mark sent{% endif %}</button>
+                <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
+                {% if bill.sent_on %}
+                    {# Posts the form below: Enter in a box presses the first button of its own form. #}
+                    <button type="submit" form="fin-unsend" name="unsend" value="1" class="btn btn-link ms-auto">Mark not sent</button>
+                {% endif %}
             </div>
-        </div>
+        </form>
+        {% if bill.sent_on %}<form method="post" id="fin-unsend">{% csrf_token %}</form>{% endif %}
     </div>
 {% endblock %}

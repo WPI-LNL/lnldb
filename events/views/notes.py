@@ -13,8 +13,8 @@ from events.models import CalendarNote
 from helpers.revision import set_revision_comment
 from helpers.util import own_page
 
-#: Empty rows the Add notes page starts with. More come from its Add a line button.
-ROWS = 3
+#: Empty rows the Add notes page starts with. More come from the button under them.
+ROWS = 1
 
 
 @login_required

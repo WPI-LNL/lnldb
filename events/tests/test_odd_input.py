@@ -36,9 +36,9 @@ class SwipeOddInputTests(ViewTestCase):
             self.assertContains(self.client.post(self.url, {'id': typed}), 'Welcome', msg_prefix=typed)
 
     def test_a_swipe_that_is_not_a_number_says_so(self):
-        """ A reader that sends its track marks, or a slip of the thumb, gets "Invalid ID". """
+        """ A reader that sends its track marks, or a slip of the thumb, is said to be no ID. """
         for typed in (';123456789?', 'abc', ''):
-            self.assertContains(self.client.post(self.url, {'id': typed}), 'Invalid ID', msg_prefix=typed)
+            self.assertContains(self.client.post(self.url, {'id': typed}), 'Nobody has that WPI ID', msg_prefix=typed)
         self.assertFalse(CrewAttendanceRecord.objects.exists())
 
 

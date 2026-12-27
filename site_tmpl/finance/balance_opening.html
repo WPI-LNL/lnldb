@@ -7,85 +7,63 @@
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Balances</a>{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-7">
-            <form method="post">
-                {% csrf_token %}
-                {% if form.non_field_errors %}
-                    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
-                {% endif %}
-                {% for section in form.sections %}
-                    <div class="card">
-                        <div class="card-header">
-                            <span>{{ section.account.code }}</span>
-                            <span class="lnl-card-note">the rest is {{ section.own }}</span>
-                        </div>
-                        <div class="card-body">
-                            {% with field=section.cash %}
-                                <div class="mb-3{% if field.errors %} lnl-has-error{% endif %}">
-                                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-                                    {{ field }}
-                                    {% for error in field.errors %}<div class="form-text">{{ error }}</div>{% endfor %}
-                                    <div class="form-text">{{ field.help_text }}</div>
-                                </div>
-                            {% endwith %}
-                            {% if section.funds %}
-                                <p class="text-body-secondary">
-                                    How much of that each fund held. Leave a fund blank if it held nothing.
-                                </p>
-                                {% for fund, field in section.funds %}
-                                    {% with field=field %}
-                                        <div class="mb-3{% if field.errors %} lnl-has-error{% endif %}">
-                                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-                                            {{ field }}
-                                            {% for error in field.errors %}<div class="form-text">{{ error }}</div>{% endfor %}
-                                            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-                                        </div>
-                                    {% endwith %}
-                                {% endfor %}
-                            {% else %}
-                                <p class="text-body-secondary m-0">
-                                    No other fund is held in {{ section.account.code }}, so all of it is {{ section.own }}.
-                                </p>
-                            {% endif %}
-                        </div>
-                    </div>
-                {% endfor %}
-                {% if form.sections %}
-                    <div class="text-end mb-4">
-                        <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
-                        <button type="submit" class="btn btn-primary">Save opening balances</button>
-                    </div>
-                {% endif %}
-            </form>
-        </div>
-        <div class="col-md-5">
-            <div class="card">
-                <div class="card-header">How the opening works</div>
-                <div class="card-body">
-                    <p class="text-body-secondary">
-                        The books start on {{ books_start|date:"M j, Y" }}. Whatever each account held at the
-                        end of {{ night_before|date:"M j, Y" }} is its opening balance, and every line from
-                        then on is counted on top.
-                    </p>
-                    <p class="text-body-secondary">
-                        Workday only knows the account's total. If some of it was SGA budget money, or SGA
-                        still owed LNL a reimbursement for spending before then, say so here. Whatever you
-                        do not assign is the account's own money.
-                    </p>
-                    <p class="text-body-secondary m-0">
-                        Saving replaces the opening split, so this page always shows what the opening is.
-                    </p>
-                    {% if skipped %}
-                        <p class="text-warning m-0 mt-3">
-                            {% for account in skipped %}{{ account.code }}{% if not forloop.last %}, {% endif %}{% endfor %}
-                            ha{{ skipped|pluralize:"s,ve" }} no carry-forward fund held in
-                            {{ skipped|pluralize:"it,them" }}, so there is nothing for the rest to belong to.
-                            Set one under Fund sources in the admin.
-                        </p>
-                    {% endif %}
-                </div>
+    <form method="post" class="lnl-form-page">
+        {% csrf_token %}
+        <p class="text-body-secondary">
+            The books start on {{ books_start|date:"M j, Y" }}. Whatever each account held at the end of
+            {{ night_before|date:"M j, Y" }} is its opening balance, and every line from then on is counted on top.
+        </p>
+        <p class="text-body-secondary">
+            Workday only knows the account's total. If some of it was SGA budget money, or SGA still owed LNL a
+            reimbursement for spending before then, say so here. Whatever you do not assign is the account's own money.
+            Saving replaces the opening split.
+        </p>
+        {% if skipped %}
+            <div class="alert alert-warning">
+                {% for account in skipped %}{{ account.code }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                ha{{ skipped|pluralize:"s,ve" }} no carry-forward fund held in
+                {{ skipped|pluralize:"it,them" }}, so there is nothing for the rest to belong to.
+                Set one under Fund sources in the admin.
             </div>
-        </div>
-    </div>
+        {% endif %}
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+        {% endif %}
+        {% for section in form.sections %}
+            <section class="lnl-form-section">
+                <h2 class="lnl-section-title">{{ section.account.code }}</h2>
+                {% with field=section.cash %}
+                    <div class="mb-3{% if field.errors %} lnl-has-error{% endif %}">
+                        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% for error in field.errors %}<div class="form-text">{{ error }}</div>{% endfor %}
+                        <div class="form-text">{{ field.help_text }}</div>
+                    </div>
+                {% endwith %}
+                {% if section.funds %}
+                    <p class="text-body-secondary">
+                        How much of that each fund held. Leave a fund blank if it held nothing. The rest is {{ section.own }}.
+                    </p>
+                    {% for fund, field in section.funds %}
+                        <div class="mb-3{% if field.errors %} lnl-has-error{% endif %}">
+                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% for error in field.errors %}<div class="form-text">{{ error }}</div>{% endfor %}
+                            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-body-secondary">
+                        No other fund is held in {{ section.account.code }}, so all of it is {{ section.own }}.
+                    </p>
+                {% endif %}
+            </section>
+        {% endfor %}
+        {% if form.sections %}
+            <div class="lnl-form-actions">
+                <button type="submit" class="btn btn-primary">Save opening balances</button>
+                <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        {% endif %}
+    </form>
 {% endblock %}

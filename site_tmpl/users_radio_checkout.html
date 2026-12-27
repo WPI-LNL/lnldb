@@ -25,7 +25,7 @@
 {% if rows %}
 <div class="lnl-table-wrap">
 <table class="table align-middle lnl-table lnl-stack-table lnl-stack-side-actions">
-    <thead><tr><th>Radio</th><th>Where</th><th><span class="visually-hidden">Move</span></th></tr></thead>
+    <thead><tr><th scope="col">Radio</th><th scope="col">Where</th><th scope="col"><span class="visually-hidden">Move</span></th></tr></thead>
     <tbody>
     {% for radio, missing in rows %}
         <tr>
@@ -34,7 +34,7 @@
                 {% if radio.notes %}<div class="small text-body-secondary">{{ radio.notes }}</div>{% endif %}
             </td>
             <td data-col="note">
-                {% if radio.holder %}<span class="lnl-tag lnl-tag-info">Out</span> with {{ radio.holder }} since {{ radio.since|when }}
+                {% if radio.holder %}<span class="lnl-tag lnl-tag-info">Out</span> with {{ radio.holder }} since {{ radio.since }}
                 {% elif missing %}<span class="lnl-tag lnl-tag-danger">Missing</span> not ticked at the last charger check
                 {% else %}<span class="lnl-tag lnl-tag-ok">In the charger</span>{% endif %}
             </td>
@@ -52,7 +52,7 @@
 </table>
 </div>
 {% else %}
-    <p class="lnl-empty-state">No radios can be checked out yet. Whoever edits the radios ticks Can be checked out on the ones that can.</p>
+    <p class="lnl-empty-state">No radios can be checked out yet.</p>
 {% endif %}
 
 {% url 'accounts:radio-checkout' as all_url %}

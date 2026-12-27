@@ -2,8 +2,8 @@
 {% load lnldb_tags %}
 
 {% block error %}
-    <h1 class="h3">Please take a step back</h1>
-    <p>You don't have permission to see this page. If you think that's a mistake, ask our
+    <h1>You can't open this page</h1>
+    <p>Your account doesn't have permission to see it. If you think that's a mistake, ask our
         <a href="mailto:{% webmaster_email %}">Webmaster</a>.</p>
     <a class="btn btn-primary" href="{% url "home" %}">LNLDB home</a>
 {% endblock %}

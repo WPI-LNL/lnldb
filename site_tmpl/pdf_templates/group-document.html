@@ -112,7 +112,7 @@
         <div class="category-header"><span class="left category-header">Events</span></div>
         <hr class="double">
         <table class="category events">
-            <tr><th>Date</th><th>Event</th><th>Place</th><th>Total Price</th></tr>
+            <tr><th>Date</th><th>Event</th><th>Location</th><th>Total price</th></tr>
             <tr><td colspan="4" class="double"></td></tr>
             {% for event in events %}
             <tr>
@@ -124,7 +124,7 @@
             {% endfor %}
         </table>
         <div class="grand-total">
-            <span class="left grand-total">Grand Total</span>
+            <span class="left grand-total">Grand total</span>
             <span class="right grand-total">{{ total|invoice_money }}</span>
         </div>
         <p class="disclaimer">{{ quote_note|linebreaksbr }} Each event's own page follows.</p>

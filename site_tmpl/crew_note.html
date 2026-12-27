@@ -1,18 +1,21 @@
 {% extends 'base_admin.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}Note on {{ event }} | Lens and Lights at WPI{% endblock %}
-{% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
+{% block title %}Note for next time | {{ event }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% include 'partials/_back_to_event.html' with back_tab='crew' %}{% endblock %}
 {% block page_title %}Note for next time{% endblock %}
 {% block page_sub %}<span class="d-none d-print-inline">{{ event }}</span>{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-form-page">
         {% csrf_token %}
-        <p>What broke, what to bring, what you'd do differently. Anyone who reads the event's reports sees it.</p>
+        {% include 'partials/_form_refused.html' with what="The note" not_yet="saved" own_errors=True %}
+        <p class="text-body-secondary">What broke, what to bring, what you'd do differently. Anyone who reads the event's reports sees it.</p>
         {% crispy form %}
-        <button type="submit" class="btn btn-primary">Save</button>
-        <a class="btn btn-outline-secondary" href="{% url 'events:detail' event.pk %}#crew">Cancel</a>
-        {% if note %}<button type="submit" name="delete" value="1" class="btn btn-link text-danger" formnovalidate data-confirm="Delete this note?" data-confirm-danger>Delete</button>{% endif %}
+        <div class="lnl-form-actions">
+            <button type="submit" class="btn btn-primary">{% if note %}Save changes{% else %}Add note{% endif %}</button>
+            <a class="btn btn-outline-secondary" href="{% url 'events:detail' event.pk %}#crew">Cancel</a>
+            {% if note %}<button type="submit" name="delete" value="1" class="btn btn-link text-danger" formnovalidate data-confirm="Delete this note?" data-confirm-danger>Delete</button>{% endif %}
+        </div>
     </form>
 {% endblock %}

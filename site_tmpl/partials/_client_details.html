@@ -5,35 +5,37 @@
 {% endcomment %}
 {% for each in shown %}
     <div class="card lnl-client-details">
-        <div class="card-header d-flex flex-wrap align-items-center gap-2">
-            <a href="{% url 'orgs:detail' each.org.pk %}" target="_blank" rel="noopener">{{ each.org }}</a>
-            {% if each.payer %}<span class="lnl-tag">Payer</span>{% endif %}
-            {% if each.org.category %}<span class="lnl-tag">{{ each.org.category }}</span>{% endif %}
-            {% if each.org.delinquent %}<span class="lnl-tag lnl-tag-danger" title="This client owes LNL money">Delinquent</span>{% endif %}
-            {% if each.can_edit %}<a class="ms-auto py-2 py-lg-0" href="{% url 'orgs:edit' each.org.pk %}" target="_blank" rel="noopener"><i class="bi bi-pencil" aria-hidden="true"></i> Edit client</a>{% endif %}
+        <div class="card-header d-flex align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2 me-auto">
+                <a href="{% url 'orgs:detail' each.org.pk %}" target="_blank" rel="noopener">{{ each.org }} <span class="visually-hidden">(opens in a new tab)</span></a>
+                {% if each.payer %}<span class="lnl-tag">Payer</span>{% endif %}
+                {% if each.org.category %}<span class="lnl-tag">{{ each.org.category }}</span>{% endif %}
+                {% if each.org.delinquent %}<span class="lnl-tag lnl-tag-danger" title="This client owes LNL money">Delinquent</span>{% endif %}
+            </div>
+            {% if each.can_edit %}<a class="text-nowrap py-2 py-lg-0" href="{% url 'orgs:edit' each.org.pk %}" target="_blank" rel="noopener"><i class="bi bi-pencil" aria-hidden="true"></i> Edit client <span class="visually-hidden">(opens in a new tab)</span></a>{% endif %}
         </div>
         <table class="table lnl-facts-table">
             <tr>
-                <th>Email</th>
+                <th scope="row">Email</th>
                 <td>{% if each.org.exec_email %}{{ each.org.exec_email }}{% else %}<span class="lnl-tag lnl-tag-warn">No email on file</span>{% endif %}</td>
             </tr>
             <tr>
-                <th>Owner</th>
+                <th scope="row">Owner</th>
                 <td>{{ each.org.user_in_charge }}</td>
             </tr>
             <tr>
-                <th>Phone</th>
-                <td>{{ each.org.phone|phone }}</td>
+                <th scope="row">Phone</th>
+                <td>{% with number=each.org.phone|phone %}{% if number == each.org.phone %}<a href="tel:{{ number }}">{{ number }}</a>{% else %}{{ number }}{% endif %}{% endwith %}</td>
             </tr>
             {% if each.billing %}
                 <tr>
-                    <th>Fund and worktag</th>
+                    <th scope="row">Fund and worktag</th>
                     <td>{% if each.org.workday_fund or each.org.worktag %}{{ each.org.get_workday_fund_display|or_dash }}, {{ each.org.worktag|or_dash }}{% else %}<span class="lnl-na" title="None on file">&mdash;</span>{% endif %}</td>
                 </tr>
             {% endif %}
             <tr>
-                <th>Last changed</th>
-                <td>{{ each.org.last_updated|when }}</td>
+                <th scope="row">Last changed</th>
+                <td>{{ each.org.last_updated }}</td>
             </tr>
         </table>
     </div>

@@ -12,7 +12,7 @@
     {% endcomment %}
     <a href="?{% if querystring %}{{ querystring }}&amp;{% endif %}format=csv" class="btn btn-outline-secondary"
        title="Download every row these filters select, with every column, as CSV">
-        <span class="bi bi-download"></span> Download CSV
+        <span class="bi bi-download" aria-hidden="true"></span> Download CSV
     </a>
     {# Which columns to show, remembered in this browser. The site's Columns menu, drawn by lnl.js. #}
     <div class="dropdown" id="fin-ledger-columns" data-lnl-columns="#fin-ledger-table"
@@ -25,6 +25,67 @@
 {% endblock %}
 
 {% block page %}
+    {# On a phone the filters fold behind one button, as on the event lists, so the entries start near the top. #}
+    <button class="btn btn-outline-secondary lnl-filters-toggle d-md-none d-print-none" type="button"
+            data-bs-toggle="collapse" data-bs-target="#fin-ledger-filters" aria-expanded="false" aria-controls="fin-ledger-filters">
+        <i class="bi bi-funnel" aria-hidden="true"></i> Filters{% if filters_on %} · {{ filters_on }}{% endif %}
+    </button>
+    <div class="lnl-filters-fold collapse d-md-block" id="fin-ledger-filters">
+    <form method="get" class="lnl-filters d-print-none">
+        {% comment %}
+            Written out explicitly so submitting the filter form keeps
+            "All years" / "All" instead of falling back to the session.
+        {% endcomment %}
+        <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
+        <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
+        {% if event_filter %}<input type="hidden" name="event" value="{{ event_filter.pk }}">{% endif %}
+        {% if multibill_filter %}<input type="hidden" name="multibill" value="{{ multibill_filter.pk }}">{% endif %}
+        <div class="lnl-filter">
+            <label for="f-q">Search</label>
+            <input type="search" id="f-q" name="q" class="form-control lnl-find" placeholder="Description, payee, memo or event" value="{{ query }}">
+        </div>
+        {# The same words as the Type column, each matching exactly the rows that column labels with it. #}
+        <div class="lnl-filter">
+            <label for="f-kind">Type</label>
+            <select id="f-kind" name="kind" class="form-select">
+                <option value="">Any</option>
+                {% for value, label in type_choices %}<option value="{{ value }}"{% if active_filters.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="lnl-filter">
+            <label for="f-status">Status</label>
+            <select id="f-status" name="status" class="form-select">
+                <option value="">Any</option>
+                {% for value, label in status_choices %}<option value="{{ value }}"{% if active_filters.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="lnl-filter">
+            <label for="f-category">Spend category</label>
+            <select id="f-category" name="category" class="form-select">
+                <option value="">Any</option>
+                {% for value, label in category_choices %}<option value="{{ value }}"{% if active_filters.category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="lnl-filter">
+            <label for="f-fund">Fund</label>
+            <select id="f-fund" name="fund" class="form-select">
+                <option value="">Any</option>
+                {% for value, label in fund_choices %}<option value="{{ value }}"{% if active_filters.fund == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="lnl-filter">
+            <label for="f-project">Project</label>
+            <select id="f-project" name="project" class="form-select">
+                <option value="">Any</option>
+                {# indented_label nests sub-projects; same source the form fields use #}
+                {% for tag in projects %}<option value="{{ tag.pk }}"{% if active_filters.project == tag.pk|stringformat:"s" %} selected{% endif %}>{{ tag.indented_label }}</option>{% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-outline-secondary">Show</button>
+        {% if filters_on %}<a href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}" class="btn btn-link">Clear filters</a>{% endif %}
+    </form>
+    </div>
+
     {% comment %}
         One event's entries. Said out loud, because this filter sets the
         fiscal year aside, as the multi-bill one under it does; see the event
@@ -70,114 +131,35 @@
         </div>
     </div>
 
-    {# ---- The spreadsheet, with the search and filters that drive it ---- #}
-    <div class="card">
-        <div class="card-body fin-filter-bar">
-            {# On a phone the filters fold behind one button, as on the event lists, so the entries start near the top. #}
-            <button class="btn btn-outline-secondary d-md-none d-print-none" type="button"
-                    data-bs-toggle="collapse" data-bs-target="#fin-ledger-filters" aria-expanded="false" aria-controls="fin-ledger-filters">
-                <i class="bi bi-funnel" aria-hidden="true"></i> Search and filter{% if filters_on %} · {{ filters_on }}{% endif %}
-            </button>
-            <form method="get" class="lnl-form-inline mt-3 mt-md-0 collapse d-md-block" id="fin-ledger-filters">
-                {% comment %}
-                    Written out explicitly so submitting the filter form keeps
-                    "All years" / "All" instead of falling back to the session.
-                {% endcomment %}
-                <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
-                <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
-                {% if event_filter %}
-                    <input type="hidden" name="event" value="{{ event_filter.pk }}">
-                {% endif %}
-                {% if multibill_filter %}
-                    <input type="hidden" name="multibill" value="{{ multibill_filter.pk }}">
-                {% endif %}
-
-                <div class="mb-3">
-                    <input type="search" name="q" class="form-control fin-search" aria-label="Search the ledger"
-                           placeholder="Search description, payee, memo, event…" value="{{ query }}">
-                </div>
-
-                {# The same words as the Type column, each matching exactly the rows that column labels with it. #}
-                <div class="mb-3">
-                    <select name="kind" class="form-select" aria-label="Type">
-                        <option value="">Any type</option>
-                        {% for value, label in type_choices %}
-                            <option value="{{ value }}" {% if active_filters.kind == value %}selected{% endif %}>{{ label }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="mb-3">
-                    <select name="status" class="form-select" aria-label="Status">
-                        <option value="">Any status</option>
-                        {% for value, label in status_choices %}
-                            <option value="{{ value }}" {% if active_filters.status == value %}selected{% endif %}>{{ label }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="mb-3">
-                    <select name="category" class="form-select" aria-label="Spend category">
-                        <option value="">Any category</option>
-                        {% for value, label in category_choices %}
-                            <option value="{{ value }}" {% if active_filters.category == value %}selected{% endif %}>{{ label }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="mb-3">
-                    <select name="fund" class="form-select" aria-label="Fund">
-                        <option value="">Any fund</option>
-                        {% for value, label in fund_choices %}
-                            <option value="{{ value }}" {% if active_filters.fund == value %}selected{% endif %}>{{ label }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="mb-3">
-                    <select name="project" class="form-select" aria-label="Project">
-                        <option value="">Any project</option>
-                        {# indented_label nests sub-projects; same source the form fields use #}
-                        {% for tag in projects %}
-                            <option value="{{ tag.pk }}" {% if active_filters.project == tag.pk|stringformat:"s" %}selected{% endif %}>{{ tag.indented_label }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <button type="submit" class="btn btn-outline-secondary">Show</button>
-                <a href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}" class="btn btn-link">Reset</a>
-
-            </form>
-        </div>
+    {% if page_obj %}
         <div class="lnl-table-wrap">
             <table class="table table-hover lnl-table" id="fin-ledger-table">
                 <thead>
                     <tr>
                         {% if can_edit %}
-                            <th style="width:28px;">
+                            <th scope="col">
                                 <label class="fin-row-select" title="Select all on this page">
-                                    <input type="checkbox" id="fin-select-all" aria-label="Select all on this page">
+                                    <input type="checkbox" class="form-check-input" id="fin-select-all" aria-label="Select all on this page">
                                 </label>
                             </th>
                         {% endif %}
-                        <th data-col="date" data-col-name="Date"><a href="{% sort_url 'date' %}">Date{% sort_indicator 'date' %}</a></th>
-                        <th data-col="description" data-col-name="Description"><a href="{% sort_url 'description' %}">Description{% sort_indicator 'description' %}</a></th>
-                        <th data-col="payee">Payee</th>
-                        <th data-col="amount" data-col-name="Amount" class="lnl-num"><a href="{% sort_url 'amount' %}">Amount{% sort_indicator 'amount' %}</a></th>
-                        <th data-col="type" data-col-name="Type"><a href="{% sort_url 'type' %}">Type{% sort_indicator 'type' %}</a></th>
-                        <th data-col="status" data-col-name="Status"><a href="{% sort_url 'status' %}">Status{% sort_indicator 'status' %}</a></th>
-                        <th data-col="partition">Partition</th>
-                        <th data-col="event">Event</th>
-                        <th data-col="client_type">Client type</th>
-                        <th data-col="services">Services</th>
-                        <th data-col="fund_source" data-col-name="Fund"><a href="{% sort_url 'fund_source' %}">Fund{% sort_indicator 'fund_source' %}</a></th>
-                        <th data-col="spend_category" data-col-name="Spend category"><a href="{% sort_url 'spend_category' %}">Spend category{% sort_indicator 'spend_category' %}</a></th>
-                        <th data-col="fr_line" title="The funding request or budget line spending is charged to, or the request or budget SGA paid for">SGA line</th>
-                        <th data-col="project" data-col-name="Project"><a href="{% sort_url 'project' %}">Project{% sort_indicator 'project' %}</a></th>
-                        <th data-col="workday_ref">Workday ref</th>
-                        <th data-col="ledger_account">Ledger acct</th>
-                        {% if sees_receipts %}<th data-col="receipt">Receipt</th>{% endif %}
-                        <th style="width:40px;"></th>
+                        <th scope="col" data-col="date" data-col-name="Date"><a href="{% sort_url 'date' %}">Date{% sort_indicator 'date' %}</a></th>
+                        <th scope="col" data-col="description" data-col-name="Description"><a href="{% sort_url 'description' %}">Description{% sort_indicator 'description' %}</a></th>
+                        <th scope="col" data-col="payee">Payee</th>
+                        <th scope="col" data-col="amount" data-col-name="Amount" class="lnl-num"><a href="{% sort_url 'amount' %}">Amount{% sort_indicator 'amount' %}</a></th>
+                        <th scope="col" data-col="type" data-col-name="Type"><a href="{% sort_url 'type' %}">Type{% sort_indicator 'type' %}</a></th>
+                        <th scope="col" data-col="status" data-col-name="Status"><a href="{% sort_url 'status' %}">Status{% sort_indicator 'status' %}</a></th>
+                        <th scope="col" data-col="partition">Partition</th>
+                        <th scope="col" data-col="event">Event</th>
+                        <th scope="col" data-col="client_type">Client type</th>
+                        <th scope="col" data-col="services">Services</th>
+                        <th scope="col" data-col="fund_source" data-col-name="Fund"><a href="{% sort_url 'fund_source' %}">Fund{% sort_indicator 'fund_source' %}</a></th>
+                        <th scope="col" data-col="spend_category" data-col-name="Spend category"><a href="{% sort_url 'spend_category' %}">Spend category{% sort_indicator 'spend_category' %}</a></th>
+                        <th scope="col" data-col="fr_line" title="The funding request or budget line spending is charged to, or the request or budget SGA paid for">SGA line</th>
+                        <th scope="col" data-col="project" data-col-name="Project"><a href="{% sort_url 'project' %}">Project{% sort_indicator 'project' %}</a></th>
+                        <th scope="col" data-col="workday_ref">Workday ref</th>
+                        <th scope="col" data-col="ledger_account">Ledger acct</th>
+                        {% if sees_receipts %}<th scope="col" data-col="receipt">Receipt</th>{% endif %}
                     </tr>
                 </thead>
                 <tbody>
@@ -185,7 +167,7 @@
                     {% for entry in page_obj %}
                         <tr class="{% if entry.is_projection %}lnl-row-projection{% endif %}" data-pk="{{ entry.pk }}">
                             {% if can_edit %}
-                                <td><label class="fin-row-select"><input type="checkbox" class="fin-row-check" value="{{ entry.pk }}" aria-label="Select {{ entry.description|default:"(untitled)" }}, {{ entry.amount|money }}"></label></td>
+                                <td><label class="fin-row-select"><input type="checkbox" class="form-check-input fin-row-check" value="{{ entry.pk }}" aria-label="Select {{ entry.description|default:"(untitled)" }}, {{ entry.amount|money }}"></label></td>
                             {% endif %}
                             <td data-col="date" class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
                             <td data-col="description">
@@ -194,8 +176,7 @@
                                 </a>{% if entry.is_projection %} <span class="visually-hidden">(Projection)</span>{% endif %}
                             </td>
                             <td data-col="payee">
-                                {% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}
-                                {% else %}<span class="text-body-secondary">encumbrance</span>{% endif %}
+                                {{ entry.parent_transaction.payee|or_dash }}
                             </td>
                             <td data-col="amount" class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
                             <td data-col="type">{{ entry|entry_badge }}</td>
@@ -203,7 +184,7 @@
                             <td data-col="partition">
                                 {% if entry.is_projection %}
                                     <span class="lnl-tag lnl-tag-projection">Projection</span>
-                                {% else %}<span class="text-body-secondary">Event</span>{% endif %}
+                                {% else %}<span class="text-body-secondary">Event Production</span>{% endif %}
                                 {% comment %}
                                     Counted on the opposite side from the account that
                                     paid. Legitimate, and the reason the column alone
@@ -272,26 +253,15 @@
                                 {% else %}<span class="lnl-na">—</span>{% endif %}
                             </td>
                             {% endif %}
-                            <td>
-                                <a href="{% url 'finance:entry-detail' entry.pk %}" class="btn btn-outline-secondary"
-                                   title="Open">&rsaquo;</a>
-                            </td>
-                        </tr>
-                    {% empty %}
-                        <tr>
-                            <td colspan="20">
-                                <div class="lnl-empty-state">
-                                    <span class="bi bi-search"></span>
-                                    Nothing matches these filters.
-                                </div>
-                            </td>
                         </tr>
                     {% endfor %}
                 {% endlean %}
                 </tbody>
             </table>
         </div>
-    </div>
+    {% else %}
+        <p class="lnl-empty-state">Nothing matches these filters.</p>
+    {% endif %}
 
     {# ---- Pagination ---- #}
     {% pager page_obj %}
@@ -326,7 +296,7 @@
                     </span>
 
                     <button type="submit" class="btn btn-primary">Apply</button>
-                    <button type="button" class="btn btn-link" id="fin-bulk-cancel">Cancel</button>
+                    <button type="button" class="btn btn-link" id="fin-bulk-cancel">Clear selection</button>
                 </div>
             </div>
         </form>

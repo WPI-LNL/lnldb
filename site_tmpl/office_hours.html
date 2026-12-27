@@ -14,14 +14,16 @@
 
 {% block page %}
     {% if not term %}
-        <p class="lnl-empty">No current or next term. An officer adds terms in the admin, under Terms.</p>
+        <p class="lnl-empty-state">No current or next term. An officer adds terms in the admin, under Terms.</p>
     {% else %}
-        <p>Each term has its own office hours. These show on the calendars on each day of {{ term.code }}'s classes, and on your profile and the club's website for the term, while you are on exec.{% if not on_exec %} You aren't on exec now, so they won't show.{% endif %}</p>
+        <p class="text-body-secondary">Each term has its own office hours. These show on the calendars on each day of {{ term.code }}'s classes, and on your profile and the club's website for the term, while you are on exec.{% if not on_exec %} You aren't on exec now, so they won't show.{% endif %}</p>
         <form method="post" action="" class="lnl-form-inline">
             {% csrf_token %}
-            {% formset_table formset %}
-            <div class="form-actions"><input name="save" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit"></div>
+            {% formset_table formset add_label="Add office hours" %}
+            <div class="lnl-form-actions">
+                <input name="save" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit">
+                {% include 'partials/_form_cancel.html' %}
+            </div>
         </form>
-        {% include 'partials/_form_cancel.html' %}
     {% endif %}
 {% endblock %}

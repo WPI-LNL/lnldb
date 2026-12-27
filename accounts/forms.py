@@ -150,9 +150,11 @@ class RadioMoveForm(TickedMoveForm):
 
 #: The link to the guidelines, for a layout's ``HTML``, which is drawn as a template.
 GUIDELINES_LINK = ('{% load lnldb_tags %}{% club_details as club %}<a href="{{ club.repeater_guidelines_url }}" '
-                   'target="_blank" rel="noopener">LNL Repeater Guidelines</a>')
+                   'target="_blank" rel="noopener">LNL Repeater Guidelines<span class="visually-hidden"> (opens in a new tab)</span></a>')
+#: Django's own, without the "Required." that the label's star already says.
+USERNAME_HELP = "150 characters or fewer. Letters, digits and @/./+/-/_ only."
 #: A section heading inside a form of the new member wizard.
-SECTION_HEADING = '<h2 class="h5 border-bottom pb-1 mt-4 mb-3">%s</h2>'
+SECTION_HEADING = '<h2 class="border-bottom pb-1 mt-4 mb-3">%s</h2>'
 
 
 class RepeaterAgreementForm(forms.Form):
@@ -171,7 +173,7 @@ class RepeaterAgreementForm(forms.Form):
             'LNL Repeater Guidelines. I understand that my LNL repeater access can be revoked under the guidelines or '
             'at the discretion of the LNL Executive Board at any time.</p>' % (
                 SECTION_HEADING % 'Radios' if onboarding else '', GUIDELINES_LINK))
-        self.helper.layout = Layout(text, 'answer', *([] if onboarding else [FormActions(Submit('save', 'Save'))]))
+        self.helper.layout = Layout(text, 'answer', *([] if onboarding else [FormActions(Submit('save', 'Save answer'))]))
 
     def save(self):
         pass  # the wizard saves every step's form; the answer is saved with radios.record_agreement
@@ -204,13 +206,14 @@ class MemberRadioForm(forms.ModelForm):
 
 
 class RadioNoteForm(forms.Form):
-    """A note on retiring a radio, or on the Repeater Manager's decision."""
+    """A note on retiring a radio, or on the Repeater Manager's decision. ``kind`` is the button's class: Decline and
+    Retire aren't blue."""
     note = forms.CharField(required=False, widget=forms.Textarea(attrs={'rows': 3}))
 
-    def __init__(self, *args, button='Save', **kwargs):
+    def __init__(self, *args, button='Approve', kind=Submit, **kwargs):
         super().__init__(*args, **kwargs)
         self.helper = FormHelper()
-        self.helper.layout = Layout('note', FormActions(Submit('save', button)))
+        self.helper.layout = Layout('note', FormActions(kind('save', button)))
 
 
 class RadioTransferForm(RadioNoteForm):
@@ -251,8 +254,10 @@ class UserEditForm(SinceOpened, FieldAccessForm):
       person's own, nor their own answer once it is Revoked.
 
     On someone else's profile, a person with only the last two gets only the fields they may change. A username shows and
-    nobody but a superuser changes it. People outside LNL never see the student and internal fields. Choosing an officer
-    title moves that position (and its photo) to this person. Whoever may change the name has to give a first name.
+    nobody but a superuser changes it. A membership field that someone may not change is left out, but their away date
+    when they have one, since the profile doesn't show it. People outside LNL never see the student and internal fields.
+    Choosing an officer title moves that position (and its photo) to this person. Whoever may change the name has to
+    give a first name.
     """
     KEEP_OTHERS = True
 
@@ -270,6 +275,7 @@ class UserEditForm(SinceOpened, FieldAccessForm):
         # In parts, listed beside the form (data.forms.Section), as every form in parts is.
         layout = [
             HTML("{% include 'partials/_since_opened.html' %}"),
+            HTML("{% include 'partials/_form_refused.html' with what='The profile' own_errors=True %}"),
             Section("Name and login", *about),
             Section("Contact", Field('phone', data_lnl_phone="true"), Field('addr', rows=3)),
         ]
@@ -290,6 +296,11 @@ class UserEditForm(SinceOpened, FieldAccessForm):
         if request_user != instance_user and not request_user.has_perm('accounts.change_user', instance_user):
             for name in [name for name, field in self.fields.items() if field.disabled]:
                 del self.fields[name]
+        for name in ('title', 'mdc', 'repeater_agreement', 'groups', 'away_exp'):
+            if name in self.fields and self.fields[name].disabled and not (name == 'away_exp' and instance_user.away_exp):
+                del self.fields[name]
+        if 'username' in self.fields:
+            self.fields['username'].help_text = '' if self.fields['username'].disabled else USERNAME_HELP
         if request_user != instance_user and 'email' in self.fields and self.fields['email'].disabled:
             self.fields['email'].help_text = "Only they or the Webmaster can change it."
 
@@ -407,6 +418,7 @@ class UserAddForm(UserCreationForm):
             )
         )
         super().__init__(*args, **kwargs)
+        self.fields['username'].help_text = USERNAME_HELP
         if not request_user.is_superuser:
             del self.fields['password1'], self.fields['password2']
 
@@ -428,8 +440,8 @@ EVENT_FIELDS_ALWAYS = ['location', 'datetime_setup_complete', 'datetime_start', 
 #: How the preferences page names each event field.
 EVENT_FIELD_LABELS = {
     'event_name': 'Name', 'event_status': 'Status', 'description': 'Description', 'location': 'Location',
-    'contact': 'Client contact', 'lnl_contact': 'LNL contact', 'billing_org': 'Billing organization',
-    'datetime_setup_complete': 'Setup time', 'datetime_start': 'Start time', 'datetime_end': 'End time',
+    'contact': 'Requester', 'lnl_contact': 'LNL contact', 'billing_org': 'Payer',
+    'datetime_setup_complete': 'Setup complete by', 'datetime_start': 'Starts', 'datetime_end': 'Ends',
     'internal_notes': 'Internal notes', 'billed_in_bulk': 'Billed in bulk', 'org': 'Client',
     'services': 'Services and extras',
 }
@@ -562,3 +574,4 @@ class OfficerPhotoForm(forms.ModelForm):
     class Meta:
         model = ProfilePhoto
         fields = ['img']
+        labels = {'img': "Photo"}

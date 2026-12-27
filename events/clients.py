@@ -34,9 +34,9 @@ def sga_warning(event):
         return None
     if event.is_sga_funded:
         return "%s is down as %s, but this event is ticked SGA-funded, so LNL's services are charged to nobody. Unless SGA " \
-               "really is paying, untick SGA-funded under Billing." % (payer, payer.category)
+               "really is paying, untick SGA-funded on Edit event." % (payer, payer.category)
     known = category and (category.counts_as or category.expects_sga_funding)
-    return "%s %s, but this event isn't SGA-funded. If SGA is paying, tick SGA-funded under Billing." % (
+    return "%s %s, but this event isn't SGA-funded. If SGA is paying, tick SGA-funded on Edit event." % (
         payer, 'is down as %s' % category if known else 'counts as a student organization')
 
 

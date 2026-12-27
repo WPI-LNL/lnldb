@@ -55,7 +55,7 @@ someone gets who sends a form they opened before signing in again in another tab
 The Markdown editor (django-easymde, ``EASYMDE_OPTIONS`` in the settings) would fetch Font Awesome from a CDN for its
 toolbar. ``autoDownloadFontAwesome`` is off, and ``lnl-theme.css`` draws the toolbar's ``fa-*`` classes with Bootstrap
 Icons instead. A new toolbar button needs a rule there, or it has no icon. Its *Preview* shows typed HTML as text
-(``renderingConfig``), as the page does.
+(``renderingConfig``), as the page does. Tab leaves the editor for the next box, and doesn't indent.
 
 **Markdown** goes on a page only through the ``|markdown`` filter (``{% load markdown_deux_tags %}``), and in an email
 through ``letters.to_html``. Both call ``data.markdown.render``, which keeps the elements and attributes listed there and
@@ -69,7 +69,7 @@ classes (``lnl-centered-box``: LNL's mark, the message centered, the status unde
 because it runs no script.
 
 Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded only by the pages with charts: the finance dashboard, the
-survey dashboard and Analytics. Finance's and Analytics' charts are drawn at once, with no opening animation.
+survey dashboard and Analytics. All of them are drawn at once, with no opening animation (``lnlThemeCharts()``).
 
 
 Light on slow wifi
@@ -130,11 +130,11 @@ Our own styles and scripts
     Adjusts Bootstrap through its CSS variables rather than a Sass build. Its top holds the site's look: the color
     tokens (``--lnl-*``, once per mode, with Bootstrap's own variables pointed at them), the type scale
     (``--lnl-fs-label`` 11px, ``-caption`` 12, ``-body`` 13, ``-panel`` 14, ``-section`` 16, ``-title`` 20, ``-record``
-    26 for an event's name), buttons sized by where they sit (30px, or 24px in a table row, a list row, a card heading,
+    26 for an event's name and a full-screen page's title), buttons sized by where they sit (30px, or 24px in a table row, a list row, a card heading,
     an alert or a section head, so ``btn-sm`` and ``btn-lg`` change nothing; larger on a touch screen, see "On a touch screen"), flat
     alerts, dense tables with column names in small capitals, and quiet panels. Then LNL's navbar colors, the app
     shell, and small classes Bootstrap 5 no longer has:
-    ``lnl-form-inline``, ``lnl-check``, ``lnl-tick-tiles`` (a crispy field's ``wrapper_class``: its tick boxes as tiles
+    ``lnl-form-inline``, ``lnl-tick-tiles`` (a crispy field's ``wrapper_class``: its tick boxes as tiles
     to tap on a phone), ``lnl-has-error``, ``lnl-accordion``, ``lnl-icon-2x`` and ``lnl-icon-4x``.
     It also gives third-party widgets (jQuery UI, flatpickr, the Markdown editor, the calendar) their dark-mode colors.
     A box to type in or pick from has an edge of its own color, ``--lnl-field-border``, 3:1 against the page in both
@@ -146,6 +146,10 @@ Our own styles and scripts
 
 ``static/css/survey.css``
     The client's post-event survey, loaded only there (``CCSS`` is ``'survey'``).
+
+``static/css/admin.css``
+    The Django admin in the site's shapes. The admin loads neither Bootstrap nor ``lnl-theme.css``. Its colors are in
+    ``site_tmpl/admin/base_site.html``, and its rem is 16px, where the site's is 14.
 
 ``static/css/icons.css``, ``static/css/print-layout.css``
     Generated, never edited by hand: the small icon font (``tools/icon_font.py``, "Light on slow wifi") and the printed
@@ -187,6 +191,18 @@ To keep a page working in both modes:
   ``lnl:theme`` event, which ``lnl.js`` sends on ``document`` whenever the mode changes.
 
 
+Keyboard focus
+==============
+
+``lnl-theme.css``, "Keyboard focus", draws it once for everything: a 2px line in ``--lnl-focus``, outside a control, or just
+inside a tab or a row of a menu. A text box thickens its own edge. Don't write a focus rule on a page, and never
+``outline: 0``.
+
+What a script changes is said to a screen reader too: a find box's count, a calendar's new dates and redrawn charts are in
+a live region (``role="status"`` or ``aria-live="polite"``), and a control that removes itself hands the focus to the next
+one.
+
+
 Printing
 ========
 
@@ -212,7 +228,7 @@ Dates, times and empty values
 One way of writing each, everywhere but emails and client PDFs:
 
 - A moment something happened (submitted, updated, a history row): ``{{ value }}`` gives ``Jun 9, 2019 · 1:00 PM``,
-  from ``lnldb/formats/en/formats.py``. A date alone is ``Jun 9, 2019``.
+  from ``lnldb/formats/en/formats.py``. A date alone is ``Jun 9, 2019``. It has no day of the week, so never ``|when``.
 - When something is on (events, meetings, schedules), with the day of the week: ``{{ value|when }}`` gives
   ``Sun, Jun 9, 2019 · 1:00 PM`` and ``{{ value|day }}`` gives ``Sun, Jun 9, 2019``. A span is
   ``{{ start|daterange:end }}``: ``Sun, Jun 9, 2019 · 1:00 PM – 2:00 PM``, both days in full when it runs overnight.
@@ -231,7 +247,7 @@ One way of writing each, everywhere but emails and client PDFs:
   can write the link itself.
 - Nothing there: ``{{ value|or_dash }}`` gives the gray dash (``.lnl-na``).
   Only ``None`` and an empty string count; ``0`` is a value. Never print ``None``, ``N/A``, ``True`` or ``False``: a
-  yes/no is ``|yesno:"Yes,No"``. A list with nothing in it says so in a plain line ("No files yet.").
+  yes/no is ``|yesno:"Yes,No"``. For a list with nothing in it see "Nothing to list" below.
 - Labels, headings, column names, tabs and buttons are in sentence case ("Internal notes", "Save changes"), keeping
   names and abbreviations as they are (LNL, PIT, SGA, Workday).
 
@@ -262,7 +278,8 @@ A box needed only for some choices takes ``data-shown-for``: ``"<radio name>:<va
 radio choice is picked, the same with a dropdown's name while the dropdown holds that value (``"kind:oneoff,rental"``
 for either of two values, as a multi-bill's charge form does), ``"<tick box name>"`` only while that box is ticked, and
 several, space-separated, only while all of them hold (``"showing:client gets_rights"``). The server still has to ignore or refuse it for the other choices,
-as the bulk film form's name for its showings does.
+as the bulk film form's name for its showings does. The field stays off the page until the script has looked and set
+``data-settled``, so nothing jumps; a new script that hides fields sets it too.
 
 **Dropdowns** are Django's own select, drawn by ``site_tmpl/django/forms/widgets/select.html``: the same markup as
 Django's template, with each option written in it instead of in two more templates, so long dropdowns
@@ -305,8 +322,8 @@ what.
 * A link's ``perm`` must be the permission its page checks, so nobody is shown a link that refuses them.
 * An area shows only if the user can open one of its tabs, and opens on the first one they can.
 * The tab is found from the URL name (``names``, which may use ``*``) or else the longest matching ``paths`` prefix.
-* A tab's own ``actions`` replace the area's (the Clients tab offers *Add client*, not *Add event*).
-* Views that share a page, like the event list's statuses, are told apart by ``query``; switching view keeps the
+* A tab's own ``actions`` are drawn left of the area's (*Add client*, then *Add event*).
+* A tab whose only view is the one the reader may see draws no row of views. Views that share a page, like the event list's statuses, are told apart by ``query``; switching view keeps the
   parameters the tab ``carry``-s (dates, projection) and drops sort and page. A list has no calendar of its own: the
   calendar is the Calendar tab's.
 
@@ -337,11 +354,14 @@ The blocks, of which a page leaves out the ones it has nothing for:
 ======================  =============================================================================================
 Block                   What goes in it
 ======================  =============================================================================================
-``page_title``          The title. Left out, it is the view's ``h2``. Always fill it in, on a tab's page too.
+``title``               The browser's title: ``page | record or area | Lens and Lights at WPI`` (the signed-out and error pages
+                        end in *WPI Lens and Lights*).
+``page_title``          The title, in the words of the button that opens the page (``DESIGN.md``, "Words on a page"). Left
+                        out, it is the view's ``h2``. Always fill it in, on a tab's page too.
 ``page_back``           The way back to the page above: ``<a class="lnl-page-back" href="...">&larr; Clients</a>``.
                         An event's forms include ``partials/_back_to_event.html``.
-``page_sub``            Facts about this record: its date, its place. Never what the page is for. What someone has to do or
-                        know first is a short paragraph at the top of ``page``. A tab's page has none on screen. What a
+``page_sub``            Facts about this record: its date · its place. Never what the page is for. What someone has to do or
+                        know first is a short ``<p class="text-body-secondary">`` at the top of ``page``. A tab's page has none on screen. What a
                         printed list needs (its dates, its count) goes here in a ``<span class="d-none d-print-inline">``.
 ``page_actions``        The buttons that do something to this page, the main one first. A button for a tab or a list in
                         the menus is its ``actions`` in ``data/navigation.py`` instead, drawn before these. On a tab's
@@ -361,9 +381,9 @@ A new page is this, plus an entry in ``data/navigation.py``::
     {% extends 'base_admin.html' %}
     {% load lnldb_tags %}
 
-    {% block title %}Cables | Lens and Lights at WPI{% endblock %}
+    {% block title %}Cables | Equipment | Lens and Lights at WPI{% endblock %}
     {% block page_title %}Cables{% endblock %}
-    {% block page_actions %}<a class="btn btn-primary" href="..."><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a cable</a>{% endblock %}
+    {% block page_actions %}<a class="btn btn-primary" href="..."><i class="bi bi-plus-lg" aria-hidden="true"></i> Add cable</a>{% endblock %}
 
     {% block page %}
         <div class="lnl-table-wrap">
@@ -380,11 +400,11 @@ Shared pieces
 Use these rather than a page's own version. A template never carries a ``<style>`` block or a ``style=""`` for
 something a class can say; the exceptions are a table column's width and what a script shows or hides.
 
-- **Panels:** Bootstrap's ``card``, ``card-header`` and ``card-body``, which the theme draws flat. The header is a row,
-  so a second thing in it goes to the right: a link, a button, or a quiet note of class ``lnl-card-note``.
+- **Panels:** Bootstrap's ``card``, ``card-header`` and ``card-body``, which the theme draws flat. Its title is an
+  ``h2.card-title``, so a screen reader finds it. The header is a row, so a second thing in it goes to the right: a link, a button, or a quiet note of class ``lnl-card-note``.
 - **Tables:** ``table`` (add ``table-hover lnl-table`` for a list of records, inside a ``lnl-table-wrap`` that scrolls
   sideways on a narrow screen). Column names go in a ``<thead>``, which draws them in small capitals on a quiet band; no
-  cell borders. A column of figures has the class ``lnl-num`` on its heading and its cells, which sets it at the right.
+  cell borders. Every ``th`` has a ``scope``: ``col`` in a ``thead``, ``row`` at the start of a row. A column of figures has the class ``lnl-num`` on its heading and its cells, which sets it at the right.
   A long list of people or records that is read by scanning (members, clients, meetings, projectionists, *My events*)
   adds ``table-sm`` for tighter rows; every other table keeps the normal height. A
   table of labels and values (one ``th`` then ``td`` per row) is ``table lnl-facts-table``: quiet labels in a steady
@@ -397,9 +417,19 @@ something a class can say; the exceptions are a table column's width and what a 
   a tint.
 - **Stat tiles:** ``lnl-stats`` holding ``lnl-stat``\ s, each an ``lnl-stat-label``, an ``lnl-stat-value`` (add
   ``is-text`` when it holds words) and an optional ``lnl-stat-sub``. Inside a panel they draw themselves smaller.
-- **Nothing to list:** ``lnl-empty-state``, a dashed box that says so and what to do about it. In a panel or a table cell
-  it is only the words. For one line in the middle of a page, ``lnl-empty``.
-- **Sections:** ``lnl-section-head`` with an ``h2.lnl-section-title`` and, at the right, a link or compact button.
+- **Row lists:** a ``ul.lnl-rows`` of ``lnl-row``\ s, for things to act on rather than compare. Each has an optional
+  ``lnl-row-when`` (``lnl-day`` over ``lnl-date``), an ``lnl-row-main`` holding the ``lnl-row-title`` link and a quiet
+  ``lnl-row-meta`` line, and at the right an ``lnl-row-tag`` or ``lnl-row-actions``.
+- **Nothing to list:** ``<p class="lnl-empty-state">``, a dashed box, when a whole page or list is empty, and
+  ``<p class="lnl-empty">``, one quiet line, when a section is. Either stands in place of the table or the ``ul``, never
+  inside it, and only says so (*No files yet.*).
+- **Sections:** ``<section class="lnl-section">`` around each, which has the space between them, so no ``mt-4``, ``mb-4``
+  or ``<hr>``. It starts with an ``lnl-section-head`` holding an ``h2.lnl-section-title`` and, at the right, a link or
+  compact button. An explanation under the title is ``lnl-section-note``, the link to the rest at the right is
+  ``lnl-section-more``, and a heading inside a section is an ``h3.lnl-subsection-title``.
+- **Notices:** ``alert alert-warning``, ``alert-danger`` or ``alert-info`` with ``role="status"``, or ``role="alert"`` when
+  it can't wait. Which color is in ``DESIGN.md``, "Notices". Django's messages are drawn the same way by ``base.html``,
+  so a view never needs its own.
 - **Home's role block:** ``section.lnl-role``, a box holding an officer position's own sections, headed with the
   position title as a small-capitals ``p.lnl-role-title``. Only Home uses it.
 - **Tags:** ``lnl-tag`` (``-danger``, ``-warn``, ``-ok``, ``-info``) and the event status ``lnl-status``; same shape.
@@ -433,9 +463,13 @@ something a class can say; the exceptions are a table column's width and what a 
   ``--lnl-edit`` tokens) for changing what is on the page, as on the event page, ``btn-outline-secondary`` for any other
   (the theme gives it a soft gray fill, from the ``--lnl-button-*`` tokens, so it isn't an empty outline),
   ``btn-link`` for quiet ones, ``btn-link text-danger`` for removing, ``btn-outline-danger`` (a red tint) for a step
-  that turns something down (*Decline*, *I can't make it*), and solid ``btn-danger`` only on the last step of
-  a delete. No green or amber buttons. Size comes from where a button sits, so no ``btn-sm`` or ``btn-lg``. Cancel is
-  a gray button beside Save.
+  that turns something down (*Decline*, *I can't make it*), on the page that finishes it too, and solid ``btn-danger``
+  only on the last step of canceling an event, deleting or removing. In a crispy layout those are ``DeclineSubmit`` and
+  ``DangerSubmit``, and a second, gray way to save is ``SecondarySubmit`` (``data.forms``), because crispy's ``Submit``
+  adds ``btn-primary`` to whatever class it is given. No green or amber buttons. Size comes from where a button sits, so no ``btn-sm`` or ``btn-lg``.
+- **A form's foot:** ``FormActions`` in a crispy layout, and ``<div class="lnl-form-actions">`` in one written by hand:
+  the main button, then Cancel (``btn btn-outline-secondary``), then a quiet Delete. Never ``text-end`` or a float. Its
+  gaps come with it.
 - **Tables of lines:** a formset is drawn with ``{% formset_table formset add_label="Add a rental" name="Name"
   cost="Cost" %}`` (``lnldb_tags``), which names the fields to draw and their headings. Each row ends in an X that
   removes it, and a button under the table adds one; never draw a ``DELETE`` box to tick. Django still needs that box
@@ -461,7 +495,8 @@ something a class can say; the exceptions are a table column's width and what a 
   saved lines and no blank ones, or one blank line when nothing is saved. A page of them has Cancel beside Save.
 - **List filters:** a ``form.lnl-filters`` straight after the page header, each filter an ``lnl-filter`` holding a
   ``label`` and its box (a date range is one filter: ``From`` box ``to`` box). Labels are small capitals and there is no
-  box around them. Straight after the header, the header's line moves under the filters, so they are part of it;
+  box around them. A choice of two or three is a ``btn-group`` of ``btn-outline-secondary`` links named by an
+  ``lnl-filter-label``, the chosen one ``active`` with ``aria-current="true"``. Straight after the header, the header's line moves under the filters, so they are part of it;
   anywhere else they are a plain row.
 - **An event's schedule:** ``events.views.flow.schedule_by_day`` gives the event page its parts day by day (the list a
   phone and a printout show) and the blocks, days and hours of its hour-by-hour grid, which
@@ -478,7 +513,7 @@ something a class can say; the exceptions are a table column's width and what a 
 - **Count pills:** ``lnl-count`` beside a heading or a tab's name.
 - **A record's tabs:** ``nav nav-tabs lnl-scroll-tabs``, then the ``tab-content`` straight after it, which gives every
   tab the same space at its top and between its sections. Start each tab with an ``lnl-section-head``, its Edit button
-  at the right. Never float a button: it lands on the tab line.
+  at the right, unless the tab is only panels of facts. Never float a button: it lands on the tab line.
 - **Groups in a table:** a row ``lnl-row-apart lnl-row-group`` with one ``th`` across it names the rows under it.
 - **Labels and values in a panel:** an ``lnl-facts-table`` straight inside the ``card``, with no ``card-body``.
 - **Calendars:** every calendar drawn from a feed is one piece, ``static/js/lnl-calendar.js``. Its page puts
@@ -510,13 +545,15 @@ something a class can say; the exceptions are a table column's width and what a 
   words under its title for every record.
 - ``ColorTests``: a color written in a template, a script or a page's stylesheet, or in ``lnl-theme.css`` anywhere but
   as a token.
-- ``DesignRuleTests``: a size class (``btn-sm``, ``form-control-sm``), a green or amber button anywhere but the new
-  member's welcome screen, a Bootstrap badge instead of a tag, Projection's purple written anywhere but
-  ``lnl-theme.css``, a Projection row filled with color, ``table-striped``, a stacked table's cell with no ``data-label``
-  or ``data-col``, a ``<style>`` block in a page template, a font size in points or
-  pixels, and a literal ``None``, ``True``, ``False`` or ``N/A`` in a table cell.
+- ``DesignRuleTests``: a size class (``btn-sm``, ``form-control-sm``), a green or amber button, a Bootstrap badge instead
+  of a tag, Projection's purple written anywhere but ``lnl-theme.css``, a Projection row filled with color,
+  ``table-striped``, ``text-muted`` and other Bootstrap names for what the theme has, a margin or an ``<hr>`` between
+  sections, a stacked table's cell with no ``data-label`` or ``data-col``, a ``th`` with no ``scope`` (finance's are let
+  off), a ``<style>`` block or a ``style=""`` in a page template, a font size in points or pixels, and a literal
+  ``None``, ``True``, ``False`` or ``N/A`` in a table cell.
 - ``FormRuleTests``: labels at the left of a form's boxes, a form in tabs, the browser's ``confirm()``, a button that
-  only says *Submit*, a table of lines that opens with blank rows, and a person's name built by hand.
+  only says *Submit*, *New* or *Create* where it should say *Add*, Cancel before the main button, a table of lines that
+  opens with blank rows, and a person's name built by hand.
 - ``CalendarRuleTests``: a calendar not drawn by ``lnl-calendar.js``, or a page with one and no Show filter.
 - ``RemovingARowTests``: a ``DELETE`` box drawn outside the shared X.
 - ``LinkRuleTests``: a link to a new tab without ``rel="noopener"``.
@@ -532,7 +569,8 @@ something a class can say; the exceptions are a table column's width and what a 
 A scan can't see everything. It won't notice a new list of events with no Projection bar, or a shadow on a panel.
 
 Lists that can be long carry a find box: ``<input data-lnl-find="#table-id">`` hides the rows that don't match as you
-type (``static/js/lnl.js``). Without JavaScript every row stays on screen. A list in pages asks the server instead, so
+type (``static/js/lnl.js``), and ``data-lnl-find-none="#id"`` names the hidden *No matches.* line to show when none do.
+Without JavaScript every row stays on screen. A list in pages asks the server instead, so
 it looks through every page: ``partials/_find_form.html`` sends ``?q=``, and the view narrows its rows by it
 (``data.search.text_matches``).
 
@@ -566,6 +604,7 @@ so nothing scrolls sideways. Every cell then says what it is:
 - ``data-label="Location"`` draws that name in front of the value.
 - ``data-col="event_name"`` is the row's title and has no label. In an event list its link is bold on every screen;
   ``data-col="title"`` is the same title line for any other list and leaves the desktop look alone.
+  It comes first on the card even when the row opens with a ``data-label="Date"`` cell.
 - ``data-col="note"`` is a line of prose under the title, with no label.
 - ``data-col="actions"`` holds the row's buttons, on a line of their own; they wrap onto as many lines as they need.
   Add ``lnl-stack-side-actions`` to the table to keep them at the row's right instead, one above the other, for a short
@@ -591,7 +630,8 @@ On a touch screen
 The last part of ``lnl-theme.css``, "Touch screens", applies wherever the pointer is a finger (``pointer: coarse``: a
 phone or a tablet, whatever its width). A page needs to do nothing for it as long as it uses the shared pieces:
 
-- A button on its own is 44px tall, and one in a row, a card heading, an alert or a section head 38px. The top bar's
+- A button on its own is 44px tall, and one in the tab row, a table or list row, a card heading, an alert or a section
+  head 38px. The top bar's
   menu button and the way home beside it are 44px, and an area action that is only its icon is as wide as it is tall.
 - Boxes to type in are 44px tall and their text 16px, because an iPhone zooms the page in on anything smaller.
 - Tick boxes, switches, tabs, menu lines, the names a picker finds and the calendar's chips grow the same way. The words of a tick box tick it.
@@ -639,6 +679,14 @@ Confirm step and a 2012 event's edit form, which add an event's services after t
 ``form_crispy_tabs.html``, which does the same and names its button in ``form_save``. Tabs are for reading a record
 (the event page), the list at the left for editing one.
 
+``lnl-form-page`` around a page that is one form keeps it to 64rem, so it stays readable. ``form_crispy.html`` and
+``mycrispy.html`` have it already. A form with its parts listed at the left takes ``lnl-form-with-nav`` instead, and a
+table of lines takes the full width.
+
+A form sent back includes ``partials/_form_refused.html`` at its top, the red summary; the comment in it says what to pass.
+A crispy field turns red and shows its error by itself. One drawn by hand needs ``lnl-has-error`` on the box's parent, and its errors in an
+``invalid-feedback d-block`` whose ``id`` is ``{{ field.auto_id }}_error``, which is where Django points a screen reader.
+
 A refused form that opens with nothing wrong on screen scrolls to its first error by itself (``lnl.js``, "A form sent
 back"), without moving the focus. A red notice (``alert-danger``) on screen is enough to keep the page at its top. An
 error in a closed tab or fold is passed over, so open that part when the form comes back.
@@ -653,7 +701,8 @@ form (``meeting_form.html``) and the event form (``event_form.html``). Both use 
 - ``details.lnl-fold``, a section folded under one line (``lnl-fold-sum``) with *Change* and *Hide*
   (``lnl-fold-show``, ``lnl-fold-hide``). Give it ``open`` when something in it has an error.
 
-``lnl-form-actions-sticky`` keeps Save and Cancel at the foot of the screen.
+``lnl-form-actions lnl-form-actions-sticky`` keeps Save and Cancel at the foot of the screen, under a line. Every form in
+parts has it.
 
 A box for a phone number takes ``data-lnl-phone``: ``lnl.js`` tidies a US number to "(508) 555-0100" when the person
 leaves the box, and leaves anything else, such as an extension, as typed. People and clients do the same when they
@@ -665,11 +714,12 @@ Leaving a form
 Every form page offers a way out without saving: ``partials/_form_cancel.html`` draws a Cancel link, and ``lnl.js``
 moves it beside the form's Save button (a Delete that posts elsewhere with ``formaction`` stays last). It goes to the
 ``back_url`` the view puts in the context, else the page of the record being edited, else the list the open tab shows
-(``lnldb_tags.form_back``). The shared form pages above include it already. ``form_crispy.html`` also puts the same
+(``lnldb_tags.form_back``). ``back_tab`` in the context ("crew") makes it that tab of the record's page. The shared form pages above include it already. ``form_crispy.html`` also puts the same
 place above the title as its way back (``form_back_link``), named by the view's ``back_label``, else the record, else
 the tab, else a list in the tab's row of views (Keys). A view whose way back is none of these, such as one record of a
 list, gives a ``back_label``. A delete page (``form_delete_cbv.html``) asks its question as the title ("Delete this
-meeting?") and has a red Delete with Cancel beside it.
+meeting?") and has a red Delete with Cancel beside it; for a record with no page of its own the view gives it ``back_url``
+and ``back_label``.
 
 Pages of a long list
 --------------------
@@ -677,7 +727,8 @@ Pages of a long list
 Every paginated list ends with the same pager: ``{% load lnldb_tags %}{% pager page %}`` with a Django ``Page``. It draws
 previous and next, the first and last pages, the pages around this one, and a "Go to page __ of N" box, and keeps the
 rest of the querystring (search, sort, filters) on every link (``site_tmpl/partials/_pager.html``). It draws nothing
-for a list that fits on one page.
+for a list that fits on one page. A page with more than one such list gives each pager its own ``param``, and ``at`` with
+the id of its section, as *My events* does.
 
 Search
 ------

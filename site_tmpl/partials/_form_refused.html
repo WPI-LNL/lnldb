@@ -1,0 +1,18 @@
+{% comment %}
+    The red summary over a form that was sent back: what isn't done, how many boxes need fixing and in which parts.
+    Pass ``what`` ("The event"), and ``not_yet`` when it isn't "saved" (as in "confirmed"). A form in parts also gives
+    ``to_fix`` (how many boxes) and ``trouble`` (its parts with something wrong: key, title and errors, as
+    lnldb_tags.form_sections lists them). Pass ``own_errors=True`` when crispy draws the form, because crispy prints the
+    errors that belong to no one box itself.
+{% endcomment %}{% if to_fix or form.errors %}
+    <div class="alert alert-danger" role="alert">
+        <strong>{{ what }} isn't {{ not_yet|default:"saved" }} yet.</strong>
+        {% if to_fix %}
+            {{ to_fix }} box{{ to_fix|pluralize:"es" }} need{{ to_fix|pluralize:"s," }} fixing, in
+            {% for section in trouble %}{% if not forloop.first %}{% if forloop.last %} and {% else %}, {% endif %}{% endif %}<a href="#{{ section.key }}" class="alert-link">{{ section.title }}</a>{% endfor %}.
+        {% elif own_errors or not form.non_field_errors %}
+            Fix what is marked in red and try again.
+        {% endif %}
+        {% if not own_errors %}{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}{% endif %}
+    </div>
+{% endif %}

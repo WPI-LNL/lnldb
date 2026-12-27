@@ -24,7 +24,7 @@ Billing a Client
 .. caution::
     **Permission Required:** Send bills and mark event paid
 
-    No `Create bill` button? Your role doesn't let you bill events.
+    No `Add bill` button? Your role doesn't let you bill events.
 
 
 Create and Send a Bill
@@ -33,7 +33,7 @@ Create and Send a Bill
 .. note::
     An event is billed only once it's reviewed. If it still says `Happened`, ask whoever reviews it.
 
-#. Click `Create bill` on the event page. It shows once the event is reviewed, and not for an event on a multi-bill,
+#. Click `Add bill` on the event page. It shows once the event is reviewed, and not for an event on a multi-bill,
    which is billed there, or in a group, which is billed from the group's page.
 #. Check the date billed and the amount. They start as today and the total from the `Price breakdown`.
 #. Click `Save and make email` to email the client for their worktag, or `Save and return` to send nothing yet.
@@ -46,7 +46,7 @@ When the Client Sends Their Worktag
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 When the client fills in the payment form from the email, the Treasurer gets a
-`Worktag Received: <event name>` email listing the funding source, worktag and any comments. The event is then ready
+`Worktag received: <event name>` email listing the funding source, worktag and any comments. The event is then ready
 for you to create the Internal Service Delivery in Workday.
 
 If the client goes back and changes what they sent, you get a `Workday info changed` email listing exactly what

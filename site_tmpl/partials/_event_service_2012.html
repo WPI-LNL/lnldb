@@ -11,7 +11,7 @@
 {% if extras %}
     <ul>
         {% for e in extras %}
-            <li>{{ e }} x{{ e.quant }} <span class="lnl-tag">Extra</span></li>
+            <li>{{ e.extra.name }} x{{ e.quant }} <span class="lnl-tag">Extra</span></li>
         {% endfor %}
     </ul>
 {% endif %}

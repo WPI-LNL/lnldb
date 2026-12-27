@@ -14,10 +14,10 @@
             {% endpermission %}
         {% endif %}
     </div>
-    <table class="lnl-facts-table table">
+    <table class="lnl-facts-table table lnl-form-page">
         {% if event.datetime_setup_complete %}{% include 'partials/_event_schedule_row.html' with label="Setup complete by" at=event.datetime_setup_complete only %}{% endif %}
         {% if event.time_unknown %}
-            <tr><th>When</th><td>{{ event.datetime_nice }}</td></tr>
+            <tr><th scope="row">When</th><td>{{ event.datetime_nice }}</td></tr>
         {% else %}
             {% include 'partials/_event_schedule_row.html' with label="Start" at=event.datetime_start only %}
             {% include 'partials/_event_schedule_row.html' with label="End" at=event.datetime_end only %}
@@ -29,7 +29,7 @@
         here and fetched by event-schedule.js only when the grid is first shown, so the other tabs and a phone
         never download them.
     {% endcomment %}
-    {% if not schedule_days %}<p class="text-body-secondary">No parts of its own yet: it runs from its start to its end. Setup, each show and strike can each have their times on Edit schedule.</p>{% endif %}
+    {% if not schedule_days %}<p class="lnl-empty">No parts yet.</p>{% endif %}
     {% if schedule_grid %}
         <div class="lnl-schedule-grid" id="schedule-grid" data-lnl-schedule="schedule-grid-data" data-lnl-scripts="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %} {% static 'js/lnl-calendar.js' %}"></div>
         {{ schedule_grid|json_script:"schedule-grid-data" }}
@@ -39,10 +39,10 @@
         <div class="lnl-schedule-days{% if schedule_grid %} lnl-schedule-days-narrow{% endif %}">
             {% for day in schedule_days %}
                 <h3 class="lnl-subsection-title">{{ day.date|day }}</h3>
-                <table class="lnl-facts-table table lnl-schedule-day">
+                <table class="lnl-facts-table table lnl-schedule-day lnl-form-page">
                     {% for part in day.parts %}
                         <tr>
-                            <th>{{ part.start|timerange:part.end }}</th>
+                            <th scope="row">{{ part.start|timerange:part.end }}</th>
                             <td>{{ part.name }}{% if part.location and part.location_id != event.location_id %} <span class="text-body-secondary">in {{ part.location }}</span>{% endif %}{% if not part.display_on_cal %} <span class="text-body-secondary">· not on calendars</span>{% endif %}</td>
                         </tr>
                     {% endfor %}
@@ -58,10 +58,10 @@
             {% endpermission %}
         {% endif %}
     </div>
-    <table class="lnl-facts-table table">
-        <tr><th>{% if rain.active %}In its rain location{% else %}Now in{% endif %}</th><td>{{ event.location }}</td></tr>
+    <table class="lnl-facts-table table lnl-form-page">
+        <tr><th scope="row">{% if rain.active %}In its rain location{% else %}Now in{% endif %}</th><td>{{ event.location }}</td></tr>
         {% for place in event.places.all %}{% if not place.active and place.location_id != event.location_id %}
-            <tr><th>{{ place.role }}</th><td>{{ place.location }}</td></tr>
+            <tr><th scope="row">{{ place.role }}</th><td>{{ place.location }}</td></tr>
         {% endif %}{% endfor %}
     </table>
     {% if rain and can_call_rain %}
@@ -71,11 +71,11 @@
                 {% if rain.active %}
                     <input type="hidden" name="on" value="0">
                     <button class="btn btn-outline-secondary" type="submit"
-                            data-confirm="Move the event back out of {{ event.location }}? The crew will be told. The client will not.">Call off the rain plan</button>
+                            data-confirm="Move the event back out of {{ event.location }}? The crew will be told. The client won't.">Call off the rain plan</button>
                 {% else %}
                     <input type="hidden" name="on" value="1">
                     <button class="btn btn-outline-primary" type="submit"
-                            data-confirm="Move the event to {{ rain.location }}? The crew will be told. The client will not.">Call the rain plan</button>
+                            data-confirm="Move the event to {{ rain.location }}? The crew will be told. The client won't.">Call the rain plan</button>
                 {% endif %}
             </form>
         {% endpermission %}

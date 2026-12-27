@@ -21,7 +21,7 @@ def closed(request, event, back=None):
     it is open."""
     if not event.closed:
         return None
-    messages.error(request, 'Event is closed.')
+    messages.error(request, "This event is %s. An officer can reopen it." % event.get_state_display().lower())
     return HttpResponseRedirect(back or event.get_absolute_url())
 
 

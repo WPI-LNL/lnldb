@@ -1,9 +1,9 @@
 {% load humanize %}
-<table class="table lnl-price{% if condensed %} table-sm{% endif %}">
+<table class="table lnl-price lnl-form-page{% if condensed %} table-sm{% endif %}">
     <thead>
         <tr>
             <th scope="col">Item</th>
-            <th scope="col" class="text-end">Cost</th>
+            <th scope="col" class="lnl-num">Cost</th>
         </tr>
     </thead>
     {% if event.lighting %}
@@ -89,7 +89,7 @@
         {% for row, percent, value in event.discounts_listed %}
             <tr>
                 <td>{{ row.item }} ({{ percent|floatformat }}% of {{ row.covers.values|join:", " }})</td>
-                <td class="lnl-num text-danger-emphasis">-${{ value|floatformat:2|intcomma }}</td>
+                <td class="lnl-num text-danger">-${{ value|floatformat:2|intcomma }}</td>
             </tr>
         {% endfor %}
 
@@ -109,7 +109,7 @@
     </tr>
     <tr class="lnl-price-sub">
         <td>Lighting and sound combo discount</td>
-        <td class="lnl-num text-danger-emphasis">-${{ event.discount_value|floatformat:2|intcomma }}</td>
+        <td class="lnl-num text-danger">-${{ event.discount_value|floatformat:2|intcomma }}</td>
     </tr>
     {% endif %}
 
@@ -118,7 +118,7 @@
             {% for rental in event.rentals.all %}
                 {% if rental.rental_fee_applied %}
                     <tr>
-                        <td>{{ rental.name }} ({{ rental.cost|floatformat:2|intcomma }}) <strong>x{{ rental.quantity }}</strong></td>
+                        <td>{{ rental.name }} (${{ rental.cost|floatformat:2|intcomma }}) <strong>x{{ rental.quantity }}</strong></td>
                         <td class="lnl-num">${{ rental.totalcost|floatformat:2|intcomma }}</td>
                     </tr>
                 {% endif %}
@@ -132,7 +132,7 @@
             {% for rental in event.rentals.all %}
                 {% if not rental.rental_fee_applied %}
                     <tr>
-                        <td>{{ rental.name }} ({{ rental.cost|floatformat:2|intcomma }}) <strong>x{{ rental.quantity }}</strong></td>
+                        <td>{{ rental.name }} (${{ rental.cost|floatformat:2|intcomma }}) <strong>x{{ rental.quantity }}</strong></td>
                         <td class="lnl-num">${{ rental.totalcost|floatformat:2|intcomma }}</td>
                     </tr>
                 {% endif %}
@@ -154,8 +154,8 @@
 
     {% for oo in event.oneoffs %}
     <tr>
-        <td>{{ oo.key_name }} ({{ oo.key_value|floatformat:2|intcomma }}) <strong>x{{ oo.key_quantity }}</strong></td>
-        <td class="lnl-num{% if oo.negative and oo.totalcost %} text-danger-emphasis{% endif %}">
+        <td>{{ oo.key_name }} ({% if oo.key_value < 0 %}-{% endif %}${{ oo.key_value|floatformat:2|intcomma|cut:"-" }}) <strong>x{{ oo.key_quantity }}</strong></td>
+        <td class="lnl-num{% if oo.negative and oo.totalcost %} text-danger{% endif %}">
             {% if oo.negative and oo.totalcost %}-{% endif %}${{ oo.abs_cost|floatformat:2|intcomma }}
         </td>
     </tr>
@@ -170,20 +170,20 @@
         {% if not event.kind.priced_by_gear %}
         <tr>
             <td>SGA-funded LNL services</td>
-            <td class="lnl-num text-danger-emphasis">-${{ event.lnl_services_subtotal|floatformat:2|intcomma }}</td>
+            <td class="lnl-num text-danger">-${{ event.lnl_services_subtotal|floatformat:2|intcomma }}</td>
         </tr>
         {% endif %}
         {% if event.gear_lines %}
         <tr>
             <td>SGA-funded LNL gear</td>
-            <td class="lnl-num text-danger-emphasis">-${{ event.gear_total|floatformat:2|intcomma }}</td>
+            <td class="lnl-num text-danger">-${{ event.gear_total|floatformat:2|intcomma }}</td>
         </tr>
         {% endif %}
 
         {% if event.uses_new_discounts and event.rental_fee_total %}
         <tr>
             <td>SGA-funded sub-rental fee</td>
-            <td class="lnl-num text-danger-emphasis">-${{ event.rental_fee_total|floatformat:2|intcomma }}</td>
+            <td class="lnl-num text-danger">-${{ event.rental_fee_total|floatformat:2|intcomma }}</td>
         </tr>
         {% endif %}
     {% endif %}

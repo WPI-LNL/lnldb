@@ -524,7 +524,7 @@ class Events(Kind):
                   ('event__otherservice_reqs', 'Other services request', '#services')]
         if user.has_perm('events.event_view_sensitive'):
             fields += [('internal_notes', 'Internal notes', ''),
-                       ('cancelled_reason', 'Reason for canceling', '')]
+                       ('cancelled_reason', 'Why it was canceled', '')]
         return fields
 
     def visible(self, user):

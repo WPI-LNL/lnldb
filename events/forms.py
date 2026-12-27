@@ -43,7 +43,6 @@ from events.models import (BaseEvent, CalendarNote, Category, CCReport, ClientCa
                            SurveyAnswer, SurveyResponse, Term, rows_of)
 from events.states import UNDECIDED, State
 from events.visibility import Visibility
-from helpers.form_text import markdown_at_msgs
 from helpers.util import curry_class
 
 
@@ -73,8 +72,7 @@ def check_worktag(worktag):
     """A worktag is digits, a hyphen and two capital letters (``1234-CC``), or blank where the form lets it be. Returns
     it, or refuses anything else."""
     if worktag and re.fullmatch('[0-9]+-[A-Z][A-Z]', worktag) is None:
-        raise ValidationError('What you entered is not a valid worktag. Here are some examples of what a worktag '
-                              'looks like: 1234-CC, 123-AG')
+        raise ValidationError("A worktag looks like 1234-CC or 123-AG.")
     return worktag
 
 
@@ -141,48 +139,37 @@ class CrewAssign(forms.ModelForm):
 
 
 class IOrgForm(FieldAccessForm):
-    """The client form officers use. In parts (notes, contact, options, money and people), listed beside it; each
-    part's fields are shown, read-only or hidden by the user's object permissions on the client (``FieldAccess`` below). A locked
+    """The client form officers use. In parts (contact, money, people and notes), listed beside it; each part's fields
+    are shown, read-only or hidden by the user's object permissions on the client (``FieldAccess`` below). A locked
     client's name and owner are read-only."""
     def __init__(self, request_user, *args, **kwargs):
         self.helper = FormHelper()
-        tabs = []
-        if request_user.has_perm('events.view_org_notes'):
-            tabs.append(
-                Section(
-                    'Notes',
-                    'notes',
-                    'delinquent'
-                )
-            )
         read_only = 'rw'
         instance = kwargs['instance']
         if instance is not None and instance.locked is True:
             read_only = 'r'
-        tabs.extend([
+        tabs = [
             Section(
                 'Contact',
                 Field('name', css_class=read_only),
                 'category',
                 'exec_email',
-                'address',
+                Field('address', rows=3),
                 Field('phone', data_lnl_phone="true"),
-            ),
-            Section(
-                'Options',
                 'associated_orgs',
             ),
             Section(
                 'Money',
                 'workday_fund',
-                Field('worktag', placeholder='e.g. 1234-CC'),
+                Field('worktag', placeholder='Such as 1234-CC'),
             ),
             Section(
                 'People',
                 Field('user_in_charge', css_class=read_only),
                 'associated_users',
-            )
-        ])
+            ),
+            Section('Notes', 'notes', 'delinquent'),
+        ]
         self.helper.layout = Layout(
             *tabs,
             # One form adds a client and edits one; its button says which.
@@ -206,8 +193,8 @@ class IOrgForm(FieldAccessForm):
                   'workday_fund', 'worktag', 'user_in_charge', 'associated_users', 'notes', 'delinquent')
 
     user_in_charge = AutoCompleteSelectField('Users', label="Owner")
-    associated_orgs = AutoCompleteSelectMultipleField('Orgs', required=False)
-    associated_users = AutoCompleteSelectMultipleField('Users', required=False)
+    associated_orgs = AutoCompleteSelectMultipleField('Orgs', required=False, label="Related clients")
+    associated_users = AutoCompleteSelectMultipleField('Users', required=False, label="People")
     workday_fund = WorkdayFundField(required=False)
     worktag = forms.CharField(required=False, help_text='Ends in two letters, such as -AG, -CC, -GF, -GR or -DE')
     notes = forms.CharField(widget=EasyMDEEditor(), label="Internal notes", required=False)
@@ -281,11 +268,11 @@ class IOrgVerificationForm(forms.ModelForm):
         self.helper = FormHelper()
         self.org = org
         self.helper.layout = Layout(
-            Field('date', css_class="datepick"),
+            Field('date'),
             Field('verified_by'),
-            Field('note', size="5"),
+            Field('note', rows=3),
             FormActions(
-                Submit('save', 'Verify'),
+                Submit('save', 'Mark as valid'),
             )
         )
         super().__init__(*args, **kwargs)
@@ -300,6 +287,7 @@ class IOrgVerificationForm(forms.ModelForm):
     class Meta:
         model = OrgBillingVerificationEvent
         fields = ('date', 'verified_by', 'note')
+        widgets = {'date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
 
     verified_by = AutoCompleteSelectField('Officers')
 
@@ -376,10 +364,9 @@ class EventApprovalForm(SinceOpened, Times, forms.ModelForm):
                 "Event",
                 'description',
                 'internal_notes',
-                Div(markdown_at_msgs, css_class='mb-3'),
-                'time_unknown',
                 'datetime_start',
                 'datetime_end',
+                'time_unknown',
                 'datetime_setup_complete',
                 'org',
                 DynamicFieldContainer('billing_org'),
@@ -590,6 +577,7 @@ class ProgramForm(forms.ModelForm):
     class Meta:
         model = Program
         fields = ('name', 'lnl_contact', 'default_payer', 'funding_request', 'notes')
+        widgets = {'notes': forms.Textarea(attrs={'rows': 3})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -607,11 +595,12 @@ class EventGroupForm(forms.ModelForm):
         queryset=Location.objects.filter(show_in_wo_form=True).select_related('building'), required=False,
         group_by_field="building", group_label=lambda group: group.name)
     move_events = forms.BooleanField(required=False, initial=True, label="Move its events too",
-                                     help_text="Events still at the group's old place go to the new one.")
+                                     help_text="Events still at the group's old location go to the new one.")
 
     class Meta:
         model = EventGroup
         fields = ('name', 'program', 'payer', 'lnl_own', 'location', 'notes')
+        widgets = {'notes': forms.Textarea(attrs={'rows': 3})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -638,7 +627,7 @@ class EventLocationForm(forms.ModelForm):
     """Another place an event uses, and what for."""
     location = GroupedModelChoiceField(
         queryset=Location.objects.filter(show_in_wo_form=True).select_related('building'),
-        group_by_field="building", group_label=lambda group: group.name)
+        empty_label="Choose a location", group_by_field="building", group_label=lambda group: group.name)
 
     class Meta:
         model = EventLocation
@@ -649,6 +638,7 @@ class EventLocationForm(forms.ModelForm):
         keep_place(self)
         # The main place is the event's own Location box.
         self.fields['role'].queryset = LocationRole.objects.exclude(purpose=LocationRole.Purpose.MAIN)
+        self.fields['role'].empty_label = "Choose what for"
 
 
 class EventLocationFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
@@ -684,28 +674,6 @@ class ReopenForm(StepForm):
         super().__init__(*args, reason_required=True, **kwargs)
         self.fields['to'].choices = [(state.value, state.label) for state in choices]
         self.fields['to'].initial = choices[0].value
-
-
-class EventDenialForm(forms.ModelForm):
-    """Decline a request, with an optional reason for the record. The client is told by a person."""
-
-    def __init__(self, *args, **kwargs):
-        self.helper = FormHelper()
-        self.helper.layout = Layout(
-            Field('cancelled_reason', css_class="col-md-6"),
-            FormActions(
-                Submit('save', 'Decline event'),
-            ),
-        )
-        super().__init__(*args, **kwargs)
-
-    class Meta:
-        model = BaseEvent
-        fields = ['cancelled_reason']
-        labels = {'cancelled_reason': "Reason (optional)"}
-        widgets = {
-            'cancelled_reason': EasyMDEEditor()
-        }
 
 
 class KindAndVisibility:
@@ -779,6 +747,14 @@ class EventAccess(KindAccess):
         lambda user, instance: user.has_perm('events.edit_event_lnl_contact', instance),
         enable=('lnl_contact',)
     )
+    # What someone can't change isn't on their form: the event's page shows it
+    billing_hide = FieldAccessLevel(lambda user, instance: not user.has_perm('events.edit_event_fund'),
+                                    exclude=('billing_org', 'billed_in_bulk', 'pricelist', 'applied_fees',
+                                             'applied_discounts', 'is_sga_funded'))
+    owner_hide = FieldAccessLevel(lambda user, instance: not user.has_perm('events.adjust_event_owner', instance),
+                                  exclude=('contact', 'org'))
+    lnl_contact_hide = FieldAccessLevel(
+        lambda user, instance: not user.has_perm('events.edit_event_lnl_contact', instance), exclude=('lnl_contact',))
 
 
 class InternalEventForm(SinceOpened, KindAndVisibility, FieldAccessForm):
@@ -809,7 +785,7 @@ class InternalEventForm(SinceOpened, KindAndVisibility, FieldAccessForm):
                 'billed_in_bulk'
             ),
             Section(
-                'Contact',
+                'People',
                 'contact',
                 'org',
                 DynamicFieldContainer('billing_org'),
@@ -817,24 +793,25 @@ class InternalEventForm(SinceOpened, KindAndVisibility, FieldAccessForm):
             Section(
                 'Scheduling',
                 Div(
-                    Div(Field('datetime_setup_complete', css_class='dtp', title="Setup Completed By"),
-                        css_class="padleft"),
+                    Div(Field('datetime_setup_complete'), css_class="padleft"),
                 ),
                 Div(
                     HTML(
                         '<div class="float-start pushdown"><br />'
-                        '<a class="btn btn-primary" href="#" id="samedate1" title="Cascade Dates">'
+                        '<a class="btn btn-outline-secondary" href="#" id="samedate1" title="Copy the date above" '
+                        'aria-label="Copy the date above">'
                         '<i class="bi bi-arrows-angle-contract" aria-hidden="true"></i>&nbsp;'
                         '<i class="bi bi-calendar" aria-hidden="true"></i></a></div>'),
-                    Div(Field('datetime_start', css_class='dtp'), css_class="padleft"),
+                    Div(Field('datetime_start'), css_class="padleft"),
                 ),
                 Div(
                     HTML(
                         '<div class="float-start pushdown"><br />'
-                        '<a class="btn btn-primary" href="#" id="samedate2" title="Cascade Dates">'
+                        '<a class="btn btn-outline-secondary" href="#" id="samedate2" title="Copy the date above" '
+                        'aria-label="Copy the date above">'
                         '<i class="bi bi-arrows-angle-contract" aria-hidden="true"></i>&nbsp;'
                         '<i class="bi bi-calendar" aria-hidden="true"></i></a></div>'),
-                    Div(Field('datetime_end', css_class='dtp'), css_class="padleft"),
+                    Div(Field('datetime_end'), css_class="padleft"),
                 ),
             ),
             Section(
@@ -914,6 +891,7 @@ class InternalEventForm(SinceOpened, KindAndVisibility, FieldAccessForm):
 
     location = GroupedModelChoiceField(
         queryset=Location.objects.filter(show_in_wo_form=True),
+        empty_label="Choose a location",
         group_by_field="building",
         group_label=lambda group: group.name,
     )
@@ -924,7 +902,7 @@ class InternalEventForm(SinceOpened, KindAndVisibility, FieldAccessForm):
                                    initial=Visibility.OFFICERS,
                                    help_text="Officers only until it's confirmed, then it opens up by kind. Pick one "
                                              "to keep it.")
-    contact = AutoCompleteSelectField('Users', required=False)
+    contact = AutoCompleteSelectField('Users', required=False, label="Requester")
     lnl_contact = AutoCompleteSelectField('Members', required=False, label="LNL contact")
     org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Clients")
     billing_org = AutoCompleteSelectField('Orgs', required=False, label="Payer")
@@ -970,6 +948,12 @@ class InternalEventForm2019(SinceOpened, Times, KindAndVisibility, FieldAccessFo
             if self.fields[name].disabled and self.instance.pk \
                     and request_user.has_perm('events.edit_event_times', self.instance):
                 self.fields[name].help_text = "Ask LNL to change this."
+        if not request_user.is_lnl:
+            self.fields['datetime_setup_complete'].help_text = "Only if you need LNL set up by a certain time."
+        for name, nothing in (('subtype', "No sub-type"), ('group', "No group"), ('program', "No program"),
+                              ('pricelist', "No price list")):
+            if name in self.fields:
+                self.fields[name].empty_label = nothing
         if self.instance.pk:
             self.fields.pop('starts_as', None)  # its status changes on the event's page from here on
         else:
@@ -1104,6 +1088,7 @@ class InternalEventForm2019(SinceOpened, Times, KindAndVisibility, FieldAccessFo
 
     location = GroupedModelChoiceField(
         queryset=Location.objects.filter(show_in_wo_form=True),
+        empty_label="Choose a location",
         group_by_field="building",
         group_label=lambda group: group.name,
     )
@@ -1125,7 +1110,7 @@ class InternalEventForm2019(SinceOpened, Times, KindAndVisibility, FieldAccessFo
                   "officer its kind names.")
     org = CustomAutoCompleteSelectMultipleField(
         'Orgs', required=False, label="Clients", show_help_text=False,
-        help_text="The organizations it is for. Type a name and pick it from the list.")
+        help_text="Who the event is for. Type a name and pick it from the list.")
     billing_org = AutoCompleteSelectField(
         'Orgs', required=False, label="Payer", show_help_text=False,
         help_text="If not the client. Left empty on a new event, it's the payer its program or kind names, if any.")
@@ -1135,11 +1120,11 @@ class InternalEventForm2019(SinceOpened, Times, KindAndVisibility, FieldAccessFo
     # No starting value: a new event's times are chosen, never "now" because nobody changed them.
     datetime_start = SplitDateTimeField(label="Starts")
     datetime_end = SplitDateTimeField(label="Ends")
-    cancelled_reason = forms.CharField(label="Reason for cancellation", required=False)
+    cancelled_reason = forms.CharField(label="Why it was canceled", required=False)
     # A 25Live reservation code: the year, a hyphen and six capital letters, for example 2022-ABNXQQ.
     reference_code = forms.CharField(
         validators=[RegexValidator(regex=r"^[0-9]{4}-[A-Z]{6}$", message="A 25Live code looks like 2026-ABCDEF.")],
-        required=False, label="25Live reference code", help_text="On the event's 25Live page, like 2026-ABCDEF.")
+        required=False, label="25Live reference code", help_text="On the event's 25Live page, such as 2026-ABCDEF.")
     applied_fees = ModelMultipleChoiceField(
         queryset=Fee.objects.all(), label="Fees",
         widget=forms.CheckboxSelectMultiple(attrs={'class': 'checkbox'}),
@@ -1164,13 +1149,14 @@ class EventReviewForm(SinceOpened, forms.ModelForm):
             HTML('<input type="hidden" name="opened" value="{{ formset.opened_with }}">'),
             'org',
             DynamicFieldContainer('billing_org'),
-            Field('internal_notes', css_class="col-md-6", size="15"),
+            'internal_notes',
             'note',
             FormActions(
-                Submit('save', 'Mark as reviewed', css_class='btn btn-primary'),
+                Submit('save', 'Mark as reviewed'),
                 HTML(
                     '<a class="btn btn-outline-secondary" href="{%% url "events:detail" %s %%}">Cancel</a>'
                     % event.id),
+                css_class='lnl-form-actions',
             ),
         )
         super().__init__(*args, **kwargs)
@@ -1210,7 +1196,7 @@ class ReportEditor(EasyMDEEditor):
 
 
 #: What the line beside a report's buttons says while typing isn't saved as it goes (``js/report_autosave.js``).
-LOCAL_COPY = "Changes are saved when you click Save. Until then, this browser keeps a copy."
+LOCAL_COPY = "Not saved until you press the button above. This browser keeps a copy."
 
 
 def report_prompts():
@@ -1270,11 +1256,11 @@ class ExternalOrgUpdateForm(forms.ModelForm):
         self.helper.form_action = ''
         self.helper.layout = Layout(
             'exec_email',
-            'address',
+            Field('address', rows=3),
             Field('phone', data_lnl_phone="true"),
             'associated_users',
             'workday_fund',
-            Field('worktag', placeholder='e.g. 1234-CC'),
+            Field('worktag', placeholder='Such as 1234-CC'),
             FormActions(
                 Submit('save', 'Save changes'),
             )
@@ -1283,7 +1269,7 @@ class ExternalOrgUpdateForm(forms.ModelForm):
         prefetch_related_objects(list(self.initial.get('associated_users') or []), 'groups')  # as in IOrgForm
         keep_fund(self)
 
-    associated_users = AutoCompleteSelectMultipleField('Users', required=True)
+    associated_users = AutoCompleteSelectMultipleField('Users', required=True, label="People")
     workday_fund = WorkdayFundField(required=False)
     worktag = forms.CharField(required=False, help_text='Ends in two letters, such as -AG, -CC, -GF, -GR or -DE')
 
@@ -1307,7 +1293,7 @@ class OrgXFerForm(forms.ModelForm):
         self.helper.layout = Layout(
             'new_user_in_charge',
             FormActions(
-                Submit('save', 'Submit transfer'),
+                Submit('save', 'Ask to transfer'),
             )
         )
         super().__init__(*args, **kwargs)
@@ -1354,7 +1340,7 @@ class SelfServiceOrgRequestForm(forms.Form):
 
     client_name = forms.CharField(max_length=128, label="Organization name", help_text='Such as Lens & Lights.')
     email = forms.EmailField(help_text='Your exec board alias, such as lnl@wpi.edu.')
-    address = forms.CharField(widget=forms.Textarea, help_text='Such as Campus Center 339.')
+    address = forms.CharField(widget=forms.Textarea(attrs={'rows': 3}), help_text='Such as Campus Center 339.')
     phone = forms.CharField(max_length=15, help_text='Such as (508) 555-0100.')
 
 
@@ -1365,7 +1351,7 @@ class WorkdayForm(forms.ModelForm):
         self.helper = FormHelper()
         self.helper.layout = Layout(
             'workday_fund',
-            Field('worktag', placeholder='e.g. 1234-CC'),
+            Field('worktag', placeholder='Such as 1234-CC'),
             'workday_form_comments',
             FormActions(
                 Submit('submit', 'Pay'),
@@ -1402,7 +1388,7 @@ class MKHoursForm(forms.ModelForm):
             Field('hours'),
             Field('service'),
             FormActions(
-                Submit('save', 'Save changes'),
+                Submit('save', 'Add hours'),
             )
         )
         super().__init__(*args, **kwargs)
@@ -1540,13 +1526,14 @@ class PositionForm(forms.ModelForm):
     (``events.crew.may_be_chief``) is stopped once, and saved when *Save anyway* is ticked (``CrewFormSet``)."""
     needs_anyway = False  # this row was stopped for a crew chief who isn't usually one
     person = AutoCompleteSelectField('Users', required=False)
-    department = forms.ModelChoiceField(queryset=Category.objects.all(), label="Department", required=False)
+    department = forms.ModelChoiceField(queryset=Category.objects.all(), label="Department", required=False,
+                                        empty_label="Choose one")
     role = forms.CharField(max_length=64, required=False, label="Role",
                            help_text="Their job, such as LD or A1.")
     lead = forms.BooleanField(required=False, label="Lead",
                               help_text="In charge of the department. Crew chiefs only, and only a label.")
     call_time = SplitDateTimeField(required=False, label="Call time",
-                                   help_text="Optional. Leave it empty when nobody gave them a time.")
+                                   help_text="Leave it empty when nobody gave them a time.")
 
     class Meta:
         model = Position
@@ -1650,9 +1637,9 @@ class CrewFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
 
 class ChooseForm(forms.Form):
     """Which of the people who asked for a wanted crew row gets it. Someone who isn't usually a crew chief is stopped once
-    for a chief's row, and gets it when *Give it to them anyway* is ticked."""
-    person = forms.ChoiceField(label="Give it to", widget=forms.RadioSelect)
-    anyway = forms.BooleanField(label="Give it to them anyway", required=False)
+    for a chief's row, and gets it when *Assign them anyway* is ticked."""
+    person = forms.ChoiceField(label="Assign to", widget=forms.RadioSelect)
+    anyway = forms.BooleanField(label="Assign them anyway", required=False)
 
     def __init__(self, *args, people, **kwargs):
         super().__init__(*args, **kwargs)
@@ -1758,7 +1745,7 @@ class ServicesForm(SinceOpened, forms.Form):
     extras (those the price list offers, as a number or a tick).
 
     ``charges`` (``adjust_event_charges``) opens the services, their order and the extras; ``text``
-    (``edit_event_text``) opens the notes and answers. Someone with only ``text`` sees the services and extras as text.
+    (``edit_event_text``) opens the notes and answers. Someone with only ``text`` sees the booked services as text.
     An extra belongs to its category, not to any one service.
 
     Two people have changed the same box when both dragged the services into another order, however few of them each
@@ -2041,7 +2028,7 @@ class CopyForm(forms.Form):
                                                         'weekday next year.', widget=forms.DateInput(attrs={'type': 'date'}),
                            validators=[not_the_last_year])
     location = GroupedModelChoiceField(
-        queryset=Location.objects.filter(show_in_wo_form=True).select_related('building'), label="Place",
+        queryset=Location.objects.filter(show_in_wo_form=True).select_related('building'), label="Location",
         group_by_field="building", group_label=lambda group: group.name)
     starts_as = forms.ChoiceField(label="Status")
     visibility = forms.ChoiceField(label="Who can see it", required=False)
@@ -2081,7 +2068,7 @@ class CopyForm(forms.Form):
                 (copying.AS_IT_WAS, "The usual for each event, and any an officer hid stays hidden"),
                 (copying.USUAL, "The usual for every event, once it's confirmed"), *Visibility.choices]
             self.fields['visibility'].initial = copying.AS_IT_WAS
-            self.fields['visibility'].help_text = "Public to Officers only sets every event in the group, straight away."
+            self.fields['visibility'].help_text = "Any other choice sets every event in the group, straight away."
         else:
             self.fields['visibility'].choices = [
                 (copying.USUAL, "The usual for %s: %s, once it's confirmed" % (
@@ -2169,6 +2156,12 @@ class AttachmentForm(forms.ModelForm):
     def __init__(self, event, *args, **kwargs):
         self.event = event
         super().__init__(*args, **kwargs)
+
+    def full_clean(self):
+        """A link or file that was refused is empty to the model, which would then ask for one as well."""
+        super().full_clean()
+        if {'attachment', 'link'} & self.errors.keys():
+            self.errors.pop(forms.forms.NON_FIELD_ERRORS, None)
 
     def save(self, commit=True):
         obj = super().save(commit=False)
@@ -2300,7 +2293,7 @@ class EventOccurrenceForm(forms.ModelForm):
     start = SplitDateTimeField()
     end = SplitDateTimeField()
     location = GroupedModelChoiceField(
-        queryset=Location.objects.all(), required=False, group_by_field="building", group_label=lambda group: group.name)
+        queryset=Location.objects.all(), required=False, empty_label="The event's own", group_by_field="building", group_label=lambda group: group.name)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -2319,16 +2312,16 @@ class SurveyForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.questions = {'question_%d' % question.pk: question for question in questions}
         layout = []
-        for index, (name, question) in enumerate(self.questions.items()):
+        for name, question in self.questions.items():
             if question.is_rating:
                 field = forms.TypedChoiceField(choices=question.options, coerce=int, widget=SurveyCustomRadioSelect)
             elif question.type == question.Type.CHOICE:
-                field = forms.ChoiceField(choices=[('', 'Please select...'), *question.options], required=False)
+                field = forms.ChoiceField(choices=[('', 'Choose one'), *question.options], required=False)
             else:
                 field = forms.CharField(widget=forms.Textarea(attrs={'rows': 4}), required=False)
             field.label = question.text
             self.fields[name] = field
-            layout.append(Div(name, css_class='striped' if index % 2 == 0 else ''))
+            layout.append(Div(name))
         self.helper = FormHelper()
         self.helper.form_class = "custom-survey-form"
         self.helper.layout = Layout(*layout, FormActions(Submit('save', 'Send answers')))
@@ -2403,7 +2396,7 @@ class CrewCheckoutForm(forms.Form):
         self.helper.form_class = "lnl-checkin-form"
         self.helper.form_method = "post"
         self.helper.layout = Layout(
-            HTML('<h2 class="h3 mb-3">Does this look correct?</h2>'),
+            HTML('<h2 class="lnl-section-title">Does this look correct?</h2>'),
             Field('checkin', css_class="mb-2"),
             Field('checkout', css_class="mb-2"),
             FormActions(Submit('save', 'Next', css_class='w-100')))
@@ -2412,8 +2405,7 @@ class CrewCheckoutForm(forms.Form):
         cleaned_data = super().clean()
         came, left = cleaned_data.get('checkin'), cleaned_data.get('checkout')
         if left and left > timezone.now():
-            raise ValidationError('Ha, nice try. Unless you\'ve figured out time travel, you cannot submit a '
-                                  'checkout time in the future.')
+            raise ValidationError("That's in the future. Put when you left, or now.")
         if came and left and left < came:
             raise ValidationError("You can't have left before you came.")
         return cleaned_data
@@ -2439,11 +2431,11 @@ class CheckoutHoursForm(forms.Form):
         self.helper.form_class = "lnl-checkin-form"
         self.helper.form_method = "post"
         self.helper.layout = Layout(
-            HTML('<h2 class="h3">What did you work on?</h2>'
+            HTML('<h2 class="lnl-section-title">What did you work on?</h2>'
                  '<p>You were here for <strong>%s</strong>. Split that between what you helped with. General is '
                  'for anything else.</p>' % self.total_words),
             *self.categories,
-            FormActions(Submit('save', 'Check out' if retime else 'Save', css_class='w-100')))
+            FormActions(Submit('save', 'Check out' if retime else 'Save changes', css_class='w-100')))
         if retime:
             self.helper.layout.append(HTML('<p class="mt-3 text-center"><a href="?again=1">Change the times</a></p>'))
 
@@ -2478,7 +2470,7 @@ class BulkCheckinForm(forms.Form):
         'not-involved': ('warning', "Not checked in. Only the people working on this event can check in to it. A crew "
                                     "chief can add their hours afterwards."),
         'checkout-success': ('success', "Bye. Thanks for your help!"),
-        'fail': ('danger', "Invalid ID"),
+        'fail': ('danger', "Nobody has that WPI ID. Swipe again, or type it."),
     }
 
     def __init__(self, *args, **kwargs):
@@ -2491,7 +2483,7 @@ class BulkCheckinForm(forms.Form):
         self.helper.form_action = ""
         output = HTML("")
         if result:
-            color, words = self.RESULTS.get(result, ('danger', "An unknown error occurred."))
+            color, words = self.RESULTS.get(result, ('danger', "That didn't work. Swipe again."))
             output = HTML('<div class="alert alert-%s lnl-bulk-result" role="status">%s</div>' % (color, words))
         # The result sits above the box, where the keyboard of a phone or tablet doesn't cover it.
         self.helper.layout = Layout(

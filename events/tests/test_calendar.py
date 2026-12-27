@@ -541,7 +541,7 @@ class CalendarNotePageTests(ViewTestCase):
         self.assertEqual(self.client.get(url).status_code, 403)
         self.allow('view_events', 'add_calendarnote')
         self.assertContains(self.client.get(reverse('events:calendar')), 'Add notes')
-        self.assertEqual(len(self.client.get(url).context['formset'].forms), 3)
+        self.assertEqual(len(self.client.get(url).context['formset'].forms), 1)
         answer = self.rows({'title': 'Spring break', 'start': '2027-03-06', 'end': '2027-03-14', 'audience': 'public'},
                            {'title': 'Reading day', 'start': '2027-02-23', 'audience': 'members'},
                            {'audience': 'public'})  # an empty row, as the page starts with

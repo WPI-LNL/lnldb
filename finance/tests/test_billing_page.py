@@ -693,7 +693,7 @@ class BillingPageTests(ViewTestCase):
         resp = self.client.get(self.url + '?stage=waiting-on-approval&fy=all')
         self.assertContains(resp, reverse('finance:bill-paid', args=[gala.pk, made.pk]))
         self.assertContains(resp, 'Mark paid…')
-        self.assertContains(resp, 'not recorded')
+        self.assertContains(resp, 'Not recorded')
         self.assertContains(resp, reverse('finance:bill-isd', args=[gala.pk, made.pk]))
 
     def test_no_bill_needed_tab(self):

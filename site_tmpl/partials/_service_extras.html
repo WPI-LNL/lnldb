@@ -5,13 +5,13 @@
 {% load finance_extras %}
 {# No lnl-table-wrap: its columns have set widths, and a box in the wrap is kept wider than this one's on a phone. #}
 <table class="table lnl-table lnl-extras-table align-middle mb-0">
-    <thead><tr><th>Extra</th><th class="lnl-num">Each</th><th class="lnl-num">How many</th></tr></thead>
+    <thead><tr><th scope="col">Extra</th><th scope="col" class="lnl-num">Each</th><th scope="col" class="lnl-num">How many</th></tr></thead>
     <tbody>
         {% for extra in extras %}
             <tr>
                 <td><label for="{{ extra.field.id_for_label }}">{{ extra.extra.name }}</label>{% if extra.extra.desc %}<div class="small text-body-secondary">{{ extra.extra.desc }}</div>{% endif %}</td>
                 <td class="lnl-num">{{ extra.price|money }}</td>
-                <td class="lnl-num">{% if extra.extra.checkbox %}<span class="form-check d-inline-block">{{ extra.field }}</span>{% else %}{{ extra.field }}{% endif %}{% if extra.field.errors %}<div class="invalid-feedback d-block">{{ extra.field.errors|join:" " }}</div>{% endif %}</td>
+                <td class="lnl-num{% if extra.field.errors %} lnl-has-error{% endif %}">{% if extra.extra.checkbox %}<span class="form-check d-inline-block">{{ extra.field }}</span>{% else %}{{ extra.field }}{% endif %}{% if extra.field.errors %}<div class="invalid-feedback d-block" id="{{ extra.field.auto_id }}_error">{{ extra.field.errors|join:" " }}</div>{% endif %}</td>
             </tr>
         {% endfor %}
     </tbody>

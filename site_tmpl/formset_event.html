@@ -6,15 +6,16 @@
     formset_table tag, and list_title and page_title if the view sets no msg.
 {% endcomment %}
 
-{% block title %}{% block list_title %}{{ msg }}{% endblock %} for "{{ event }}" | Lens and Lights at WPI{% endblock %}
+{% block title %}{% block list_title %}{{ msg }}{% endblock %} | {{ event }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{{ event }}</span>{% endblock %}
 
 {% block page %}
     <form method="post" action="" class="lnl-form-inline" enctype="multipart/form-data">
         {% csrf_token %}
         {% block list_table %}{% endblock %}
-        <div class="form-actions"><input name="save" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit"></div>
+        <div class="lnl-form-actions"><input name="save" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit"></div>
     </form>
     {% include 'partials/_form_cancel.html' %}
 {% endblock %}

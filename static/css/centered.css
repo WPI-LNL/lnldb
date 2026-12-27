@@ -17,17 +17,17 @@
     text-align: center;
     padding: 2rem 1rem;
     opacity: 1;
-    transition: opacity 1s ease;
+    transition: opacity 0.25s ease;
 }
 
 .lnl-centered .lnl-centered-page.lnl-leaving {
     opacity: 0;
 }
 
-.lnl-centered .lnl-centered-page h1 {
-    font-size: 2.5em;
-    font-weight: 700;
-}
+/* The site's type scale: the one thing a screen says is at the record size, and a card's or the wizard's title at a page title's. */
+.lnl-centered h1 { font-size: var(--lnl-fs-record); font-weight: 600; text-wrap: balance; }
+.lnl-centered :is(.lnl-signed-out-card, .lnl-onboard-page) h1 { font-size: var(--lnl-fs-title); }
+.lnl-centered h2 { font-size: var(--lnl-fs-section); font-weight: 600; }
 
 /* The welcome screen's title, subtitle and buttons fade in one after another, all there within a second: the screen
    comes back at every login until the wizard is done, and a button that can't be seen can still be pressed. */
@@ -47,6 +47,19 @@
     animation: lnl-fadein 0.4s ease 0.6s forwards;
 }
 
+/* Get started is LNL's yellow, the one button on the site that is. */
+.lnl-centered #start {
+    --bs-btn-color: var(--lnl-navbar);
+    --bs-btn-bg: var(--lnl-yellow);
+    --bs-btn-border-color: var(--lnl-yellow);
+    --bs-btn-hover-color: var(--lnl-navbar);
+    --bs-btn-hover-bg: var(--lnl-yellow-soft);
+    --bs-btn-hover-border-color: var(--lnl-yellow-soft);
+    --bs-btn-active-color: var(--lnl-navbar);
+    --bs-btn-active-bg: var(--lnl-yellow-soft);
+    --bs-btn-active-border-color: var(--lnl-yellow-soft);
+}
+
 .lnl-centered input:read-only {
     cursor: not-allowed;
 }
@@ -63,15 +76,6 @@
     .lnl-centered #skip {
         animation: none;
         opacity: 1;
-    }
-}
-
-@media (max-width: 400px) {
-    .lnl-centered .lnl-centered-page h1 {
-        font-size: 1.8em;
-    }
-    .lnl-centered h2 {
-        font-size: 1.2em;
     }
 }
 
@@ -97,7 +101,7 @@
 /* Sign in with Microsoft: the site's main button, with Microsoft's four squares on a white tile so their colors read
    on the blue (Microsoft's guidelines ask for the logo on white or light gray). */
 .lnl-centered .lnl-login-sso { display: flex; align-items: center; justify-content: center; gap: 0.6rem; }
-.lnl-centered .lnl-login-sso-mark { display: inline-flex; padding: 0.2rem; border-radius: 0.2rem; background-color: var(--bs-white); }
+.lnl-centered .lnl-login-sso-mark { display: inline-flex; padding: 0.2rem; border-radius: var(--bs-border-radius-sm); background-color: var(--bs-white); }
 .lnl-centered .lnl-login-sso-mark img { width: 1rem; height: 1rem; }
 .lnl-centered .lnl-signed-out .asteriskField { display: none; }
 /* The links under the form answer a finger as far out as a button does. */

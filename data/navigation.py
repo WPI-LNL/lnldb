@@ -163,7 +163,7 @@ def _sees_temp_ids(user):
 
 
 def _is_lnl(user):
-    """ Anyone in LNL: who the My radios pages let in (accounts.views.my_radios). """
+    """ Anyone in LNL: who the My radios pages let in (accounts.views.my_radios), and who has preferences to set. """
     return user.is_lnl
 
 
@@ -198,7 +198,7 @@ EVENT_VIEWS = [
     Link('Accepted', 'events:list', 'events.view_events', query={'status': 'accepted'}, group='stage'),
     Link('Confirmed', 'events:list', 'events.view_events', query={'status': 'confirmed'}, group='stage'),
     Link('Open', 'events:list', 'events.view_events', query={'status': 'open'}, group='stage'),
-    Link('Pending review', 'events:list', 'events.review_event', query={'status': 'pending-review'}, group='stage'),
+    Link('Waiting for review', 'events:list', 'events.review_event', query={'status': 'pending-review'}, group='stage'),
     Link('Closed', 'events:list', 'events.view_events', query={'status': 'closed'}, group='stage'),
     Link('Gear still out', 'events:list', 'events.view_events', query={'status': 'gear-out'}, group='all'),
     Link('Called off', 'events:list', 'events.view_events', query={'status': 'called-off'}, group='all'),
@@ -244,13 +244,13 @@ AREAS = [
         Tab('Open positions', 'events:open-positions', 'events.view_events', paths=('/db/events/open-positions/',)),
         Tab('Programs', 'events:programs', 'events.view_events',
             paths=('/db/events/programs/', '/db/events/groups/'), actions=[
-                Link('New program', 'events:program-new', 'events.edit_event_groups', icon='folder-plus'),
-                Link('New group', 'events:group-new', 'events.edit_event_groups', icon='collection'),
+                Link('Add program', 'events:program-new', 'events.edit_event_groups', icon='folder-plus'),
+                Link('Add group', 'events:group-new', 'events.edit_event_groups', icon='collection'),
             ]),
         Tab('Clients', 'orgs:list', 'events.view_org', paths=('/db/clients/',), actions=[
             Link('Add client', 'orgs:add', ADD_CLIENT, icon='building-add'),
             # Someone who may see clients but not add one asks for one.
-            Link('Request an organization', 'my:org-request', lambda u: not ADD_CLIENT(u), icon='plus-lg'),
+            Link('Request an organization', 'my:org-request', lambda u: not ADD_CLIENT(u), icon='building-add'),
         ]),
         Tab('Surveys', 'survey-dashboard', 'events.view_posteventsurveyresults'),
     ], actions=[
@@ -310,7 +310,7 @@ AREAS = [
     Area('meetings', 'Meetings', paths=('/db/meetings/',), tabs=[
         Tab('Meetings', 'meetings:list', 'meetings.list_mtgs', names=('meetings:*',)),
     ], actions=[
-        Link('New meeting', 'meetings:new', 'meetings.create_mtg', icon='plus-lg'),
+        Link('Add meeting', 'meetings:new', 'meetings.create_mtg', icon='plus-lg'),
     ]),
     Area('equipment', 'Equipment', paths=('/db/laptops/',), tabs=[
         Tab('Laptops', 'laptops:list', 'devices.view_laptop', paths=('/db/laptops/',)),
@@ -327,7 +327,7 @@ AREAS = [
             Link('Showings', 'projection:film-showings', 'projection.view_filmshowing'),
         ], actions=[
             Link('Bulk add films', 'projection:add-films', 'projection.add_bulk_events', icon='collection-play'),
-            Link('New film showing', 'projection:film-showing-new', 'projection.add_filmshowing', icon='plus-lg')]),
+            Link('Add film showing', 'projection:film-showing-new', 'projection.add_filmshowing', icon='plus-lg')]),
         Tab('Projectionists', views=[
             Link('By PIT', 'projection:grid', 'projection.view_pits', group='list'),
             Link('Simple list', 'projection:list', 'projection.view_pits', group='list'),
@@ -390,7 +390,8 @@ AREAS = [
 #: The menu under the person's name, which search's "Go to" offers too: label, address for this person, who sees it.
 ACCOUNT = [
     ('Profile', lambda user: reverse('accounts:detail', args=[user.pk]), None),
-    ('Preferences', lambda user: reverse('accounts:preferences'), None),
+    # News about crewing and meetings, so not offered to a client. The page opens for anyone who has its address.
+    ('Preferences', lambda user: reverse('accounts:preferences'), _is_lnl),
     ('Office hours', lambda user: reverse('my:office-hours'), 'events.manage_hours'),
     ('Admin site', lambda user: reverse('admin:index'), lambda user: user.is_staff),
 ]
@@ -476,6 +477,8 @@ def _views_row(request, tab, view_name):
     """
     user = request.user
     visible = tab.visible_views(user)
+    if len(visible) < 2:
+        return []  # one list is nothing to choose between, and the lit tab names it
     current = None
     for v in visible:
         if v.matches_name(view_name) and all(request.GET.get(k) == val for k, val in v.query.items()):
@@ -586,7 +589,10 @@ SYNONYMS = {
     'Checkout': ('radio checkout', 'radios', 'charger', 'muc', 'borrow a radio'),
     'Secretary': ('membership', 'activate', 'deactivate', 'shame'),
     'Meetings': ('meeting', 'attendance', 'gbm', 'exec'),
-    'New meeting': ('add meeting', 'create meeting', 'schedule meeting'),
+    'Add meeting': ('new meeting', 'create meeting', 'schedule meeting'),
+    'Add program': ('new program', 'create program'),
+    'Add group': ('new group', 'create group'),
+    'Add film showing': ('new film showing', 'create film showing'),
     'Laptops': ('laptop', 'passwords', 'password'),
     'Needs a chief': ('cc', 'crew chief', 'unstaffed'),
     'Upcoming': ('calendar', 'schedule', 'soon'),
@@ -596,7 +602,7 @@ SYNONYMS = {
     'Profile': ('me', 'my account'),
     'Office hours': ('office', 'hours'),
     'My events': ('my events', 'crew hours', 'cc report'),
-    'Pending review': ('billing review', 'review'),
+    'Waiting for review': ('billing review', 'pending review', 'review'),
 }
 
 

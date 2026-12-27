@@ -71,6 +71,7 @@
     <div class="container-fluid content">
         {# What the skip link at the top goes to: the messages and the page, without the footer. #}
         <main id="lnl-page">
+        <div class="container-fluid">
         {% if messages %}
             {% for message in messages %}
             <div class="alert {% if message.tags %}alert-{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
@@ -81,18 +82,13 @@
         {% endif %}
 
         {% if request.user.is_authenticated and not request.user.is_complete %}
-            <div class="alert alert-warning alert-dismissible fade show" role="alert">
-                <strong>It seems you haven't finished your profile.
-                    {% if request.user.is_lnl and not request.user.onboarded %}
-                        <a href="{% url 'accounts:onboarding-wizard' %}">Get Started.</a>
-                    {% else %}
-                        <a href="{% url 'accounts:update' request.user.pk %}">Enter contact info.</a>
-                    {% endif %}</strong>
+            <div class="alert alert-warning alert-dismissible fade show" role="status">
+                <strong>Your profile isn't finished.
+                    <a href="{% if request.user.is_lnl and not request.user.onboarded %}{% url 'accounts:onboarding-wizard' %}{% else %}{% url 'accounts:update' request.user.pk %}{% endif %}">Finish it</a></strong>
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
         {% endif %}
 
-        <div class="container-fluid">
         {% block content %}
         {% endblock %}
         </div>

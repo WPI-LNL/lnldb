@@ -107,6 +107,8 @@ class OneEventsRows(GrowingPages):
                 event.org.add(org())
         self.allow('view_events')
         self.assertQueriesHold(event.get_absolute_url(), add)
+        self.allow('view_event_reports', 'view_member')  # an active member
+        self.assertQueriesHold(event.get_absolute_url(), add)
         self.user.is_superuser = True
         self.user.save()
         self.assertQueriesHold(event.get_absolute_url(), add)

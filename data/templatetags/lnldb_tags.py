@@ -170,14 +170,15 @@ def lnl_caps(text):
     return re.sub(r'lnl', 'LNL', text, flags=re.IGNORECASE)
 
 
-def pager_context(request, page, window=2, param='page', params=None):
+def pager_context(request, page, window=2, param='page', params=None, at=''):
     """
     What the page links under a long list need: first and last, the pages either
     side of this one, previous and next, and the rest of the querystring for the
     "Go to page" box. Every link keeps the list's other parameters (search,
     sort, filters; or ``params``, a QueryDict) and swaps only the page, which
-    ``param`` names. Shared by every paginated list, so they all page the same
-    way (#978).
+    ``param`` names. ``at`` is the id on the page every link comes back to, for a
+    list that isn't at the top. Shared by every paginated list, so they all page
+    the same way (#978).
     """
     from django.http import QueryDict
     if params is None:
@@ -186,7 +187,7 @@ def pager_context(request, page, window=2, param='page', params=None):
     rest = params.urlencode()
 
     def url(number):
-        return '?%s=%d%s' % (param, number, '&' + rest if rest else '')
+        return '?%s=%d%s%s' % (param, number, '&' + rest if rest else '', '#' + at if at else '')
 
     last = page.paginator.num_pages
     shown = sorted({1, last} | set(range(max(1, page.number - window), min(last, page.number + window) + 1)))
@@ -201,6 +202,7 @@ def pager_context(request, page, window=2, param='page', params=None):
     return {
         'page': page,
         'param': param,
+        'at': at,
         'links': links,
         'previous_url': url(page.previous_page_number()) if page.has_previous() else None,
         'next_url': url(page.next_page_number()) if page.has_next() else None,
@@ -209,9 +211,11 @@ def pager_context(request, page, window=2, param='page', params=None):
 
 
 @register.inclusion_tag('partials/_pager.html', takes_context=True)
-def pager(context, page, window=2):
-    """ ``{% pager page %}``: the page links and "Go to page" box under a long list. Nothing for one page. """
-    return pager_context(context.get('request'), page, window)
+def pager(context, page, window=2, param='page', at=''):
+    """ ``{% pager page %}``: the page links and "Go to page" box under a long list. Nothing for one page. On a page with
+    several lists each has its own ``param`` in the address and comes back to its own place, the id ``at``:
+    ``{% pager hours param='hours' at='worked' %}``. """
+    return pager_context(context.get('request'), page, window, param, at=at)
 
 
 @register.inclusion_tag('partials/_pager.html')
@@ -342,14 +346,23 @@ def formset_table(formset, add_label='Add a line', **columns):
     share_choices([*formset, empty], columns)
 
     def row(form):
-        errors = [('', error) for error in form.non_field_errors()]
-        errors += [(columns[name], error) for name in columns for error in form[name].errors]
-        errors += [(field.label, error) for field in form.hidden_fields() for error in field.errors]
+        # A box's errors are one entry with the id Django points the box at, so a screen reader reads them with it.
+        errors = [('', error, '') for error in form.non_field_errors()]
+        errors += [(columns[name], ' '.join(form[name].errors), form[name].auto_id + '_error')
+                   for name in columns if form[name].errors]
+        errors += [(field.label, error, '') for field in form.hidden_fields() for error in field.errors]
         return {'form': form, 'cells': cells(form), 'errors': errors}
 
     def cells(form):
         # Each box with its column's name, which a phone shows over the box in place of the table's head.
-        return [(columns[name], line_cell(form[name], columns[name])) for name in columns]
+        return [(columns[name], cell(form[name], columns[name])) for name in columns]
+
+    def cell(bound, label):
+        # The help has no room to be seen, but Django points the box at it by this id.
+        if not bound.help_text:
+            return line_cell(bound, label)
+        return format_html('{}<span class="visually-hidden" id="{}_helptext">{}</span>', line_cell(bound, label),
+                           bound.auto_id, bound.help_text)
 
     return {
         'formset': formset,
@@ -412,18 +425,16 @@ def form_back(context, form=None):
     Where "Cancel" on a form page goes (#329): the ``back_url`` the view gave, else
     the page of the record being edited, else the list the open tab shows (a new
     record has no page yet, and guessing from the browser's history sends people
-    round in circles). Empty only on a page with no tab.
+    round in circles). ``back_tab`` is the tab of the record's page the form belongs to ("crew"), to come back to it.
+    Empty only on a page with no tab.
     """
     if context.get('back_url'):
         return context['back_url']
-    for name in RECORD_NAMES:
-        url = record_url(context.get(name))
-        if url:
-            return url
     form = form if form is not None else context.get('form')
-    url = record_url(getattr(form, 'instance', None))
-    if url:
-        return url
+    for record in [context.get(name) for name in RECORD_NAMES] + [getattr(form, 'instance', None)]:
+        url = record_url(record)
+        if url:
+            return url + ('#%s' % context['back_tab'] if context.get('back_tab') else '')
     # A new record has no page yet: back to the list it belongs to (the open tab).
     tab = current_tab(context)
     return tab.url if tab else ''
@@ -444,7 +455,8 @@ def form_back_link(context):
     if not label:
         form = context.get('form')
         records = [context.get(name) for name in RECORD_NAMES] + [getattr(form, 'instance', None)]
-        label = next((str(r) for r in records if r is not None and record_url(r) == url), None)
+        page = url.removesuffix('#%s' % context.get('back_tab'))
+        label = next((str(r) for r in records if r is not None and record_url(r) == page), None)
     if not label:
         tab = current_tab(context)
         label = tab.label if tab and tab.url == url else None

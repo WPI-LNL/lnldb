@@ -30,7 +30,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function showRow(id, shown) {
         const row = document.getElementById(id);
-        if (row) row.hidden = !shown;
+        if (!row) return;
+        row.hidden = !shown;
+        row.dataset.settled = '';  // until now lnl-theme.css kept the sub-type off the page, so nothing jumps
     }
 
     function showSubtypes() {

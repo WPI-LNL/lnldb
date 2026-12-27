@@ -33,6 +33,8 @@ How it works
   an event's bill, an old saved quote or a multi-bill to get the HTML instead. A multi-bill gives its own page only,
   and the bills of several events in one PDF don't take it. ``?estimate=1`` on an event's bill prints ESTIMATE in a
   quote's corner.
+- **A long table says its headings on every page.** The projectionist list and the pull list have ``repeat="1"`` on the
+  table, xhtml2pdf's own attribute for it.
 - **The club's address, phone and emails** come from *Club details*, and the paragraph on a quote from *Event rules*, both
   in the admin.
 - **Static files only.** ``link_callback`` and ``url_fetcher`` let the engines read the site's own static files: nothing

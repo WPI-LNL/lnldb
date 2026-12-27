@@ -2,6 +2,8 @@
     The one layout every HTML email shares (docs/reference/emails.rst, "Email layout"). Styles are written inline,
     because mail clients drop some or all of a <style> block; the block below only adds what can't be inline. An email
     fills in `content`, and may change `title` (the heading, the subject by default) and `unsub` (an opt-out link).
+    A table of events is `lnl-events`, its heading row `lnl-events-head`: on a phone each event is a stack with no
+    headings. A label only the stack needs is `lnl-phone`. A mail client that drops the block shows the table.
     Its own pieces come from emails/parts/: title, heading, button and the event's details.
 {% endcomment %}<!DOCTYPE html>
 <html lang="en">
@@ -10,11 +12,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     <meta name="supported-color-schemes" content="light">
-    <title>{{ subject|default:"WPI Lens and Lights" }}</title>
+    <title>{% firstof subject object.subject "WPI Lens and Lights" %}</title>
     <style>
         :root { color-scheme: light; supported-color-schemes: light; }
         a { color: #0b57d0; }
-        @media (max-width: 480px) { .lnl-pad { padding-left: 16px !important; padding-right: 16px !important; }{% block phone_styles %}{% endblock %} }
+        @media (max-width: 480px) {
+            .lnl-pad { padding-left: 16px !important; padding-right: 16px !important; }
+            .lnl-events, .lnl-events tbody, .lnl-events tr, .lnl-events td { display: block !important; }
+            .lnl-events tr.lnl-events-head { display: none !important; }
+            .lnl-events tr { padding: 10px 0 !important; border-bottom: 1px solid #d9d9d9 !important; }
+            .lnl-events td { padding: 0 !important; border: 0 !important; }
+            .lnl-events a { display: inline-block !important; padding: 9px 0 !important; font-size: 16px !important; }
+            .lnl-phone { display: inline !important; }
+        }
     </style>
 </head>
 <body style="margin:0; padding:0; background-color:#e6e6e6;">

@@ -4,7 +4,7 @@ reason, who called it off). ``events/notices.py`` says who hears.
 
 Confirming and reviewing have pages of their own, because an officer corrects the event while doing them. Declining,
 canceling, reopening and *Not ours* have views of their own too (``denial``, ``cancel``, ``reopen``, ``mark_not_ours``).
-Everything else is ``step``. All but confirming, reviewing and declining draw ``event_step.html``: one page with the
+Everything else is ``step``. All but confirming and reviewing draw ``event_step.html``: one page with the
 warnings, a box for a reason and a button.
 """
 from django.contrib import messages
@@ -18,9 +18,10 @@ from django.urls.base import reverse
 from django.utils import timezone
 from reversion import create_revision
 
+from data.templatetags.lnldb_tags import form_sections
 from events import clients, moving, pricing, workflow
 from events.checkin import last_end
-from events.forms import CancelForm, EventApprovalForm, EventDenialForm, EventReviewForm, ReopenForm, StepForm
+from events.forms import CancelForm, EventApprovalForm, EventReviewForm, ReopenForm, StepForm
 from events.models import BaseEvent, Event2019, StatusChange
 from events.reports import WHO_OWES, with_departments
 from events.states import NOT_OFF, REVIEWABLE, SETTLED, UNDECIDED, State
@@ -30,8 +31,8 @@ from helpers.revision import set_revision_comment
 #: What each move is called on its button, and said to do on its page: ``(from, to): (button, sentence)``.
 WORDS = {
     (State.EXPECTED, State.REQUESTED): ("The client has asked", "The client has now asked for this event."),
-    (State.EXPECTED, State.ACCEPTED): ("Accept", "LNL will do this event. The client hasn't committed yet."),
-    (State.REQUESTED, State.ACCEPTED): ("Accept", "LNL will do this event. The client hasn't committed yet."),
+    (State.EXPECTED, State.ACCEPTED): ("Accept event", "LNL will do this event. The client hasn't committed yet."),
+    (State.REQUESTED, State.ACCEPTED): ("Accept event", "LNL will do this event. The client hasn't committed yet."),
     (State.ACCEPTED, State.REQUESTED): ("Back to requested", "LNL hasn't agreed to this event after all."),
     (State.CONFIRMED, State.ACCEPTED): ("Back to accepted", "The client isn't committed to this event after all."),
     (State.CONFIRMED, State.HAPPENED): ("Mark as happened", "The event is over. This happens by itself once its end "
@@ -89,7 +90,7 @@ def buttons(user, event):
     if state in UNDECIDED and State.CONFIRMED in can:
         answers.append(button('Confirm', page('approve'), 'btn-primary'))
     if state in UNDECIDED and State.ACCEPTED in can:
-        answers.append(button('Accept', to_state(State.ACCEPTED), 'btn-outline-primary'))
+        answers.append(button('Accept', to_state(State.ACCEPTED)))
     if state == State.REQUESTED and State.DECLINED in can:
         answers.append(button('Decline', page('deny'), 'btn-outline-danger'))
     if state in REVIEWABLE and State.REVIEWED in can:
@@ -107,7 +108,7 @@ def buttons(user, event):
         # events only. An event on a multi-bill is billed there.
         if (event.kind.billable and not event.group_id and user.has_perm('events.bill_event')
                 and not event.multibillings.exists()):
-            main.append(button('Create bill', reverse('finance:bill-new', args=[event.pk]),
+            main.append(button('Add bill', reverse('finance:bill-new', args=[event.pk]),
                                'btn-outline-secondary' if event.billings.exists() else 'btn-primary'))
         before = can - {State.CLOSED}
         if before:
@@ -136,7 +137,7 @@ def _cautions_once_saved(event, form):
 def _confirm(request, event, form, step_form, cautions, before):
     """Confirm the event and save what the officer corrected on the way, then say so and return where to go next."""
     with transaction.atomic():
-        set_revision_comment("Approved", form)
+        set_revision_comment("Confirmed", form)
         # The move first, so one that is refused leaves the event as it was
         moved = _move(request, event, State.CONFIRMED, note=step_form.cleaned_data['note'],
                       keep_hidden=step_form.cleaned_data['keep_hidden'], cautions=cautions)
@@ -188,8 +189,10 @@ def approval(request, id):
             context['cautions'] = cautions
         else:  # the warnings stay on the page while a box is being fixed
             context['cautions'] = workflow.warnings_for(event, State.CONFIRMED)
-        # What to fix can be far down the page, which opens again at its top.
-        messages.warning(request, 'Not confirmed yet. Check the form and try again.')
+        trouble = [part for part in form_sections(form) if part['errors']]
+        if step_form.errors:
+            trouble.append({'key': 'confirm', 'title': "Confirm", 'errors': len(step_form.errors)})
+        context.update(trouble=trouble, to_fix=sum(part['errors'] for part in trouble))
     else:
         _warn_about_client(request, event)
         cautions = workflow.warnings_for(event, State.CONFIRMED)
@@ -231,14 +234,15 @@ def denial(request, id):
     refused = _check(request, event, State.DECLINED, workflow.DECLINE)
     if refused:
         return refused
-    form = EventDenialForm(request.POST or None, instance=event)
+    form = StepForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
-        set_revision_comment("Denied", form)
-        reason = form.cleaned_data['cancelled_reason'] or ''
-        if _move(request, event, State.DECLINED, note=reason):
+        set_revision_comment("Declined", None)
+        if _move(request, event, State.DECLINED, note=form.cleaned_data['note']):
             messages.info(request, 'Declined. Let the client know yourself.')
         return _detail(event)
-    return render(request, 'form_crispy.html', {'msg': "Decline event", 'form': form})
+    return render(request, 'event_step.html', {
+        'title': "Decline event", 'event': event, 'form': form, 'style': 'btn-outline-danger', 'button': "Decline event",
+        'sentence': "LNL says no to this event. The client isn't told, so tell them yourself."})
 
 
 def _reviewed_words(event, free):
@@ -295,10 +299,8 @@ def review(request, id):
             if sga and sga not in [caution.text for caution in cautions]:  # the payer was changed on this page
                 messages.warning(request, sga)
         return _detail(event, '#billing')
-    if form.errors:  # far down the page on a phone, which opens again at its top
-        messages.warning(request, 'Not reviewed yet. Check the form and try again.')
     return render(request, 'event_review.html', {
-        'h2': "Bill cancellation costs" if cancelled else "Review event for billing", 'event': event,
+        'h2': "Bill cancellation costs" if cancelled else "Review for billing", 'event': event,
         'reports': with_departments(event.submitted_reports),
         'formset': form, 'cautions': cautions, 'free': free and not event.group_id, 'cancelled': cancelled,
         'changed_since': changed_since}, status=409 if changed_since else 200)
@@ -322,7 +324,7 @@ def cancel(request, id):
                       else 'Event canceled.')
         return _detail(event)
     return render(request, 'event_step.html', {
-        'title': "Cancel event", 'event': event, 'form': form, 'danger': True, 'button': "Cancel event",
+        'title': "Cancel event", 'event': event, 'form': form, 'style': 'btn-danger', 'button': "Cancel event",
         'skip': "Keep the event",
         'sentence': "Canceling calls the event off. It stays on members' pages, marked canceled."})
 

@@ -29,7 +29,7 @@
                                 <a href="{% url 'finance:report' item.slug %}?{{ filter_state.querystring }}" class="btn btn-outline-secondary">View</a>
                                 {% if item.takes != 'request' %}
                                     <a href="{% url 'finance:report' item.slug %}?{{ filter_state.querystring }}&amp;format=csv" class="btn btn-outline-secondary">
-                                        <span class="bi bi-download"></span> CSV
+                                        <span class="bi bi-download" aria-hidden="true"></span> CSV
                                     </a>
                                 {% endif %}
                             </td>
@@ -44,7 +44,7 @@
                         <td data-col="actions" class="text-nowrap fin-report-actions">
                             <a href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}" class="btn btn-outline-secondary">View</a>
                             <a href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}&amp;format=csv" class="btn btn-outline-secondary">
-                                <span class="bi bi-download"></span> CSV
+                                <span class="bi bi-download" aria-hidden="true"></span> CSV
                             </a>
                         </td>
                     </tr>

@@ -6,8 +6,7 @@
 {% load finance_extras %}
 <tr class="{% if fr.is_projection %}lnl-row-projection{% endif %}">
     <td data-col="title">
-        <a href="{% url 'finance:fr-detail' fr.pk %}">{{ fr.name }}</a>
-        {% if fr.is_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
+        <a href="{% url 'finance:fr-detail' fr.pk %}">{{ fr.name }}</a>{% if fr.is_projection %} <span class="visually-hidden">(Projection)</span>{% endif %}
         {% if fr.closed %}<span class="lnl-tag">Closed</span>{% endif %}
     </td>
     <td data-label="Reference">{{ fr.reference|or_dash }}</td>
@@ -23,5 +22,4 @@
         {{ fr.total_received|money }}
         <div class="text-body-secondary">{{ fr.reimbursement_status }}</div>
     </td>
-    <td data-col="spacer"><a href="{% url 'finance:fr-detail' fr.pk %}" class="btn btn-outline-secondary" aria-label="Open {{ fr.name }}">&rsaquo;</a></td>
 </tr>

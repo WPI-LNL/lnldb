@@ -28,13 +28,17 @@ shapes. Light or dark is the site's own choice, both ways. ``site_tmpl/admin/pag
 - ``OrderedListAdmin``: a list with an order and an *Active* tick, both changed in the list.
 - ``KeepsMixin``: refuses to delete a row the site needs, from its page and from the list. ``kept`` gives the reasons and
   ``instead`` what to do. ``kept_by`` names the relations whose rows a deletion would take along or empty, such as an
-  event's crew. ``KeepsPurposeMixin`` keeps every row with a ``purpose``.
+  event's crew. ``KeepsPurposeMixin`` keeps every row with a ``purpose``. The page that refuses says what to do instead,
+  then why (``site_tmpl/helpers/admin_delete_confirmation.html``).
 - ``PicksMixin``: ``autocomplete_fields`` for whoever may open the list they search. Anyone else gets the plain menu, or a
   box for the number where the field is in ``raw_id_fields``.
 - ``CopiesMixin`` (part of ``VersionAdmin``): *Duplicate*, on a record's page and beside each row of its list. It opens
   the form for a new record filled in from that one, with the rows under it, and nothing is saved until the form is. What
   only one record can be, such as a purpose or the default, stays with the one copied, and so do its files. ``copies =
   False`` turns it off, as for events, money and other records of what happened.
+- ``KEPT_FILES``: the ``formfield_overrides`` of a list or an inline with a private file. Its box names the file as it was
+  uploaded, not where it is stored.
+- ``titled``: a filter under a title of its own, where the field's name isn't plain words.
 - ``flag_action``: sets a field on the ticked rows and records each one, which ``queryset.update`` doesn't.
 
 A list that sets ``name_in_pickers(row)`` says what its rows are called in those pickers, such as an event's name with its
@@ -167,9 +171,9 @@ permission. *Groups* only narrows a section in its usual place.
   Each has *Write notice*.
 - **Attendance to record** and **Minutes to write** (the Secretary's) list meetings of those types from the last 30
   days with nobody marked present, or with no open minutes, each with a button to the meeting's edit page.
-- **Active status changes** (the Secretary's) counts the Secretary dashboard's suggestions
+- **Active status changes** (the Secretary's) counts the Membership page's suggestions
   (``accounts.membership.membership_changes``): to activate, waiting on the PIT, missing a required category, to
-  deactivate, to associate and on Away, each linking to the dashboard where the names are.
+  deactivate, to associate and on Away, each linking to that page, where the names are.
 
 - **Temp IDs to put in** (the Advisor's) lists approved temp IDs, not physical cards, waiting to be put into WPI's
   system, soonest first, each linking to its request: the Temp IDs page's queue.

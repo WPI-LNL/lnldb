@@ -1,16 +1,17 @@
 {% extends 'base_admin.html' %}
 {% load crispy_forms_tags lnldb_tags %}
 
-{% block title %}{{ title }} | Lens and Lights at WPI{% endblock %}
+{% block title %}{{ title }}{% if item %} | {{ item }}{% endif %} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% form_back_link as back %}{% if back %}<a class="lnl-page-back" href="{{ back.0 }}">&larr; {{ back.1 }}</a>{% endif %}{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-form-page">
         {% csrf_token %}
+        {% include 'partials/_form_refused.html' with what=thing own_errors=True %}
         {% crispy form %}
-        <div class="mb-3">
-            <button type="submit" class="btn btn-primary">Save</button>
+        <div class="lnl-form-actions">
+            <button type="submit" class="btn btn-primary">{% if item %}Save changes{% else %}{{ title }}{% endif %}</button>
             <a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>
         </div>
     </form>

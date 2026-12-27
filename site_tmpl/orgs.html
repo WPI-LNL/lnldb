@@ -5,6 +5,7 @@
     archived ones behind a switch. People come here to find one client and
     open it, so the find box comes first. A delinquent client is marked next
     to the name, where the eye already is, instead of in a True / False column.
+    A phone shows only the name and the email; the rest is on the client's page.
 {% endcomment %}
 {% block title %}Clients | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Clients{% endblock %}
@@ -13,10 +14,12 @@
 {% block page %}
     <form class="lnl-filters d-print-none" method="get">
         {% if sees_archived %}
-            <span class="lnl-filter-label" id="f-archived">Show</span>
-            <div class="btn-group" role="group" aria-labelledby="f-archived">
-                <a class="btn btn-outline-secondary{% if not archived %} active" aria-current="true{% endif %}" href="?{% if category %}category={{ category }}{% endif %}">Current <span class="lnl-count">{{ current_count }}</span></a>
-                <a class="btn btn-outline-secondary{% if archived %} active" aria-current="true{% endif %}" href="?archived=1{% if category %}&amp;category={{ category }}{% endif %}" title="Clients taken off this list and the client pickers">Archived <span class="lnl-count">{{ archived_count }}</span></a>
+            <div class="lnl-filter">
+                <span class="lnl-filter-label" id="f-archived">Show</span>
+                <div class="btn-group" role="group" aria-labelledby="f-archived">
+                    <a class="btn btn-outline-secondary{% if not archived %} active" aria-current="true{% endif %}" href="?{% if category %}category={{ category }}{% endif %}">Current <span class="lnl-count">{{ current_count }}</span></a>
+                    <a class="btn btn-outline-secondary{% if archived %} active" aria-current="true{% endif %}" href="?archived=1{% if category %}&amp;category={{ category }}{% endif %}" title="Clients taken off this list and the client pickers">Archived <span class="lnl-count">{{ archived_count }}</span></a>
+                </div>
             </div>
             {% if archived %}<input type="hidden" name="archived" value="1">{% endif %}
         {% endif %}
@@ -30,7 +33,7 @@
             <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
         </div>
         {% if orgs %}
-            <div class="lnl-filter flex-grow-1">
+            <div class="lnl-filter">
                 <label for="client-find" class="visually-hidden">Find a client</label>
                 <input id="client-find" class="form-control lnl-find" type="search" placeholder="Find by name, email or contact"
                        data-lnl-find="#client-table" data-lnl-find-count="#client-count" data-lnl-find-none="#client-none" autocomplete="off">
@@ -38,14 +41,14 @@
         {% endif %}
     </form>
     {% if orgs %}
-        <div class="table-responsive">
+        <div class="lnl-table-wrap">
             <table class="table table-sm table-hover align-middle lnl-table lnl-pin-first" id="client-table">
                 <thead>
                     <tr>
                         <th scope="col">Client</th>
-                        <th scope="col">Category</th>
+                        <th scope="col" class="d-none d-md-table-cell">Category</th>
                         <th scope="col">Email</th>
-                        <th scope="col">Owner</th>
+                        <th scope="col" class="d-none d-md-table-cell">Owner</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -55,16 +58,16 @@
                                 <a href="{% url "orgs:detail" org.id %}">{{ org }}</a>
                                 {% if org.delinquent %}<span class="lnl-tag lnl-tag-danger" title="This client owes LNL money">Delinquent</span>{% endif %}
                             </td>
-                            <td>{{ org.category|or_dash }}</td>
+                            <td class="d-none d-md-table-cell">{{ org.category|or_dash }}</td>
                             <td>{% if org.exec_email %}<a href="mailto:{{ org.exec_email }}">{{ org.exec_email }}</a>{% else %}{{ None|or_dash }}{% endif %}</td>
-                            <td>{{ org.user_in_charge }}</td>
+                            <td class="d-none d-md-table-cell">{% person_link org.user_in_charge opens %}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-        <p class="lnl-empty-state" id="client-none" hidden>No client matches.</p>
+        <p class="lnl-empty-state" id="client-none" hidden>No matches.</p>
     {% else %}
-        <p class="lnl-empty-state">{% if category or archived %}No client matches.{% else %}No clients yet.{% endif %}</p>
+        <p class="lnl-empty-state">{% if category %}No client matches.{% elif archived %}No archived clients.{% else %}No clients yet.{% endif %}</p>
     {% endif %}
 {% endblock %}

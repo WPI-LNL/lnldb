@@ -4,15 +4,15 @@
     Who asked for a wanted crew row, for exec to choose between (events.views.interest.choose).
 {% endcomment %}
 
-{% block title %}{{ job }} for {{ event }} | Lens and Lights at WPI{% endblock %}
+{% block title %}{{ job }} | {{ event }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'events:open-positions' %}">&larr; Open positions</a>{% endblock %}
-{% block page_title %}Who wants to be {{ job }}{% endblock %}
+{% block page_title %}{{ job }}: who's interested{% endblock %}
 {% block page_sub %}<a href="{% url 'events:detail' event.pk %}">{{ event }}</a> · {{ event.datetime_nice }}{% endblock %}
 
 {% block page %}
     {% if people %}
         <div class="lnl-table-wrap">
-            <table class="table lnl-table lnl-stack-table">
+            <table class="table table-hover lnl-table lnl-stack-table">
                 <thead><tr>
                     <th scope="col">Name</th>
                     <th scope="col">Done it before</th>
@@ -23,7 +23,7 @@
                 {% for candidate in people %}
                     <tr>
                         <td data-col="title" data-label="Name">{% person_link candidate.person opens %}
-                            <div class="small text-body-secondary">asked {{ candidate.interest.asked_on|when }}</div>
+                            <div class="small text-body-secondary">asked {{ candidate.interest.asked_on }}</div>
                             {% if candidate.warning %}<div><span class="lnl-tag lnl-tag-warn">{{ candidate.warning }}</span></div>{% endif %}</td>
                         <td data-label="Done it before">{{ candidate.times }} time{{ candidate.times|pluralize }}</td>
                         <td data-label="That week">{% for other in candidate.week %}<div>{{ other.job }}, {{ other.event }}</div>{% endfor %}{% for signup in candidate.coming %}<div>Coming to {{ signup.event }}</div>{% endfor %}{% if not candidate.week and not candidate.coming %}Nothing else{% endif %}</td>
@@ -37,10 +37,13 @@
             <form method="post" class="lnl-form-page mt-3">
                 {% csrf_token %}
                 {% crispy form %}
-                <button type="submit" class="btn btn-primary">Give it to them</button>
+                <div class="lnl-form-actions">
+                    <button type="submit" class="btn btn-primary">Assign</button>
+                    <a class="btn btn-outline-secondary" href="{% url 'events:open-positions' %}">Cancel</a>
+                </div>
             </form>
         {% endif %}
     {% else %}
-        <p class="lnl-empty">No requests yet.</p>
+        <p class="lnl-empty-state">No requests yet.</p>
     {% endif %}
 {% endblock %}

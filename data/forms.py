@@ -3,7 +3,9 @@
 ``FieldAccessForm`` decides field by field what one person may do on a form: edit, read only, or not see. Its
 subclasses list ``FieldAccessLevel`` rules in an inner ``FieldAccess`` class; see the class for how they combine.
 ``LinesInlineFormSet`` and ``LinesModelFormSet`` are for a table of lines (the ``formset_table`` tag): opened, it shows
-the saved lines and no blank ones. ``SplitDateTimeField`` is the date and time boxes every form uses. ``Section`` is a part of a long form under its own heading, listed beside the form.
+the saved lines and no blank ones. ``SplitDateTimeField`` is the date and time boxes every form uses. ``SecondarySubmit``,
+``DeclineSubmit`` and ``DangerSubmit`` are the buttons that aren't blue. ``Section`` is a part of a long form under its
+own heading, listed beside the form.
 """
 import datetime
 
@@ -69,6 +71,22 @@ class SplitDateTimeField(forms.SplitDateTimeField):
             if timezone.make_naive(utc) == typed:
                 return moment
         return super().compress(data_list)
+
+
+class SecondarySubmit(Submit):
+    """A second way to save, drawn as the site's gray button: a group of buttons has one blue one. crispy adds
+    ``btn-primary`` to every ``Submit``, so a color is a subclass and never a ``css_class``."""
+    field_classes = 'btn btn-outline-secondary'
+
+
+class DeclineSubmit(Submit):
+    """The button that turns something down (Decline, Revoke)."""
+    field_classes = 'btn btn-outline-danger'
+
+
+class DangerSubmit(Submit):
+    """The last step of deleting, removing or canceling."""
+    field_classes = 'btn btn-danger'
 
 
 def form_footer(return_text="Save", *args):

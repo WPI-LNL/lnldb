@@ -50,7 +50,7 @@ building, the kind of event, the service, the client, the year a page ends at an
 
 A menu, the *Partition* switch and a tab draw the page in place (``go`` in ``analytics.js``): the script fetches the
 page the choice leads to, puts its content where this page's is and draws its charts. The page never goes blank. After
-a menu or the switch it stays where the reader had scrolled to and what they had opened (*Show figures*, *More
+a menu or the switch it stays where the reader had scrolled to and what they had opened (*Figures*, *More
 filters*) stays open; another tab opens at its top. The address changes as a reload would have left it, so Back, a
 bookmark and a link sent to somebody work the same. A page the pointer rests on a tab or the switch for is fetched
 before the press. Without the script, or when the fetch fails, the form or the
@@ -244,7 +244,7 @@ Report                                  Covers                 What it answers
 Event activity                          terms or years, up to  What LNL did more or less of
                                         a fiscal year
 Student organizations and departments   a fiscal year, or any  What the work for each side was worth, and the department
-                                        dates                  and external share
+                                        dates                  and outside share
 SGA-funded work                         a fiscal year, or any  SGA-funded events by client: value, what was not charged,
                                         dates                  hired gear and crew-hours
 Events                                  a fiscal year, or any  The events behind a figure, narrowed as the tabs are
@@ -327,10 +327,10 @@ category that says, a Workday fund marked as student organizations' (810 to star
 student organization, and any other fund is a department or an outside client billed at full rates. A show with none of these cannot be placed. It is listed, but
 left out of the percentage below.
 
-**The department and external share** is the share of the value of LNL's work (and so of the wear on its gear) that
+**The department and outside share** is the share of the value of LNL's work (and so of the wear on its gear) that
 went to clients billed at full rates:
 
-  departments and external / (student organizations + departments and external)
+  departments and outside clients / (student organizations + departments and outside clients)
 
 *Their share of what was charged* is the same sum over what each event's prices charge its client (``Work.charged``),
 less the gear hired in for it, which is passed on at cost and has a column of its own. The line under it gives the
@@ -385,7 +385,7 @@ Rules every chart keeps
 - No chart names an event or a person. The totals count every event, but on a page narrowed to one client. A chart
   that names clients counts only the events the reader may see (``events.visibility.visible_to``) and says how many it
   left out.
-- Under each chart, *Show figures* opens a table of the same numbers and a link to them as a CSV file. A chart on a
+- Under each chart, *Figures* opens a table of the same numbers and a link to them as a CSV file. A chart on a
   canvas can't be read aloud or copied, so the table is how a screen reader or a spreadsheet gets them.
 
 Adding a chart

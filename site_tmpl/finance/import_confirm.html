@@ -14,8 +14,7 @@
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:queue' %}">&larr; Queue</a>{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-8">
+    <div class="lnl-form-page">
             <div class="card">
                 <div class="card-body">
 
@@ -55,33 +54,28 @@
                         </div>
                     {% endif %}
 
-                    <dl class="fin-kv">
-                        <dt>File</dt><dd><code>{{ filename }}</code></dd>
+                    <table class="table lnl-facts-table"><tbody>
+                        <tr><th scope="row">File</th><td>{{ filename }}</td></tr>
                         {% if orders_filename %}
-                            <dt>Then</dt>
-                            <dd>The purchase order report <code>{{ orders_filename }}</code>, to review on the next page</dd>
+                            <tr><th scope="row">Then</th><td>The purchase order report {{ orders_filename }}, to review on the next page</td></tr>
                         {% endif %}
-                        <dt>New lines</dt>
-                        <dd><strong>{{ created_count }}</strong> for the queue. Each one is work for somebody.</dd>
-                        <dd class="text-body-secondary">Net {{ net_total|money }}</dd>
+                        <tr><th scope="row">New lines</th><td><strong>{{ created_count }}</strong></td></tr>
+                        <tr><th scope="row">Net</th><td>{{ net_total|money }}</td></tr>
                         {% if duplicate_count %}
-                            <dt>Already imported</dt>
-                            <dd>{{ duplicate_count }} line{{ duplicate_count|pluralize }} will be skipped</dd>
+                            <tr><th scope="row">Already imported</th><td>{{ duplicate_count }} line{{ duplicate_count|pluralize }} will be skipped</td></tr>
                         {% endif %}
                         {% if error_count %}
-                            <dt>Unreadable</dt>
-                            <dd class="text-danger">
+                            <tr><th scope="row">Unreadable</th><td class="text-danger">
                                 {{ error_count }} row{{ error_count|pluralize }} will be left out
-                            </dd>
+                            </td></tr>
                         {% endif %}
                         {% if suspect_count %}
-                            <dt>Worth a look</dt>
-                            <dd class="text-warning">
+                            <tr><th scope="row">Worth a look</th><td class="text-warning">
                                 {{ suspect_count }} new line{{ suspect_count|pluralize }}
                                 resemble{{ suspect_count|pluralize:"s," }} a line already in the ledger
-                            </dd>
+                            </td></tr>
                         {% endif %}
-                    </dl>
+                    </tbody></table>
 
                     {% if suspects %}
                         <ul class="fin-import-errors">
@@ -106,22 +100,22 @@
                     {% endif %}
 
                     {% if preview_rows %}
-                        <div class="fin-panel-subhead">First few lines</div>
+                        <h2 class="card-title fin-panel-subhead">First few lines</h2>
                         <div class="lnl-table-wrap">
                             <table class="table table-hover lnl-table lnl-stack-table">
                                 <thead>
                                     <tr>
-                                        <th>Date</th>
-                                        <th>Reference</th>
-                                        <th>Payee</th>
-                                        <th class="lnl-num">Amount</th>
+                                        <th scope="col">Date</th>
+                                        <th scope="col">Reference</th>
+                                        <th scope="col">Payee</th>
+                                        <th scope="col" class="lnl-num">Amount</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {% for row in preview_rows %}
                                         <tr>
                                             <td data-label="Date">{{ row.accounting_date|date:"M j, Y" }}</td>
-                                            <td data-label="Reference"><code>{{ row.reference }}</code></td>
+                                            <td data-label="Reference">{{ row.reference }}</td>
                                             <td data-label="Payee">{{ row.payee|default:"(no payee)" }}</td>
                                             <td class="lnl-num {{ row.net_amount|money_class }}" data-label="Amount">
                                                 {{ row.net_amount|money }}
@@ -138,15 +132,16 @@
 
                     <form method="post" action="{% url 'finance:upload-confirm' %}">
                         {% csrf_token %}
-                        <button type="submit" name="cancel" value="1" class="btn btn-outline-secondary">
-                            Cancel
-                        </button>
+                        <div class="lnl-form-actions">
                         <button type="submit" class="btn btn-primary">
                             Import {{ created_count }} line{{ created_count|pluralize }}
                         </button>
+                        <button type="submit" name="cancel" value="1" class="btn btn-outline-secondary">
+                            Cancel
+                        </button>
+                        </div>
                     </form>
                 </div>
             </div>
-        </div>
     </div>
 {% endblock %}

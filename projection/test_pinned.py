@@ -35,14 +35,15 @@ class PitFormTests(Pinned):
 
     def test_asking_and_changing_have_a_level_a_time_and_their_button(self):
         self.grant('view_pits')
-        for url in (reverse('projection:pit-request'), reverse('projection:edit-request', args=[self.asked.pk])):
+        for url, button in ((reverse('projection:pit-request'), 'value="Request PIT"'),
+                            (reverse('projection:edit-request', args=[self.asked.pk]), 'value="Save changes"')):
             page = self.client.get(url)
-            self.assertContains(page, 'value="Request PIT"', count=1)
+            self.assertContains(page, button, count=1)
             self.assertNotContains(page, 'approved')
             # The page's own form and the menu's sign-out: the PIT form writes none
             self.assertContains(page, '<form method="post" action="" class="lnl-form-page">', count=1)
             self.assertContains(page, '<form', count=2)
-            found = self.places(page, 'level"', 'scheduled_for_0"', 'value="Request PIT"')
+            found = self.places(page, 'level"', 'scheduled_for_0"', button)
             self.assertEqual(found, sorted(found))
 
     def test_the_head_projectionists_form_also_approves_and_says_save_changes(self):
@@ -51,6 +52,10 @@ class PitFormTests(Pinned):
         self.assertContains(page, 'value="Save changes"', count=1)
         self.assertNotContains(page, 'Request PIT')
         self.assertContains(page, 'Approves the request and schedules the PIT.')
+        self.assertEqual(page.context['title'], 'Review PIT request')  # one approved already is edited
+        PitRequest.objects.filter(pk=self.asked.pk).update(approved=True)
+        self.assertEqual(self.client.get(reverse('projection:manage-request', args=[self.asked.pk])).context['title'],
+                         'Edit PIT request')
         found = self.places(page, 'name="main-level"', 'name="main-scheduled_for_0"', 'name="main-approved"',
                             'value="Save changes"')
         self.assertEqual(found, sorted(found))
@@ -186,11 +191,11 @@ class EventNamedTests(Pinned):
         new = reverse('projection:film-showing-new')
         page = self.client.get(new, {'from': self.seen.pk})
         self.assertEqual((page.context['msg'], page.context['back_label'], page.context['form'].initial['title']),
-                         ('New film showing from Invented Night #1', 'Invented Night #1', 'Invented Night'))
+                         ('Add film showing', 'Invented Night #1', 'Invented Night'))
         for nothing in ({'from': self.hidden.pk}, {'from': ''}, {}):
             page = self.client.get(new, nothing)
             self.assertEqual((page.context['msg'], page.context['back_label'], page.context['form'].initial),
-                             ('New film showing', 'Film showings', {}))
+                             ('Add film showing', 'Film showings', {}))
 
     def test_attach_suggests_a_runs_nights_only_from_an_event_that_can_be_seen(self):
         attach = reverse('projection:film-showing-attach', args=[self.film_showing.pk])

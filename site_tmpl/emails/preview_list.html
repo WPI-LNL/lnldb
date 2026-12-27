@@ -8,14 +8,14 @@
 {% block page %}
 <p class="text-body-secondary">The names are invented, and nothing is sent from here. The ones with Edit are letters whose words you can change.</p>
 <div class="lnl-table-wrap">
-    <table class="table lnl-table lnl-stack-table">
+    <table class="table lnl-table lnl-stack-table lnl-stack-side-actions">
         <thead><tr><th scope="col">Email</th><th scope="col">Subject</th><th scope="col"><span class="visually-hidden">Edit</span></th></tr></thead>
         <tbody>
         {% for key, label, subject in samples %}
             <tr>
                 <td data-col="title"><a href="{% url 'emails:preview' key %}">{{ label }}</a></td>
                 <td data-label="Subject">{{ subject }}</td>
-                <td data-col="actions">{% if key in editable %}<a class="btn btn-outline-primary" href="{% url 'emails:letter-edit' key %}">Edit</a>{% endif %}</td>
+                <td class="text-end" data-col="actions">{% if key in editable %}<a class="btn btn-outline-primary" href="{% url 'emails:letter-edit' key %}">Edit</a>{% endif %}</td>
             </tr>
         {% endfor %}
         </tbody>

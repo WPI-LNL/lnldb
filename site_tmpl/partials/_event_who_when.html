@@ -4,4 +4,4 @@
     closed_change (events.models), and otherwise, what to say when the status log doesn't know. The site made a move
     that has no person.
 {% endcomment %}
-{% load lnldb_tags %}{% if change.known %}{% if change.by %}{% person_link change.by %} on {% endif %}{{ change.at|when }}{% else %}{{ otherwise }}{% endif %}
+{% load lnldb_tags %}{% if change.known %}{% if change.by %}{% person_link change.by %} on {% endif %}{{ change.at }}{% else %}{{ otherwise }}{% endif %}

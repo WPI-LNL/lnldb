@@ -14,7 +14,7 @@
                     <tr>
                         <td data-col="title" class="fin-report-name"><a href="{% url 'analytics:report' slug %}"><strong>{{ item.title }}</strong></a></td>
                         <td data-col="note">{{ item.summary }}<div class="text-body-secondary">{{ item.covers }}</div></td>
-                        <td data-col="actions" class="text-nowrap fin-report-actions">
+                        <td data-col="actions" class="text-end text-nowrap fin-report-actions">
                             <a href="{% url 'analytics:report' slug %}" class="btn btn-outline-secondary">View</a>
                             <a href="{% url 'analytics:report' slug %}?format=csv" class="btn btn-outline-secondary"><span class="bi bi-download" aria-hidden="true"></span> CSV</a>
                         </td>
@@ -24,7 +24,7 @@
                     <tr>
                         <td data-col="title" class="fin-report-name"><strong>{{ workbook.title }}</strong></td>
                         <td data-col="note">{{ workbook.summary }}<div class="text-body-secondary">{{ workbook.covers }}</div></td>
-                        <td data-col="actions" class="text-nowrap fin-report-actions">
+                        <td data-col="actions" class="text-end text-nowrap fin-report-actions">
                             <div class="btn-group">
                                 <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><span class="bi bi-download" aria-hidden="true"></span> Excel</button>
                                 <ul class="dropdown-menu dropdown-menu-end">
@@ -42,16 +42,16 @@
 <div class="card mt-3">
     <div class="card-header"><h2 class="card-title">Kept copies</h2></div>
     <div class="lnl-table-wrap">
-        <table class="table table-hover lnl-table">
-            <thead><tr><th>Report</th><th>Covers</th><th>Kept</th><th>By</th><th></th></tr></thead>
+        <table class="table table-hover lnl-table lnl-stack-table">
+            <thead><tr><th scope="col">Report</th><th scope="col">Covers</th><th scope="col">Kept</th><th scope="col">By</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody>
                 {% for copy in copies %}
                     <tr>
-                        <td>{{ copy.title }}{% if copy.note %}<div class="text-body-secondary">{{ copy.note }}</div>{% endif %}</td>
-                        <td>{{ copy.period }}</td>
-                        <td class="text-nowrap">{{ copy.kept_on|date:"M j, Y" }}</td>
-                        <td>{{ copy.kept_by.name|default:"Somebody who has left" }}</td>
-                        <td class="text-end text-nowrap">
+                        <td data-col="title">{{ copy.title }}{% if copy.note %}<div class="text-body-secondary">{{ copy.note }}</div>{% endif %}</td>
+                        <td data-label="Covers">{{ copy.period }}</td>
+                        <td data-label="Kept" class="text-nowrap">{{ copy.kept_on|date }}</td>
+                        <td data-label="By">{{ copy.kept_by|default:"Somebody who has left" }}</td>
+                        <td data-col="actions" class="text-end text-nowrap">
                             <a href="{% url 'analytics:report' copy.slug %}{% if copy.address %}?{{ copy.address }}{% endif %}" class="btn btn-outline-secondary">As it is now</a>
                             <a href="{% url 'analytics:kept' copy.pk %}" class="btn btn-outline-secondary"><span class="bi bi-download" aria-hidden="true"></span> CSV</a>
                         </td>

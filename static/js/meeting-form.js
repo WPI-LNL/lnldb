@@ -119,7 +119,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var submit = form.querySelector('button[type=submit]');
     var untilWrap = form.querySelector('.lnl-repeat-until');
     function day(d) {
-        return d.toLocaleDateString(undefined, {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'});
+        return d.toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'});
     }
     function toggled() {
         if (this.checked) { delete skipped[this.value]; } else { skipped[this.value] = true; }

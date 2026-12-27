@@ -169,7 +169,7 @@ class FundSourceAdmin(VocabularyAdmin):
     is that account's own money, so getting these right is what makes the
     balances add up.
     """
-    list_display = ('name', 'slug', 'account', 'behaviour', 'workday_fund_codes',
+    list_display = ('name', 'account', 'behaviour', 'workday_fund_codes',
                     'draws_on', 'is_default', 'sort_order', 'is_active',
                     'in_use')
     list_editable = ('sort_order',)  # retiring one can change which money is an account's own, so it takes the form

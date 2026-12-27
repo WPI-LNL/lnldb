@@ -71,7 +71,7 @@ class MoneyClassTests(TestCase):
     def test_the_color_follows_the_sign(self):
         self.assertEqual(money_class(Decimal('1.00')), 'text-success')
         self.assertEqual(money_class(Decimal('-1.00')), 'text-danger')
-        self.assertEqual(money_class(Decimal('0.00')), 'text-muted')
+        self.assertEqual(money_class(Decimal('0.00')), 'text-body-secondary')
 
     def test_rubbish_gets_no_class_rather_than_an_exception(self):
         self.assertEqual(money_class('elephant'), '')
@@ -192,6 +192,18 @@ class BadgeTests(TestCase):
         self.assertIn('Pending', status_badge(entry))
         entry.status = TransactionStatus.SETTLED
         self.assertIn('Settled', status_badge(entry))
+
+
+class StatTileTests(TestCase):
+    def test_only_a_count_gets_commas(self):
+        """A Request ID is a name, even when it is all digits."""
+        from django.template.loader import render_to_string
+
+        from finance.reports import Column, Stat
+        tiles = render_to_string('partials/_stats.html', {'stats': [
+            Stat('Request ID', '4521', kind=Column.TEXT), Stat('Events', 1234, kind=Column.NUMBER)]})
+        self.assertIn('4521', tiles)
+        self.assertIn('1,234', tiles)
 
 
 class OrDashTests(TestCase):

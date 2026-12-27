@@ -7,62 +7,55 @@
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% if txn %}{% url 'finance:txn-detail' txn.pk %}{% else %}{% url 'finance:ledger' %}{% endif %}">&larr; {% if txn %}Workday line{% else %}Ledger{% endif %}</a>{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-body">
-                    <dl class="fin-kv mb-3">
-                        <dt>Amount</dt>
-                        <dd class="{{ entry.amount|money_class }}"><strong>{{ entry.amount|money }}</strong></dd>
-                        <dt>Description</dt><dd>{{ entry.description|default:"(untitled)" }}</dd>
-                        <dt>Date</dt><dd>{{ entry.effective_date|date:"M j, Y" }}</dd>
-                        {% if entry.fr_line_target %}
-                            <dt>Funding line</dt><dd>{{ entry.fr_line_target.label }}</dd>
-                        {% endif %}
-                    </dl>
+    <div class="lnl-form-page">
+        <table class="table lnl-facts-table mb-3"><tbody>
+            <tr><th scope="row">Amount</th><td class="{{ entry.amount|money_class }}"><strong>{{ entry.amount|money }}</strong></td></tr>
+            <tr><th scope="row">Description</th><td>{{ entry.description|default:"(untitled)" }}</td></tr>
+            <tr><th scope="row">Date</th><td>{{ entry.effective_date|date:"M j, Y" }}</td></tr>
+            {% if entry.fr_line_target %}
+                <tr><th scope="row">SGA line</th><td>{{ entry.fr_line_target.label }}</td></tr>
+            {% endif %}
+        </tbody></table>
 
-                    {% if open_line %}
-                        <div class="alert alert-info">
-                            This is a line of the encumbrance
-                            <a href="{{ entry.encumbrance.get_absolute_url }}">{{ entry.encumbrance }}</a>,
-                            still waiting for its Workday charge. Removing it means
-                            {{ encumbered }} is no longer encumbered.
-                            {% if other_lines %}
-                                The encumbrance's other {{ other_lines }} line{{ other_lines|pluralize }} stay{{ other_lines|pluralize:"s," }};
-                                to cancel the whole purchase, delete it from the encumbrance.
-                            {% else %}
-                                It is the encumbrance's only line, so the encumbrance is deleted too.
-                            {% endif %}
-                        </div>
-                    {% elif txn %}
-                        <div class="alert alert-info">
-                            {{ entry.amount|money }} of {{ txn.reference }} goes back to
-                            be settled again. The Workday line itself stays.
-                        </div>
-                        {% if entry.encumbrance %}
-                            <div class="alert alert-warning">
-                                This entry came from the encumbrance
-                                <a href="{{ entry.encumbrance.get_absolute_url }}">{{ entry.encumbrance }}</a>.
-                                Removing it puts its money back on that encumbrance, as
-                                Undo does, rather than deleting it.
-                            </div>
-                        {% endif %}
-                    {% endif %}
-
-                    {% if blocked %}
-                        <div class="alert alert-warning">{{ blocked }}</div>
-                    {% endif %}
-
-                    <form method="post">
-                        {% csrf_token %}
-                        <div class="text-end">
-                        <a href="{% if txn %}{% url 'finance:txn-detail' txn.pk %}{% else %}{% url 'finance:ledger' %}{% endif %}"
-                           class="btn btn-outline-secondary">{% if blocked %}Back{% else %}Cancel{% endif %}</a>
-                        {% if not blocked %}<button type="submit" class="btn btn-danger">{% if open_line and not other_lines %}Delete encumbrance{% else %}Remove entry{% endif %}</button>{% endif %}
-                        </div>
-                    </form>
-                </div>
+        {% if open_line %}
+            <div class="alert alert-info">
+                This is a line of the encumbrance
+                <a href="{{ entry.encumbrance.get_absolute_url }}">{{ entry.encumbrance }}</a>,
+                still waiting for its Workday charge. Removing it means
+                {{ encumbered }} is no longer encumbered.
+                {% if other_lines %}
+                    The encumbrance's other {{ other_lines }} line{{ other_lines|pluralize }} stay{{ other_lines|pluralize:"s," }};
+                    to cancel the whole purchase, delete it from the encumbrance.
+                {% else %}
+                    It is the encumbrance's only line, so the encumbrance is deleted too.
+                {% endif %}
             </div>
-        </div>
+        {% elif txn %}
+            <div class="alert alert-info">
+                {{ entry.amount|money }} of {{ txn.reference }} goes back to
+                be settled again. The Workday line itself stays.
+            </div>
+            {% if entry.encumbrance %}
+                <div class="alert alert-warning">
+                    This entry came from the encumbrance
+                    <a href="{{ entry.encumbrance.get_absolute_url }}">{{ entry.encumbrance }}</a>.
+                    Removing it puts its money back on that encumbrance, as
+                    Undo does, rather than deleting it.
+                </div>
+            {% endif %}
+        {% endif %}
+
+        {% if blocked %}
+            <div class="alert alert-warning">{{ blocked }}</div>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+            <div class="lnl-form-actions">
+                {% if not blocked %}<button type="submit" class="btn btn-danger">{% if open_line and not other_lines %}Delete encumbrance{% else %}Remove entry{% endif %}</button>{% endif %}
+                <a href="{% if txn %}{% url 'finance:txn-detail' txn.pk %}{% else %}{% url 'finance:ledger' %}{% endif %}"
+                   class="btn btn-outline-secondary">{% if blocked %}Back{% else %}Cancel{% endif %}</a>
+            </div>
+        </form>
     </div>
 {% endblock %}

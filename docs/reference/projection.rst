@@ -95,8 +95,8 @@ How it works
   rights on its bill, while they are named for the old title. Unticked, names changed by hand stay.
 - **Showings, on the Films tab** (``projection.view_filmshowing``; the tab's other views, Upcoming and Past, list the
   nights) lists every film showing, those still to show first, with *Show* buttons for all of them, only those
-  advertised, or only those not (``?advertised=yes`` or ``no``). New,
-  Edit and attaching take ``add_filmshowing`` and ``change_filmshowing``, and Delete ``delete_filmshowing``; deleting
+  advertised, or only those not (``?advertised=yes`` or ``no``). Adding,
+  editing and attaching take ``add_filmshowing`` and ``change_filmshowing``, and Delete ``delete_filmshowing``; deleting
   one or taking a night off it leaves the events alone. The Officer group has all four (migration 0009, renamed by
   0015, and ``fixtures/groups.json``); give them to another group, such as AHP, in the admin.
 - **An event's page** has *Attach to a film showing* (``film_showing_views.event_film_showing``,

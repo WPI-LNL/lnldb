@@ -38,7 +38,8 @@ def templates():
 class HeaderTests(SimpleTestCase):
     """ A tab's page has no line of facts on screen. Paper says the days its year covers. """
 
-    TABS = ('dashboard', 'ledger', 'queue', 'event_pnl', 'billing', 'projects', 'funding_list',
+    # Not projects: with one picked, its page is a record's and says which project it is in.
+    TABS = ('dashboard', 'ledger', 'queue', 'event_pnl', 'billing', 'funding_list',
             'multibillings')
 
     def test_a_tab_does_not_describe_itself(self):
@@ -47,6 +48,33 @@ class HeaderTests(SimpleTestCase):
             sub = re.search(r'{% block page_sub %}(.*?){% endblock %}', pages['%s.html' % tab])
             if sub:
                 self.assertEqual(sub.group(1), '<span class="d-none d-print-inline">{% year_dates filter_state.fiscal_year %}</span>', tab)
+
+
+class FormFootTests(SimpleTestCase):
+    """ Every form ends the site's way: the main button first, at the left, then Cancel. """
+
+    BLOCK = re.compile(r'<div class="lnl-form-actions[^"]*">(.*?)</div>', re.S)
+
+    def test_cancel_comes_after_the_main_button(self):
+        for path, text in templates():
+            for foot in self.BLOCK.findall(text):
+                main = re.search(r'btn-(?:primary|danger)\b', foot)
+                self.assertIsNotNone(main, path)
+                if 'Cancel</' in foot:
+                    self.assertLess(main.start(), foot.index('Cancel</'), path)
+
+    def test_a_cancel_is_always_in_a_form_foot(self):
+        for path, text in templates():
+            self.assertNotRegex(self.BLOCK.sub('', text), r'>Cancel</(?:a|button)>', path)
+
+    def test_the_bills_own_forms_put_cancel_last_too(self):
+        from finance import billing_forms
+        with io.open(billing_forms.__file__, encoding='utf-8') as source:
+            text = source.read()
+        feet = re.findall(r'FormActions\((.*?)\n            \)', text, re.S)
+        self.assertEqual(len(feet), 4)
+        for foot in feet:
+            self.assertRegex(foot, r"CANCEL,\s+css_class='lnl-form-actions',\s*$")
 
 
 class SharedPiecesTests(SimpleTestCase):
@@ -114,7 +142,7 @@ class ReachTests(SimpleTestCase):
 
     def test_the_tab_is_named_like_the_rest_of_the_site(self):
         base = dict(templates())['base_finance.html']
-        self.assertIn('{% block title %}{{ h2|default:"Finance" }} | Lens and Lights at WPI{% endblock %}', base)
+        self.assertIn('{% block title %}{{ h2|default:"Finance" }} | {{ title_of|default:"Finance" }} | Lens and Lights at WPI{% endblock %}', base)
 
     def test_the_blue_button_of_a_multi_bill_comes_first(self):
         page = dict(templates())['multibill_detail.html']

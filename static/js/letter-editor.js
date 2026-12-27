@@ -4,7 +4,9 @@
 (function () {
     var form = document.getElementById('letter-form');
     var frame = document.getElementById('letter-preview');
+    var said = document.getElementById('letter-said');
     if (!form || !frame) return;
+    var OLD = 'The preview is out of date.';
     var timer;
     var turn = 0;
     function words() { return new URLSearchParams(new FormData(form)).toString(); }
@@ -22,9 +24,10 @@
                 if (html && mine === turn) frame.srcdoc = html;
                 /* Refused: these words are not shown, so the next key asks again. */
                 if (!html && mine === turn) shown = null;
+                if (mine === turn) said.textContent = html ? '' : OLD;
             })
             /* The line dropped: the preview stays as it was, and the next key asks again. */
-            .catch(function () { if (mine === turn) shown = null; });
+            .catch(function () { if (mine === turn) { shown = null; said.textContent = OLD; } });
     }
     function later() { clearTimeout(timer); timer = setTimeout(refresh, 600); }
     form.addEventListener('input', later);

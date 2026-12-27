@@ -1,13 +1,13 @@
 {% extends 'base_admin.html' %}
 {% comment %}
-    The Hall of Shame (accounts.views.shame): active members who owe crew chief reports. No menu or page links
+    The Hall of Shame (accounts.views.shame): active members whose events owe or owed a crew chief report. No menu or page links
     to it.
 {% endcomment %}
-{% block title %}Hall of Shame | Lens and Lights at WPI{% endblock %}
+{% block title %}Hall of shame | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Hall of shame{% endblock %}
 
 {% block page %}
-<p class="text-body-secondary">Active members owing CC reports on events that are over. A group's report counts once.</p>
+<p class="text-body-secondary">Active members with a CC report due on an event that is over. A group's report counts once.</p>
     {% if members %}
         <div class="lnl-table-wrap">
             <table class="table table-hover align-middle lnl-table lnl-stack-table">

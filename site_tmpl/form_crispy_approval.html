@@ -1,6 +1,8 @@
 {% extends 'form_crispy_tabs.html' %}
 {% load crispy_forms_tags %}
 
+{% block page_sub %}<span class="d-none d-print-inline">{{ event }} · </span>{{ event.get_state_display }} · {{ event.datetime_nice }} · {{ event.location }}{% endblock %}
+{% block refused %}{% include 'partials/_form_refused.html' with what="The event" not_yet="confirmed" own_errors=True %}{% endblock %}
 {% block before_save %}
     {% if is_event2019 and event.kind.priced_by_gear %}
         {# A rental of LNL's gear has no services: what it is charged for is its priced gear #}
@@ -12,13 +14,15 @@
     {% elif is_event2019 %}
         <section class="lnl-form-section" id="services" aria-labelledby="services-title">
             <h2 class="lnl-section-title" id="services-title">Services</h2>
-            <ul class="list-unstyled">
-                {% for booked in services %}
-                    <li><strong>{{ booked.service }}</strong> <span class="text-body-secondary">{{ booked.service.category }}</span>{% if booked.detail %}: {{ booked.detail|truncatechars:120 }}{% endif %}</li>
-                {% empty %}
-                    <li class="lnl-empty">No services yet.</li>
-                {% endfor %}
-            </ul>
+            {% if services %}
+                <ul class="list-unstyled">
+                    {% for booked in services %}
+                        <li><strong>{{ booked.service }}</strong> <span class="text-body-secondary">{{ booked.service.category }}</span>{% if booked.detail %}: {{ booked.detail|truncatechars:120 }}{% endif %}</li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="lnl-empty">No services yet.</p>
+            {% endif %}
             <p class="lnl-section-note">To change them, open the <a href="{% url 'events:services' event.pk %}">services page</a> before confirming. Anything changed on this page is lost when you go there.</p>
         </section>
     {% endif %}

@@ -3,9 +3,9 @@
 {% comment %}
     One bulk request (access.views.request_detail): its file, and each line, to mark done or refused as WPI answers.
 {% endcomment %}
-{% block title %}Access request | Lens and Lights at WPI{% endblock %}
+{% block title %}Request of {{ made.made_on }} | Access requests | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'access:requests' %}">&larr; Access requests</a>{% endblock %}
-{% block page_title %}Request of {{ made.made_on|when }}{% endblock %}
+{% block page_title %}Request of {{ made.made_on }}{% endblock %}
 {% block page_sub %}Made by {{ made.made_by }}{% endblock %}
 {% block page_actions %}
     <a class="btn btn-primary" href="{% url 'access:request-file' made.pk %}"><i class="bi bi-download" aria-hidden="true"></i> Download the file</a>
@@ -16,11 +16,11 @@
     {% csrf_token %}
     <div class="lnl-table-wrap">
     <table class="table align-middle lnl-table lnl-stack-table">
-        <thead><tr><th>Name</th><th>Level</th><th>Asks to</th><th>Ends</th><th>What WPI did</th></tr></thead>
+        <thead><tr><th scope="col">Name</th><th scope="col">Level</th><th scope="col">Asks to</th><th scope="col">Ends</th><th scope="col">What WPI did</th></tr></thead>
         <tbody>
         {% for line in lines %}
             <tr>
-                <td data-col="title">{{ line.access.person }}</td>
+                <td data-col="title">{% person_link line.access.person opens=opens %}</td>
                 <td data-label="Level">{{ line.access.level }}</td>
                 <td data-label="Asks to">{% if line.removal %}<span class="lnl-tag lnl-tag-warn">Remove</span>{% else %}Add{% endif %}</td>
                 <td class="text-nowrap" data-label="Ends">{% if line.ends %}{{ line.ends|when }}{% else %}Never{% endif %}</td>
@@ -58,10 +58,13 @@
     </table>
     </div>
     {% if waiting %}
-        <p class="text-body-secondary mt-3">Done makes the access active, or removed. <em>Refused, send again</em> puts it
+        <p class="text-body-secondary mt-3"><em>Done</em> makes the access active, or removed. <em>Refused, send again</em> puts it
             on the next request; <em>Refused, drop it</em> puts the access back to what WPI's system has, or takes it off
             if WPI never had it. Either way, why goes in its note.</p>
-        <button type="submit" class="btn btn-primary">Save</button>
+        <div class="lnl-form-actions">
+            <button type="submit" class="btn btn-primary">Save changes</button>
+            <a class="btn btn-outline-secondary" href="{% url 'access:requests' %}">Cancel</a>
+        </div>
     {% endif %}
 </form>
 {% endblock %}

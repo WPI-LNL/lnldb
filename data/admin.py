@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
 
-from helpers.admin import OneRowMixin, OrderedListAdmin, PicksMixin, ReadOnlyAdmin, VersionAdmin
+from helpers.admin import OneRowMixin, OrderedListAdmin, PicksMixin, ReadOnlyAdmin, VersionAdmin, titled
 
 from .jobs import HEARTBEAT, all_jobs, quiet_since
 from .models import (HOME_ROLE_PLACE, HOME_SECTIONS, HOME_SECTION_PLACES, ClubDetails, HomeSection, JobRun, Notification,
@@ -84,9 +84,7 @@ class QuickLinkAdmin(PicksMixin, OrderedListAdmin):
 
     @admin.display(description='Look')
     def swatch(self, link):
-        # The admin doesn't load Bootstrap Icons: show the color and name the icon.
-        return format_html('<span style="display:inline-block;width:.9em;height:.9em;border-radius:2px;'
-                           'vertical-align:-.1em;background:{}"></span> {}', link.colour, link.icon)
+        return format_html('<i class="bi bi-{}" style="color:{}" aria-hidden="true"></i> {}', link.icon, link.colour, link.icon)
 
     @admin.display(description='Seen by')
     def seen_by(self, link):
@@ -151,7 +149,7 @@ class HomeSectionAdmin(PicksMixin, VersionAdmin):
 
     @admin.display(description='Role')
     def roles(self, section):
-        return ', '.join([p.title for p in section.positions.all()] + [g.name for g in section.role_groups.all()]) or '-'
+        return ', '.join([p.title for p in section.positions.all()] + [g.name for g in section.role_groups.all()]) or None
 
 
 def warn_if_jobs_stopped(request):
@@ -191,10 +189,34 @@ class JobRunAdmin(ReadOnlyAdmin):
 class LogEntryAdmin(ReadOnlyAdmin):
     """What was changed in the admin, by whom, and who acted as whom (``accounts/acting.py``). For superusers, since it
     names records of every kind."""
-    list_display = ('action_time', 'user', 'object_repr', 'get_change_message', 'action_flag', 'content_type')
-    list_filter = ('action_time', 'action_flag')
+    list_display = fields = ('when', 'who', 'what', 'change', 'done', 'kind')
+    list_filter = (('action_time', titled('when')), ('action_flag', titled('what was done')))
     list_select_related = ('user', 'content_type')
     search_fields = ('object_repr', 'change_message', 'user__username', 'user__first_name', 'user__last_name')
+
+    @admin.display(description='When', ordering='action_time')
+    def when(self, entry):
+        return date_format(timezone.localtime(entry.action_time), 'DATETIME_FORMAT')
+
+    @admin.display(description='Who', ordering='user')
+    def who(self, entry):
+        return str(entry.user)
+
+    @admin.display(description='What', ordering='object_repr')
+    def what(self, entry):
+        return entry.object_repr
+
+    @admin.display(description='Change')
+    def change(self, entry):
+        return entry.get_change_message()
+
+    @admin.display(description='Done', ordering='action_flag')
+    def done(self, entry):
+        return entry.get_action_flag_display()
+
+    @admin.display(description='Kind of record', ordering='content_type')
+    def kind(self, entry):
+        return entry.content_type and entry.content_type.name
 
     def has_view_permission(self, request, obj=None):
         return request.user.is_superuser

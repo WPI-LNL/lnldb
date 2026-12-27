@@ -22,12 +22,12 @@
     <td data-label="Approved">
         <div class="fin-money"><span class="fin-money-sign">$</span>{{ f.amount_awarded }}
             <div class="fin-approval-state">
-                <span class="fin-approval is-waiting"{% if f.approval_state != 'pending' %} hidden{% endif %}>Pending SGA Approval</span>
-                <span class="fin-approval is-turned-down"{% if f.approval_state != 'denied' %} hidden{% endif %}>Denied</span>
+                <span class="lnl-tag lnl-tag-warn is-waiting"{% if f.approval_state != 'pending' %} hidden{% endif %}>Pending SGA Approval</span>
+                <span class="lnl-tag is-turned-down"{% if f.approval_state != 'denied' %} hidden{% endif %}>Denied</span>
             </div>
         </div>
     </td>
-    <td data-label="Projection" class="fin-budget-only fin-fr-check">{{ f.is_projection }}</td>
+    <td data-label="Projection" class="fin-budget-only fin-fr-check"><div class="form-check form-switch">{{ f.is_projection }}</div></td>
     <td data-label="Spend category">{{ f.lnl_spend_category }}</td>
     <td data-label="Order" class="fin-request-only">{{ f.sort_order }}</td>
     <td data-label="Move to" class="fin-budget-only">

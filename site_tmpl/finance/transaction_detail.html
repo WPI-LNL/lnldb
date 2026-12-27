@@ -22,15 +22,13 @@
         <div class="col-md-5">
             <div class="card fin-immutable">
                 <div class="card-header">
-                    <span>
-                        <span class="bi bi-lock"></span> Workday record
-                    </span>
+                    <h2 class="card-title">
+                        <span class="bi bi-lock" aria-hidden="true"></span> Workday record
+                    </h2>
                     <span class="lnl-card-note">read-only</span>
                 </div>
-                <div class="card-body">
-                    <dl class="fin-kv">
-                        <dt>Operational transaction</dt>
-                        <dd>
+                    <table class="table lnl-facts-table mb-0"><tbody>
+                        <tr><th scope="row">Operational transaction</th><td>
                             {% if txn.operational_transaction %}
                                 {{ txn.operational_transaction }}
                             {% else %}
@@ -40,53 +38,46 @@
                             {% if txn.fingerprint_ordinal > 1 %}
                                 <span class="text-body-secondary">&middot; occurrence {{ txn.fingerprint_ordinal }} of an identical pair</span>
                             {% endif %}
-                        </dd>
+                        </td></tr>
 
-                        <dt>Accounting date</dt>
-                        <dd>{{ txn.accounting_date|date:"M j, Y" }}</dd>
+                        <tr><th scope="row">Accounting date</th><td>{{ txn.accounting_date|date:"M j, Y" }}</td></tr>
 
-                        <dt>Net amount</dt>
-                        <dd class="{{ txn.net_amount|money_class }}">
+                        <tr><th scope="row">Net amount</th><td class="{{ txn.net_amount|money_class }}">
                             <strong>{{ txn.net_amount|money }}</strong>
                             <span class="text-body-secondary">
                                 ({% if txn.net_amount > 0 %}revenue{% else %}expense{% endif %})
                             </span>
-                        </dd>
+                        </td></tr>
 
                         {% if txn.default_partition %}
-                            <dt>Account</dt>
-                            <dd>
+                            <tr><th scope="row">Account</th><td>
                                 {{ txn.partition_code_label }}
                                 <div class="text-body-secondary">Entries start as {% if txn.defaults_to_projection %}Projection{% else %}Event Production{% endif %}.{% if txn.crossing_requires_reason %} One counted on the other side needs a note saying why.{% endif %}</div>
-                            </dd>
+                            </td></tr>
                         {% endif %}
-                        {% if txn.supplier %}<dt>Supplier</dt><dd>{{ txn.supplier }}</dd>{% endif %}
-                        {% if txn.employee %}<dt>Employee</dt><dd>{{ txn.employee }}</dd>{% endif %}
-                        {% if txn.memo %}<dt>Memo</dt><dd>{{ txn.memo }}</dd>{% endif %}
+                        {% if txn.supplier %}<tr><th scope="row">Supplier</th><td>{{ txn.supplier }}</td></tr>{% endif %}
+                        {% if txn.employee %}<tr><th scope="row">Employee</th><td>{{ txn.employee }}</td></tr>{% endif %}
+                        {% if txn.memo %}<tr><th scope="row">Memo</th><td>{{ txn.memo }}</td></tr>{% endif %}
 
-                        <dt>Fiscal year</dt>
-                        <dd>FY{{ txn.fiscal_year|stringformat:"s"|slice:"2:" }}</dd>
+                        <tr><th scope="row">Fiscal year</th><td>FY{{ txn.fiscal_year|stringformat:"s"|slice:"2:" }}</td></tr>
 
-                        <dt>Imported</dt>
-                        <dd>
+                        <tr><th scope="row">Imported</th><td>
                             {{ txn.imported_on|date:"DATETIME_FORMAT" }}
                             {% if txn.imported_by %}by {{ txn.imported_by }}{% endif %}
                             {% if txn.source_file %}<br><span class="text-body-secondary">{{ txn.source_file }}</span>{% endif %}
-                        </dd>
-                    </dl>
-
-                </div>
+                        </td></tr>
+                    </tbody></table>
 
                 {# Same Workday record, so the same box. Folded, as they are looked up rather than read. #}
                 {% if worktags %}
                     <details class="fin-panel-fold">
                         <summary>Worktags</summary>
                         <div class="card-body">
-                            <dl class="fin-kv">
+                            <table class="table lnl-facts-table"><tbody>
                                 {% for key, value in worktags %}
-                                    <dt>{{ key }}</dt><dd>{{ value }}</dd>
+                                    <tr><th scope="row">{{ key }}</th><td>{{ value }}</td></tr>
                                 {% endfor %}
-                            </dl>
+                            </tbody></table>
                         </div>
                     </details>
                 {% endif %}
@@ -108,7 +99,7 @@
                         {{ unallocated|money }}
                     </div>
                 </span>
-                <span class="text-end">
+                <span class="fin-split-side">
                     <div class="text-body-secondary">
                         {{ txn.allocated_amount|money }} of {{ txn.net_amount|money }} in entries
                     </div>
@@ -132,17 +123,17 @@
             {# ---- Existing allocations ---- #}
             {% if slices %}
                 <div class="card">
-                    <div class="card-header">Entries ({{ slices|length }})</div>
+                    <div class="card-header"><h2 class="card-title">Entries ({{ slices|length }})</h2></div>
                     <div class="lnl-table-wrap">
                         <table class="table table-hover lnl-table lnl-stack-table lnl-stack-side-actions">
                             <thead>
                                 <tr>
-                                    <th>Description</th>
-                                    <th class="lnl-num">Amount</th>
-                                    <th>Routing</th>
-                                    <th>Project</th>
-                                    <th>Status</th>
-                                    <th></th>
+                                    <th scope="col">Description</th>
+                                    <th scope="col" class="lnl-num">Amount</th>
+                                    <th scope="col">Routing</th>
+                                    <th scope="col">Project</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col"><span class="visually-hidden">Remove</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -202,7 +193,6 @@
                                 {% csrf_token %}
                                 <input type="hidden" name="next" value="{{ request.get_full_path }}">
                                 <button type="submit" class="btn btn-outline-secondary">
-                                    <span class="bi bi-arrow-clockwise"></span>
                                     Undo settling
                                 </button>
                                 <span class="text-body-secondary">
@@ -222,7 +212,7 @@
     {# ---- Split interface ---- #}
     {% if can_edit %}
         <div class="card">
-            <div class="card-header">Split this line</div>
+            <div class="card-header"><h2 class="card-title">Split this line</h2></div>
             <div class="card-body">
                 <form method="post" id="fin-split-form">
                     {% csrf_token %}
@@ -249,20 +239,20 @@
                         <table class="table lnl-table lnl-lines" id="fin-split-table">
                             <thead>
                                 <tr>
-                                    <th style="width:120px;">Amount</th>
-                                    <th>Description</th>
+                                    <th scope="col">Amount</th>
+                                    <th scope="col">Description</th>
                                     {% if txn.net_amount > 0 %}
-                                        <th>Event, multi-bill or revenue type</th>
-                                        <th title="An SGA reimbursement goes into the funding-request fund and names the request it repays">Into fund / request</th>
+                                        <th scope="col">Event, multi-bill or revenue type</th>
+                                        <th scope="col" title="An SGA reimbursement goes into the funding-request fund and names the request it repays">Into fund / request</th>
                                     {% else %}
-                                        <th>Fund</th>
-                                        <th>Spend category</th>
-                                        <th title="Spending names a funding request's or budget's line; money SGA took back names the request or budget">SGA line</th>
-                                        <th>Incurred for event</th>
+                                        <th scope="col">Fund</th>
+                                        <th scope="col">Spend category</th>
+                                        <th scope="col" title="Spending names a funding request's or budget's line; money SGA took back names the request or budget">SGA line</th>
+                                        <th scope="col">Incurred for event</th>
                                     {% endif %}
-                                    <th>Project</th>
-                                    <th>Note</th>
-                                    <th class="lnl-x-col"></th>
+                                    <th scope="col">Project</th>
+                                    <th scope="col">Note</th>
+                                    <th scope="col" class="lnl-x-col"><span class="visually-hidden">Remove</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -313,15 +303,16 @@
                         </div>
                     {% endif %}
 
-                    <div class="fin-form-row">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
                         {% include 'partials/_row_add.html' with rows='#fin-split-table tbody' empty='#fin-split-empty' label='Add an entry' %}
                         <span class="text-body-secondary" id="fin-split-hint">
                             The entries must add up to exactly {{ txn.net_amount|abs_value|money }}.
                         </span>
+                    </div>
+                    <div class="lnl-form-actions">
                         {# Disabled until the remainder is exactly $0.00 #}
-                        <button type="submit" class="btn btn-primary ms-auto" id="fin-split-save" disabled>
-                            Save split
-                        </button>
+                        <button type="submit" class="btn btn-primary" id="fin-split-save" disabled>Save split</button>
+                        <a class="btn btn-outline-secondary" href="{% if txn.is_reconciled %}{% url 'finance:ledger' %}{% else %}{% url 'finance:queue' %}{% endif %}?{{ filter_state.querystring }}">Cancel</a>
                     </div>
                 </form>
             </div>

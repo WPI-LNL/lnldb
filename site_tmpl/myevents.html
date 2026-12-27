@@ -23,7 +23,7 @@
                         <div class="lnl-row-actions">
                             <a class="btn btn-primary" href="{% url "my:report" event.id %}">Write report</a>
                             <a class="btn btn-outline-secondary" href="{% url "my:hours-list" event.id %}">Enter crew hours</a>
-                            {% include 'partials/_my_led_more.html' %}
+                            {% include 'partials/_my_led_more.html' with beside=True %}
                         </div>
                     </li>
                 {% endwith %}{% endfor %}
@@ -33,7 +33,7 @@
 
     {% if led.paginator.count %}
         <section class="lnl-section" aria-labelledby="chiefed">
-            <h2 class="lnl-section-title" id="chiefed">Events you crew chiefed <span class="lnl-count">{{ led_count }}</span></h2>
+            <h2 class="lnl-section-title" id="chiefed">Events you crew chiefed <span class="lnl-count">{{ led.paginator.count }}</span></h2>
             <ul class="lnl-rows">
                 {% projection_rows led.object_list as films %}
                 {% for instance in led %}{% with event=instance.event %}
@@ -43,16 +43,16 @@
                     </li>
                 {% endwith %}{% endfor %}
             </ul>
-            {% pager led %}
+            {% pager led at='chiefed' %}
         </section>
     {% endif %}
 
     {% if hours %}
         <section class="lnl-section" aria-labelledby="worked">
             <h2 class="lnl-section-title" id="worked">Hours you worked</h2>
-            <div class="table-responsive">
+            <div class="lnl-table-wrap">
                 <table class="table table-sm table-hover align-middle lnl-table lnl-stack-table">
-                    <thead><tr><th>Event</th><th>Date</th><th>Worked on</th><th class="text-end">Hours</th></tr></thead>
+                    <thead><tr><th scope="col">Event</th><th scope="col">Date</th><th scope="col">Worked on</th><th scope="col" class="lnl-num">Hours</th></tr></thead>
                     <tbody>
                         {% projection_rows hours as films %}
                         {% for instance in hours %}
@@ -64,9 +64,10 @@
                             </tr>
                         {% endfor %}
                     </tbody>
-                    <tfoot><tr><th colspan="3">Total</th><th class="lnl-num">{{ totalhours|floatformat:"-2" }}</th></tr></tfoot>
+                    <tfoot><tr><th scope="row" colspan="3">Total{% if hours.has_other_pages %} of all pages{% endif %}</th><td class="lnl-num fw-semibold" data-label="Hours">{{ totalhours|floatformat:"-2" }}</td></tr></tfoot>
                 </table>
             </div>
+            {% pager hours param='hours' at='worked' %}
         </section>
     {% endif %}
 
@@ -74,6 +75,7 @@
         <h2 class="lnl-section-title" id="submitted">Events you requested or entered</h2>
         {% if submitted_events %}
             {% include 'partials/_my_event_table.html' with events=submitted_events %}
+            {% pager submitted_events param='entered' at='submitted' %}
         {% else %}
             <p class="lnl-empty">None yet.</p>
         {% endif %}
@@ -84,9 +86,11 @@
             <h2 class="lnl-section-title" id="org-events">Your organizations&rsquo; events</h2>
             {% for org in orgs %}
                 <h3 class="lnl-subsection-title"><a href="{% url 'orgs:detail' org.pk %}">{{ org }}</a></h3>
-                {% with events=org.events.all %}
+                {# The newest ten: the view asks for one more, which says there are others on the client's own page. #}
+                {% with events=org.newest_events|slice:":10" %}
                     {% if events %}
                         {% include 'partials/_my_event_table.html' with events=events %}
+                        {% if org.newest_events|length > 10 %}<p class="mt-2"><a href="{% url 'orgs:detail' org.pk %}">All of {{ org }}&rsquo;s events</a></p>{% endif %}
                     {% else %}
                         <p class="lnl-empty">{{ org }} hasn&rsquo;t asked for any events.</p>
                     {% endif %}

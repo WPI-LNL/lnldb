@@ -15,7 +15,7 @@
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:queue' %}">&larr; Queue</a>{% endblock %}
 {% block page_title %}Purchase orders{% endblock %}
 {% block page_sub %}
-    <code>{{ filename }}</code> &middot;
+    {{ filename }} &middot;
     {{ review.po_file|length }} line{{ review.po_file|length|pluralize }} on
     {{ review.po_file.orders|length }} purchase order{{ review.po_file.orders|length|pluralize }}
 {% endblock %}
@@ -52,12 +52,10 @@
 
         {% for kind, heading, explanation, groups in review.sections %}
             <div class="card fin-po-section" id="fin-po-{{ kind }}">
+                <div class="card-header"><h2 class="card-title">{{ heading }} <span class="lnl-count">{{ groups|length }}</span></h2></div>
                 <div class="card-body">
-                    <div class="fin-panel-subhead">
-                        {{ heading }} <span class="text-body-secondary">&middot; {{ groups|length }}</span>
-                    </div>
-                    {% if kind == 'credited' %}
-                        <p>On {% for number in review.credited_orders %}<code>{{ number }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}.
+                                        {% if kind == 'credited' %}
+                        <p>On {% for number in review.credited_orders %}{{ number }}{% if not forloop.last %}, {% endif %}{% endfor %}.
                             Ask procurement to close the order if it was canceled.</p>
                     {% endif %}
 
@@ -74,7 +72,7 @@
                                     </tr>
                                 {% else %}
                                 <tr>
-                                    <th style="width:110px;">Amount</th>
+                                    <th>Amount</th>
                                     <th>Description</th>
                                     <th>Fund</th>
                                     <th>Spend category</th>
@@ -131,7 +129,7 @@
                                     {% for adjustment in group.adjustments %}
                                         {% with entry=adjustment.entry %}
                                             <tr class="fin-po-line{% if entry.is_projection %} lnl-row-projection{% endif %}">
-                                                <td data-col="title"><a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:entry.encumbrance_label }}</a>
+                                                <td data-col="title"><a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:entry.encumbrance_label }}</a>{% if entry.is_projection %} <span class="visually-hidden">(Projection)</span>{% endif %}
                                                     {% if entry.encumbrance_id and entry.encumbrance.description != entry.description %}<div class="text-body-secondary small">{{ entry.encumbrance.description }}</div>{% endif %}</td>
                                                 <td data-label="Fund">{{ entry.fund_source|or_dash }}</td>
                                                 <td data-label="SGA line">{% if entry.fr_line_target %}{{ entry.fr_line_target.label }}{% else %}<span class="lnl-na">—</span>{% endif %}</td>
@@ -160,8 +158,8 @@
                                                         {{ form.fr_line_target }}
                                                         {% include 'finance/partials/_autofill_caption.html' with field=form.fr_line_target autofilled=form.autofilled.fr_line_target suggestion=row.suggestions.fr_line_target only %}
                                                     </div>
-                                                    <div class="lnl-check fin-cell-group small m-0">
-                                                        <label title="{{ form.allow_cross_year_fr.help_text }}">{{ form.allow_cross_year_fr }} Other year</label>
+                                                    <div class="fin-cell-group" title="{{ form.allow_cross_year_fr.help_text }}">
+                                                        <div class="form-check form-switch">{{ form.allow_cross_year_fr }}<label class="form-check-label" for="{{ form.allow_cross_year_fr.id_for_label }}">Charge another year</label></div>
                                                     </div>
                                                 </td>
                                                 <td data-label="Incurred for event">
@@ -169,7 +167,7 @@
                                                     {% include 'finance/partials/_autofill_caption.html' with field=form.linked_event autofilled=form.autofilled.linked_event suggestion=row.suggestions.linked_event only %}
                                                 </td>
                                                 <td data-label="Project">{{ form.project_tag }}</td>
-                                                <td class="text-md-center" data-label="Projection" title="{{ form.is_projection.help_text }}">{{ form.is_projection }}</td>
+                                                <td data-label="Projection" title="{{ form.is_projection.help_text }}"><div class="form-check form-switch">{{ form.is_projection }}</div></td>
                                             </tr>
                                             {# Only ticked lines are checked, so only theirs are shown. #}
                                             {% if group.ticked and form.errors %}
@@ -211,13 +209,12 @@
             <p class="text-body-secondary">Nothing to do for the rest of the report: {{ review.nothing_to_do|join:", " }}.</p>
         {% endif %}
 
-        {# As at the foot of the encumbrance page: Cancel, then the one primary action. #}
-        <div class="text-end">
-            <button type="submit" name="cancel" value="1" class="btn btn-outline-secondary" formnovalidate>Cancel</button>
+        <div class="lnl-form-actions">
             <button type="submit" class="btn btn-primary" id="fin-po-apply">
                 {# With nothing ticked it still saves the report: its invoice numbers are what match the charges in the queue. #}
                 <span id="fin-po-label">{% if review.ticked_total or review.ticked_changes %}{{ review.apply_label }}{% else %}Save the purchase orders{% endif %}</span>
             </button>
+            <button type="submit" name="cancel" value="1" class="btn btn-outline-secondary" formnovalidate>Cancel</button>
         </div>
     </form>
 {% endblock %}

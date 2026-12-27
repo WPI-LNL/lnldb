@@ -18,3 +18,9 @@ class RecordOrderTests(TestCase):
         # The way back is named after the same record
         self.assertEqual(form_back_link({'instance': rae, 'object': ada, 'event': event}), (to_event, str(event)))
         self.assertEqual(form_back_link({'instance': rae, 'object': ada}), (to_ada, str(ada)))
+
+    def test_it_comes_back_to_the_tab_the_form_belongs_to(self):
+        event = Event2019Factory.create(event_name='Gala')
+        crew = reverse('events:detail', args=[event.pk]) + '#crew'
+        self.assertEqual(form_back({'event': event, 'back_tab': 'crew'}), crew)
+        self.assertEqual(form_back_link({'event': event, 'back_tab': 'crew'}), (crew, str(event)))

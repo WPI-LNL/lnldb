@@ -6,7 +6,7 @@
     Bulk check-in's swipe screen is one too, with the last swipe's result above the box.
 {% endcomment %}
 
-{% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
+{% block title %}{{ msg }}{% if back_label %} | {{ back_label }}{% endif %} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% if back_url %}<a class="lnl-page-back" href="{{ back_url }}">&larr; {{ back_label }}</a>{% endif %}{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
 {% block page_sub %}{{ sub }}{% endblock %}

@@ -1,14 +1,14 @@
 {% extends 'base_admin.html' %}
-{% load crispy_forms_tags finance_extras %}
+{% load crispy_forms_tags finance_extras lnldb_tags %}
 
-{% block title %}Review {{ group }} | Lens and Lights at WPI{% endblock %}
+{% block title %}Review group for billing | {{ group }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% endblock %}
 {% block page_title %}Review group for billing{% endblock %}
-{% block page_sub %}{{ group }}{% if group.payer %} · billed to {{ group.payer.retname }}{% endif %}{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{{ group }}{% if group.payer %} · {% endif %}</span>{% if group.payer %}Billed to {{ group.payer.retname }}{% endif %}{% endblock %}
 
 {% block page %}
-    {% for caution in waiting %}<div class="alert alert-danger" role="alert">{{ caution.text }}</div>{% endfor %}
-    {% if owing %}<div class="alert alert-warning" role="alert">The report on the whole group is still missing from {% for person in owing %}{{ person }}{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
+    {% for caution in waiting %}<div class="alert alert-danger" role="alert"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> {{ caution.text }}</div>{% endfor %}
+    {% if owing %}<div class="alert alert-warning" role="alert">The report on the whole group is still missing from {% for person in owing %}{% person_link person %}{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
     {% for event, cautions in events %}
         <div class="lnl-section-head"><h2 class="lnl-section-title"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a> <span class="text-body-secondary fw-normal">{{ event.datetime_nice }}</span></h2></div>
         {% include 'partials/_cautions.html' %}
@@ -18,16 +18,19 @@
             <p class="text-body-secondary">Not billed. It closes by itself once reviewed.</p>
         {% endif %}
     {% empty %}
-        <p class="lnl-empty">Nothing left to review.</p>
+        <p class="lnl-empty-state">Nothing left to review.</p>
     {% endfor %}
     <p>Together the group comes to <strong>{{ total|money }}</strong>.</p>
     {% if total == 0 %}<div class="alert alert-info" role="alert">The group comes to $0. Its events will be marked No bill needed and closed.</div>{% endif %}
     {% if not waiting %}
         <form method="post" class="lnl-form-page">
             {% csrf_token %}
+            {% include 'partials/_form_refused.html' with what="The group" not_yet="reviewed" own_errors=True %}
             {% crispy form %}
-            <button type="submit" class="btn btn-primary">Review them all</button>
-            <a class="btn btn-outline-secondary" href="{{ group.get_absolute_url }}">Cancel</a>
+            <div class="lnl-form-actions">
+                <button type="submit" class="btn btn-primary">Mark as reviewed</button>
+                <a class="btn btn-outline-secondary" href="{{ group.get_absolute_url }}">Cancel</a>
+            </div>
         </form>
     {% endif %}
 {% endblock %}

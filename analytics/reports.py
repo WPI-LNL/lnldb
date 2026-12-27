@@ -111,14 +111,14 @@ def _services_section(groups, by_category, wear):
     """
     columns = [Column('category', 'Service'),
                Column('student', 'Student organizations', Column.MONEY),
-               Column('external', 'Departments and external', Column.MONEY)]
+               Column('external', 'Departments and outside clients', Column.MONEY)]
     if groups[ClientType.INTERNAL]['value']:
         columns.append(Column('internal', "LNL's own", Column.MONEY))
     if groups[ClientType.UNKNOWN]['value']:
         columns.append(Column('unplaced', 'Not classified', Column.MONEY))
     columns += [Column('total', 'Total', Column.MONEY),
-                Column('wear', 'Department and external share', Column.PERCENT,
-                       title="Departments and external, over student organizations and "
+                Column('wear', 'Department and outside share', Column.PERCENT,
+                       title="Departments and outside clients, over student organizations and "
                              "departments together")]
     kinds = {'student': ClientType.STUDENT_ORG, 'external': ClientType.DEPARTMENT,
              'internal': ClientType.INTERNAL, 'unplaced': ClientType.UNKNOWN}
@@ -133,7 +133,7 @@ def _services_section(groups, by_category, wear):
         rows.append(Row(dict(cells, category=name,
                              wear=_share(cells['external'], cells['student'] + cells['external']))))
     return Section('By service', rows, Row(dict(totals, category='All services', wear=wear)),
-                   columns=columns, empty="No services booked.")
+                   columns=columns, empty="No services booked")
 
 
 def work_split(period, today=None, user=None):
@@ -143,10 +143,10 @@ def work_split(period, today=None, user=None):
     billed. From FY27 an SGA-funded show is charged only for its sub-rentals and
     one-off charges, but it wears the gear like any other.
 
-    The *department and external share* is the departmental and outside share
+    The *department and outside share* is the departmental and outside share
     of that value, over the work that can be placed:
-    departments and external / (student organizations + departments and
-    external). The same share of what was charged stands beside it, because
+    departments and outside / (student organizations + departments and
+    outside). The same share of what was charged stands beside it, because
     that is the one a count of income gives.
 
     The clients of events ``user`` may not see are on one line without a name.
@@ -220,7 +220,7 @@ def work_split(period, today=None, user=None):
     sections = [Section('Who the work was for', who_rows, who_total, columns=who),
                 _services_section(groups, by_category, wear),
                 Section('Clients', client_rows, columns=client_columns,
-                        empty="No events in this period.")]
+                        empty="No events in this period")]
 
     def described(group):
         return '%s, %s billed' % (plural(group['events'], 'event', 'events'), dollars(group['billed']))
@@ -228,8 +228,8 @@ def work_split(period, today=None, user=None):
     stats = [
         Stat('Service value', value, plural(events, 'event', 'events')),
         Stat('Student organizations', student['value'], described(student)),
-        Stat('Departments and external', external['value'], described(external)),
-        Stat('Department and external share', wear, 'of the work that can be placed', kind=Column.PERCENT),
+        Stat('Departments and outside clients', external['value'], described(external)),
+        Stat('Department and outside share', wear, 'of the work that can be placed', kind=Column.PERCENT),
         Stat('Their share of what was charged', charged_share,
              'less hired gear, which is passed on at cost' + ('. %s%% with it' % with_hired if with_hired is not None else ''),
              kind=Column.PERCENT),
@@ -241,7 +241,7 @@ def work_split(period, today=None, user=None):
         everything = placed + amount
         warning = ("%s worth %s cannot be placed: the client has no category that says, and neither "
                    "it nor the event has a Workday fund, so %s left out of the department and "
-                   "external share." % (plural(count, 'event', 'events'), dollars(amount),
+                   "outside share." % (plural(count, 'event', 'events'), dollars(amount),
                                     'it is' if count == 1 else 'they are'))
         if amount and everything:
             warning += (" Counting them all as departmental would make it %s%%; all as "
@@ -534,11 +534,11 @@ class _Trends:
         tiers.append(self.row('Hired-in gear' + (' (items)' if self.counting else ', at cost'), ('rentals',),
                               note='' if self.counting else 'not part of service value'))
         return [
-            Section('Who it was for', who, self.total(), empty="No events in these periods."),
-            Section('Services', self.busy(services), self.total(), empty="No services booked."),
+            Section('Who it was for', who, self.total(), empty="No events in these periods"),
+            Section('Services', self.busy(services), self.total(), empty="No services booked"),
             Section('Service tiers and add-ons', self.busy(tiers),
-                    empty="Nothing was booked in these periods."),
-            Section('Clients', self._client_rows(), self.total(), empty="No events in these periods."),
+                    empty="Nothing was booked in these periods"),
+            Section('Clients', self._client_rows(), self.total(), empty="No events in these periods"),
         ]
 
     def _client_rows(self):
@@ -571,9 +571,9 @@ def _trend_stats(latest, compared, shows, before):
     return [
         Stat('Events, %s' % latest.label, len(shows), earlier(len(before)), kind=Column.NUMBER),
         Stat('Service value, %s' % latest.label, value_of(shows), earlier(dollars(value_of(before)))),
-        Stat('Department and external share, %s' % latest.label,
+        Stat('Department and outside share, %s' % latest.label,
              _share(value_of(external), value_of(placed)),
-             'departments and external, over work that can be placed', kind=Column.PERCENT),
+             'departments and outside clients, over work that can be placed', kind=Column.PERCENT),
     ]
 
 

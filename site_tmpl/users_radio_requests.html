@@ -2,20 +2,19 @@
 {% load lnldb_tags %}
 {% comment %}
     The Repeater Manager's queue (accounts.views.radio_requests, docs/plans/radios.md, Phase 4): members' radios to
-    approve and transfers waiting, with Approve and Turn down; every member's radio in use with its owner's MDC; and
+    approve and transfers waiting, with Approve and Decline; every member's radio in use with its owner's MDC; and
     the log.
 {% endcomment %}
 {% block title %}Radio requests | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Radio requests{% endblock %}
 
 {% block page %}
-<p class="text-body-secondary">The owner is sent your note.</p>
-<section aria-labelledby="waiting">
+<section class="lnl-section" aria-labelledby="waiting">
     <h2 class="lnl-section-title" id="waiting">Waiting <span class="lnl-count">{{ waiting|length }}</span></h2>
     {% if waiting %}
     <div class="lnl-table-wrap">
     <table class="table align-middle lnl-table lnl-stack-table lnl-stack-side-actions">
-        <thead><tr><th>Radio</th><th>What</th><th><span class="visually-hidden">Decide</span></th></tr></thead>
+        <thead><tr><th scope="col">Radio</th><th scope="col">What</th><th scope="col"><span class="visually-hidden">Decide</span></th></tr></thead>
         <tbody>
         {% for radio in waiting %}
             <tr>
@@ -29,7 +28,7 @@
                 </td>
                 <td class="text-end text-nowrap" data-col="actions">
                     <a href="{% url 'accounts:radio-decide' radio.pk 'approve' %}" class="btn btn-primary">Approve</a>
-                    <a href="{% url 'accounts:radio-decide' radio.pk 'turn-down' %}" class="btn btn-outline-secondary">Turn down</a>
+                    <a href="{% url 'accounts:radio-decide' radio.pk 'turn-down' %}" class="btn btn-outline-danger">Decline</a>
                 </td>
             </tr>
         {% endfor %}
@@ -37,36 +36,36 @@
     </table>
     </div>
     {% else %}
-        <p class="lnl-empty-state">Nothing is waiting.</p>
+        <p class="lnl-empty">Nothing is waiting.</p>
     {% endif %}
 </section>
 
-<section class="mt-4" aria-labelledby="in-use">
+<section class="lnl-section" aria-labelledby="in-use">
     <h2 class="lnl-section-title" id="in-use">Members' radios in use <span class="lnl-count">{{ in_use|length }}</span></h2>
     {% if in_use %}
     <div class="lnl-table-wrap">
     <table class="table align-middle lnl-table lnl-stack-table">
-        <thead><tr><th>Owner</th><th>Radio</th><th>Serial</th><th class="lnl-num">MDC</th></tr></thead>
+        <thead><tr><th scope="col">Owner</th><th scope="col">Radio</th><th scope="col">Serial</th><th scope="col" class="lnl-num">MDC</th></tr></thead>
         <tbody>
         {% for radio in in_use %}
             <tr>
                 <td data-col="title"><a href="{% url 'accounts:detail' radio.owner_id %}">{{ radio.owner }}</a></td>
                 <td data-label="Radio">{{ radio }}{% if radio.needs_help %} <span class="lnl-tag lnl-tag-warn">Needs help programming</span>{% endif %}</td>
                 <td data-label="Serial">{{ radio.serial|or_dash }}</td>
-                <td data-label="MDC" class="lnl-num">{% if radio.owner.mdc %}{{ radio.owner.mdc }}{% else %}<span class="text-body-secondary">None yet</span>{% endif %}</td>
+                <td data-label="MDC" class="lnl-num">{{ radio.owner.mdc|or_dash }}</td>
             </tr>
         {% endfor %}
         </tbody>
     </table>
     </div>
     {% else %}
-        <p class="lnl-empty-state">No member's radio is in use yet.</p>
+        <p class="lnl-empty">No member's radio is in use yet.</p>
     {% endif %}
 </section>
 
 {% if log %}
-<section class="mt-4" aria-labelledby="log">
-    <h2 class="lnl-section-title" id="log">Log</h2>
+<section class="lnl-section" aria-labelledby="log">
+    <h2 class="lnl-section-title" id="log">History</h2>
     {% include 'partials/_radio_changes.html' %}
 </section>
 {% endif %}

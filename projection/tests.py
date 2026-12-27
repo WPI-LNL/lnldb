@@ -678,7 +678,7 @@ class ProjViewTest(ViewTestCase):
         # No heading over nothing: an empty list is a line of words, not a table
         page = self.client.get(reverse("projection:pit-schedule"))
         self.assertContains(page, 'No PITs scheduled.')
-        self.assertContains(page, 'No requests to review.')
+        self.assertContains(page, 'Nothing is waiting for approval.')
         self.assertNotContains(page, '<table')
 
     def test_the_pit_schedule_asks_no_more_for_more_requests(self):
@@ -984,7 +984,7 @@ class FilmsTests(ViewTestCase):
         self.allow('view_hidden_event', 'view_test_event')
         # A test event is the Test kind, not a film, so never projection
         self.assertEqual(self.names(), ['Hidden Film', 'Unapproved Film'])
-        self.assertContains(self.client.get(self.url), 'Awaiting approval')
+        self.assertContains(self.client.get(self.url), 'Not confirmed yet')
 
     def test_does_not_change_the_event_lists_filter(self):
         self.allow('view_events')
@@ -1012,11 +1012,18 @@ class FilmsTests(ViewTestCase):
     def test_names_the_crew_chief(self):
         self.allow('view_events')
         event = self.event('Film', 1, self.film)
-        self.assertContains(self.client.get(self.url), 'None yet')
+        self.assertContains(self.client.get(self.url), 'class="lnl-na"', count=1)
         LeadFactory.create(event=event, crew_chief=self.user)
         response = self.client.get(self.url)
         self.assertContains(response, str(self.user))
-        self.assertNotContains(response, 'None yet')
+        self.assertNotContains(response, 'class="lnl-na"')
+        # Linked only for someone the profile opens for
+        chief = UserFactory.create()
+        LeadFactory.create(event=event, crew_chief=chief)
+        profile = reverse('accounts:detail', args=[chief.pk])
+        self.assertNotContains(self.client.get(self.url), profile)
+        self.allow('view_user')
+        self.assertContains(self.client.get(self.url), profile)
 
 
 class AdminTests(ViewTestCase):

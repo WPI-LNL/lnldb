@@ -33,9 +33,7 @@ class ProjectionistUpdateForm(forms.ModelForm):
         self.helper.form_tag = False
         self.helper.layout = Layout(
             'license_number',
-            Field('license_expiry', css_class="datepick"),
-            # Empties the expiry (form_crispy_projection.html); under the box, where it can't crowd it.
-            HTML('<button type="button" id="resetdate" class="btn btn-outline-secondary mb-3">Clear date</button>'),
+            'license_expiry',
         )
         super().__init__(*args, **kwargs)
 
@@ -52,14 +50,14 @@ class ProjectionistForm(forms.ModelForm):
         self.helper.layout = Layout(
             'user',
             'license_number',
-            Field('license_expiry', css_class="datepick"),
+            'license_expiry',
             FormActions(
                 Submit('save', 'Add projectionist'),
             )
         )
         super().__init__(*args, **kwargs)
 
-    user = AutoCompleteSelectField('Users', required=True)
+    user = AutoCompleteSelectField('Users', required=True, label="Person")
 
     class Meta:
         model = Projectionist
@@ -68,17 +66,6 @@ class ProjectionistForm(forms.ModelForm):
 
 class InstanceForm(forms.ModelForm):
     """One PIT in a projectionist's PIT formset: level, date, valid."""
-
-    def __init__(self, *args, **kwargs):
-        self.helper = FormHelper()
-        self.helper.form_tag = False
-        self.helper.layout = Layout(
-            Field('pit_level'),
-            Field('created_on'),
-            Field('valid'),
-            HTML('<hr>'),
-        )
-        super().__init__(*args, **kwargs)
 
     created_on = forms.DateField()  # the site's date box (helpers/widgets.py), with its calendar
 
@@ -94,7 +81,7 @@ class BulkUpdateForm(forms.Form):
         self.helper = FormHelper()
         self.helper.layout = Layout(
             Field('users'),
-            Field('date', css_class="datepick"),
+            Field('date'),
             Field('pit_level'),
             FormActions(
                 Submit('save', 'Save changes'),
@@ -102,7 +89,7 @@ class BulkUpdateForm(forms.Form):
         )
         super().__init__(*args, **kwargs)
 
-    users = AutoCompleteSelectMultipleField('Users', required=True)
+    users = AutoCompleteSelectMultipleField('Users', required=True, label="People")
     date = forms.DateField()
     pit_level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None, label="PIT level")
 
@@ -189,12 +176,12 @@ class BulkCreateForm(forms.Form):
             Section('The showings', 'listing', 'series', 'program'),
             Section('Who and billing', 'showing', 'contact', 'billing', 'sga_funded', 'gets_rights', 'rights_cost',
                     'service'),
-            Section('When and where', 'location', HTML(term_buttons()), Field('date_first', css_class="datepick"),
-                    Field('date_second', css_class="datepick"), InlineCheckboxes('days'), 'time',
+            Section('When and where', 'location', HTML(term_buttons()), 'date_first', 'date_second',
+                    InlineCheckboxes('days'), 'time',
                     *[name for name in ('auto_approve',) if name in self.fields],
                     HTML('<p class="form-text">The next page has a row for each week, Monday to Sunday. Film titles '
                          'can be filled in later.</p>')),
-            FormActions(Submit('save', 'Continue')))
+            FormActions(Submit('save', 'Next'), css_class='lnl-form-actions lnl-form-actions-sticky'))
 
         if film is not None:  # one in a group: a film made by hand elsewhere says nothing about the next batch
             self.fields['location'].initial = film.default_location_id or Event2019.objects.filter(
@@ -300,8 +287,7 @@ class DateEntryFormSetBase(forms.Form):
 
     # Nobody types the week's Saturday: the page writes it out, and this box only sends it back.
     date = forms.DateField(label="Saturday", widget=forms.HiddenInput)
-    # Wide enough to read a title where the week is a row of a table
-    name = forms.CharField(required=False, label="Film", widget=forms.TextInput(attrs={'style': 'min-width: 12rem'}))
+    name = forms.CharField(required=False, label="Film")
 
     monday = forms.BooleanField(required=False, label="Mon")
     tuesday = forms.BooleanField(required=False, label="Tue")
@@ -401,21 +387,21 @@ def _charge_client(event, basics, film_showing, first):
 class PITRequestForm(SinceOpened, forms.ModelForm):
     """A member asks for a PIT level, with a preferred time."""
     KEEP_OTHERS = True
-    #: The boxes after the level and the time, and what the button says. The Head Projectionist's version has its own.
-    more, save_label = (), 'Request PIT'
+    #: The boxes after the level and the time. The Head Projectionist's version has one.
+    more = ()
 
     def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.form_tag = False
         self.helper.layout = Layout(
             Field('level'),
             Field('scheduled_for', css_class="form-control"),
             *self.more,
-            FormActions(Submit('save', self.save_label)))
-        super().__init__(*args, **kwargs)
+            FormActions(Submit('save', 'Save changes' if self.instance.pk else 'Request PIT')))
 
     level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None, label="PIT")
-    scheduled_for = SplitDateTimeField(label="Date and time you would like", required=False)
+    scheduled_for = SplitDateTimeField(label="Preferred time", required=False)
 
     class Meta:
         model = PitRequest
@@ -426,7 +412,7 @@ class PITRequestAdminForm(PITRequestForm):
     """The Head Projectionist's version: also approve and schedule. It approves what is on the page, so anything the
     trainee changed since comes back first."""
     KEEP_OTHERS = False
-    more, save_label = ('approved',), 'Save changes'
+    more = ('approved',)
 
     scheduled_for = SplitDateTimeField(label="Date and time", required=True)
     approved = forms.BooleanField(label="Approve", required=False,
@@ -462,7 +448,7 @@ class FilmShowingForm(forms.ModelForm):
         else:
             del self.fields['rename']
         self.helper = FormHelper()
-        self.helper.layout = Layout(*shown, form_footer("Save film"))
+        self.helper.layout = Layout(*shown, form_footer("Save changes" if self.instance.pk else "Add film showing"))
 
     def save(self, commit=True):
         if self.instance.format is None:

@@ -556,9 +556,14 @@ class EntryDetailTests(FinanceViewTestCase):
     def test_a_receipt_is_asked_for_and_reported_as_missing_when_there_is_none(self):
         """ Optional, but a line without one is a line to chase. """
         self.assertContains(self.client.get(self._url()), 'Strongly encouraged, but you can save without one.')
-        self.assertNotContains(self.client.get(self._url()), 'No receipt attached')
+        self.assertNotContains(self.client.get(self._url()), 'No receipt yet')
         self.revoke('edit_subledger')
-        self.assertContains(self.client.get(self._url()), 'No receipt attached.')
+        self.assertContains(self.client.get(self._url()), 'No receipt yet.')
+
+    def test_the_boxes_have_the_words_the_other_pages_use(self):
+        form = self.client.get(self._url()).context['form']
+        self.assertEqual({name: form[name].label for name in ('effective_date', 'project_tag', 'audit_explanation')},
+                         {'effective_date': 'Date', 'project_tag': 'Project', 'audit_explanation': 'Note'})
 
     def test_what_money_in_is_not_for_is_folded_away(self):
         """ Once an entry says what it is for, the other answers are under one line, which opens if one is filled in. """
@@ -1030,7 +1035,7 @@ class ReceiptUploadTests(FinanceViewTestCase):
     def test_the_file_is_named_only_to_someone_who_may_view_receipts(self):
         self._attach('tape-invoice.pdf')
         page = self.client.get(self.url)
-        self.assertContains(page, 'A receipt is attached')
+        self.assertContains(page, "There is a receipt, but you can't open it.")
         self.assertContains(page, 'a file')
         self.assertContains(page, 'name="receipt_file"')
         self.assertNotContains(page, 'tape-invoice')

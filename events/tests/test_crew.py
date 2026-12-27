@@ -638,15 +638,21 @@ class CheckInTests(Categories, ViewTestCase):
         record = CrewAttendanceRecord.objects.get()
         self.assertEqual((record.user, record.event, record.active), (self.user, self.event, True))
         self.assertFalse(Hours.objects.exists())
-        self.assertContains(self.check_in(), 'already checked in to')
+        # Once in, both pages lead to the menu, which names the event and has the next step
+        self.assertRedirects(self.check_in(), reverse('events:crew-tracker'))
+        self.assertContains(self.client.get(reverse('events:crew-tracker')), "You're checked in to")
+
+    def test_checking_out_before_checking_in(self):
+        self.assertRedirects(self.client.get(self.checkout), reverse('events:crew-tracker'))
+        self.assertContains(self.client.get(reverse('events:crew-tracker')), "You aren't checked in to anything")
 
     def test_what_is_offered(self):
         BaseEvent.objects.filter(pk=self.event.pk).update(visibility='members')
-        self.assertContains(self.client.get(self.checkin), 'No events available')
+        self.assertContains(self.client.get(self.checkin), 'No events are open for check-in')
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
         self.assertOk(self.client.get(self.checkin))
         BaseEvent.objects.filter(pk=self.event.pk).update(visibility='involved')
-        self.assertContains(self.client.get(self.checkin), 'No events available')
+        self.assertContains(self.client.get(self.checkin), 'No events are open for check-in')
         crew_row(event=self.event, roles=['A1'], person=self.user)
         self.assertEqual(self.check_in().status_code, 302)
         self.assertEqual(CrewAttendanceRecord.objects.get().position.role, 'A1')
@@ -677,7 +683,7 @@ class CheckInTests(Categories, ViewTestCase):
         rows = {(row.category, row.hours, row.typed_by) for row in Hours.objects.all()}
         self.assertEqual(rows, {(self.lighting, Decimal('1.5'), None), (None, Decimal('0.5'), None)})
         self.assertFalse(CrewAttendanceRecord.objects.get().active)
-        self.assertContains(self.client.get(self.checkout), 'checked in yet')
+        self.assertRedirects(self.client.get(self.checkout), reverse('events:crew-tracker'))
 
     def test_coming_back_adds_to_the_same_row(self):
         crew.file_hours(self.event, self.user, None, 1)
@@ -695,7 +701,7 @@ class CheckInTests(Categories, ViewTestCase):
         self.check_in()
         later = timezone.localtime() + HOUR
         earlier = later - 5 * HOUR
-        for came, left, words in ((earlier, later, 'time travel'), (earlier + HOUR, earlier, 'left before you came')):
+        for came, left, words in ((earlier, later, 'in the future'), (earlier + HOUR, earlier, 'left before you came')):
             self.assertContains(self.client.post(self.checkout, {
                 'checkin_0': came.date(), 'checkin_1': came.time(), 'checkout_0': left.date(),
                 'checkout_1': left.time()}), words)
@@ -712,7 +718,7 @@ class SwipeTests(Categories, ViewTestCase):
         self.assertContains(self.client.get(self.url), "open for that event")
         for odd in ('\u00b2', '9' * 30):
             self.assertContains(self.client.get(reverse('events:crew-bulk'), {'id': odd}), "open for that event")
-        self.assertContains(self.client.get(reverse('events:crew-bulk')), 'No events open for check-in')
+        self.assertContains(self.client.get(reverse('events:crew-bulk')), 'No events are open for check-in')
         LeadFactory.create(event=self.event, crew_chief=self.user)
         self.assertOk(self.client.get(self.url))
         self.assertContains(self.client.get(reverse('events:crew-bulk')), 'Spring Gala')
@@ -721,7 +727,7 @@ class SwipeTests(Categories, ViewTestCase):
         LeadFactory.create(event=self.event, crew_chief=self.user)
         # The swipe box asks a phone for its number pad, and a browser not to keep the number
         self.assertContains(self.client.get(self.url), 'inputmode="numeric" autocomplete="off"')
-        self.assertContains(self.client.post(self.url, {'id': 1}), 'Invalid ID')
+        self.assertContains(self.client.post(self.url, {'id': 1}), 'Nobody has that WPI ID')
         self.assertContains(self.client.post(self.url, {'id': 123456789}), 'Welcome')
         self.assertFalse(Hours.objects.exists())
         CrewAttendanceRecord.objects.update(checkin=timezone.now() - 1.5 * HOUR)

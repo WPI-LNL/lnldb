@@ -63,7 +63,7 @@ class ActingTests(ViewTestCase):
         for words in ('boss', 'Pat Example', BEGAN, ENDED):
             self.assertContains(page, words)
         self.assertContains(self.client.get(reverse('admin:accounts_user_history', args=[self.member.pk])), BEGAN)
-        self.assertOk(self.client.get(pages[1]))
+        self.assertNotContains(self.client.get(pages[1]), '+00:00')  # the day and time, as pages write them
         self.assertOk(self.client.post(pages[1], {'change_message': 'Nothing'}), 403)
         self.assertOk(self.client.post(reverse('admin:admin_logentry_delete', args=[row.pk]), {'post': 'yes'}), 403)
         self.assertOk(self.client.get(reverse('admin:admin_logentry_add')), 403)

@@ -15,6 +15,7 @@ from data.tests.util import ViewTestCase
 from events.models import EventKind
 from events.progress import next_step
 from events.states import State
+from events.templatetags.status_marks import off_mark
 from events.tests.generators import Event2019Factory
 from meetings.models import Meeting, MeetingType
 
@@ -70,6 +71,7 @@ class OffPageTests(ViewTestCase):
         event.save()
         words = '<span class="bi bi-slash-circle" aria-hidden="true"></span>Canceled · To be billed</span>'
         self.assertContains(self.client.get(reverse('events:detail', args=[event.pk])), words)
+        words = off_mark(event) + event.status + '</span>'  # the lists' mark
         self.assertContains(self.client.get(reverse('projection:films') + '?when=past'), words)
         meeting = Meeting.objects.create(datetime=event.datetime_start, meeting_type=MeetingType.objects.create(name='General'))
         self.assertContains(self.client.get(reverse('meetings:detail', args=[meeting.pk])), words)

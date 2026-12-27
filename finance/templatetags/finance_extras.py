@@ -201,7 +201,7 @@ def money_class(value):
         return 'text-success'
     if amount < 0:
         return 'text-danger'
-    return 'text-muted'
+    return 'text-body-secondary'
 
 
 @register.filter
@@ -269,7 +269,7 @@ def approved(item):
     *Denied*. A total adds up the lines SGA has decided and says how many are
     still pending; it is ``?`` only when every line is.
     """
-    pending = mark_safe('<span class="fin-approval is-waiting">Pending SGA Approval</span>')
+    pending = mark_safe('<span class="lnl-tag lnl-tag-warn">Pending SGA Approval</span>')
     if hasattr(item, 'line_count'):
         if not item.approved_known:
             return format_html('{} {}', _unknown("Every line is pending SGA approval"), pending)
@@ -282,7 +282,7 @@ def approved(item):
     if value is None:
         return format_html('{} {}', _unknown("SGA hasn't approved an amount for this line yet"), pending)
     if not Decimal(value):
-        return format_html('$0 <span class="fin-approval is-turned-down" title="{}">Denied</span>',
+        return format_html('$0 <span class="lnl-tag" title="{}">Denied</span>',
                            "SGA denied this line")
     return money(value)
 

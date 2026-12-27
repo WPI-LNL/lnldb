@@ -1,5 +1,4 @@
 {% extends "base_centered.html" %}
-{% load i18n %}
 {% load crispy_forms_tags %}
 {% comment %}
     The new member welcome page and each step of the wizard after it (accounts.onboarding: new_member_welcome,
@@ -11,8 +10,8 @@
 {% block content %}
     {% if wizard %}
     <div class="container py-4 lnl-onboard-page">
-        <h1 class="visually-hidden">Set up your profile</h1>
-        <p class="small text-body-secondary mb-2">Step {{ wizard.steps.step1 }} of {{ wizard.steps.count }}</p>
+        <h1 class="mb-1">Set up your profile</h1>
+        <p class="small text-body-secondary mb-3">Step {{ wizard.steps.step1 }} of {{ wizard.steps.count }}</p>
         <form action="" method="POST" id="form">
             {% csrf_token %}
             {{ wizard.management_form }}
@@ -24,22 +23,25 @@
             {% else %}
                 {% crispy wizard.form %}
             {% endif %}
-            {% if wizard.steps.prev %}
-            <button class="btn btn-outline-secondary" type="button" onclick="window.history.back()">
-                <i class="bi bi-arrow-left" aria-hidden="true"></i> Back
-            </button>
-            {% endif %}
-            <button class="btn btn-primary" type="submit" value="{% trans "submit" %}">
-                {% if wizard.steps.next %}Next <i class="bi bi-arrow-right" aria-hidden="true"></i>{% else %}Finish{% endif %}
-            </button>
+            <div class="lnl-form-actions">
+                <button class="btn btn-primary" type="submit">
+                    {% if wizard.steps.next %}Next <i class="bi bi-arrow-right" aria-hidden="true"></i>{% else %}Finish{% endif %}
+                </button>
+                {% if wizard.steps.prev %}
+                <button class="btn btn-outline-secondary" type="button" onclick="window.history.back()">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i> Back
+                </button>
+                {% endif %}
+                <a class="btn btn-link" href="{% url 'home' %}">Maybe later</a>
+            </div>
         </form>
     </div>
     {% else %}
     <div class="lnl-centered-page" id="page">
         <div>
             <h1>Welcome to Lens&nbsp;and&nbsp;Lights!</h1>
-            <h2 id="subtitle" class="h4 fw-normal">Let's finish getting you set up</h2>
-            <button class="btn btn-warning mt-5 px-4" tabindex="0" onclick="nextPage();" id="start">
+            <h2 id="subtitle" class="fw-normal">Let's finish getting you set up</h2>
+            <button class="btn mt-5 px-4" tabindex="0" onclick="nextPage();" id="start">
                 Get started <i class="bi bi-arrow-right" aria-hidden="true"></i>
             </button>
             <div class="mt-2">
@@ -52,7 +54,7 @@
             document.getElementById('page').classList.add('lnl-leaving');
             setTimeout(function () {
                 window.location.href = '{{ next_href|escapejs }}';
-            }, 1000);
+            }, 250);
         }
     </script>
     {% endif %}

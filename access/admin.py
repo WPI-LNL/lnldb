@@ -1,8 +1,10 @@
 """The admin for card access: levels, reasons, temp cards and key rings are set up here; access is mostly kept on its
 own pages."""
+from django import forms
 from django.contrib import admin
+from django.utils.html import format_html
 
-from helpers.admin import KeepsMixin, OneRowMixin, ReadOnlyAdmin, VersionAdmin
+from helpers.admin import KEPT_FILES, KeepsMixin, OneRowMixin, ReadOnlyAdmin, VersionAdmin, titled
 
 from .models import (Access, AccessLevel, AccessReason, AccessRequest, BoxEvent, KeyRing, RequestLine,
                      TempCard, TempCardLog, TempIDRequest, TempIDSettings)
@@ -73,7 +75,7 @@ class RequestLineInline(admin.TabularInline):
 class AccessRequestAdmin(VersionAdmin):
     """Requests are made on the Requests page; this is for repairs."""
     copies = False
-    copies = False
+    formfield_overrides = KEPT_FILES
     list_display = ('made_on', 'made_by', 'asks')
     list_filter = ('made_on',)
     search_fields = ('made_by__first_name', 'made_by__last_name', 'lines__access__person__first_name',
@@ -84,6 +86,14 @@ class AccessRequestAdmin(VersionAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related('lines')
+
+    def get_fields(self, request, obj=None):
+        """A box that is only read would print where the file is stored."""
+        return ('made_by', 'file' if self.has_change_permission(request, obj) else 'the_file')
+
+    @admin.display(description='File')
+    def the_file(self, made):
+        return format_html('<a href="{}">{}</a>', made.private_file_url(), made.download_name)
 
     @admin.display(description='Lines')
     def asks(self, made):
@@ -102,12 +112,18 @@ class TempIDSettingsAdmin(OneRowMixin, VersionAdmin):
     )
 
 
+class TempIDRequestForm(forms.ModelForm):
+    class Meta:
+        labels = {'physical': "Wants a physical card"}  # the field's own label is the member's words
+
+
 @admin.register(TempIDRequest)
 class TempIDRequestAdmin(VersionAdmin):
     """Requests are made and answered on the Temp IDs page; this is for repairs."""
     copies = False
     list_display = ('person', 'starts', 'ends', 'status', 'asked_on')
-    list_filter = ('status', 'physical', 'starts')
+    form = TempIDRequestForm
+    list_filter = ('status', ('physical', titled('physical card')), 'starts')
     search_fields = ('person__first_name', 'person__last_name', 'person__nickname', 'person__username')
     autocomplete_fields = ('person', 'asked_by', 'decided_by', 'put_in_by', 'access')
     raw_id_fields = ('events',)

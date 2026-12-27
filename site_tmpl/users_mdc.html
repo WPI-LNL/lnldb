@@ -27,10 +27,10 @@
 <div class="row g-4">
     <div class="col-lg-7">
         <div class="lnl-filters d-print-none">
-            <div class="lnl-filter flex-grow-1">
+            <div class="lnl-filter">
                 <label for="mdc-find" class="visually-hidden">Find a member</label>
                 <input id="mdc-find" class="form-control lnl-find" type="search" placeholder="Find a member or a number"
-                       data-lnl-find="#mdc-table" autocomplete="off">
+                       data-lnl-find="#mdc-table" data-lnl-find-none="#mdc-none" autocomplete="off">
             </div>
             <form method="get" class="lnl-filter">
                 <label for="mdc-who">Members</label>
@@ -42,9 +42,9 @@
                 <button class="btn btn-outline-secondary" type="submit">Show</button>
             </form>
         </div>
-        <div class="table-responsive">
+        <div class="lnl-table-wrap">
             <table class="table table-sm table-hover align-middle lnl-table" id="mdc-table">
-                <thead><tr><th>Name</th><th>Radio name</th><th class="text-end">MDC</th></tr></thead>
+                <thead><tr><th scope="col">Name</th><th scope="col">Radio name</th><th scope="col" class="lnl-num">MDC</th></tr></thead>
                 <tbody>
                     {% for user in users %}
                         <tr>
@@ -63,12 +63,13 @@
                 </tbody>
             </table>
         </div>
+        <p class="lnl-empty-state" id="mdc-none" hidden>No matches.</p>
     </div>
     {% permission request.user has 'accounts.edit_mdc' %}
         <div class="col-lg-5">
         <section class="lnl-section" aria-labelledby="missing-mdc">
             <h2 class="lnl-section-title" id="missing-mdc">Waiting for an MDC <span class="lnl-count">{{ waiting_for_mdc|length }}</span></h2>
-            <p class="lnl-empty mb-2">Agreed to the repeater guidelines, with no MDC yet. Give one on their profile. Only people who may edit MDCs see these lists.</p>
+            <p class="lnl-section-note">Agreed to the repeater guidelines, with no MDC yet. Give one on their profile. Only people who may edit MDCs see these lists.</p>
             <ul class="lnl-links">
                 {% for user in waiting_for_mdc %}
                     <li><a href="{% url 'accounts:detail' user.pk %}">{{ user }}</a></li>
@@ -77,9 +78,9 @@
                 {% endfor %}
             </ul>
         </section>
-        <section class="lnl-section mt-4" aria-labelledby="not-agreed">
+        <section class="lnl-section" aria-labelledby="not-agreed">
             <h2 class="lnl-section-title" id="not-agreed">Haven&rsquo;t agreed to the guidelines <span class="lnl-count">{{ not_agreed|length }}</span></h2>
-            <p class="lnl-empty mb-2">Officers, Active and Away members who haven&rsquo;t answered. Those who chose Not now aren&rsquo;t listed.</p>
+            <p class="lnl-section-note">Officers, Active and Away members who haven&rsquo;t answered. Those who chose Not now aren&rsquo;t listed.</p>
             <ul class="lnl-links">
                 {% for user in not_agreed %}
                     <li><a href="{% url 'accounts:detail' user.pk %}">{{ user }}</a></li>
@@ -89,9 +90,9 @@
             </ul>
         </section>
         {% if revoked %}
-        <section class="lnl-section mt-4" aria-labelledby="revoked">
+        <section class="lnl-section" aria-labelledby="revoked">
             <h2 class="lnl-section-title" id="revoked">Repeater access revoked <span class="lnl-count">{{ revoked|length }}</span></h2>
-            <p class="lnl-empty mb-2">Give it back on their profile.</p>
+            <p class="lnl-section-note">Give it back on their profile.</p>
             <ul class="lnl-links">
                 {% for user in revoked %}<li><a href="{% url 'accounts:detail' user.pk %}">{{ user }}</a></li>{% endfor %}
             </ul>

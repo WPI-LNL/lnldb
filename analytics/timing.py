@@ -75,7 +75,7 @@ def hours(work, ask):
             start = timezone.localtime(item.event.datetime_start)
             grid[start.hour, start.weekday()] += 1
     rows = range(min(hour for hour, _ in grid), max(hour for hour, _ in grid) + 1) if grid else ()
-    return Answer(['%d %s' % (hour % 12 or 12, 'am' if hour < 12 else 'pm') for hour in rows],
+    return Answer(['%d %s' % (hour % 12 or 12, 'AM' if hour < 12 else 'PM') for hour in rows],
                   [Series(name, [grid[hour, day] for hour in rows], COLORS[0]) for day, name in enumerate(WEEKDAYS)],
                   'Starts', shape=HEAT, covers='Events by the hour they start, %s.' % span(ask.years))
 

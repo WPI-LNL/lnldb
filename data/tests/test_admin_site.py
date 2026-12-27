@@ -6,7 +6,8 @@ from itertools import count
 from unittest import mock
 
 from django.contrib import admin
-from django.contrib.admin.models import LogEntry
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.admin.templatetags.admin_urls import admin_urlname
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
@@ -16,19 +17,19 @@ from django.urls import reverse
 from django.utils import timezone
 from reversion.models import Version
 
-from access.models import Access, AccessReason, TempCard, TempCardLog
+from access.models import Access, AccessReason, AccessRequest, TempCard, TempCardLog
 from accounts.acting import BEGAN
 from accounts.models import MembershipSettings, User
 from data.models import HomeSection, QuickLink
 from data.tests.test_fixtures import avp_permissions
 from data.tests.util import ViewTestCase
 from events.admin import SeesAllOfAnEvent
-from events.models import BaseEvent, EventKind, Location, LocationRole, Organization
+from events.models import BaseEvent, EventKind, Location, LocationRole, Organization, Quote
 from events.tests.generators import Event2019Factory, LocationFactory, OrgFactory, UserFactory
 from finance.models import FinanceSettings, ParsedTransaction, ProjectTag
 from helpers.admin import OneRowMixin, ReadOnlyAdmin
 from lnldb.admin_site import LOGS, OFTEN, SECTIONS
-from meetings.models import MeetingType, TargetEmailList
+from meetings.models import Meeting, MeetingType, MtgAttachment, TargetEmailList
 from projection.models import PITLevel
 
 number = count(1)
@@ -253,6 +254,43 @@ class SharedPieceTests(ViewTestCase):
         self.refuses(used, 'Tick Archived instead')
         self.refuses(EventKind.objects.exclude(purpose='').exclude(purpose=None).first(), 'Give its purpose')
         self.refuses(LocationRole.objects.get(purpose=LocationRole.Purpose.RAIN), 'Give its purpose')
+
+    def test_what_to_do_instead_is_above_the_reasons_not_one_of_them(self):
+        role = LocationRole.objects.get(purpose=LocationRole.Purpose.RAIN)
+        event, plain = Event2019Factory.create(), a_row(TempCardLog).card
+        Quote.objects.create(event=event, html='<p>Example</p>')
+        for row, advice in ((role, "Give its purpose to another role first."),
+                            (event, "Cancel it on its own page instead."),
+                            (plain, "Mark it lost on the Temp cards page instead, and its log stays.")):
+            with self.subTest(row=row):
+                page = self.client.get(reverse(admin_urlname(row._meta, 'delete'), args=[row.pk]))
+                self.assertContains(page, '<p>%s</p>' % advice, html=True)
+                self.assertNotContains(page, '<li>%s</li>' % advice, html=True)
+                self.assertTrue(page.context['reasons'])
+
+    def test_a_file_has_the_name_people_know(self):
+        request = AccessRequest.objects.create(made_by=self.user, file='access-requests/example')
+        file = MtgAttachment.objects.create(name='Example', author=self.user, meeting=a_row(Meeting),
+                                            file='meeting_uploads/1/example', original_name='Budget slides.pdf')
+        for row, name in ((request, request.download_name), (file, 'Budget slides.pdf')):
+            page = self.client.get(reverse(admin_urlname(row._meta, 'change'), args=[row.pk]))
+            self.assertContains(page, '<a href="%s">%s</a>' % (row.file.url, name), html=True)
+            self.assertNotContains(page, '>%s<' % row.file.name)
+        self.user.is_superuser = False
+        self.user.save()
+        self.user.user_permissions.add(Permission.objects.get(codename='view_accessrequest'))
+        page = self.client.get(reverse('admin:access_accessrequest_change', args=[request.pk]))
+        self.assertContains(page, request.download_name)
+        self.assertNotContains(page, request.file.name)
+
+    def test_the_log_says_what_was_changed_in_words(self):
+        entry = LogEntry.objects.create(
+            user=self.user, object_repr='Example', action_flag=CHANGE, content_type=ContentType.objects.get_for_model(Location),
+            change_message='[{"changed": {"fields": ["Name"]}}]')
+        for url in (reverse('admin:admin_logentry_changelist'), reverse('admin:admin_logentry_change', args=[entry.pk])):
+            page = self.client.get(url)
+            self.assertContains(page, 'Changed Name.')
+            self.assertNotContains(page, '&quot;changed&quot;')
 
     def test_what_would_go_without_a_word_is_kept(self):
         access, reason, few = a_row(Access), a_row(AccessReason), Group.objects.create(name='Example')

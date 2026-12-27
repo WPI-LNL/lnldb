@@ -25,6 +25,7 @@ from django.views.generic import UpdateView
 from django.views.decorators.http import require_GET, require_POST
 from reversion.models import Version
 
+from accounts.perms import open_profiles
 from data.models import ClubDetails
 from data.views import serve_file
 from data.forms import LinesInlineFormSet
@@ -37,7 +38,7 @@ from events import clients, crew, documents, pricing, reports, surveys
 from events.edits import tell_of_charges, tell_of_files
 from events.places import call_rain_plan, rain_place
 from events.progress import clients_next_step, next_step, tab_flags
-from events.states import State, TO_COME
+from events.states import SETTLED, State, TO_COME
 from events.tell import later, link_to, tell_exec
 from events.visibility import can_view
 from events.models import (BaseEvent, CrewNote, CrewSignup, Event,
@@ -89,7 +90,7 @@ def assigncrew(request, id):
     - Pre-2019 Events: Assign crew members to an event
     - Newer Events: Redirect to crew list
     """
-    context = {'msg': "Crew"}
+    context = {'msg': "Edit crew"}
 
     event = get_object_or_404(BaseEvent, pk=id)
 
@@ -123,7 +124,8 @@ def hours_bulk_admin(request, id):
     if not request.user.has_perm('events.edit_event_hours', event) or not can_view(request.user, event):
         raise PermissionDenied
     # Named after the button that leads here, on the event's page.
-    return hours_bulk_page(request, event, event.get_absolute_url(), msg="Edit hours", oldevent=isinstance(event, Event))
+    return hours_bulk_page(request, event, event.get_absolute_url() + '#reports', msg="Edit hours", back_tab='reports',
+                           oldevent=isinstance(event, Event))
 
 
 def hours_bulk_page(request, event, back, **context):
@@ -185,10 +187,11 @@ def _edit_files(request, id, as_client=False):
                 return HttpResponseRedirect(reverse('my:workorders'))
             if formset.has_changed() and not event.is_test:
                 tell_of_files(event, request.user)
-            return redirect(event)
+            return HttpResponseRedirect(event.get_absolute_url() + '#files')
     else:
         formset = att_formset(instance=event, queryset=files)
-    return render(request, 'formset_crispy_attachments.html', {'event': event, 'formset': formset})
+    return render(request, 'formset_crispy_attachments.html', {'event': event, 'formset': formset,
+                                                               'back_tab': 'files'})
 
 
 @login_required
@@ -221,7 +224,7 @@ def download_ics(request, pk):
 @login_required
 def extras(request, id):
     """A 2012 event's extras. A 2019 event's are on its services page (``lines.services``)."""
-    context = {'msg': "Extras"}
+    context = {'msg': "Edit extras", 'back_tab': 'billing'}
 
     event = get_object_or_404(BaseEvent, pk=id)
     if isinstance(event, Event2019):
@@ -247,7 +250,7 @@ def extras(request, id):
 @login_required
 def oneoff(request, id):
     """ This form is for adding oneoff fees to an event """
-    context = {'msg': "One-off charges"}
+    context = {'msg': "Edit one-off charges", 'back_tab': 'billing'}
 
     event = get_object_or_404(BaseEvent, pk=id)
     context['event'] = event
@@ -258,7 +261,7 @@ def oneoff(request, id):
 
     mk_oneoff_formset = inlineformset_factory(BaseEvent, EventArbitrary, formset=LinesInlineFormSet, exclude=[])
 
-    context['formset'], saved = _edit_rows(request, event, mk_oneoff_formset, "Edited billing charges",
+    context['formset'], saved = _edit_rows(request, event, mk_oneoff_formset, "Edited one-off charges",
                                            charges="One-off charges")
     if saved:
         return HttpResponseRedirect(event.get_absolute_url() + "#billing")
@@ -269,7 +272,7 @@ def oneoff(request, id):
 def rentals(request, id):
     """An event's sub-rentals: gear LNL hires in for it and passes on to the client (the ``Rental`` model). Called
     sub-rentals on screen, since a rental is LNL's own gear going out (``docs/plans/equipment-rentals.md``)."""
-    context = {'msg': "Sub-rentals"}
+    context = {'msg': "Edit sub-rentals", 'back_tab': 'billing'}
 
     event = get_object_or_404(BaseEvent, pk=id)
     context['event'] = event
@@ -295,7 +298,7 @@ def rentals(request, id):
 @login_required
 def occurrences(request, id):
     """ This form is for editing event occurrences """
-    context = {'msg': "Schedule"}
+    context = {'msg': "Edit schedule", 'back_tab': 'schedule'}
 
     event = get_object_or_404(BaseEvent, pk=id)
     context['event'] = event
@@ -329,7 +332,8 @@ def places(request, id):
         formset.save()
         event.save()  # saving the event gives the change a revision in its history
         return HttpResponseRedirect(event.get_absolute_url() + "#schedule")
-    return render(request, 'formset_crispy_places.html', {'msg': "Places", 'event': event, 'formset': formset})
+    return render(request, 'formset_crispy_places.html', {'msg': "Edit other places", 'event': event, 'formset': formset,
+                                                           'back_tab': 'schedule'})
 
 
 @login_required
@@ -438,10 +442,11 @@ def viewevent(request, id):
     sees_prices = user.has_perm('events.view_event_billing', event)
     _load_event_page(event, sees_prices)
     context = {
-        'event': event, 'next_step': next_step(event), 'steps': buttons(user, event), 'tab_flags': tab_flags(event),
+        'event': event, 'next_step': next_step(event), 'steps': buttons(user, event),
+        'settled': event.state in SETTLED, 'tab_flags': tab_flags(event),
         'as_client': _as_client(user, event),
         # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
-        'history': Version.objects.get_for_object(event).select_related('revision__user').defer('serialized_data'),
+        'history': list(Version.objects.get_for_object(event).select_related('revision__user').defer('serialized_data')),
         **_when_and_where(user, event), **_crew_tab(user, event), **_services_tab(user, event), **_gear_tab(user, event),
         **_reports_tab(user, event), **_books(user, event)}
     if sees_prices:
@@ -453,7 +458,21 @@ def viewevent(request, id):
         context['survey'] = surveys.results(event)
         context['survey_plan'] = surveys.plan(event)
     context['more_links'] = _more_links(user, event)
+    context['opens'] = open_profiles(user, _people_named(event, context))
     return render(request, 'uglydetail.html', context)
+
+
+def _people_named(event, context):
+    """Everyone the page's lists name, so whose profile opens for the reader is asked once for them all."""
+    return [
+        *(row.person for row in context['positions']), *(signup.person for signup, _ in context['stagehand_rows']),
+        *(row.person for row in context['walk_ups']), *(record.user for record in context.get('checked_in', ())),
+        *(record.user for record in context.get('forgotten', ())),
+        *(who for hour in context['hours'] for who in (hour.user, hour.typed_by)),
+        *(duty.person for duty in context.get('group_reports', ())),
+        *(change.by for change in event.status_changes.all()), *(version.revision.user for version in context['history']),
+        *(file.uploaded_by for file in event.attachments.all()),
+        *(document.sent_by for document in context.get('documents', ()))]
 
 
 def _as_client(user, event):
@@ -539,7 +558,7 @@ def _load_event_page(event, sees_prices):
         Prefetch('serviceinstance_set', ServiceInstance.objects.select_related('service__category')
                  .prefetch_related('answers__prompt')),
         Prefetch('extrainstance_set', ExtraInstance.objects.select_related('extra__category')))
-    if sees_prices or event.extrainstance_set.all():  # an extra is listed with its price
+    if sees_prices:
         pricing.load([event])
     with_2012([event])
 
@@ -577,9 +596,11 @@ def _crew_tab(user, event):
 
 
 def _services_tab(user, event):
-    """What is booked, as ``(services, extras)`` for each category that has either."""
-    context = {'edits_services': not event.closed and (user.has_perm('events.adjust_event_charges', event)
-                                                       or user.has_perm('events.edit_event_text', event))}
+    """What is booked, as ``(services, extras)`` for each category that has either. The services page changes what is
+    booked for whoever may adjust the charges, and only the notes on it for whoever may edit the event's details."""
+    context = {'edits_services': not event.closed and (
+        user.has_perm('events.adjust_event_charges', event)
+        or bool(event.serviceinstance_set.all()) and user.has_perm('events.edit_event_text', event))}
     # A 2012 event's extras are listed under the services it keeps on itself
     if event.serviceinstance_set.all() or isinstance(event, Event2019) and event.extrainstance_set.all():
         booked = {}
@@ -616,7 +637,7 @@ def _reports_tab(user, event):
                'my_note': next((note for note in event.crew_notes.all() if note.author_id == user.pk), None)}
     own_in = any(report.crew_chief_id == user.pk and not report.draft for report in event.ccreport_set.all())
     if reports.is_chief(user, event) and not own_in:
-        context['report_button'] = ('Write your report', reports.write_url(event=event), 'pencil')
+        context['report_button'] = ('Write report', reports.write_url(event=event), 'pencil')
     elif user.has_perm('events.add_event_report'):
         context['report_button'] = ('Add report', reverse('events:reports:new', args=[event.pk]), 'plus-lg')
     if event.group_id and event.datetime_end < timezone.now():
@@ -684,18 +705,18 @@ def set_counts_as(request, id):
 def why_no_worktag(event):
     """Why the event can't take a fund and worktag now, in the words the client reads, or ``None`` if it can."""
     if event.closed:
-        return 'Event is closed.'
+        return "This event is closed, so its worktag can't be changed."
     if not event.reviewed:
-        return 'Event has not been reviewed for billing.'
+        return 'LNL is still working out the bill. Enter your worktag once it arrives.'
     # Imported here rather than at the top: finance already imports the events models.
     from finance.billing import isd_made
     from finance.calculators import latest_bill
     # A second bill is a correction, which needs a worktag whatever became of the first.
     bill = latest_bill(event)
     if bill is None:
-        return 'Event has not yet been billed.'
+        return "There's no bill yet. Enter your worktag once it arrives."
     if bill.date_paid:
-        return 'Event has already been paid.'
+        return 'This event is already paid.'
     if not event.billings.exists():
         return 'This event is on a bill with others. Contact the Treasurer to pay it.'
     if isd_made(event, bill):
@@ -815,12 +836,12 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
                        for name in WorkdayForm.Meta.fields
                        if (self.previous[name] or None) != (getattr(self.object, name) or None)]
             subject = 'Workday info changed'
-            body = '{} updated the workday billing info for this event. It had been entered by {}.\n\n'.format(
+            body = '{} updated the Workday billing info for this event. It had been entered by {}.\n\n'.format(
                 self.request.user, self.previous_entered_by or 'nobody on record')
             body += 'Changed:\n' + '\n'.join(changes) if changes else 'Nothing was changed.'
         else:
-            subject = 'Worktag Received: {}'.format(self.object.event_name)
-            body = '{} entered the workday billing info for this event. It is ready for an Internal Service ' \
+            subject = 'Worktag received: {}'.format(self.object.event_name)
+            body = '{} entered the Workday billing info for this event. It is ready for an Internal Service ' \
                    'Delivery.\n\n'.format(self.request.user)
             body += '\n'.join('{}: {}'.format(form[name].label, shown(name, getattr(self.object, name)))
                               for name in WorkdayForm.Meta.fields)

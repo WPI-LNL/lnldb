@@ -5,18 +5,18 @@
     clicking it there (calendar_note.html).
 {% endcomment %}
 
-{% block title %}Add calendar notes | Lens and Lights at WPI{% endblock %}
+{% block title %}Add notes | Calendar | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{{ back }}">&larr; {{ back_label }}</a>{% endblock %}
-{% block page_title %}Add calendar notes{% endblock %}
+{% block page_title %}Add notes{% endblock %}
 
 {% block page %}
-<p class="text-body-secondary">For days such as Spring break. Leave the last day empty for a single day; empty rows are skipped.</p>
+<p class="text-body-secondary">For days such as Spring break. Leave the last day empty for a single day.</p>
     <form method="post" class="lnl-form-inline">
         {% csrf_token %}
         {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-        {% formset_table formset add_label="Add a line" title="Title" start="First day" end="Last day" audience="Who sees it" %}
+        {% formset_table formset add_label="Add a note" title="Title" start="First day" end="Last day" audience="Who sees it" %}
         <div class="lnl-form-actions">
-            <button type="submit" class="btn btn-primary">Save</button>
+            <button type="submit" class="btn btn-primary">Add notes</button>
             <a class="btn btn-outline-secondary" href="{{ back }}">Cancel</a>
         </div>
     </form>

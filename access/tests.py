@@ -147,9 +147,9 @@ class AccessPageTests(ViewTestCase):
 
     def test_first_whose_then_several_levels_at_once(self):
         self.grant('view_access', 'add_access')
-        self.assertContains(self.client.get(reverse('access:new')), '<p class="text-body-secondary">Whose access is it?</p>')
+        self.assertContains(self.client.get(reverse('access:new')), 'value="Next"')
         for odd in ('abc', '²', ''):  # no one's number: asked again
-            self.assertContains(self.client.get(reverse('access:new'), {'person': odd}), 'Whose access is it?')
+            self.assertContains(self.client.get(reverse('access:new'), {'person': odd}), 'value="Next"')
         page = self.client.get(reverse('access:new'), {'person': self.person.pk, 'level': self.office.pk})
         self.assertContains(page, 'Former Exec: May 31, 2032')
         self.assertTrue(page.context['form']['take_%d' % self.office.pk].value())
@@ -207,6 +207,9 @@ class AccessPageTests(ViewTestCase):
         self.assertContains(self.add(**{'take_%d' % self.board.pk: '', 'reasons_%d' % self.board.pk: []}),
                             'Tick a level to add.')
         self.assertContains(self.add(**{'reasons_%d' % self.board.pk: []}), 'Tick at least one reason.')
+        page = self.add(status='')
+        self.assertContains(page, 'id="id_status_error"')
+        self.assertContains(page, 'mb-3 lnl-has-error')
 
     def test_every_status_add_access_offers_can_reach_active_from_the_pages(self):
         """Requested isn't offered: a row added that way is on no request, so nothing could mark it done or refused."""
@@ -347,7 +350,7 @@ class AccessPageTests(ViewTestCase):
         self.assertContains(self.client.get(reverse('access:list')), 'Pat Example')
 
     def test_the_menu_marks_the_view_shown(self):
-        self.grant('view_access')
+        self.grant('view_access', 'change_access')  # one view alone is not drawn
         for show, label in (('', 'Current'), ('soon', 'Ending soon'), ('ended', 'Ended')):
             page = self.client.get(reverse('access:list') + '?show=' + show).content.decode()
             menu = [line for line in page.splitlines() if 'aria-current="page"' in line and 'nav-link' in line]
@@ -925,6 +928,16 @@ class TempCardTests(ViewTestCase):
         self.assertContains(self.client.get(made.get_absolute_url()), 'data-confirm="Withdraw this request?"')
         self.assertContains(self.client.get(reverse('access:temp-cards')), 'data-confirm="Mark Card 1 lost?"')
 
+    def test_a_lost_card_with_no_date_says_only_that(self):
+        TempCard.objects.filter(pk=self.card.pk).update(state=TempCard.LOST, since=None)
+        self.assertNotContains(self.client.get(reverse('access:temp-cards')), 'since')
+
+    def test_only_those_who_act_are_told_temp_ids_are_not_set_up(self):
+        TempIDSettings.objects.update(level=None)
+        self.assertContains(self.client.get(reverse('access:temp-ids')), 'set up yet')
+        self.client.force_login(self.alum)
+        self.assertNotContains(self.client.get(reverse('access:temp-ids')), 'set up yet')
+
     def test_cards_need_the_permission(self):
         self.user.user_permissions.clear()
         self.assertOk(self.client.get(reverse('access:temp-cards')), 403)
@@ -1008,6 +1021,8 @@ class LockboxTests(ViewTestCase):
             return self.client.post(reverse('access:key-move', args=[(ring or self.ring).pk, kind]), data)
 
     def test_checking_out_logs_the_box_and_tells_the_owner_and_the_president(self):
+        self.assertContains(self.client.get(reverse('access:key-move', args=[self.ring.pk, 'out'])),
+                            'The President is told of any that')
         self.move('out', in_box=[self.other.pk])
         self.ring.refresh_from_db()
         self.assertEqual((self.ring.holder, self.ring.since), (self.user, timezone.localdate()))
@@ -1159,14 +1174,14 @@ class LockboxTests(ViewTestCase):
         url = reverse('access:keys')
         page = self.client.get(url)
         self.assertContains(page, '<h2 class="lnl-section-title" id="log">Lockbox log</h2>', html=True)
-        self.assertContains(page, '<th>Box check</th>', html=True)
+        self.assertContains(page, '<th scope="col">Box check</th>', html=True)
         self.assertContains(page, '<td data-label="Ring"><a href="?ring=%d#log">Ring A</a></td>' % self.ring.pk,
                             html=True)
         self.assertContains(page, '<a href="?person=%d#log">%s</a>' % (self.user.pk, self.user), html=True)
         self.assertContains(page, 'Ring C missing')
         self.assertNotContains(page, 'Show all')
         page = self.client.get(url, {'ring': self.ring.pk})
-        self.assertContains(page, '<a href="%s#log" class="lnl-section-more fw-normal">Show all</a>' % url, html=True)
+        self.assertContains(page, '<a href="%s#log" class="lnl-section-more">Show all</a>' % url, html=True)
         for name in ('ring', 'person'):  # a number longer than any id is no id
             self.assertNotContains(self.client.get(url, {name: '9' * 30}), 'Show all')
 

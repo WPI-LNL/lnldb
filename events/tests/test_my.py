@@ -104,16 +104,10 @@ class MyViewTest(ViewTestCase):
         self.e.save()
         self.assertContains(self.client.get(reverse("my:workorders")), self.e.event_name)
 
-    def test_my_wo_says_when_the_event_ends(self):
-        """ An event still to come counts down; it does not read as over "0 minutes ago". """
-        self.join()
-        now = timezone.now()
-        for hours, words in ((-49, '2\xa0days, 1\xa0hour ago'), (50, 'in 2\xa0days, 1\xa0hour')):
-            Event2019Factory.create(event_name="Timed", submitted_by=self.user,
-                                    datetime_start=now + timezone.timedelta(hours=hours - 1),
-                                    datetime_end=now + timezone.timedelta(hours=hours))
-            self.assertContains(self.client.get(reverse("my:workorders")), words)
-        self.assertNotContains(self.client.get(reverse("my:workorders")), '0\xa0minutes')
+    def test_my_wo_says_which_day_the_event_is(self):
+        start = timezone.make_aware(datetime.datetime(2025, 3, 1, 19))
+        Event2019Factory.create(contact=self.user, datetime_start=start, datetime_end=start + datetime.timedelta(hours=2))
+        self.assertContains(self.client.get(reverse("my:workorders")), 'data-label="Date">Sat, Mar 1, 2025</td>')
 
     def test_my_calls_marks_the_films(self):
         kinds = EventKind.Purpose
@@ -139,7 +133,25 @@ class MyViewTest(ViewTestCase):
         for event, hours in ((self.e, '1.25'), (self.e2, '1.00')):
             Hours.objects.create(event=event, user=self.user, hours=hours)
         page = self.client.get(reverse("my:events"))
-        self.assertContains(page, '<th class="lnl-num">2.25</th>')
+        self.assertContains(page, '<td class="lnl-num fw-semibold" data-label="Hours">2.25</td>')
+
+    def test_my_events_pages_each_long_list_by_itself(self):
+        """ Hours and what they asked for turn their own pages, the total stays that of every hour, and a client shows its
+        newest ten events. """
+        now = timezone.now()
+        for number in range(26):
+            event = Event2019Factory.create(event_name='Show %02d.' % number, contact=self.user,
+                                            datetime_start=now - timezone.timedelta(days=number))
+            event.org.add(self.org)
+            Hours.objects.create(event=event, user=self.user, hours=1)
+        page = self.client.get(reverse("my:events"), {'hours': 2})
+        self.assertEqual([row.event.event_name for row in page.context['hours']], ['Show 25.'])
+        self.assertEqual([event.event_name for event in page.context['submitted_events']][::24], ['Show 00.', 'Show 24.'])
+        self.assertContains(page, '<td class="lnl-num fw-semibold" data-label="Hours">26</td>')
+        self.assertContains(page, '?entered=2&amp;hours=2#submitted')
+        self.assertContains(page, '<a href="%s">All of ' % reverse('orgs:detail', args=[self.org.pk]), 1)
+        self.assertContains(page, 'Show 09.</a>', 2)  # under what they asked for, and under the client
+        self.assertContains(page, 'Show 10.</a>', 1)
 
     def test_event_files(self):
         # The event page it leads to takes view_events
@@ -367,18 +379,18 @@ class MyViewTest(ViewTestCase):
             "save": "Submit Request"
         }
 
-        self.assertContains(self.client.post(reverse("my:org-request"), data), "Request Received")
+        self.assertContains(self.client.post(reverse("my:org-request"), data), "Request received")
 
         # The email is all there is of a request, so when it can't go, what was typed comes back to send again
         with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')):
             response = self.client.post(reverse("my:org-request"), data)
         self.assertContains(response, "couldn't be sent".replace("'", "&#x27;"))
         self.assertContains(response, "Campus Center 339")
-        self.assertNotContains(response, "Request Received")
+        self.assertNotContains(response, "Request received")
 
         # Check that nothing happens on invalid data
         data['client_name'] = ''
-        self.assertOk(self.client.post(reverse("my:org-request"), data))
+        self.assertContains(self.client.post(reverse("my:org-request"), data), "The request isn't sent yet")
 
     def test_accept_orgtransfer(self):
         user2 = UserFactory.create(password="123")
@@ -401,7 +413,7 @@ class MyViewTest(ViewTestCase):
         self.assertContains(self.client.post(reverse("my:org-accept", args=[transfer.uuid])), "hold")
 
         OrganizationTransfer.objects.filter(pk=transfer.pk).update(created=timezone.now() - timezone.timedelta(days=2))
-        self.assertContains(self.client.post(reverse("my:org-accept", args=[transfer.uuid])), "Success")
+        self.assertContains(self.client.post(reverse("my:org-accept", args=[transfer.uuid])), "Transferred")
         self.org.refresh_from_db()
         self.assertEqual(self.org.user_in_charge, self.user)
 
@@ -410,7 +422,7 @@ class MyViewTest(ViewTestCase):
 
     def test_the_survey_thanks_page_leaves_by_a_link(self):
         page = self.client.get(reverse("my:survey-success"))
-        self.assertContains(page, '<a class="btn btn-outline-secondary" href="%s">Exit</a>' % reverse('home'), html=True)
+        self.assertContains(page, '<a class="btn btn-outline-secondary" href="%s">Home</a>' % reverse('home'), html=True)
         self.assertNotContains(page, 'onclick')
 
     def test_the_transfer_form_asks_for_the_new_owner(self):
@@ -561,7 +573,7 @@ class CrowdedListTests(ViewTestCase):
         event = Event2019Factory.create(state=State.HAPPENED)
         LeadFactory.create_batch(2, event=event, crew_chief=self.user)
         page = self.client.get(reverse('my:events'))
-        self.assertEqual((len(page.context['owed']), page.context['led_count']), (1, 1))
+        self.assertEqual((len(page.context['owed']), page.context['led'].paginator.count), (1, 0))
 
     def test_reports_owed_come_first_and_the_rest_are_quiet(self):
         from events.states import State

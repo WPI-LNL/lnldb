@@ -49,12 +49,12 @@ class WorkSplitTests(Catalog, TestCase):
     def test_the_value_of_each_side(self):
         stats = self.stats()
         self.assertEqual(stats['Student organizations'], Decimal('595.00'))
-        self.assertEqual(stats['Departments and external'], Decimal('300.00'))
+        self.assertEqual(stats['Departments and outside clients'], Decimal('300.00'))
         self.assertEqual(stats['Service value'], Decimal('995.00'))
 
     def test_the_department_and_external_share(self):
         """ 300 / (595 + 300), over the work that can be placed. """
-        self.assertEqual(self.stats()['Department and external share'], Decimal('33.5'))
+        self.assertEqual(self.stats()['Department and outside share'], Decimal('33.5'))
 
     def test_charged_stands_beside_value_with_a_share_of_its_own(self):
         """Masque's show is SGA-funded here, so it is worth 700 and charged nothing. The department's is charged its
@@ -68,14 +68,14 @@ class WorkSplitTests(Catalog, TestCase):
         rows = {row.cells['group']: row.cells for row in report.sections[0].rows}
         self.assertEqual((rows['Student organizations']['value'], rows['Student organizations']['charged']),
                          (Decimal('700.00'), Decimal('0.00')))
-        department = rows['Departments and external']
+        department = rows['Departments and outside clients']
         self.assertEqual(department['hired'], Decimal('200.00'))
         self.assertEqual(department['charged'], Decimal('330.00'))  # its sound, and LNL's 15% fee on the truss
         stats = {stat.label: stat.value for stat in report.stats}
         self.assertEqual(stats['Their share of what was charged'], Decimal('100.0'))
         # With the truss left in it is the same here, since only the department was charged anything.
         self.assertIn('. 100.0% with it', next(stat.sub for stat in report.stats if stat.label.startswith('Their')))
-        self.assertLess(stats['Department and external share'], 50)
+        self.assertLess(stats['Department and outside share'], 50)
 
     def test_outside_clients_stand_apart_once_there_are_any(self):
         from events.models import ClientCategory
@@ -84,7 +84,7 @@ class WorkSplitTests(Catalog, TestCase):
         report = work_split(Period.for_fiscal_year(2026, TODAY), TODAY)
         rows = {row.cells['group']: row.cells['value'] for row in report.sections[0].rows}
         self.assertEqual((rows['Departments'], rows['Outside clients']), (Decimal('300.00'), Decimal('300.00')))
-        self.assertNotIn('Departments and external', rows)
+        self.assertNotIn('Departments and outside clients', rows)
 
     def test_it_warns_until_a_client_counts_as_lnls_own(self):
         from events.models import ClientCategory
@@ -97,7 +97,7 @@ class WorkSplitTests(Catalog, TestCase):
         rows = {row.cells['group']: row.cells for row in self.table('Who the work was for').rows}
         self.assertEqual((rows['Student organizations']['events'],
                           rows['Student organizations']['billed']), (1, Decimal('0.00')))
-        self.assertEqual(rows['Departments and external']['billed'], Decimal('300.00'))
+        self.assertEqual(rows['Departments and outside clients']['billed'], Decimal('300.00'))
         self.assertEqual(rows['Not classified']['value'], Decimal('100.00'))
 
     def test_service_by_service(self):
@@ -165,7 +165,7 @@ class ActivityTrendTests(Catalog, TestCase):
         report = activity_trends(2027, 'term', 'events', TODAY)
         self.assertEqual(self.cells(report, 'Who it was for', 'Student organizations'),
                          [1, 0, 0, 0, 0, 0, 1, 0])
-        self.assertEqual(self.cells(report, 'Who it was for', 'Departments and external'),
+        self.assertEqual(self.cells(report, 'Who it was for', 'Departments and outside clients'),
                          [0, 0, 1, 0, 0, 0, 0, 0])
 
     def test_a_term_half_over_is_compared_up_to_the_same_point(self):
@@ -220,7 +220,7 @@ class ActivityTrendTests(Catalog, TestCase):
         report = activity_trends(2027, 'term', 'events', TODAY)
         stats = {stat.label: (stat.value, stat.sub) for stat in report.stats}
         self.assertEqual(stats['Events, A26 to date'], (1, '1 in A25, same point'))
-        self.assertEqual(stats['Department and external share, A26 to date'][0], Decimal('0.0'))
+        self.assertEqual(stats['Department and outside share, A26 to date'][0], Decimal('0.0'))
 
 
 class PageTests(PageShows, ViewTestCase):
@@ -271,7 +271,17 @@ class PageTests(PageShows, ViewTestCase):
                                    {'fy': '2026', 'by': 'year', 'measure': 'value', 'format': 'csv'}, follow=True)
         self.assertIn('lnl-activity-year-value-fy26.csv', response['Content-Disposition'])
         response = self.client.get(reverse('finance:report', args=['work-split']), {'fy': '2026'}, follow=True)
-        self.assertContains(response, 'Department and external share')
+        self.assertContains(response, 'Department and outside share')
+
+    def test_a_reports_period_is_a_fact_under_its_title_and_not_part_of_it(self):
+        self.allow('view_analytics')
+        self.assertContains(self.get('work-split', fy='2026'), '<h1 class="lnl-page-title">Student organizations and departments</h1>')
+
+    def test_finding_no_client_says_so(self):
+        self.allow('view_analytics')
+        page = self.get('clients')
+        self.assertContains(page, 'data-lnl-find-none="#report-none"')
+        self.assertContains(page, 'id="report-none" hidden>No matches.</p>')
 
     def test_choices_asked_for_wrongly_fall_back(self):
         self.allow('view_analytics')

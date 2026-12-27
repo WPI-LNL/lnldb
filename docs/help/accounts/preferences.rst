@@ -20,13 +20,13 @@ Turn on *Don't notify me about changes I make myself* to skip messages about an 
 status when you changed it. You are never sent a message about your own edit to an event, whatever you pick here.
 
 **Event changes you hear about** chooses which details of an event you are crew chief on send you a message when they
-change. Location, setup time, start time and end time always do.
+change. `Location`, `Setup complete by`, `Starts` and `Ends` always do.
 
 **Calendar invites** lists the kinds of meeting. Tick the ones you want a calendar invite for, besides the meeting
 notice. Untick them all to stop invites. Tick `Every kind of meeting, new kinds too` to get invites for every kind,
 including kinds added later; the kinds you ticked are kept for when you untick it.
 
-Click `Save preferences`. You stay on the page, with a message to say they were saved.
+Click `Save changes`. You stay on the page, with a message to say they were saved.
 
 Light or dark mode isn't set here: use the switch in the top bar (see :doc:`dark-mode`).
 
@@ -38,4 +38,4 @@ Light or dark mode isn't set here: use the switch in the top bar (see :doc:`dark
     their name. To stop LNL's messages,
     `write to us <mailto:lnl-w@wpi.edu>`_.
 
-`Last modified: December 25, 2026`
+`Last modified: December 27, 2026`

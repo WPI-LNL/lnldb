@@ -13,7 +13,7 @@
         <div class="btn-group">
             <button type="button" class="btn btn-outline-secondary dropdown-toggle"
                     data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                <span class="bi bi-plus-lg"></span> New
+                <span class="bi bi-plus-lg"></span> Add
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
                 <li><a class="dropdown-item" href="{% url 'finance:fr-new' %}?kind=request">Funding request</a></li>
@@ -32,7 +32,7 @@
     {% if receivables.rows %}
         <div class="card">
             <div class="card-header">
-                <span>Owed by SGA</span>
+                <h2 class="card-title">Owed by SGA</h2>
                 <span class="lnl-card-note">
                     spent in Workday, less what SGA has paid &middot; all years
                 </span>
@@ -41,7 +41,7 @@
                 <div class="lnl-stats mb-3">
                     <div class="lnl-stat">
                         <div class="lnl-stat-label">SGA owes LNL</div>
-                        <div class="lnl-stat-value {% if receivables.owed %}text-warning{% else %}text-muted{% endif %}">{{ receivables.owed|money }}</div>
+                        <div class="lnl-stat-value {% if receivables.owed %}text-warning{% else %}text-body-secondary{% endif %}">{{ receivables.owed|money }}</div>
                     </div>
                     {% if receivables.overpaid %}
                         <div class="lnl-stat">
@@ -59,7 +59,7 @@
                     {% endcomment %}
                     <div class="alert alert-warning">
                         The requests add up to {{ receivables.owed|money }}{% if receivables.overpaid %} owed less {{ receivables.overpaid|money }} overpaid{% endif %},
-                        but the funding-request fund on the <a href="{% url 'finance:balances' %}">balance page</a>
+                        but the funding-request fund on the <a href="{% url 'finance:balances' %}">Balances tab</a>
                         says SGA owes {{ receivables.fund_owed|money }}, {{ receivables.difference|abs_value|money }} apart.
                         That is usually an opening balance entered on one side only (a request's
                         &ldquo;owed by SGA when the books started&rdquo;, or the fund's opening split), or a
@@ -83,7 +83,7 @@
                             <tr class="{% if row.request.is_projection %}lnl-row-projection{% endif %}">
                                 <td data-col="title">
                                     <a href="{% url 'finance:fr-detail' row.request.pk %}">{{ row.request.name }}</a>{% if row.request.is_projection %} <span class="visually-hidden">(Projection)</span>{% endif %}
-                                    {% if row.request.reference %}<code class="text-body-secondary">{{ row.request.reference }}</code>{% endif %}
+                                    {% if row.request.reference %}<span class="text-body-secondary">{{ row.request.reference }}</span>{% endif %}
                                     {% if row.request.closed %}<span class="lnl-tag">Closed</span>{% endif %}
                                 </td>
                                 <td data-label="FY">FY{{ row.request.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
@@ -109,7 +109,7 @@
 
     <div class="card">
         <div class="card-header">
-            <span>Funding requests</span>
+            <h2 class="card-title">Funding requests</h2>
         </div>
         <div class="lnl-table-wrap">
             <table class="table table-hover lnl-table lnl-stack-table">
@@ -120,18 +120,14 @@
                         <th class="lnl-num">Spent</th><th class="lnl-num">Remaining</th>
                         <th style="width:180px;">Burndown</th>
                         <th class="lnl-num" title="What SGA has paid back, and what it still owes, for spending that has reached Workday">Reimbursed</th>
-                        <th></th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for fr in requests %}
                         {% include 'finance/partials/_funding_request_row.html' %}
                     {% empty %}
-                        <tr><td colspan="10">
-                            <div class="lnl-empty-state">
-                                <span class="bi bi-inbox"></span>
-                                {% if closed_requests %}No open funding requests in this filter.{% else %}No funding requests in this filter.{% endif %}
-                            </div>
+                        <tr><td colspan="9">
+                            <p class="lnl-empty-state">{% if closed_requests %}No open funding requests in this filter.{% else %}No funding requests in this filter.{% endif %}</p>
                         </td></tr>
                     {% endfor %}
                 </tbody>
@@ -146,7 +142,7 @@
                             data-bs-toggle="collapse" data-bs-target="#fin-closed-requests"
                             aria-expanded="false" aria-controls="fin-closed-requests"
                             onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }">
-                            <td colspan="10">Closed ({{ closed_requests|length }})</td>
+                            <td colspan="9">Closed ({{ closed_requests|length }})</td>
                         </tr>
                     </tbody>
                     <tbody class="collapse fin-fold-body" id="fin-closed-requests">
@@ -168,7 +164,7 @@
     {% endcomment %}
     <div class="card">
         <div class="card-header">
-            <span>Budget</span>
+            <h2 class="card-title">Budget</h2>
             {% if filter_state.projection_flag is not None and budgets %}
                 <span class="lnl-card-note">line figures for this side only; deposits are the whole budget's</span>
             {% endif %}
@@ -183,7 +179,6 @@
                         <th class="lnl-num">Spent</th><th class="lnl-num">Remaining</th>
                         <th style="width:180px;">Burndown</th>
                         <th class="lnl-num" title="What SGA has deposited for the budget, and what has gone back">Deposited</th>
-                        <th></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -206,17 +201,13 @@
                                 {{ row.budget.total_deposited|money }}
                                 <div class="text-body-secondary">{{ row.budget.deposit_status }}</div>
                             </td>
-                            <td data-col="spacer"><a href="{% url 'finance:fr-detail' row.budget.pk %}" class="btn btn-outline-secondary" aria-label="Open {{ row.budget.name }}">&rsaquo;</a></td>
                         </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
         {% else %}
-            <div class="lnl-empty-state">
-                <span class="bi bi-inbox"></span>
-                No budget in this filter.
-            </div>
+            <p class="lnl-empty-state">No budget in this filter.</p>
         {% endif %}
     </div>
 {% endblock %}

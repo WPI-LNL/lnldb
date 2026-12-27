@@ -6,7 +6,7 @@
 
 {% block title %}Open positions | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Open positions{% endblock %}
-{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'events:open-positions-board' %}">Full screen</a>{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'events:open-positions-board' %}"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> Full screen</a>{% endblock %}
 
 {% block page %}
     {% projection_rows events as films %}
@@ -41,7 +41,7 @@
             </ul>
         </section>
     {% endwith %}{% empty %}
-        <p class="lnl-empty">Nothing open. Every confirmed event is crewed.</p>
+        <p class="lnl-empty-state">Nothing open. Every confirmed event is crewed.</p>
     {% endfor %}
     {% if events %}<p class="form-text">Only exec and AVPs see who asked and what they wrote.</p>{% endif %}
 {% endblock %}

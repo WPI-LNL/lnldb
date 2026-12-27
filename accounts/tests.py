@@ -291,10 +291,23 @@ class AccountsTestCase(ViewTestCase):
             for words in ("zoe zimmer", "zzimmer", "2031"):
                 found = self.client.get(url, {"q": words})
                 self.assertEqual([user.username for user in found.context["users"]], ["zzimmer"])
-            self.assertContains(self.client.get(url, {"q": "nobody here"}), "No matches.")
+            nobody = self.client.get(url, {"q": "nobody here"})
+            self.assertContains(nobody, "No matches.")
+            self.assertContains(nobody, 'name="q"')  # the box stays, to search again
             self.assertQueriesHold(url, lambda n: UserFactory.create_batch(n))
         self.active.user_set.add(*models.User.objects.filter(last_name="Aardvark"))
         self.assertEqual(len(self.client.get(reverse("accounts:active")).context["users"]), 101)  # the others stay whole
+
+    def test_a_members_own_form_leaves_out_what_only_others_may_change(self):
+        """But for their away date, when they have one: the profile doesn't show it."""
+        self.setup()
+        self.active.user_set.add(self.user)
+        url = reverse("accounts:update", args=[self.user.pk])
+        fields = self.client.get(url).context['form'].fields
+        self.assertFalse({'title', 'mdc', 'repeater_agreement', 'groups', 'away_exp'} & set(fields))
+        self.user.away_exp = timezone.localdate()
+        self.user.save()
+        self.assertTrue(self.client.get(url).context['form'].fields['away_exp'].disabled)
 
     def test_a_locked_profile_stays_as_it_is(self):
         self.setup()
@@ -866,17 +879,17 @@ class AccountsTestCase(ViewTestCase):
         for _ in range(3):
             active_user = UserFactory.create()
             self.active.user_set.add(active_user)
-        self.assertContains(self.client.get(reverse("accounts:secretary_dashboard")), "<th scope=\"row\">Quorum</th><td class=\"lnl-num\">2</td>", html=True)
+        self.assertContains(self.client.get(reverse("accounts:secretary_dashboard")), '<div class="lnl-stat-label">Quorum</div><div class="lnl-stat-value">2</div>', html=True)
 
         # test that with 4 active users, quorum is 3
         active_user = UserFactory.create()
         self.active.user_set.add(active_user)
-        self.assertContains(self.client.get(reverse("accounts:secretary_dashboard")), "<th scope=\"row\">Quorum</th><td class=\"lnl-num\">3</td>", html=True)
+        self.assertContains(self.client.get(reverse("accounts:secretary_dashboard")), '<div class="lnl-stat-label">Quorum</div><div class="lnl-stat-value">3</div>', html=True)
 
         # test that with 5 active users, quorum is 3
         active_user = UserFactory.create()
         self.active.user_set.add(active_user)
-        self.assertContains(self.client.get(reverse("accounts:secretary_dashboard")), "<th scope=\"row\">Quorum</th><td class=\"lnl-num\">3</td>", html=True)
+        self.assertContains(self.client.get(reverse("accounts:secretary_dashboard")), '<div class="lnl-stat-label">Quorum</div><div class="lnl-stat-value">3</div>', html=True)
 
     def test_secretary_lists_active_members_short_of_both_hours_and_meetings(self):
         """Up for deactivation: fewer than 4 hours rows and fewer than 4 General meetings in 8 weeks. Either one saves
@@ -1538,7 +1551,7 @@ class UserTestCase(test.TestCase):
         self.assertEqual(self.user.email, '')
 
     def test_group_str(self):
-        self.assertEqual(self.user.group_str, "Unclassified")
+        self.assertEqual(self.user.group_str, "Unaffiliated")
         self.alumni.user_set.add(self.user)
         self.officer.user_set.add(self.user)
         self.active.user_set.add(self.user)
@@ -2506,7 +2519,7 @@ class WordsAndPiecesTests(ViewTestCase):
         self.user.student_id = 123456789
         self.user.save()
         profile = self.client.get(reverse("accounts:detail", args=[self.user.pk]))
-        self.assertContains(profile, "<th>WPI ID</th>", html=True)
+        self.assertContains(profile, '<th scope="row">WPI ID</th>', html=True)
         self.assertNotContains(profile, "Student ID")
 
     def test_every_box_of_the_wizard_has_a_label_of_its_own(self):
@@ -2535,6 +2548,9 @@ class WordsAndPiecesTests(ViewTestCase):
         page = self.client.get(reverse("accounts:radio-requests"))
         self.assertContains(page, '<a href="%s" class="btn btn-primary">Approve</a>'
                             % reverse("accounts:radio-decide", args=[radio.pk, 'approve']), html=True)
+        decline = reverse("accounts:radio-decide", args=[radio.pk, 'turn-down'])
+        self.assertContains(page, '<a href="%s" class="btn btn-outline-danger">Decline</a>' % decline, html=True)
+        self.assertNotContains(self.client.get(decline), 'btn-primary')
 
     def test_the_secretary_is_told_what_puts_someone_on_each_list(self):
         self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
@@ -2555,7 +2571,7 @@ class SharedPieceTests(ViewTestCase):
                                    meeting_type=general).attendance.add(self.user)
         page = self.client.get(reverse("accounts:detail", args=[self.user.pk]))
         self.assertContains(page, "<summary>All 12 meetings</summary>", html=True)
-        shown, folded = page.content.decode().split('<details class="lnl-more">')
+        shown, folded = page.content.decode().split('<details class="lnl-more mt-3">')
         self.assertEqual((shown.count("General meeting</a>"), folded.count("General meeting</a>")), (10, 2))
 
     def test_the_radio_log_names_each_move_and_what_the_check_found(self):
@@ -2569,13 +2585,13 @@ class SharedPieceTests(ViewTestCase):
         url = reverse("accounts:radio-checkout")
         page = self.client.get(url)
         self.assertContains(page, '<h2 class="lnl-section-title" id="log">Radio log</h2>', html=True)
-        self.assertContains(page, '<th>Charger check</th>', html=True)
+        self.assertContains(page, '<th scope="col">Charger check</th>', html=True)
         self.assertContains(page, '<td data-label="Radio"><a href="?radio=%d#log">Spare 1</a></td>' % one.pk, html=True)
         self.assertContains(page, '<a href="?person=%d#log">%s</a>' % (self.user.pk, self.user), html=True)
         self.assertContains(page, 'Spare 2 missing')
         self.assertNotContains(page, 'Show all')
         page = self.client.get(url, {'radio': one.pk})
-        self.assertContains(page, '<a href="%s#log" class="lnl-section-more fw-normal">Show all</a>' % url, html=True)
+        self.assertContains(page, '<a href="%s#log" class="lnl-section-more">Show all</a>' % url, html=True)
         for name in ('radio', 'person'):  # a number longer than any id is no id
             self.assertNotContains(self.client.get(url, {name: '9' * 30}), 'Show all')
         self.assertEqual(list(forms.RadioMoveForm(one, 'in').fields), ['in_charger', 'shown'])

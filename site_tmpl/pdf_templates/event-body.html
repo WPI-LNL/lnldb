@@ -34,7 +34,7 @@
                             <li>Contact: {{ org.user_in_charge }}</li>
                         </ul>
                         {% else %}
-                            No Organizations listed.
+                            No organizations listed.
                         {% endif %}{% endwith %}
                     </td>
                 </tr>
@@ -43,20 +43,20 @@
             <table>
                 <tr>
                     <th class="tdl41" width="15%" align="left">
-                        Event Name
+                        Event name
                     </th>
                     <td class="tdl42" width="20%">
                         {{ event.event_name }}
                     </td>
                     <td class="tdright" rowspan="11" valign="top" width="65%">
-                        <h5>Event Description</h5>
+                        <h5>Event description</h5>
                         {% if event.description %}
                             {{ event.description | markdown }}
                         {% else %}
                             No description. Ask the VP and the contact about this event.
                         {% endif %}
                         {% if category_data or service %}
-                            <h5>Service Description</h5>
+                            <h5>Service description</h5>
                             {% if category_data %}
                                 {% for serviceinstance_data in category_data.serviceinstances_data %}
                                     <b>{{ serviceinstance_data.serviceinstance.service.longname }}</b> <br />
@@ -67,7 +67,7 @@
                                         No notes.
                                     {% endif %}
                                     {% if  serviceinstance_data.attachment %}
-                                        <br />~-~-~-FILE AVAILABLE FOR {{ serviceinstance_data.serviceinstance.service.longname }}-~-~-~
+                                        <br />File attached to the event for {{ serviceinstance_data.serviceinstance.service.longname }}.
                                     {% endif %}
                                     <br />
                                 {% endfor %}
@@ -82,7 +82,7 @@
 
                                     {% if event.attachment_for_lighting %}
                                     <br />
-                                    ~-~-~-FILE AVAILABLE FOR LIGHTING-~-~-~
+                                    File attached to the event for lighting.
                                     {% endif %}
 
                                 {% elif service.category.purpose == "sound" %}
@@ -94,7 +94,7 @@
 
                                     {% if event.attachment_for_sound %}
                                     <br />
-                                    ~-~-~-FILE AVAILABLE FOR SOUND-~-~-~
+                                    File attached to the event for sound.
                                     {% endif %}
                                 {% elif service.category.purpose == "projection" %}
                                     {% if event.proj_reqs %}
@@ -105,7 +105,7 @@
 
                                     {% if event.attachment_for_projection %}
                                     <br />
-                                    ~-~-~-FILE AVAILABLE FOR PROJECTION-~-~-~
+                                    File attached to the event for projection.
                                     {% endif %}
                                 {% else %}
                                     {% if event.otherservice_reqs %}
@@ -119,7 +119,7 @@
                             {% endif %}
                         {% endif %}
                         {% if service or event.extrainstance_set.exists %}
-                        <h5>Extras Requested</h5>
+                        <h5>Extras requested</h5>
                             {% if not service %}
                                 <ul>
                                     {% for xtra in event.extrainstance_set.all %}
@@ -165,11 +165,11 @@
                         {{ event.location }} ({{ event.location.building.shortname }})
                     </td>
                 </tr>
-                {# An event with nothing booked has no type to name. #}
+                {# An event with nothing booked has no service to name. #}
                 {% if category_data or service %}
                 <tr>
                     <th class="tdl41" align="left">
-                        Event Type
+                        Service
                     </th>
                     <td class="tdl42">
                         {% if category_data %}
@@ -183,7 +183,7 @@
                 {% if event.datetime_setup_complete %}
                 <tr>
                     <th class="tdl41" align="left">
-                        Setup By
+                        Set up by
                     </th>
                     <td class="tdl42">
                         {{ event.datetime_setup_complete|localtime|date }}
@@ -191,7 +191,7 @@
                 </tr>
                 <tr>
                     <th class="tdl41" align="left">
-                        Setup By (time)
+                        Set up by (time)
                     </th>
                     <td class="tdl42">
                         {{ event.datetime_setup_complete|localtime|time:"TIME_FORMAT" }}
@@ -210,7 +210,7 @@
                 {% else %}
                 <tr>
                     <th class="tdl41" align="left">
-                        Start Date
+                        Start date
                     </th>
                     <td class="tdl42">
                         {{ event.datetime_start|localtime|date }}
@@ -218,7 +218,7 @@
                 </tr>
                 <tr>
                     <th class="tdl41" align="left">
-                        Start Time
+                        Start time
                     </th>
                     <td class="tdl42">
                         {{ event.datetime_start|localtime|time:"TIME_FORMAT" }}
@@ -226,7 +226,7 @@
                 </tr>
                 <tr>
                     <th class="tdl41" align="left">
-                        End Date
+                        End date
                     </th>
                     <td class="tdl42">
                         {{ event.datetime_end|localtime|date }}
@@ -234,7 +234,7 @@
                 </tr>
                 <tr>
                     <th class="tdl41" align="left">
-                        End Time
+                        End time
                     </th>
                     <td class="tdl42" align="left">
                         {{ event.datetime_end|localtime|time:"TIME_FORMAT" }}
@@ -248,7 +248,7 @@
                 </tr>
                 <tr>
                     <td class="tdleft" colspan="2">
-                        <strong>Setup Start</strong>
+                        <strong>Setup start</strong>
                         <hr>
                         <strong>CC</strong>
                         <hr>

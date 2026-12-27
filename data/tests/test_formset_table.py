@@ -51,20 +51,37 @@ class FormsetTableTests(SimpleTestCase):
 
     def test_with_no_columns_every_visible_field_is_drawn_under_its_label(self):
         html = self.draw(LineFormSet(prefix='line'))
-        self.assertInHTML('<tr><th>Name</th><th>Price each</th><th class="lnl-x-col"></th></tr>', html)
+        self.assertInHTML('<tr><th scope="col">Name</th><th scope="col">Price each</th>'
+                          '<th scope="col" class="lnl-x-col"><span class="visually-hidden">Remove</span></th></tr>', html)
         self.assertIn('name="line-0-token"', html)
 
     def test_columns_are_drawn_in_the_order_given(self):
         html = self.draw(LineFormSet(prefix='line'), 'cost="Cost" name="Who"')
-        self.assertInHTML('<tr><th>Cost</th><th>Who</th><th class="lnl-x-col"></th></tr>', html)
+        self.assertInHTML('<tr><th scope="col">Cost</th><th scope="col">Who</th>'
+                          '<th scope="col" class="lnl-x-col"><span class="visually-hidden">Remove</span></th></tr>', html)
 
     def test_errors_go_under_the_row_by_column_name(self):
         formset = LineFormSet({'line-TOTAL_FORMS': 1, 'line-INITIAL_FORMS': 0, 'line-0-name': 'Cable'}, prefix='line')
         self.assertFalse(formset.is_valid())
         html = self.draw(formset, 'name="Name" cost="Cost"')
         self.assertEqual(html.count('lnl-row-errors'), 1)
-        self.assertInHTML('<div>Cost: This field is required.</div>', html)
+        # Django points the box at this id, so a screen reader says what is wrong with it.
+        self.assertInHTML('<div id="id_line-0-cost_error">Cost: This field is required.</div>', html)
+        self.assertRegex(html, r'<input[^>]*name="line-0-cost"[^>]*aria-describedby="id_line-0-cost_error"')
         self.assertInHTML('<div>Token: This field is required.</div>', html)
+
+
+class HelpedForm(forms.Form):
+    room = forms.CharField(help_text="Such as Campus Center 339")
+
+
+class HelpTests(SimpleTestCase):
+    def test_a_boxs_help_is_there_for_a_screen_reader(self):
+        """Django points the box at the help by its id, and a table has no room to show it."""
+        formset = forms.formset_factory(HelpedForm, extra=1, can_delete=True)(prefix='line')
+        html = Template('{% load lnldb_tags %}{% formset_table formset %}').render(Context({'formset': formset}))
+        self.assertIn('aria-describedby="id_line-0-room_helptext"', html)
+        self.assertIn('<span class="visually-hidden" id="id_line-0-room_helptext">Such as Campus Center 339</span>', html)
 
 
 class KindsForm(forms.Form):
@@ -191,12 +208,12 @@ class FormsetPageTests(ViewTestCase):
         self.assertContains(page, '<tr data-saved>', count=2)
 
     def test_edit_crew_and_edit_schedule_have_cancel_and_say_what_they_are_for(self):
-        for name, sub in (('events:chiefs', 'One row per person and department'),
-                          ('events:occurrences', 'Setup, each show, strike')):
+        for name, tab, sub in (('events:chiefs', '#crew', 'One row per person and department'),
+                               ('events:occurrences', '#schedule', 'Setup, each show, strike')):
             with self.subTest(name=name):
                 page = self.client.get(reverse(name, args=[self.event.pk]))
                 self.assertContains(page, 'class="btn btn-outline-secondary lnl-form-cancel" href="%s"'
-                                    % reverse('events:detail', args=[self.event.pk]))
+                                    % (reverse('events:detail', args=[self.event.pk]) + tab))
                 self.assertContains(page, sub)
 
     def test_called_for_folds_to_all_occurrences(self):

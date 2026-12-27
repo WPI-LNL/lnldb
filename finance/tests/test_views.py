@@ -4,6 +4,7 @@ import json
 import logging
 import re
 from decimal import Decimal
+from unittest import mock
 
 import reversion
 from django.conf import settings
@@ -641,7 +642,8 @@ class IngestionTests(FinanceViewTestCase):
         self.make_txn(op='OT-Q3', amount='500.00')
         response = self.client.get(reverse('finance:queue') + '?fy=2026')
         self.assertContains(response, "Link to event")
-        self.assertNotContains(response, "Spend category")
+        # The bar for several lines names a spend category too, so look at the rows alone.
+        self.assertNotIn("Spend category", response.content.decode().split('id="fin-qbulk-form"')[0])
 
     def test_the_paying_account_is_shown_on_the_row(self):
         self.make_txn(op='OT-Q4', org='315-AG')
@@ -922,7 +924,7 @@ class EntryDetailTests(FinanceViewTestCase):
             parent_transaction=revenue_parent, amount=Decimal('500.00'), linked_event=event,
             effective_date=revenue_parent.accounting_date)
         response = self.client.get(reverse('finance:entry-detail', args=[entry.pk]))
-        self.assertContains(response, "<dt>Client type</dt><dd>Student organizations</dd>", html=True)  # as the reports say it
+        self.assertContains(response, '<tr><th scope="row">Client type</th><td>Student organizations</td></tr>', html=True)  # as the reports say it
         self.assertContains(response, "From the event")
 
     def test_history_from_an_older_schema_still_renders(self):
@@ -997,6 +999,28 @@ class ProjectExplorerTests(FinanceViewTestCase):
         response = self.client.get(
             reverse('finance:projects-detail', args=[self.parent.pk]) + '?fy=2030')
         self.assertNotContains(response, "Lustr fixtures")
+
+    def test_a_long_project_is_paged_but_its_total_and_its_print_are_whole(self):
+        entry = ParsedTransaction.objects.get(description='Lustr fixtures')
+        ParsedTransaction.objects.create(
+            parent_transaction=entry.parent_transaction, amount=entry.amount, fund_source=entry.fund_source,
+            lnl_spend_category=entry.lnl_spend_category, project_tag=self.child, description='Second entry',
+            effective_date=entry.effective_date)
+        url = reverse('finance:projects-detail', args=[self.parent.pk]) + '?fy=2026'
+        with mock.patch('finance.views.projects.ROWS_PAGE', 1):
+            page = self.client.get(url)
+            self.assertEqual(len(page.context['entries']), 1)
+            self.assertEqual(page.context['page'].paginator.count, 2)
+            self.assertEqual(page.context['total_cost'], -2 * entry.amount)
+            self.assertContains(page, '?print=1&amp;children=1')
+            self.assertContains(page, 'Total, all pages')
+            self.assertEqual(len(self.client.get(url + '&print=1').context['entries']), 2)
+
+    def test_a_projects_page_is_titled_with_its_name(self):
+        page = self.client.get(reverse('finance:projects-detail', args=[self.child.pk]))
+        self.assertContains(page, '&larr; Projects</a>')
+        self.assertContains(page, '<title>D60 Lustrs | Projects | Lens and Lights at WPI</title>', html=True)
+        self.assertRegex(page.content.decode(), r'lnl-page-sub[^>]*>\s*In <a [^>]*>New Equipment List</a>')
 
     def test_excluding_descendants(self):
         response = self.client.get(
@@ -1634,7 +1658,7 @@ class BulkReconcileTests(FinanceViewTestCase):
         self.make_txn(op='OT-B4', amount='500.00')
         html = self.client.get(reverse('finance:queue') + '?fy=2026').content.decode()
         # Two expense rows in setUp, plus the revenue row which gets none.
-        self.assertEqual(html.count('class="fin-queue-check"'), 2)
+        self.assertEqual(html.count('fin-queue-check"'), 2)
         self.assertIn('fin-qbulk-bar', html)
 
 

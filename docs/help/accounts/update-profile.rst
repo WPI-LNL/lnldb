@@ -16,7 +16,7 @@ Editing your profile
 --------------------
 
 Click `Edit profile`. The form is in parts, listed at its left: `Name and login` and `Contact`, and for LNL members
-`Student` and `Membership` too. To change a field you can't edit, write to the Secretary at
+`Student` too. Officers and the Repeater Manager also see `Membership`. To change a field you can't edit, write to the Secretary at
 `lnl-s@wpi.edu <mailto:lnl-s@wpi.edu>`_. When you're done, click `Save changes`.
 
 You can fill in your WPI ID while it's blank. Once it's there, only an officer can change it. Only the Webmaster
@@ -28,4 +28,4 @@ changes a username.
     take the *Change the MDC of a user* permission. Officers and the Repeater Manager have it. If yours is wrong, write to the
     Secretary.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

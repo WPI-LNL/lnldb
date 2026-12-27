@@ -16,13 +16,13 @@
 <article class="lnl-film-showing-feature text-break">
     {% include 'film_showings/_poster.html' with first_on_screen=True %}
     <div>
-        <div class="text-body-secondary">{{ film_showing.presents }}</div>
+        {% if film_showing.presents %}<div class="text-body-secondary">{{ film_showing.presents }}</div>{% endif %}
         <h3 class="lnl-film-showing-title">{{ film_showing.title }}{% if film_showing.year %} <span class="text-body-secondary">({{ film_showing.year }})</span>{% endif %}</h3>
         <p>{% if film_showing.format %}<span class="lnl-tag ms-0 me-1">{{ film_showing.format }}</span> {% endif %}{% if film_showing.rating %}<span class="lnl-tag ms-0 me-1">{{ film_showing.rating }}</span> {% endif %}{% if film_showing.runtime %}<span class="lnl-tag ms-0 me-1">{{ film_showing.runtime }} min</span>{% endif %}</p>
         {% if film_showing.blurb %}<p>{{ film_showing.blurb|linebreaksbr }}</p>{% endif %}
         <ul class="list-unstyled lnl-film-showings">
         {% for night in feature.nights %}{% with event=night.event %}
-            <li>{% if event.time_unknown %}{{ event.datetime_nice }}{% else %}{{ event.datetime_start|daterange:event.datetime_end }}{% endif %}{% if event.location %} · {{ event.location }}{% endif %}{% if night.check_in %}<span class="d-none d-md-inline"> · </span><a class="d-block d-md-inline py-2 py-md-0" href="{{ night.check_in }}" target="_blank" rel="noopener">Check in on MyWPI</a>{% endif %}</li>
+            <li>{% if event.time_unknown %}{{ event.datetime_nice }}{% else %}{{ event.datetime_start|daterange:event.datetime_end }}{% endif %}{% if event.location %} · {{ event.location }}{% endif %}{% if night.check_in %}<span class="d-none d-md-inline"> · </span><a class="d-block d-md-inline py-2 py-md-0" href="{{ night.check_in }}" target="_blank" rel="noopener">Check in on MyWPI<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}</li>
         {% endwith %}{% endfor %}
         </ul>
     </div>
@@ -41,7 +41,7 @@
             {% if film_showing.format or film_showing.rating or film_showing.runtime %}<p class="lnl-film-showing-card-tags">{% if film_showing.format %}<span class="lnl-tag ms-0 me-1">{{ film_showing.format }}</span> {% endif %}{% if film_showing.rating %}<span class="lnl-tag ms-0 me-1">{{ film_showing.rating }}</span> {% endif %}{% if film_showing.runtime %}<span class="lnl-tag ms-0 me-1">{{ film_showing.runtime }} min</span>{% endif %}</p>{% endif %}
             <ul class="list-unstyled lnl-film-showing-card-nights">
             {% for night in entry.nights %}{% with event=night.event %}
-                <li>{% if event.time_unknown %}{{ event.datetime_start|day }}{% else %}{{ event.datetime_start|when }}{% endif %}{% if event.location_id != first.location_id %} · {{ event.location }}{% endif %}{% if night.check_in %}<a class="d-block py-2 py-md-0" href="{{ night.check_in }}" target="_blank" rel="noopener">Check in on MyWPI</a>{% endif %}</li>
+                <li>{% if event.time_unknown %}{{ event.datetime_start|day }}{% else %}{{ event.datetime_start|when }}{% endif %}{% if event.location_id != first.location_id %} · {{ event.location }}{% endif %}{% if night.check_in %}<a class="d-block py-2 py-md-0" href="{{ night.check_in }}" target="_blank" rel="noopener">Check in on MyWPI<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}</li>
             {% endwith %}{% endfor %}
             </ul>
             {% if first.location %}<div class="text-body-secondary">{{ first.location }}</div>{% endif %}

@@ -5,62 +5,39 @@
 
 {% block area_bar %}{% endblock %}
 
-{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
 
 {% block page %}
-    {% if bill.isd_number %}
-        <div class="alert alert-warning">
-            ISD {{ bill.isd_number }} was created for {{ bill.isd_amount|money }}. If this changes what the bill comes to,
-            the ISD in Workday will no longer match it: change the ISD in Workday too, then record the new amount.
-        </div>
-    {% endif %}
-    <div class="row">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-body">
-                    <p class="text-body-secondary">
-                        {% if include_unmarked %}
-                            <a href="?show_nonbulk_events=false{% for pk in chosen %}&amp;events={{ pk }}{% endfor %}">Show only events marked to be billed in bulk</a>
-                        {% else %}
-                            <a href="?show_nonbulk_events=true{% for pk in chosen %}&amp;events={{ pk }}{% endfor %}">Also show events not marked to be billed in bulk</a>
-                        {% endif %}
-                    </p>
-                    <form method="post">
-                        {% csrf_token %}
-                        {% include 'finance/partials/_override_box.html' %}
-                        {% crispy form %}
-                        <div class="text-end">
-                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
-                            <button type="submit" class="btn btn-primary">{% if bill %}Save{% else %}Create{% endif %}</button>
-                            {% if not bill %}
-                                <button type="submit" name="save-and-email" class="btn btn-outline-secondary">Create and email</button>
-                            {% endif %}
-                        </div>
-                    </form>
-                </div>
+    <div class="lnl-form-page">
+        {% if bill.isd_number %}
+            <div class="alert alert-warning">
+                ISD {{ bill.isd_number }} was created for {{ bill.isd_amount|money }}. If this changes what the bill comes to,
+                the ISD in Workday will no longer match it: change the ISD in Workday too, then record the new amount.
             </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card">
-                <div class="card-header">The total</div>
-                <div class="card-body">
-                    <p class="text-body-secondary">
-                        There is nothing to type. The bill comes to what each event would be billed on its own, plus
-                        any charges you add on its page: one-offs, sub-rentals, and percentage fees or discounts. It is
-                        worked out again whenever the events or charges change, until the bill is paid.
-                    </p>
-                </div>
+        {% endif %}
+        <p class="text-body-secondary">
+            The total is worked out, not typed: what each event would be billed on its own, plus any charges you add on
+            the bill's page. Events for different clients can share a bill, and it goes to the client under
+            <em>Bill to</em>.
+        </p>
+        <p>
+            {% if include_unmarked %}
+                <a href="?show_nonbulk_events=false{% for pk in chosen %}&amp;events={{ pk }}{% endfor %}">Show only events marked to be billed in bulk</a>
+            {% else %}
+                <a href="?show_nonbulk_events=true{% for pk in chosen %}&amp;events={{ pk }}{% endfor %}">Also show events not marked to be billed in bulk</a>
+            {% endif %}
+        </p>
+        <form method="post">
+            {% csrf_token %}
+            {% include 'finance/partials/_override_box.html' %}
+            {% crispy form %}
+            <div class="lnl-form-actions">
+                <button type="submit" class="btn btn-primary">{% if bill %}Save changes{% else %}Add multi-bill{% endif %}</button>
+                {% if not bill %}
+                    <button type="submit" name="save-and-email" class="btn btn-outline-secondary">Add and email</button>
+                {% endif %}
+                <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
             </div>
-            <div class="card">
-                <div class="card-header">Events for different clients</div>
-                <div class="card-body">
-                    <p class="text-body-secondary m-0">
-                        Events booked under different clients can share one bill, such as a term of films booked
-                        partly under "LNL" and partly under "LNL + Film Society". You are asked to confirm it, and the
-                        bill goes to the client under <em>Bill to</em>.
-                    </p>
-                </div>
-            </div>
-        </div>
+        </form>
     </div>
 {% endblock %}

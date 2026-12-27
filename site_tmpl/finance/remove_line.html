@@ -7,61 +7,55 @@
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:txn-detail' txn.pk %}">&larr; Workday line</a>{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-7">
-            <div class="card">
-                <div class="card-body">
-                    <dl class="fin-kv mb-3">
-                        <dt>Date</dt><dd>{{ txn.accounting_date|date:"M j, Y" }}</dd>
-                        <dt>Amount</dt><dd class="{{ txn.net_amount|money_class }}"><strong>{{ txn.net_amount|money }}</strong></dd>
-                        <dt>Payee</dt><dd>{{ txn.payee|or_dash }}</dd>
-                        <dt>Reference</dt><dd>{% if txn.reference %}{{ txn.reference }}{% else %}<span class="lnl-na">—</span>{% endif %}</dd>
-                        {% if txn.memo %}<dt>Memo</dt><dd>{{ txn.memo }}</dd>{% endif %}
-                        {% if txn.source_file %}<dt>Imported from</dt><dd>{{ txn.source_file }}</dd>{% endif %}
-                    </dl>
+    <div class="lnl-form-page">
+        <table class="table lnl-facts-table mb-3"><tbody>
+            <tr><th scope="row">Date</th><td>{{ txn.accounting_date|date:"M j, Y" }}</td></tr>
+            <tr><th scope="row">Amount</th><td class="{{ txn.net_amount|money_class }}"><strong>{{ txn.net_amount|money }}</strong></td></tr>
+            <tr><th scope="row">Payee</th><td>{{ txn.payee|or_dash }}</td></tr>
+            <tr><th scope="row">Reference</th><td>{% if txn.reference %}{{ txn.reference }}{% else %}<span class="lnl-na">—</span>{% endif %}</td></tr>
+            {% if txn.memo %}<tr><th scope="row">Memo</th><td>{{ txn.memo }}</td></tr>{% endif %}
+            {% if txn.source_file %}<tr><th scope="row">Imported from</th><td>{{ txn.source_file }}</td></tr>{% endif %}
+        </tbody></table>
 
-                    <div class="alert alert-info">
-                        Workday's lines are normally never changed. This is for one that shouldn't have been
-                        imported: the wrong file, shifted columns, or a line imported twice. Importing an export that
-                        has it brings it back.
-                    </div>
-
-                    {% if plan.entries %}
-                        <p><strong>{{ plan.entries|length }} entr{{ plan.entries|length|pluralize:"y,ies" }} on it go{{ plan.entries|length|pluralize:"es," }} too</strong>, as <em>Remove entry</em> would take {{ plan.entries|length|pluralize:"it,them" }} off:</p>
-                        <ul>
-                            {% for entry in plan.entries %}
-                                <li>{{ entry.description|default:"(untitled)" }} &middot; {{ entry.amount|money }}{% if entry.status == 'settled' %} &middot; settled{% endif %}{% if entry.encumbrance %} &middot; goes back on the encumbrance “{{ entry.encumbrance.description }}”{% endif %}</li>
-                            {% endfor %}
-                        </ul>
-                        <p class="text-body-secondary small">A bill marked paid from this payment is marked unpaid again if what is left no longer covers it.</p>
-                    {% endif %}
-                    {% if plan.closed_year %}
-                        <div class="alert alert-warning">
-                            FY{{ txn.fiscal_year|stringformat:"s"|slice:"2:" }} is closed. Removing this line makes that
-                            year's figures on the Balances tab differ from what was closed.
-                        </div>
-                    {% endif %}
-
-                    {% if plan.blocked %}
-                        <div class="alert alert-warning">{{ plan.blocked }}</div>
-                        <a href="{% url 'finance:txn-detail' txn.pk %}" class="btn btn-outline-secondary">Back</a>
-                    {% else %}
-                        <form method="post">
-                            {% csrf_token %}
-                            <div class="mb-3{% if form.reason.errors %} lnl-has-error{% endif %}">
-                                <label class="form-label" for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>
-                                {{ form.reason }}
-                                {% for error in form.reason.errors %}<span class="form-text">{{ error }}</span>{% endfor %}
-                                <span class="form-text">{{ form.reason.help_text }}</span>
-                            </div>
-                            <div class="text-end">
-                                <a href="{% url 'finance:txn-detail' txn.pk %}" class="btn btn-outline-secondary">Cancel</a>
-                                <button type="submit" class="btn btn-danger">Remove this line</button>
-                            </div>
-                        </form>
-                    {% endif %}
-                </div>
-            </div>
+        <div class="alert alert-info">
+            Workday's lines are normally never changed. This is for one that shouldn't have been
+            imported: the wrong file, shifted columns, or a line imported twice. Importing an export that
+            has it brings it back.
         </div>
+
+        {% if plan.entries %}
+            <p><strong>{{ plan.entries|length }} entr{{ plan.entries|length|pluralize:"y,ies" }} on it go{{ plan.entries|length|pluralize:"es," }} too</strong>, as <em>Remove entry</em> would take {{ plan.entries|length|pluralize:"it,them" }} off:</p>
+            <ul>
+                {% for entry in plan.entries %}
+                    <li>{{ entry.description|default:"(untitled)" }} &middot; {{ entry.amount|money }}{% if entry.status == 'settled' %} &middot; settled{% endif %}{% if entry.encumbrance %} &middot; goes back on the encumbrance “{{ entry.encumbrance.description }}”{% endif %}</li>
+                {% endfor %}
+            </ul>
+            <p class="text-body-secondary small">A bill marked paid from this payment is marked unpaid again if what is left no longer covers it.</p>
+        {% endif %}
+        {% if plan.closed_year %}
+            <div class="alert alert-warning">
+                FY{{ txn.fiscal_year|stringformat:"s"|slice:"2:" }} is closed. Removing this line makes that
+                year's figures on the Balances tab differ from what was closed.
+            </div>
+        {% endif %}
+
+        {% if plan.blocked %}
+            <div class="alert alert-warning">{{ plan.blocked }}</div>
+            <a href="{% url 'finance:txn-detail' txn.pk %}" class="btn btn-outline-secondary">Back</a>
+        {% else %}
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3{% if form.reason.errors %} lnl-has-error{% endif %}">
+                    <label class="form-label" for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>
+                    {{ form.reason }}
+                    {% for error in form.reason.errors %}<div class="form-text">{{ error }}</div>{% endfor %}
+                    <span class="form-text">{{ form.reason.help_text }}</span>
+                </div>
+                <div class="lnl-form-actions">
+                    <button type="submit" class="btn btn-danger">Remove this line</button>
+                    <a href="{% url 'finance:txn-detail' txn.pk %}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        {% endif %}
     </div>
 {% endblock %}

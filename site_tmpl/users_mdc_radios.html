@@ -6,16 +6,16 @@
 {% endcomment %}
 
 {% block title %}Edit radios | Lens and Lights at WPI{% endblock %}
-{% block page_back %}<a class="lnl-page-back" href="{% url 'accounts:radio-checkout' %}">&larr; Checkout</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'accounts:radio-checkout' %}">&larr; Radio checkout</a>{% endblock %}
 {% block page_title %}Edit radios{% endblock %}
 
 {% block page %}
-<p class="text-body-secondary">For radios that aren't any member's, such as spares. Names go in the radio files in capitals, 12 characters at most. Empty rows are skipped.</p>
+<p class="text-body-secondary">For radios that aren't any member's, such as spares. Names go in the radio files in capitals, 12 characters at most.</p>
     <form method="post" class="lnl-form-inline">
         {% csrf_token %}
         {% formset_table formset add_label="Add a radio" name="Name" mdc="MDC" checkout="Can be checked out" notes="Notes" %}
         <div class="lnl-form-actions">
-            <button type="submit" class="btn btn-primary">Save</button>
+            <button type="submit" class="btn btn-primary">Save changes</button>
             <a class="btn btn-outline-secondary" href="{% url 'accounts:radio-checkout' %}">Cancel</a>
         </div>
     </form>

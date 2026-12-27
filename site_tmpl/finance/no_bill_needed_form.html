@@ -5,53 +5,38 @@
 
 {% block area_bar %}{% endblock %}
 
-{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-7">
-            <div class="card">
-                <div class="card-body">
-                    {% if decided %}
-                        <p class="text-body-secondary">
-                            Decided{% if decided.decided_by %} by {{ decided.decided_by }}{% endif %}
-                            on {{ decided.decided_on|date:"M j, Y" }}. Change the reason below, or undo it on the Billing
-                            page.
-                        </p>
-                    {% endif %}
-                    <form method="post">
-                        {% csrf_token %}
-                        {% crispy form %}
-                        <div class="text-end">
-                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
-                            <button type="submit" class="btn btn-primary">{% if decided %}Save{% else %}No bill needed{% endif %}</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
+    <div class="lnl-form-page">
+        <p class="text-body-secondary">
+            {% if decided %}
+                Decided{% if decided.decided_by %} by {{ decided.decided_by }}{% endif %}
+                on {{ decided.decided_on|date:"M j, Y" }}. Change the reason below, or undo it on the Billing page.
+            {% else %}
+                The event leaves <em>Ready to bill</em> and waits under <em>No bill needed</em> until you close
+                it. Undo it there if it should be billed after all.
+            {% endif %}
+        </p>
+        <div class="card">
+            <div class="card-header"><h2 class="card-title">The event</h2></div>
+            <table class="table lnl-facts-table">
+                <tbody>
+                    <tr><th scope="row">Event</th><td><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a></td></tr>
+                    <tr><th scope="row">Client</th><td>{{ item.client.retname|or_dash }}</td></tr>
+                    <tr><th scope="row">Date</th><td>{{ item.date|date:"M j, Y" }}</td></tr>
+                    <tr><th scope="row">Price</th><td>{{ item.price_now|money }}</td></tr>
+                    <tr><th scope="row">SGA-funded</th><td>{% if event.is_sga_funded %}Yes{% else %}No{% endif %}</td></tr>
+                </tbody>
+            </table>
         </div>
-        <div class="col-md-5">
-            <div class="card">
-                <div class="card-header">The event</div>
-                <div class="card-body">
-                    <dl class="fin-kv">
-                        <dt>Event</dt>
-                        <dd><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a></dd>
-                        <dt>Client</dt>
-                        <dd>{{ item.client.retname|or_dash }}</dd>
-                        <dt>Date</dt>
-                        <dd>{{ item.date|date:"M j, Y" }}</dd>
-                        <dt>Price</dt>
-                        <dd>{{ item.price_now|money }}</dd>
-                        <dt>SGA-funded</dt>
-                        <dd>{% if event.is_sga_funded %}Yes{% else %}No{% endif %}</dd>
-                    </dl>
-                    <p class="text-body-secondary m-0 mt-2">
-                        The event leaves <em>Ready to bill</em> and waits under <em>No bill needed</em> until you close
-                        it. Undo it there if it should be billed after all.
-                    </p>
-                </div>
+        <form method="post">
+            {% csrf_token %}
+            {% crispy form %}
+            <div class="lnl-form-actions">
+                <button type="submit" class="btn btn-primary">{% if decided %}Save changes{% else %}No bill needed{% endif %}</button>
+                <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
             </div>
-        </div>
+        </form>
     </div>
 {% endblock %}

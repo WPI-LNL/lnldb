@@ -26,23 +26,23 @@
             {% endfor %}
         </div>
     </div>
-    <div class="lnl-filter flex-grow-1">
+    <div class="lnl-filter">
         <label for="access-find" class="visually-hidden">Find a person</label>
         <input id="access-find" class="form-control lnl-find" type="search" placeholder="Find a person"
-               data-lnl-find="#access-table" autocomplete="off">
+               data-lnl-find="#access-table" data-lnl-find-none="#access-none" autocomplete="off">
     </div>
 </div>
 {% if rows %}
 <div class="lnl-table-wrap">
-<table class="table table-hover align-middle lnl-table lnl-stack-table" id="access-table">
+<table class="table table-sm table-hover align-middle lnl-table lnl-stack-table lnl-stack-side-actions" id="access-table">
     <thead><tr>
-        <th>Name</th>
-        {% if see_ids %}<th>WPI ID</th>{% endif %}
-        <th>Level</th>
-        <th>Why</th>
-        <th>Ends</th>
-        <th>Status</th>
-        {% if perms.access.change_access %}<th><span class="visually-hidden">Change</span></th>{% endif %}
+        <th scope="col">Name</th>
+        {% if see_ids %}<th scope="col">WPI ID</th>{% endif %}
+        <th scope="col">Level</th>
+        <th scope="col">Why</th>
+        <th scope="col">Ends</th>
+        <th scope="col">Status</th>
+        {% if perms.access.change_access %}<th scope="col"><span class="visually-hidden">Change</span></th>{% endif %}
     </tr></thead>
     <tbody>
     {% for row in rows %}
@@ -55,12 +55,13 @@
             <td data-label="Status">
                 {% include 'access/_access_status.html' with access=row %}
             </td>
-            {% if perms.access.change_access %}<td class="text-end" data-col="actions"><a class="btn btn-outline-secondary" href="{% url 'access:edit' row.pk %}">Change</a></td>{% endif %}
+            {% if perms.access.change_access %}<td class="text-end" data-col="actions"><a class="btn btn-outline-primary" href="{% url 'access:edit' row.pk %}">Change</a></td>{% endif %}
         </tr>
     {% endfor %}
     </tbody>
 </table>
 </div>
+<p class="lnl-empty-state" id="access-none" hidden>No matches.</p>
 {% else %}
     <p class="lnl-empty-state">{% if show == 'soon' %}No access ends in the next two months.{% elif show == 'ended' %}No access{% if level %} to {{ level }}{% endif %} has ended.{% else %}Nobody holds {% if level %}{{ level }}{% else %}any level{% endif %} on record.{% endif %}</p>
 {% endif %}

@@ -42,7 +42,7 @@ View Training Records
 Select `People` > `Training` from the navigation bar. The row of views under the tabs offers:
 
 - **Who is trained**: everyone with a training on record, and where they stand on each type. Each cell shows Valid,
-  Expired or Revoked and the expiry date; click it to open the session that record came from. It starts with active
+  Expired or Revoked, and the expiry date of one that isn't revoked; click it to open the session that record came from. It starts with active
   members only. Click `Everyone trained` above the table to add alumni, associates and inactive members; each button
   says how many people it shows.
 - **Sessions**: every training session, newest first. Click one to see who was trained in it.
@@ -73,7 +73,7 @@ Record a Training
 #. Under `People trained`, enter the name of each person who attended and select them from the results.
 #. If the training expires, enter the `Expiry` date. Everyone recorded here gets this date; you can change one
    person's later.
-#. Add any notes about the session, then click `Save`. You are taken to the new session's page.
+#. Add any notes about the session, then click `Record training`. You are taken to the new session's page.
 
 .. note::
    If the training type isn't in the list, write to our
@@ -116,7 +116,7 @@ Edit expiry and notes
 .. caution::
     **Permission Required:** Can change trainee (for the expiry), Edit training notes on a person (for the notes)
 
-Click `Edit`, change the expiry date or the notes, and click `Save`. Notes can be edited on expired and revoked
+Click `Edit`, change the expiry date or the notes, and click `Save changes`. Notes can be edited on expired and revoked
 records too.
 
 Expire now
@@ -158,4 +158,4 @@ restored is added to the person's notes.
 .. tip::
     If the person was retrained, record the new training session instead of restoring the old one.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

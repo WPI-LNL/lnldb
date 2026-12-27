@@ -132,7 +132,7 @@ def add(radio, owner, note=''):
     radio.save()
     _log(radio, RadioChange.ADDED, owner, note)
     tell_always(_managers(), 'Radio to approve: %s' % radio, _with_note(
-        "%s added a radio: %s, serial %s.%s\n\nApprove or turn it down: %s" % (
+        "%s added a radio: %s, serial %s.%s\n\nApprove or decline it: %s" % (
             owner, radio, radio.serial or 'not given',
             ' They need help programming it.' if radio.needs_help else '',
             get_host() + reverse('accounts:radio-requests')), note))
@@ -157,7 +157,7 @@ def ask_transfer(radio, by, to, note=''):
     radio.save()
     _log(radio, RadioChange.TRANSFER_ASKED, by, note, to=to)
     tell_always(_managers(), 'Radio transfer to approve: %s' % radio, _with_note(
-        "%s asked to transfer %s to %s. It needs reprogramming with %s's MDC.\n\nApprove or turn it down: %s" % (
+        "%s asked to transfer %s to %s. It needs reprogramming with %s's MDC.\n\nApprove or decline it: %s" % (
             by, radio, to, to, get_host() + reverse('accounts:radio-requests')), note))
     return radio
 
@@ -176,7 +176,7 @@ def retire(radio, by, note=''):
 
 @transaction.atomic
 def decide(radio, by, approve, note=''):
-    """The Repeater Manager approves or turns down a radio waiting to be added, or a transfer waiting; the owner is told,
+    """The Repeater Manager approves or declines a radio waiting to be added, or a transfer waiting; the owner is told,
     and for a transfer the new owner too."""
     radio = Radio.objects.select_for_update().get(pk=radio.pk)
     owner, to = radio.owner, radio.transfer_to
@@ -188,14 +188,14 @@ def decide(radio, by, approve, note=''):
     if radio.status == Radio.ASKED:
         radio.status = Radio.ACTIVE if approve else Radio.TURNED_DOWN
         kind = RadioChange.APPROVED if approve else RadioChange.TURNED_DOWN
-        told, what = [owner], "Your radio %s was %s" % (radio, 'approved' if approve else 'turned down')
+        told, what = [owner], "Your radio %s was %s" % (radio, 'approved' if approve else 'declined')
     elif to is not None:
         if approve:
             radio.owner = to
         radio.transfer_to = None
         kind = RadioChange.TRANSFERRED if approve else RadioChange.TRANSFER_TURNED_DOWN
         told = [owner, to]
-        what = "The transfer of %s from %s to %s was %s" % (radio, owner, to, 'approved' if approve else 'turned down')
+        what = "The transfer of %s from %s to %s was %s" % (radio, owner, to, 'approved' if approve else 'declined')
     else:
         raise ValueError("%s isn't waiting for a decision." % radio)
     radio.save()

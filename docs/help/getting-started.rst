@@ -27,7 +27,7 @@ Your name in the top right corner opens a menu with your profile, your preferenc
 .. note::
     Officers, active and away members, and anyone else with the *Enables search functionality* permission, can search
     from the box in the navigation bar, or press :kbd:`/` (or :kbd:`Ctrl` + :kbd:`K`) on any page to jump into it. As
-    you type, it offers pages to go to ("billing", "new meeting", "preferences") and the best
+    you type, it offers pages to go to ("billing", "add meeting", "preferences") and the best
     matching events, people, clients, meetings and crew chief reports; press :kbd:`Enter` to see every result. It
     looks inside the text too: event descriptions and notes, meeting agendas, minutes (closed minutes if you may read
     them) and emails, and what crew chiefs wrote in their reports. A result found in its text shows the lines it was

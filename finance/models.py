@@ -2385,7 +2385,7 @@ class FundingRequest(models.Model):
         status = self.deposit_status if self.is_budget else self.reimbursement_status
         if not status.startswith('SGA'):
             status = status[:1].lower() + status[1:]
-        return "%s — %s" % (self.short_label, status)
+        return "%s · %s" % (self.short_label, status)
 
 
 @reversion.register(follow=['funding_request'])
@@ -2603,7 +2603,7 @@ class FRLineItem(models.Model):
         How this line reads in a line picker, indented under its request::
 
             FY26 · F.26.6 A Term Films
-                └ Film Rights — $5,000.00 left
+                └ Film Rights · $5,000.00 left
 
         The request heading carries the year, so the line itself only has to
         say what it is for and what is left: the remaining balance because
@@ -2611,9 +2611,9 @@ class FRLineItem(models.Model):
         line leads with its Request ID, under its category's heading::
 
             FY27 · Budget · Consumables
-                └ 4521 Gaff tape — $120.00 left
+                └ 4521 Gaff tape · $120.00 left
         """
-        return nested_option_label('%s — %s' % (self.label, self.balance_label), 1)
+        return nested_option_label('%s · %s' % (self.label, self.balance_label), 1)
 
     @property
     def picker_label(self):
@@ -2625,7 +2625,7 @@ class FRLineItem(models.Model):
         both are things you can get wrong without noticing: charging FY26 money
         to an FY25 request, or pushing a line past its award.
         """
-        return "%s · %s — %s" % (self.funding_request.short_label, self.label,
+        return "%s · %s · %s" % (self.funding_request.short_label, self.label,
                                  self.balance_label)
 
 
@@ -3726,9 +3726,9 @@ class ParsedTransaction(models.Model):
         if self.amount is None or self.amount >= 0 or left == gross:
             tail = dollars(gross)
         elif left:
-            tail = "%s — %s left to refund" % (dollars(gross), dollars(left))
+            tail = "%s, %s left to refund" % (dollars(gross), dollars(left))
         else:
-            tail = "%s — fully refunded" % dollars(gross)
+            tail = "%s, fully refunded" % dollars(gross)
 
         parts.append(tail)
         return " · ".join(parts)

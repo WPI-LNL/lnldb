@@ -50,23 +50,23 @@
                                     </tr>
                                     {% if event.datetime_setup_complete %}
                                     <tr>
-                                        <td>Setup By:</td>
+                                        <td>Set up by:</td>
                                         <td>{{ event.datetime_setup_complete|localtime|date:"D, N j, Y P" }}</td>
                                     </tr>
                                     {% endif %}
                                     {% if event.time_unknown %}
                                     <tr>
-                                        <td>Event Date:</td>
+                                        <td>Event date:</td>
                                         <td>{{ event.datetime_nice }}</td>
                                     </tr>
                                     {% else %}
                                     {# A rental of LNL's gear is picked up when it starts and returned when it ends #}
                                     <tr>
-                                        <td>{% if event.kind.priced_by_gear %}Pick-up:{% else %}Event Start:{% endif %}</td>
+                                        <td>{% if event.kind.priced_by_gear %}Pick-up:{% else %}Event start:{% endif %}</td>
                                         <td>{{ event.datetime_start|localtime|date:"D, N j, Y P" }}</td>
                                     </tr>
                                     <tr>
-                                        <td>{% if event.kind.priced_by_gear %}Return:{% else %}Event End:{% endif %}</td>
+                                        <td>{% if event.kind.priced_by_gear %}Return:{% else %}Event end:{% endif %}</td>
                                         <td>{{ event.datetime_end|localtime|date:"D, N j, Y P" }}</td>
                                     </tr>
                                     {% endif %}
@@ -158,7 +158,7 @@
             {% if event.is_sga_funded %}
             <tr class="sga-funded">
                 <td>-</td>
-                <td>SGA-funded Student Organization</td>
+                <td>SGA-funded student organization</td>
                 <td>-100%</td>
                 <td>{{ 0|sub:category.total|invoice_money }}</td>
             </tr>
@@ -190,7 +190,7 @@
             {% if event.is_sga_funded %}
             <tr class="sga-funded">
                 <td>-</td>
-                <td>SGA-funded Student Organization</td>
+                <td>SGA-funded student organization</td>
                 <td>-100%</td>
                 <td>{{ 0|sub:event.gear_total|invoice_money }}</td>
             </tr>
@@ -223,14 +223,14 @@
             {% if event.rental_fee_total > 0 %}
             <tr>
                 <td>-</td>
-                <td>LNL Sub-rental Fee</td>
+                <td>LNL sub-rental fee</td>
                 <td>{{ event.rental_fee_percent|floatformat }}%</td>
                 <td>${{ event.rental_fee_total|floatformat:2|intcomma }}</td>
             </tr>
             {% if event.is_sga_funded %}
             <tr class="sga-funded">
                 <td>-</td>
-                <td>SGA-funded Student Organization [Applies to Sub-rental Fee]</td>
+                <td>SGA-funded student organization [applies to sub-rental fee]</td>
                 <td>-{{ event.rental_fee_percent|floatformat }}%</td>
                 <td>{{ 0|sub:event.rental_fee_total|invoice_money }}</td>
             </tr>
@@ -252,7 +252,7 @@
 
         {% if event.oneoffs.exists %}
         <div class="category-header">
-            <span class="left category-header">Additional Fees</span>
+            <span class="left category-header">Additional fees</span>
             <span class="right category-header">{{ event.oneoff_total|invoice_money }}</span>
         </div>
         <hr class="double">
@@ -270,7 +270,7 @@
         {% endif %}
 
         <div class="grand-total">
-            <span class="left grand-total">Grand Total</span>
+            <span class="left grand-total">Grand total</span>
             <span class="right grand-total">{{ event.cost_total|invoice_money }}</span>
         </div>
 

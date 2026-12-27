@@ -86,7 +86,7 @@
     </form>
 
     {% if not query %}
-        <p class="lnl-empty">Type part of a name, a title, a place or a page. Spelling doesn&rsquo;t have to be exact. Press <kbd>/</kbd> anywhere to search.</p>
+        <p class="text-body-secondary">Type part of a name, a title, a place or a page. Spelling doesn&rsquo;t have to be exact. Press <kbd>/</kbd> anywhere to search.</p>
     {% elif not found %}
         <p class="lnl-empty-state">
             Nothing matches &ldquo;{{ query }}&rdquo;{% if kind %} in {{ kind.title_inside }}{% if filter_params %} with these filters{% endif %}{% endif %}.

@@ -1,12 +1,13 @@
 {% extends 'base_admin.html' %}
 {% load projection_marks %}
 
-{% block title %}Add events to {{ group }} | Lens and Lights at WPI{% endblock %}
+{% block title %}Add existing events | {{ group }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% endblock %}
-{% block page_title %}Add events{% endblock %}
+{% block page_title %}Add existing events{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{{ group }}</span>{% endblock %}
 
 {% block page %}
-<p class="text-body-secondary">The events take the group's payer{% if group.location %} and place{% endif %}.</p>
+<p class="text-body-secondary">The events take the group's payer{% if group.location %} and location{% endif %}.</p>
     <form method="get" class="lnl-filters">
         <div class="lnl-filter">
             <label for="q">Name</label>
@@ -17,7 +18,7 @@
     <form method="post">
         {% csrf_token %}
         {% projection_rows events as films %}
-        <ul class="lnl-rows border-top-0 mb-3">
+        {% if events %}<ul class="lnl-rows border-top-0 mb-3">
             {% for event in events %}
                 <li class="lnl-row {{ event|projection_class:films }}">
                     <div class="form-check mb-0">
@@ -25,13 +26,13 @@
                         <label class="form-check-label" for="event-{{ event.pk }}">{{ event.event_name }}{{ event|projection_word:films }} <span class="text-body-secondary">{{ event.datetime_nice }} · {{ event.location }}</span></label>
                     </div>
                 </li>
-            {% empty %}
-                <li class="text-body-secondary">No event without a group or a bill matches.</li>
             {% endfor %}
         </ul>
-        {% if events %}
+        {% if cut_off %}<p class="text-body-secondary">Only the first {{ events|length }} are listed. Search by name to find others.</p>{% endif %}
+        <div class="lnl-form-actions">
             <button class="btn btn-primary" type="submit">Add the ticked events</button>
             <a class="btn btn-outline-secondary" href="{{ group.get_absolute_url }}">Cancel</a>
-        {% endif %}
+        </div>
+        {% else %}<p class="lnl-empty-state">No event without a group or a bill{% if asked %} matches{% endif %}.</p>{% endif %}
     </form>
 {% endblock %}

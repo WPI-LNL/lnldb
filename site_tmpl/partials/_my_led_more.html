@@ -1,9 +1,9 @@
-{# Everything about an event someone crew chiefed, in My events: its report, crew hours, workorder, files and photos. #}
+{# Everything about an event someone crew chiefed, in My events: its report, crew hours, workorder, files and photos. ``beside`` leaves out the two that have a button of their own in the row. #}
 {% load lnldb_tags %}{% club_details as club %}
 <div class="dropdown">
     <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More<span class="visually-hidden"> for {{ event.event_name }}</span></button>
     <ul class="dropdown-menu dropdown-menu-end">
-        {% if event.approved and not event.costs_billed %}
+        {% if not beside and event.approved and not event.costs_billed %}
             <li><a class="dropdown-item" href="{% url "my:report" event.id %}">{% if event.pk in did_cc_report %}Crew chief report{% else %}Write report{% endif %}</a></li>
             <li><a class="dropdown-item" href="{% url "my:hours-list" event.id %}">Crew hours</a></li>
         {% endif %}

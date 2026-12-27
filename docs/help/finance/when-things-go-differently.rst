@@ -76,7 +76,7 @@ In Billing:
 
 On Balances, a transfer naming a fund held in another account.
 
-Four boxes the pages already had are recorded the same way: *Charge a different fiscal year*, the reason for counting
+Four boxes the pages already had are recorded the same way: *Charge another year*, the reason for counting
 315-AG money on the other side, *Settle anyway* past an open purchase order encumbrance, and *Bill these together*.
 
 

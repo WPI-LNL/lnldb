@@ -5,7 +5,8 @@
 {% block extras %}<link href="{% asset 'css/finance.css' %}" rel="stylesheet" type="text/css">{% endblock %}
 {% block page_head_class %}d-print-none{% endblock %}
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'analytics:reports' %}">&larr; Reports</a>{% endblock %}
-{% block page_title %}{{ report.title }} <span class="fin-page-note">{{ report.period }}{% if report.dates and report.dates != report.period %} &middot; {{ report.dates }}{% endif %}</span>{% endblock %}
+{% block page_title %}{{ report.title }}{% endblock %}
+{% block page_sub %}{{ report.period }}{% if report.dates and report.dates != report.period %} &middot; {{ report.dates }}{% endif %}{% endblock %}
 {% block page_actions %}
     <a href="{% append_to_get format='csv' %}" class="btn btn-outline-secondary"><span class="bi bi-download" aria-hidden="true"></span> Download CSV</a>
     <button type="button" class="btn btn-outline-secondary" onclick="window.print();"><span class="bi bi-printer" aria-hidden="true"></span> Print</button>
@@ -46,19 +47,20 @@
         {% if report.slug == 'clients' %}
             <div class="lnl-filter">
                 <label for="f-find" class="visually-hidden">Find a client</label>
-                <input id="f-find" class="form-control lnl-find" type="search" placeholder="Find a client" data-lnl-find="#report-tables" autocomplete="off">
+                <input id="f-find" class="form-control lnl-find" type="search" placeholder="Find a client" data-lnl-find="#report-tables" data-lnl-find-none="#report-none" autocomplete="off">
             </div>
         {% endif %}
     </div>
     <div class="fin-print-header">
         <h3>Lens and Lights &middot; {{ report.title }}</h3>
         <div>{{ report.period }}{% if report.dates and report.dates != report.period %} ({{ report.dates }}){% endif %}</div>
-        <div class="text-body-secondary">Printed {{ printed_on|date:"M j, Y" }} by {{ request.user.name }}</div>
+        <div class="text-body-secondary">Printed {{ printed_on|date }} by {{ request.user.name }}</div>
     </div>
     {% if error %}<div class="alert alert-warning" role="alert">{{ error }} Showing the fiscal year instead.</div>{% endif %}
     {% for warning in mistyped %}<div class="alert alert-warning" role="status">{{ warning }}</div>{% endfor %}
     {% for warning in report.warnings %}<div class="alert alert-warning" role="status">{{ warning }}</div>{% endfor %}
     {% if report.stats %}{% include 'partials/_stats.html' with stats=report.stats %}{% endif %}
     <div id="report-tables">{% include 'partials/_report_tables.html' %}</div>
+    {% if report.slug == 'clients' %}<p class="lnl-empty-state" id="report-none" hidden>No matches.</p>{% endif %}
     {% if report.notes %}{% include 'partials/_notes.html' with notes=report.notes %}{% endif %}
 {% endblock %}

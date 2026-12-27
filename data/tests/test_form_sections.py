@@ -91,7 +91,7 @@ class FormInPartsPageTests(ViewTestCase):
         client = OrgFactory.create()
         page = self.client.get(reverse('orgs:edit', args=[client.pk]))
         self.assertContains(page, '<nav class="lnl-form-nav" aria-label="Parts of this form">')
-        for key in ('notes', 'contact', 'options', 'money', 'people'):
+        for key in ('contact', 'money', 'people', 'notes'):
             self.assertContains(page, 'data-section="%s"' % key)
         self.assertNotContains(page, 'nav-tabs')
         self.assertContains(page, '<h1 class="lnl-page-title">Edit client</h1>', html=True)

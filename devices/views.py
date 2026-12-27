@@ -7,6 +7,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
+from accounts.perms import open_profiles
 from data.search import text_matches
 
 from .models import Laptop, LaptopPasswordRetrieval
@@ -30,8 +31,9 @@ def laptop_history(request, id):
     retrievals = laptop.password_retrievals.select_related('user').order_by('-timestamp', '-pk')
     retrievals = text_matches(retrievals, request.GET.get('q', '').split(),
                               ('user__first_name', 'user__last_name', 'user__nickname', 'user__username'))
+    page = Paginator(retrievals, 50).get_page(request.GET.get('page'))
     return render(request, 'laptops/laptop_history.html', {
-        'laptop': laptop, 'retrievals': Paginator(retrievals, 50).get_page(request.GET.get('page'))})
+        'laptop': laptop, 'retrievals': page, 'opens': open_profiles(request.user, [each.user for each in page])})
 
 
 def _password(request, id, which, title):

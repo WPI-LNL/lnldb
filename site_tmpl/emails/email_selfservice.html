@@ -1,7 +1,7 @@
 {% extends "emails/email_base.html" %}
 {# To the webmaster and VP: someone asked for a client account through the self-service form. #}
 {% block content %}
-<p style="margin:0 0 16px;">Requested by {{ user }} ({{ user.email }}), from {{ submitted_ip }}.</p>
+<p style="margin:0 0 16px;">Requested by {{ user }} ({{ user.email|urlize }}), from {{ submitted_ip }}.</p>
 {% include "emails/parts/heading.html" with text="The client" %}
-<p style="margin:0 0 16px;">{{ client_name }}<br>{{ email }}<br>{{ address }}<br>{{ phone }}</p>
+<p style="margin:0 0 16px;">{{ client_name }}<br>{{ email|urlize }}<br>{{ address }}<br>{{ phone }}</p>
 {% endblock %}

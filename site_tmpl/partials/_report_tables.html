@@ -5,13 +5,15 @@
         <div class="card-header"><h2 class="card-title">{{ section.title }}</h2></div>
         <div class="lnl-table-wrap">
             <table class="table table-hover lnl-table fin-report-table{% if not section.columns.0.is_numeric %} lnl-pin-first{% endif %}">
+                {% if section.rows %}
                 <thead>
                     <tr>
                         {% for column in section.columns %}
-                            <th class="{% if column.is_numeric %}lnl-num{% endif %}" {% if column.title %}title="{{ column.title }}"{% endif %}>{{ column.label }}</th>
+                            <th scope="col" class="{% if column.is_numeric %}lnl-num{% endif %}" {% if column.title %}title="{{ column.title }}"{% endif %}>{{ column.label }}</th>
                         {% endfor %}
                     </tr>
                 </thead>
+                {% endif %}
                 <tbody>{% lean %}{# A report can run to thousands of rows. Nothing in here is a pre, a textarea or a script. #}
                     {% projection_rows section.rows as films %}
                     {% for row, cells in section.lines %}

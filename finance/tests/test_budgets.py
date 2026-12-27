@@ -489,7 +489,7 @@ class FundingPageTests(FinanceViewTestCase):
         self.assertIn('?kind=request', content)
         self.assertIn('?kind=budget', content)
         self.assertNotIn('New request', content)
-        self.assertIn('<span>Budget</span>', content)
+        self.assertIn('<h2 class="card-title">Budget</h2>', content)
 
     def test_new_button_only_for_those_who_can_add(self):
         self.revoke('manage_fundingrequest')
@@ -518,13 +518,13 @@ class FundingPageTests(FinanceViewTestCase):
         FRLineItem.objects.create(funding_request=budget, name='Film', number='4522',
                                   amount_awarded=Decimal('700.00'), is_projection=True)
         response = self.client.get(reverse('finance:fr-list') + '?fy=%s&partition=projection' % year())
-        budget_box = response.content.decode().split('<span>Budget</span>')[1]
+        budget_box = response.content.decode().split('<h2 class="card-title">Budget</h2>')[1]
         self.assertIn('$700.00', budget_box)
         self.assertNotIn('$790.00', budget_box)
 
     def test_new_budget_starts_named_for_its_year(self):
         response = self.client.get(reverse('finance:fr-new') + '?kind=budget')
-        self.assertContains(response, 'New budget')
+        self.assertContains(response, 'Add budget')
         self.assertContains(response, 'value="FY%s SGA Budget"' % yy())
         self.assertContains(response, 'is-budget')
 
@@ -568,14 +568,14 @@ class FundingPageTests(FinanceViewTestCase):
         self.assertTemplateUsed(page, 'finance/budget_detail.html')
         content = page.content.decode()
         self.assertIn('fin-budget-group', content)
-        self.assertIn('<code>4521</code>', content)
+        self.assertIn('>4521</td>', content)
         self.assertIn('Request ID', content)
         self.assertIn('Pending SGA Approval', content)
         self.assertIn('Denied', content)
         self.assertIn('no Request ID yet', content)
         self.assertNotIn('>Project<', content.split('id="fin-budget-lines"')[1])
         self.assertIn('SGA deposit', content)
-        self.assertNotIn('Report form', content)
+        self.assertNotIn('fr-report-form', content)  # a request's
 
     def test_a_second_budget_for_the_year_is_refused_with_a_link(self):
         existing = make_budget()
@@ -849,11 +849,11 @@ class BudgetPickerTests(BudgetWorld, TestCase):
         rendered = str(self.form()['fr_line_target'])
         self.assertIn('label="FY%s · Budget · Consumables"' % yy(), rendered)
         self.assertIn('label="FY%s · Budget · No category"' % yy(), rendered)
-        self.assertIn('4521 Gaff tape — $300.00 left', rendered)
+        self.assertIn('4521 Gaff tape · $300.00 left', rendered)
         self.assertIn('data-kind="budget"', rendered)
         self.assertIn('data-kind="request"', rendered)
         # Offered, saying so: charging it is a check the Treasurer can save past.
-        self.assertIn('4522 Batteries — pending SGA approval', rendered)
+        self.assertIn('4522 Batteries · pending SGA approval', rendered)
         # Consumables before the lines in no category.
         self.assertLess(rendered.index('Consumables'), rendered.index('No category'))
 
@@ -893,7 +893,7 @@ class BudgetPickerTests(BudgetWorld, TestCase):
     def test_the_sga_payment_box_offers_budgets_too(self):
         txn = workday('SGA budget deposit', '5000.00', journal=True)
         rendered = str(self.form(txn=txn)['funding_request'])
-        self.assertIn('FY%s · Budget — not deposited yet' % yy(), rendered)
+        self.assertIn('FY%s · Budget · not deposited yet' % yy(), rendered)
         self.assertIn('data-budget-label="Deposit for budget"', rendered)
 
 

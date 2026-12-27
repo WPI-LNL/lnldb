@@ -132,7 +132,7 @@ def _category_shares(categories, of):
     """What each discount or fee comes to in each category, by the category's id: ``of`` is the event's
     ``get_discount_values`` or ``get_fee_values``. Each category's part is rounded down to the cent on its own, which can
     leave the parts a cent or two short of what the event is charged for the whole, so those cents go to the categories
-    with the most of it and the bill's parts add up to its Grand Total."""
+    with the most of it and the bill's parts add up to its grand total."""
     shares = {category.pk: of(category=category) for category in categories}
     for key, whole in of().items():
         holding = sorted((pk for pk in shares if key in shares[pk]), key=lambda pk: -shares[pk][key])

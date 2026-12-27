@@ -1,6 +1,8 @@
 {% extends "admin/base_site.html" %}
-{% load lnldb_tags %}
+{% load static lnldb_tags %}
 {% comment %} Import terms: what to read, then what was read, to choose from (events/admin.py, TermAdmin.import_view). {% endcomment %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">{% endblock %}
+{% block bodyclass %}{{ block.super }} change-form{% endblock %}
 {% block breadcrumbs %}
 <div class="breadcrumbs">
   <a href="{% url 'admin:index' %}">Home</a> &rsaquo; <a href="{% url 'admin:app_list' 'events' %}">Events</a> &rsaquo;
@@ -41,18 +43,18 @@
   <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
     <fieldset class="module aligned">
-      <div style="padding: 10px 0">
-        <div><label for="id_text">WPI's calendar page</label>
-        <textarea name="text" id="id_text" rows="10" cols="60" class="vLargeTextField" style="box-sizing: border-box; max-width: 100%" aria-describedby="text-help">{{ text }}</textarea></div>
-        <div class="help" id="text-help">Open a year on <a href="https://www.wpi.edu/offices/registrar/calendar" target="_blank" rel="noopener">WPI's academic calendars</a>,
-          select the whole page, copy it and paste it here.</div>
-      </div>
-      <div style="padding: 10px 0">
+      <div class="form-row"><div>
+        <div class="flex-container"><label for="id_text">WPI's calendar page</label>
+        <textarea name="text" id="id_text" rows="10" cols="60" class="vLargeTextField" aria-describedby="text-help">{{ text }}</textarea></div>
+        <div class="help" id="text-help"><div>Open a year on <a href="https://www.wpi.edu/offices/registrar/calendar" target="_blank" rel="noopener">WPI's academic calendars</a>,
+          select the whole page, copy it and paste it here.</div></div>
+      </div></div>
+      <div class="form-row"><div>
         <div class="flex-container"><label for="id_file">Or a file</label>
         <input type="file" name="file" id="id_file" accept=".ics,.json,.csv" aria-describedby="file-help"></div>
-        <div class="help" id="file-help">iCal, JSON or CSV. JSON and CSV rows have <code>term</code> (A to D, E1 or E2), <code>year</code>,
-          <code>classes_start</code> and <code>classes_end</code>, with dates like 2027-01-13.</div>
-      </div>
+        <div class="help" id="file-help"><div>iCal, JSON or CSV. JSON and CSV rows have <code>term</code> (A to D, E1 or E2), <code>year</code>,
+          <code>classes_start</code> and <code>classes_end</code>, with dates like 2027-01-13.</div></div>
+      </div></div>
     </fieldset>
     <div class="submit-row"><input type="submit" class="default" value="Check it"></div>
   </form>

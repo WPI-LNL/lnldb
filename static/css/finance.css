@@ -11,7 +11,6 @@
 
 /* Drawn in small capitals, like a column name: */
 .fin-topbar-label,
-.fin-jump-label,
 .fin-panel-divider,
 .fin-panel-subhead,
 .fin-panel-fold > summary,
@@ -52,38 +51,11 @@
     gap: 8px;
 }
 
-
 .fin-firewall-note {
     font-size: var(--lnl-fs-caption);
     color: var(--lnl-projection);
     font-weight: 600;
 }
-
-.fin-readonly-banner {
-    background: var(--lnl-accent-soft);
-    border: 1px solid var(--lnl-accent-border);
-    color: var(--lnl-accent);
-    padding: 6px 12px;
-    font-size: var(--lnl-fs-body);
-    margin-bottom: 14px;
-    border-radius: var(--bs-border-radius-sm);
-}
-
-/* ---- Action banner -------------------------------------------------------- */
-.fin-action-banner {
-    background: var(--lnl-warn-bg);
-    border: 1px solid var(--lnl-warn-border);
-    border-radius: var(--bs-border-radius);
-    padding: 12px 16px;
-    margin-bottom: 18px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-.fin-action-banner .fin-banner-text { color: var(--lnl-warn); font-size: var(--lnl-fs-panel); }
 
 /* ---- Balances ------------------------------------------------------------- */
 /* An anchor clears the sticky filter bar when jumped to, rather than landing
@@ -97,7 +69,7 @@
 
 .fin-howto { margin-top: 6px; font-size: var(--lnl-fs-body); }
 .fin-howto > summary { display: list-item; cursor: pointer; color: var(--lnl-accent); }
-.fin-howto > ul { margin: 6px 0 0; padding-left: 18px; color: var(--lnl-text-soft); }
+.fin-howto > ul { max-width: 75ch; margin: 6px 0 0; padding-left: 18px; color: var(--lnl-text-soft); }
 .fin-howto > ul > li { margin-bottom: 4px; }
 
 /* Something a panel holds but nobody reads every time: a divider that opens.
@@ -133,16 +105,6 @@
     .fin-form-grid.is-two { grid-template-columns: minmax(0, 1fr); }
 }
 
-.fin-jump {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 16px;
-    font-size: var(--lnl-fs-body);
-    font-weight: 400;
-}
-.card-body > .fin-jump { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--lnl-border-soft); }
-
 /* A handful of funds read across, not scanned down. The balance column is the one
    to find at a glance, and the total has room of its own. */
 .fin-balance-table > tfoot > tr > th { padding: 8px; }
@@ -159,18 +121,16 @@
 .fin-balance-table .fin-col-key { font-weight: 600; background: var(--lnl-surface-soft); }
 .fin-balance-table > thead > tr > th.fin-col-key { background: var(--lnl-surface-tint); }
 .fin-balance-table > tfoot > tr > th.fin-col-key { font-weight: 700; }  /* as bold as the rest of the total */
-/* An encumbrance whose lines are all matched has none here: no column names over nothing. */
-#fin-encumbrance-lines:not(:has(tbody > tr)) > thead { display: none; }
+/* An encumbrance whose lines are all matched has none here: no column names, or gap, over nothing. */
+.lnl-table-wrap:has(> #fin-encumbrance-lines):not(:has(tbody > tr)) { display: none; }
 .fin-balance-table .fin-col-sep { border-left: 1px solid var(--lnl-border); }
 .fin-balance-table .fin-row-idle > td,
 .fin-balance-table .fin-row-idle > td a { color: var(--lnl-muted); }
 
 /* ---- Page header ----------------------------------------------------------
    The site's header (lnl-page-head in lnl-theme.css, drawn by base_admin.html).
-   What finance adds: a code or a tag beside a title, and a quiet note after it. */
+   What finance adds: a code beside a title. */
 .lnl-page-title code { font-size: var(--lnl-fs-caption); font-weight: 400; vertical-align: 3px; }
-.fin-page-note { font-size: var(--lnl-fs-body); font-weight: 400; color: var(--lnl-muted); }
-@media screen and (max-width: 575.98px) { .fin-page-note { display: block; } }
 :is(.lnl-page-actions, .lnl-tab-actions) .dropdown-menu { min-width: 170px; }
 
 
@@ -238,7 +198,6 @@
 }
 
 .fin-fr-head:hover { background: var(--lnl-surface-faint); }
-.fin-fr-head:focus { outline: 2px solid var(--lnl-accent); outline-offset: -2px; }
 .fin-fr-title { font-size: var(--lnl-fs-panel); }
 .fin-fr-figures { font-size: var(--lnl-fs-body); white-space: nowrap; }
 
@@ -360,6 +319,8 @@
 /* ---- Tables --------------------------------------------------------------- */
 .fin-sort-arrow { margin-left: 3px; color: var(--lnl-muted); }
 .lnl-table > tbody > tr.fin-row-selected:not(.lnl-row-apart) > * { --bs-table-bg-state: var(--lnl-accent-soft); }
+/* A group's heading row with figures and a button in it: one tint across. */
+.lnl-table > tbody > tr.lnl-row-group > td { background-color: var(--lnl-surface-tint); }
 /* Quiet text one step darker where two tints meet, so it stays readable. */
 .fin-balance-table .fin-row-idle > td.fin-col-key { color: var(--lnl-text-soft); }
 
@@ -541,7 +502,7 @@ input.hidden-file-input { display: none; }
 .fin-queue-amount {
     flex: 0 0 108px;
     text-align: right;
-    font-size: 1.2143rem;
+    font-size: var(--lnl-fs-section);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.2px;
@@ -566,7 +527,7 @@ input.hidden-file-input { display: none; }
     white-space: nowrap;
 }
 
-.fin-queue-sep { margin: 0 5px; color: var(--lnl-faint); }
+.fin-queue-sep { margin: 0 5px 0 2px; color: var(--bs-secondary-color); }
 /* On a phone the head is the amount and Split, then its tags, then who and what it is across the whole width,
    wrapped rather than cut off, as a finger can't hover for the rest. Every field below takes the full width, so the
    boxes share one right edge. */
@@ -587,17 +548,7 @@ input.hidden-file-input { display: none; }
 
 .fin-queue-tags .lnl-tag { margin: 0; }
 
-.fin-queue-open {
-    flex-shrink: 0;
-    font-size: var(--lnl-fs-caption);
-    color: var(--lnl-muted);
-    text-decoration: none;
-    padding: 4px 8px;
-    border-radius: var(--bs-border-radius);
-}
-
-.fin-queue-open:hover { color: var(--lnl-accent); background: var(--lnl-accent-soft); text-decoration: none; }
-.fin-queue-open .bi { margin-right: 3px; }
+.fin-queue-open { flex-shrink: 0; }
 
 .fin-queue-body { padding: 12px 14px; }
 
@@ -700,7 +651,6 @@ input.hidden-file-input { display: none; }
     border: 1px solid var(--lnl-field-border);
     border-radius: var(--bs-border-radius);
     background-color: var(--lnl-surface);  /* the color alone: a select's arrow is its background image */
-    box-shadow: none;
 }
 
 /* Bootstrap 5 draws a select's arrow as a background on the right; leave it room. */
@@ -709,12 +659,9 @@ input.hidden-file-input { display: none; }
 
 .fin-field textarea,
 #fin-fr-lines textarea { height: 30px; resize: vertical; min-height: 30px; }
-.fin-field .form-control:focus,
-.fin-field .form-select:focus,
-#fin-fr-lines input[type="text"]:focus,
-#fin-fr-lines input[type="number"]:focus,
-#fin-fr-lines select:focus,
-#fin-fr-lines textarea:focus { border-color: var(--lnl-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--lnl-accent) 12%, transparent); outline: 0; }
+/* A box with an error, red as on every other form: the border above would paint over it. */
+.fin-field.lnl-has-error :is(.form-control, .form-select), .fin-field .is-invalid, #fin-fr-lines :is(.is-invalid, [aria-invalid="true"]) { border-color: var(--bs-form-invalid-border-color); }
+.fin-field.lnl-has-error > label { color: var(--bs-form-invalid-color); }
 
 .fin-inline-check {
     display: flex;
@@ -731,6 +678,11 @@ input.hidden-file-input { display: none; }
 
 .fin-inline-check input[type="checkbox"] { margin: 0; }
 
+/* A tick box inside its label, in the forms finance draws by hand. */
+.lnl-check { display: block; margin: .7rem 0; }
+.lnl-check > label { margin-bottom: 0; font-weight: normal; cursor: pointer; }
+.lnl-check input[type="checkbox"] { margin: 0 .35em 0 0; vertical-align: -1px; }
+
 .fin-fields-tail {
     display: flex;
     align-items: center;
@@ -742,18 +694,7 @@ input.hidden-file-input { display: none; }
 
 .fin-allocate { font-variant-numeric: tabular-nums; }
 
-.fin-more-toggle {
-    border: 1px solid transparent;
-    background: none;
-    color: var(--lnl-muted);
-    font-size: var(--lnl-fs-caption);
-    padding: 5px 9px;
-    border-radius: var(--bs-border-radius);
-}
-
-.fin-more-toggle:hover { background: var(--lnl-surface-tint); color: var(--lnl-text-soft); }
 .fin-more-toggle[aria-expanded="true"] { background: var(--lnl-accent-soft); color: var(--lnl-accent); border-color: var(--lnl-accent-border); }
-.fin-more-toggle .bi { margin-right: 3px; }
 
 /* ---- Captions under a control ---------------------------------------------
    Two kinds, one geometry: what the export already answered, and what we are
@@ -832,6 +773,7 @@ input.hidden-file-input { display: none; }
     font-size: var(--lnl-fs-panel);
 }
 
+.fin-split-side { text-align: right; }
 .fin-remainder { font-size: var(--lnl-fs-title); font-weight: 700; font-variant-numeric: tabular-nums; }
 .fin-remainder.is-balanced { color: var(--lnl-ok); }
 .fin-remainder.is-unbalanced { color: var(--lnl-alert); }
@@ -857,17 +799,6 @@ input.hidden-file-input { display: none; }
 .fin-immutable .text-success { color: var(--lnl-ok) !important; }
 .fin-immutable a { color: var(--lnl-edit); }
 .fin-immutable code { color: inherit; }
-
-/* A grid, so a label that wraps makes its row taller instead of pushing every later value out of line. */
-.fin-kv { display: grid; grid-template-columns: 42% 1fr; column-gap: 2%; margin: 0; font-size: var(--lnl-fs-body); }
-.fin-kv dt {
-    grid-column: 1;
-    color: var(--lnl-muted);
-    font-weight: 500;
-    padding: 4px 0;
-}
-.fin-kv dd { grid-column: 2; margin: 0 0 .5rem; padding: 4px 0; word-break: break-word; }
-.fin-kv dd:last-child { margin-bottom: 0; }  /* a grid keeps the margin a block would have let collapse */
 
 /* ---- Audit trail ---------------------------------------------------------- */
 .fin-audit { list-style: none; padding: 0; margin: 0; font-size: var(--lnl-fs-body); }
@@ -1055,7 +986,7 @@ input.hidden-file-input { display: none; }
     .fin-report-section > .card-header { page-break-after: avoid; }
     .fin-report-table tfoot { display: table-row-group; }  /* the total once, at the end, and not on every sheet */
     .fin-report-table td, .fin-report-table th { white-space: normal; }
-    .fin-topbar, .fin-bulk-bar, .navbar, footer, .fin-readonly-banner,
+    .fin-topbar, .fin-bulk-bar, .navbar, footer,
     .btn, .pagination { display: none !important; }
     .fin-explorer { display: block; }
     .fin-tree { display: none; }
@@ -1091,11 +1022,6 @@ input.hidden-file-input { display: none; }
     .fin-bulk-or ~ .form-select { flex-basis: 55%; }  /* never on Settle's line, so it keeps its own button beside it */
     body:has(.fin-bulk-bar.is-visible) { padding-bottom: 24rem; }
 }
-/* A panel's strip of filters, above the table they drive. */
-.fin-filter-bar { padding: 10px 14px; }
-@media print, (min-width: 576px) { .fin-filter-bar .fin-search { width: 240px; } }
-.fin-filter-bar .lnl-check { margin-left: 12px; }
-
 /* A row of a form's controls, with its save button pushed to the far end. */
 .fin-form-row { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
 .fin-print-header h3 { margin: 0 0 2px; }
@@ -1108,20 +1034,6 @@ input.hidden-file-input { display: none; }
 
 /* ---- SGA Funding: requests and budgets ------------------------------------ */
 
-/* Approved: a blank is SGA not having decided, $0 is SGA saying no. The two
-   labels are told apart by color as well as by word. */
-.fin-approval {
-    display: inline-block;
-    font-size: var(--lnl-fs-label);
-    font-weight: 600;
-    padding: 0 5px;
-    border-radius: var(--bs-border-radius-sm);
-    border: 1px solid transparent;
-    white-space: nowrap;
-    vertical-align: 1px;
-}
-.fin-approval.is-waiting { background: var(--lnl-warn-bg); color: var(--lnl-warn); border-color: var(--lnl-warn-border); }
-.fin-approval.is-turned-down { background: var(--lnl-surface-tint); color: var(--lnl-text-soft); border-color: var(--lnl-border); cursor: help; }
 .fin-approval-note { font-size: var(--lnl-fs-label); color: var(--lnl-muted); font-weight: 400; }
 
 /* One form for both types: whichever does not apply is put away. The header's
@@ -1205,6 +1117,9 @@ input.hidden-file-input { display: none; }
     .fin-title-first > tbody > tr > td[data-col="title"] { order: -1; }
     .fin-title-first > tfoot > tr { display: flex; gap: 1rem; padding: .6rem 8px; }
     .fin-title-first > tfoot > tr > th { padding: 0; border: 0; }
+    /* A card's cells are lines of their own, so the total's rule goes over the card, not over each. */
+    .lnl-stack-table > tbody > tr.fin-report-total { border-top: 2px solid var(--lnl-border-strong); background: var(--lnl-surface-soft); }
+    .lnl-stack-table > tbody > tr.fin-report-total > td { border: 0 !important; background: none; }
     /* The bills' total is explained in a sentence, so its words take the width and the figure what it needs. */
     .fin-balance-table.lnl-stack-table > tfoot > tr { gap: 1rem; }
     .fin-balance-table.lnl-stack-table > tfoot > tr > th { padding: 0; border: 0; background: none; }
@@ -1221,7 +1136,7 @@ input.hidden-file-input { display: none; }
 /* The funding request form's lines stack on a touch tablet too, as every table of lines does. */
 @media screen and (max-width: 767.98px), screen and (max-width: 991.98px) and (pointer: coarse) {
     #fin-fr-lines > tbody > tr.fin-fr-row > td { padding-bottom: .2rem; }
-    #fin-fr-lines > tbody > tr.fin-fr-row > td:has(.fin-approval:not([hidden])) { padding-bottom: 22px; }
+    #fin-fr-lines > tbody > tr.fin-fr-row > td:has(.fin-approval-state > :not([hidden])) { padding-bottom: 22px; }
     #fin-fr-lines > tbody > tr.fin-fr-row > td.lnl-row-remove { padding-top: .2rem; }
     #fin-fr-lines > tbody > tr.fin-cat-row { padding: 0; }
     #fin-fr-lines input.fin-category-name { margin-bottom: 6px; }  /* its buttons wrap under it */
@@ -1272,10 +1187,15 @@ input.hidden-file-input { display: none; }
 .fin-po-group.is-off > .fin-po-head .fin-po-note.is-warn { color: var(--lnl-muted); }
 /* Room for the figures and words each box holds; the table scrolls sideways before they shrink. */
 .fin-po-table input.fin-line-amount { min-width: 100px; }
+/* So a blank line fits a small laptop without sliding sideways. */
+@media print, (min-width: 768px) and (pointer: fine) {
+    :is(#fin-split-table, #fin-encumbrance-lines) input[name$="-amount"] { min-width: 5.5rem; }
+    :is(#fin-split-table, #fin-encumbrance-lines) .lnl-picker { min-width: 9rem; }
+}
 .fin-po-table input[name$="-description"] { min-width: 180px; }
 .fin-po-table select[name$="-project_tag"] { min-width: 120px; }
 .fin-po-table .fin-note { white-space: normal; }  /* or a long caption pushes the last columns off the screen */
-:is(.fin-po-table, #fin-split-table, #fin-encumbrance-lines) select[name$="-fund_source"] { min-width: 180px; }
+:is(.fin-po-table, #fin-split-table, #fin-encumbrance-lines) select[name$="-fund_source"] { min-width: 170px; }
 /* The columns with the longest names take the room that is left, the line picker's only while it shows. Not on a touch
    tablet, where the lines stack. */
 @media print, (min-width: 992px), (min-width: 768px) and (pointer: fine) {
@@ -1305,12 +1225,12 @@ input.hidden-file-input { display: none; }
     .fin-queue-select:not(.is-empty) { align-self: stretch; flex-basis: 2.75rem; min-height: 2.75rem; margin: -9px 0 -9px -14px; }
 
     .fin-queue-open, .fin-more-toggle, .fin-suggest, .fin-queue-undo { min-height: 2.75rem; }
-    .fin-queue-open { display: inline-flex; align-items: center; }
+    .fin-queue-open { display: inline-flex; align-items: center; gap: .3rem; }
     #fin-browse { display: inline-block; padding: .75rem 0; }
     /* The lines that fold open, and the word that opens a box's help. */
     .fin-howto > summary, .fin-panel-fold > summary { min-height: 2.75rem; padding-top: .75rem; padding-bottom: .75rem; }
     .fin-field > .fin-field-label[tabindex] { padding: .75rem 0; margin: -.75rem 0 calc(4px - .75rem); }
     .fin-queue-tags a.lnl-tag { padding: .6rem .75rem; }
-    .fin-fr-count, .fin-fr-meta a, .fin-jump a, .fin-legend-row a, .fin-rank-head a, .lnl-stat-value a { padding-top: .75rem; padding-bottom: .75rem; }
+    .fin-fr-count, .fin-fr-meta a, .fin-legend-row a, .fin-rank-head a, .lnl-stat-value a { padding-top: .75rem; padding-bottom: .75rem; }
     .fin-legend-row:has(a) { min-height: 2.75rem; }
 }

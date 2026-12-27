@@ -85,9 +85,10 @@ def myorgs(request):
 @login_required
 def myorgform(request):
     """Ask for a new client to be set up. The request is emailed to LNL; nothing is saved."""
-    context = {'msg': "Request an organization",
+    context = {'msg': "Request an organization", 'what': "The request", 'not_yet': "sent",
                'intro': "This is the organization's information, not yours, unless you're asking for a personal "
-                             "account."}
+                             "account.",
+               'back_url': reverse('my:orgs'), 'back_label': "My organizations"}
     if request.method == "POST":
         form = SelfServiceOrgRequestForm(request.POST)
         if form.is_valid():
@@ -113,20 +114,25 @@ def myevents(request):
     """My events: what the person chiefed, the events of their clients, what they asked for or entered
     (the same events as My workorders lists), and their hours. Reports
     still owed come first, by the same rule as Home's, each with its one blue button; the rest of what they chiefed is a
-    quiet list, a page at a time."""
+    quiet list. It, the hours and what they asked for are each a page at a time (``?page=``, ``?hours=``, ``?entered=``),
+    and each client shows its newest events, with the rest on its own page."""
     # A chief of two departments has two rows on an event, and owes it one report
     led = list({row.event_id: row for row in chiefs_of(request.user).select_related('event__location')
                 .order_by('-event__datetime_start', 'pk')}.values())
     owed = {duty.event.pk for duty in reports.missing(person=request.user, event__state=State.HAPPENED) if duty.event}
     rest = Paginator([instance for instance in led if instance.event_id not in owed], 25)
+    hours = request.user.hours.select_related('event__location', 'event__kind', 'category', 'service__category') \
+        .order_by('-event__datetime_start', 'pk')
+    entered = with_bills(BaseEvent.objects.filter(_asked_or_entered(request.user))).select_related('location') \
+        .order_by('-datetime_start', '-pk')
     context = {'owed': [instance for instance in led if instance.event_id in owed],
-               'led_count': len(led), 'led': rest.get_page(request.GET.get('page')),
+               'led': rest.get_page(request.GET.get('page')),
                'did_cc_report': set(CCReport.objects.filter(crew_chief=request.user, draft=False).values_list('event', flat=True)),
                'orgs': request.user.all_orgs.prefetch_related(
-                   Prefetch('events', queryset=with_bills(BaseEvent.objects.select_related('location')))),
-               'submitted_events': with_bills(BaseEvent.objects.filter(_asked_or_entered(request.user)))
-               .select_related('location'),
-               'hours': request.user.hours.select_related('event__location', 'category', 'service__category')}
+                   Prefetch('events', queryset=with_bills(BaseEvent.objects.select_related('location'))
+                            .order_by('-datetime_start', '-pk')[:11], to_attr='newest_events')),
+               'submitted_events': Paginator(entered, 25).get_page(request.GET.get('entered')),
+               'hours': Paginator(hours, 25).get_page(request.GET.get('hours'))}
 
     context.update(request.user.hours.aggregate(totalhours=Sum('hours')))
 

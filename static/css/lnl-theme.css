@@ -262,6 +262,16 @@ html { font-size: 87.5%; }
 /* A menu's heading (the name over the account menu): Bootstrap's gray for it is one color in both modes, 3.2:1 on a
    dark menu, and the top bar's menus are always dark. */
 .dropdown-menu { --bs-dropdown-header-color: var(--bs-secondary-color); }
+/* What floats over the page has one edge and one shadow: menus, a picker's names, the date picker and the search
+   list. A dialog, which stands over everything, has Bootstrap's larger shadow. */
+.dropdown-menu { --bs-dropdown-border-color: var(--bs-border-color); box-shadow: var(--bs-box-shadow-sm); }
+.modal-content { box-shadow: var(--bs-box-shadow); }
+.modal-title { font-size: var(--lnl-fs-section); font-weight: 600; }
+.tooltip { --bs-tooltip-bg: var(--lnl-inverse); --bs-tooltip-color: var(--lnl-on-inverse); }
+/* What folds and slides is quick, so it never keeps anyone waiting. Bootstrap stops both for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+    .collapsing, .modal.fade .modal-dialog { transition-duration: .2s; }
+}
 /* The edge of a box is what shows where to type, so it is darker than the lines of a card or a table. */
 .form-control, .form-select, .input-group-text { border-color: var(--lnl-field-border); }
 .form-control:focus, .form-select:focus { border-color: var(--bs-primary); }  /* Bootstrap's pale blue is fainter than the edge it replaces */
@@ -293,6 +303,11 @@ small, .small { font-size: var(--lnl-fs-caption); }
 }
 .content :where(h1, h2, h3, h4, h5, h6) small { font-size: .8em; font-weight: 400; color: var(--bs-secondary-color); }
 
+/* Sentences stop at a length that is easy to read; tables, lists and boxes keep the whole width. */
+.content :where(p:not(.lnl-empty-state, .lnl-next-step, .lnl-checkin-text), .form-text) { max-width: 75ch; }
+.content .text-center :where(p) { margin-inline: auto; }
+.content :is(.note-body, .text-break, blockquote) > :is(ul, ol) { max-width: 75ch; }  /* a list written in Markdown */
+
 /* Bootstrap's warning text is a yellow that fails 4.5:1 on white; the warning token's
    brown-amber reads in both modes. */
 .text-warning { color: var(--lnl-warn) !important; }
@@ -307,13 +322,16 @@ code {
     border-radius: var(--bs-border-radius);
     background: var(--lnl-surface-tint);
     color: var(--lnl-text-soft);
-    font-size: .875em;
+    font-size: var(--lnl-fs-caption);
 }
-
-/* Pills (a record's sections, a list's views): the open one is a dark pill, as in the views row, not blue. */
-.nav-pills {
-    --bs-nav-pills-link-active-bg: var(--bs-emphasis-color);
-    --bs-nav-pills-link-active-color: var(--bs-body-bg);
+/* A key to press, drawn as the one in the top bar's search box is. */
+.content kbd {
+    padding: 0 .35rem;
+    border: 1px solid var(--lnl-border-strong);
+    border-radius: var(--bs-border-radius);
+    background: transparent;
+    color: inherit;
+    font-size: var(--lnl-fs-caption);
 }
 
 /* The parts of the page the browser draws, in the same palette. */
@@ -346,8 +364,9 @@ code {
     --bs-btn-font-size: var(--lnl-fs-caption);
     --bs-btn-border-radius: var(--bs-border-radius);
 }
-/* A quiet button is a link, so it keeps a link's weight. */
-.btn-link { --bs-btn-font-weight: 400; }
+/* A quiet button is a link, so it keeps a link's weight, and is underlined only under the pointer. */
+.btn-link { --bs-btn-font-weight: 400; text-decoration: none; }
+.btn.btn-link:not(.lnl-x, .dropdown-toggle):hover { text-decoration: underline; }
 .btn-close { --bs-btn-close-opacity: .6; }
 /* An icon's font is taller than the words beside it, and would make its button 1px taller than one with only words. */
 .btn .bi { line-height: 1; }
@@ -410,6 +429,7 @@ code {
     --bs-alert-border-color: var(--lnl-border);
 }
 .alert .alert-link, .alert a:not(.btn) { font-weight: 600; }
+.alert-dismissible .btn-close { padding: calc(var(--bs-alert-padding-y) + .25em) var(--bs-alert-padding-x); }  /* level with the words */
 
 /* ---- Tables -------------------------------------------------------------------
    Finance's dense table, for every table: tight rows, column names in small capitals
@@ -442,6 +462,9 @@ code {
     font-weight: 500;
 }
 .lnl-facts-table > tbody > tr > th { width: 13rem; }
+.lnl-facts-table > tbody > tr > td { overflow-wrap: anywhere; }  /* a long address stays inside its panel */
+/* A row's buttons are at its right end. Stacked on a phone they start at the left (Event lists, below). */
+@media print, (min-width: 768px) { .table > tbody > tr > td[data-col="actions"] { text-align: right; } }
 
 /* The event form's client details (partials/_client_details.html): one small panel per client, under the Clients box. */
 .lnl-client-details-list { display: grid; gap: .75rem; margin-top: .75rem; }
@@ -519,7 +542,7 @@ code {
 .card-body .lnl-stat-value a { color: inherit; }
 
 /* How a page's figures are worked out: partials/_notes.html. */
-.lnl-notes { margin: 0; padding-left: 18px; color: var(--lnl-text-soft); font-size: var(--lnl-fs-body); }
+.lnl-notes { max-width: 75ch; margin: 0; padding-left: 18px; color: var(--lnl-text-soft); font-size: var(--lnl-fs-body); }
 .lnl-notes li { margin-bottom: 4px; }
 
 /* ---- Panels (cards) -----------------------------------------------------------
@@ -548,7 +571,7 @@ code {
 .card-header code { font-weight: 400; }
 @media screen and (max-width: 575.98px) { .card-header { flex-wrap: wrap; row-gap: 2px; } }  /* a long title keeps its line */
 /* What follows the title is a quiet caption, whichever markup wrote it, so a heading never carries it in bold. */
-.lnl-card-note, .card-header .text-body-secondary { font-size: var(--lnl-fs-caption); font-weight: 400; color: var(--bs-secondary-color); }
+.lnl-card-note, .card-header > .lnl-jumps, .card-header .text-body-secondary { font-size: var(--lnl-fs-caption); font-weight: 400; color: var(--bs-secondary-color); }
 .card-header .card-title { font-size: var(--lnl-fs-panel); font-weight: 600; }
 .card-footer { background: var(--lnl-surface-soft); }
 
@@ -558,6 +581,31 @@ a { text-decoration: none; }
 a:hover { text-decoration: underline; }
 a.btn:hover, a.nav-link:hover, a.dropdown-item:hover, a.navbar-brand:hover, a.page-link:hover,
 a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
+
+/* ---- Keyboard focus --------------------------------------------------------
+   One look for whatever the keyboard is on: a solid line around it, blue on the page and LNL's yellow on the black bar,
+   at least 3:1 in both modes. Bootstrap's own is a see-through ring too faint to find. A box to type in thickens its
+   own edge instead, since it shows the focus to a mouse too. :root outranks Bootstrap and the libraries. */
+:root, [data-bs-theme] { --lnl-focus: var(--bs-link-color); }
+.lnl-navbar { --lnl-focus: var(--lnl-yellow); }
+:root :focus-visible:not(:where([tabindex="-1"])) { outline: 2px solid var(--lnl-focus); outline-offset: 2px; }
+/* Inside its edge where the row or the menu it is in would cut the line off. */
+:root :is(.nav-link, .dropdown-item, .lnl-pull-tick, .lnl-pull-back, .flatpickr-day, .fin-fr-head):focus-visible { outline-offset: -2px; }
+.btn { --bs-btn-focus-box-shadow: none; }
+.btn-check:focus-visible + .btn { outline: 2px solid var(--lnl-focus); outline-offset: 2px; }
+.btn-close { --bs-btn-close-focus-shadow: none; }
+.pagination { --bs-pagination-focus-box-shadow: none; }
+.nav-link:focus-visible, .form-check-input:focus { box-shadow: none; }
+:root .fc :is(.fc-button, .fc-event):focus-visible { outline: 2px solid var(--lnl-focus); outline-offset: 2px; box-shadow: none; }
+:root :is(.form-control, .form-select):focus, :root .EasyMDEContainer .CodeMirror-focused {
+    outline: 2px solid var(--lnl-focus);
+    outline-offset: -1px;
+    box-shadow: none;
+}
+:root :is(.is-invalid, .lnl-has-error *):is(.form-control, .form-select):focus { outline-color: var(--bs-form-invalid-border-color); }
+:root .CodeMirror-code:focus-visible { outline: 0; }
+/* What the keyboard moves to stops above a Save bar that stays at the foot of the screen, not behind it. */
+html:has(.lnl-form-actions-sticky) { scroll-padding-bottom: 6rem; }
 
 /* The skip link (base.html), the first thing a keyboard reaches: nothing until it has the focus, then a button over
    the top bar's left end. */
@@ -593,6 +641,8 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
    line of navigation rather than a stack of them. */
 .lnl-navbar .navbar-nav .nav-link { padding-left: .75rem; padding-right: .75rem; }
 .lnl-navbar .navbar-nav .nav-link.active { box-shadow: inset 0 -3px 0 var(--lnl-yellow); }
+/* With a larger default font the bar takes a second line, rather than pushing the whole page sideways. */
+@media print, (min-width: 992px) { .lnl-navbar :is(.navbar-collapse, .navbar-nav) { flex-wrap: wrap; } }
 @media screen and (max-width: 991.98px) {
     .lnl-navbar .navbar-nav .nav-link.active { box-shadow: none; font-weight: 700; }
     /* The open phone menu: everything on the brand's left edge, the areas first, then search, color mode and
@@ -684,7 +734,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-tab-actions:not(:last-child)::after { content: ''; width: 1px; margin: .2rem .35rem; background-color: var(--lnl-button-border); }
 /* Where the tabs don't fit beside them (admin.nav.html measures it), the page's buttons keep only their icons, then the
    area's. The words stay for screen readers, and as the button's tooltip. One with no icon keeps its words. */
-.is-tight .lnl-tab-actions .btn:has(> .bi) { display: flex; align-items: center; height: 100%; font-size: 0; }
+.is-tight .lnl-tab-actions .btn:has(> .bi) { display: flex; align-items: center; height: 100%; min-height: 2.1429rem; font-size: 0; }
 .is-tight .lnl-tab-actions .btn > .bi, .is-tight .lnl-tab-actions .btn::after { font-size: var(--lnl-fs-body); }
 .is-tighter .lnl-area-action-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -737,7 +787,9 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 }
 .lnl-page-heading { flex: 1 1 20rem; min-width: 0; }
 .lnl-page-back { display: inline-block; margin-bottom: .15rem; font-size: var(--lnl-fs-caption); }
-.lnl-page-title { margin: 0; font-size: var(--lnl-fs-title); font-weight: 600; line-height: 1.25; }
+.lnl-page-title { margin: 0; font-size: var(--lnl-fs-title); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+/* A label after a name is spaced after, not before, so one that wraps under a long name starts at the edge. */
+.lnl-page-title :is(.lnl-status, .lnl-tag), .event-list td[data-col="event_name"] .lnl-tag { margin: 0 .35rem 0 0; }
 .lnl-page-sub { margin-top: .15rem; color: var(--bs-secondary-color); }
 .lnl-page-sub:empty, .lnl-page-actions:empty { display: none; }
 .lnl-page-sub > :is(.lnl-status, .lnl-tag):first-child { margin-left: 0; }  /* a tag starting the line sits at its edge */
@@ -756,6 +808,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     .lnl-page-head.is-greeting { margin-bottom: .75rem; padding-bottom: 0; border-bottom: 0; }
     .lnl-page-head.is-greeting > .lnl-page-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; }
     .lnl-page-head.is-greeting .lnl-page-sub { margin-top: 0; }
+    .lnl-page-head.is-greeting + .row { margin-top: 1.75rem; }  /* no quick links: the first section keeps a section's gap */
     .lnl-page-head.is-tab + .lnl-rows { border-top: 1px solid var(--bs-border-color); }
     .lnl-page-head.is-tab + .lnl-empty, .lnl-page-head.is-tab + .lnl-section > .lnl-empty:first-child { margin-top: 0; }
 }
@@ -763,7 +816,13 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 /* ---- Sections and row lists (Home, and any page that lists things to act on) ------
    A section is a heading, an optional count and a "see all" link, then rows. A row is
    when, what (a link, with a line of facts under it), and what you can do about it. */
-.lnl-section { margin-bottom: 2rem; }
+.lnl-section { margin-bottom: 1.75rem; }
+@media screen and (max-width: 767.98px) { .row.lnl-section > * + * { margin-top: 1.75rem; } }  /* two sections side by side, one over the other */
+/* A section starts the same distance under whatever comes before it, on every page and in every tab: a heading of its
+   own, or a block that holds one. Straight under the page header it has the header's own gap, and right under a heading the heading's. */
+#lnl-page :is(.container-fluid, .tab-pane, .lnl-form-page) > :not(input[type="hidden"], .lnl-page-head, .lnl-section-head, .lnl-section-title) + :is(.lnl-section, .lnl-section-head, .lnl-section-title) { margin-top: 1.75rem; }
+/* Columns that end in a section already leave that gap: a row's margins don't fold into the next section's. */
+#lnl-page .row:has(> .lnl-section:last-child, > * > .lnl-section:last-child) + .lnl-section { margin-top: 0; }
 .lnl-section-head {
     display: flex;
     flex-wrap: wrap;
@@ -786,7 +845,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     border-radius: 999px;
     background-color: var(--bs-secondary-bg);
     color: var(--bs-emphasis-color);
-    font-size: .8em;
+    font-size: var(--lnl-fs-label);
     font-weight: 600;
     text-align: center;
     vertical-align: .1em;
@@ -824,7 +883,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-date { display: block; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lnl-row-main { flex: 1 1 0; min-width: 0; }
 .lnl-row-title { font-weight: 600; }
-.lnl-row-meta { color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); }
+.lnl-row-meta { color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); overflow-wrap: anywhere; }
 .lnl-row-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
 .lnl-row-tag { flex: 0 1 auto; max-width: 40%; color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); text-align: right; }
 /* Search: the stretch of long text a record was found in, on its own line under the title. */
@@ -840,6 +899,9 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     /* Rows with no date column (people, clients) line up with their own title. */
     .lnl-row:not(:has(> .lnl-row-when)) > .lnl-row-actions,
     .lnl-row:not(:has(> .lnl-row-when)) > .lnl-row-tag { padding-left: 0; }
+    /* A row whose only button is a More menu keeps it at the right, not on a line of its own. */
+    .lnl-row:has(> .lnl-row-actions > .dropdown:only-child) { flex-wrap: nowrap; }
+    .lnl-row > .lnl-row-actions:has(> .dropdown:only-child) { flex-basis: auto; padding-left: 0; }
 }
 .lnl-empty { color: var(--bs-secondary-color); margin: .25rem 0 0; }
 
@@ -892,10 +954,6 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     color: var(--bs-emphasis-color);
     text-decoration: none;
 }
-.lnl-quicklink:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--lnl-link) 70%, var(--bs-emphasis-color));
-    outline-offset: 2px;
-}
 .lnl-quicklink-icon {
     display: inline-flex;
     flex: 0 0 auto;
@@ -935,10 +993,11 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     .lnl-checkin .btn { flex: 1 1 100%; }
 }
 .lnl-section-note { margin: -.35rem 0 .5rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption); }
+.lnl-empty + .lnl-section-note { margin-top: .25rem; }
 /* Home's role block: the work of the person's officer position, set apart in a box above their own, headed with the
    position's title as a small-capitals label (like lnl-stat-label). */
 .lnl-role {
-    margin-bottom: 2rem;
+    margin-bottom: 1.75rem;
     padding: 1rem 1rem 0;
     border: 1px solid var(--lnl-border);
     border-radius: var(--bs-border-radius);
@@ -985,9 +1044,15 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 /* Open on a phone, the folded filters are a tidy column: each filter on its own line, its control filling the width. */
 @media screen and (max-width: 767.98px) {
     .lnl-filters-fold > .lnl-filters { flex-direction: column; align-items: stretch; gap: .75rem; }
-    .lnl-filters-fold > .lnl-filters > .lnl-filter { flex-wrap: wrap; }
+    .lnl-filters-fold > .lnl-filters > .lnl-filter { flex: none; flex-wrap: wrap; width: 100%; }  /* none: a find box's basis is a width. 100%: or Chrome leaves room for a wrap that isn't there */
     .lnl-filters-fold > .lnl-filters > .lnl-filter > :is(.form-select, .form-control) { flex: 1 1 8rem; width: auto; }
     .lnl-filters-fold > .lnl-filters > .btn { align-self: flex-start; }
+}
+/* A find box and its Find button (partials/_find_form.html) are one filter, and share a line on a phone. */
+.lnl-filters[role="search"] { column-gap: .5rem; }
+@media screen and (max-width: 575.98px) {
+    .lnl-filters[role="search"] { flex-wrap: nowrap; }
+    .lnl-filters[role="search"] > .lnl-filter:has(> .lnl-find) { flex: 1 1 10rem; }
 }
 .lnl-page-head + .lnl-filters-toggle + .lnl-filters-fold > .lnl-filters,
 .lnl-page-head + .lnl-filters {
@@ -1004,7 +1069,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-film-showing > div { flex: 1 1 18rem; }
 .lnl-film-showing-poster { width: 100%; max-width: 220px; height: auto; aspect-ratio: 11 / 17; object-fit: cover; border-radius: var(--bs-border-radius); border: 1px solid var(--bs-border-color); }
 .lnl-film-showing-thumb-cell { width: 56px; }
-.lnl-film-showing-thumb { display: block; width: 40px; height: auto; aspect-ratio: 11 / 17; object-fit: cover; border-radius: 2px; }
+.lnl-film-showing-thumb { display: block; width: 40px; height: auto; aspect-ratio: 11 / 17; object-fit: cover; border-radius: var(--bs-border-radius-sm); }
 @media screen and (max-width: 767.98px) { .lnl-stack-table .lnl-film-showing-thumb-cell:empty { display: none; } }  /* a label with no poster beside it */
 .lnl-film-showing-title { font-size: var(--lnl-fs-section); margin-bottom: 0.5rem; }
 /* A film with no poster on the films page: its title on a plain card the poster's shape, so it lines up with them. */
@@ -1013,10 +1078,10 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
    uploads ask for) beside its words, the whole poster on screen under the header. The rest still to come are a grid of
    200px posters with their showings, and each past term a wall of 140px ones. A title keeps two lines, so a row's
    showings line up. */
-.lnl-film-showing-feature { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; margin-bottom: 2rem; }
+.lnl-film-showing-feature { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; margin-bottom: 1.75rem; }
 .lnl-film-showing-feature > div { flex: 1 1 18rem; }
 .lnl-film-showing-feature .lnl-film-showing-poster, .lnl-film-showing-feature .lnl-film-showing-titlecard { width: 320px; max-width: 100%; }
-.lnl-film-showing-grid { list-style: none; padding: 0; margin: 0 0 2rem; display: grid; grid-template-columns: repeat(auto-fill, 200px); gap: 1.5rem 1.25rem; }
+.lnl-film-showing-grid { list-style: none; padding: 0; margin: 0 0 1.75rem; display: grid; grid-template-columns: repeat(auto-fill, 200px); gap: 1.5rem 1.25rem; }
 .lnl-film-showing-grid-past { grid-template-columns: repeat(auto-fill, 140px); gap: 1.25rem 1rem; }
 .lnl-film-showing-card .lnl-film-showing-poster, .lnl-film-showing-card .lnl-film-showing-titlecard { max-width: none; }
 .lnl-film-showing-grid-past .lnl-film-showing-titlecard { font-size: var(--lnl-fs-body); padding: 0.5rem; }
@@ -1026,6 +1091,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-film-showing-card > .text-body-secondary { font-size: var(--lnl-fs-caption); }
 @media (max-width: 575.98px) {
     .lnl-film-showing-feature .lnl-film-showing-poster, .lnl-film-showing-feature .lnl-film-showing-titlecard { width: 100%; max-width: 340px; margin: 0 auto; }
+    .lnl-film-showing-feature .lnl-film-showing-titlecard { display: none; }  /* the title is right under it */
     .lnl-film-showing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .lnl-film-showing-grid-past { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -1033,7 +1099,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
    The email in a frame as wide as a mail client's reading pane, and its plain-text part. The email draws its own
    colors, always light, so the frame is not themed. */
 .lnl-email-frame { display: block; width: 100%; max-width: 760px; height: 80vh; margin-bottom: 1.5rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
-.lnl-email-text { max-width: 760px; padding: 1rem; white-space: pre-wrap; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); background: var(--bs-tertiary-bg); }
+.lnl-email-text { max-width: 760px; padding: 1rem; white-space: pre-wrap; font-size: var(--lnl-fs-caption); border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); background: var(--bs-tertiary-bg); }
 /* A list with nothing in it. On the page it is a dashed box; inside a panel or a table, which has edges of
    its own, it is only the words. */
 .lnl-empty-state { color: var(--bs-secondary-color); text-align: center; }
@@ -1060,7 +1126,7 @@ nav.lnl-pager {
     padding: 0;
     width: 100%;
 }
-nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
+nav.lnl-pager .pagination { --bs-pagination-font-size: var(--lnl-fs-caption); margin: 0; flex-wrap: wrap; }
 .lnl-pager-jump { display: flex; align-items: center; gap: .4rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); }
 .lnl-pager-jump label { display: flex; align-items: center; gap: .4rem; margin: 0; }
 .lnl-pager-jump input[type=number] { width: 5rem; }
@@ -1116,21 +1182,19 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
 }
 .lnl-event-head { align-items: flex-start; padding-bottom: 1rem; }
 .lnl-event-head .lnl-page-title { font-size: var(--lnl-fs-record); }
-/* Spaced after, not before, so a label that wraps under a long name starts at the edge. */
-.lnl-event-head .lnl-page-title :is(.lnl-status, .lnl-tag) { margin: 0 .35rem 0 0; vertical-align: .55em; }
+.lnl-event-head .lnl-page-title :is(.lnl-status, .lnl-tag) { vertical-align: .55em; }
 .lnl-event-head .lnl-page-actions { padding-top: .25rem; }
 
 /* A record's own tabs stay on one line and scroll sideways on a narrow screen. */
 .lnl-scroll-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: thin; }
 .lnl-scroll-tabs .nav-link.active { font-weight: 600; }
-/* Under them, every tab starts the same distance down, and each section after the first is set apart from the last. */
+/* Under them, every tab starts the same distance down. */
 .lnl-scroll-tabs + .tab-content { padding-top: 1rem; }
 /* A table written in Markdown (a meeting's agenda and minutes) gets the lines and room every other table has, and one
    wider than a phone scrolls in its own box. */
 .note-body { overflow-x: auto; }
 .note-body table { margin-bottom: 1rem; border-collapse: collapse; }
 .note-body th, .note-body td { padding: .25rem .5rem; border: 1px solid var(--bs-border-color); }
-.lnl-scroll-tabs + .tab-content > .tab-pane > * + .lnl-section-head { margin-top: 1.75rem; }
 
 /* A small word next to a name: Personal, Delinquent, Test. */
 /* (Shape shared with .lnl-status, above.) */
@@ -1160,6 +1224,7 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
    and it stays when the first columns are hidden. The maintainer chose this bar over a tinted row; a design checker
    that objects to side bars is wrong about this one. */
 .lnl-row-projection { position: relative; }
+.lnl-board .lnl-row-projection { padding-left: .75rem; }  /* the open positions board, which has no padding of its own */
 .lnl-row-projection:not(tr)::before,
 tr.lnl-row-projection > *::after {
     content: "";
@@ -1184,7 +1249,7 @@ tr.lnl-row-projection > *::after {
 .lnl-filter .lnl-find { width: 100%; max-width: 28rem; }
 .lnl-filter:has(> .lnl-find) { flex: 0 1 28rem; }
 /* Links to the sections of a page, side by side, divided by a dot. */
-.lnl-jumps a + a::before { content: "\00b7"; display: inline-block; margin: 0 .5em; color: var(--bs-secondary-color); }
+.lnl-jumps a + a::before { content: "\00b7"; display: inline-block; margin: 0 .5em 0 .25em; color: var(--bs-secondary-color); }
 
 /* A page that is one form: kept to a readable width, so a label and its box stay
    close together instead of a screen apart. */
@@ -1196,9 +1261,9 @@ tr.lnl-row-projection > *::after {
 
 /* ---- Footer ---------------------------------------------------------------------- */
 .lnl-footer {
-    margin-top: 3rem;
-    /* Lines up with the page above it, which sits in a second container-fluid. */
-    padding: 1rem calc(var(--bs-gutter-x, 1.5rem) * .5);
+    /* Its line is as wide as the page above it, which sits in a second container-fluid. */
+    margin: 3rem calc(var(--bs-gutter-x, 1.5rem) * .5) 0;
+    padding: 1rem 0;
     border-top: 1px solid var(--bs-border-color-translucent);
     color: var(--bs-secondary-color);
     font-size: var(--lnl-fs-caption);
@@ -1215,13 +1280,6 @@ label, .form-label { font-weight: 700; }
 .form-check-label, label.btn { font-weight: normal; }
 /* Unticked boxes and radios: Bootstrap's own outline (#dee2e6) is about 1.3:1 on white, too faint to see. */
 .form-check-input:not(:checked) { border-color: var(--bs-secondary-color); }
-/* Side-by-side forms: a label lines up with its box and sits flush right. crispy-bootstrap5 alone draws it
-   at the top and on the left (col-form-label pt-0). */
-.form-horizontal .col-form-label.pt-0 { padding-top: calc(.375rem + var(--bs-border-width)) !important; }
-@media print, (min-width: 992px) {
-    /* Only a label that sits beside its box lines up with it; one above its box, with no width of its own, stays left. */
-    .form-horizontal .row > .col-form-label:is([class*="col-sm-"], [class*="col-md-"], [class*="col-lg-"]) { text-align: right; }
-}
 
 /* ---- Cards ----------------------------------------------------------------------
    A card-body or card-header used on its own, outside a .card, still gets its
@@ -1244,6 +1302,8 @@ label, .form-label { font-weight: 700; }
 /* A stack of folding cards sits close together. */
 .lnl-accordion { margin-bottom: 1.43rem; }
 .lnl-accordion > .card { margin-bottom: 5px; }
+.lnl-accordion > .card > .card-header > .btn-link { --bs-btn-font-size: var(--lnl-fs-panel); --bs-btn-font-weight: 600; }
+.lnl-accordion [aria-expanded="true"] > .bi-chevron-down { transform: rotate(180deg); }
 
 /* ---- Inline forms ------------------------------------------------------------------
    From 768px up, fields sit on one line at their natural width. */
@@ -1255,8 +1315,6 @@ label, .form-label { font-weight: 700; }
     .lnl-form-inline .form-check { display: inline-block; margin-bottom: 0; vertical-align: middle; }
 }
 
-/* ---- A checkbox inside its label ------------------------------------------------------ */
-.lnl-check { display: block; margin: .7rem 0; }
 /* lnl-tick-tiles: a field's tick boxes as tiles big enough to tap on a phone, two or more to a row. The whole tile is
    the label, and a ticked one takes the accent, as a selected row does (the lockbox's rings in the box). */
 .lnl-tick-tiles fieldset > div:has(> .form-check) {
@@ -1281,9 +1339,8 @@ label, .form-label { font-weight: 700; }
 .lnl-tick-tiles .form-check-label { cursor: pointer; }
 .lnl-tick-tiles .form-check-label::after { content: ""; position: absolute; inset: 0; }
 .lnl-tick-tiles .form-check:has(:checked) { border-color: var(--lnl-accent); background: var(--lnl-accent-soft); }
-.lnl-tick-tiles .form-check:has(:focus-visible) { box-shadow: var(--bs-focus-ring-x, 0) var(--bs-focus-ring-y, 0) var(--bs-focus-ring-blur, 0) var(--bs-focus-ring-width) var(--bs-focus-ring-color); }
-.lnl-check > label { font-weight: normal; cursor: pointer; margin-bottom: 0; }
-.lnl-check input[type="checkbox"], .lnl-check input[type="radio"] { margin: 0 .35em 0 0; vertical-align: -1px; }
+.lnl-tick-tiles .form-check:has(:focus-visible) { outline: 2px solid var(--lnl-focus); outline-offset: 2px; }
+.lnl-tick-tiles .form-check-input:focus-visible { outline: 0; }
 
 /* ---- A field with an error, marked on its wrapper ------------------------------------
    For hand-built forms that render a bare {{ field }}, where the input itself can't be given
@@ -1291,9 +1348,6 @@ label, .form-label { font-weight: 700; }
 .lnl-has-error .form-label, .lnl-has-error > label, .lnl-has-error .form-text { color: var(--bs-form-invalid-color); }
 .lnl-has-error .form-control, .lnl-has-error .form-select {
     border-color: var(--bs-form-invalid-border-color);
-}
-.lnl-has-error .form-control:focus, .lnl-has-error .form-select:focus {
-    box-shadow: 0 0 0 .25rem rgba(var(--bs-danger-rgb), .25);
 }
 
 /* ---- Large icons ----------------------------------------------------------------- */
@@ -1330,7 +1384,7 @@ ul.ui-autocomplete.ui-menu {
 @media screen and (max-width: 767.98px) { ul.ui-autocomplete.ui-menu { max-width: calc(100vw - 3rem); } }
 .ui-menu .ui-menu-item .ui-menu-item-wrapper {
     margin: 0;
-    padding: .3rem .75rem;
+    padding: .25rem 1rem;
     color: var(--bs-body-color);
     border: 0;
 }
@@ -1341,7 +1395,7 @@ ul.ui-autocomplete.ui-menu {
 }
 .ui-menu .ui-menu-item .ui-menu-item-wrapper.ui-state-active {
     margin: 0;
-    background: var(--bs-tertiary-bg);
+    background: var(--bs-secondary-bg);
     color: var(--bs-emphasis-color);
     border: 0;
 }
@@ -1358,6 +1412,7 @@ ul.ui-autocomplete.ui-menu {
     box-shadow: 0 0 0 var(--bs-border-width) var(--bs-border-color), var(--bs-box-shadow-sm);
 }
 .flatpickr-calendar.noCalendar { width: 11rem; }
+.flatpickr-calendar.animate.open { animation: none; }  /* at once, as every other menu */
 .flatpickr-calendar:before, .flatpickr-calendar:after { display: none; }
 .flatpickr-calendar.hasTime .flatpickr-time { border-top-color: var(--bs-border-color); }
 .flatpickr-months { padding: .375rem .375rem 0; }
@@ -1383,7 +1438,7 @@ ul.ui-autocomplete.ui-menu {
 .flatpickr-current-month input.cur-year {
     padding: 0 .25ch; font-weight: 600; color: inherit; font-variant-numeric: tabular-nums; border-radius: var(--bs-border-radius);
 }
-.flatpickr-current-month input.cur-year:focus { background: var(--lnl-surface-tint); outline: 0; box-shadow: 0 0 0 .15rem var(--bs-focus-ring-color); }
+.flatpickr-current-month input.cur-year:focus { background: var(--lnl-surface-tint); outline: 2px solid var(--lnl-focus); }
 .numInputWrapper:hover { background: var(--lnl-surface-tint); }
 .numInputWrapper span { border-color: var(--bs-border-color); }
 .numInputWrapper span:hover { background: var(--lnl-border); }
@@ -1409,8 +1464,7 @@ span.flatpickr-weekday {
 .flatpickr-day:hover, .flatpickr-day:focus,
 .flatpickr-day.prevMonthDay:hover, .flatpickr-day.prevMonthDay:focus,
 .flatpickr-day.nextMonthDay:hover, .flatpickr-day.nextMonthDay:focus { background: var(--lnl-surface-tint); border-color: var(--lnl-surface-tint); }
-.flatpickr-day:focus-visible { outline: 0; box-shadow: 0 0 0 .15rem var(--bs-focus-ring-color); }
-.flatpickr-day.prevMonthDay, .flatpickr-day.nextMonthDay { color: var(--bs-tertiary-color); }
+.flatpickr-day.prevMonthDay, .flatpickr-day.nextMonthDay { color: var(--bs-secondary-color); }
 .flatpickr-day.today { font-weight: 600; border-color: var(--lnl-border-strong); }
 .flatpickr-day.today:hover, .flatpickr-day.today:focus { color: var(--bs-body-color); background: var(--lnl-surface-tint); border-color: var(--lnl-border-strong); }
 .flatpickr-day.selected, .flatpickr-day.selected:hover, .flatpickr-day.selected:focus {
@@ -1436,7 +1490,6 @@ span.flatpickr-weekday {
     padding: .375rem;
     border-top: var(--bs-border-width) solid var(--bs-border-color);
 }
-.lnl-when-foot .btn-link { text-decoration: none; }
 
 /* EasyMDE (every Markdown box: an event's description and notes, minutes and agendas, crew chief reports, letters) */
 /* Its toolbar names Font Awesome icons (fa fa-bold), and would fetch Font Awesome from a CDN to draw them. The site
@@ -1485,8 +1538,8 @@ span.flatpickr-weekday {
 }
 .editor-toolbar button.preview.active::after { content: "Back to writing"; }
 .lnl-report-prompts { margin-bottom: 1rem; }
-/* On a phone the draft note goes under the buttons rather than starting beside them and wrapping beneath. */
-@media screen and (max-width: 575.98px) { .lnl-report-status { display: block; margin: .5rem 0 0 !important; } }
+/* The draft note, under the buttons. */
+.lnl-report-status { display: block; margin-top: .5rem; }
 
 /* The services page (event_services.html): how many of an extra, a short box set at the right of its column. */
 .lnl-qty { display: inline-block; width: 6rem; text-align: right; }
@@ -1513,6 +1566,7 @@ span.flatpickr-weekday {
     .lnl-new-services td { padding: .25rem 0; border: 0; background: none; }
     .lnl-new-services td.lnl-row-remove { position: absolute; top: .5rem; right: 0; width: auto; }
 }
+.lnl-weeks input[type="text"] { min-width: 12rem; }  /* room to read a title */
 /* Bulk add films' weeks: on a phone each is a card, its Saturday over the film over the seven days in one line, each tick
    box under its day's name. */
 @media screen and (max-width: 767.98px) {
@@ -1537,7 +1591,25 @@ span.flatpickr-weekday {
     .lnl-extras-table .lnl-num { width: 5rem; white-space: normal; }
     .lnl-extras-table .lnl-qty { width: 100%; }
 }
+/* A box a script shows only for some choices stays off the page until that script has looked (data-settled), so the
+   form doesn't jump. Without scripts every box shows. */
+@media (scripting: enabled) {
+    [id^="div_id_"]:has(:is([data-shown-for], [data-signup-for]):not([data-settled])), #div_id_subtype:not([data-settled]) { display: none; }
+}
+/* Until the editor is drawn, its box is already the editor's height, so nothing under it moves when it is. The longer
+   one is the crew chief report's (events.forms.ReportEditor). */
+textarea.easymde-box { display: block; width: 100%; height: 10.84rem; }
+textarea.easymde-box[data-easymde-options*='"240px"'] { height: 22.3rem; }
+@media (max-width: 575.98px) {
+    textarea.easymde-box { height: 14.2rem; }
+    textarea.easymde-box[data-easymde-options*='"240px"'] { height: 25.6rem; }
+}
 /* The editor's own sheet loads after this one, so these say :root to win. */
+:root .cm-s-easymde .cm-header { font-size: var(--lnl-fs-section); }
+:root .EasyMDEContainer :is(.CodeMirror-line, .CodeMirror-line > span, .CodeMirror-line > span > span)::selection { background: var(--lnl-highlight-bg); }
+:root .EasyMDEContainer :is(.CodeMirror-selected, .CodeMirror-focused .CodeMirror-selected) { background: var(--lnl-highlight-bg); }
+:root .editor-preview pre { background: var(--bs-secondary-bg); }
+:root .editor-preview table :is(td, th), :root .editor-preview-side { border-color: var(--bs-border-color); }
 :root .EasyMDEContainer .CodeMirror-placeholder { opacity: 1; color: var(--bs-secondary-color); }
 :root .EasyMDEContainer :is(.editor-toolbar, .CodeMirror) { border-color: var(--lnl-field-border); }
 :root .cm-s-easymde :is(.cm-link, .cm-url) { color: var(--bs-secondary-color); }
@@ -1547,7 +1619,7 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
     color: var(--bs-body-color);
 }
 [data-bs-theme="dark"] .EasyMDEContainer .CodeMirror-cursor { border-color: var(--bs-body-color); }
-[data-bs-theme="dark"] .editor-toolbar { background: var(--bs-tertiary-bg); }
+[data-bs-theme="dark"] :is(.editor-toolbar, .editor-toolbar.fullscreen) { background: var(--bs-tertiary-bg); }
 [data-bs-theme="dark"] .editor-toolbar button { color: var(--bs-body-color) !important; }
 [data-bs-theme="dark"] .editor-toolbar button:hover, [data-bs-theme="dark"] .editor-toolbar button.active {
     background: var(--bs-secondary-bg);
@@ -1602,6 +1674,11 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
 }
 /* The grids keep a height of their own and scroll inside it; a list (a phone's calendar) runs its full length. */
 .lnl-calendar .fc-view-harness.fc-view-harness-active:not(:has(> .fc-list)) { overflow: visible; height: 70vh !important; }
+/* Room for the calendar before the script draws it, so the key and the list under it aren't thrown down the page. */
+.lnl-calendar:empty { min-height: calc(70vh + 3.25rem); }
+/* A list (a phone's calendar) marks today by weight and word, as a grid does by its shade. */
+.lnl-calendar .fc-list-day.fc-day-today .fc-list-day-text { font-weight: 700; }
+.lnl-calendar .fc-list-day.fc-day-today .fc-list-day-text::after { content: " \00b7  Today"; }
 /* FullCalendar writes the weekday names, the day numbers and a list's day headings as <a> even when they go nowhere,
    which Bootstrap colors as links. Blue is for what can be clicked, so they take the text color unless they are links
    (data-navlink). */
@@ -1693,13 +1770,12 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
 .lnl-cal-key .lnl-tag[data-stage="other"] { border: 1px solid var(--lnl-cal-other); background-color: transparent; color: var(--bs-secondary-color); }
 /* A calendar event's fill is its status, so projection is the same purple bar at its left, with a hairline of the
    page's background between the two colors. */
-.fc .cal-projection {
+:root .fc .cal-projection:not(.fc-list-event) {  /* :root to outrank the status rules above */
     border-left: 4px solid var(--lnl-projection) !important;
     box-shadow: inset 1px 0 0 var(--bs-body-bg);
 }
 /* On a narrow screen the calendar is a list, a table whose outer borders FullCalendar hides, so the first cell draws
    the bar inside itself. */
-.fc .fc-list-event.cal-projection { box-shadow: none; }
 .fc-list-event.cal-projection > td:first-child { box-shadow: inset 4px 0 0 var(--lnl-projection), inset 5px 0 0 var(--bs-body-bg); }
 .lnl-cal-key-projection {
     padding-left: 6px;
@@ -1748,14 +1824,15 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
     border-bottom-left-radius: 0;
 }
 .lnl-cal-more .bi { font-size: var(--lnl-fs-label); }
-.lnl-cal-more[aria-expanded="true"] { border-color: var(--lnl-button-border-hover); background: var(--lnl-button-bg-hover); }
+.lnl-cal-more[aria-expanded="true"] { border-color: var(--lnl-button-chosen); background: var(--lnl-button-chosen); color: var(--lnl-on-solid); }
 .lnl-cal-note { font-weight: 400; color: var(--lnl-text-soft); }
 .lnl-cal-note:empty { display: none; }
 .lnl-cal-menu { width: max-content; min-width: 15rem; max-width: calc(100vw - 2rem); padding: .75rem; font-size: var(--lnl-fs-body); }
 .lnl-cal-menu .lnl-partition .btn { white-space: nowrap; }
 .lnl-cal-menu-part + .lnl-cal-menu-part { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--lnl-border); }
 .lnl-cal-menu .lnl-filter-label { display: block; margin-bottom: .35rem; }
-.lnl-cal-option { display: flex; align-items: center; gap: .4rem; margin: 0; padding: .15rem 0; font-weight: 400; cursor: pointer; }
+.lnl-cal-option { display: flex; align-items: center; gap: .4rem; margin: 0 -.35rem; padding: .25rem .35rem; border-radius: var(--bs-border-radius-sm); font-weight: 400; cursor: pointer; }
+.lnl-cal-option:not(:has(:disabled)):hover { background: var(--bs-tertiary-bg); }
 .lnl-cal-option .form-check-input { margin: 0; cursor: pointer; }
 .lnl-cal-option:has(:disabled) { color: var(--bs-secondary-color); cursor: default; }
 /* A chip's sample of its kind, drawn as it is on the calendar: an icon for the kinds that have one (lnl-calendar.js). */
@@ -1768,7 +1845,7 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
 .lnl-cal-sample[data-stage="off"] { border: 1px dashed var(--lnl-cal-done); background: transparent; }
 .lnl-cal-sample[data-stage="other"] { border-color: var(--lnl-cal-other); background: transparent; }
 .lnl-cal-sample[data-kind="part"] { border-color: var(--lnl-cal-approved); background: color-mix(in srgb, var(--lnl-cal-approved) 16%, var(--bs-body-bg)); }
-.lnl-cal-sample:is([data-kind="meeting"], [data-kind="hours"], [data-kind="academic"]) { width: auto; height: auto; border: 0; color: var(--bs-secondary-color); }
+.lnl-cal-sample:is([data-kind="meeting"], [data-kind="hours"], [data-kind="academic"]) { width: 1em; height: 1lh; border: 0; color: var(--bs-secondary-color); }  /* the icon's room, before the script adds it */
 
 /* Chart.js draws on a canvas; lnl.js gives it the mode's text and grid colors. */
 
@@ -1816,7 +1893,7 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
 /* The top bar's box: a drop-down of pages and records while you type. */
 .lnl-search kbd {
     position: absolute; right: .5rem; top: 50%; transform: translateY(-50%);
-    padding: 0 .35rem; border: 1px solid color-mix(in srgb, var(--lnl-on-solid) 35%, transparent); border-radius: .25rem;
+    padding: 0 .35rem; border: 1px solid color-mix(in srgb, var(--lnl-on-solid) 35%, transparent); border-radius: var(--bs-border-radius);
     background: transparent; color: color-mix(in srgb, var(--lnl-on-solid) 70%, transparent); font-size: var(--lnl-fs-label); line-height: 1.4;
     pointer-events: none;
 }
@@ -1832,14 +1909,14 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
     overflow-y: auto;
     padding: .35rem 0;
     border: 1px solid var(--bs-border-color);
-    border-radius: var(--bs-border-radius-lg);
+    border-radius: var(--bs-border-radius);
     background-color: var(--bs-body-bg);
     color: var(--bs-body-color);
-    box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .18);
+    box-shadow: var(--bs-box-shadow-sm);
 }
 .lnl-quick[hidden] { display: none; }
 .lnl-quick-head {
-    padding: .4rem .9rem .2rem;
+    padding: .4rem 1rem .2rem;
     color: var(--bs-secondary-color);
     font-size: var(--lnl-fs-label);
     font-weight: 600;
@@ -1848,7 +1925,7 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
     display: flex;
     align-items: baseline;
     gap: .6rem;
-    padding: .4rem .9rem;
+    padding: .25rem 1rem;
     color: var(--bs-body-color);
     text-decoration: none;
 }
@@ -1858,7 +1935,7 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
 .lnl-quick-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .lnl-quick-meta { flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption); }
 .lnl-quick-all { border-top: 1px solid var(--bs-border-color); margin-top: .25rem; padding-top: .55rem; font-weight: 600; }
-.lnl-quick-none { padding: .5rem .9rem; color: var(--bs-secondary-color); }
+.lnl-quick-none { padding: .5rem 1rem; color: var(--bs-secondary-color); }
 
 /* ---- Event lists ----------------------------------------------------------------
    Click a column name to sort by it, again to reverse; the arrow says which way. The
@@ -1868,7 +1945,10 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
 /* Words for screen readers are positioned, so without this they hang outside the box that scrolls
    and make the whole page slide sideways on a phone. */
 .lnl-table-wrap, .table-responsive { position: relative; }
-.lnl-table-wrap > .lnl-table, .card-body > .lnl-table:last-child { margin-bottom: 0; }
+/* The gap under a table is its wrap's, so it can't add to the gap before what follows. A table of lines keeps its own,
+   before its Add button, and a panel's padding does it there. */
+:is(.lnl-table-wrap, .table-responsive) > .table:not(.lnl-lines), .card-body > .lnl-table:last-child { margin-bottom: 0; }
+:is(.lnl-table-wrap, .table-responsive):not(.card *, :has(> .lnl-lines)) { margin-bottom: 1rem; }
 .lnl-table > thead th { white-space: nowrap; vertical-align: bottom; }
 .lnl-sort { color: inherit; text-decoration: none; }
 .lnl-sort:hover, .lnl-sort:focus-visible { color: var(--bs-emphasis-color); text-decoration: underline; }
@@ -1880,13 +1960,19 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
 /* On a phone the button is at the left of its line, so the menu opens from the button's left edge (Bootstrap reads
    this), not pushed against the edge of the screen. */
 @media screen and (max-width: 767.98px) { .lnl-columns-menu { --bs-position: start; } }
+@media screen and (max-width: 575.98px) {
+    .lnl-page-head .dropdown-menu-end, .lnl-row-actions > .dropdown:not(:only-child) > .dropdown-menu-end { --bs-position: start; }
+}
 @media screen and (max-width: 767.98px) {
     .lnl-stack-table > thead { display: none; }
     .lnl-stack-table, .lnl-stack-table > tbody, .lnl-stack-table > tbody > tr { display: block; }
     .lnl-stack-table > tbody > tr { padding: .6rem 8px; border-bottom: 1px solid var(--bs-border-color); }
     /* The lines of one event share its tint, so it goes on the row rather than on each cell. */
-    .lnl-stack-table > tbody > tr:nth-child(even of :not([hidden], .lnl-row-detail)),
-    .lnl-stack-table > tbody > tr:nth-child(even of :not([hidden], .lnl-row-detail)) + .lnl-row-detail { background-color: var(--lnl-row-alt); }
+    .lnl-stack-table > tbody > tr:nth-child(even of :not([hidden], .lnl-row-apart, .lnl-row-detail)),
+    .lnl-stack-table > tbody > tr:nth-child(even of :not([hidden], .lnl-row-apart, .lnl-row-detail)) + .lnl-row-detail { background-color: var(--lnl-row-alt); }
+    /* A row that names the rows under it is a band across the card, not a tag inside it. */
+    .lnl-stack-table > tbody > tr.lnl-row-group { background-color: var(--lnl-surface-tint); }
+    .lnl-stack-table > tbody > tr.lnl-row-group > th { display: block; padding: 0; border: 0; background: none; box-shadow: none; }
     /* The label hangs in a fixed gutter so the value (links, commas, several
        names) flows as ordinary text beside it. */
     .lnl-stack-table > tbody > tr > td {
@@ -1897,6 +1983,7 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
         border: 0;
         background: none;
         box-shadow: none;
+        overflow-wrap: anywhere;
     }
     .lnl-stack-table > tbody > tr > td[data-label]::before {
         content: attr(data-label);
@@ -1919,6 +2006,7 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
     .lnl-stack-table > tbody > tr > td[data-col="actions"] {
         display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; white-space: normal;
     }
+    .lnl-stack-table > tbody > tr > td[data-col="actions"] > .btn-link:first-child:not(.px-0) { margin-left: calc(-1 * var(--bs-btn-padding-x)); }  /* its words line up with the labels */
     .lnl-stack-table > tbody > tr > td[data-col="actions"]:not(:has(*)) { display: none; }  /* a row with nothing to do */
     /* lnl-stack-side-actions: a short list worked from a phone (the lockbox's rings) keeps each row's buttons at its
        right, one above the other, so a row is as tall as its words. */
@@ -1927,6 +2015,7 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
     .lnl-stack-table.lnl-stack-side-actions > tbody > tr > td[data-col="actions"] {
         grid-column: 2; grid-row: 1 / span 9; align-self: center; flex-direction: column; align-items: stretch; padding: 0;
     }
+    .lnl-stack-table > tbody > tr.collapse:not(.show) { display: none; }  /* a folded row stays folded until its button opens it */
     /* A row's tick box sits at the card's top right, beside its title. */
     .lnl-stack-table > tbody > tr { position: relative; }
     .lnl-stack-table > tbody > tr > td[data-col="tick"] {
@@ -1940,8 +2029,19 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
     .lnl-stack-table > tfoot > tr > :first-child { flex: 0 0 8.25rem; }
     .lnl-stack-table > tbody > tr:has(> td[data-col="tick"]:not(.d-none)) > td:is([data-col="title"], [data-col="event_name"]) { padding-right: 2rem; }
     /* A list that opens with the status still begins each card with the event's name. */
+    /* A table that opens with the date still begins each card with what the line is. */
+    .lnl-stack-table > tbody > tr:has(> td[data-label="Date"]:first-child + td[data-col="title"]) { display: flex; flex-direction: column; }
+    .lnl-stack-table > tbody > tr > td[data-label="Date"]:first-child + td[data-col="title"] { order: -1; }
     .lnl-stack-table > tbody > tr:has(> td[data-col="state"] ~ td[data-col="event_name"]) { display: flex; flex-direction: column; }
-    .lnl-stack-table > tbody > tr > td[data-col="event_name"] { order: -1; }
+    .lnl-stack-table > tbody > tr > td[data-col="event_name"] { order: -5; }
+    /* An event's card says when, where and how it stands before the rest, whatever order the columns have. */
+    .lnl-stack-table.event-list > tbody > tr { display: flex; flex-direction: column; }
+    .lnl-stack-table.event-list > tbody > tr > td[data-col="datetime_start"] { order: -4; }
+    .lnl-stack-table.event-list > tbody > tr > td[data-col="datetime_end"] { order: -3; }
+    .lnl-stack-table.event-list > tbody > tr > td[data-col="location"] { order: -2; }
+    .lnl-stack-table.event-list > tbody > tr > td[data-col="state"] { order: -1; }
+    /* A line with nothing in it is left out. A missing crew chief is news, and a dash with a note of its own says why. */
+    .lnl-stack-table > tbody > tr > td[data-label]:not([data-col="crew_chief"]):has(> .lnl-na:only-child:is(:not([title]), [title="None"])) { display: none; }
     /* A cell that only fills a column on a desktop (beside the client's name in Bill in bulk's heading rows). */
     .lnl-stack-table > tbody > tr > td[data-col="spacer"] { display: none; }
     /* A long list (a multi-bill's events) shows three lines; the record's own page has the rest. */
@@ -1983,21 +2083,22 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
     /* A long value must not shrink the label column, so labels line up from one card to the next. */
     .lnl-facts-table { table-layout: fixed; }
     .lnl-facts-table > tbody > tr > th { width: 8.5rem; }
-    .lnl-facts-table > tbody > tr > td { overflow-wrap: anywhere; }
     /* A figure beside a description (the Secretary's Voting) takes only its own width, leaving the rest to the words. */
     .lnl-facts-table > tbody > tr > td.lnl-num:not(:last-child) { width: 3.5rem; }
 }
 
 /* Open positions: one line per wanted job, its note box folded under "I'm interested", where the one blue button is. */
 .lnl-openings { margin: 0; padding: 0 var(--bs-card-spacer-x); list-style: none; }
-.lnl-opening { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .6rem 0; }
+.lnl-opening { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .6rem 0; }
 .lnl-opening + .lnl-opening { border-top: var(--bs-border-width) solid var(--bs-border-color); }
-.lnl-opening-what { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .5rem; }
+.lnl-opening-what { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: .25rem .5rem; min-height: 1.7143rem; }
 .lnl-opening-what .lnl-tag { margin-left: 0; }
 .lnl-opening-ask > summary { list-style: none; }
 .lnl-opening-ask > summary::-webkit-details-marker { display: none; }
 .lnl-opening-ask[open] { flex-basis: 100%; }
-.lnl-opening-ask[open] > summary { margin-bottom: .5rem; }
+/* Opened, the note takes a line of its own and the button stays where it was pressed. */
+.lnl-opening-ask[open] > summary { position: absolute; top: .6rem; right: 0; margin: 0; }
+.lnl-opening:has(> .lnl-opening-ask[open]) > .lnl-opening-what { padding-right: 8rem; }
 .lnl-opening-ask .form-control { flex: 1 1 16rem; width: auto; }
 
 /* A form on its way (lnl.js, "Sent once"): its buttons have been pressed. */
@@ -2007,12 +2108,10 @@ form[data-sent] [type="submit"] { opacity: .65; cursor: progress; }
 .lnl-confirm-text { margin: 0; font-size: var(--lnl-fs-body); }
 
 /* Cancel sits beside Save (lnl.js puts it there). */
-.lnl-form-cancel { margin-left: .25rem; }
-/* On a phone it can wrap under two save buttons: spaced from them, and in line with the first. */
-@media screen and (max-width: 575.98px) {
-    div:has(> :is(input, button)[type="submit"] + .lnl-form-cancel) { display: flex; flex-wrap: wrap; gap: .5rem; }
-    .lnl-form-cancel { margin-left: 0; }
-}
+.lnl-form-cancel { margin-left: .5rem; }
+/* In a box of its own with the buttons the box spaces them, so Cancel can wrap under two and line up with the first. */
+div:has(> :is(input, button)[type="submit"] + .lnl-form-cancel), .lnl-form-actions > div:only-child { display: flex; flex-wrap: wrap; gap: .5rem; }
+:is(.lnl-form-actions, div:has(> :is(input, button)[type="submit"] + .lnl-form-cancel)) > .lnl-form-cancel { margin-left: 0; }
 
 /* ---- Tables of lines: the X, and the button that adds a row --------------------
    See js/formset_rows.js and partials/_row_remove.html. The X is one size in every
@@ -2052,13 +2151,14 @@ form[data-sent] [type="submit"] { opacity: .65; cursor: progress; }
 .lnl-form-section { margin-bottom: 1.75rem; padding-top: .25rem; }
 .lnl-form-section + .lnl-form-section { border-top: 1px solid var(--bs-border-color); padding-top: 1.25rem; }
 .lnl-form-section .lnl-section-title { margin-bottom: .75rem; }
+/* Every box has its own margin below, so rows of boxes add no gap of their own. */
+.lnl-form-section .row.g-3 { --bs-gutter-y: 0; }
 .lnl-form-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: .5rem;
-    padding: 1rem 0 0;
-    border-top: 1px solid var(--bs-border-color);
+    margin-top: 1rem;
 }
 /* Save and Cancel stay in view at the foot of the screen on a long form (the event form). */
 /* .content scrolls sideways (local_styles.css), which would make it the box this sticks to. Clipped, it isn't one. */
@@ -2067,8 +2167,8 @@ form[data-sent] [type="submit"] { opacity: .65; cursor: progress; }
     position: sticky;
     bottom: 0;
     z-index: 2;
-    margin-top: 1rem;
     padding: .75rem 0;
+    border-top: 1px solid var(--bs-border-color);  /* the form scrolls under it */
     background: var(--bs-body-bg);
 }
 
@@ -2079,8 +2179,8 @@ form[data-sent] [type="submit"] { opacity: .65; cursor: progress; }
 .lnl-form-with-nav { max-width: 64rem; }
 .lnl-form-parts { min-width: 0; }
 /* A long list of boxes to tick in a form in parts (a member's groups) reads in columns. */
-.lnl-form-section [id^="div_id_"] > div:has(> .form-check:nth-child(7)) { columns: 12rem 3; column-gap: 1.5rem; }
-.lnl-form-section [id^="div_id_"] > div:has(> .form-check:nth-child(7)) > .form-check { break-inside: avoid; }
+.lnl-form-section [id^="div_id_"] > fieldset > div:has(> .form-check:nth-child(7)) { columns: 12rem 3; column-gap: 1.5rem; }
+.lnl-form-section [id^="div_id_"] > fieldset > div:has(> .form-check:nth-child(7)) > .form-check { break-inside: avoid; }
 .lnl-form-nav { display: none; }
 .lnl-form-with-nav .lnl-form-section { scroll-margin-top: 1rem; }
 @media print, (min-width: 992px) {
@@ -2123,7 +2223,7 @@ form[data-sent] [type="submit"] { opacity: .65; cursor: progress; }
 }
 .lnl-fold > summary::-webkit-details-marker { display: none; }
 .lnl-fold > summary:hover { background: var(--lnl-surface-soft); }
-.lnl-fold-sum { flex: 1 1 20rem; min-width: 0; }
+.lnl-fold-sum { flex: 1 1 12rem; min-width: 0; }
 .lnl-fold-show, .lnl-fold-hide { color: var(--lnl-edit); font-weight: 600; }
 .lnl-fold[open] .lnl-fold-show, .lnl-fold:not([open]) .lnl-fold-hide { display: none; }
 .lnl-fold-body { padding-top: 1rem; }
@@ -2150,6 +2250,7 @@ form[data-sent] [type="submit"] { opacity: .65; cursor: progress; }
 .lnl-more[open] > summary { margin-bottom: .4rem; }
 /* Under a list rather than inside it, it keeps the list's gap before whatever comes next. */
 div > .lnl-more:last-child { margin-bottom: 1rem; }
+.lnl-section > .lnl-more:last-child { margin-bottom: 0; }  /* the section has its own gap */
 
 /* ---- Pickers (django-ajax-selects; site_tmpl/ajax_select/ and lnl.js) ----------------------------------------------
    A field that takes one value shows the chosen name in the box, with an × to change it. A field that takes several
@@ -2215,7 +2316,6 @@ input.form-select::placeholder { color: var(--bs-secondary-color); }  /* crispy 
     cursor: pointer;
 }
 .lnl-picker-remove:hover { color: var(--bs-emphasis-color); background: var(--lnl-border); }
-.lnl-picker-remove:focus-visible { outline: 2px solid var(--bs-focus-ring-color); outline-offset: 0; }
 /* A field whose section heading already names it (the meeting form's Agenda and Attendance) keeps its
    label for screen readers only. */
 .lnl-label-hidden .form-label {
@@ -2268,7 +2368,7 @@ input.form-select::placeholder { color: var(--bs-secondary-color); }  /* crispy 
    Rows of boxes rather than rows to read, so no stripes: the boxes already mark each row. Every box is a table row's
    size (24px, as a button in a row is), at the top of its cell, and as wide as its column; a date and its time share a
    line. A yes or no is a switch; several boxes to tick fold into one line that opens to them. */
-.lnl-lines > tbody > tr > td { vertical-align: top; }
+.lnl-lines > tbody > tr > :is(td, th) { vertical-align: top; }
 .lnl-lines .form-control, .lnl-lines .form-select { display: block; width: 100%; min-width: 7rem; padding-top: 1px; padding-bottom: 1px; }
 .lnl-lines textarea.form-control { min-width: 12rem; }
 .lnl-lines select[name$="-tier"] { min-width: 9.5rem; }  /* the crew form's first column: "Assigned crew" needs the room */
@@ -2297,6 +2397,10 @@ input.form-select::placeholder { color: var(--bs-secondary-color); }  /* crispy 
     .lnl-lines:not(.lnl-new-services *) > tbody > tr > td { display: block; width: 100%; }
     .lnl-lines:not(.lnl-new-services *) > tbody > tr { position: relative; padding: .5rem 2.5rem .75rem 0; border-bottom: 1px solid var(--bs-border-color); }
     .lnl-lines:not(.lnl-new-services *) > tbody > tr.lnl-row-errors { padding-top: 0; }
+    .lnl-lines:not(.lnl-new-services *) > tbody > tr:has(+ .lnl-row-errors:not([hidden])) { padding-bottom: .25rem; border-bottom: 0; }
+    /* A row named by its first cell (a term) and not removable: the name lines up with the boxes, which take the full width. */
+    .lnl-lines:not(.lnl-new-services *) > tbody > tr:has(> th[scope="row"]) { padding-right: 0; }
+    .lnl-lines:not(.lnl-new-services *) > tbody > tr > th[scope="row"] { display: block; padding: .2rem 0; border: 0; background: none; }
     .lnl-lines:not(.lnl-new-services *) > tbody > tr > td { padding: .2rem 0; border: 0; background: none; }
     .lnl-lines:not(.lnl-new-services *) > tbody > tr > td[data-label]::before {
         content: attr(data-label); display: block; margin-bottom: .15rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption);
@@ -2333,7 +2437,6 @@ input.form-select::placeholder { color: var(--bs-secondary-color); }  /* crispy 
     text-align: left;
 }
 button.lnl-pull-tick { cursor: pointer; }
-button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-color); outline-offset: -2px; }
 .lnl-pull-tick > .bi { flex: 0 0 auto; font-size: var(--lnl-fs-section); color: var(--bs-secondary-color); }
 .lnl-pull-item.is-pulled .lnl-pull-tick > .bi { color: var(--bs-primary); }
 .lnl-pull-what { flex: 1 1 auto; min-width: 0; }
@@ -2361,7 +2464,6 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
     cursor: pointer;
 }
 .lnl-pull-back > .bi { font-size: var(--lnl-fs-section); }
-.lnl-pull-back:focus-visible { outline: 2px solid var(--bs-focus-ring-color); outline-offset: -2px; }
 .lnl-pull-item.is-returned .lnl-pull-back { color: var(--bs-link-color); }  /* --bs-primary is 3.4:1 on a dark page */
 /* Adding a line: how many, what, from where, on one row; on a phone "what" takes a row of its own. */
 .lnl-pull-add { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
@@ -2383,6 +2485,7 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
     .btn-sm, .btn-group-sm > .btn,
     .table .btn, .lnl-row .btn, .lnl-rows .btn, .card-header .btn, .alert .btn,
     .lnl-section-head .btn, .lnl-area-actions .btn { --bs-btn-padding-y: .6607rem; --bs-btn-padding-x: .75rem; }
+    .lnl-opening-what { min-height: 2.75rem; }  /* level with the button at the end of its line */
     .btn-link.p-0 { padding-top: .6607rem !important; padding-bottom: .6607rem !important; }  /* p-0 is !important too */
     .btn.lnl-x { min-width: 2.75rem; min-height: 2.75rem; }
     /* An iPhone sends a tap only to what looks pressable, and a tag's note opens on one (lnl.js, "A tag's note"). */
@@ -2391,7 +2494,7 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
     .lnl-service-line .lnl-drag { min-width: 2.75rem; min-height: 2.75rem; }
 
     .form-control, .form-select, .input-group-text, .lnl-picker-one .results_on_deck > div,
-    .lnl-lines:not(.lnl-new-services *) :is(.form-control, .form-select), .lnl-lines .lnl-picker-one .results_on_deck > div {
+    .lnl-lines :is(.form-control, .form-select), .lnl-lines .lnl-picker-one .results_on_deck > div {
         padding-top: 9px;
         padding-bottom: 9px;
         font-size: var(--lnl-fs-section);
@@ -2412,7 +2515,7 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
     .form-check.form-switch .form-check-input { margin-left: -3.4rem; }
     .form-check + .form-check { margin-top: .75rem; }
     .form-check-label { display: inline; padding-top: .6rem; padding-bottom: .6rem; }
-    .lnl-lines .form-switch .form-check-input { width: 3.5rem; height: 2rem; }  /* no words of its own to tap */
+    .lnl-lines .form-switch:not(:has(label)) .form-check-input { width: 3.5rem; height: 2rem; }  /* no words of its own to tap */
     .lnl-tick-tiles .form-check, .lnl-tick-tiles .form-check-input { margin: 0; }  /* a tile lays out its own box */
     .lnl-tick-tiles .form-check-label { padding: 0; }
     .lnl-file-clear { min-height: 2.75rem; }
@@ -2433,13 +2536,14 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
     .lnl-navbar .navbar-toggler { min-width: 3.1429rem; min-height: 3.1429rem; }
     .lnl-navbar .navbar-brand { padding-top: .6429rem; padding-bottom: .6429rem; }
     .lnl-area-actions .btn { min-width: 2.75rem; }  /* an action that is only its icon on a phone */
+    .lnl-area-actions .btn, .is-tight .lnl-tab-actions .btn:has(> .bi) { min-height: 2.75rem; }
     .lnl-cal-chip, .lnl-cal-option { min-height: 2.75rem; }
     .lnl-cal-split > .lnl-cal-more { min-width: 2.75rem; justify-content: center; }
     .lnl-filter:has(> .lnl-cal-show) > .lnl-filter-label { line-height: 2.75rem; }  /* level with the chips */
     .modal-header .btn-close { position: relative; }
     .modal-header .btn-close::after { content: ""; position: absolute; inset: -.75rem; }
 
-    .lnl-row-tag a, .table a:not(.btn), .lnl-film-showings a, .fin-kv dd a, :is(.card-body, .card-body > p) > a:not(.btn),
+    .lnl-row-tag a, .table a:not(.btn), .lnl-film-showings a, :is(.card-body, .card-body > p) > a:not(.btn),
     .lnl-page-sub a:not(.btn), .lnl-section-note a, .alert a:not(.btn) {
         padding-top: .6rem;
         padding-bottom: .6rem;
@@ -2482,6 +2586,7 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
 @media screen and (max-width: 767.98px) and (pointer: coarse) {
     .lnl-stack-table > tbody > tr > td[data-label]:not([data-col="title"], [data-col="event_name"]):has(> a:not(.btn), > * > a:not(.btn)) { padding-top: .66rem; padding-bottom: .66rem; }
     .lnl-stack-table > tbody > tr > td[data-label]:not([data-col="title"], [data-col="event_name"]):has(> a:not(.btn), > * > a:not(.btn))::before { top: .76rem; }
+    .lnl-stack-table > tbody > tr > td[data-col="tasks"]:has(.btn)::before { top: .76rem; }  /* beside the first button's words */
     .lnl-stack-table > tbody > tr > td:is([data-col="title"], [data-col="event_name"]):has(> a:not(.btn), > * > a:not(.btn)) { padding-top: .4rem; padding-bottom: .66rem; }
     /* A card's tick has no words of its own to press and sits beside the title's link, so the box is the whole target. */
     .lnl-stack-table > tbody > tr > td[data-col="tick"] input[type="checkbox"] { width: 2.75rem; height: 2.75rem; }

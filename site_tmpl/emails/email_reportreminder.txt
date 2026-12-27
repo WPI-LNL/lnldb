@@ -1,6 +1,7 @@
 {% load lnldb_tags letters %}{% autoescape off %}{% get_base_url as base %}{{ subject }}
 
 {% if report %}{% letter "report-reminder" "text" event=about %}
+
 Write the report: {{ base }}{{ write_url }}
 
 {% endif %}{% if hours %}{% if report %}Nobody's hours are in yet either.{% else %}Nobody's hours are in yet for {{ about }}.{% endif %} Enter your crew's hours at {{ base }}{% url 'my:hours-list' event.id %}

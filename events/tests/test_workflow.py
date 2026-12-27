@@ -308,7 +308,7 @@ class StepPageTests(ViewTestCase):
     def test_declining_asks_for_a_reason_by_that_name(self):
         self.allow('decline_event')
         page = self.client.get(self.page('deny', event_at(S.REQUESTED)))
-        self.assertContains(page, 'Reason (optional)')
+        self.assertContains(page, 'Reason or note')
         self.assertNotContains(page, 'Cancelled reason')
 
     def test_each_page_needs_its_permission(self):
@@ -375,7 +375,7 @@ class StepPageTests(ViewTestCase):
         self.assertEqual(self.state(event), S.CONFIRMED)
         self.assertEqual(BaseEvent.objects.get(pk=event.pk).description, 'Typed words')
         for version in Version.objects.get_for_object(BaseEvent.objects.get(pk=event.pk)):
-            self.assertTrue(version.revision.comment.startswith('Approved'), version.revision.comment)
+            self.assertTrue(version.revision.comment.startswith('Confirmed'), version.revision.comment)
 
     def test_a_refused_move_keeps_nothing_typed_on_its_form(self):
         self.allow('approve_event', 'review_event')
@@ -438,7 +438,7 @@ class StepPageTests(ViewTestCase):
         self.assertContains(self.client.get(url), 'nobody to bill')
         refused = self.client.post(url, self.confirm_data(event, description='New'))
         self.assertContains(refused, 'Say why')
-        self.assertContains(refused, 'Not confirmed yet. Check the form')
+        self.assertContains(refused, "The event isn't confirmed yet.")
         event = BaseEvent.objects.get(pk=event.pk)
         self.assertEqual((event.state, event.description), (S.ACCEPTED, None))
         self.client.post(url, self.confirm_data(event, note='Client signs up tomorrow', keep_hidden='on'))
@@ -450,7 +450,7 @@ class StepPageTests(ViewTestCase):
         self.allow('decline_event')
         event = event_at(S.REQUESTED, contact=UserFactory.create(email='client@example.com'))
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(self.page('deny', event), {'cancelled_reason': 'Fully booked', 'send_email': 'on'})
+            self.client.post(self.page('deny', event), {'note': 'Fully booked'})
         self.assertEqual(self.state(event), S.DECLINED)
         self.assertEqual(event.status_changes.get().note, 'Fully booked')
         self.assertNotIn(['client@example.com'], [m.to for m in mail.outbox])
@@ -462,7 +462,7 @@ class StepPageTests(ViewTestCase):
         LeadFactory.create(event=event, crew_chief=UserFactory.create(email='chief@example.com'))
         mail.outbox = []
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(self.page('deny', event), {'cancelled_reason': 'Fully booked', 'send_email': 'on'})
+            self.client.post(self.page('deny', event), {'note': 'Fully booked'})
         self.assertEqual([(m.subject, m.bcc or m.to) for m in mail.outbox],
                          [('Event declined: %s' % event.event_name, ['chief@example.com'])])
 
@@ -512,7 +512,7 @@ class StepPageTests(ViewTestCase):
         data = {'org': OrgFactory.create().pk, 'billing_org': '', 'internal_notes': ''}
         refused = self.client.post(self.page('review', event), data)
         self.assertContains(refused, "happened yet. Going ahead")
-        self.assertContains(refused, 'Not reviewed yet. Check the form')
+        self.assertContains(refused, "The event isn't reviewed yet.")
         self.assertEqual(self.state(event), S.CONFIRMED)
         self.client.post(self.page('review', event), dict(data, note='Billed before the break'))
         self.assertEqual(self.state(event), S.REVIEWED)

@@ -11,15 +11,15 @@
 {% block page %}
     {# ---- Action banner: only shown when something needs a decision ---- #}
     {% if unreconciled_count %}
-        <div class="fin-action-banner">
-            <div class="fin-banner-text">
-                <span class="bi bi-exclamation-triangle"></span>
+        <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+                <span class="bi bi-exclamation-triangle" aria-hidden="true"></span>
                 <strong>{{ unreconciled_count }}</strong>
                 line{{ unreconciled_count|pluralize }} waiting to be settled,
-                covering <strong>{{ unreconciled_total|money }}</strong> of activity.
+                covering <strong>{{ unreconciled_total|money }}</strong> of activity
                 {% if pending_encumbrances %}
                     <span class="text-body-secondary">
-                        &middot; {{ pending_encumbrances }} pending encumbrance{{ pending_encumbrances|pluralize }}.
+                        &middot; {{ pending_encumbrances }} pending encumbrance{{ pending_encumbrances|pluralize }}
                     </span>
                 {% endif %}
             </div>
@@ -30,9 +30,9 @@
             {% endpermission %}
         </div>
     {% elif pending_encumbrances %}
-        <div class="fin-action-banner">
-            <div class="fin-banner-text">
-                <span class="bi bi-clock"></span>
+        <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+                <span class="bi bi-clock" aria-hidden="true"></span>
                 {{ pending_encumbrances }} pending encumbrance{{ pending_encumbrances|pluralize }}
                 waiting for the Workday feed.
             </div>
@@ -62,7 +62,7 @@
         </div>
         <div class="lnl-stat">
             <div class="lnl-stat-label">Not settled</div>
-            <div class="lnl-stat-value {% if unreconciled_count %}text-warning{% else %}text-muted{% endif %}">
+            <div class="lnl-stat-value {% if unreconciled_count %}text-warning{% else %}text-body-secondary{% endif %}">
                 {{ unreconciled_count }}
             </div>
             <div class="lnl-stat-sub">{{ unreconciled_total|money }} in the queue</div>
@@ -72,7 +72,7 @@
     {# ---- Money in vs money out, by month ---- #}
     <div class="card">
         <div class="card-header">
-            <span>Money in vs money out</span>
+            <h2 class="card-title">Money in vs money out</h2>
             <span class="lnl-card-note">
                 {% if filter_state.fiscal_year %}
                     across FY{{ filter_state.fiscal_year|stringformat:"s"|slice:"2:" }}
@@ -83,10 +83,7 @@
             {% if cash_flow_peak %}
                 <div class="fin-cashflow-box"><canvas id="fin-cashflow" height="80"></canvas></div>
             {% else %}
-                <div class="lnl-empty-state">
-                    <span class="bi bi-inbox"></span>
-                    No activity this period.
-                </div>
+                <p class="lnl-empty">No activity this period.</p>
             {% endif %}
         </div>
     </div>
@@ -96,7 +93,7 @@
         <div class="col-md-4">
             <div class="card">
                 <div class="card-header">
-                    <span>Spending by category</span>
+                    <h2 class="card-title">Spending by category</h2>
                     <span class="lnl-card-note">{{ category_total|money }}</span>
                 </div>
                 <div class="card-body">
@@ -109,9 +106,9 @@
         <div class="col-md-4">
             <div class="card">
                 <div class="card-header">
-                    <span>Clients by type</span>
+                    <h2 class="card-title">Clients by type</h2>
                     <span class="lnl-card-note">
-                        {{ client_type_shows }} show{{ client_type_shows|pluralize }}
+                        {{ client_type_shows }} event{{ client_type_shows|pluralize }}
                     </span>
                 </div>
                 <div class="card-body">
@@ -129,14 +126,14 @@
         <div class="col-md-4">
             <div class="card">
                 <div class="card-header">
-                    <span>Service mix</span>
+                    <h2 class="card-title">Service mix</h2>
                     <span class="lnl-card-note">{{ service_total|money }}</span>
                 </div>
                 <div class="card-body">
                     {% include 'finance/partials/_doughnut.html' with rows=services canvas_id='fin-chart-services' empty_text='No services on linked events.' %}
                     {% if services %}
                         <p class="fin-chart-note">
-                            A show&rsquo;s revenue is shared across its services by list price.
+                            An event&rsquo;s revenue is shared across its services by list price.
                         </p>
                     {% endif %}
                 </div>
@@ -154,7 +151,7 @@
         <div class="col-md-6">
             <div class="card">
                 <div class="card-header">
-                    <span>Revenue by source</span>
+                    <h2 class="card-title">Revenue by source</h2>
                 </div>
                 <div class="card-body">
                     {% for row in revenue_sources %}
@@ -177,10 +174,7 @@
                             {% endif %}
                         </div>
                     {% empty %}
-                        <div class="lnl-empty-state">
-                            <span class="bi bi-inbox"></span>
-                            No revenue recorded in this period yet.
-                        </div>
+                        <p class="lnl-empty">No revenue recorded in this period yet.</p>
                     {% endfor %}
                 </div>
             </div>
@@ -189,7 +183,7 @@
         <div class="col-md-6">
             <div class="card">
                 <div class="card-header">
-                    <span>Event billing, kept</span>
+                    <h2 class="card-title">Event billing, kept</h2>
                     <a href="{% url 'finance:events' %}?{{ filter_state.querystring }}"
                        class="lnl-card-note">Events &rarr;</a>
                 </div>
@@ -250,7 +244,7 @@
         <div class="col-md-6">
             <div class="card">
                 <div class="card-header">
-                    <span>Revenue by client</span>
+                    <h2 class="card-title">Revenue by client</h2>
                     <span class="lnl-card-note">{{ client_total|money }}</span>
                 </div>
                 <div class="card-body">
@@ -270,10 +264,7 @@
                             </div>
                         </div>
                     {% empty %}
-                        <div class="lnl-empty-state">
-                            <span class="bi bi-inbox"></span>
-                            No revenue recorded in this period yet.
-                        </div>
+                        <p class="lnl-empty">No revenue recorded in this period yet.</p>
                     {% endfor %}
                 </div>
             </div>
@@ -282,7 +273,7 @@
         <div class="col-md-6">
             <div class="card">
                 <div class="card-header">
-                    <span>Project spending</span>
+                    <h2 class="card-title">Project spending</h2>
                     <a href="{% url 'finance:projects' %}?{{ filter_state.querystring }}"
                        class="lnl-card-note">Projects &rarr;</a>
                 </div>
@@ -314,10 +305,7 @@
                             </div>
                         </div>
                     {% empty %}
-                        <div class="lnl-empty-state">
-                            <span class="bi bi-inbox"></span>
-                            Nothing tagged to a project.
-                        </div>
+                        <p class="lnl-empty">Nothing tagged to a project.</p>
                     {% endfor %}
                 </div>
             </div>
@@ -333,15 +321,15 @@
     {% if funds_now.accounts %}
         <div class="card">
             <div class="card-header">
-                <span>What each fund holds today</span>
+                <h2 class="card-title">What each fund holds today</h2>
                 <a href="{% url 'finance:balances' %}?fy={{ current_fiscal_year }}&amp;partition={{ filter_state.partition|default:'all' }}"
                    class="lnl-card-note">Balances &rarr;</a>
             </div>
             <div class="lnl-table-wrap">
                 <table class="table table-hover lnl-table">
                     {% for account in funds_now.accounts %}
-                        <tr>
-                            <th>{{ account.code }}</th>
+                        <tr class="lnl-row-apart lnl-row-group">
+                            <th scope="rowgroup">{{ account.code }}</th>
                             <th class="lnl-num">
                                 {% if account.cash_known %}{{ account.closing_cash|money }}{% else %}<span class="fin-unknown" title="Not known yet: no Workday balance has been recorded">?</span>{% endif %}
                             </th>
@@ -377,21 +365,21 @@
     {% if owed_by_sga or owed_by_clients %}
         <div class="card">
             <div class="card-header">
-                <span>Owed to LNL</span>
+                <h2 class="card-title">Owed to LNL</h2>
                 <span class="lnl-card-note">all years</span>
             </div>
             <div class="card-body">
                 <div class="lnl-stats mb-0">
                     <div class="lnl-stat">
                         <div class="lnl-stat-label">By SGA</div>
-                        <div class="lnl-stat-value {% if owed_by_sga %}text-warning{% else %}text-muted{% endif %}">
+                        <div class="lnl-stat-value {% if owed_by_sga %}text-warning{% else %}text-body-secondary{% endif %}">
                             <a href="{% url 'finance:report' 'owed-to-lnl' %}">{{ owed_by_sga|money }}</a>
                         </div>
                         <div class="lnl-stat-sub">not yet reimbursed</div>
                     </div>
                     <div class="lnl-stat">
                         <div class="lnl-stat-label">By clients</div>
-                        <div class="lnl-stat-value {% if owed_by_clients %}text-warning{% else %}text-muted{% endif %}">
+                        <div class="lnl-stat-value {% if owed_by_clients %}text-warning{% else %}text-body-secondary{% endif %}">
                             <a href="{% url 'finance:report' 'owed-to-lnl' %}">{{ owed_by_clients|money }}</a>
                         </div>
                         <div class="lnl-stat-sub">
@@ -411,10 +399,11 @@
     {% endcomment %}
     <div class="card">
         <div class="card-header">
-            <span>Events that cost more than they brought in</span>
+            <h2 class="card-title">Events that cost more than they brought in</h2>
             <a href="{% url 'finance:events' %}?{{ filter_state.querystring }}"
-               class="lnl-card-note">Every event &rarr;</a>
+               class="lnl-card-note">Events &rarr;</a>
         </div>
+        {% if event_losses %}
         <div class="lnl-table-wrap">
             <table class="table table-hover lnl-table">
                 {% projection_rows event_losses as films %}
@@ -428,24 +417,20 @@
                         <td class="lnl-num">{{ row.costs|negate|money }} <span class="text-body-secondary">out</span></td>
                         <td class="lnl-num {{ row.margin|money_class }}">{{ row.margin|money }}</td>
                     </tr>
-                {% empty %}
-                    <tr><td>
-                        <div class="lnl-empty-state">
-                            <span class="bi bi-inbox"></span>
-                            No event with linked costs lost money.
-                        </div>
-                    </td></tr>
                 {% endfor %}
             </table>
         </div>
+        {% else %}
+            <div class="card-body"><p class="lnl-empty">No event with linked costs lost money.</p></div>
+        {% endif %}
     </div>
 
     {# ---- Funding request burndowns ---- #}
     <div class="card">
         <div class="card-header">
-            <span>SGA funding burndown</span>
+            <h2 class="card-title">SGA funding burndown</h2>
             <a href="{% url 'finance:fr-list' %}?{{ filter_state.querystring }}"
-               class="lnl-card-note">View all &rarr;</a>
+               class="lnl-card-note">SGA Funding &rarr;</a>
         </div>
         <div class="card-body fin-fr-list">
             {% for fr in funding_requests %}
@@ -462,7 +447,8 @@
                             <strong>{{ fr.obj.name }}</strong>
                             {% if fr.obj.is_budget %}
                                 <span class="lnl-tag">Budget</span>
-                            {% elif fr.obj.is_projection %}
+                            {% endif %}
+                            {% if fr.obj.is_projection %}
                                 <span class="lnl-tag lnl-tag-projection">Projection</span>
                             {% endif %}
                         </span>
@@ -506,13 +492,12 @@
                     </div>
                 </div>
             {% empty %}
-                <div class="lnl-empty-state">
-                    <span class="bi bi-inbox"></span>
+                <p class="lnl-empty">
                     No open funding requests or budgets.
                     {% permission request.user has 'finance.manage_fundingrequest' %}
-                        <br><a href="{% url 'finance:fr-new' %}">Create one</a>
+                        <a href="{% url 'finance:fr-new' %}">Add one</a>
                     {% endpermission %}
-                </div>
+                </p>
             {% endfor %}
         </div>
     </div>

@@ -635,7 +635,7 @@ class EntryPagesTests(EntryWorld, FinanceViewTestCase):
         self.assertNotIn('Saved past', data['message'])
         override = RuleOverride.objects.get()
         self.assertEqual(override.rule, 'cross-year')
-        self.assertIn('Charge a different fiscal year', override.reason)
+        self.assertIn('Charge another year', override.reason)
 
     def _split(self, rows, **extra):
         data = {'slices-TOTAL_FORMS': str(len(rows)), 'slices-INITIAL_FORMS': '0',

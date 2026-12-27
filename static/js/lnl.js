@@ -1,7 +1,8 @@
 /* Site-wide behavior shared by every page. Each part has a heading below: color mode, chart colors, printing, tabs kept
-   across reloads, the find box, search's drop-down, the Columns menu, Markdown boxes, Cancel beside Save, phone
-   numbers, pickers, dates and times, the confirmation dialog, a form sent once, forms in parts, a form sent back, an
-   email's preview, a row of tabs that scrolls sideways, a document just made and a tag's note. "On load" starts them,
+   across reloads, the find box, search's drop-down, the Columns menu, menus of tick boxes, Markdown boxes, Cancel
+   beside Save, phone numbers, pickers, dates and times, the confirmation dialog, a form sent once, forms in parts, a
+   form sent back, an email's preview, a row of tabs that scrolls sideways, a document just made, a tag's note and names
+   for a screen reader. "On load" starts them,
    with tooltips and popovers. After it, a menu that loads the page again as soon as it is picked from. */
 (function () {
     'use strict';
@@ -64,6 +65,7 @@
 
     window.lnlThemeCharts = function () {
         if (!window.Chart) { return; }
+        Chart.defaults.global.animation.duration = 0;  // drawn at once: bars that grow for a second make a page feel slow
         var text = cssVar('--bs-secondary-color');
         var grid = cssVar('--bs-border-color-translucent');
         Chart.defaults.global.defaultFontColor = text;
@@ -152,9 +154,20 @@
         }
         var none = document.querySelector(input.getAttribute('data-lnl-find-none'));
         if (none) { none.hidden = shown !== 0; }
+        return shown + ' of ' + rows.length;
     }
+    // Read aloud, as the rows that go are only seen to go. One place for every box, made the first time it is needed.
+    var findSaid = null;
     document.addEventListener('input', function (e) {
-        if (e.target.matches && e.target.matches('[data-lnl-find]')) { findIn(e.target); }
+        if (!e.target.matches || !e.target.matches('[data-lnl-find]')) { return; }
+        var left = findIn(e.target);
+        if (!findSaid) {
+            findSaid = document.createElement('div');
+            findSaid.className = 'visually-hidden';
+            findSaid.setAttribute('role', 'status');
+            document.body.appendChild(findSaid);
+        }
+        findSaid.textContent = left || '';
     });
 
     /* ---- Search box in the top bar ----------------------------------------------
@@ -171,7 +184,7 @@
         var list = form.querySelector('.lnl-quick');
         var endpoint = form.getAttribute('data-lnl-quick');
         if (!input || !list || !endpoint) { return; }
-        var timer = null, pending = null, lastQuery = null, active = -1;
+        var timer = null, slow = null, pending = null, lastQuery = null, active = -1;
 
         function items() { return list.querySelectorAll('.lnl-quick-item'); }
 
@@ -225,6 +238,20 @@
             return h;
         }
 
+        // A line that says something and leads nowhere.
+        function told(text) {
+            var none = el('div', 'lnl-quick-none', text);
+            none.setAttribute('role', 'option');
+            none.setAttribute('aria-disabled', 'true');
+            return none;
+        }
+
+        function allResults(n, q, url) {
+            var all = item(n, url, 'search', 'See all results for “' + q + '”', '');
+            all.classList.add('lnl-quick-all');
+            return all;
+        }
+
         function draw(data) {
             list.textContent = '';
             active = -1;
@@ -242,30 +269,45 @@
                     list.appendChild(item(n++, r.url, r.icon || 'dot', r.label, meta));
                 });
             }
-            if (!n) {
-                var none = el('div', 'lnl-quick-none', 'Nothing matches yet.');
-                none.setAttribute('role', 'option');
-                none.setAttribute('aria-disabled', 'true');
-                list.appendChild(none);
-            }
-            var all = item(n, data.all_url, 'search', 'See all results for “' + data.q + '”', '');
-            all.classList.add('lnl-quick-all');
-            list.appendChild(all);
+            if (!n) { list.appendChild(told('Nothing matches yet.')); }
+            list.appendChild(allResults(n, data.q, data.all_url));
             open(true);
         }
 
         function fetchNow() {
             var q = input.value.trim();
+            clearTimeout(slow);
+            if (pending) { pending.abort(); pending = null; }
             if (q.length < 2) { open(false); lastQuery = null; return; }
             if (q === lastQuery) { open(true); return; }
-            if (pending) { pending.abort(); }
+            // On slow wifi, say it is looking. What the last letters found stays until this answers.
+            slow = setTimeout(function () {
+                if (!list.hidden) { return; }
+                list.textContent = '';
+                list.appendChild(told('Searching…'));
+                lastQuery = null;
+                open(true);
+            }, 300);
             pending = window.AbortController ? new AbortController() : null;
             fetch(endpoint + '?q=' + encodeURIComponent(q), {
                 credentials: 'same-origin', headers: {'Accept': 'application/json'},
                 signal: pending ? pending.signal : undefined
-            }).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
-                if (data && input.value.trim() === data.q) { lastQuery = data.q; draw(data); }
-            }).catch(function () {});
+            }).then(function (r) {
+                if (!r.ok) { throw new Error('No answer (' + r.status + ')'); }
+                return r.json();
+            }).then(function (data) {
+                if (input.value.trim() !== data.q) { return; }
+                clearTimeout(slow);
+                lastQuery = data.q;
+                draw(data);
+            }).catch(function (error) {
+                if (error.name === 'AbortError' || input.value.trim() !== q) { return; }  // a later letter asked again
+                clearTimeout(slow);
+                list.textContent = '';
+                list.appendChild(allResults(0, q, form.action + '?q=' + encodeURIComponent(q)));
+                lastQuery = null;
+                open(true);
+            });
         }
 
         input.addEventListener('input', function () {
@@ -305,7 +347,7 @@
             var menu = box.closest('.navbar-collapse');
             if (menu && !menu.classList.contains('show') && box.offsetParent === null && window.bootstrap) {
                 bootstrap.Collapse.getOrCreateInstance(menu).show();
-                setTimeout(function () { box.focus(); box.select(); }, 350);
+                setTimeout(function () { box.focus(); box.select(); }, 220);  // once it has unfolded (.collapsing)
             } else {
                 box.focus();
                 box.select();
@@ -389,6 +431,26 @@
         box.hidden = false;
     }
 
+    /* ---- Menus of tick boxes ------------------------------------------------------
+       The up and down arrows move through the site's other menus, but Bootstrap
+       can't put the focus on a line that is a label. So in a menu that holds tick
+       boxes (Columns, a table cell's choices, a calendar's Show) they go from box
+       to box here, before Bootstrap hears of them. */
+    document.addEventListener('keydown', function (e) {
+        if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !e.target.closest) { return; }
+        var around = e.target.closest('.dropdown');
+        var menu = around && around.querySelector('.dropdown-menu.show');
+        if (!menu || !menu.querySelector('input[type="checkbox"]')) { return; }
+        var stops = Array.prototype.filter.call(menu.querySelectorAll('input, button, a[href]'), function (el) {
+            return !el.disabled && el.getClientRects().length;
+        });
+        var at = stops.indexOf(document.activeElement);
+        var next = e.key === 'ArrowDown' ? at + 1 : (at < 0 ? stops.length : at) - 1;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (stops.length) { stops[(next + stops.length) % stops.length].focus(); }
+    }, true);
+
     /* ---- Markdown boxes (EasyMDE) -----------------------------------------------
        #1034. An editor drawn inside a hidden tab measures itself at nothing and
        shows blank until clicked: redraw the editors of a tab when it is shown.
@@ -405,6 +467,22 @@
     });
     document.addEventListener('shown.bs.collapse', function (e) { refreshEditors(e.target); });
 
+    /* The editor's own Tab key types a tab, so someone on a keyboard could get in and never out to Save: here Tab goes
+       to the next box, as everywhere else. The editor also takes the name, help and error of the box it stands for. */
+    function openEditor(area) {
+        if (!area.EasyMDE) { return; }
+        var cm = area.EasyMDE.codemirror, label = area.labels && area.labels[0];
+        cm.setOption('extraKeys', Object.assign({}, cm.getOption('extraKeys'), {Tab: false, 'Shift-Tab': false}));
+        cm.setOption('screenReaderLabel', label ? label.textContent.replace('*', '').trim() : area.getAttribute('aria-label') || 'Text');
+        ['aria-describedby', 'aria-invalid'].forEach(function (name) {
+            if (area.hasAttribute(name)) { cm.getInputField().setAttribute(name, area.getAttribute(name)); }
+        });
+    }
+    // easymde.init.js builds the page's editors when jQuery says the page is ready, so this gets in line behind it.
+    document.addEventListener('DOMContentLoaded', function () {
+        window.jQuery(function () { document.querySelectorAll('textarea.easymde-box').forEach(openEditor); });
+    });
+
     // Rows are added by formset_rows.js, which says so with formset:row-added.
     document.addEventListener('formset:row-added', function (e) {
         if (typeof window.EasyMDE === 'undefined') { return; }
@@ -413,6 +491,7 @@
             try { options = JSON.parse(area.getAttribute('data-easymde-options') || '{}'); } catch (err) { options = {}; }
             options.element = area;
             area.EasyMDE = new window.EasyMDE(options);
+            openEditor(area);
         });
     });
 
@@ -446,12 +525,13 @@
             form = prev;
         }
         if (!form) { return; }
-        // Beside the last way to save: a red Delete or Remove, or one that posts elsewhere, stays after Cancel.
-        var buttons = Array.prototype.filter.call(form.querySelectorAll('button[type=submit], input[type=submit]'),
-            function (b) {
-                return !b.hasAttribute('formaction') && !b.matches('.text-danger, .btn-danger, .btn-outline-danger');
-            });
-        var last = buttons[buttons.length - 1];
+        // Beside the last way to save: a red Delete or Remove, or one that posts elsewhere, stays after Cancel. A form
+        // that only declines or deletes has nothing but the red one, so Cancel goes beside that.
+        var all = Array.from(form.querySelectorAll('button[type=submit], input[type=submit]'));
+        var buttons = all.filter(function (b) {
+            return !b.hasAttribute('formaction') && !b.matches('.text-danger, .btn-danger, .btn-outline-danger');
+        });
+        var last = buttons[buttons.length - 1] || all[all.length - 1];
         if (last && last !== link.previousElementSibling) {
             last.insertAdjacentElement('afterend', link);
         }
@@ -480,8 +560,6 @@
        reader names. The library adds names at load, on a pick, on a form's reset
        and from finance's suggestions, so every list of names is watched rather
        than each of those. */
-    var PICKER_HELP = 'Enter text to search.';  // the library's default help, said by the box's placeholder now
-
     function dressPicker(deck) {
         var picker = deck.closest('.lnl-picker');
         if (!picker) { return; }
@@ -509,20 +587,6 @@
         if (box && picker.classList.contains('lnl-picker-many') && /^(Type to add one or more|Add another)$/.test(box.placeholder)) {
             box.placeholder = deck.children.length ? 'Add another' : 'Type to add one or more';
         }
-    }
-
-    // crispy prints a several-value field's default help under the box, where the placeholder already says it.
-    function tidyPickerHelp(picker) {
-        var hidden = picker.querySelector('input[data-ajax-select]');
-        var help = hidden && document.getElementById(hidden.id + '_helptext');
-        if (!help || help.textContent.trim() !== PICKER_HELP) { return; }
-        var box = picker.querySelector('input[type=text]');
-        var described = (box.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (id) {
-            return id && id !== help.id;
-        });
-        if (described.length) { box.setAttribute('aria-describedby', described.join(' ')); }
-        else { box.removeAttribute('aria-describedby'); }
-        help.remove();
     }
 
     var pickerWatch = new MutationObserver(function (changes) {
@@ -618,10 +682,19 @@
         return calendarDay(y, place + 1, +numbers[0]);
     }
 
-    // A date and a time side by side share one heading ("Starts"), so each says which of the two it is.
+    // A date and a time side by side share one heading ("Starts"), so each says which of the two it is, and share one
+    // error, which Django ties to neither.
     function nameWhen(box) {
-        if (box.labels.length || box.hasAttribute('aria-label')) { return; }
         var cell = box.closest('td[data-label]'), field = box.closest('[id^="div_id_"]');
+        var wrong = field ? field.querySelector('.invalid-feedback[id]')
+            : document.getElementById(box.id.replace(/_[01]$/, '') + '_error');
+        if (wrong) {
+            var described = (box.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+            if (described.indexOf(wrong.id) === -1) { described.push(wrong.id); }
+            box.setAttribute('aria-describedby', described.join(' '));
+            box.setAttribute('aria-invalid', 'true');
+        }
+        if (box.labels.length || box.hasAttribute('aria-label')) { return; }
         var label = field && field.querySelector('label, legend');
         var heading = cell ? cell.dataset.label : label ? label.textContent.replace('*', '').trim() : '';
         box.setAttribute('aria-label', (heading + ' ' + box.type).trim());
@@ -664,9 +737,11 @@
             shown.id = box.id + '_shown';
             labels.forEach(function (label) { label.htmlFor = shown.id; });
         }
-        ['aria-describedby', 'aria-label', 'title'].forEach(function (name) {
+        ['aria-describedby', 'aria-invalid', 'aria-label', 'title'].forEach(function (name) {
             if (box.hasAttribute(name)) { shown.setAttribute(name, box.getAttribute(name)); }
         });
+        // It opens on the focus, over the boxes under it, so there has to be a way to put it away.
+        shown.addEventListener('keydown', function (e) { if (e.key === 'Escape') { picker.close(); } });
         var mirror = function () {
             shown.hidden = box.hidden;
             shown.required = box.required;
@@ -705,6 +780,7 @@
             inputs(rule).forEach(function (input) { input.addEventListener('change', follow); });
         });
         follow();
+        box.dataset.settled = '';  // until now lnl-theme.css kept it off the page, so nothing jumps when it goes
     }
 
     // A last date that can't come before a first one, and whose calendar opens on the first one's month while it is
@@ -768,7 +844,7 @@
         document.body.appendChild(box);
         box.addEventListener('shown.bs.modal', function () { box.querySelector('[data-bs-dismiss]').focus(); });
         box.addEventListener('hidden.bs.modal', function () {
-            if (pending) { pending.source.focus(); }  // canceled: back where they were
+            if (pending) { pending.back.focus(); }  // canceled: back where they were
             pending = null;
         });
         box.querySelector('.lnl-confirm-go').addEventListener('click', function () {
@@ -780,15 +856,20 @@
         return box;
     }
 
-    function ask(source, words, then) {
+    // back is what was pressed, where the focus returns when it isn't the source itself: a form can't take the focus.
+    function ask(source, words, then, back) {
         var box = confirmBox();
+        // The press is kept from Bootstrap, so a menu it was made in is closed here.
+        var menu = source.closest('.dropdown-menu');
+        var opener = menu && menu.parentElement.querySelector('[data-bs-toggle="dropdown"]');
+        if (opener) { bootstrap.Dropdown.getOrCreateInstance(opener).hide(); }
         var go = box.querySelector('.lnl-confirm-go');
         box.querySelector('.lnl-confirm-text').textContent = source.getAttribute('data-confirm');
         var said = (words || '').replace(/\s+/g, ' ').trim();
         if (said === '×') { said = 'Remove'; }  // a row's X says nothing on a button of its own
         go.textContent = source.getAttribute('data-confirm-button') || said || 'Continue';
         go.className = 'btn lnl-confirm-go ' + (source.hasAttribute('data-confirm-danger') ? 'btn-danger' : 'btn-primary');
-        pending = {source: source, then: then};
+        pending = {then: then, back: opener || back || source};
         bootstrap.Modal.getOrCreateInstance(box).show();
     }
 
@@ -833,7 +914,7 @@
             form.setAttribute('data-confirmed', '');
             if (form.requestSubmit) { form.requestSubmit(by || undefined); } else { form.submit(); }
             form.removeAttribute('data-confirmed');
-        });
+        }, by);
     }, true);
 
     /* ---- Sent once ----------------------------------------------------------------
@@ -966,6 +1047,30 @@
             if (next) { next.focus(); }
         }
     });
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') { return; }
+        document.querySelectorAll('[aria-describedby^="tooltip"]').forEach(function (el) {
+            var note = bootstrap.Tooltip.getInstance(el);
+            if (note) { note.hide(); }
+        });
+    });
+
+    /* ---- Names for a screen reader --------------------------------------------
+       What the libraries' markup leaves out. A record's tabs say which panel each
+       opens, and each panel is named by its tab. A group of radio or tick boxes
+       with an error says what the error is, as every other box does. */
+    function nameTab(tab, n) {
+        var panel = document.querySelector(tabTarget(tab));
+        if (!panel) { return; }
+        tab.id = tab.id || 'lnl-tab-' + n;
+        tab.setAttribute('aria-controls', panel.id);
+        panel.setAttribute('aria-labelledby', tab.id);
+    }
+
+    function describeTick(box) {
+        var field = box.closest('[id^="div_id_"]'), wrong = field && field.querySelector('.invalid-feedback[id]');
+        if (wrong && !box.hasAttribute('aria-describedby')) { box.setAttribute('aria-describedby', wrong.id); }
+    }
 
     /* ---- On load ---------------------------------------------------------- */
     document.addEventListener('DOMContentLoaded', function () {
@@ -974,12 +1079,13 @@
             return el.classList.contains('active');
         });
         showTabFromHash();
+        document.querySelectorAll(TABS).forEach(nameTab);
+        document.querySelectorAll('[aria-invalid=true]:is([type=radio], [type=checkbox])').forEach(describeTick);
         document.querySelectorAll('[data-lnl-find]').forEach(function (el) { if (el.value) { findIn(el); } });
         document.querySelectorAll('form[data-lnl-quick]').forEach(quickSearch);
         document.querySelectorAll('.lnl-form-cancel').forEach(placeCancel);
         document.querySelectorAll('[data-lnl-columns]').forEach(columnsMenu);
         document.querySelectorAll('[data-auto-download]').forEach(autoDownload);
-        document.querySelectorAll('.lnl-picker').forEach(tidyPickerHelp);
         document.querySelectorAll('.lnl-picker .results_on_deck').forEach(dressPicker);
         pickerWatch.observe(document.body, {childList: true, subtree: true});
         document.querySelectorAll('input[type=date], input[type=time]').forEach(pickWhen);
@@ -993,7 +1099,9 @@
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             bootstrap.Tooltip.getOrCreateInstance(el);
         });
-        new bootstrap.Tooltip(document.body, {selector: NOTES, container: 'body', trigger: 'hover focus'});
+        // Above or below, never beside: a note at the side covers the row it is about.
+        new bootstrap.Tooltip(document.body, {selector: NOTES, container: 'body', trigger: 'hover focus',
+                                              fallbackPlacements: ['bottom']});
         document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function (el) {
             bootstrap.Popover.getOrCreateInstance(el);
         });

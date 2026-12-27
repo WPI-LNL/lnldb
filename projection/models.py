@@ -96,9 +96,9 @@ class PITLevel(models.Model):
         LICENSE = 'license', 'License'
         PRACTICAL = 'practical', 'Passed the practical'
 
-    name_short = models.CharField(max_length=3)
-    name_long = models.CharField(max_length=16)
-    ordering = models.IntegerField(default=0)
+    name_short = models.CharField("Short name", max_length=3)
+    name_long = models.CharField("Name", max_length=16)
+    ordering = models.IntegerField("Order", default=0)
     purpose = models.CharField(
         max_length=16, choices=Purpose.choices, blank=True,
         help_text="Leave it empty for a level that is a column of the grid. A license puts whoever holds it on the "
@@ -179,7 +179,7 @@ class FilmShowing(models.Model):
     blurb = models.TextField(blank=True, help_text="A few sentences about the film, for the public.")
     runtime = models.PositiveSmallIntegerField(null=True, blank=True, help_text="In minutes.")
     rating = models.CharField(max_length=16, blank=True, help_text="Such as PG-13.")
-    advertised = models.BooleanField(default=True, verbose_name="Advertise",
+    advertised = models.BooleanField(default=True, verbose_name="Advertised",
                                      help_text="Show it on the public films page. Only its Public nights are listed, "
                                                "so a members-only screening stays off either way.")
 

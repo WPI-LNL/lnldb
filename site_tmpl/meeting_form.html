@@ -1,14 +1,14 @@
 {% extends 'base_admin.html' %}
 {% load crispy_forms_tags lnldb_tags static %}
 {% comment %}
-    New meeting and Edit meeting, one page, no tabs, its sections listed at the left. When and where come first,
+    Add meeting and Edit meeting, one page, no tabs, its sections listed at the left. When and where come first,
     as a calendar asks them (a date, a start, an end), then the agenda. A new
     meeting can repeat; the dates it will make are listed, each one untickable,
     before anything is saved. Editing adds the record of the meeting:
     attendance, minutes and files, each its own section so every editor is
     drawn on screen (#1034). meetings.forms.MeetingAdditionForm has the rules.
 {% endcomment %}
-{% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
+{% block title %}{{ msg }} | {% if meeting %}{{ meeting.meeting_type.name }} meeting, {{ meeting.datetime|day }}{% else %}Meetings{% endif %} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}
     {% if meeting %}
         <a class="lnl-page-back" href="{{ back_url }}">&larr; {{ meeting.meeting_type.name }} meeting, {{ meeting.datetime|day }}</a>
@@ -26,16 +26,12 @@
           data-defaults-id="meeting-defaults"{% if repeat_most %} data-repeat-most="{{ repeat_most }}"{% endif %}>
         {% csrf_token %}
         {% if meeting %}{% include 'partials/_since_opened.html' %}{% endif %}
-        {% if form.non_field_errors %}
-            <div class="alert alert-danger">
-                {{ form.non_field_errors }}
-                {% if clashes %}
-                    {# A meeting of this type is already at one of these times: most likely a submit sent twice. #}
-                    <div class="form-check mt-2">
-                        <input class="form-check-input" type="checkbox" name="add_anyway" value="1" id="add-anyway">
-                        <label class="form-check-label" for="add-anyway">Add anyway</label>
-                    </div>
-                {% endif %}
+        {% include 'partials/_form_refused.html' with what='The meeting' %}
+        {% if clashes %}
+            {# A meeting of this type is already at one of these times: most likely a submit sent twice. #}
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" name="add_anyway" value="1" id="add-anyway">
+                <label class="form-check-label" for="add-anyway">Add anyway</label>
             </div>
         {% endif %}
 
@@ -100,7 +96,7 @@
             </section>
         {% endif %}
 
-        <div class="lnl-form-actions">
+        <div class="lnl-form-actions lnl-form-actions-sticky">
             <button type="submit" class="btn btn-primary" data-label-one="{% if meeting %}Save changes{% else %}Add meeting{% endif %}">{% if meeting %}Save changes{% else %}Add meeting{% endif %}</button>
             <a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>
         </div>

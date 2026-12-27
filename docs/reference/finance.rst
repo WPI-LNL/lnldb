@@ -314,7 +314,9 @@ Page layout
 Every page extends ``finance/base_finance.html``, which draws the fiscal year and the
 side as a strip joined to finance's tab row, over the title (``area_bar``). A form, or a
 page about one record, empties that block: neither choice changes anything there, and both
-are remembered for the next list. The billing pages extend ``finance/base_billing.html``, the same page
+are remembered for the next list. A page only one of them narrows empties the other's
+block, ``area_year`` or ``area_side``: a fund's balance has no side, and what is owed to
+LNL is always as of today. The billing pages extend ``finance/base_billing.html``, the same page
 without the read-only line: they take the events app's *Bill event* permission, so
 whoever reaches one may change it. A page fills in the header's blocks like any other page of the site
 ("Page headers" in ``docs/develop/front-end.rst``): ``page_back`` is the way back
@@ -339,7 +341,13 @@ all of them grow by themselves ("On a touch screen" in
 
 Blue (``btn-primary``) is the one main action of a group, gray (``btn-outline-secondary``)
 any other action, a link the quiet ones, and solid red is the last step of a
-delete. A row of a table is removed with an X, class ``lnl-x``, in a column with
+delete. A page that is one form is an ``lnl-form-page`` with no card, and its
+buttons are in an ``lnl-form-actions`` row in the site's order: the main one
+first, at the left, then *Cancel*, then *Remove* as a red link. A form titles itself with the
+words of the button that opened it (*Add bill*, *Mark paid*) and its way back names the page it
+came from (``finance.views.billing._way_back``), so the record is under the title unless the way
+back names it. The tab of a record or a form says whose it is (``title_of``). A list's search and menus are the
+site's ``lnl-filters``, over the table they narrow. A row of a table is removed with an X, class ``lnl-x``, in a column with
 no heading. A form's table of lines uses the site's X and *Add* button
 (``partials/_row_remove.html``, ``partials/_row_add.html`` and
 ``js/formset_rows.js``; see "Tables of lines" in ``docs/develop/front-end.rst``).
@@ -347,7 +355,7 @@ Icons come from Bootstrap Icons (``<i class="bi
 bi-NAME">``), and each meaning has one: ``plus-lg`` to add, ``pencil`` to edit,
 ``download`` to download, ``file-earmark`` for a PDF or form, ``bookmark`` for an
 encumbrance, ``scissors`` to split, and ``lock`` for anything locked, closed or
-read-only. An empty state is ``inbox``, ``search`` or ``check-circle``. Run
+read-only. Run
 ``tools/icon_font.py`` after using an icon the site has not used before.
 
 A page's own script goes in its ``finalsay`` block, through ``{% asset %}`` and with
@@ -367,7 +375,7 @@ The colors and type sizes are the site's tokens, set at the top of
 never words. A Projection row has the class ``lnl-row-projection``, the
 site's thin purple bar, and the partition switch is the site's ``lnl-partition`` (``DESIGN.md``, "The two sides").
 Spacing that a component does not set itself uses Bootstrap's utilities (``mt-2``,
-``mb-3``); inline styles are left only for table column widths and for what a script toggles or a
+``mb-3``); inline styles are left only for what a script toggles or a
 value decides.
 
 How it was built
@@ -673,7 +681,7 @@ open that looks like the same purchase. On the Balances tab, a transfer naming a
 with nothing in this one.
 
 Four older boxes already worked as an override, and are now recorded as one
-(``note_override``, ``TICKED_RULES``): *Charge a different fiscal year*, the
+(``note_override``, ``TICKED_RULES``): *Charge another year*, the
 reason for counting 315-AG money on the other side, *Settle anyway* past an
 open purchase order encumbrance, and *Bill these together* on a multi-bill for
 different clients. Charging an unapproved line, *Settle anyway*, closing
@@ -1293,7 +1301,7 @@ each is relabeled rather than removed:
 **Offer the likely, gate the unlikely.** Where something is legal but usually a
 mistake, the usual case is the default and the exception costs one deliberate
 tick. Charging FY25 spending to an FY26 funding request is the worked example:
-the picker lists this year's requests, and *"Charge a different fiscal year"*
+the picker lists this year's requests, and *"Charge another year"*
 widens it. Submitting another year's line without that tick is refused by name:
 "This is FY26 spending but FY25 Grant is an FY25 request." The tick is that
 rule's *Save anyway*, and is recorded as an override like one. The same
@@ -1565,7 +1573,7 @@ were drawn (:mod:`data.since_opened`, through ``finance.forms.KeepsOthers`` and
 ``RowSinceOpened``). A save is held back only when two people changed the same
 box: what the other person changed elsewhere is kept, and saving again keeps
 this person's. An entry's page draws the shared notice; on the other two, each row
-says it at the box. The request box and the *Charge a different fiscal year* tick
+says it at the box. The request box and the *Charge another year* tick
 aren't saved, so they aren't compared either: they go with the SGA line. A receipt isn't compared. Money is guarded further. An encumbrance's
 page and an entry's page send back the amount they were drawn with
 (``amount_seen``), and are refused, saying both figures, when it has changed
@@ -2028,8 +2036,8 @@ fund's "needs an SGA line" rule. Applying is all or nothing, so one such line
 stopped every other ticked line from being written. The usual cause is a closed
 year: ``encumbrance_date`` moves a closed FY26 order to 2026-07-01, and its memo
 still names an FY26 line. The warning names the line, both years, and the
-closed year's new date, and asks for the line to be picked, with *Other year*
-ticked if it really is the old one. A line on a closed request, or one SGA
+closed year's new date, and asks for the line to be picked, with *Charge another
+year* ticked if it really is the old one. A line on a closed request, or one SGA
 approved nothing on, gets the same treatment.
 
 **Errors only on ticked lines.** Only ticked groups are validated, but every
@@ -2905,7 +2913,7 @@ one client again. *Bill to*
 defaults to the client most of the events are for, the earlier event breaking
 a tie. Events with no client on file do not count as disagreeing.
 
-**A client SGA may pay for.** *New bill*, an unpaid multi-bill's page and its
+**A client SGA may pay for.** *Add bill*, an unpaid multi-bill's page and its
 email page show the warning an event's *Edit* page gives
 (``events.clients.sga_warning``) when an event would charge a client whose shows
 SGA normally funds. It only warns.
@@ -3055,7 +3063,7 @@ leaves it out). ``BillingCreate`` refuses an event on a multi-bill too, as
 ``billable_events`` leaves out an event with a bill of its own: finance would
 take the event's own bill as its bill while still crediting it with its share
 of the multi-bill's payment, so it would look billed twice. The event page
-hides *Create bill* for it. The event's figures read *No bill needed* instead of *Not
+hides *Add bill* for it. The event's figures read *No bill needed* instead of *Not
 billed*. It is suggested for an event marked SGA-funded whose price is $0
 (which, by how ``Event2019.cost_total`` prices an SGA-funded show, means it has
 no rentals or one-off charges) by tagging its row, making its button the
@@ -3149,7 +3157,7 @@ payment's date across in one click; its button now opens the form with that
 date filled in. The bill's edit form no longer has a paid date. Outside
 finance, the *Mark Paid* buttons on the event lists (``site_tmpl/events.html``)
 and on the event's bills (``site_tmpl/partials/_event_tab_billing.html``) became
-links to the form. Those templates, and *Create bill*, *Edit* and *Delete* beside them,
+links to the form. Those templates, and *Add bill*, *Edit* and *Delete* beside them,
 check ``bill_event`` site-wide, as the bill pages do, so a client's own
 members see the event's bills but none of the links; the multi-bill's *See
 invoice* link checks ``view_event_billing`` site-wide, as its view does.
@@ -3313,7 +3321,7 @@ category (:doc:`events`, "Client categories"). An outside client counts with the
 departments here; analytics shows the two apart. The ledger's *Client type*
 column and its download, an entry's page and the Events tab name the four groups
 as the dashboard and the reports do (``finance.activity.CLIENT_GROUPS``: *Student
-organizations*, *Departments and external*, *LNL's own events*, *Not
+organizations*, *Departments and outside clients*, *LNL's own events*, *Not
 classified*); the stored values and ``ClientType``'s own labels are unchanged.
 Non-event revenue (SGA's
 payments, donations) has no client and is excluded rather than lumped in as

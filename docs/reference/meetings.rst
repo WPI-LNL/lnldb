@@ -7,24 +7,25 @@ calendar invites, and each term's weekly meetings.
 How it works
 ------------
 
-- **New and Edit** use one page, ``site_tmpl/meeting_form.html`` with ``meetings.forms.MeetingAdditionForm``: Type,
+- **Add and Edit** use one page, ``site_tmpl/meeting_form.html`` with ``meetings.forms.MeetingAdditionForm``: Type,
   Location, Date, Start and End. The stored ``datetime`` and ``duration`` are worked out from those. Picking a type
   fills the start, room and length (``meetings.forms.meeting_defaults``): from the type's weekly meeting in the term
   the date falls in, if it has one (see below), moving an untouched date to its next weekday and offering the term's
   last day of classes as *Until*; otherwise from the type's last meeting. Between terms it uses the next term's
-  weekly meeting, which moves an untouched date to that term's first meeting day.
-- **Repeat** (New only) makes a meeting each week or every two weeks until a date. The page lists the dates and any
+  weekly meeting, which moves an untouched date to that term's first meeting day. A form sent back says at its top how
+  many boxes need fixing and in which parts (``partials/_form_refused.html``).
+- **Repeat** (Add only) makes a meeting each week or every two weeks until a date. The page lists the dates and any
   can be unticked, and a date someone unticked stays unticked when the form comes back with an error. It makes at most
   ``REPEAT_LIMIT`` (30) meetings, the first included, all in one transaction, each with its own invite. The page's
   script is ``static/js/meeting-form.js``; the form tells it how many dates to list (``data-repeat-most``).
-- **Clashes:** New refuses a meeting of the same type at one of the same times, unless *Add anyway* is ticked, so
+- **Clashes:** Add refuses a meeting of the same type at one of the same times, unless *Add anyway* is ticked, so
   sending the form twice doesn't make every meeting twice.
 - **Invites** (``meetings.views.send_invite``) go to each subscriber as a separate message that names only them, so no
   one sees the other recipients (Outlook shows every ``ATTENDEE`` in a shared invite). A subscriber has the meeting's
   kind ticked in Preferences, or *Every kind of meeting* (``UserPreferences.meeting_invites_all``), which takes in kinds
   made later. A deactivated account gets none. Someone who may not see meetings (``meetings.view_mtg``) gets them only
   for kinds on the public calendar (``MeetingType.public_calendar``), without the agenda. Nothing is sent when nobody is
-  subscribed. New sends them after the meetings are saved, over one mail connection (``meetings.views.send_invites``);
+  subscribed. Add sends them after the meetings are saved, over one mail connection (``meetings.views.send_invites``);
   if a send fails, the meetings stay and the page warns which ones got no invite. An address the mail server refuses,
   or one that can't be written out at all (``name@``), is logged and left out, and the rest still go. An invite's times
   are in UTC (``events.cal.generate_ics``), the same for a meeting just saved as for one read back, so the file names no time
@@ -114,7 +115,7 @@ Who can do what
      - Closed minutes and the names of closed files. Downloading one needs ``meetings.view_mtg`` too, and changing them
        ``meetings.edit_mtg``
    * - ``meetings.create_mtg``
-     - New meeting
+     - Add meeting
    * - ``meetings.edit_mtg``
      - Edit and delete a meeting, take attendance, and change or remove its files. Deleting one with closed minutes or
        closed files takes ``meetings.view_mtg_closed`` too, on the site and in the admin

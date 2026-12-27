@@ -127,7 +127,7 @@ email.
 An event's life
 ---------------
 
-1. **Requested.** An officer makes it with *New event* (``events.views.mkedrm.eventnew``), as Requested, or Expected if
+1. **Requested.** An officer makes it with *Add event* (``events.views.mkedrm.eventnew``), as Requested, or Expected if
    the client hasn't asked yet. ``events/making.py`` has what every new event starts with, however it is made: the default
    price list, and the LNL contact and payer its program or kind names when nobody chose one. On the form, choosing
    a program fills its two in at once (``static/js/event-form.js``, from ``mkedrm._programs``). It is made without
@@ -194,7 +194,7 @@ latest bill, as finance's pages do (:func:`~finance.calculators.latest_bill`): a
 which was then billed again is Awaiting payment until the new bill is paid. ``events.progress.next_step`` says
 what happens next as a sentence for the top of the event page. ``events.progress.tab_flags`` puts the same thing on the
 tab it concerns: crew chiefs still needed on Crew before the event, reports still due on Reports after it. Both, and the
-*Upcoming* and *Pending billing review* lists, take an event to end with its last part, such as a strike, as the job
+*Upcoming* and *Waiting for billing review* lists, take an event to end with its last part, such as a strike, as the job
 that marks events Happened does.
 
 The event's client reads sentences of their own, at every status: ``progress.clients_next_step`` until the review, and
@@ -269,7 +269,7 @@ is over. An event with no chief that books nothing is offered one too (Projectio
 crew count, and only events the reader can see. Asking for a missing chief makes the wanted row. Members ask with a note, and see only their own asking. People
 with ``events.see_crew_interest`` (exec and AVPs) see who asked, how often each has done the job, what else they are on
 that week and their valid trainings, and give it to one of them, which takes ``events.assign_positions``. Someone who
-isn't usually a crew chief is marked, and giving them a chief's row takes ticking *Give it to them anyway*.
+isn't usually a crew chief is marked, and giving them a chief's row takes ticking *Assign them anyway*.
 Someone already in the same department of the event's
 crew keeps their row, which becomes a chief's if the wanted row is one, and takes its role if theirs has none and its lead tick; someone in
 another department gets it as a second row. Either way they are told. Filling a row, from here or anywhere else, closes
@@ -334,7 +334,7 @@ replacing any unfinished draft of theirs. Nobody gets two reports on one event. 
 made: a report already handed in keeps its author. Anyone can change a report in their own name, and
 ``events.change_ccreport`` lets an officer change anyone's.
 
-The event page's Reports tab has one button: ``Write your report`` for a chief whose report on it isn't in, else
+The event page's Reports tab has one button: ``Write report`` for a chief whose report on it isn't in, else
 ``Add report`` for officers. Add report is the officer's own page until their report is in, then a new report in someone
 else's name. Each report has one Edit beside it.
 
@@ -471,7 +471,7 @@ which ticks its hidden ``remove`` box). A service can only be changed to another
 projection service on an event that isn't a film warns that only films are projection's, and asks to change its kind if
 it is one; an Event on purpose (a film on the quad) keeps it. ``Extra.services`` is not used by the page. Choosing
 services, their order and extras takes ``adjust_event_charges``, the notes and answers ``edit_event_text``; someone with
-only the second sees the rest as text. Changing a service to another moves the answers, as they are on the page, into
+only the second sees the booked services as text and no extras. Changing a service to another moves the answers, as they are on the page, into
 its notes. A service booked since the page was opened keeps its notes and answers. An extra an old event holds on two
 rows shows their sum, and becomes one row when its number is changed. Saving applies the automatic discounts again and
 tells people as an edit does (``edits.tell_of_edit``, with "services" as the field, which crew chiefs can subscribe to
@@ -685,8 +685,9 @@ ends it. ``data.backends.in_order`` keeps that order the same in every server pr
 A new rule goes where its cost puts it; the order never changes an answer.
 
 The event edit form (``InternalEventForm2019``) is a ``FieldAccessForm`` (``data/forms.py``): each field is editable,
-read-only or hidden depending on these permissions, so one form serves a chief, the VP and the Treasurer. On the
-services page, someone who can't change the services sees them as text. *Entered into Workday* is only on it for the site-wide ``bill_event``, and
+read-only or hidden depending on these permissions, so one form serves a chief, the VP and the Treasurer. What someone
+can't change about the people, the payer and the price is hidden, since the event's page shows it. On the services page,
+someone who can't change the services sees them as text. *Entered into Workday* is only on it for the site-wide ``bill_event``, and
 why an event was canceled for ``event_view_sensitive``, like the internal notes. A description, a service's notes, or
 what a 2012 event asks for can't be changed to one longer than 20,000 characters (``forms.LONGEST_TEXT``) by its client. The check goes by permission: the description and what a 2012 event asks for, for anyone without the site-wide ``events.edit_event_text``, and a service's notes for anyone without ``adjust_event_charges`` on the event.
 
@@ -927,6 +928,9 @@ Requested, Accepted and Confirmed show the crew chiefs and the end as well as wh
 counts both read that. ``EVENT_VIEWS`` in ``data/navigation.py`` draws the tab row, and a test checks the two ask for the
 same permission.
 
+*My events* turns the pages of what someone chiefed, their hours and what they asked for or entered each by itself. It
+shows the ten newest events of each of their clients; the client's own page lists them all.
+
 Pages and emails say what kinds of service an event has ("Lighting, Sound", ``BaseEvent.service_categories``), in the
 order set on the categories in the admin. A service's short name (L1, S2) is an old code and is never shown.
 
@@ -938,7 +942,7 @@ itself to start with, edited in the admin by officers who can open it (migration
 reads a category's boxes, never its name. A warning comes both ways (``clients.sga_warning``). One is when an event that isn't ticked SGA-funded would charge a
 client that counts as a student organization (below: its category, else its Workday fund) or whose category *Expects SGA
 funding*. The other is when an event is ticked SGA-funded but its payer's category is neither, which would charge nobody
-for LNL's services. LNL's own events are left out, and SGA-funded for a payer with no category. Finance asks the same on *New bill*, on a
+for LNL's services. LNL's own events are left out, and SGA-funded for a payer with no category. Finance asks the same on *Add bill*, on a
 multi-bill and on its email. The warning shows to whoever may set SGA-funded
 (``edit_event_fund``) after saving an event and on its Billing tab, and to everyone at Confirm and Review, which still go ahead,
 because a student organization can pay from its own money and SGA can pay for something unusual.

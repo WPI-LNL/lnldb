@@ -101,7 +101,11 @@ class ShellTests(TestCase):
         self.assertFalse({'All', 'Active'} & {page.label for page in offered})
 
     def test_the_account_menu_and_search_offer_the_same_pages(self):
-        """ The menu under the person's name is drawn from the same list search's Go to reads. """
+        """ The menu under the person's name is drawn from the same list search's Go to reads. Preferences are about
+        crewing and meetings, so a client isn't offered them. """
+        self.assertEqual([a.label for a in _shell_for(self.crew, reverse('home'))['account']], ['Profile'])
+        for user, group in ((self.crew, 'Active'), (self.admin, 'Officer')):
+            user.groups.add(Group.objects.get_or_create(name=group)[0])
         for user, labels in ((self.crew, ['Profile', 'Preferences']),
                              (self.admin, ['Profile', 'Preferences', 'Office hours', 'Admin site'])):
             menu = _shell_for(user, reverse('home'))['account']
@@ -177,6 +181,16 @@ class ShellTests(TestCase):
         self.assertEqual([t.label for t in shell['tabs'] if t.active], ['Events'])
         self.assertEqual([v.label for v in shell['views'] if v.active], ['Confirmed'])
 
+    def test_one_view_alone_draws_no_row(self):
+        """ Someone who may only ask for a PIT has nothing to choose between. """
+        address = reverse('projection:pit-request')
+        self.assertEqual([v.label for v in _shell_for(self.admin, address)['views']], ['Schedule PITs', 'Request PIT'])
+        self.crew.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        crew = get_user_model().objects.get(pk=self.crew.pk)
+        shell = _shell_for(crew, address)
+        self.assertEqual(shell['views'], [])
+        self.assertEqual([t.label for t in shell['tabs'] if t.active], ['PIT training'])
+
     def test_no_status_marks_the_first_view(self):
         shell = _shell_for(self.admin, reverse('events:list'))
         self.assertEqual([v.label for v in shell['views'] if v.active], ['Upcoming'])
@@ -207,7 +221,7 @@ class ShellTests(TestCase):
             return [a.label for a in _shell_for(self.admin, address)['page_actions']]
         self.assertEqual(labels(reverse('orgs:list')), ['Add client'])
         self.assertEqual(labels(reverse('orgs:add')), [])
-        self.assertEqual(labels(reverse('events:programs')), ['New program', 'New group'])
+        self.assertEqual(labels(reverse('events:programs')), ['Add program', 'Add group'])
         self.assertEqual(labels(reverse('events:list')), [])
         self.assertEqual(labels(reverse('accounts:officers')), ['Add user'])
         # A view's own is on that view alone.

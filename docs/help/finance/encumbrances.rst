@@ -41,7 +41,7 @@ Add an Encumbrance
      for, so it is worth filling in here.
    - **Project**, if it has one, and **Projection** for Projection spending.
 
-#. Click `Encumber funds`.
+#. Click `Add encumbrance` under the lines.
 
 Each line shows in the `Ledger` with the type *Encumbrance*, and in the *Encumbered* column beside its fund on the
 `Balances` tab.
@@ -104,7 +104,7 @@ fills them in.
 
      * **The SGA line is from another fiscal year.** This happens most with an order from a year you have since
        closed: the encumbrance is dated the first day of the next open year, but the memo still names last year's
-       line. Pick the SGA line yourself. If it really is last year's line, tick `Other year` under the box first.
+       line. Pick the SGA line yourself. If it really is last year's line, tick `Charge another year` under the box first.
      * **The SGA line's request is closed**, or SGA approved nothing on that line. Pick another line.
    - **Charged, then credited back**: lines Workday charged and then credited back, but still holds open. That
      happens when an order is canceled, and also when the supplier will bill again, for example once the delivery is

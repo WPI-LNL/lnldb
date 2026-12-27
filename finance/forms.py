@@ -76,9 +76,7 @@ def finance_form_helper(**attrs):
     A form that misses these renders correctly right up until someone opens
     the event picker on it, so every finance form gets its helper here.
 
-    Anything else is passed as a keyword and set on the helper, which is how
-    the Entry page asks for its horizontal layout without a second copy of the
-    shared part.
+    Anything else is passed as a keyword and set on the helper.
     """
     helper = FormHelper()
     helper.form_tag = False
@@ -669,7 +667,7 @@ class BaseAllocationForm(forms.ModelForm):
     # Ticking this widens the FR picker to other years. It is not a model
     # field: charging across fiscal years is legal, it just has to be meant.
     allow_cross_year_fr = forms.BooleanField(
-        required=False, label="Charge a different fiscal year",
+        required=False, label="Charge another year",
         help_text="Only if the spending belongs to another year's request.")
 
     # Required on every expense-side form. Left off revenue forms entirely,
@@ -769,17 +767,17 @@ class BaseAllocationForm(forms.ModelForm):
 
         Django renders a bare ``<select>``, crispy adds the class itself, and
         django-ajax-selects does its own thing, so without this the same field
-        would look different from page to page. Checkboxes and file inputs are
-        left alone: Bootstrap's ``form-control`` is wrong for both. A select needs Bootstrap 5's
+        would look different from page to page. A tick box gets ``form-check-input``, and
+        a file input is left alone: Bootstrap's ``form-control`` is wrong for both. A select needs Bootstrap 5's
         ``form-select``, which draws its arrow; ``form-control`` hides it.
         """
         for field in self.fields.values():
             widget = field.widget
-            if isinstance(widget, (forms.CheckboxInput, forms.FileInput,
-                                   forms.RadioSelect, forms.HiddenInput)):
+            if isinstance(widget, (forms.FileInput, forms.RadioSelect, forms.HiddenInput)):
                 continue
             existing = widget.attrs.get('class', '')
-            wanted = 'form-select' if isinstance(widget, forms.Select) else 'form-control'
+            wanted = ('form-check-input' if isinstance(widget, forms.CheckboxInput)
+                      else 'form-select' if isinstance(widget, forms.Select) else 'form-control')
             if wanted not in existing.split():
                 widget.attrs['class'] = (existing + ' ' + wanted).strip()
 
@@ -1178,7 +1176,7 @@ class BaseAllocationForm(forms.ModelForm):
             event = self.fields.get('linked_event')
             if event is not None:
                 event.label = "Incurred for event"
-                event.help_text = ("For costs billed straight through to one show, such as a "
+                event.help_text = ("For costs billed straight through to one event, such as a "
                                    "sub-rental or a one-off hire. Leave blank for general "
                                    "club spending.")
         # direction is None (no amount typed, no saved entry and no bank line; an
@@ -1380,10 +1378,10 @@ class BaseAllocationForm(forms.ModelForm):
         if said:
             if cleaned.get('allow_cross_year_fr'):
                 note_override(self.instance, 'cross-year', said, fingerprint=line.pk,
-                              reason="Ticked “Charge a different fiscal year”")
+                              reason="Ticked “Charge another year”")
             else:
                 self.add_error('fr_line_target', "%s If that is right, tick “Charge "
-                                                 "a different fiscal year”." % said)
+                                                 "another year”." % said)
 
     def _drop_inherited_routing(self):
         """
@@ -1510,9 +1508,17 @@ class AllocationForm(KeepsOthers, BaseAllocationForm):
         if self._is_encumbrance() or self._runs_with_line():
             self.fields['amount'].help_text = ''  # either sign does: see clean_amount
         self._remember_amount()
-        self.helper = finance_form_helper(
-            label_class='col-md-4', field_class='col-md-8', form_class='form-horizontal')
+        for name, label in self.LABELS.items():
+            if name in self.fields:
+                self.fields[name].label = label
+        if 'fund_source' in self.fields and self._direction() != 'revenue':
+            self.fields['fund_source'].label = "Fund"
+        self.helper = finance_form_helper()
         self.helper.layout = self._layout()
+
+    #: The words the ledger, the queue and the split page use for the same boxes.
+    LABELS = {'effective_date': "Date", 'lnl_spend_category': "Spend category", 'fr_line_target': "SGA line",
+              'project_tag': "Project", 'audit_explanation': "Note", 'is_projection': "Projection"}
 
     #: What money coming in can be for. An entry is for one, so once one is filled in the others are folded away.
     MONEY_IN_IS_FOR = {'linked_event': "an event", 'linked_multibill': "a multi-bill",
@@ -2276,8 +2282,8 @@ class BulkSelectionForm(forms.Form):
 
     def _style_for_dark_bar(self):
         """
-        Put ``form-control form-control-sm`` (``form-select form-select-sm`` on a
-        select) on every visible widget but a tick box.
+        Put ``form-control`` (``form-select`` on a select, ``form-check-input`` on
+        a tick box) on every visible widget.
 
         The bar these render into is dark and sets a light text color. A bare
         ``<select>`` inherits that color while keeping the browser's own white
@@ -2286,19 +2292,15 @@ class BulkSelectionForm(forms.Form):
         :meth:`BaseAllocationForm._style_widgets`.
         """
         for field in self.fields.values():
-            # A tick box is skipped for the reason BaseAllocationForm._style_widgets
-            # skips one: ``form-control`` is a full-width block, which turns a
-            # checkbox into a stretched gray slab with its label adrift.
-            if isinstance(field.widget, (forms.HiddenInput, forms.CheckboxInput)):
+            if isinstance(field.widget, forms.HiddenInput):
                 continue
             existing = field.widget.attrs.get('class', '')
             # Guarded so calling this twice cannot stack duplicate classes,
             # the same way BaseAllocationForm._style_widgets guards.
-            wanted = (('form-select', 'form-select-sm') if isinstance(field.widget, forms.Select)
-                      else ('form-control', 'form-control-sm'))
-            missing = [cls for cls in wanted if cls not in existing.split()]
-            if missing:
-                field.widget.attrs['class'] = ' '.join([existing] + missing).strip()
+            wanted = ('form-check-input' if isinstance(field.widget, forms.CheckboxInput)
+                      else 'form-select' if isinstance(field.widget, forms.Select) else 'form-control')
+            if wanted not in existing.split():
+                field.widget.attrs['class'] = ('%s %s' % (existing, wanted)).strip()
 
     @property
     def selected_ids(self):
@@ -2315,9 +2317,9 @@ class BulkSelectionForm(forms.Form):
 class BulkActionForm(BulkSelectionForm):
     """ Backs the slide-up bulk action bar on the spreadsheet ledger. """
     ACTIONS = (
-        ('project_tag', 'Assign project tag'),
+        ('project_tag', 'Assign project'),
         ('lnl_spend_category', 'Assign spend category'),
-        ('fund_source', 'Assign fund source'),
+        ('fund_source', 'Assign fund'),
         ('status', 'Set status'),
     )
 
@@ -2329,7 +2331,7 @@ class BulkActionForm(BulkSelectionForm):
     # chosen in bulk, so applying one would leave every row it touched invalid.
     fund_source = forms.ModelChoiceField(
         queryset=FundSource.objects.active().filter(draws_on=DrawsOn.NOTHING),
-        required=False, label="Fund source",
+        required=False, label="Fund",
         help_text="Funds that draw on a funding request or a budget are set one entry at a "
                   "time, so the line can be named.")
     status = forms.ChoiceField(choices=[('', '---')] + list(TransactionStatus.choices),
@@ -2444,8 +2446,8 @@ class OpenEncumbranceChoiceField(forms.ModelChoiceField):
     """ Open encumbrance lines, labeled with what is left rather than what was asked for. """
 
     def label_from_instance(self, obj):
-        """ ``Spring gear order · Lights — $296.45 still encumbered · Aug 20, 2025``. """
-        return "%s — %s still encumbered · %s" % (
+        """ ``Spring gear order · Lights · $296.45 still encumbered · Aug 20, 2025``. """
+        return "%s · %s still encumbered · %s" % (
             obj.encumbrance_label, dollars(abs(obj.amount)),
             date_format(obj.effective_date, 'M j, Y'))
 
@@ -2622,6 +2624,7 @@ class FRLineItemForm(forms.ModelForm):
             'amount_requested': forms.NumberInput(attrs={'title': 'Amount asked of SGA, in dollars'}),
             # The site's dropdown, with its arrow, like Fiscal year above the table.
             'lnl_spend_category': forms.Select(attrs={'class': 'form-select'}),
+            'is_projection': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'amount_awarded': forms.NumberInput(attrs={
                 'title': 'Amount SGA approved, in dollars. Leave blank while pending SGA approval; '
                          'enter 0 if SGA denied it.'}),
@@ -2915,7 +2918,7 @@ class ProjectTagForm(forms.ModelForm):
     """ Create or rename one node of the project tag forest. """
     parent = ProjectTagChoiceField(
         queryset=ProjectTag.objects.all(), label="Parent project",
-        help_text='Leave blank for a top-level project.')
+        help_text="Leave blank for a top-level project. A parent's cost includes everything under it.")
 
     class Meta:
         model = ProjectTag
@@ -2930,6 +2933,7 @@ class ProjectTagForm(forms.ModelForm):
             # Prevent making a node its own ancestor.
             qs = qs.exclude(pk__in=self.instance.get_descendants(include_self=True))
         self.fields['parent'].queryset = qs
+        self.fields['is_projection'].help_text = "Its spending is Projection's."
         self.helper = finance_form_helper()
 
 

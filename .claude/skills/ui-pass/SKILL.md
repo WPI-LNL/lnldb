@@ -24,13 +24,15 @@ For each changed page, read the template and its view. Where the page has the th
 |---|---|
 | Anything at all | Extend `base_admin.html` and fill in its blocks (`page_title`, `page_sub`, `page_actions`, `page`); a menu entry only in `data/navigation.py`, with the permission the page checks. |
 | A list | `lnl-table` inside `lnl-table-wrap`; `lnl-stack-table` with `data-label` cells if it must read on a phone; `{% pager %}` under one that keeps growing, with its search done on the server; `lnl-empty-state` when empty. |
+| A title | The words of the button that opens it (*Edit crew*); the browser's title adds the record or area. The line under it is facts (date · place), or nothing. |
+| Sections | `<section class="lnl-section">` with an `lnl-section-head`, never `mt-4`, `mb-4` or `<hr>`. |
 | Filters over a list | A `form.lnl-filters` straight after the header, each filter an `lnl-filter` with a `label` and its box. A date range is one filter (*From* box *to* box). No box or color of its own. |
 | Events or money in a list | The Projection bar (`projection_marks`), and `{{ event\|off_mark }}` before a called-off event's status. |
-| A date or a time shown | `when`, `day`, `daterange` or `timerange` (`lnldb_tags`), never a format string. |
+| A date or a time shown | `when`, `day`, `daterange` or `timerange` (`lnldb_tags`) for when something is on, the plain `{{ value }}` for a moment that is past, never a format string. |
 | A date or time box | `<input type="date">` or `"time"` (the form widgets already are), which `lnl.js` turns into the site's calendar and clock. A script that sets its value sends `change` after. |
-| Nothing to show | `{{ value\|or_dash }}`, never *None* or *N/A*. |
+| Nothing to show | `{{ value\|or_dash }}`, never *None* or *N/A*; `lnl-empty-state` for a whole page or list, `lnl-empty` for a section, and the fewest true words. |
 | A person | `{{ person }}`, or `{% person_link person %}` where the profile opens for the reader. `get_full_name` only in the files the scan lists: public and client pages, official lists, and some members' pages it allows. |
-| A form | Crispy forms, labels above the boxes. A long one in parts with `data.forms.Section`, listed at its left. Buttons named for what they do (*Save changes*, *Send*). Cancel beside Save. |
+| A form | Crispy forms, labels above the boxes. A long one in parts with `data.forms.Section`, listed at its left. Buttons named for what they do (*Add event*, *Save changes*, *Send*), the main one first, then Cancel, then a quiet Delete. A refused form includes `partials/_form_refused.html`. |
 | Lines to fill in | `{% formset_table %}` and a formset on `data.forms.LinesInlineFormSet` or `LinesModelFormSet`, so it opens with its saved lines only. A field of several boxes gets `none_text` and `all_text`. |
 | A person, client or event to choose | django-ajax-selects' `AutoCompleteSelectField` (one) or `AutoCompleteSelectMultipleField` (several); nothing else is needed. |
 | Something hard to take back | `data-confirm="The question?"`, with `data-confirm-danger` for a removal. Never `confirm()`. |
@@ -39,6 +41,7 @@ For each changed page, read the template and its view. Where the page has the th
 | An icon nobody used before | `uv run --no-project --with fonttools --with brotli python tools/icon_font.py` run after, so it is in the small font. |
 | Something to press | The shared pieces, which grow on a touch screen by themselves; a plain list of links takes `lnl-tap-list`. |
 | Color, size, a button, a tag | `--lnl-*` tokens and `--lnl-fs-*` sizes only; `lnl-tag`; buttons as `DESIGN.md`, "Components" says, red ones included. No `<style>` or `style=""`. |
+| A column name | A `th` with a `scope`. |
 | An event's own page | Its tabs start with a section heading and the tab's Edit button. |
 
 Something the checklist doesn't cover: find the nearest page that does the same job and copy how it does it. If no shared piece fits, make one for everyone (`DESIGN.md`, "Do") rather than a one-off.

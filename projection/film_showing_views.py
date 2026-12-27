@@ -1,4 +1,4 @@
-"""The members' pages for film showings (``docs/plans/films.md``): the list, a film showing's page, New and Edit,
+"""The members' pages for film showings (``docs/plans/films.md``): the list, a film showing's page, Add and Edit,
 attaching nights, a night's MyWPI link, and filling in the titles the bulk film form left as placeholders. The public
 ``/films`` page is separate."""
 from django.contrib import messages
@@ -99,7 +99,7 @@ def film_showing_new(request):
         read = film_showings.read_name(event.event_name) if named else {}
         form = FilmShowingForm(initial=dict(read, format=film_showings.format_for(read.get('format'))) if named else None)
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "New film showing" + (" from %s" % event.event_name if event else ''),
+        'form': form, 'msg': "Add film showing",
         'back_url': reverse('events:detail', args=[event.pk]) if event else reverse('projection:film-showings'),
         'back_label': event.event_name if event else "Film showings"})
 
@@ -123,7 +123,7 @@ def film_showing_edit(request, pk):
         messages.success(request, "Film showing saved." + (" %d night%s renamed." % (renamed, '' if renamed == 1 else 's')
                                                    if renamed else ''))
         return HttpResponseRedirect(film_showing.get_absolute_url())
-    return render(request, 'form_crispy.html', {'form': form, 'msg': "Edit %s" % film_showing,
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "Edit film showing",
                                                 'back_url': film_showing.get_absolute_url()})
 
 
@@ -167,7 +167,7 @@ def event_film_showing(request, pk):
         messages.success(request, "%s is a night of %s." % (BaseEvent.objects.get(pk=event.pk).event_name, film_showing))
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
     # shortcut: a plain list of every film; swap for a search box if the list grows past a few hundred.
-    return render(request, 'form_crispy.html', {'form': form, 'msg': "Attach %s to a film showing" % event.event_name,
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "Attach to a film showing",
                                                 'back_url': reverse('events:detail', args=[event.pk]),
                                                 'back_label': event.event_name})
 
@@ -182,7 +182,8 @@ def night_edit(request, pk):
         form.save()
         messages.success(request, "MyWPI link saved.")
         return HttpResponseRedirect(night.film_showing.get_absolute_url())
-    return render(request, 'form_crispy.html', {'form': form, 'msg': "%s: MyWPI link" % night.event,
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "MyWPI link",
+                                                'sub': '%s · %s' % (night.event.event_name, night.event.datetime_nice),
                                                 'back_url': night.film_showing.get_absolute_url(),
                                                 'back_label': night.film_showing})
 

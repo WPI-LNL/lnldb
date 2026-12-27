@@ -297,6 +297,15 @@ class MarkPaidFormTests(CacheResetMixin, FinanceViewTestCase):
         self.bill.refresh_from_db()
         self.assertIsNone(self.bill.date_paid)
 
+    def test_the_way_back_names_the_page_it_came_from(self):
+        event = reverse('events:detail', args=[self.gala.pk])
+        page = self.client.get(self.url())
+        self.assertEqual(page.context['back_label'], 'Spring Gala')
+        self.assertNotContains(page, '<a href="%s#billing">Spring Gala</a>' % event)  # the way back says it
+        page = self.client.get(self.url() + '?next=' + reverse('finance:billing') + '%3Fstage%3Dpaid')
+        self.assertContains(page, '&larr; Billing</a>')
+        self.assertContains(page, '<a href="%s#billing">Spring Gala</a>' % event)
+
     def test_a_check_is_recorded_with_its_day(self):
         response = self.client.post(self.url(), {'date_paid': days_ago(4).isoformat(),
                                                  'paid_note': 'Check from the department'})
@@ -414,7 +423,7 @@ class MarkPaidFormTests(CacheResetMixin, FinanceViewTestCase):
         films = [show('Film %s' % n, start=days_ago(40)) for n in (1, 2)]
         bills = multibill(films)
         url = reverse('finance:multibill-paid', args=[bills.pk])
-        self.assertContains(self.client.get(url), 'received for\n                        these events')
+        self.assertContains(self.client.get(url), 'received for\n            these events')
         response = self.client.post(url, {'date_paid': days_ago(1).isoformat()})
         self.assertContains(response, 'Say how it was paid')
         filed(films[0], '150.00', days_ago(3))

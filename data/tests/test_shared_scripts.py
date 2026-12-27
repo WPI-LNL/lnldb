@@ -13,6 +13,19 @@ class QuickSearchKeysTests(SimpleTestCase):
         self.assertIn('Math.max(active, 0) - 1', script)
 
 
+class KeyboardTests(SimpleTestCase):
+    script = Path(finders.find('js/lnl.js')).read_text(encoding='utf8')
+
+    def test_tab_leaves_the_markdown_editor(self):
+        """The editor's own Tab types a tab, and then nobody on a keyboard gets out to Save."""
+        self.assertIn("{Tab: false, 'Shift-Tab': false}", self.script)
+        self.assertIn("window.jQuery(function () { document.querySelectorAll('textarea.easymde-box').forEach(openEditor); });",
+                      self.script)
+
+    def test_cancel_goes_beside_a_red_button_when_it_is_the_only_one(self):
+        self.assertIn('var last = buttons[buttons.length - 1] || all[all.length - 1];', self.script)
+
+
 class PickerScriptTests(SimpleTestCase):
     script = Path(finders.find('js/lnl.js')).read_text(encoding='utf8')
 

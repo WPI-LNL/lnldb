@@ -1,29 +1,29 @@
 Event activity | Term over term | A25 to A26 to date | term-count-fy27
 STAT Events, A26 to date = 6 (number) 1 in A25, same point
 STAT Service value, A26 to date = 1250.00 (money) $595.00 in A25, same point
-STAT Department and external share, A26 to date = 56.5 (percent) departments and external, over work that can be placed
-TABLE Who it was for | empty: No events in these periods.
+STAT Department and outside share, A26 to date = 56.5 (percent) departments and outside clients, over work that can be placed
+TABLE Who it was for | empty: No events in these periods
     Line (text) | A25 (number) | B25 (number) | C26 (number) | D26 (number) | E1-26 (number) | E2-26 (number) | A26 to date (number) | Change from A25, same point (number, The latest column less the same stretch a year before)
     Student organizations | 1 | 0 | 0 | 0 | 0 | 0 | 2 | 1
-    Departments and external | 0 | 0 | 1 | 0 | 0 | 0 | 2 | 2
+    Departments and outside clients | 0 | 0 | 1 | 0 | 0 | 0 | 2 | 2
     LNL's own events | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1
     Not classified | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1
     All events | 1 | 0 | 1 | 0 | 0 | 0 | 6 | 5
-TABLE Services | empty: No services booked.
+TABLE Services | empty: No services booked
     Line (text) | A25 (number) | B25 (number) | C26 (number) | D26 (number) | E1-26 (number) | E2-26 (number) | A26 to date (number) | Change from A25, same point (number, The latest column less the same stretch a year before)
     Lighting | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0
     Power | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1
     Projection | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2
     Sound | 1 | 0 | 1 | 0 | 0 | 0 | 2 | 1
     All events | 1 | 0 | 1 | 0 | 0 | 0 | 6 | 5
-TABLE Service tiers and add-ons | empty: Nothing was booked in these periods.
+TABLE Service tiers and add-ons | empty: Nothing was booked in these periods
     Line (text) | A25 (number) | B25 (number) | C26 (number) | D26 (number) | E1-26 (number) | E2-26 (number) | A26 to date (number) | Change from A25, same point (number, The latest column less the same stretch a year before)
     L2: Basic Dynamic Lighting | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0
     Power Distribution | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1
     Digital Projection | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2
     S2: Basic Sound Event | 1 | 0 | 1 | 0 | 0 | 0 | 2 | 1
     Hired-in gear (items) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2
-TABLE Clients | empty: No events in these periods.
+TABLE Clients | empty: No events in these periods
     Line (text) | A25 (number) | B25 (number) | C26 (number) | D26 (number) | E1-26 (number) | E2-26 (number) | A26 to date (number) | Change from A25, same point (number, The latest column less the same stretch a year before)
     Masque | 1 | 0 | 0 | 0 | 0 | 0 | 3 | 2 -> /db/clients/N/
     Music Department | 0 | 0 | 1 | 0 | 0 | 0 | 1 | 1 -> /db/clients/N/

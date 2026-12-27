@@ -31,18 +31,18 @@
         <h3 class="lnl-subsection-title">Additional extras</h3>
         <ul>
             {% for e in event.extras_other %}
-                <li>{{ e }} x{{ e.quant }}</li>
+                <li>{{ e.extra.name }} x{{ e.quant }}</li>
             {% endfor %}
         </ul>
     {% endif %}
 
     {% if categorized_services_and_extras %}
-        <div class="table-responsive">
-            <table class="table">
+        <div class="lnl-table-wrap">
+            <table class="table lnl-table lnl-stack-table">
                 <thead>
                     <tr>
-                        <th>Service</th>
-                        <th>Notes</th>
+                        <th scope="col">Service</th>
+                        <th scope="col">Notes</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -50,14 +50,14 @@
                         <tr class="lnl-row-apart lnl-row-group"><th colspan="2" scope="colgroup">{{ category_name }}</th></tr>
                         {% for service_instance in services_and_extras.0 %}
                             <tr>
-                                <td>{{ service_instance.service }}{% if service_instance.service.help_desc %}<div class="small text-body-secondary">{{ service_instance.service.help_desc }}</div>{% endif %}</td>
-                                <td>{% for answer in service_instance.answers.all %}<div>{{ answer.prompt }} <strong>{{ answer.text }}</strong></div>{% endfor %}{% if service_instance.detail %}{{ service_instance.detail|markdown:"notes" }}{% elif not service_instance.answers.exists %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                                <td data-col="title">{{ service_instance.service }}{% if service_instance.service.help_desc %}<div class="small text-body-secondary">{{ service_instance.service.help_desc }}</div>{% endif %}</td>
+                                <td data-label="Notes">{% for answer in service_instance.answers.all %}<div>{{ answer.prompt }} <strong>{{ answer.text }}</strong></div>{% endfor %}{% if service_instance.detail %}{{ service_instance.detail|markdown:"notes" }}{% elif not service_instance.answers.exists %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                             </tr>
                         {% endfor %}
                         {% for extra_instance in services_and_extras.1 %}
                             <tr>
-                                <td>{{ extra_instance }} <strong>x{{ extra_instance.quant }}</strong> <span class="lnl-tag">Extra</span></td>
-                                <td><span class="lnl-na" title="None">&mdash;</span></td>
+                                <td data-col="title">{{ extra_instance.extra.name }} <strong>x{{ extra_instance.quant }}</strong> <span class="lnl-tag">Extra</span></td>
+                                <td class="d-none d-md-table-cell" data-label="Notes"><span class="lnl-na" title="None">&mdash;</span></td>
                             </tr>
                         {% endfor %}
                     {% endfor %}

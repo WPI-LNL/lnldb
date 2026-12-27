@@ -20,7 +20,7 @@ from .access import closed
 def services(request, id):
     """Edit an event's services, what the client said about each, and their extras, on one page. Choosing services and
     extras takes ``adjust_event_charges``, the notes and answers ``edit_event_text``; someone with one of them sees the
-    rest as text. Saving tells people as an edit does. A service that now has questions brings them back here."""
+    booked services as text, and no extras. Saving tells people as an edit does. A service that now has questions brings them back here."""
     event = get_object_or_404(BaseEvent, pk=id)
     back = reverse('events:detail', args=[event.pk]) + '#services'
     if not isinstance(event, Event2019):
@@ -67,6 +67,8 @@ def services(request, id):
         return HttpResponseRedirect(back)
     # A form in parts, its categories listed beside it as on the event form
     parts = form.parts()
+    if not charges:
+        parts = [group for group in parts if group['lines']]  # there is nothing else here they can fill in
     sections = [{'key': 'services-%d' % group['category'].pk, 'title': group['category'], 'errors': group['errors']}
                 for group in parts]
     return render(request, 'event_services.html', {'event': event, 'form': form, 'parts': parts, 'sections': sections,

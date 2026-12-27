@@ -22,6 +22,7 @@ import reversion
 
 from accounts.perms import open_profiles
 from data.models import ClubDetails
+from data.templatetags.lnldb_tags import form_sections
 from emails.generators import generate_transfer_email
 from events import clients
 from events.forms import (ExternalOrgUpdateForm, IOrgForm, IOrgVerificationForm, OrgXFerForm)
@@ -56,8 +57,9 @@ def vieworgs(request):
         orgs = orgs.filter(category_id=row_id(category))
     else:
         category = ''
-    context = {'orgs': orgs.filter(archived=archived), 'archived': archived, 'sees_archived': sees_archived,
-               'categories': categories, 'category': category}
+    shown = list(orgs.filter(archived=archived))
+    context = {'orgs': shown, 'opens': open_profiles(request.user, [org.user_in_charge for org in shown]),
+               'archived': archived, 'sees_archived': sees_archived, 'categories': categories, 'category': category}
     if sees_archived:
         context['current_count'] = orgs.filter(archived=False).count()
         context['archived_count'] = orgs.filter(archived=True).count()
@@ -103,7 +105,7 @@ def addeditorgs(request, org_id=None):
             raise PermissionDenied
     else:
         instance = None
-        msg = "New client"
+        msg = "Add client"
         if not request.user.has_perm('events.list_org_members') \
                 or not request.user.has_perm('events.transfer_org_ownership'):
             raise PermissionDenied
@@ -119,8 +121,9 @@ def addeditorgs(request, org_id=None):
             messages.add_message(request, messages.SUCCESS, 'Changes saved.')
             return HttpResponseRedirect(reverse('orgs:detail', kwargs={'org_id': org.pk}))
         else:
-            context['form'] = form
-            messages.add_message(request, messages.WARNING, 'Check the form and try again.')
+            trouble = [part for part in form_sections(form) if part['errors']]
+            context.update(form=form, what="The client", trouble=trouble,
+                           to_fix=sum(part['errors'] for part in trouble))
     else:
         form = IOrgForm(request.user, instance=instance)
         context['form'] = form
@@ -151,7 +154,10 @@ def orgdetail(request, org_id):
     page = Paginator(events.order_by('-datetime_start', '-pk'), 50).get_page(request.GET.get('page'))
     page.object_list = with_2012(page.object_list)
     context['events'] = page
-    context['opens'] = open_profiles(request.user, [org.user_in_charge, *org.associated_users.all()])
+    context['people'] = [person for person in org.associated_users.all() if person != org.user_in_charge]
+    context['related'] = org.associated_orgs.all()
+    context['opens'] = open_profiles(request.user, [org.user_in_charge, *context['people'], *(
+        version.revision.user for version in context['history'])])
     return render(request, 'org_detail.html', context)
 
 
@@ -165,20 +171,21 @@ def orgedit(request, id):
         orgs = Organization.objects.filter(user_in_charge=request.user)
 
     org = get_object_or_404(orgs, pk=id)
-    context.update(msg="Edit %s" % org, back_url=reverse('orgs:detail', args=(org.pk,)), back_label=org)
+    context.update(msg="Edit organization", what="The organization",
+                   back_url=reverse('orgs:detail', args=(org.pk,)), back_label=org)
 
     if request.method == 'POST':
-        formset = ExternalOrgUpdateForm(request.POST, instance=org)
-        if formset.is_valid():
-            set_revision_comment('Edited', formset)
-            formset.save()
+        form = ExternalOrgUpdateForm(request.POST, instance=org)
+        if form.is_valid():
+            set_revision_comment('Edited', form)
+            form.save()
             return HttpResponseRedirect(reverse('orgs:detail', args=(org.pk,)))
     else:
-        formset = ExternalOrgUpdateForm(instance=org)
+        form = ExternalOrgUpdateForm(instance=org)
 
-    context['formset'] = formset
+    context['form'] = form
 
-    return render(request, 'mycrispy.html', context)
+    return render(request, 'form_crispy.html', context)
 
 
 def _start_transfer(request, org, transfer):
@@ -226,8 +233,9 @@ def org_mkxfer(request, id):
     else:
         form = OrgXFerForm(org, request.user)
 
-    return render(request, 'mycrispy.html', {
-        'msg': "Transfer ownership", 'back_url': detail, 'back_label': org, 'formset': form})
+    return render(request, 'form_crispy.html', {
+        'msg': "Transfer ownership", 'what': "The transfer", 'not_yet': "started", 'back_url': detail,
+        'back_label': org, 'form': form})
 
 
 def _still_stands(transfer):
@@ -267,7 +275,7 @@ def org_acceptxfer(request, idstr):
         transfer.completed_on = timezone.now()
         transfer.completed = True
         transfer.save()
-        status, msg, msgclass = ('Success', '%s is now the owner of %s.'
+        status, msg, msgclass = ('Transferred', '%s is now the owner of %s.'
                                  % (transfer.new_user_in_charge, transfer.org), 'alert-success')
     return render(request, 'mytransfer.html', {'status': status, 'msg': msg, 'msgclass': msgclass})
 

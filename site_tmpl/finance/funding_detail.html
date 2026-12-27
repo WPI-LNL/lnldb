@@ -8,11 +8,10 @@
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:fr-list' %}?{{ filter_state.querystring }}">&larr; SGA Funding</a>{% endblock %}
 {% block page_title %}
     {{ fr.name }}
-    {% if fr.reference %}<code>{{ fr.reference }}</code>{% endif %}
     {% if fr.is_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
     {% if fr.closed %}<span class="lnl-tag">Closed</span>{% endif %}
 {% endblock %}
-{% block page_sub %}{% if fr.approving_body %}Approved by the {{ fr.approving_body }}{% else %}SGA funding request{% endif %}{% if fr.is_unnumbered %}, not numbered by SGA{% endif %}{% endblock %}
+{% block page_sub %}FY{{ fr.fiscal_year|stringformat:"s"|slice:"2:" }} &middot; {% if fr.reference %}{{ fr.reference }} &middot; {% endif %}{% if fr.approving_body %}Approved by the {{ fr.approving_body }}{% else %}SGA funding request{% endif %}{% if fr.is_unnumbered %}, not numbered by SGA{% endif %}{% endblock %}
 {% block page_actions %}
     {% permission request.user has 'finance.view_subledger' %}
         <a href="{% url 'finance:report' 'fr-report-form' %}?request={{ fr.pk }}" class="btn btn-outline-secondary"
@@ -54,10 +53,6 @@
                         {{ fr.total_remaining|money }}
                     </div>
                 </div>
-                <div class="lnl-stat">
-                    <div class="lnl-stat-label">Fiscal year</div>
-                    <div class="lnl-stat-value">FY{{ fr.fiscal_year|stringformat:"s"|slice:"2:" }}</div>
-                </div>
             </div>
             {% if fr.approved_known %}{% burndown_bar fr.total_spent fr.total_awarded %}{% endif %}
             {% if fr.notes %}<p class="text-body-secondary mt-3">{{ fr.notes|linebreaksbr }}</p>{% endif %}
@@ -73,7 +68,7 @@
     {% endcomment %}
     <div class="card">
         <div class="card-header">
-            <span>Reimbursement</span>
+            <h2 class="card-title">Reimbursement</h2>
             <span class="lnl-card-note">{{ fr.reimbursement_status }}</span>
         </div>
         <div class="card-body">
@@ -97,12 +92,9 @@
                 </div>
                 <div class="lnl-stat">
                     <div class="lnl-stat-label">Still owed</div>
-                    <div class="lnl-stat-value {% if fr.awaiting_sga > 0 %}text-warning{% elif fr.awaiting_sga < 0 %}text-danger{% else %}text-muted{% endif %}">
+                    <div class="lnl-stat-value {% if fr.awaiting_sga > 0 %}text-warning{% elif fr.awaiting_sga < 0 %}text-danger{% else %}text-body-secondary{% endif %}">
                         {{ fr.awaiting_sga|money }}
                     </div>
-                    {% if fr.awaiting_sga < 0 %}
-                        <div class="lnl-stat-sub">SGA overpaid by {{ fr.awaiting_sga|abs_value|money }}</div>
-                    {% endif %}
                     {% if unreimbursed_since %}
                         <div class="lnl-stat-sub">oldest unpaid spending {{ unreimbursed_since|date:"M j, Y" }}</div>
                     {% endif %}
@@ -121,7 +113,7 @@
     {% for line in lines %}
         <div class="card">
             <div class="card-header">
-                <span>{{ line.obj.name }}</span>
+                <h2 class="card-title">{{ line.obj.name }}</h2>
                 <span class="{% if line.overspent %}text-danger{% endif %} lnl-card-note">
                     requested {% requested line.obj %} &middot;
                     {% if line.obj.is_waiting or line.obj.is_turned_down %}
@@ -156,13 +148,10 @@
         </div>
     {% empty %}
         <div class="card">
-            <div class="lnl-empty-state">
-                <span class="bi bi-inbox"></span>
-                This request has no line items.
+            <p class="lnl-empty-state">This request has no line items.
                 {% permission request.user has 'finance.manage_fundingrequest' %}
                     <br><a href="{% url 'finance:fr-edit' fr.pk %}">Add some</a>
-                {% endpermission %}
-            </div>
+                {% endpermission %}</p>
         </div>
     {% endfor %}
 {% endblock %}

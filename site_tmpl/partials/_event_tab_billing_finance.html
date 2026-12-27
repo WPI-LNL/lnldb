@@ -83,25 +83,25 @@
 <h3 class="lnl-subsection-title">Linked subledger entries</h3>
 {% if finance_entries %}
     <div class="lnl-table-wrap">
-        <table class="table lnl-stack-table">
+        <table class="table lnl-table lnl-stack-table">
             <thead>
             <tr>
-                <th>Date</th>
-                <th>Description</th>
-                <th>Payee</th>
-                <th>Type</th>
-                <th>Status</th>
-                <th class="lnl-num">Amount</th>
+                <th scope="col">Date</th>
+                <th scope="col">Description</th>
+                <th scope="col">Payee</th>
+                <th scope="col">Type</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="lnl-num">Amount</th>
             </tr>
             </thead>
             <tbody>
             {% for entry, share in finance_entries %}
                 <tr{% if entry.is_projection %} class="lnl-row-projection"{% endif %}>
                     <td class="text-nowrap" data-label="Date">{{ entry.effective_date }}</td>
-                    <td data-label="Description">
+                    <td data-col="title">
                         <a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:"(untitled)" }}</a>
                         {% if share is not None %}
-                            <br><small class="text-muted">
+                            <br><small class="text-body-secondary">
                                 Paid on <a href="{% url 'finance:multibill-detail' entry.linked_multibill.pk %}">{{ entry.linked_multibill.display_name }}</a>;
                                 this event's share of {{ entry.amount|money }}
                             </small>
@@ -109,7 +109,7 @@
                     </td>
                     <td data-label="Payee">
                         {% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}
-                        {% else %}<span class="text-muted">encumbrance</span>{% endif %}
+                        {% else %}<span class="text-body-secondary">encumbrance</span>{% endif %}
                     </td>
                     <td data-label="Type">{{ entry|entry_badge }}{% if entry.is_projection %} <span class="lnl-tag lnl-tag-projection" title="Counted on the Projection side">Projection</span>{% endif %}</td>
                     <td data-label="Status">{{ entry|status_badge }}</td>
@@ -124,5 +124,5 @@
         </table>
     </div>
 {% else %}
-    <p class="text-muted">Nothing linked yet.</p>
+    <p class="lnl-empty">Nothing linked yet.</p>
 {% endif %}

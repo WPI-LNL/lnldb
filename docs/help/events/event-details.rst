@@ -39,7 +39,7 @@ something needs fixing when you save, it says which part it is in. Check the hel
 #. **Visibility and notes:** Who can see the event, whether the requester gets the survey afterwards, and internal notes
    the client never sees.
 
-Click `Create event` (or `Save changes` when editing) at the bottom of the screen. A new event then goes on to its
+Click `Add event` (or `Save changes` when editing) at the bottom of the screen. A new event then goes on to its
 services page, where you choose what LNL is providing (see "Services and extras" below). Services aren't on the edit
 page: change them with `Edit services` on the event's `Services` tab.
 
@@ -80,7 +80,7 @@ Add One-Off Charges
     to adjust event charges. By default, only Officers and the event Crew Chiefs will have this permission.
 
 These are usually specific or custom charges that need to be added to a client's bill. To add one of these charges,
-go to the `Billing` tab, then click `Add one-off charges`. Once the event is reviewed for billing, the Treasurer is
+go to the `Billing` tab, then click `Edit one-off charges`. Once the event is reviewed for billing, the Treasurer is
 emailed when its charges change.
 
 Rain Plans and Other Places

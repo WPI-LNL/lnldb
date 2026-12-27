@@ -269,6 +269,11 @@ class ResultTests(ViewTestCase):
         LeadFactory.create(event=self.event, crew_chief=self.user)
         self.assertContains(self.client.get(url), 'Lovely')
 
+    def test_dashboard_with_no_answers(self):
+        Event2019.objects.update(datetime_start=timezone.now() - 400 * DAY)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_posteventsurveyresults', 'view_events')))
+        self.assertContains(self.client.get(reverse('survey-dashboard')), 'No survey answers in the past year.')
+
     def test_dashboard(self):
         past_event()
         # Never asked, so not in the response rate: the box is off, nobody to ask, canceled with its costs billed
@@ -285,6 +290,7 @@ class ResultTests(ViewTestCase):
         # Solid lines: the chart library draws them half see-through, too pale for a white page or a dark one.
         lines = [line for area in page.context['areas'] for line in area['chart'].get_datasets()]
         self.assertTrue(lines)
+        self.assertContains(page, 'role="img"', count=4)  # each canvas has a name
         self.assertEqual([line['borderColor'] for line in lines if not line['borderColor'].endswith(',1)')], [])
         self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
         self.assertContains(self.client.get(reverse('survey-dashboard')), 'Secret Show')

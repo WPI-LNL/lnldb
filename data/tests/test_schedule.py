@@ -100,4 +100,4 @@ class ScheduleTabTests(ViewTestCase):
         # Day by day for a phone and a printout.
         self.assertContains(page, '<div class="lnl-schedule-days lnl-schedule-days-narrow">')
         self.assertContains(page, '<h3 class="lnl-subsection-title">Wed, Aug 12, 2026</h3>', html=True)
-        self.assertContains(page, '<th>10:00\u00a0AM – 2:00\u00a0PM</th>', html=True)
+        self.assertContains(page, '<th scope="row">10:00\u00a0AM – 2:00\u00a0PM</th>', html=True)

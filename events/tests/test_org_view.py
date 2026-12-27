@@ -93,17 +93,17 @@ class TransferTests(ViewTestCase):
         self.assertContains(page, 'has asked to hand Drama over')
         self.assertContains(page, '>Accept</button>')
         self.assertEqual(self.accept(self.owner, 'get')[1], self.owner)
-        self.assertEqual(self.accept(self.owner), ('Success', self.friend))
+        self.assertEqual(self.accept(self.owner), ('Transferred', self.friend))
 
     def test_for_a_day_only_the_owner_or_an_officer_can_accept(self):
         for person in (self.user, self.friend):
             self.assertEqual(self.accept(person), ('On hold', self.owner))
         self.user.user_permissions.add(Permission.objects.get(codename='transfer_org_ownership'))
-        self.assertEqual(self.accept(self.user), ('Success', self.friend))
+        self.assertEqual(self.accept(self.user), ('Transferred', self.friend))
 
     def test_after_a_day_whoever_has_the_link_can(self):
         self.start(days_ago=2)
-        self.assertEqual(self.accept(self.friend), ('Success', self.friend))
+        self.assertEqual(self.accept(self.friend), ('Transferred', self.friend))
 
     def test_it_ends_when_the_client_changes(self):
         for change in (lambda: self.org.associated_users.remove(self.user),
@@ -124,7 +124,7 @@ class TransferTests(ViewTestCase):
         self.assertOk(self.client.post(page, {'new_user_in_charge': self.user.pk}), 403)
         self.owner.user_permissions.add(Permission.objects.get(codename='transfer_org_ownership'))
         self.assertOk(self.client.get(page))
-        self.assertEqual(self.accept(self.owner), ('Success', self.friend))
+        self.assertEqual(self.accept(self.owner), ('Transferred', self.friend))
 
     def test_a_link_that_isnt_one(self):
         self.assertOk(self.client.get('/my/orgs/transfer/1/accept/'), 404)
@@ -182,6 +182,27 @@ class OrgViewTest(ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename="view_org"))
         self.assertContains(self.client.get(url), '<a class="lnl-page-back" href="%s">&larr; Clients</a>'
                             % reverse("orgs:list"), html=True)
+
+    def test_a_long_list_of_people_folds_after_ten(self):
+        self.o1.associated_users.add(self.user, self.o1.user_in_charge)
+        url = reverse("orgs:detail", args=[self.o1.pk])
+        self.assertNotContains(self.client.get(url), '<summary>')
+        self.o1.associated_users.add(*(UserFactory.create(is_superuser=False) for _ in range(9)))
+        page = self.client.get(url)
+        self.assertContains(page, '<summary>All 11 people</summary>')
+        for person in self.o1.associated_users.all():
+            self.assertContains(page, str(person))
+
+    def test_no_heading_stands_over_nothing(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_org', 'view_org_notes')))
+        url = reverse("orgs:detail", args=[self.o1.pk])
+        for heading in ('Internal notes', 'Related clients'):
+            self.assertNotContains(self.client.get(url), heading)
+        self.o1.notes = 'Pays late'
+        self.o1.save()
+        self.o1.associated_orgs.add(OrgFactory.create())
+        for heading in ('Internal notes', 'Related clients'):
+            self.assertContains(self.client.get(url), heading)
 
     def test_an_address_keeps_its_lines(self):
         self.o1.address = "Campus Center 339\n100 Institute Road"
@@ -279,8 +300,10 @@ class OrgViewTest(ViewTestCase):
             "phone": "(800) 123-4567",
             "exec_email": "",
         }
-        self.assertOk(self.client.post(reverse("orgs:edit", args=[self.o1.pk]), invalid_data))
-        # ie. with invalid data, it still reports the errors back with a valid page.
+        page = self.client.post(reverse("orgs:edit", args=[self.o1.pk]), invalid_data)
+        self.assertContains(page, "The client isn't saved yet.")
+        self.assertContains(page, '<a href="#contact" class="alert-link">Contact</a>')
+        # ie. with invalid data, it says at its top that nothing was saved and where the errors are.
 
         # Show and edit org billing permissions are required to update workday info
         permission = Permission.objects.get(codename="edit_org_billing")

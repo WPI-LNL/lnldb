@@ -935,7 +935,7 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
         self.assertContains(response, 'Fall films')
         self.assertContains(response, 'The fall film series.')
         self.assertContains(response, 'Billed on: March 1, 2026')
-        self.assertContains(response, 'Bill To:')
+        self.assertContains(response, 'Bill to:')
         # The events' total heads their section, and is the grand total too
         self.assertContains(response, '$800.00', count=2)
 
@@ -953,12 +953,12 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
         self.assertContains(response, '-$80.00')
         self.assertContains(response, '$720.00')
         # The rental carrying LNL's fee, then the fee, then the rest: whatever order they were added in
-        self.assertLess(body.index('Projector hire'), body.index('LNL Sub-rental Fee'))
-        self.assertLess(body.index('LNL Sub-rental Fee'), body.index('Screen hire'))
+        self.assertLess(body.index('Projector hire'), body.index('LNL sub-rental fee'))
+        self.assertLess(body.index('LNL sub-rental fee'), body.index('Screen hire'))
         self.assertContains(response, '$49.99')
         self.assertContains(response, '$463.32')
         # A credit is written the way the 2025 invoice writes a discount
-        self.assertContains(response, 'Additional Fees')
+        self.assertContains(response, 'Additional fees')
         self.assertContains(response, '-$25.00')
         self.assertContains(response, '$1,158.32')
         self.assertEqual(self.bill.amount, Decimal('1158.32'))

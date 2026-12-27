@@ -156,7 +156,7 @@ class Stat:
         self.value = value
         self.sub = sub
         self.kind = kind
-        self.tone = 'text-muted' if tone and kind == Column.MONEY and value == 0 else tone
+        self.tone = 'text-body-secondary' if tone and kind == Column.MONEY and value == 0 else tone
 
 
 class Report:
@@ -419,7 +419,7 @@ def _partition_words(is_projection):
 
 #: The kinds of event billing, by who was billed, in the order they are listed.
 EVENT_BILLING_LINES = (
-    (ClientType.DEPARTMENT, 'Event billing: departments and external'),
+    (ClientType.DEPARTMENT, 'Event billing: departments and outside clients'),
     (ClientType.STUDENT_ORG, 'Event billing: student organizations'),
     (ClientType.INTERNAL, "Event billing: LNL's own events"),
     (ClientType.UNKNOWN, 'Event billing: client not on file'),
@@ -802,11 +802,11 @@ def _fund_stats(year):
 def fund_balances(fiscal_year, today=None):
     """
     What each fund in each account held at the start and end of the year, what
-    moved, and what it means: the balance page, laid out to hand over.
+    moved, and what it means: the Balances page, laid out to hand over and in its words.
 
     As on the page, money going out is below zero, so each row adds up across:
-    opening, money in, money out and transfers come to the closing, and the
-    closing and encumbrances to what is available.
+    opening, came in, spent and transfers come to the closing (now, while the
+    year is open), and that and encumbered to what is available.
     """
     today = today or timezone.localdate()
     year = balances.statement(fiscal_year, today=today)
@@ -816,14 +816,14 @@ def fund_balances(fiscal_year, today=None):
         Column('fund', 'Fund'),
         Column('kind', 'How it works'),
         Column('opening', 'Opening', Column.MONEY),
-        Column('received', 'Money in', Column.MONEY),
-        Column('spent', 'Money out', Column.MONEY, title="Net of refunds"),
-        Column('transferred', 'Transfers', Column.MONEY, signed=True),
-        Column('closing', 'Closing', Column.MONEY),
-        Column('reserved', 'Encumbrances', Column.MONEY,
+        Column('received', 'Came in', Column.MONEY),
+        Column('spent', 'Spent', Column.MONEY, title="Net of refunds"),
+        Column('transferred', 'Transfers', Column.MONEY),
+        Column('closing', 'Closing' if year.year_over else 'Now', Column.MONEY),
+        Column('reserved', 'Encumbered', Column.MONEY,
                title="Encumbered for purchases not yet charged"),
         Column('available', 'Available', Column.MONEY,
-               title="Closing less encumbrances. A dash for a funding request, whose money "
+               title="What is left once the encumbered purchases are charged. A dash for a funding request, whose money "
                      "comes after the spending"),
         Column('billed', 'Billed, not paid', Column.MONEY,
                title="What events billed and not yet paid for still owe. Not cash yet: it "
@@ -880,7 +880,7 @@ def fund_balances(fiscal_year, today=None):
 
 #: Who an event was for, in the order the tables come.
 EVENT_SECTIONS = (
-    (ClientType.DEPARTMENT, 'Departments and external'),
+    (ClientType.DEPARTMENT, 'Departments and outside clients'),
     (ClientType.STUDENT_ORG, 'Student organizations'),
     (ClientType.INTERNAL, "LNL's own events"),
     (ClientType.UNKNOWN, 'Client not on file'),

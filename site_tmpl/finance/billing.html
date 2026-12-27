@@ -5,7 +5,7 @@
 
 {% block page_title %}Billing{% endblock %}
 {% block page_actions %}
-    <a href="{% url 'finance:multibill-list' %}" class="btn btn-outline-secondary"><i class="bi bi-files" aria-hidden="true"></i> All multi-bills</a>
+    <a href="{% url 'finance:multibill-list' %}" class="btn btn-outline-secondary"><i class="bi bi-files" aria-hidden="true"></i> Multi-bills</a>
 {% endblock %}
 
 {% block page %}
@@ -45,7 +45,7 @@
         <form method="get" action="{% url 'finance:multibill-new' %}">
             {% if ready.not_sent %}
                 <div class="card">
-                    <div class="card-header"><span>Bills made but never sent</span></div>
+                    <div class="card-header"><h2 class="card-title">Bills made but never sent</h2></div>
                     <div class="lnl-table-wrap">
                         <table class="table table-hover lnl-table lnl-stack-table">
                             <thead>
@@ -97,14 +97,14 @@
                 </div>
             {% endif %}
 
+            {% if ready.alone %}
             <div class="card">
-                <div class="card-header"><span>Bill on its own</span></div>
-                {% if ready.alone %}
+                <div class="card-header"><h2 class="card-title">Bill on its own</h2></div>
                     <div class="lnl-table-wrap">
                         <table class="table table-hover lnl-table lnl-stack-table">
                             <thead>
                             <tr>
-                                <th style="width:1%;"></th>
+                                <th style="width:32px;"></th>
                                 <th>Event</th>
                                 <th>Client</th>
                                 <th>Event date</th>
@@ -118,7 +118,7 @@
                             {% projection_rows ready.alone as films %}
                             {% for item in ready.alone %}
                                 <tr class="{{ item|projection_class:films }}">
-                                    <td data-col="tick"><input type="checkbox" name="events" value="{{ item.event.pk }}" aria-label="Add {{ item.name }} to a multi-bill"></td>
+                                    <td data-col="tick"><input type="checkbox" class="form-check-input" name="events" value="{{ item.event.pk }}" aria-label="Add {{ item.name }} to a multi-bill"></td>
                                     <td data-col="title">
                                         <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                         {% if item.suggest_no_bill %}
@@ -132,10 +132,10 @@
                                     <td data-col="actions" class="text-end text-nowrap">
                                         {% if item.suggest_no_bill %}
                                             <a href="{% url 'finance:no-bill-needed' item.event.pk %}?next={{ here|urlencode }}" class="btn btn-primary">No bill needed</a>
-                                            {% if item.event.group_id %}<a href="{% url 'events:group' item.event.group_id %}" class="btn btn-link" title="A group is billed together, on one bill">Bill with its group</a>{% else %}<a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-link">Bill</a>{% endif %}
+                                            {% if item.event.group_id %}<a href="{% url 'events:group' item.event.group_id %}" class="btn btn-link" title="A group is billed together, on one bill">Bill with its group</a>{% else %}<a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-link">Add bill</a>{% endif %}
                                         {% else %}
                                             <a href="{% url 'finance:no-bill-needed' item.event.pk %}?next={{ here|urlencode }}" class="btn btn-link">No bill needed</a>
-                                            {% if item.event.group_id %}<a href="{% url 'events:group' item.event.group_id %}" class="btn btn-primary" title="A group is billed together, on one bill">Bill with its group</a>{% else %}<a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-primary">Bill</a>{% endif %}
+                                            {% if item.event.group_id %}<a href="{% url 'events:group' item.event.group_id %}" class="btn btn-primary" title="A group is billed together, on one bill">Bill with its group</a>{% else %}<a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-primary">Add bill</a>{% endif %}
                                         {% endif %}
                                     </td>
                                 </tr>
@@ -144,19 +144,17 @@
                             </tbody>
                         </table>
                     </div>
-                {% else %}
-                    <div class="lnl-empty-state"><span class="bi bi-inbox"></span>Nothing waiting.</div>
-                {% endif %}
             </div>
+            {% endif %}
 
+            {% if ready.bulk %}
             <div class="card" id="bulk">
-                <div class="card-header"><span>Bill in bulk</span></div>
-                {% if ready.bulk %}
+                <div class="card-header"><h2 class="card-title">Bill in bulk</h2></div>
                     <div class="lnl-table-wrap">
                         <table class="table table-hover lnl-table lnl-stack-table">
                             <thead>
                             <tr>
-                                <th style="width:1%;"></th>
+                                <th style="width:32px;"></th>
                                 <th>Event</th>
                                 <th>Event date</th>
                                 <th class="lnl-num" title="What the event would be billed today">Price</th>
@@ -167,11 +165,11 @@
                             {% for group in ready.bulk %}
                                 <tbody>
                                 {% lean %}
-                                <tr class="table-active">
-                                    <td colspan="3" data-col="title">
-                                        <strong>{{ group.client.retname|default:"No client on file" }}</strong>
-                                        <span class="text-body-secondary">&middot; {{ group.items|length }} event{{ group.items|length|pluralize }}</span>
-                                    </td>
+                                <tr class="lnl-row-apart lnl-row-group">
+                                    <th scope="rowgroup" colspan="3" data-col="title">
+                                        {{ group.client.retname|default:"No client on file" }}
+                                        <span class="text-body-secondary fw-normal">&middot; {{ group.items|length }} event{{ group.items|length|pluralize }}</span>
+                                    </th>
                                     <td data-label="Total" class="lnl-num"><strong>{{ group.total|money }}</strong></td>
                                     <td data-col="spacer"></td>
                                     <td data-col="actions" class="text-end">
@@ -182,7 +180,7 @@
                                 {% projection_rows group.items as films %}
                                 {% for item in group.items %}
                                     <tr class="{{ item|projection_class:films }}">
-                                        <td data-col="tick"><input type="checkbox" name="events" value="{{ item.event.pk }}" aria-label="Add {{ item.name }} to a multi-bill"></td>
+                                        <td data-col="tick"><input type="checkbox" class="form-check-input" name="events" value="{{ item.event.pk }}" aria-label="Add {{ item.name }} to a multi-bill"></td>
                                         <td data-col="title">
                                             <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                             {% if item.suggest_no_bill %}
@@ -203,21 +201,21 @@
                             {% endfor %}
                         </table>
                     </div>
-                {% else %}
-                    <div class="lnl-empty-state"><span class="bi bi-inbox"></span>Nothing waiting.</div>
-                {% endif %}
             </div>
+            {% endif %}
 
             {% if ready.alone or ready.bulk %}
-                <div class="text-end d-print-none mb-4">
+                <div class="lnl-form-actions d-print-none">
                     <button type="submit" class="btn btn-primary">Multi-bill ticked events</button>
                 </div>
+            {% elif not ready.not_sent %}
+                <p class="lnl-empty-state">Nothing is at this stage.</p>
             {% endif %}
         </form>
 
         {% if canceled %}
             <div class="card" id="canceled">
-                <div class="card-header"><span>Canceled, with costs nobody has billed</span></div>
+                <div class="card-header"><h2 class="card-title">Canceled, with costs nobody has billed</h2></div>
                 <div class="lnl-table-wrap">
                     <table class="table table-hover lnl-table lnl-stack-table">
                         <thead>
@@ -259,7 +257,7 @@
                 <table class="table table-hover lnl-table lnl-stack-table">
                     <thead>
                     <tr>
-                        {% if can_close %}<th style="width:1%;"><input type="checkbox" class="fin-close-all" aria-label="Tick every event{% if page.has_other_pages %} on this page{% endif %}"></th>{% endif %}
+                        {% if can_close %}<th style="width:32px;"><input type="checkbox" class="form-check-input fin-close-all" aria-label="Tick every event{% if page.has_other_pages %} on this page{% endif %}"></th>{% endif %}
                         <th>Event</th>
                         <th>Client</th>
                         <th>Event date</th>
@@ -277,9 +275,9 @@
                             {% if can_close %}
                                 <td data-col="tick">
                                     {% if item.close_refusal %}
-                                        <input type="checkbox" disabled title="{% if item.owed and not item.not_over %}Closed on its own{% else %}Not closed here{% endif %}: {{ item.close_refusal }}" aria-label="{{ item.name }} cannot be ticked">
+                                        <input type="checkbox" class="form-check-input" disabled title="{% if item.owed and not item.not_over %}Closed on its own{% else %}Not closed here{% endif %}: {{ item.close_refusal }}" aria-label="{{ item.name }} cannot be ticked">
                                     {% else %}
-                                        <input type="checkbox" name="close" value="{{ item.key }}" form="fin-close-form" aria-label="Close {{ item.name }}">
+                                        <input type="checkbox" class="form-check-input" name="close" value="{{ item.key }}" form="fin-close-form" aria-label="Close {{ item.name }}">
                                     {% endif %}
                                 </td>
                             {% endif %}
@@ -300,7 +298,7 @@
                                 <form class="d-inline" method="post" action="{% url 'finance:no-bill-needed-undo' item.event.pk %}">
                                     {% csrf_token %}
                                     <input type="hidden" name="next" value="{{ here }}">
-                                    <button type="submit" class="btn btn-outline-secondary"><span class="bi bi-arrow-clockwise"></span> Undo</button>
+                                    <button type="submit" class="btn btn-outline-secondary">Undo</button>
                                 </form>
                                 {% if can_close and not item.close_refusal %}
                                     <button type="submit" form="fin-close-form" name="only" value="{{ item.key }}" class="btn btn-outline-secondary"
@@ -316,7 +314,7 @@
         </div>
         {% if page.has_other_pages %}{% pager page %}{% endif %}
         {% if can_close %}
-            <div class="text-end d-print-none mb-4">
+            <div class="lnl-form-actions d-print-none">
                 <button type="submit" form="fin-close-form" class="btn btn-primary" data-confirm="Close the ticked events? Closing locks each event and is hard to undo.">Close ticked events</button>
             </div>
         {% endif %}
@@ -332,7 +330,7 @@
                 <table class="table table-hover lnl-table lnl-stack-table">
                     <thead>
                     <tr>
-                        {% if can_close %}<th style="width:1%;"><input type="checkbox" class="fin-close-all" aria-label="Tick every bill{% if page.has_other_pages %} on this page{% endif %}"></th>{% endif %}
+                        {% if can_close %}<th style="width:32px;"><input type="checkbox" class="form-check-input fin-close-all" aria-label="Tick every bill{% if page.has_other_pages %} on this page{% endif %}"></th>{% endif %}
                         <th>Bill</th>
                         <th>Client</th>
                         {% if stage == 'create-isd' %}
@@ -363,9 +361,9 @@
                             {% if can_close %}
                                 <td data-col="tick">
                                     {% if item.close_refusal %}
-                                        <input type="checkbox" disabled title="{% if item.owed and not item.not_over %}Closed on its own{% else %}Not closed here{% endif %}: {{ item.close_refusal }}" aria-label="{{ item.name }} cannot be ticked">
+                                        <input type="checkbox" class="form-check-input" disabled title="{% if item.owed and not item.not_over %}Closed on its own{% else %}Not closed here{% endif %}: {{ item.close_refusal }}" aria-label="{{ item.name }} cannot be ticked">
                                     {% else %}
-                                        <input type="checkbox" name="close" value="{{ item.key }}" form="fin-close-form" aria-label="Close {{ item.name }}">
+                                        <input type="checkbox" class="form-check-input" name="close" value="{{ item.key }}" form="fin-close-form" aria-label="Close {{ item.name }}">
                                     {% endif %}
                                 </td>
                             {% endif %}
@@ -433,7 +431,7 @@
                                             {{ item.bill.isd_number }}
                                             <br><small class="text-body-secondary">{{ item.bill.isd_entered_on|date:"M j, Y" }}</small>
                                         {% else %}
-                                            <span class="text-body-secondary" title="Marked entered into Workday before ISD numbers were recorded">not recorded</span>
+                                            <span class="text-body-secondary" title="Marked entered into Workday before ISD numbers were recorded">Not recorded</span>
                                         {% endif %}
                                     </td>
                                     <td data-label="Worktag" class="text-nowrap">{{ item.worktag|or_dash }}{% if item.fund %} <small class="text-body-secondary">{{ item.fund }}</small>{% endif %}{% if item.worktag_unconfirmed %}<br><span class="lnl-tag lnl-tag-warn">Not confirmed</span>{% endif %}</td>
@@ -497,7 +495,7 @@
                                         <input type="hidden" name="fund" value="{{ item.fund_number|default_if_none:'' }}">
                                         <input type="hidden" name="amount" value="{{ item.amount }}">
                                         <input type="hidden" name="entered_on" value="{% now 'Y-m-d' %}">
-                                        <input type="text" name="isd_number" class="form-control" placeholder="ISD number" aria-label="ISD number for {{ item.name }}" style="width:130px;" required>
+                                        <input type="text" name="isd_number" class="form-control w-auto" size="12" placeholder="ISD number" aria-label="ISD number for {{ item.name }}" required>
                                         <button type="submit" class="btn {% if item.covered %}btn-outline-secondary{% else %}btn-primary{% endif %}">Record ISD</button>
                                     </form>
                                     <br class="d-none d-md-inline">
@@ -528,7 +526,7 @@
         </div>
         {% if page.has_other_pages %}{% pager page %}{% endif %}
         {% if stage == 'paid' and can_close %}
-            <div class="text-end d-print-none mb-3">
+            <div class="lnl-form-actions d-print-none mb-3">
                 <button type="submit" form="fin-close-form" class="btn btn-primary" data-confirm="Close the ticked events? Closing locks each event and is hard to undo.">Close ticked events</button>
             </div>
             <p class="text-body-secondary">
@@ -548,7 +546,7 @@
             </p>
         {% endif %}
     {% else %}
-        <div class="card"><div class="lnl-empty-state"><span class="bi bi-inbox"></span>Nothing is at this stage.</div></div>
+        <p class="lnl-empty-state">Nothing is at this stage.</p>
     {% endif %}
 {% endblock %}
 

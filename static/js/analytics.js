@@ -204,7 +204,7 @@
 
     /* How an answer's figures are written: money, a percentage or a plain count. */
     function writer(answer) {
-        return answer.unit === 'money' ? money : function (value) { return value + (answer.percent ? '%' : ''); };
+        return answer.unit === 'money' ? money : function (value) { return value.toLocaleString() + (answer.percent ? '%' : ''); };
     }
 
     /* The axis of figures. */
@@ -297,6 +297,7 @@
             return dataset.label + ': ' + written(across ? item.xLabel : item.yLabel);
         }
         return {
+            backgroundColor: token('--lnl-inverse'),
             /* Sideways bars go by the row under the pointer. The nearest bar can be one of another row. */
             mode: heat ? 'nearest' : (across ? 'y' : 'index'),
             intersect: heat,
@@ -387,7 +388,8 @@
     /* The address of the page that is drawn, without the part after #. */
     function here() { return window.location.pathname + window.location.search; }
     var shownAt = here();
-    /* Where a screen reader is told that another tab is open. Nothing else would say so, as no page loaded. */
+    /* Where a screen reader is told that another tab is open or the charts changed. Nothing else would say so, as no page
+       loaded. */
     var said = document.createElement('div');
     said.className = 'visually-hidden';
     said.setAttribute('role', 'status');
@@ -439,7 +441,7 @@
         });
     }
 
-    /* What the reader had opened (Show figures, More filters), by where it is on the page. */
+    /* What the reader had opened (Figures, More filters), by where it is on the page. */
     function opened() {
         return Array.prototype.map.call(document.querySelectorAll(CONTENT + ' details'), function (each) { return each.open; });
     }
@@ -474,7 +476,9 @@
             if (how.top) { window.scrollTo({top: 0, behavior: 'instant'}); }
             var used = how.focus && how.focus();
             if (used) { used.focus({preventScroll: true}); }
-            said.textContent = same ? '' : next.title;
+            /* Emptied first, so the same words are read again after the next choice. */
+            said.textContent = '';
+            setTimeout(function () { said.textContent = same ? 'Charts updated.' : next.title; }, 100);
         }).catch(function () {
             if (mine === turn) { window.location.href = url; }
         });
@@ -550,6 +554,7 @@
                 if (each.answer.shape === 'heat') { paintCells(dataset, each.answer.series[index], each.answer); return; }
                 paint(dataset, each.answer.series[index % each.answer.series.length], each.answer);
             });
+            each.chart.options.tooltips.backgroundColor = token('--lnl-inverse');
             each.chart.update();
         });
     });

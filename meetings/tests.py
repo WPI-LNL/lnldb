@@ -187,6 +187,7 @@ class MeetingsViewTest(ViewTestCase):
             "meetings:att-dl", args=[self.meeting.pk, self.attachment.pk]), html=True)
         self.assertNotContains(page, self.attachment.file.name)
         self.assertNotContains(page, 'Currently')
+        self.assertNotContains(page, 'file-clear')  # the row always has a file, so it can't be taken off here
         # "Closed", the word the meeting's page uses
         self.assertEqual(page.context['form'].fields['private'].label, "Closed")
         # An empty file box keeps the file
@@ -728,7 +729,9 @@ class MeetingFormTest(ViewTestCase):
         self.assertEqual(days, ['01-13', '02-10', '03-10'])
 
     def test_repeat_needs_an_end_and_a_limit(self):
-        self.assertContains(self.client.post(reverse("meetings:new"), self.data(repeat="1")), "Say when the repeats stop")
+        refused = self.client.post(reverse("meetings:new"), self.data(repeat="1"))
+        self.assertContains(refused, "Say when the repeats stop")
+        self.assertContains(refused, '<a href="#repeat" class="alert-link">Repeat it</a>')  # the red summary's way there
         self.assertContains(self.client.post(reverse("meetings:new"), self.data(repeat="1", until="2028-06-01")),
                             "more than 30 meetings")
         # 30 counts the first one: Aug 4 is the 30th Wednesday
@@ -744,6 +747,7 @@ class MeetingFormTest(ViewTestCase):
         self.assertEqual(models.Meeting.objects.count(), 3)
         response = self.client.post(reverse("meetings:new"), data)
         self.assertContains(response, "There are already GBM meetings at 8:00\u00a0PM on Jan 13, Jan 20 and Jan 27")
+        self.assertContains(response, "The meeting isn't saved yet.")
         self.assertContains(response, 'name="add_anyway"')
         self.assertEqual(models.Meeting.objects.count(), 3)
         self.client.post(reverse("meetings:new"), dict(data, add_anyway="1"))
@@ -1155,7 +1159,7 @@ class ScheduledNoticeTest(ViewTestCase):
         from meetings.forms import AnnounceSendForm
         self.assertIn('24 hours', AnnounceSendForm(self.meeting).fields['send_at'].help_text)
         self.gbm.notice_hours = None
-        self.assertEqual(AnnounceSendForm(self.meeting).fields['send_at'].help_text, 'For Schedule.')
+        self.assertEqual(AnnounceSendForm(self.meeting).fields['send_at'].help_text, 'Only used by the Schedule button.')
 
     def test_a_type_that_asks_for_72_hours_is_held_to_them(self):
         from meetings import notices
@@ -1220,8 +1224,9 @@ class ScheduledNoticeTest(ViewTestCase):
                             % reverse('meetings:email-edit', args=[self.meeting.pk, notice.pk]))
 
     def test_only_those_who_may_send_a_notice_are_offered_to(self):
-        self.post()
         page = reverse('meetings:detail', args=[self.meeting.pk])
+        self.assertContains(self.client.get(page), 'Write crew list')  # before any email too
+        self.post()
         edit = reverse('meetings:email-edit', args=[self.meeting.pk, models.MeetingAnnounce.objects.get().pk])
         for wanted in ('Write meeting notice', edit):
             self.assertContains(self.client.get(page), wanted)
@@ -1248,7 +1253,7 @@ class ScheduledNoticeTest(ViewTestCase):
         self.kept.description = 'Bring gloves.'
         self.kept.save()
         page = self.client.get(reverse('meetings:detail', args=[self.meeting.pk]))
-        self.assertContains(page, '<button class="btn btn-link ps-0" type="button" data-bs-toggle="collapse"', count=1)
+        self.assertContains(page, '<button class="btn btn-link" type="button" data-bs-toggle="collapse"', count=1)
         self.assertNotContains(page, '<tr data-bs-toggle')
 
     def test_both_weeks_of_the_events_tab_run_in_date_order(self):

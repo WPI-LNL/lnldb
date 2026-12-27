@@ -119,7 +119,7 @@ Questions? Reply to this email.
 Thanks for having us.
 
 {treasurer}
-WPI Lens & Lights Treasurer"""
+WPI Lens and Lights Treasurer"""
 
 MULTIBILL_BODY = """Dear {client},
 
@@ -135,7 +135,7 @@ Questions? Reply to this email.
 Thanks for having us.
 
 {treasurer}
-WPI Lens & Lights Treasurer"""
+WPI Lens and Lights Treasurer"""
 
 VP, TREASURER = 'events.approve_event', 'events.bill_event'
 _TREASURER = {'treasurer': "Your name, as the Treasurer sending it"}
@@ -168,7 +168,7 @@ KINDS = {kind.key: kind for kind in (
          note="Where to get help, in the email to someone made a crew chief for the first time. The rest of the email is "
               "written from the event.", sample={}),
     Kind('survey', 'Post-event survey', VP, {'event': "The event's name"}, subject='Post-event survey for {event}',
-         body=SURVEY_BODY, part=True, note="Sent to the event's contact once the event has happened, above the button to the survey.",
+         body=SURVEY_BODY, part=True, note="Sent to the requester once the event has happened, above the button to the survey.",
          sample={'event': 'Spring Fling & Battle of the Bands'}),
     Kind('report-reminder', 'Crew chief report reminder', VP, {'event': "The event's name, or its group's"},
          subject=None, body=REPORT_BODY, part=True, note="To a crew chief who owes a report, above the button to write it. What "

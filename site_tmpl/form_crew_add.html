@@ -2,29 +2,32 @@
 {% load static %}
 {% load crispy_forms_tags %}
 
-{% block title %}Crew for {{ event }} | Lens and Lights at WPI{% endblock %}
-{% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
+{% block title %}{{ msg }} | {{ event }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% include 'partials/_back_to_event.html' with back_tab='crew' %}{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{{ event }}</span>{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-12">
-                <h2 class="lnl-section-title">Current crew</h2>
-                <table class="table">
-                    {% for crew in event.crew.all %}
-                    
+    <div class="lnl-form-page">
+        <section class="lnl-section">
+            <h2 class="lnl-section-title">Crew</h2>
+            {% for crew in event.crew.all %}
+                {% if forloop.first %}<div class="lnl-table-wrap"><table class="table lnl-table">
+                    <thead><tr><th scope="col">Name</th><th scope="col" class="lnl-x-col"><span class="visually-hidden">Remove</span></th></tr></thead>{% endif %}
                     <tr>
                         <td>{{ crew }}</td>
                         <td class="lnl-row-remove"><form class="lnl-form-inline" action="{% url "events:remove-crew" event.id crew.id %}" method="post">{% csrf_token %}<button type="submit" class="btn btn-link text-danger lnl-x" title="Remove {{ crew }}" aria-label="Remove {{ crew }}">&times;</button></form></td>
                     </tr>
-                    {% empty %}
-                    <tr><td class="text-body-secondary">No crew yet.</td></tr>
-                    {% endfor %}
-                </table>
-                <h2 class="lnl-section-title">Add more</h2>
-                {% crispy formset %}
-                {% include 'partials/_form_cancel.html' %}
-        </div>
+                {% if forloop.last %}</table></div>{% endif %}
+            {% empty %}
+                <p class="lnl-empty">No crew yet.</p>
+            {% endfor %}
+        </section>
+        <section class="lnl-section">
+            <h2 class="lnl-section-title">Add crew</h2>
+            {% crispy formset %}
+            {% include 'partials/_form_cancel.html' %}
+        </section>
     </div>
 {% endblock %}
 

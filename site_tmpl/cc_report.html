@@ -8,23 +8,26 @@
     in the admin.
 {% endcomment %}
 
-{% block title %}Report on {{ about }} | Lens and Lights at WPI{% endblock %}
-{% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}<a class="lnl-page-back" href="{% url 'events:detail' about.pk %}">&larr; {{ about }}</a>{% endif %}{% endblock %}
-{% block page_title %}{% if not own and not report.pk %}Add a crew chief report{% else %}Crew chief report{% endif %}{% if draft and report.pk %} <span class="lnl-tag">Draft</span>{% endif %}{% endblock %}
-{% block page_sub %}<span class="d-none d-print-inline">{% if group %}{{ group }}{% else %}{{ about }}{% endif %}. </span>{% if group %}One report for every event in the group{% elif not own and report.pk %}By {{ report.crew_chief }}{% endif %}{% endblock %}
+{% block title %}{% if report.pk and not draft %}Edit report{% elif own %}Write report{% else %}Add report{% endif %} | {{ about }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ back_url }}">&larr; {{ group }}</a>{% else %}<a class="lnl-page-back" href="{{ back_url }}">&larr; {{ about }}</a>{% endif %}{% endblock %}
+{% block page_title %}{% if report.pk and not draft %}Edit report{% elif own %}Write report{% else %}Add report{% endif %}{% if draft and report.pk %} <span class="lnl-tag">Draft</span>{% endif %}{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{{ about }}{% if not own and report.pk %} · {% endif %}</span>{% if not own and report.pk %}By {{ report.crew_chief }}{% endif %}{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-form-page" data-autosave="{% if draft %}server{% else %}local{% endif %}" data-me="{{ request.user.pk }}" data-local-copy="{{ local_copy }}"{% if form.is_bound or changed_since %} data-typed{% endif %}>
         {% csrf_token %}
         {% include 'partials/_since_opened.html' %}
-        <p>What would help whoever does this next time, and whoever bills it?</p>
+        {% include 'partials/_form_refused.html' with what="The report" own_errors=True %}
+        <p class="text-body-secondary">What would help whoever does this next time, and whoever bills it?{% if group %} One report covers every event in the group.{% endif %}</p>
         {{ prompts }}
         {% crispy form %}
-        <button type="submit" class="btn btn-primary" data-report-submit>{% if draft %}Submit report{% else %}Save{% endif %}</button>
-        {% if draft %}
-            <button type="submit" name="save_draft" value="1" data-report-draft class="btn btn-outline-secondary" formnovalidate>Save draft</button>
-        {% endif %}
-        {% include "partials/_form_cancel.html" %}
-        <span class="lnl-report-status text-body-secondary ms-2" role="status">{% if draft %}Saves itself as a draft while you type. Only you can see it until you submit it.{% else %}{{ local_copy }}{% endif %}</span>
+        <div class="lnl-form-actions">
+            <button type="submit" class="btn btn-primary" data-report-submit>{% if draft %}Submit report{% elif report.pk %}Save changes{% else %}Add report{% endif %}</button>
+            {% if draft %}
+                <button type="submit" name="save_draft" value="1" data-report-draft class="btn btn-outline-secondary" formnovalidate>Save draft</button>
+            {% endif %}
+            {% include "partials/_form_cancel.html" %}
+        </div>
+        <span class="lnl-report-status text-body-secondary" role="status">{% if draft %}Saves itself as a draft while you type. Only you can see it until you submit it.{% else %}{{ local_copy }}{% endif %}</span>
     </form>
 {% endblock %}

@@ -5,6 +5,6 @@
 </tr>
 {% if row.errors %}
     <tr class="lnl-row-errors"><td colspan="{{ row.cells|length|add:1 }}" class="text-danger">
-        {% for label, error in row.errors %}<div>{% if label %}{{ label }}: {% endif %}{{ error }}</div>{% endfor %}
+        {% for label, error, id in row.errors %}<div{% if id %} id="{{ id }}"{% endif %}>{% if label %}{{ label }}: {% endif %}{{ error }}</div>{% endfor %}
     </td></tr>
 {% endif %}

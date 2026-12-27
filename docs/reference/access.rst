@@ -67,12 +67,12 @@ end date WPI refuses loses nothing. Saving keeps them in step (``Access.save``):
 until its end date, and removed access isn't in it. While a new date waits, the list shows WPI's date under it and
 Change says which is which. If WPI refuses the new date, *Refused, drop it* puts the access back to *active* with
 WPI's date, and its note says which date was refused and why (``bulk.settle``). Taking it away while a new date waits
-asks WPI to remove it, and *Keep it* puts back WPI's date. Migrations 0018 and 0019 add these and fill them in: access
+asks WPI to remove it, and *Keep access* puts back WPI's date. Migrations 0018 and 0019 add these and fill them in: access
 that is active or on its way out starts in WPI's system until its end date.
 
 **Remove access**, in Change's header while the access is active or waiting to be sent, takes it away early and asks why
 (``views.access_remove``); the reason goes in its note. Access WPI has becomes *to remove*, for the next request, and
-*Keep it* undoes that until it is sent (``views.access_keep``). Access never sent (*to request*) is removed at once,
+*Keep access* undoes that until it is sent (``views.access_keep``). Access never sent (*to request*) is removed at once,
 with nothing to send. Access that had ended and is waiting to go with a new date loses only the new date: it is ended
 again, and can still be renewed. ``access/removal.py`` holds these rules, and what is held today is
 ``Access.objects.held()`` for a list and ``Access.held`` for one row. Every change is kept in its history

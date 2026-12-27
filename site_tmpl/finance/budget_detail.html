@@ -10,12 +10,12 @@
     {{ fr.name }}
     {% if fr.closed %}<span class="lnl-tag">Closed</span>{% endif %}
 {% endblock %}
-{% block page_sub %}SGA budget{% endblock %}
+{% block page_sub %}FY{{ fr.fiscal_year|stringformat:"s"|slice:"2:" }} &middot; SGA budget{% endblock %}
 {% block page_actions %}
     {% permission request.user has 'finance.view_subledger' %}
         <a href="{% url 'finance:report' 'budget-report-form' %}?budget={{ fr.pk }}" class="btn btn-outline-secondary"
            title="SGA's proof of spending: a payment request for each line item, with its receipts">
-            <span class="bi bi-file-earmark"></span> Budget Report Form
+            <span class="bi bi-file-earmark"></span> Report form
         </a>
     {% endpermission %}
     {% permission request.user has 'finance.manage_fundingrequest' %}
@@ -45,10 +45,6 @@
                     <div class="lnl-stat-value {{ totals.total_remaining|money_class }}">
                         {{ totals.total_remaining|money }}
                     </div>
-                </div>
-                <div class="lnl-stat">
-                    <div class="lnl-stat-label">Fiscal year</div>
-                    <div class="lnl-stat-value">FY{{ fr.fiscal_year|stringformat:"s"|slice:"2:" }}</div>
                 </div>
             </div>
             {% if totals.approved_known %}{% burndown_bar totals.total_spent totals.total_awarded %}{% endif %}
@@ -113,7 +109,7 @@
     {% endcomment %}
     <div class="card">
         <div class="card-header">
-            <span>SGA deposit</span>
+            <h2 class="card-title">SGA deposit</h2>
             <span class="lnl-card-note">{{ fr.budget_status }}</span>
         </div>
         <div class="card-body">
@@ -136,7 +132,7 @@
                 </div>
                 <div class="lnl-stat">
                     <div class="lnl-stat-label">Left in the account</div>
-                    <div class="lnl-stat-value {% if fr.left_in_account < 0 %}text-danger{% elif fr.left_in_account > 0 %}text-success{% else %}text-muted{% endif %}">
+                    <div class="lnl-stat-value {% if fr.left_in_account < 0 %}text-danger{% elif fr.left_in_account > 0 %}text-success{% else %}text-body-secondary{% endif %}">
                         {{ fr.left_in_account|money }}
                     </div>
                 </div>
@@ -160,7 +156,7 @@
     {% endcomment %}
     <div class="card">
         <div class="card-header">
-            <span>Lines</span>
+            <h2 class="card-title">Lines</h2>
             <span class="lnl-card-note">
                 {{ totals.line_count }} line{{ totals.line_count|pluralize }}{% if groups|length > 1 or groups.0.category %} in {{ groups|length }} group{{ groups|length|pluralize }}{% endif %}
             </span>
@@ -192,10 +188,9 @@
                             </tr>
                             {% for line in group.lines %}
                                 <tr class="fin-budget-line{% if line.is_projection %} lnl-row-projection{% endif %}" data-line="{{ line.pk }}" tabindex="0" aria-expanded="false">
-                                    <td data-label="Request ID" class="fin-line-indent">{% if line.number %}<code>{{ line.number }}</code>{% else %}<span class="fin-unknown" title="No Request ID yet">?</span>{% endif %}</td>
+                                    <td data-label="Request ID" class="fin-line-indent">{% if line.number %}{{ line.number }}{% else %}<span class="fin-unknown" title="No Request ID yet">?</span>{% endif %}</td>
                                     <td data-col="title">
-                                        <span class="fin-line-caret" aria-hidden="true">&#9656;</span>{{ line.name }}
-                                        {% if line.is_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
+                                        <span class="fin-line-caret" aria-hidden="true">&#9656;</span>{{ line.name }}{% if line.is_projection %} <span class="visually-hidden">(Projection)</span>{% endif %}
                                         {% if line.description %}<div class="text-body-secondary small">{{ line.description|truncatechars:120 }}</div>{% endif %}
                                     </td>
                                     <td data-label="Requested" class="lnl-num">{% requested line %}</td>
@@ -224,13 +219,10 @@
                 </table>
             </div>
         {% else %}
-            <div class="lnl-empty-state">
-                <span class="bi bi-inbox"></span>
-                This budget has no lines yet.
+            <p class="lnl-empty-state">This budget has no lines yet.
                 {% permission request.user has 'finance.manage_fundingrequest' %}
                     <br><a href="{% url 'finance:fr-edit' fr.pk %}">Add some</a>
-                {% endpermission %}
-            </div>
+                {% endpermission %}</p>
         {% endif %}
     </div>
 {% endblock %}

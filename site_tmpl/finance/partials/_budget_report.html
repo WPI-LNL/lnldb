@@ -19,7 +19,7 @@
                 <tbody>
                     {% for item in budget_form.unspent %}
                         <tr class="table-danger">
-                            <td>{% if item.line.number %}<code>{{ item.line.number }}</code>{% else %}<span class="lnl-na">&mdash;</span>{% endif %}</td>
+                            <td>{% if item.line.number %}{{ item.line.number }}{% else %}<span class="lnl-na">&mdash;</span>{% endif %}</td>
                             <td>{{ item.line.name }}{% if item.line.category %} <span class="text-body-secondary">({{ item.line.category.name }})</span>{% endif %}</td>
                             <td class="lnl-num">{{ item.line.amount_awarded|money }}</td>
                         </tr>
@@ -44,8 +44,7 @@
             <div class="card fin-report-section fin-brf-line" id="brf-line-{{ item.line.pk }}">
                 <div class="card-header">
                     <span>
-                        {% if item.line.number %}<code>{{ item.line.number }}</code>{% endif %}
-                        {{ item.line.name }}
+                        {% if item.line.number %}{{ item.line.number }} &middot; {% endif %}{{ item.line.name }}
                         {% if item.line.category %}<span class="text-body-secondary">({{ item.line.category.name }})</span>{% endif %}
                     </span>
                     {% if can_view_receipts %}

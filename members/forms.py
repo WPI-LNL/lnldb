@@ -39,7 +39,7 @@ class TrainerCheckMixin(forms.Form):
 
     layout_fields = ()
 
-    def build_helper(self, submit='Save'):
+    def build_helper(self, submit):
         """The form's layout; Record anyway is added once it has been offered."""
         self.helper = FormHelper()
         self.submit_label = submit
@@ -55,7 +55,7 @@ class TrainerCheckMixin(forms.Form):
     def clean_date(self):
         """A session can't be in the future."""
         if self.cleaned_data['date'] > timezone.localdate():
-            raise ValidationError('This date must not be in the future.')
+            raise ValidationError('Pick today or an earlier date.')
         return self.cleaned_data['date']
 
     def check_trainer(self, cleaned_data):
@@ -81,17 +81,17 @@ class TrainingForm(TrainerCheckMixin):
     expiration_date = forms.DateField(
         required=False, label='Expiry',
         help_text="Given to everyone recorded here. Each person's expiry can be changed later.")
-    notes = forms.CharField(widget=forms.Textarea(), required=False)
+    notes = forms.CharField(widget=forms.Textarea(attrs={'rows': 4}), required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.build_helper()
+        self.build_helper('Record training')
 
     def clean(self):
         cleaned_data = super().clean()
         trainer = cleaned_data.get('trainer')
         if trainer is not None and trainer.pk in [int(pk) for pk in cleaned_data.get('trainees') or []]:
-            self.add_error('trainees', '{} is the trainer, so they cannot also be trained in this session.'.format(
+            self.add_error('trainees', '{} is the trainer, so they can\'t also be trained in this session.'.format(
                 trainer))
         self.check_trainer(cleaned_data)
         return cleaned_data
@@ -113,6 +113,7 @@ class TrainingEditForm(SinceOpened, TrainerCheckMixin, forms.ModelForm):
     class Meta:
         model = Training
         fields = ('date', 'trainer', 'expiration_date', 'notes')
+        widgets = {'notes': forms.Textarea(attrs={'rows': 4})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -122,14 +123,14 @@ class TrainingEditForm(SinceOpened, TrainerCheckMixin, forms.ModelForm):
         self.fields['apply_expiry'].label = 'Also give a new default expiry to the {} {} who still {} the old one'.format(
             count, 'person' if count == 1 else 'people', 'has' if count == 1 else 'have')
         self.fields['apply_expiry'].help_text = 'Anyone whose expiry was changed on its own keeps theirs.'
-        self.build_helper()
+        self.build_helper('Save changes')
 
     def clean(self):
         """The trainer can't also be trained in the session, and must pass the trainer check."""
         cleaned_data = super().clean()
         trainer = cleaned_data.get('trainer')
         if trainer is not None and self.instance.trainees.filter(person=trainer).exists():
-            self.add_error('trainer', '{} was trained in this session, so they cannot also be its trainer.'.format(
+            self.add_error('trainer', '{} was trained in this session, so they can\'t also be its trainer.'.format(
                 trainer))
         self.check_trainer({**cleaned_data, 'training_type': self.instance.training_type})
         return cleaned_data
@@ -161,13 +162,13 @@ class AddPeopleForm(forms.Form):
         self.fields['expiration_date'].initial = training.expiration_date
         self.fields['expiration_date'].help_text = 'The session\'s default expiry, unless you change it here.'
         self.helper = FormHelper()
-        self.helper.layout = Layout('people', 'expiration_date', FormActions(Submit('save', 'Add')))
+        self.helper.layout = Layout('people', 'expiration_date', FormActions(Submit('save', 'Add people')))
 
     def clean_people(self):
         """Nobody already in the session, and not the trainer."""
         people = get_user_model().objects.filter(pk__in=self.cleaned_data['people'])
         if self.training.trainer_id and any(p.pk == self.training.trainer_id for p in people):
-            raise ValidationError('{} is the trainer, so they cannot also be trained in this session.'.format(
+            raise ValidationError('{} is the trainer, so they can\'t also be trained in this session.'.format(
                 self.training.trainer))
         already = [str(p) for p in people if self.training.trainees.filter(person=p).exists()]
         if already:
@@ -194,15 +195,15 @@ class TraineeForm(SinceOpened, forms.ModelForm):
             del self.fields['notes']
         self.helper = FormHelper()
         self.helper.layout = Layout(HTML("{% include 'partials/_since_opened.html' %}"), *self.fields,
-                                    FormActions(Submit('save', 'Save')))
+                                    FormActions(Submit('save', 'Save changes')))
 
 
 class ReasonForm(forms.Form):
-    """ Revoking a training, or undoing that, asks why """
+    """ Revoking a training, or undoing that, asks why. ``kind`` is the button's class: Revoke isn't blue. """
     reason = forms.CharField(widget=forms.Textarea(attrs={'rows': 3}))
 
-    def __init__(self, *args, submit='Save', help_text='', **kwargs):
+    def __init__(self, *args, submit, kind=Submit, help_text='', **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['reason'].help_text = help_text
         self.helper = FormHelper()
-        self.helper.layout = Layout('reason', FormActions(Submit('save', submit)))
+        self.helper.layout = Layout('reason', FormActions(kind('save', submit)))

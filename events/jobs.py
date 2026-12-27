@@ -107,7 +107,7 @@ def missing_payers():
 @weekly('events-to-review', weekday=0, hour=8)
 def to_review():
     """The VP hears each week about the events that are over and still waiting for billing review, the longest over
-    first (the *Pending billing review* list). Tests are left out."""
+    first (the *Waiting for billing review* list). Tests are left out."""
     from events.lists import LISTS, events_url
     events = [event for event in LISTS['pending-review'].events().select_related('kind').order_by('datetime_end')
               if not event.is_test]
@@ -117,7 +117,7 @@ def to_review():
     tell_exec_now(
         plural(len(events), 'event') + ' waiting for billing review',
         'These events are over and have not been reviewed for billing, so the Treasurer cannot bill them yet. Review '
-        'them from the Pending billing review list:\n%s%s\n\n' % (get_host(), events_url('pending-review'))
+        'them from the Waiting for billing review list:\n%s%s\n\n' % (get_host(), events_url('pending-review'))
         + '\n'.join('%s (over %s)' % (line_about(event), plural(
             (today - timezone.localtime(event.datetime_end).date()).days, 'day')) for event in events))
     return plural(len(events), 'event') + ' waiting for review.'

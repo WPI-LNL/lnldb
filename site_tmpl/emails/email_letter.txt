@@ -1,2 +1,4 @@
-{% autoescape off %}{{ letter_text }}
+{% autoescape off %}{{ subject }}
+
+{{ letter_text }}
 {% endautoescape %}

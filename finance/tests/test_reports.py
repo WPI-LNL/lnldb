@@ -305,9 +305,9 @@ class IncomeAndSpendingTests(CacheResetMixin, TestCase):
 
     def test_billing_is_split_by_who_was_billed(self):
         money_in = section(self.report(), 'Money in')
-        self.assertEqual(cells(money_in, 'Event billing: departments and external')['full'],
+        self.assertEqual(cells(money_in, 'Event billing: departments and outside clients')['full'],
                          Decimal('1000.00'))
-        self.assertEqual(cells(money_in, 'Event billing: departments and external')['current'],
+        self.assertEqual(cells(money_in, 'Event billing: departments and outside clients')['current'],
                          Decimal('250.00'))
         self.assertEqual(cells(money_in, 'Event billing: student organizations')['full'],
                          Decimal('300.00'))
@@ -490,7 +490,7 @@ class FundBalanceReportTests(LedgerFixture, TestCase):
 
 class StatToneTests(TestCase):
     def test_zero_is_never_colored(self):
-        self.assertEqual(Stat('Money out', Decimal('0.00'), tone='text-danger').tone, 'text-muted')
+        self.assertEqual(Stat('Money out', Decimal('0.00'), tone='text-danger').tone, 'text-body-secondary')
 
     def test_a_figure_keeps_its_color(self):
         self.assertEqual(Stat('Money out', Decimal('-5.00'), tone='text-danger').tone, 'text-danger')
@@ -555,10 +555,10 @@ class EventReportTests(TestCase):
 
     def test_events_are_grouped_by_who_they_were_for(self):
         self.assertEqual([item.title for item in self.report.sections],
-                         ['Departments and external', 'Student organizations'])
+                         ['Departments and outside clients', 'Student organizations'])
 
     def test_a_billed_event(self):
-        gala = cells(section(self.report, 'Departments and external'), 'Gala', 'event')
+        gala = cells(section(self.report, 'Departments and outside clients'), 'Gala', 'event')
         self.assertEqual((gala['billed'], gala['received'], gala['costs'], gala['margin'],
                           gala['margin_percent']),
                          (Decimal('1000.00'), Decimal('1000.00'), Decimal('-300.00'),
@@ -591,7 +591,7 @@ class EventReportTests(TestCase):
     def test_any_dates(self):
         report = event_report(Period(datetime.date(2026, 9, 15), datetime.date(2026, 9, 30)),
                               today=TODAY)
-        self.assertEqual([item.title for item in report.sections], ['Departments and external'])
+        self.assertEqual([item.title for item in report.sections], ['Departments and outside clients'])
 
 
 # ---------------------------------------------------------------------------
@@ -753,6 +753,15 @@ class ReportPageTests(FinanceViewTestCase):
     def setUp(self):
         super().setUp()
         self.grant('view_subledger')
+
+    def test_the_strip_holds_only_what_narrows_the_report(self):
+        for slug, year, side in (('events', True, True), ('fund-balances', True, False),
+                                 ('owed-to-lnl', False, True), ('overrides', False, False)):
+            page = self.client.get(reverse('finance:report', args=[slug]), {'partition': 'projection'})
+            for words, there in (('<span class="fin-topbar-label">Fiscal year</span>', year),
+                                 ('Showing Projection money only', side)):
+                with self.subTest(slug=slug, words=words):
+                    self.assertEqual(words in page.content.decode(), there)
 
     def test_the_reports_tab_needs_the_view_permission(self):
         self.user.user_permissions.clear()

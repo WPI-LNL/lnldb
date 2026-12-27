@@ -50,6 +50,13 @@ def _back_to(meeting):
             'back_label': "%s meeting, %s" % (meeting.meeting_type.name, day(meeting.datetime))}
 
 
+def _parts(form):
+    """The meeting form's sections for the list at its left, and what its red summary says of those with something wrong."""
+    sections = form.sections()
+    trouble = [section for section in sections if section['errors']]
+    return {'sections': sections, 'trouble': trouble, 'to_fix': sum(section['errors'] for section in trouble)}
+
+
 @login_required
 def download_att(request, mtg_id, att_id):
     """Download a meeting's attachment."""
@@ -204,7 +211,7 @@ def editattendance(request, mtg_id):
     context['form'] = form
     context['meeting'] = m
     context['back_url'] = reverse('meetings:detail', args=(m.id,))
-    context['sections'] = form.sections()
+    context.update(_parts(form))
     return render(request, 'meeting_form.html', context, status=409 if context.get('changed_since') else 200)
 
 
@@ -273,11 +280,11 @@ def newattendance(request):
         kind = request.GET.get('type')
         form = MeetingAdditionForm(request.user, initial={'meeting_type': kind} if kind else {})
     context['form'] = form
-    context['msg'] = "New meeting"
+    context['msg'] = "Add meeting"
     context['defaults'] = meeting_defaults()
     context['repeat_most'] = REPEAT_LIMIT - 1  # the dates the page's script lists after the first
     context['back_url'] = reverse('meetings:list')
-    context['sections'] = form.sections()
+    context.update(_parts(form))
     return render(request, 'meeting_form.html', context)
 
 
@@ -411,21 +418,21 @@ def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
     else:
         form = form_class(meeting, instance=notice)
     return render(request, 'form_crispy.html', dict(_back_to(meeting), form=form,
-                                                    msg=title if not notice else 'Scheduled ' + title.lower()))
+                                                    msg=('Edit ' if notice else 'Write ') + title))
 
 
 @login_required
 def mknotice(request, mtg_id, notice_id=None):
     """Write a meeting notice, or change one that is scheduled."""
     return _notice_page(request, mtg_id, notice_id, MeetingAnnounce, AnnounceSendForm, notices.send_notice,
-                        "Meeting notice")
+                        "meeting notice")
 
 
 @login_required
 def mkccnotice(request, mtg_id, notice_id=None):
     """Write a crew list, or change one that is scheduled."""
     return _notice_page(request, mtg_id, notice_id, CCNoticeSend, AnnounceCCSendForm, notices.send_crew_list,
-                        "Crew list")
+                        "crew list")
 
 
 @login_required

@@ -15,7 +15,9 @@ from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
+from accounts.perms import open_profiles
 from data.models import ClubDetails
+from data.templatetags.lnldb_tags import form_sections, when
 from helpers.challenges import still_here
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBase, ProjectionistForm,
@@ -48,10 +50,17 @@ def films(request):
     events = events.select_related('kind', 'location__building') \
         .prefetch_related('positions__areas__category', 'positions__person')
 
+    events = paginate_helper(events, request.GET.get('page'))
+    chiefs = [lead.person for event in events for lead in event.chiefs]
+    for event in events:
+        if hasattr(event, 'crew_chief'):  # pre-2019 events keep their chiefs on the event itself
+            chiefs.extend(event.crew_chief.all())
+
     return render(request, 'projection_films.html', {
         'h2': "Past films" if past else "Upcoming films",
         'past': past,
-        'events': paginate_helper(events, request.GET.get('page')),
+        'events': events,
+        'opens': open_profiles(request.user, chiefs),
     })
 
 
@@ -74,9 +83,10 @@ def plist_detail(request):
     """ Grid view of projectionists and their completed PITs. A deactivated one is only in the plain list """
     users = Projectionist.objects.select_related('user').order_by(*BY_NAME)
     now = users.filter(still_here('user__')).exclude(ALUMNI)
+    current = now.filter(pitinstances__valid=True).distinct().prefetch_related('pitinstances__pit_level')
     return render(request, 'projectionlist_detail.html', {
-        'current_users': now.filter(pitinstances__valid=True).distinct().prefetch_related(
-            'pitinstances__pit_level'),
+        'current_users': current,
+        'opens': open_profiles(request.user, [projectionist.user for projectionist in current]),
         'licensed_users': holding(now, PITLevel.Purpose.LICENSE),
         'alumni_users': holding(users, PITLevel.Purpose.LICENSE).filter(ALUMNI),
         'levels': grid_levels(), 'h2': "Projectionists by PIT"})
@@ -182,10 +192,10 @@ def bulk_projection(request):
 
     basicinfoform = BulkCreateForm(request.GET or None, user=request.user)
     if not basicinfoform.is_valid():  # step one, or step one again with its errors
+        trouble = [part for part in form_sections(basicinfoform) if part['errors']]
         return render(request, "form_crispy.html", {
-            'form': basicinfoform,
-            'msg': "Bulk add films"
-        })
+            'form': basicinfoform, 'msg': "Bulk add films", 'what': "This step", 'not_yet': "done",
+            'trouble': trouble, 'to_fix': sum(part['errors'] for part in trouble)})
 
     # Step two: one form per week in the range.
     date_start = basicinfoform.cleaned_data.get('date_first')
@@ -233,14 +243,10 @@ def send_request_notification(form, update=False):
     """ Send the head projectionist a PIT request notification """
     name = form.instance.projectionist.user.get_full_name()
     pit = form.instance.level.name_long
-    requested_date = form.instance.scheduled_for
-    if requested_date is None:
-        requested_date = "None"
-    else:
-        requested_date = requested_date.strftime('%b %d, %Y, %I:%M %p')
+    requested_date = when(form.instance.scheduled_for) or "not set"
     message = "Projectionist: %s\nPIT level: %s\nRequested date: %s\n\nReview it at %s" % (
         name, pit, requested_date, get_host() + reverse("projection:pit-schedule"))
-    email = DefaultLNLEmailGenerator(subject="PIT Request Updated" if update else "New PIT Request",
+    email = DefaultLNLEmailGenerator(subject="PIT request updated" if update else "New PIT request",
                                   to_emails=ClubDetails.load().hp_email, body=message)
     later(email.send)
 
@@ -251,10 +257,9 @@ def tell_canceled(pit_request, by):
     trainee, own = pit_request.projectionist.user, pit_request.projectionist.user == by
     if not own and not (trainee.is_active and trainee.email):
         return
-    at = timezone.localtime(pit_request.scheduled_for).strftime(' on %b %d, %Y at %I:%M %p') \
-        if pit_request.scheduled_for else ''
+    at = ' on %s' % when(pit_request.scheduled_for) if pit_request.scheduled_for else ''
     email = DefaultLNLEmailGenerator(
-        subject="PIT Request Canceled", to_emails=ClubDetails.load().hp_email if own else trainee.email,
+        subject="PIT request canceled", to_emails=ClubDetails.load().hp_email if own else trainee.email,
         reply_to=None if own else [ClubDetails.load().hp_email],
         body="%s canceled %s PIT request: %s%s.\n\n%s" % (
             by.get_full_name() or by.username, "their" if own else "your", pit_request.level.name_long, at,
@@ -293,9 +298,10 @@ class PITRequest(LoginRequiredMixin, HasPermMixin, FormView):
 @permission_required('projection.edit_pits', raise_exception=True)
 def pit_schedule(request):
     """ List all PIT requests """
-    requests = PitRequest.objects.select_related('projectionist__user', 'level')
+    requests = list(PitRequest.objects.select_related('projectionist__user', 'level'))
     return render(request, 'projection_pit_schedule.html', {
-        'approved': requests.filter(approved=True), 'pending': requests.filter(approved=False)})
+        'approved': [pit for pit in requests if pit.approved], 'pending': [pit for pit in requests if not pit.approved],
+        'opens': open_profiles(request.user, [pit.projectionist.user for pit in requests])})
 
 
 @login_required
@@ -376,7 +382,7 @@ def pit_request_update(request, id):
         form = PITRequestForm(instance=pit_request, prefix="main")
 
     return render(request, 'projection_pit_request.html', {
-        'title': "Update PIT request", 'pit_request': pit_request, 'form': form, 'changed_since': changed_since,
+        'title': "Edit PIT request", 'pit_request': pit_request, 'form': form, 'changed_since': changed_since,
         **back}, status=409 if changed_since else 200)
 
 
@@ -386,6 +392,8 @@ def manage_pit_request(request, id):
     """ Edit or approve a PIT request, for whoever manages PITs (never the trainee). Saved approved, it emails the
     trainee the day and time with links to reschedule or cancel """
     pit_request = get_object_or_404(PitRequest, pk=id)
+    # Named by the button that opens it, and read before the form puts what was sent on the request
+    title = "Edit PIT request" if pit_request.approved else "Review PIT request"
 
     changed_since = None
     if request.method == "POST":
@@ -397,12 +405,12 @@ def manage_pit_request(request, id):
             form.save()
             user = form.instance.projectionist.user.email
             pit = form.instance.level.name_long
-            requested_date = form.instance.scheduled_for.strftime('%b %d, %Y at %I:%M %p')
+            requested_date = when(form.instance.scheduled_for)
             message = ("Your PIT request is approved: %s on %s. To reschedule or cancel, use these links.\n\n"
                        "Reschedule: %s\nCancel: %s" % (
                            pit, requested_date, get_host() + reverse("projection:edit-request", args=[id]),
                            get_host() + reverse("projection:cancel-request", args=[id])))
-            email = DefaultLNLEmailGenerator(to_emails=user, subject="PIT Scheduled", body=message,
+            email = DefaultLNLEmailGenerator(to_emails=user, subject="PIT scheduled", body=message,
                                           reply_to=[ClubDetails.load().hp_email])
             if form.instance.approved is True and form.instance.projectionist.user.is_active:
                 later(email.send)
@@ -411,5 +419,5 @@ def manage_pit_request(request, id):
         form = PITRequestAdminForm(instance=pit_request, prefix="main")
 
     return render(request, 'projection_pit_request.html', {
-        'title': "Manage PIT request", 'pit_request': pit_request, 'form': form, 'changed_since': changed_since,
+        'title': title, 'pit_request': pit_request, 'form': form, 'changed_since': changed_since,
         **pit_requests_page(request.user)}, status=409 if changed_since else 200)

@@ -1,25 +1,21 @@
 {% extends 'base_admin.html' %}
-{% load lnldb_tags %}
+{% load lnldb_tags projection_marks %}
 
-{% block title %}Events added | Lens and Lights at WPI{% endblock %}
+{% block title %}Events added | Bulk add films | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% back_to_tab %}{% endblock %}
 {% block page_title %}Events added{% endblock %}
 
 {% block page %}
-<div class="row">
-    <div class="col-md-12">
-            {% if result %}
-            <ul class="lnl-tap-list">
-            {% for event in result %}
-                <li>
-                    <a href="{% url "events:detail" event.id %}">{{event.event_name}}</a>
-                </li>
-            {% endfor %}
-            </ul>
-            {% else %}
-            <p class="lnl-empty-state">No events added.</p>
-            {% endif %}
-        </div>
-    </div>
-
+{% if result %}
+<ul class="lnl-rows">
+{% projection_rows result as films %}
+{% for event in result %}
+    <li class="lnl-row {{ event|projection_class:films }}">
+        <a class="lnl-row-title" href="{% url "events:detail" event.id %}">{{ event.event_name }}</a>{{ event|projection_word:films }}
+    </li>
+{% endfor %}
+</ul>
+{% else %}
+<p class="lnl-empty-state">No events added.</p>
+{% endif %}
 {% endblock %}

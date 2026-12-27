@@ -5,7 +5,7 @@
 {% club_details as club %}
 <div>
     <div class="heading">
-        <center>LNL Projectionist List</center>
+        <center>LNL projectionist list</center>
     </div>
     <div class="smallerheading">
         <center><strong>{{ now.date }}</strong></center>
@@ -17,8 +17,9 @@
         {% if club.phone %}{{ club.phone }} - {% endif %}{{ club.email }} - {{ request.scheme }}://{{ request.get_host }}/</center>
     </div>
     <hr>
-    <h3> Projectionists In Training </h3>
-    <table>
+    {# repeat="1": the headings again on each page. #}
+    <h3> Projectionists in training </h3>
+    <table repeat="1">
         <tr> 
             {# Wide enough for a name and what is said of its license on one line. #}
             <th width="28%" align="left"> Name </th>
@@ -44,7 +45,7 @@
     </table>
 
     {% if licensed_users %}
-            <h3> Licensed Projectionists </h3>
+            <h3> Licensed projectionists </h3>
         <ul>
         {% for user in licensed_users %}
         <li>{{ user }}</li>
@@ -52,7 +53,7 @@
         </ul>
     {% endif %}
 
-    <h3> Alumni Projectionists </h3>
+    <h3> Alumni projectionists </h3>
     <ul>
     {% for user in alumni_users %}
     <li>{{ user }}</li>

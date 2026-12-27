@@ -66,6 +66,18 @@
         }
     }
 
+    /* A row that goes takes its X with it, and the focus would go back to the top of the page. The next row's X takes it,
+       else the one's before, else the button that adds a row. */
+    function focusNear(row) {
+        var left = Array.prototype.filter.call(row.parentElement.children, function (each) {
+            return each === row || (!each.hidden && each.querySelector('.lnl-row-drop'));
+        });
+        var at = left.indexOf(row), near = left[at + 1] || left[at - 1];
+        var next = near ? near.querySelector('.lnl-row-drop')
+            : row.parentElement.id && document.querySelector('[data-add-row][data-rows="#' + row.parentElement.id + '"]');
+        if (next) { next.focus(); }
+    }
+
     function add(button) {
         var body = document.querySelector(button.getAttribute('data-rows'));
         var empty = document.querySelector(button.getAttribute('data-empty'));
@@ -104,7 +116,9 @@
         if (button.hasAttribute('data-add-row')) {
             add(button);
         } else {
-            remove(button.closest('tr, [data-saved]'));  // a table's row, or a saved line drawn as a list item
+            var row = button.closest('tr, [data-saved]');  // a table's row, or a saved line drawn as a list item
+            remove(row);
+            if (row.hidden) { focusNear(row); }
         }
     });
 

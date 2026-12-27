@@ -100,7 +100,7 @@ Spending Against a Request
 --------------------------
 
 When settling a purchase paid for by a funding request, set the **Fund** to `SGA Funding Request` and choose the
-**Funding request line**. The list is grouped by request: each request is a heading with its year and number, and its
+**SGA line**. The list is grouped by request: each request is a heading with its year and number, and its
 lines are indented under it with how much is left on each, the same way the project list nests a project's parts::
 
     FY26 · F.26.6 A Term Films
@@ -115,8 +115,7 @@ You often won't have to: if the Workday memo is written as ``what it was, which 
 ``Velcro restock, consumables, (A.27.16)``) the queue fills in the fund, the line and the category for you.
 
 Normally only this year's requests are listed. To charge spending to another year's request (a late invoice, say), tick
-`Charge another year` under `More`, or on the split page (`Charge a different fiscal year` on an entry's own page,
-`Other year` elsewhere).
+`Charge another year` (under `More` in the queue; `Other year` on the queue's bar for several lines).
 
 To encumber money on a request before the purchase reaches Workday, log it as a purchase in advance; see
 :doc:`encumbrances`.
@@ -293,7 +292,7 @@ Both show on the budget's page under **SGA deposit**, and on the ledger, where t
 for` or `returned:` before the budget's name.
 
 **Proof of spending.** SGA wants a payment request for every line item of the budget, and cuts a line with none from
-next year's budget. Click `Budget Report Form` on the budget's page; see :doc:`reports`.
+next year's budget. Click `Report form` on the budget's page; see :doc:`reports`.
 
 
 Closing a Request

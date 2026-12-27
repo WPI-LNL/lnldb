@@ -11,9 +11,9 @@
 {% block page_title %}Film showings{% endblock %}
 {% block page %}
 {% if rows %}
-<section class="mb-4" aria-labelledby="waiting-title">
+<section class="lnl-section" aria-labelledby="waiting-title">
 <h2 class="lnl-section-title" id="waiting-title">Waiting for a title</h2>
-<p class="text-body-secondary">Weeks from <a href="{% url 'projection:add-films' %}">Bulk add films</a> with no film yet. Type the ones you know, such as Jaws in 35mm, and save. Each week becomes a film showing; one not on the films page isn't advertised.</p>
+<p class="lnl-section-note">Weeks from <a href="{% url 'projection:add-films' %}">Bulk add films</a> with no film yet. Type the ones you know, such as Jaws in 35mm, and save. Each week becomes a film showing; one not on the films page isn't advertised.</p>
 <form method="post" action="{% url 'projection:fill-in' %}">
     {% csrf_token %}
     <div class="lnl-table-wrap">
@@ -29,8 +29,8 @@
             {% projection_rows firsts as films %}
             {% for row in rows %}
                 <tr class="{{ row.events.0|projection_class:films }}">
-                    <td data-label="When">{% for event in row.events %}<div>{{ event.datetime_start|when }}</div>{% endfor %}</td>
-                    <td data-label="Nights">{% for event in row.events %}<div><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a></div>{% endfor %}
+                    <td data-col="title">{% for event in row.events %}<div>{{ event.datetime_start|when }}</div>{% endfor %}</td>
+                    <td data-label="Nights">{% for event in row.events %}<div><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}</div>{% endfor %}
                         <div class="text-body-secondary">{{ row.events.0.location|or_dash }}</div>
                         {% if row.unlisted %}<span class="lnl-tag">Not on the films page</span>{% endif %}</td>
                     <td data-label="Film">
@@ -52,11 +52,13 @@
 {% endif %}
 {% if counts.all %}
 <div class="lnl-filters d-print-none">
-    <span class="lnl-filter-label" id="f-advertised">Show</span>
-    <div class="btn-group" role="group" aria-labelledby="f-advertised">
-        <a class="btn btn-outline-secondary{% if not advertised %} active" aria-current="true{% endif %}" href="?">All <span class="lnl-count">{{ counts.all }}</span></a>
-        <a class="btn btn-outline-secondary{% if advertised == 'yes' %} active" aria-current="true{% endif %}" href="?advertised=yes">Advertised <span class="lnl-count">{{ counts.yes }}</span></a>
-        <a class="btn btn-outline-secondary{% if advertised == 'no' %} active" aria-current="true{% endif %}" href="?advertised=no">Not advertised <span class="lnl-count">{{ counts.no }}</span></a>
+    <div class="lnl-filter">
+        <span class="lnl-filter-label" id="f-advertised">Show</span>
+        <div class="btn-group" role="group" aria-labelledby="f-advertised">
+            <a class="btn btn-outline-secondary{% if not advertised %} active" aria-current="true{% endif %}" href="?">All <span class="lnl-count">{{ counts.all }}</span></a>
+            <a class="btn btn-outline-secondary{% if advertised == 'yes' %} active" aria-current="true{% endif %}" href="?advertised=yes">Advertised <span class="lnl-count">{{ counts.yes }}</span></a>
+            <a class="btn btn-outline-secondary{% if advertised == 'no' %} active" aria-current="true{% endif %}" href="?advertised=no">Not advertised <span class="lnl-count">{{ counts.no }}</span></a>
+        </div>
     </div>
 </div>
 {% endif %}
@@ -70,7 +72,7 @@
                 <th scope="col"><span class="visually-hidden">Poster</span></th>
                 <th scope="col">Film</th>
                 <th scope="col">Presents</th>
-                <th scope="col">Nights</th>
+                <th scope="col" class="lnl-num">Nights</th>
                 <th scope="col">Shown</th>
             </tr>
         </thead>
@@ -81,7 +83,7 @@
                 <td data-col="title"><a href="{{ film_showing.get_absolute_url }}">{{ film_showing }}</a>
                     {% if film_showing.advertised %}<span class="lnl-tag lnl-tag-info">Advertised</span>{% endif %}</td>
                 <td data-label="Presents">{{ film_showing.presents|or_dash }}</td>
-                <td data-label="Nights">{{ film_showing.count }}</td>
+                <td class="lnl-num" data-label="Nights">{{ film_showing.count }}</td>
                 <td data-label="Shown">{% if film_showing.first %}{{ film_showing.first|day }}{% if film_showing.last|day != film_showing.first|day %} – {{ film_showing.last|day }}{% endif %}{% if film_showing.last >= now %} <span class="lnl-tag">Coming up</span>{% endif %}{% else %}{{ None|or_dash }}{% endif %}</td>
             </tr>
         {% endfor %}

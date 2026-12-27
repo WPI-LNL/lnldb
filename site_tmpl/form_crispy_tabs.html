@@ -6,11 +6,12 @@
     An event's form in parts (the Confirm step, a 2012 event's form): the form's layout holds its sections
     (data.forms.Section), listed at the left as on the event form. A 2019 event's services (or a gear rental's gear) are
     shown, not edited, in a part the page draws in ``before_save``, listed at the left as Services or Gear. The page
-    extending this one names its button in ``form_save``.
+    extending this one names its button in ``form_save``, and says what a refused form isn't in ``refused``.
 {% endcomment %}
 
-{% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
+{% block title %}{{ msg }} | {{ event }} | Lens and Lights at WPI{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{{ event }}</span>{% endblock %}
 {% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
 
 {% block page %}
@@ -22,9 +23,8 @@
     {% endif %}
     <form method="post" class="lnl-form-parts">
         {% include 'partials/_since_opened.html' %}
-        <div>
-            {% crispy form %}
-        </div>
+        {% block refused %}{% include 'partials/_form_refused.html' with what="The event" own_errors=True %}{% endblock %}
+        {% crispy form %}
         {% block before_save %}{% endblock %}
         <div class="lnl-form-actions lnl-form-actions-sticky">
             <input name="save" value="{% block form_save %}Save changes{% endblock %}" class="btn btn-primary" type="submit">

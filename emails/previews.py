@@ -16,6 +16,7 @@ from django.utils.formats import date_format
 from data.templatetags.lnldb_tags import format_range
 from emails import letters
 from emails.generators import render_text
+from meetings.models import clock, day_words
 
 
 class Person(NS):
@@ -113,7 +114,7 @@ SAMPLES = {sample.key: sample for sample in (
                             % date_format(_event().datetime_start, 'l, F j, Y')}),
     Sample('meeting-notice', 'Meeting notice', 'emails/email_notice', 'Meeting notice',
            lambda: {'object': _notice()}),
-    Sample('crew-list', 'Crew chief meeting crew list', 'emails/email_notice_cc', 'Crew list',
+    Sample('crew-list', 'Crew chief meeting crew list', 'emails/email_notice_cc', 'Lens and Lights crew list',
            lambda: {'object': _notice()}),
     Sample('transfer', 'Client handed over', 'emails/email_transfer', 'Client handover: SAB',
            lambda: {'object': NS(initiator=_member(), org=NS(name="Students' Activities Board"),
@@ -127,6 +128,16 @@ SAMPLES = {sample.key: sample for sample in (
 )}
 
 
+def sample_values(key):
+    """What a letter's placeholders are filled with here. A meeting notice's are its own sample meeting's, so its message
+    and its title give one day."""
+    values = letters.KINDS[key].sample
+    if key != 'meeting-notice':
+        return values
+    meeting = _notice().meeting
+    return dict(values, date=day_words(meeting.datetime), time=clock(meeting.datetime), place=meeting.location)
+
+
 def build(key, words=None):
     """One sample's subject, HTML and text, as ``(subject, html, text)``. KeyError if there is no such sample.
 
@@ -136,16 +147,19 @@ def build(key, words=None):
     template, subject, context = sample.template, sample.subject, sample.context()
     kind = letters.KINDS.get(key)
     if kind:
+        values = sample_values(key)
         saved_subject, body = words or (kind.subject, kind.body)
         if kind.subject is not None:
-            subject = letters.fill_subject(saved_subject or '', kind.sample)
+            subject = letters.fill_subject(saved_subject or '', values)
         if template == 'emails/email_letter':
-            context.update(letters.context(body, kind.sample))
+            context.update(letters.context(body, values))
         elif kind.part:
             context['letter_words'] = {key: (saved_subject, body)}  # drawn by {% letter %} in the template
         elif 'object' in context:
-            context['object'].subject, context['object'].message = subject, letters.fill(body, kind.sample)
+            context['object'].subject, context['object'].message = subject, letters.fill(body, values)
         else:
-            context['body'] = letters.fill(body, kind.sample)
+            context['body'] = letters.fill(body, values)
+    elif hasattr(context.get('object'), 'subject'):
+        subject = context['object'].subject  # the crew list's, written from its meeting
     context = dict(context, subject=subject)
     return subject, render_to_string(template + '.html', context), render_text(template + '.txt', context)

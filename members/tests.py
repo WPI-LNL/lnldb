@@ -314,8 +314,8 @@ class TrainingTests(ViewTestCase):
         self.assertEqual(recorded.expiration_date, timezone.localdate() + timedelta(days=365))
 
         # Nobody trains themselves, and a session can't be in the future
-        self.assertContains(self.client.post(url, data(trainees=[str(self.user.pk)])), 'cannot also be trained')
-        self.assertContains(self.client.post(url, data(date=timezone.localdate() + timedelta(days=1))), 'must not be in the future')
+        self.assertContains(self.client.post(url, data(trainees=[str(self.user.pk)])), 'can&#x27;t also be trained')
+        self.assertContains(self.client.post(url, data(date=timezone.localdate() + timedelta(days=1))), 'Pick today or an earlier date.')
 
     def test_session_pages(self):
         for name in ("members:training:sessions",):
@@ -384,7 +384,7 @@ class TrainingTests(ViewTestCase):
         # Someone trained in the session can't be made its trainer
         resp = self.client.post(url, {'training_type': self.training_type.pk, 'date': self.training.date,
                                       'trainer': str(self.user2.pk), 'record_anyway': 'on', 'save': 'Save'})
-        self.assertContains(resp, 'cannot also be its trainer')
+        self.assertContains(resp, 'can&#x27;t also be its trainer')
 
     def test_a_picker_value_that_is_no_number_is_refused_not_an_error_page(self):
         """Only a hand-altered post sends one: the form comes back and nothing is recorded."""
@@ -499,10 +499,10 @@ class TrainingTests(ViewTestCase):
         self.grant('revoke_training', 'view_training')
 
         # Nothing to restore yet
-        self.assertContains(self.client.get(restore, follow=True), 'not revoked')
+        self.assertContains(self.client.get(restore, follow=True), 'That training isn&#x27;t revoked.')
 
         # A reason is required
-        self.assertOk(self.client.get(revoke))
+        self.assertNotContains(self.client.get(revoke), 'btn-primary')
         self.assertContains(self.client.post(revoke, {'reason': ''}), 'This field is required')
         self.assertTrue(models.Trainee.objects.get(pk=self.trainee.pk).is_valid())
         self.assertRedirects(self.client.post(revoke, {'reason': 'Unsafe rigging'}),
@@ -527,7 +527,7 @@ class TrainingTests(ViewTestCase):
         # An expired record can't be revoked
         self.trainee.expiration_date = timezone.localdate() - timedelta(days=1)
         self.trainee.save()
-        self.assertContains(self.client.get(revoke, follow=True), 'not currently valid')
+        self.assertContains(self.client.get(revoke, follow=True), 'That training has expired')
 
     def test_profile_card_actions(self):
         self.grant('view_training', 'change_trainee', 'revoke_training')
@@ -607,7 +607,7 @@ class TrainingTests(ViewTestCase):
             training_type=self.training_type, date=timezone.localdate(), recorded_by=self.user)
         models.Trainee.objects.create(training=second, person=self.user2)
         resp = self.client.get(reverse("members:authorization"))
-        self.assertContains(resp, self.user2.email, count=1)
+        self.assertContains(resp, 'mailto:%s' % self.user2.email, count=1)
 
         # Not once their own record has expired
         models.Trainee.objects.filter(person=self.user2).update(expiration_date=timezone.localdate() - timedelta(days=1))
@@ -621,7 +621,7 @@ class AuthorizationPageTests(ViewTestCase):
     def test_an_empty_list_says_so_with_no_heading_over_nothing(self):
         page = self.client.get(reverse("members:authorization"))
         self.assertContains(page, "No authorized callers on record.")
-        self.assertContains(page, "No one is trained and authorized on record.")
+        self.assertContains(page, "Nobody is trained and authorized on record.")
         self.assertNotContains(page, "<thead")
 
     def test_a_name_links_to_the_profile_only_for_who_may_open_one(self):
@@ -636,7 +636,7 @@ class AuthorizationPageTests(ViewTestCase):
         self.assertContains(page, officer.name)
         self.assertNotContains(page, url)
         self.assertContains(page, "Facilities Liaison and Example Officer")
-        self.assertContains(page, "Active Member and Authorized Caller", count=1)
+        self.assertContains(page, "Active member and authorized caller", count=1)
         self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
         page = self.client.get(reverse("members:authorization"))
         self.assertContains(page, '<a href="%s">%s</a>' % (url, officer.name), html=True)

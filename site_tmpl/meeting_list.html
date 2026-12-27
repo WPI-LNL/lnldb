@@ -24,14 +24,14 @@
                 {% endfor %}
             </ul>
         {% else %}
-            <p class="lnl-empty">No meetings are scheduled.{% if perms.meetings.create_mtg %} <a href="{% url 'meetings:new' %}">Schedule one</a>.{% endif %}</p>
+            <p class="lnl-empty">No meetings are scheduled.{% if perms.meetings.create_mtg %} <a href="{% url 'meetings:new' %}">Add one</a>.{% endif %}</p>
         {% endif %}
     </section>
 
     <section class="lnl-section" aria-labelledby="mtg-past">
         <h2 class="lnl-section-title" id="mtg-past">Past meetings</h2>
         {% if past %}
-            <div class="table-responsive">
+            <div class="lnl-table-wrap">
                 <table class="table table-sm table-hover align-middle lnl-table">
                     <thead>
                         <tr>

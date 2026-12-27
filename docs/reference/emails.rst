@@ -54,7 +54,8 @@ in the ``unsub`` block.
 
 - **Styles are inline.** Gmail, Outlook and phone clients each drop some or all of a ``<style>`` block, so every style
   that matters is written on the element. The block in the base only declares the light color scheme and adds the
-  phone padding and the link color. An email with a table of its own adds its phone rules in the ``phone_styles`` block.
+  phone padding, the link color and how a table of events (``lnl-events``: a meeting notice's, a crew list's) stacks on
+  a phone, with a label only the stack needs in ``lnl-phone``.
   An email takes its pieces from ``site_tmpl/emails/parts/``: ``title.html``, ``heading.html``, ``button.html`` (the
   yellow button) and ``event.html`` with ``event.txt`` (an event's name, place, times, services and link; ``client``
   adds who is billed). Don't write a new style in an email's own template.
@@ -76,12 +77,15 @@ in the ``unsub`` block.
   reads its headings. Only a table that lays the email out carries it.
 - **Paying a bill.** Its email has the *Pay with Workday* button only for an event with the Workday form
   (``workday_form_hash``). One from the old system has none.
+- **People are First Last** in what a client or the public reads (a crew list, a handover): ``get_full_name``, so a
+  nickname stays in the club.
 - **Email addresses are** ``mailto:`` links. The opt-out link is in *Club details*: ``https://lnl.wpi.edu/legal/opt-out``. It must not
   have a trailing slash, because the version with the slash is a broken page (#995).
 
 **The preview**, under People, *Emails* (``/email/preview/``, any officer or superuser; whoever may edit a letter also opens that letter's own preview), draws every email with
 invented data from ``emails/previews.py``: the HTML in a frame, a link to it without its ``<style>`` block (what a
-client that drops it shows), and the text part. Nothing is sent. A new template named
+client that drops it shows), and the text part. The Slack welcome is no email, so only its words are shown. Nothing is
+sent. A new template named
 ``site_tmpl/emails/email_*.html`` needs a sample there, or ``emails.tests`` fails (the Treasurer's billing digest, in
 ``site_tmpl/finance/emails/``, is named in that test, and a template put anywhere else must be added to it by hand);
 the same tests check that every email renders, loads nothing from elsewhere, fits a phone and has a clean text part.

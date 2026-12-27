@@ -9,13 +9,7 @@
 
 {% block page %}
     {% include 'finance/partials/_charge_warnings.html' %}
-    <div class="row">
-        <div class="col-md-9">
-            <div class="card">
-                <div class="card-body">
-                    {% crispy form %}
-                </div>
-            </div>
-        </div>
+    <div class="lnl-form-page">
+        {% crispy form %}
     </div>
 {% endblock %}

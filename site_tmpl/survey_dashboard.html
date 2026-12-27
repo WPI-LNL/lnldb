@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load gpa_scale_emoji projection_marks static %}
+{% load gpa_scale_emoji lnldb_tags projection_marks static %}
 
 {% block title %}Surveys | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Surveys{% endblock %}
@@ -19,27 +19,30 @@
         <div class="row">
             <div class="col-xl-6">
                 {% for area in areas %}
-                    <h2 class="lnl-section-title">{{ area.label }}</h2>
-                    <div class="mb-4">{{ area.chart.as_html }}</div>
+                    <section class="lnl-section">
+                        <h2 class="lnl-section-title">{{ area.label }}</h2>
+                        <div class="lnl-chart">{{ area.chart.as_html }}</div>
+                    </section>
                 {% endfor %}
             </div>
             <div class="col-xl-6">
+                <section class="lnl-section">
                 <h2 class="lnl-section-title">Events in the past year</h2>
                 <div class="lnl-table-wrap">
-                <table class="table lnl-table lnl-stack-table">
+                <table class="table table-hover lnl-table lnl-stack-table event-list">
                     <thead>
                         <tr>
                             <th scope="col">Event</th>
-                            <th scope="col">Start</th>
-                            {% for area in areas %}<th scope="col" class="text-end">{{ area.label }}</th>{% endfor %}
+                            <th scope="col">Starts</th>
+                            {% for area in areas %}<th scope="col" class="lnl-num">{{ area.label }}</th>{% endfor %}
                         </tr>
                     </thead>
                     <tbody>
                         {% projection_rows events as films %}
                         {% for event, composites in survey_composites %}
                             <tr class="{{ event|projection_class:films }}">
-                                <td data-col="title"><a href="{% url 'events:detail' event.id %}#survey">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
-                                <td class="text-nowrap" data-label="Start">{{ event.datetime_start|date:"M j, Y" }}</td>
+                                <td data-col="event_name"><a href="{% url 'events:detail' event.id %}#survey">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
+                                <td class="text-nowrap" data-label="Starts">{{ event.datetime_start|day }}</td>
                                 <td class="lnl-num" data-label="VP">{{ composites.vp|gpa_scale_clean }}</td>
                                 <td class="lnl-num" data-label="Crew">{{ composites.crew|gpa_scale_clean }}</td>
                                 <td class="lnl-num" data-label="Price list">{{ composites.pricelist|gpa_scale_clean }}</td>
@@ -49,7 +52,10 @@
                     </tbody>
                 </table>
                 </div>
+                </section>
             </div>
         </div>
+    {% else %}
+        <p class="lnl-empty-state">No survey answers in the past year.</p>
     {% endif %}
 {% endblock %}

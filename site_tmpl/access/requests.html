@@ -9,7 +9,7 @@
 
 {% block page %}
 <p class="text-body-secondary">The Student Activities Office sends the request file to WPI.</p>
-<section class="mb-4" aria-labelledby="to-send">
+<section class="lnl-section" aria-labelledby="to-send">
     <h2 class="lnl-section-title" id="to-send">To send <span class="lnl-count">{{ rows|length }}</span></h2>
     {% if rows %}
     <form method="post">
@@ -17,8 +17,8 @@
         <div class="lnl-table-wrap">
         <table class="table table-hover align-middle lnl-table lnl-stack-table">
             <thead><tr>
-                <th><span class="visually-hidden">Send</span></th>
-                <th>Name</th><th>WPI ID</th><th>Level</th><th>Ends</th><th>Asks to</th>
+                <th scope="col" style="width:32px;"><span class="visually-hidden">Send</span></th>
+                <th scope="col">Name</th><th scope="col">WPI ID</th><th scope="col">Level</th><th scope="col">Ends</th><th scope="col">Asks to</th>
             </tr></thead>
             <tbody>
             {% for row in rows %}
@@ -43,20 +43,20 @@
         <button type="submit" class="btn btn-primary">Make the request file</button>
     </form>
     {% else %}
-        <p class="lnl-empty-state">Nothing is waiting to be sent. Access set to <em>To request</em> or <em>To remove</em> shows here.</p>
+        <p class="lnl-empty">Nothing is waiting to be sent. Access set to <em>To request</em> or <em>To remove</em> shows here.</p>
     {% endif %}
 </section>
 
-<section aria-labelledby="sent">
+<section class="lnl-section" aria-labelledby="sent">
     <h2 class="lnl-section-title" id="sent">Sent</h2>
     {% if requests %}
     <div class="lnl-table-wrap">
     <table class="table table-hover align-middle lnl-table lnl-stack-table">
-        <thead><tr><th>Made</th><th>By</th><th class="lnl-num">Lines</th><th>Waiting for WPI</th></tr></thead>
+        <thead><tr><th scope="col">Made</th><th scope="col">By</th><th scope="col" class="lnl-num">Lines</th><th scope="col">Waiting for WPI</th></tr></thead>
         <tbody>
         {% for each in requests %}
             <tr>
-                <td data-col="title"><a href="{{ each.get_absolute_url }}">{{ each.made_on|when }}</a></td>
+                <td data-col="title"><a href="{{ each.get_absolute_url }}">{{ each.made_on }}</a></td>
                 <td data-label="By">{{ each.made_by }}</td>
                 <td class="lnl-num" data-label="Lines">{{ each.size }}</td>
                 <td data-label="Waiting for WPI">{% if each.waiting %}<span class="lnl-tag lnl-tag-info">{{ each.waiting }} waiting</span>{% else %}<span class="lnl-tag lnl-tag-ok">All answered</span>{% endif %}</td>
@@ -66,7 +66,7 @@
     </table>
     </div>
     {% else %}
-        <p class="lnl-empty-state">No requests made yet.</p>
+        <p class="lnl-empty">No requests made yet.</p>
     {% endif %}
 </section>
 {% endblock %}

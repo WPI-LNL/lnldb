@@ -5,87 +5,72 @@
 
 {% block area_bar %}{% endblock %}
 
-{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
+{# The record, unless the way back already names it. #}
+{% block page_sub %}{% if title_of != back_label %}<a href="{{ record_url }}">{{ title_of }}</a>{% endif %}{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-7">
-            <div class="card">
-                <div class="card-body">
-                    {% include 'finance/partials/_overrides_note.html' %}
-                    {% if isd and bill.isd_number %}
-                        <div class="alert alert-info">
-                            ISD {{ bill.isd_number }} was recorded{% if bill.isd_entered_by %} by
-                            {{ bill.isd_entered_by }}{% endif %}, created
-                            in Workday on {{ bill.isd_entered_on|date:"M j, Y" }}. Change it below, or remove it if it was
-                            entered by mistake or canceled in Workday.
-                        </div>
+    <div class="lnl-form-page">
+        {% include 'finance/partials/_overrides_note.html' %}
+        {% if isd and bill.isd_number %}
+            <div class="alert alert-info">
+                ISD {{ bill.isd_number }} was recorded{% if bill.isd_entered_by %} by
+                {{ bill.isd_entered_by }}{% endif %}, created
+                in Workday on {{ bill.isd_entered_on|date:"M j, Y" }}. Change it below, or remove it if it was
+                entered by mistake or canceled in Workday.
+            </div>
+        {% endif %}
+        {% if item.worktag_disagrees %}
+            <div class="alert alert-warning">
+                The bill has {{ bill.worktag_charged }} recorded, but the client's form says
+                {{ item.client_worktag.0 }}. Check with the client which one to charge.
+            </div>
+        {% endif %}
+        <p class="text-body-secondary">
+            {% if isd %}
+                The ISD number is the one Workday shows when the ISD is created, and the payment carries it in the
+                Workday export. Recording it marks the bill's events entered into Workday, which stops the client
+                changing the worktag.
+            {% else %}
+                For a client who sent the worktag by email instead of on the bill's form. A multi-bill has no form, so
+                its worktag is always entered here. To go ahead before the client confirms it, leave the box unticked
+                and say why.
+            {% endif %}
+        </p>
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">The bill</h2>
+                <a class="lnl-card-note" href="{{ item.pdf_url }}" target="_blank" rel="noopener">Bill PDF</a>
+            </div>
+            <table class="table lnl-facts-table">
+                <tbody>
+                    <tr><th scope="row">Bill</th><td><a href="{{ item.url }}">{{ item.name }}</a>{% if item.is_multibill %} <span class="lnl-tag">Multi-bill</span>{% endif %}</td></tr>
+                    <tr><th scope="row">Client</th><td>{{ item.client.retname|or_dash }}</td></tr>
+                    <tr><th scope="row">Billed</th><td>{{ bill.amount|money }} on {{ bill.date_billed|date:"M j, Y" }}</td></tr>
+                    <tr><th scope="row">Last sent</th><td>{{ item.last_sent|date:"M j, Y"|default:"Never" }}{% if item.sent_by_hand %}, not by email{% endif %}</td></tr>
+                    {% if item.is_multibill %}
+                        <tr><th scope="row">Events</th><td>{% for event in item.events %}{{ event.event_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>
                     {% endif %}
-                    {% if item.worktag_disagrees %}
-                        <div class="alert alert-warning">
-                            The bill has {{ bill.worktag_charged }} recorded, but the client's form says
-                            {{ item.client_worktag.0 }}. Check with the client which one to charge.
-                        </div>
+                    {% if isd %}
+                        <tr><th scope="row">Memo</th><td>{{ item.memo }}</td></tr>
+                        <tr><th scope="row">Requester</th><td>{% with person=item.requester %}{% if person %}{{ person.get_full_name|default:person.username }}{% if person.email %} ({{ person.email }}){% endif %}{% else %}<span class="lnl-na">—</span>{% endif %}{% endwith %}</td></tr>
                     {% endif %}
-                    <form method="post">
-                        {% csrf_token %}
-                        {% include 'finance/partials/_override_box.html' %}
-                        {% crispy form %}
-                        <div class="text-end">
-                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
-                            {% if isd and bill.isd_number %}
-                                {# Posts the form below: Enter in a box presses the first button of its own form. #}
-                                <button type="submit" form="fin-isd-remove" name="remove-isd" class="btn btn-link text-danger">Remove the ISD</button>
-                            {% endif %}
-                            <button type="submit" class="btn btn-primary">{% if isd %}Record ISD{% else %}Record worktag{% endif %}</button>
-                        </div>
-                    </form>
-                    {% if isd and bill.isd_number %}<form method="post" id="fin-isd-remove">{% csrf_token %}</form>{% endif %}
-                </div>
-            </div>
+                </tbody>
+            </table>
         </div>
-        <div class="col-md-5">
-            <div class="card">
-                <div class="card-header">The bill</div>
-                <div class="card-body">
-                    <dl class="fin-kv">
-                        <dt>Bill</dt>
-                        <dd><a href="{{ item.url }}">{{ item.name }}</a>{% if item.is_multibill %} <span class="lnl-tag">Multi-bill</span>{% endif %}</dd>
-                        <dt>Client</dt>
-                        <dd>{{ item.client.retname|or_dash }}</dd>
-                        <dt>Billed</dt>
-                        <dd>{{ bill.amount|money }} on {{ bill.date_billed|date:"M j, Y" }}</dd>
-                        <dt>Last sent</dt>
-                        <dd>{{ item.last_sent|date:"M j, Y"|default:"never" }}{% if item.sent_by_hand %}, not by email{% endif %}</dd>
-                        {% if item.is_multibill %}
-                            <dt>Events</dt>
-                            <dd>{% for event in item.events %}{{ event.event_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
-                        {% endif %}
-                        {% if isd %}
-                            <dt>Memo</dt>
-                            <dd>{{ item.memo }}</dd>
-                            <dt>Requester</dt>
-                            <dd>{% with person=item.requester %}{% if person %}{{ person.get_full_name|default:person.username }}{% if person.email %} ({{ person.email }}){% endif %}{% else %}<span class="lnl-na">—</span>{% endif %}{% endwith %}</dd>
-                        {% endif %}
-                    </dl>
-                    <p class="m-0 mt-2"><a href="{{ item.pdf_url }}" target="_blank" rel="noopener">Bill PDF</a></p>
-                </div>
+        <form method="post">
+            {% csrf_token %}
+            {% include 'finance/partials/_override_box.html' %}
+            {% crispy form %}
+            <div class="lnl-form-actions">
+                <button type="submit" class="btn btn-primary">{% if not isd %}Enter worktag{% elif bill.isd_number %}Save changes{% else %}Record ISD{% endif %}</button>
+                <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
+                {% if isd and bill.isd_number %}
+                    {# Posts the form below: Enter in a box presses the first button of its own form. #}
+                    <button type="submit" form="fin-isd-remove" name="remove-isd" class="btn btn-link text-danger ms-auto">Remove the ISD</button>
+                {% endif %}
             </div>
-            <div class="card">
-                <div class="card-body">
-                    <p class="text-body-secondary m-0">
-                        {% if isd %}
-                            The ISD number is the one Workday shows when the ISD is created, such as 25000001-ISD. It
-                            is the same number the payment carries in the Workday export. Recording it marks the
-                            bill's events entered into Workday, which stops the client changing the worktag.
-                        {% else %}
-                            For a client who replied with the worktag by email instead of using the bill's form. A
-                            multi-bill has no form, so its worktag is always entered here. The bill is then ready for
-                            its ISD. To go ahead before the client confirms it, leave the box unticked and say why.
-                        {% endif %}
-                    </p>
-                </div>
-            </div>
-        </div>
+        </form>
+        {% if isd and bill.isd_number %}<form method="post" id="fin-isd-remove">{% csrf_token %}</form>{% endif %}
     </div>
 {% endblock %}

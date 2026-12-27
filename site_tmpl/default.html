@@ -1,14 +1,14 @@
 {% extends 'base_admin.html' %}
 
-{% block title %}{{title}} | Lens and Lights at WPI{% endblock %}
+{% block title %}{{ title }} | Lens and Lights at WPI{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
 
 {% block page %}
     <div class="row">
         <div class="col-md-8">
-            <p class="mb-3">{{ message }} <a href="{{ link }}">{{ link_desc }}</a></p>
+            <p class="mb-3">{{ message }} <a href="{{ link }}">{{ link_desc }}</a>.</p>
             {% if EXIT_BTN %}
-            <a class="btn btn-outline-secondary" href="{% url 'home' %}">Exit</a>
+            <a class="btn btn-outline-secondary" href="{% url 'home' %}">Home</a>
             {% endif %}
         </div>
     </div>

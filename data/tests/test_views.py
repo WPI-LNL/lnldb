@@ -134,8 +134,8 @@ class ErrorPreviewTests(ViewTestCase):
         from data.views import error_preview
         request = RequestFactory().get('/')
         request.user = self.user
-        for code, words in (('403', 'Please take a step back'), ('404', 'What are you looking for?'),
-                            ('405', "That can't be done here"), ('500', "I don't know what went wrong!")):
+        for code, words in (('403', "You can't open this page"), ('404', "There's no page here"),
+                            ('405', "That can't be done here"), ('500', 'Something went wrong')):
             response = error_preview(request, code)
             self.assertEqual(response.status_code, int(code))
             self.assertIn(words, response.content.decode())

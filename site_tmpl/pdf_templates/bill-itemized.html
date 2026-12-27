@@ -3,6 +3,7 @@
 {% load tz %}
 {% load lnldb_tags %}
 {% load subtract %}
+{% load finance_extras %}
 {% block body %}
 {% club_details as club %}
 {% comment %}
@@ -32,7 +33,7 @@
                 <td class="head">
                     <h1 class="megatext">{{ document }}</h1>
                     <h2 class="subtext">{{ event.event_name }}</h2>
-                    <p class="subtext"><b>Generated Date:</b> {% now "M j, Y" %}</p>
+                    <p class="subtext"><b>Generated date:</b> {% now "M j, Y" %}</p>
                 </td>
                 </tr>
             </table>
@@ -40,19 +41,19 @@
                 <tr>
                     <td width="100"><b>Location:</b></td>
                     <td width="300">{{ event.location }}</td>
-                    <td width="75">{% if event.datetime_setup_complete %}<b>Setup By:</b>{% endif %}</td>
+                    <td width="75">{% if event.datetime_setup_complete %}<b>Set up by:</b>{% endif %}</td>
                     <td width="200">{% if event.datetime_setup_complete %}{{ event.datetime_setup_complete|localtime }}{% endif %}</td>
                 </tr>
                 <tr>
                     <td><b>Organization:</b></td>
                     <td>{{ event.org.all|join:", " }}</td>
-                    <td><b>{% if event.time_unknown %}Event Date:{% else %}Event Start:{% endif %}</b></td>
+                    <td><b>{% if event.time_unknown %}Event date:{% else %}Event start:{% endif %}</b></td>
                     <td>{% if event.time_unknown %}{{ event.datetime_nice }}{% else %}{{ event.datetime_start|localtime }}{% endif %}</td>
                 </tr>
                 <tr>
-                    <td>{% if event.worktag %}<b>Billed Account:</b>{% endif %}</td>
+                    <td>{% if event.worktag %}<b>Billed account:</b>{% endif %}</td>
                     <td>{{ event.worktag|default_if_none:"" }}</td>
-                    <td>{% if not event.time_unknown %}<b>Event End:</b>{% endif %}</td>
+                    <td>{% if not event.time_unknown %}<b>Event end:</b>{% endif %}</td>
                     <td>{% if not event.time_unknown %}{{ event.datetime_end|localtime }}{% endif %}</td>
                 </tr>
             </table>
@@ -69,40 +70,40 @@
                     {% for service_instance in event.serviceinstance_set.all %}
                     <tr>
                         <td>{{ service_instance.service }}</td>
-                        <td class="align-right" width="50">$ {{ service_instance.cost|floatformat:2 }}</td>
+                        <td class="align-right" width="50">{{ service_instance.cost|floatformat:2|invoice_money }}</td>
                     </tr>
                     {% endfor %}
                 {% else %}
                     {% for service in event.eventservices %}
                     <tr>
                         <td>{{ service }}</td>
-                        <td class="align-right" width="50">$ {{ service.base_cost|floatformat:2 }}</td>
+                        <td class="align-right" width="50">{{ service.base_cost|floatformat:2|invoice_money }}</td>
                     </tr>
                     {% endfor %}
                 {% endif %}
 
                 {% for cat, cat_e in extras.items %}
                 <tr>
-                    <td>{{ cat }} Extras</td>
+                    <td>{{ cat }} extras</td>
                     <td></td>
                 </tr>
                 {% for e in cat_e %}
                 <tr>
                     <td>&nbsp;&nbsp;&nbsp;&nbsp;{{ e }} [x{{ e.quant }}]</td>
-                    <td class="align-right">$ {{ e.totalcost|floatformat:2 }}</td>
+                    <td class="align-right">{{ e.totalcost|floatformat:2|invoice_money }}</td>
                 </tr>
                 {% endfor %}
                 {% endfor %}
                 {% if event.oneoffs %}
                 <tr>
-                    <td>Additional Fees</td>
+                    <td>Additional fees</td>
                     <td></td>
                 </tr>
                 {% for fee in event.oneoffs %}
                 <tr>
 
                     <td>&nbsp;&nbsp;&nbsp;&nbsp;{{ fee.key_name }} [{{ fee.key_value|floatformat:2}}x{{ fee.key_quantity }}]</td>
-                    <td class="align-right">$ {{ fee.totalcost|floatformat:2 }}</td>
+                    <td class="align-right">{{ fee.totalcost|floatformat:2|invoice_money }}</td>
                 </tr>
                 {% endfor %}
                 {% endif %}
@@ -111,11 +112,11 @@
         <table class="line-items">
                 <tr>
                     <td>Subtotal</td>
-                    <td width="50" class="align-right">$ {{ event.cost_total_pre_discount|floatformat:2 }}</td>
+                    <td width="50" class="align-right">{{ event.cost_total_pre_discount|floatformat:2|invoice_money }}</td>
                 </tr>
                 <tr>
-                    <td>Combo Event Discount</td>
-                    <td class="align-right">-$ {{ event.discount_value|floatformat:2 }}</td>
+                    <td>Combo event discount</td>
+                    <td class="align-right">-{{ event.discount_value|floatformat:2|invoice_money }}</td>
                 </tr>
         </table><hr>
         {% endif %}
@@ -123,15 +124,15 @@
         {% if is_event2019 and event.is_sga_funded %}
         <table class="line-items">
                 <tr>
-                    <td>SGA-funded Student Organization</td>
-                    <td width="50" class="align-right">-$ {{ event.cost_total_pre_sga|sub:event.cost_total|floatformat:2 }}</td>
+                    <td>SGA-funded student organization</td>
+                    <td width="50" class="align-right">-{{ event.cost_total_pre_sga|sub:event.cost_total|floatformat:2|invoice_money }}</td>
                 </tr>
         </table><hr>
         {% endif %}
         <table class="line-items">
                  <tr>
-                    <td><b>***EVENT TOTAL***</b></td>
-                    <td class="align-right" width="50"><b>$ {{ event.cost_total|floatformat:2 }}</b></td>
+                    <td><b>Grand total</b></td>
+                    <td class="align-right" width="50"><b>{{ event.cost_total|floatformat:2|invoice_money }}</b></td>
                 </tr>
             </table>
         <hr>

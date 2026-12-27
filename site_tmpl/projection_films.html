@@ -1,6 +1,6 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
-{% load projection_marks %}
+{% load projection_marks status_marks %}
 {% comment %}
     The films (events.models.HAS_PROJECTION). Every row here has the purple bar, because that is
     what it means on every other list of events.
@@ -29,15 +29,15 @@
         {% projection_rows events as films %}
         {% for event in events %}
             <tr class="{% if event.cancelled %}event-status-{{ event.status|slugify }} {% endif %}{{ event|projection_class:films }}">
-                <td data-col="event_name"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
-                    {% if event.cancelled %}<span class="lnl-status lnl-status-off"><span class="bi bi-slash-circle" aria-hidden="true"></span>{% if event.costs_billed %}Canceled · {% endif %}{{ event.status }}</span>
-                    {% elif not event.approved %}<span class="lnl-tag lnl-tag-warn">Awaiting approval</span>{% endif %}
+                <td data-col="event_name"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}
+                    {% if event.cancelled %}<span class="lnl-status lnl-status-off">{{ event|off_mark }}{{ event.status }}</span>
+                    {% elif not event.approved %}<span class="lnl-tag lnl-tag-warn">Not confirmed yet</span>{% endif %}
                     {% if event.is_test %}<span class="lnl-tag">{{ event.kind }}</span>{% endif %}</td>
                 <td data-label="Showing">{{ event.datetime_nice }}</td>
                 <td data-label="Location">{{ event.location }} ({{ event.location.building.shortname }})</td>
                 <td data-label="Crew chief">
                     {# Pre-2019 events keep their chiefs on the event itself. #}
-                    {% for chief in event.crew_chief.all %}{% if not forloop.first %}, {% endif %}{% if perms.accounts.view_member %}<a href="{% url 'accounts:detail' chief.pk %}">{{ chief }}</a>{% else %}{{ chief }}{% endif %}{% empty %}{% for lead in event.chiefs %}{% if not forloop.first %}, {% endif %}{% if perms.accounts.view_member %}<a href="{% url 'accounts:detail' lead.person.pk %}">{{ lead.person }}</a>{% else %}{{ lead.person }}{% endif %}{% empty %}{% if past %}{{ None|or_dash }}{% else %}None yet{% endif %}{% endfor %}{% endfor %}
+                    {% for chief in event.crew_chief.all %}{% if not forloop.first %}, {% endif %}{% person_link chief opens %}{% empty %}{% for lead in event.chiefs %}{% if not forloop.first %}, {% endif %}{% person_link lead.person opens %}{% empty %}{{ None|or_dash }}{% endfor %}{% endfor %}
                 </td>
             </tr>
         {% endfor %}

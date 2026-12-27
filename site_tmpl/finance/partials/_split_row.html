@@ -25,7 +25,7 @@
             <div class="mb-3 fin-cell-group">{{ form.fr_request }}</div>
             <div class="mb-3 fin-cell-group">{{ form.fr_line_target }}</div>
             <div class="mb-3 fin-cell-group" title="{{ form.allow_cross_year_fr.help_text }}">
-                <label class="fin-inline-check">{{ form.allow_cross_year_fr }} Charge another year</label>
+                <div class="form-check form-switch">{{ form.allow_cross_year_fr }}<label class="form-check-label" for="{{ form.allow_cross_year_fr.id_for_label }}">Charge another year</label></div>
             </div>
             {% comment %}
                 Spending names the line. The request

@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.urls import reverse
 from . import generators
 from .models import Letter
-from accounts.models import MembershipSettings
+from accounts.models import MembershipSettings, User
 from events.models import Category
 from events.tests.generators import Event2019Factory
 from finance.models import Billing
@@ -156,11 +156,34 @@ class EmailLookTests(TestCase):
                 self.assertIn('Vote on the truck (https://example.com/truck).', text)
                 self.assertNotIn('**', text)
 
+    def test_a_notice_says_when_its_meeting_is(self):
+        """A message with no time in it left the time out of the whole email."""
+        for part in previews.build('meeting-notice', ('Meeting', 'Come along.'))[1:]:
+            self.assertRegex(part, r'Meeting notice for \w+, [^<]*7:00\sPM in Campus Center 219')
+
+    def test_what_leaves_the_club_has_no_nicknames(self):
+        """Anyone with the link reads a crew list's page, and a handover goes to the client."""
+        person = User(first_name='Riley', last_name='Moss', nickname='Mossy')
+        notice = previews._notice()
+        notice.reverse_ordered_events[0].chiefs[0].person = person
+        transfer = previews.SAMPLES['transfer'].context()
+        transfer['object'].initiator = transfer['object'].old_user_in_charge = transfer['object'].new_user_in_charge = person
+        for template, context in (('email_notice_cc', {'object': notice}), ('email_transfer', transfer)):
+            for ending in ('.html', '.txt'):
+                drawn = render_to_string('emails/%s%s' % (template, ending), context)
+                self.assertIn('Riley Moss', drawn)
+                self.assertNotIn('Mossy', drawn)
+                # Someone with no name yet is their username, never a blank
+                person.first_name = person.last_name = ''
+                person.username = 'rmoss'
+                self.assertIn('[rmoss]', render_to_string('emails/%s%s' % (template, ending), context))
+                person.first_name, person.last_name = 'Riley', 'Moss'
+
     def test_a_table_of_events_is_read_out_as_a_table(self):
         """Only a table that lays the email out is role="presentation": one with headings keeps them for a screen reader."""
         for key in previews.SAMPLES:
             with self.subTest(key):
-                self.assertNotRegex(previews.build(key)[1], r'<table role="presentation"[^>]*>\s*<tr>\s*<th')
+                self.assertNotRegex(previews.build(key)[1], r'<table role="presentation"[^>]*>\s*<tr[^>]*>\s*<th')
         self.assertIn('<th', previews.build('billing-digest')[1])  # finance's digest is all tables of this kind
 
     def test_the_opt_out_link_has_no_slash(self):
@@ -279,7 +302,7 @@ class LetterTests(TestCase):
     def test_the_meeting_notice_preview_uses_the_letter(self):
         subject, html, text = previews.build('meeting-notice', ('{meeting_type} soon', 'Come on {date}.'))
         self.assertEqual(subject, 'General soon')
-        self.assertIn('Come on Wednesday, January 14.', text)
+        self.assertIn('Come on %s.' % previews.sample_values('meeting-notice')['date'], text)
 
 
 class WelcomeNumbersTests(TestCase):
@@ -347,6 +370,17 @@ class EmailPreviewPageTests(ViewTestCase):
         self.assertEqual(self.client.get(reverse('emails:preview', args=['nothing'])).status_code, 404)
         self.assertEqual(mail.outbox, [])
 
+    def test_a_slack_message_is_not_drawn_as_an_email(self):
+        from django.contrib.auth.models import Group
+        self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
+        page = self.client.get(reverse('emails:preview', args=['slack-welcome']))
+        self.assertContains(page, 'Its words, as typed')
+        self.assertNotContains(page, '<iframe')
+        drawn = self.client.get(reverse('emails:preview-html', args=['slack-welcome']))
+        self.assertContains(drawn, '*Default channels*')
+        self.assertContains(drawn, '&gt;*Reply in threads.*')  # typed text, never HTML
+        self.assertNotContains(drawn, 'Contact us')
+
     def test_others_are_refused(self):
         self.assertEqual(self.client.get(reverse('emails:preview-list')).status_code, 403)
         self.assertEqual(self.client.get(reverse('emails:preview-html', args=['welcome'])).status_code, 403)
@@ -396,7 +430,7 @@ class LetterEditorTests(ViewTestCase):
         Letter.objects.filter(key='welcome').update(subject='Hello {first_name}')
         response = self.client.get(reverse('emails:preview-list'))
         self.assertContains(response, 'Hello Jordan')
-        self.assertContains(response, 'General meeting on Wednesday, January 14')
+        self.assertContains(response, 'General meeting on %s' % previews.sample_values('meeting-notice')['date'])
 
     def test_a_wrong_placeholder_needs_save_anyway(self):
         from emails.models import Letter
@@ -462,7 +496,8 @@ class LetterEditorTests(ViewTestCase):
         with open(finders.find('js/letter-editor.js'), encoding='utf8') as script:
             script = script.read()
         self.assertIn('if (html && mine === turn) frame.srcdoc = html;', script)
-        self.assertIn('.catch(function () { if (mine === turn) shown = null; })', script)
+        self.assertIn('.catch(function () { if (mine === turn) { shown = null; said.textContent = OLD; } })', script)
+        self.assertIn("if (mine === turn) said.textContent = html ? '' : OLD;", script)
 
     def test_the_script_asks_only_for_words_the_preview_does_not_show(self):
         """A browser showed it: every arrow key in the box asked for the preview again, though nothing had changed. And

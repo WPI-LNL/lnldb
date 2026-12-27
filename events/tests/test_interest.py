@@ -184,7 +184,7 @@ class InterestTests(ViewTestCase):
         self.allow('see_crew_interest')
         PositionInterest.objects.create(position=self.lead, person=self.user)
         url = reverse('events:position-candidates', args=[self.lead.pk])
-        self.assertNotContains(self.client.get(url), 'Give it to them')
+        self.assertNotContains(self.client.get(url), '>Assign</button>')
         self.assertEqual(self.client.post(url, {'person': self.user.pk}).status_code, 403)
 
     def test_the_board_names_nobody(self):
@@ -192,6 +192,9 @@ class InterestTests(ViewTestCase):
         page = self.client.get(reverse('events:open-positions-board'))
         self.assertContains(page, 'Gala')
         self.assertNotContains(page, 'Wanda')
+        self.assertNotContains(page, 'lnl-row-projection')
+        self.show('A film', 5, kind=EventKind.for_purpose(EventKind.Purpose.FILM))
+        self.assertContains(self.client.get(reverse('events:open-positions-board')), 'lnl-row-projection', 1)
 
     def test_nobody_can_make_a_position_on_an_event_that_wants_none(self):
         rental = EventKind.objects.get(name='Rental')

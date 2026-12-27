@@ -81,13 +81,22 @@ def pickers_take_only_row_ids():
     that takes several goes on without it.
 
     A name typed and never picked is an error (``UNPICKED``), and comes back in the box. A post with only the ids, a
-    box whose name was picked and a box left empty are not."""
+    box whose name was picked and a box left empty are not.
+
+    A picker has no help unless it is given some: its box's placeholder says what the library's "Enter text to
+    search." does."""
     from ajax_select import registry
     from ajax_select.fields import (AutoCompleteSelectField, AutoCompleteSelectMultipleField,
                                     AutoCompleteSelectMultipleWidget, AutoCompleteSelectWidget)
     draw, draw_many, clean_one, clean_several, changed = (
         AutoCompleteSelectWidget.render, AutoCompleteSelectMultipleWidget.render, AutoCompleteSelectField.clean,
         AutoCompleteSelectMultipleField.clean, AutoCompleteSelectMultipleField.has_changed)
+
+    def without_library_help(make):
+        def make_quietly(self, *args, **kwargs):
+            kwargs.setdefault('help_text', '')
+            make(self, *args, **kwargs)
+        return make_quietly
 
     def typed_in(data, name):
         return str(data.get(name + '_text') or '').strip()  # the box's own name, in site_tmpl/ajax_select/
@@ -146,6 +155,8 @@ def pickers_take_only_row_ids():
     AutoCompleteSelectWidget.value_from_datadict = one
     AutoCompleteSelectWidget.render = draw_one
     AutoCompleteSelectField.clean = still_there
+    for field in (AutoCompleteSelectField, AutoCompleteSelectMultipleField):
+        field.__init__ = without_library_help(field.__init__)
     AutoCompleteSelectMultipleWidget.value_from_datadict = several
     AutoCompleteSelectMultipleWidget.render = draw_several
     AutoCompleteSelectMultipleField.has_changed = several_changed

@@ -27,7 +27,7 @@ thing is kept, so whoever is at the office or the booth sees only what to take f
   phone within ten seconds, and straight away when you come back to the page, so you don't need to reload it.
 - To start from another event's list, such as last year's show, click `Copy from another event`, find it, and click
   `Copy`. Its lines are added unticked, after any you have.
-- To fix or remove lines, click `Fix or remove lines`. It shows the ticks but doesn't change them.
+- To fix or remove lines, click `Edit pull list`. It shows the ticks but doesn't change them.
 
 The places to pull from are the locations marked as holding equipment in the admin.
 

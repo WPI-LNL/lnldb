@@ -19,11 +19,11 @@ B-Term.
 
 #. In the navigation bar, select `People`, then the `Secretary` tab, then `Terms and meetings`. It shows the academic
    year of the term now; pick another under `Academic year`.
-#. On the term's card, click `Meetings`.
+#. On the term's card, click `Edit meetings`.
 #. For a term with no meetings yet, click `Same as` and the term named to start from the last term's, or fill in a
    row for each meeting: the meeting, its day, when it starts and ends, and its room.
 #. Leave the room empty if it isn't booked yet. The card says "No room yet", and `Rooms to book` keeps listing the term.
-#. Click `Save`.
+#. Click `Save changes`.
 
 **To make the term's meetings:** under a meeting on the term's card, click `Make this term's meetings`. The page lists
 every week of the term on that meeting's day, with any calendar note on the day, such as a wellness day, beside it.
@@ -34,7 +34,7 @@ many were made.
 **To hold one week somewhere else:** open that meeting from the Meetings list and change its room or time. It stays as
 you set it.
 
-**To change the room or time for the rest of the term:** change it on the term's `Meetings` page and save. If meetings
+**To change the room or time for the rest of the term:** click `Edit meetings` on the term's card, change it and save. If meetings
 were already made, LNLDB lists the ones still to come at the old day, time and room and offers to move them, showing the
 start and end each will have; any you changed by hand stay as they are, and so does one whose new day has already passed or is outside the term. Click `Move
 them` to move them and send an update to everyone who gets their invites, or `Leave them` to change nothing.
@@ -44,7 +44,7 @@ in the first and last day of classes of each term from WPI's academic calendar, 
 can be left empty. To skip the typing, open `Terms` in the admin, click `Import terms`, and paste in the text of WPI's
 calendar page for the year, or choose a file.
 
-**To change a term's days of classes:** click `Days of classes` on its card.
+**To change a term's days of classes:** click `Edit days of classes` on its card.
 
 **Calendar notes:** wellness days and other days off classes are calendar notes, shown on the card of the term they fall
-in. Click `Note` on a term's card to add one, and click a note to change it.
+in. Click `Add note` on a term's card to add one, and click a note to change it.

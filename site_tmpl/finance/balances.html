@@ -4,6 +4,9 @@
 {% load permissionif %}
 {% load projection_marks %}
 
+{# A side has no balance of its own, so only the year narrows this page. #}
+{% block area_side %}{% endblock %}
+
 {% block page_title %}Balances{% endblock %}
 {% block page_sub %}<span class="d-none d-print-inline">FY{{ year.fiscal_year|stringformat:"s"|slice:"2:" }}, {{ year.first|date:"M j, Y" }} &ndash; {{ year.last|date:"M j, Y" }}{% if not year.year_over %} (so far){% endif %}</span>{% endblock %}
 {% block page_actions %}
@@ -32,61 +35,58 @@
 {% block page %}
     {% with short=year.fiscal_year|stringformat:"s"|slice:"2:" %}
 
-    <div class="card">
-        <div class="card-body">
-            {% comment %}
-                The page opens on the figures. What they mean, and how current
-                they are, is folded away under How to read this page.
-            {% endcomment %}
-            {% if year.books_start %}
-                <details class="fin-howto">
-                    <summary>How to read this page</summary>
-                    <p class="fin-balance-intro mt-2">
-                        {% if year.latest_line_date %}Counted up to <strong>{{ year.latest_line_date|date:"M j, Y" }}</strong>, the newest imported line.{% endif %}
-                        The books start on {{ year.books_start|date:"M j, Y" }}.
-                    </p>
-                    <p class="fin-balance-intro">
-                        Money going out, and any balance below zero, is in <strong>(parentheses)</strong>.
-                        Each fund's row adds up across: Opening + Came in + Spent + Transfers = {% if year.year_over %}Closing{% else %}Now{% endif %}.
-                    </p>
-                    <p class="fin-balance-intro">
-                        $0 is nothing, <span class="fin-unknown">?</span> is not known yet, and <span class="lnl-na">—</span> means the figure does not apply to that row.
-                    </p>
-                    <ul>
-                        <li><strong>After encumbrances</strong> is {% if year.year_over %}Closing{% else %}Now{% endif %} + Encumbered: what is left once the purchases logged in advance are charged. For a fund SGA reimburses it is below zero by what SGA will owe.</li>
-                        <li><strong>Event costs awaiting payment</strong>: an expense linked to an event is not taken from Legacy (or any fund that carries forward) until the event is paid for, marked No bill needed or closed. Until then it waits in a row of its own, and moves into the fund under Transfers on that day.</li>
-                        <li><strong>Billed, not paid</strong>: what billed events still owe. It is not cash until it arrives, so it is shown beside the fund it will land in, not counted in it.</li>
-                        <li><strong>Not settled yet</strong>: what has no entry yet on lines in the queue. With it, the funds add up to the account's cash.</li>
-                        <li>Balances count every entry on a Workday line, Pending ones too, whichever Projection or Event Production side it was for.</li>
-                    </ul>
-                </details>
-            {% else %}
-                <p class="text-body-secondary m-0">Nothing imported yet. The books start at the first Workday line's fiscal year.</p>
-            {% endif %}
-            {% if year.accounts|length > 1 or transfers %}
-                <nav class="fin-jump" aria-label="On this page">
-                    <span class="fin-jump-label">On this page</span>
-                    {% for account in year.accounts %}
-                        <a href="#fin-account-{{ account.code|slugify }}">{{ account.code }}{% if account.account.notes %} <span class="text-body-secondary">{{ account.account.notes }}</span>{% endif %}</a>
-                    {% endfor %}
-                    {% if transfers %}<a href="#fin-transfers">Transfers between funds</a>{% endif %}
-                </nav>
-            {% endif %}
-            {% if year.unassigned_lines %}
-                <div class="alert alert-warning m-0 mt-3">
-                    {{ year.unassigned_lines }} imported line{{ year.unassigned_lines|pluralize }}
-                    carr{{ year.unassigned_lines|pluralize:"ies,y" }} no account code that LNLDB knows, so
-                    {{ year.unassigned_lines|pluralize:"it is,they are" }} left out of every balance here.
-                    Add the code under Partition codes in the admin.
-                </div>
-            {% endif %}
-            {% if year.encumbered_no_fund %}
-                <div class="alert alert-warning m-0 mt-3">
-                    <a href="{% url 'finance:ledger' %}?fy=all&amp;partition=all&amp;kind=encumbrance&amp;fund=none">{{ year.encumbered_no_fund|money }}
-                    is encumbered with no fund</a>, so it is in no balance here.
-                </div>
-            {% endif %}
-        </div>
+    <div class="mb-3">
+        {% comment %}
+            The page opens on the figures. What they mean, and how current
+            they are, is folded away under How to read this page.
+        {% endcomment %}
+        {% if year.books_start %}
+            <details class="fin-howto">
+                <summary>How to read this page</summary>
+                <p class="fin-balance-intro mt-2">
+                    {% if year.latest_line_date %}Counted up to <strong>{{ year.latest_line_date|date:"M j, Y" }}</strong>, the newest imported line.{% endif %}
+                    The books start on {{ year.books_start|date:"M j, Y" }}.
+                </p>
+                <p class="fin-balance-intro">
+                    Money going out, and any balance below zero, is in <strong>(parentheses)</strong>.
+                    Each fund's row adds up across: Opening + Came in + Spent + Transfers = {% if year.year_over %}Closing{% else %}Now{% endif %}.
+                </p>
+                <p class="fin-balance-intro">
+                    $0 is nothing, <span class="fin-unknown">?</span> is not known yet, and <span class="lnl-na">—</span> means the figure does not apply to that row.
+                </p>
+                <ul>
+                    <li><strong>After encumbrances</strong> is {% if year.year_over %}Closing{% else %}Now{% endif %} + Encumbered: what is left once the purchases logged in advance are charged. For a fund SGA reimburses it is below zero by what SGA will owe.</li>
+                    <li><strong>Event costs awaiting payment</strong>: an expense linked to an event is not taken from Legacy (or any fund that carries forward) until the event is paid for, marked No bill needed or closed. Until then it waits in a row of its own, and moves into the fund under Transfers on that day.</li>
+                    <li><strong>Billed, not paid</strong>: what billed events still owe. It is not cash until it arrives, so it is shown beside the fund it will land in, not counted in it.</li>
+                    <li><strong>Not settled yet</strong>: what has no entry yet on lines in the queue. With it, the funds add up to the account's cash.</li>
+                    <li>Balances count every entry on a Workday line, Pending ones too, whichever Projection or Event Production side it was for.</li>
+                </ul>
+            </details>
+        {% else %}
+            <p class="text-body-secondary m-0">Nothing imported yet. The books start at the first Workday line's fiscal year.</p>
+        {% endif %}
+        {% if year.accounts|length > 1 or transfers %}
+            <nav class="lnl-jumps mt-3" aria-label="On this page">
+                {% for account in year.accounts %}
+                    <a href="#fin-account-{{ account.code|slugify }}">{{ account.code }}{% if account.account.notes %} <span class="text-body-secondary">{{ account.account.notes }}</span>{% endif %}</a>
+                {% endfor %}
+                {% if transfers %}<a href="#fin-transfers">Transfers between funds</a>{% endif %}
+            </nav>
+        {% endif %}
+        {% if year.unassigned_lines %}
+            <div class="alert alert-warning m-0 mt-3">
+                {{ year.unassigned_lines }} imported line{{ year.unassigned_lines|pluralize }}
+                carr{{ year.unassigned_lines|pluralize:"ies,y" }} no account code that LNLDB knows, so
+                {{ year.unassigned_lines|pluralize:"it is,they are" }} left out of every balance here.
+                Add the code under Partition codes in the admin.
+            </div>
+        {% endif %}
+        {% if year.encumbered_no_fund %}
+            <div class="alert alert-warning m-0 mt-3">
+                <a href="{% url 'finance:ledger' %}?fy=all&amp;partition=all&amp;kind=encumbrance&amp;fund=none">{{ year.encumbered_no_fund|money }}
+                is encumbered with no fund</a>, so it is in no balance here.
+            </div>
+        {% endif %}
     </div>
 
     {% if close %}
@@ -129,12 +129,9 @@
         {% with slug=account.code|slugify own=account.own_row %}
         <div class="card fin-anchor" id="fin-account-{{ slug }}">
             <div class="card-header">
-                <span>
-                    {{ account.code }}
-                    {% if account.account.notes %}<span class="text-body-secondary">{{ account.account.notes }}</span>{% endif %}
-                </span>
+                <h2 class="card-title">{{ account.code }}{% if account.account.notes %} <span class="text-body-secondary fw-normal">{{ account.account.notes }}</span>{% endif %}</h2>
                 {% if account.unpaid_bills or account.checkpoints %}
-                    <nav class="fin-jump" aria-label="{{ account.code }}">
+                    <nav class="lnl-jumps" aria-label="{{ account.code }}">
                         {% if account.unpaid_bills %}<a href="#fin-unpaid-{{ slug }}">Bills not yet paid ({{ account.unpaid_bills|length }})</a>{% endif %}
                         {% if account.checkpoints %}<a href="#fin-workday-{{ slug }}">Workday balances ({{ account.checkpoints|length }})</a>{% endif %}
                     </nav>
@@ -209,7 +206,7 @@
                 not apply to the row at all. The Treasurer asked for the three to
                 be told apart.
             {% endcomment %}
-            <div class="fin-panel-divider">Funds</div>
+            <h3 class="fin-panel-divider m-0">Funds</h3>
             <div class="lnl-table-wrap">
                 <table class="table table-hover lnl-table fin-balance-table lnl-pin-first">
                     <thead>
@@ -286,7 +283,7 @@
             </div>
 
             {% if account.unpaid_bills %}
-                <div class="fin-panel-divider fin-anchor" id="fin-unpaid-{{ slug }}">Bills not yet paid</div>
+                <h3 class="fin-panel-divider m-0 fin-anchor" id="fin-unpaid-{{ slug }}">Bills not yet paid</h3>
                 <div class="lnl-table-wrap">
                     <table class="table table-hover lnl-table lnl-stack-table fin-balance-table">
                         <thead>
@@ -326,7 +323,7 @@
             {% endif %}
 
             {% if account.checkpoints %}
-                <div class="fin-panel-divider fin-anchor" id="fin-workday-{{ slug }}">Workday balances</div>
+                <h3 class="fin-panel-divider m-0 fin-anchor" id="fin-workday-{{ slug }}">Workday balances</h3>
                 <div class="lnl-table-wrap">
                     <table class="table table-hover lnl-table lnl-stack-table lnl-stack-side-actions fin-balance-table">
                         <thead>
@@ -390,7 +387,7 @@
     {% if transfers %}
         <div class="card fin-anchor" id="fin-transfers">
             <div class="card-header">
-                <span>Transfers between funds</span>
+                <h2 class="card-title">Transfers between funds</h2>
                 <span class="lnl-card-note">no cash moves, so Workday never shows these</span>
             </div>
             <div class="lnl-table-wrap">

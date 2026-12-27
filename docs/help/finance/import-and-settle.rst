@@ -111,7 +111,7 @@ Money going out
 - **Spend category**: what it was for. When the memo quotes a funding request, the category comes from that request
   (the line it names, or the one category all its lines were awarded for), never from Workday's category. Picking a
   funding request line replaces any category the app filled in.
-- **Funding request** and **Funding request line**: only shown when the fund is `SGA Funding Request`. If the memo
+- **Funding request** and **SGA line**: only shown when the fund is `SGA Funding Request`. If the memo
   quotes a request number that is in the app, the request is always filled in, even when the memo doesn't say which
   line. The line list then shows only that request's lines. The line is filled in too when the memo names it, or when
   the memo's words match one line's name (for example "10 foot" against `10ft Truss`). That caption ends in "check
@@ -138,7 +138,7 @@ Money coming in is one of three things:
 - **A refund**: choose the purchase it refunds under `Refund of`. A refund needs nothing else: it takes everything from
   the purchase it reverses. The list has purchases from this fiscal year and the one before, so a July credit for a
   June purchase can still be settled as its refund. It stays charged wherever the purchase is: change the purchase's
-  fund, category or FR line and its refunds follow. A refund's own page shows where it is charged rather than asking,
+  fund, category or SGA line and its refunds follow. A refund's own page shows where it is charged rather than asking,
   and the `Ledger`'s bar skips refunds. The purchase can't then be made smaller than what has been refunded against
   it.
 

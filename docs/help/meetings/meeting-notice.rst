@@ -45,12 +45,12 @@ club. The Secretary usually does.
     before still sends, with a warning. How many hours each kind of meeting needs is `Hours of notice` on its meeting
     type in the admin; the reminder and the time to send follow it.
 
-The crew list can be scheduled the same way. Its button, `Write crew list`, shows on the `Emails` tab once the meeting
-has an email, sent or scheduled. The hours are asked of the notice only, so a crew list sent late has no warning,
+The crew list can be scheduled the same way. Its button, `Write crew list`, is beside `Write meeting notice` on the
+`Emails` tab. The hours are asked of the notice only, so a crew list sent late has no warning,
 and it can be scheduled for after the meeting. If you tick no events, the page asks before it sends.
 
 .. tip::
     The `Message` box uses Markdown and shows the formatting as you type. In the row of buttons above it, the eye shows
     the message as it will read, and the question mark opens a guide to Markdown.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

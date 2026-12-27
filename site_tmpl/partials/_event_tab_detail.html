@@ -17,15 +17,15 @@
                 <div class="card-header"><h2 class="card-title">Event</h2></div>
                 <table class="lnl-facts-table table">
                     <tr>
-                        <th>Description</th>
+                        <th scope="row">Description</th>
                         <td>{% if event.description %}{{ event.description|markdown }}{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                     </tr>
                     <tr>
-                        <th>Location</th>
+                        <th scope="row">Location</th>
                         <td>{{ event.location }}{% if event.location.building and event.location.building|stringformat:"s" != event.location|stringformat:"s" %} <span class="text-body-secondary">({{ event.location.building }})</span>{% endif %}</td>
                     </tr>
                     <tr>
-                        <th>LNL contact</th>
+                        <th scope="row">LNL contact</th>
                         <td>
                             {% if event.lnl_contact %}
                             {% person_link event.lnl_contact %}
@@ -34,7 +34,7 @@
                     </tr>
                     {% permission request.user has 'events.event_view_sensitive' of event %}
                         <tr>
-                            <th>Internal notes</th>
+                            <th scope="row">Internal notes</th>
                             <td>{% if event.internal_notes %}
                                 {{ event.internal_notes | markdown }}{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                         </tr>
@@ -47,17 +47,17 @@
                 <div class="card-header"><h2 class="card-title">Requester</h2></div>
                 <table class="lnl-facts-table table">
                     <tr>
-                        <th>Name</th>
+                        <th scope="row">Name</th>
                         <td>{% if event.contact %}
                             {% person_link event.contact %}
                             {% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                     </tr>
                     <tr>
-                        <th>Phone</th>
+                        <th scope="row">Phone</th>
                         <td>{% if event.contact.phone %}<a href="tel:{{ event.contact.phone }}">{{ event.contact.phone }}</a>{% else %}{{ None|or_dash }}{% endif %}</td>
                     </tr>
                     <tr>
-                        <th>Email</th>
+                        <th scope="row">Email</th>
                         <td>{% if event.contact.email %}<a href="mailto:{{ event.contact.email }}">{{ event.contact.email }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                     </tr>
                 </table>
@@ -69,51 +69,51 @@
                 <div class="card-header"><h2 class="card-title">Progress</h2></div>
                 <table class="lnl-facts-table table">
                     <tr>
-                        <th>Status</th>
+                        <th scope="row">Status</th>
                         <td>{{ event.status }}{% if event.costs_billed %} (canceled, costs billed){% endif %}</td>
                     </tr>
                     <tr>
-                        <th>Kind</th>
+                        <th scope="row">Kind</th>
                         <td>{{ event.kind }}{% if event.subtype %}: {{ event.subtype }}{% endif %}</td>
                     </tr>
                     <tr>
-                        <th>Who can see it</th>
+                        <th scope="row">Who can see it</th>
                         <td>{{ event.get_visibility_display }}{% if event.visibility_by_hand %} <span class="text-body-secondary">(chosen by hand)</span>{% endif %}</td>
                     </tr>
                     <tr>
-                        <th>Submitted by</th>
+                        <th scope="row">Submitted by</th>
                         <td>
                             {% person_link event.submitted_by %}
                         </td>
                     </tr>
                     <tr>
-                        <th>Submitted on</th>
+                        <th scope="row">Submitted on</th>
                         <td>{{ event.submitted_on|or_dash }}</td>
                     </tr>
                     {% permission request.user has 'events.event_view_granular' of event %}
                     <tr>
-                        <th>Submitted from</th>
+                        <th scope="row">Submitted from</th>
                         <td class="text-body-secondary">{{ event.submitted_ip|or_dash }}</td>
                     </tr>
                     {% endpermission %}
                     {% if event.reference_code %}
                     <tr>
-                        <th>25Live reference code</th>
+                        <th scope="row">25Live reference code</th>
                         <td>{{ event.reference_code }}</td>
                     </tr>
                     {% endif %}
                     <tr>
-                        <th>Confirmed</th>
+                        <th scope="row">Confirmed</th>
                         <td>{% include 'partials/_event_who_when.html' with change=event.confirmed_change otherwise=event.approved|yesno:"Yes,Not yet" %}</td>
                     </tr>
                     {% if event.cancelled %}
                     <tr>
-                        <th>{% if event.state == 'declined' %}Declined{% else %}Canceled{% endif %}</th>
+                        <th scope="row">{% if event.state == 'declined' %}Declined{% else %}Canceled{% endif %}</th>
                         <td>{% include 'partials/_event_who_when.html' with change=event.called_off_change otherwise="Yes" %}</td>
                     </tr>
                     {% permission request.user has 'events.event_view_sensitive' of event %}
                         <tr>
-                            <th>Why it was {% if event.state == 'declined' %}declined{% else %}canceled{% endif %}</th>
+                            <th scope="row">Why it was {% if event.state == 'declined' %}declined{% else %}canceled{% endif %}</th>
                             <td>{{ event.cancelled_reason|or_dash }}</td>
                         </tr>
                     {% endpermission %}
@@ -121,20 +121,20 @@
                     {% permission request.user has 'events.view_event_billing' of event %}
                         {% if event.reviewed %}
                             <tr>
-                                <th>Reviewed for billing</th>
+                                <th scope="row">Reviewed for billing</th>
                                 <td>{% include 'partials/_event_who_when.html' with change=event.reviewed_change otherwise=None|or_dash %}</td>
                             </tr>
                         {% endif %}
                     {% endpermission %}
                     {% if event.state == 'closed' %}
                         <tr>
-                            <th>Closed</th>
+                            <th scope="row">Closed</th>
                             <td>{% include 'partials/_event_who_when.html' with change=event.closed_change otherwise="Yes" %}</td>
                         </tr>
                     {% endif %}
                     {% if sees_survey %}
                         <tr>
-                            <th>Survey</th>
+                            <th scope="row">Survey</th>
                             <td>{{ survey_plan }}</td>
                         </tr>
                     {% endif %}
@@ -145,29 +145,29 @@
                 <div class="card-header"><h2 class="card-title">Billing</h2></div>
                 <table class="lnl-facts-table table">
                     <tr>
-                        <th>Payer</th>
+                        <th scope="row">Payer</th>
                         <td>{% if event.lnl_own %}Nobody: LNL's own event{% elif not event.kind.billable %}Nobody: this kind is never billed{% else %}{{ event.org_to_be_billed|or_dash }}{% if event.org_to_be_billed and not event.billing_org_id %} <span class="text-body-secondary">(the first {% if as_client %}organization{% else %}client{% endif %}, since no payer is set)</span>{% endif %}{% endif %}</td>
                     </tr>
                     {% if event.worktag %}
                         <tr>
-                            <th>Worktag to be billed</th>
+                            <th scope="row">Worktag to be billed</th>
                             <td>{{ event.worktag }} ({{ event.workday_fund }}-FD)</td>
                         </tr>
                     {% endif %}
                     {% if event.workday_entered_by %}
                         <tr>
-                            <th>Worktag entered by</th>
+                            <th scope="row">Worktag entered by</th>
                             <td>{% person_link event.workday_entered_by %}</td>
                         </tr>
                     {% endif %}
                     <tr>
-                        <th>Billed in bulk</th>
+                        <th scope="row">Billed in bulk</th>
                         <td>{{ event.billed_in_bulk|yesno:"Yes,No" }}</td>
                     </tr>
                     {% if event.pricelist %}
                         <tr>
-                            <th>Price list</th>
-                            <td>{{ event.pricelist }}{% if event.prices_frozen_on %} <span class="text-body-secondary">prices fixed {{ event.prices_frozen_on|when }}</span>{% endif %}</td>
+                            <th scope="row">Price list</th>
+                            <td>{{ event.pricelist }}{% if event.prices_frozen_on %} <span class="text-body-secondary">prices fixed {{ event.prices_frozen_on }}</span>{% endif %}</td>
                         </tr>
                     {% endif %}
                 </table>

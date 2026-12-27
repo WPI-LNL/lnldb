@@ -7,6 +7,7 @@ from django.contrib import admin
 from django.contrib.admin.options import IS_POPUP_VAR
 from django.contrib.admin.templatetags.admin_urls import admin_urlname
 from django.contrib.admin.utils import model_ngettext
+from django.contrib.admin.widgets import AdminFileWidget
 from django.db import IntegrityError
 from django.db.models import CharField, FileField
 from django.shortcuts import redirect
@@ -14,6 +15,37 @@ from django.urls import reverse
 from django.utils.html import format_html
 from reversion.admin import VersionAdmin as ReversionAdmin
 from reversion.errors import RevertError
+
+from data.storage import PrivateFileField
+
+
+def titled(title):
+    """A list's filter under a title of its own, not its field's name: ``('sent_at', titled('when it was sent'))``."""
+    class Titled(admin.FieldListFilter):
+        def __new__(cls, *args, **kwargs):
+            made = admin.FieldListFilter.create(*args, **kwargs)
+            made.title = title
+            return made
+    return Titled
+
+
+class KeptFile:
+    """A kept file as the upload box shows it: by the name people know, never by where it is stored."""
+
+    def __init__(self, file):
+        self.url, self.row, self.stored = file.url, file.instance, file.name
+
+    def __str__(self):
+        return getattr(self.row, 'file_name', '') or getattr(self.row, 'download_name', '') or self.stored
+
+
+class KeptFileInput(AdminFileWidget):
+    def format_value(self, value):
+        return KeptFile(value) if self.is_initial(value) else None
+
+
+#: An admin's or an inline's ``formfield_overrides``, for a model with a private file.
+KEPT_FILES = {PrivateFileField: {'widget': KeptFileInput}}
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):
@@ -107,6 +139,17 @@ class KeepsMixin:
             protected.insert(0, self.instead)  # what still uses a row can be hundreds of lines
         # Django would speak only of what the person may not delete, and with a reason nothing is deleted anyway.
         return deleted, counts, set() if protected else lacking, protected
+
+    def render_delete_form(self, request, context):
+        """On a row's own page, what to do instead is a sentence above the reasons, not one of them."""
+        response = super().render_delete_form(request, context)
+        protected = context['protected']
+        if protected:
+            advised = protected[0] == self.instead
+            response.context_data.update(instead=self.instead if advised else '', reasons=protected[advised:],
+                                         parent=response.resolve_template(response.template_name))
+            response.template_name = 'helpers/admin_delete_confirmation.html'
+        return response
 
 
 class KeepsPurposeMixin(KeepsMixin):

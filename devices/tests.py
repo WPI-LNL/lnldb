@@ -45,7 +45,7 @@ class LaptopTestCase(ViewTestCase):
         models.LaptopPasswordRetrieval.objects.create(laptop=self.laptop, user=self.user, admin=True)
         resp = self.client.get(url)
         self.assertOk(resp)
-        self.assertContains(resp, "Administrator password retrieved by")
+        self.assertContains(resp, '<td data-label="Password">Admin</td>', html=True)
         self.assertOk(self.client.get(reverse("laptops:history", args=[self.retired.pk])), 404)
 
     def test_the_log_comes_in_pages_and_finds_a_person_on_any(self):

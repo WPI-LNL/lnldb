@@ -6,7 +6,7 @@
 
 {% block title %}{{event}} | Lens and Lights at WPI{% endblock %}
 {% block page_head_class %}lnl-event-head{% endblock %}
-{% block page_back %}{% back_to_tab %}{% endblock %}
+{% block page_back %}{% if perms.events.view_events %}{% back_to_tab %}{% elif as_client %}<a class="lnl-page-back" href="{% url 'my:workorders' %}">&larr; My workorders</a>{% else %}<a class="lnl-page-back" href="{% url 'my:events' %}">&larr; My events</a>{% endif %}{% endblock %}
 {% block page_title %}
     {% if event.icon %}<span class="bi bi-{{ event.icon }} me-2" aria-hidden="true"></span>{% endif %}{{ event }}
     <span class="lnl-status lnl-status-{{ next_step.0 }}">{% if event.cancelled %}<span class="bi bi-slash-circle" aria-hidden="true"></span>{% endif %}{% if event.costs_billed %}Canceled · {% endif %}{{ event.status }}</span>
@@ -23,7 +23,8 @@
     {% for copy in replaced_by %}<div>Rescheduled to <a href="{% url 'events:detail' copy.pk %}">{{ copy }}</a>, {{ copy.datetime_nice }}</div>{% endfor %}
     {% if revised_quote %}<p class="lnl-next-step lnl-status-attention"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>Revised quote not yet accepted.{% if not as_client %} The client said yes to an earlier one.{% endif %}</span></p>{% endif %}
     {% if stale_quote %}<p class="lnl-next-step lnl-status-attention"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>The price has changed since quote {{ stale_quote.0.version }}{% if stale_quote.0.group_id %} for {{ stale_quote.0.group }}{% endif %} ({{ stale_quote.0.total|money }}, now {{ stale_quote.1|money }}).{% if sends_documents %} Make a new quote so the client sees it.{% endif %}</span></p>{% endif %}
-    <p class="lnl-next-step lnl-status-{{ next_step.0 }}"><span class="bi bi-{% if event.cancelled or next_step.0 == 'off' %}slash-circle{% elif next_step.0 == 'done' %}check-circle{% elif next_step.0 == 'waiting' %}clock{% else %}exclamation-circle{% endif %}" aria-hidden="true"></span><span><span class="visually-hidden">Next: </span>{{ next_step.1 }}</span></p>
+    {# Closed or called off, there is nothing next, and the status beside the name says so. #}
+    {% if not settled %}<p class="lnl-next-step lnl-status-{{ next_step.0 }}"><span class="bi bi-{% if event.cancelled or next_step.0 == 'off' %}slash-circle{% elif next_step.0 == 'done' %}check-circle{% elif next_step.0 == 'waiting' %}clock{% else %}exclamation-circle{% endif %}" aria-hidden="true"></span><span><span class="visually-hidden">Next: </span>{{ next_step.1 }}</span></p>{% endif %}
 {% endblock %}
 {% block page_actions %}
     {% for step in steps.main %}
@@ -34,17 +35,22 @@
             <a class="btn btn-outline-primary" href="{% url "events:edit" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
         {% endpermission %}
     {% endif %}
-    {# The links are events.views.flow._more_links and the steps events.views.steps.buttons. With neither there is no menu. #}
-    {% if more_links or steps.more %}
+    {% comment %}
+        The links are events.views.flow._more_links and the steps events.views.steps.buttons. With neither there is no
+        menu, and one link with no other buttons needs none.
+    {% endcomment %}
+    {% if more_links|length == 1 and not steps.more and not steps.main %}
+        {% for link in more_links %}<a class="btn btn-outline-secondary"{% if link.new_tab %} target="_blank" rel="noopener"{% endif %} href="{{ link.url }}"><i class="bi bi-{{ link.icon }}" aria-hidden="true"></i> {{ link.label }}{% if link.new_tab %} <span class="visually-hidden">(opens in a new tab)</span>{% endif %}</a>{% endfor %}
+    {% elif more_links or steps.more %}
     <div class="dropdown">
         <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
         <ul class="dropdown-menu dropdown-menu-end">
             {% for link in more_links %}
-                <li><a class="dropdown-item"{% if link.new_tab %} target="_blank" rel="noopener"{% endif %} href="{{ link.url }}"><i class="bi bi-{{ link.icon }} me-2" aria-hidden="true"></i>{{ link.label }}</a></li>
+                <li><a class="dropdown-item"{% if link.new_tab %} target="_blank" rel="noopener"{% endif %} href="{{ link.url }}"><i class="bi bi-{{ link.icon }} me-2" aria-hidden="true"></i>{{ link.label }}{% if link.new_tab %} <span class="visually-hidden">(opens in a new tab)</span>{% endif %}</a></li>
             {% endfor %}
-            {% if steps.more %}<li><hr class="dropdown-divider"></li>{% endif %}
+            {% if more_links and steps.more %}<li><hr class="dropdown-divider"></li>{% endif %}
             {% for step in steps.more %}
-                <li><a class="dropdown-item{% if step.danger %} text-danger{% endif %}" href="{{ step.url }}">{{ step.label }}</a></li>
+                <li><a class="dropdown-item{% if step.danger %} text-danger{% endif %}" href="{{ step.url }}">{% if step.icon %}<i class="bi bi-{{ step.icon }} me-2" aria-hidden="true"></i>{% endif %}{{ step.label }}</a></li>
             {% endfor %}
         </ul>
     </div>

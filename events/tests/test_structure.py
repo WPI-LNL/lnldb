@@ -1,4 +1,4 @@
-"""Tests that hold still what the second deep review's structure sweep moved: the client's files page, the Create bill
+"""Tests that hold still what the second deep review's structure sweep moved: the client's files page, the Add bill
 button, the survey's last page and the helper that says whether a relation was loaded."""
 from django.contrib.auth.models import Permission
 from django.core import mail
@@ -32,7 +32,7 @@ class ClientFilesPageTests(ViewTestCase):
         self.assertTrue(EventAttachment.objects.get(event=event).externally_uploaded)
         self.assertEqual(mail.outbox, [])
 
-        self.assertRedirects(post('events:files'), reverse('events:detail', args=[event.pk]))
+        self.assertRedirects(post('events:files'), reverse('events:detail', args=[event.pk]) + '#files')
         self.assertEqual(EventAttachment.objects.filter(event=event, externally_uploaded=False).count(), 1)
         self.assertEqual([message.subject for message in mail.outbox], [])  # the VP's list gets it in the daily summary
 
@@ -55,19 +55,19 @@ class CreateBillButtonTests(ViewTestCase):
         return [step['label'] for step in buttons(user, self.event)['main']]
 
     def test_only_for_the_site_wide_permission(self):
-        """Create bill is the last main step of a reviewed event, for someone who may bill any event. The payer's own
+        """Add bill is the last main step of a reviewed event, for someone who may bill any event. The payer's own
         people, who hold the permission on their event alone, aren't offered it."""
         self.event.billing_org = OrgFactory.create(user_in_charge=self.user)
         self.event.save()
         self.event = BaseEvent.objects.get(pk=self.event.pk)
         self.assertTrue(self.user.has_perm('events.bill_event', self.event))
-        self.assertNotIn('Create bill', self.labels(self.user))
-        self.assertEqual(self.labels(self.treasurer())[-1], 'Create bill')
+        self.assertNotIn('Add bill', self.labels(self.user))
+        self.assertEqual(self.labels(self.treasurer())[-1], 'Add bill')
 
     def test_not_before_review(self):
         mark(self.event, approved=True, reviewed=False)
         self.event.save()
-        self.assertNotIn('Create bill', self.labels(self.treasurer()))
+        self.assertNotIn('Add bill', self.labels(self.treasurer()))
 
 
 class SurveyLastPageTests(ViewTestCase):

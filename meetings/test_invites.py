@@ -122,7 +122,7 @@ class CrewListNoticeTests(ViewTestCase):
 
     def test_only_the_meeting_notice_is_asked_for_24_hours(self):
         self.assertIn('24 hours', AnnounceSendForm(self.meeting).fields['send_at'].help_text)
-        self.assertEqual(AnnounceCCSendForm(self.meeting).fields['send_at'].help_text, 'For Schedule.')
+        self.assertEqual(AnnounceCCSendForm(self.meeting).fields['send_at'].help_text, 'Only used by the Schedule button.')
 
         page = self.client.post(reverse('meetings:cc-email', args=[self.meeting.pk]),
                                 {'email_to': self.to.pk, 'addtl_message': 'Thanks, all.', 'no_events': 'on', 'save': 'x'}, follow=True)

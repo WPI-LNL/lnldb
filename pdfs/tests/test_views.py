@@ -186,8 +186,8 @@ class PdfViewTest(TestCase):
         self.assertContains(html_response, "WPI Lens and Lights Workorder")
 
     def test_a_workorder_with_nothing_booked_has_no_empty_event_type(self):
-        self.assertContains(self.client.get(reverse('events:pdf', args=[self.e3.pk]), {'raw': True}), 'Event Type')
-        self.assertNotContains(self.client.get(reverse('events:pdf', args=[self.e4.pk]), {'raw': True}), 'Event Type')
+        self.assertContains(self.client.get(reverse('events:pdf', args=[self.e3.pk]), {'raw': True}), '>\n                        Service\n')
+        self.assertNotContains(self.client.get(reverse('events:pdf', args=[self.e4.pk]), {'raw': True}), '>\n                        Service\n')
 
     def test_an_old_style_bill_has_no_heading_over_nothing(self):
         """A client reads it: no None for a worktag nobody gave, and no Overview with nothing under it."""
@@ -195,13 +195,13 @@ class PdfViewTest(TestCase):
         Event2019.objects.filter(pk=self.e4.pk).update(worktag=None, description=None)
         url = reverse('events:bills:pdf', args=[self.e4.pk]) + '?raw=1'
         page = self.client.get(url)
-        for words in ('None', 'Billed Account:', 'Overview:'):
+        for words in ('None', 'Billed account:', 'Overview:'):
             self.assertNotContains(page, words)
         # The day it was made is written as the rest of the bill writes a day: no "May." or "Dec."
-        self.assertContains(page, 'Generated Date:</b> %s</p>' % date_format(timezone.localtime(), 'M j, Y'))
+        self.assertContains(page, 'Generated date:</b> %s</p>' % date_format(timezone.localtime(), 'M j, Y'))
         Event2019.objects.filter(pk=self.e4.pk).update(worktag='1234-AG', description='A show in the quad')
         page = self.client.get(url)
-        self.assertContains(page, '<b>Billed Account:</b>')
+        self.assertContains(page, '<b>Billed account:</b>')
         self.assertContains(page, '1234-AG')
         self.assertContains(page, 'Overview:</b> A show in the quad')
 
@@ -254,7 +254,7 @@ class PdfViewTest(TestCase):
         self.assertTrue("Test Sound Extra" in text)
         self.assertTrue("Rigging Service" in text)
         self.assertTrue("rental lights" in text)
-        self.assertTrue("LNL Sub-rental Fee" in text)
+        self.assertTrue("LNL sub-rental fee" in text)
         self.assertTrue("rental transportation" in text)
 
     def test_bill_pdf_standalone(self):
@@ -333,7 +333,7 @@ class PdfViewTest(TestCase):
             page = self.client.get(url)
             self.assertContains(page, 'rental lights', count=1)
             self.assertContains(page, 'rental transportation', count=1)
-            self.assertEqual('LNL Sub-rental Fee' in page.content.decode(), charged)
+            self.assertEqual('LNL sub-rental fee' in page.content.decode(), charged)
 
     def test_an_sga_funded_bills_sub_rentals_heading_keeps_its_cents(self):
         Rental.objects.filter(event=self.e5).delete()

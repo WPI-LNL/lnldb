@@ -13,6 +13,25 @@
         tile says so, as this is the one place in the app where the filter
         bar's year means something other than an entry's own date.
     {% endcomment %}
+    <form method="get" class="lnl-filters d-print-none">
+        <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
+        <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
+        <div class="lnl-filter">
+            <label for="fin-events-flag">Which events</label>
+            <select name="flag" id="fin-events-flag" class="form-select">
+                <option value="">Every event</option>
+                {% for key, label, count in flag_options %}
+                    <option value="{{ key }}" {% if active_flag == key %}selected{% endif %}>{{ label }} ({{ count }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="lnl-filter form-check" title="Billed, with nothing linked yet. Usually the payment is still in the queue.">
+            <input type="checkbox" class="form-check-input" name="show" value="all" id="fin-events-show" {% if show_all %}checked{% endif %}>
+            <label class="form-check-label" for="fin-events-show">Include billed events with nothing linked yet</label>
+        </div>
+        <button type="submit" class="btn btn-outline-secondary">Show</button>
+    </form>
+
     <div class="lnl-stats">
         <div class="lnl-stat">
             <div class="lnl-stat-label">Received</div>
@@ -45,28 +64,6 @@
     </div>
 
     <div class="card">
-        <div class="card-body fin-filter-bar">
-            <form method="get" class="lnl-form-inline">
-                <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
-                <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
-                <div class="mb-3">
-                    <select name="flag" class="form-select" aria-label="Which events" onchange="this.form.submit()">
-                        <option value="">Every event</option>
-                        {% for key, label, count in flag_options %}
-                            <option value="{{ key }}" {% if active_flag == key %}selected{% endif %}>{{ label }} ({{ count }})</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="lnl-check ms-0 ms-sm-3">
-                    <label title="Billed, with nothing linked yet. Usually the payment is still in the queue.">
-                        <input type="checkbox" name="show" value="all" {% if show_all %}checked{% endif %}
-                               onchange="this.form.submit()">
-                        Include billed events with nothing linked yet
-                    </label>
-                </div>
-                <noscript><button type="submit" class="btn btn-outline-secondary">Show</button></noscript>
-            </form>
-        </div>
         {% if rows %}
         <div class="lnl-table-wrap">
             <table class="table table-hover lnl-table lnl-stack-table">
@@ -80,7 +77,7 @@
                         <th class="lnl-num" title="What came in, less the costs LNL paid itself. A cost charged to a funding request or the SGA budget is paid by SGA, so it is not counted against the event.">Margin</th>
                         <th class="lnl-num" title="What the event billed its client for hired-in gear, plus LNL's rental fee, against what the hire actually cost">Rentals billed / cost</th>
                         <th></th>
-                        <th></th>
+                        <th class="lnl-num">Entries</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -117,7 +114,7 @@
                                         {{ row.owed|money }} owed{% if row.days_owed is not None %} &middot; {{ row.days_owed }}d{% endif %}
                                     </div>
                                 {% elif row.bill_paid_on %}
-                                    <div class="text-body-secondary" title="The date LNLDB has the bill marked paid">paid {{ row.bill_paid_on|date:"M j" }}</div>
+                                    <div class="text-body-secondary" title="The date LNLDB has the bill marked paid">paid {{ row.bill_paid_on|date:"M j, Y" }}</div>
                                 {% endif %}
                             </td>
                             <td class="lnl-num" data-label="Direct costs">
@@ -159,14 +156,8 @@
                                        title="Mark the bill paid on the day the last of its payment reached Workday">Mark paid…</a>
                                 {% endif %}
                             </td>
-                            <td class="text-nowrap" data-col="actions">
-                                {% if row.entries %}
-                                    <a href="{% url 'finance:ledger' %}?event={{ row.event.pk }}"
-                                       class="btn btn-outline-secondary"
-                                       title="The {{ row.entries }} entr{{ row.entries|pluralize:'y,ies' }} linked to this event">
-                                        {{ row.entries }}<span class="d-md-none"> entr{{ row.entries|pluralize:"y,ies" }}</span> &rsaquo;
-                                    </a>
-                                {% endif %}
+                            <td class="lnl-num" data-label="Entries">
+                                {% if row.entries %}<a href="{% url 'finance:ledger' %}?event={{ row.event.pk }}" title="See them in the ledger">{{ row.entries }}</a>{% else %}<span class="lnl-na" title="None">—</span>{% endif %}
                             </td>
                         </tr>
                     {% endfor %}
@@ -177,16 +168,12 @@
         {% if page.has_other_pages %}<div class="card-body">{% pager page %}</div>{% endif %}
         {% elif active_flag %}
             {# The year has events, and none of them carries the flag chosen. #}
-            <div class="lnl-empty-state"><span class="bi bi-inbox"></span>No events like that.</div>
+            <p class="lnl-empty-state">No events like that.</p>
         {% else %}
-            <div class="lnl-empty-state">
-                <span class="bi bi-inbox"></span>
-                <strong>No events here yet.</strong>
-                <div>
-                    Link a cost or a deposit to an event ("Incurred for event" in the queue
-                    or on an entry) and it appears on this page.
-                </div>
-            </div>
+            <p class="lnl-empty-state">
+                No events here yet. Link a cost or a deposit to an event ("Incurred for event" in the queue
+                or on an entry) and it appears on this page.
+            </p>
         {% endif %}
     </div>
 {% endblock %}

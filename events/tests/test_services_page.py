@@ -64,6 +64,15 @@ class ServicesPageTests(ServicesPage):
         self.assertContains(page, 'Add a lighting service')
         self.assertContains(page, '$10.00')
 
+    def test_with_only_the_text_the_page_has_what_is_booked(self):
+        self.user.user_permissions.remove(Permission.objects.get(codename='adjust_event_charges'))
+        page = self.client.get(self.url)
+        self.assertEqual([part['category'] for part in page.context['parts']], [self.lighting, self.sound])
+        self.assertNotContains(page, self.hazer.name)
+        self.assertContains(page, '>Save changes</button>')
+        self.event.serviceinstance_set.all().delete()
+        self.assertNotContains(self.client.get(self.url), '>Save changes</button>')
+
     def test_a_new_service_is_only_chosen_from_its_category(self):
         lighting = self.client.get(self.url).context['form'].parts()[0]['new']
         self.assertEqual(list(lighting.empty_form.fields['service'].queryset), [self.lights])
@@ -223,7 +232,7 @@ class ServicesPageTests(ServicesPage):
         desk.detail = 'Two mics\nPlot: https://example.com/plot and [the rider](https://example.com/rider)'
         desk.save()
         page = self.client.get(reverse('events:detail', args=[self.event.pk]))
-        self.assertContains(page, '<th>Notes</th>')
+        self.assertContains(page, '<th scope="col">Notes</th>')
         self.assertContains(page, 'Two mics<br />')
         self.assertContains(page, '<a href="https://example.com/plot">https://example.com/plot</a>')
         self.assertContains(page, '<a href="https://example.com/rider">the rider</a>')

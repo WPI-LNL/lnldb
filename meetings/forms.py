@@ -11,11 +11,10 @@ from django.core.files.uploadedfile import UploadedFile
 from django.db.models import OuterRef, Q, Subquery
 from django.urls.base import reverse
 from django.utils import timezone
-from django.utils.html import format_html
 from multiupload.fields import MultiFileField
 from easymde.widgets import EasyMDEEditor
 
-from data.forms import FieldAccessForm, FieldAccessLevel, SplitDateTimeField
+from data.forms import FieldAccessForm, FieldAccessLevel, SecondarySubmit, SplitDateTimeField
 from data.since_opened import SinceOpened
 from data.templatetags.lnldb_tags import day
 from emails import letters
@@ -89,8 +88,7 @@ class MeetingAdditionForm(SinceOpened, FieldAccessForm):
     repeat = forms.ChoiceField(choices=REPEAT_CHOICES, required=False, label="How often")
     until = forms.DateField(required=False, label="Until", widget=forms.DateInput(attrs={'type': 'date'}))
 
-    attendance = AutoCompleteSelectMultipleField('Attendees', required=False,
-                                                 help_text="Type a first or last name.", show_help_text=False)
+    attendance = AutoCompleteSelectMultipleField('Attendees', required=False, help_text="", show_help_text=False)
     tell_types = forms.BooleanField(
         required=False, label="Email about the new type",
         help_text="An invite to those who get the new type's, and a cancellation to those who only got the old one's.")
@@ -246,16 +244,12 @@ class MeetingAdditionForm(SinceOpened, FieldAccessForm):
 
 class MtgAttachmentEditForm(forms.ModelForm):
     """Rename, replace, open or close one attachment, with a Delete link. The file it has is named as it was uploaded
-    and opens from its download page, never by where it is stored."""
+    and opens from its download page, never by where it is stored. An empty box keeps it."""
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.add_input(Submit('submit', 'Save changes'))
         super().__init__(*args, **kwargs)
-        # The row always has a file, and an empty box keeps it, so the box is not one that must be filled in.
-        self.fields['file'].required = False
-        self.fields['file'].help_text = format_html('Now <a href="{}">{}</a>. Leave empty to keep it.',
-                                                    self.instance.private_file_url(), self.instance.file_name)
         # Sends this form to the delete page instead of saving it. The file goes with it, so it asks first.
         delete = Button('delete', 'Delete', css_class='btn-link text-danger', formnovalidate='formnovalidate',
                         formaction=reverse('meetings:att-rm', args=(self.instance.meeting_id, self.instance.pk)),
@@ -274,9 +268,7 @@ class MtgAttachmentEditForm(forms.ModelForm):
     class Meta:
         model = MtgAttachment
         fields = ('name', 'file', 'private')
-        # A plain box: Django's own prints the stored path, a random name, after "Currently".
-        widgets = {'file': forms.FileInput}
-        labels = {'file': "Replace the file", 'private': "Closed"}  # the word the meeting's page and form use
+        labels = {'file': "File", 'private': "Closed"}  # the word the meeting's page and form use
         help_texts = {'private': "Only those who may read closed minutes can open it."}
 
 
@@ -286,7 +278,7 @@ class _SentNowOrLater(forms.ModelForm):
     go before the meeting starts."""
     days_after = None
     before_meeting = True
-    send_at = SplitDateTimeField(required=False, label="Send at", help_text="For Schedule.")
+    send_at = SplitDateTimeField(required=False, label="Send at", help_text="Only used by the Schedule button.")
 
     def __init__(self, meeting, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -317,7 +309,7 @@ class _SentNowOrLater(forms.ModelForm):
         self.helper = FormHelper()
         self.helper.layout = Layout(*self.Meta.fields, 'send_at', FormActions(
             Submit('save', 'Send now'),
-            Submit('schedule', 'Schedule', css_class='btn-outline-secondary')))
+            SecondarySubmit('schedule', 'Schedule')))
 
     @property
     def scheduling(self):

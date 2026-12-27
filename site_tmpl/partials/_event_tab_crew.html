@@ -14,37 +14,33 @@
             {% endpermission %}
         {% endif %}
     </div>
-    {% include 'partials/_crew_rows.html' with rows=chief_rows event=event perms=perms checkin_open=checkin_open empty="No crew chief yet." only %}
+    {% include 'partials/_crew_rows.html' with rows=chief_rows event=event perms=perms opens=opens checkin_open=checkin_open empty="No crew chief yet." only %}
     <div class="lnl-section-head"><h2 class="lnl-section-title">Assigned crew</h2></div>
-    {% permission request.user has 'events.assign_positions' of event %}
-        {% include 'partials/_crew_rows.html' with rows=assigned_rows event=event perms=perms checkin_open=checkin_open empty="Nobody assigned yet. Add an LD, A1 or anyone else needed on Edit crew." only %}
-    {% else %}
-        {% include 'partials/_crew_rows.html' with rows=assigned_rows event=event perms=perms checkin_open=checkin_open empty="Nobody assigned yet." only %}
-    {% endpermission %}
+    {% include 'partials/_crew_rows.html' with rows=assigned_rows event=event perms=perms opens=opens checkin_open=checkin_open empty="Nobody assigned yet." only %}
     {% if stagehand_rows or can_sign_up %}
         <div class="lnl-section-head">
             <h2 class="lnl-section-title">Stagehands <span class="lnl-count">{{ stagehand_rows|length }}</span></h2>
             {% if can_sign_up %}<a class="btn {% if signed_up %}btn-outline-secondary{% else %}btn-primary{% endif %}" href="{% url 'events:sign-up' event.id %}">{% if signed_up %}You're coming{% else %}I'm coming{% endif %}</a>{% endif %}
         </div>
-        <ul class="list-unstyled">
+        {% if stagehand_rows %}<ul class="list-unstyled">
             {% for signup, came in stagehand_rows %}
-                <li class="mb-1">{{ signup.person }} <span class="text-body-secondary">{% for part in signup.occurrences.all %}{{ part.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if signup.hours_text %}{% if signup.occurrences.all %} · {% endif %}{{ signup.hours_text }}{% endif %}{% if signup.note %} · {{ signup.note }}{% endif %}</span> {% if came and came.state != 'waiting' or checkin_open %}{% include 'partials/_crew_came.html' with came=came checkin_open=checkin_open only %}{% endif %}</li>
-            {% empty %}<li class="text-body-secondary">Nobody has signed up yet. Anyone can also just turn up.</li>{% endfor %}
-        </ul>
+                <li class="mb-1">{% person_link signup.person opens=opens %} <span class="text-body-secondary">{% for part in signup.occurrences.all %}{{ part.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if signup.hours_text %}{% if signup.occurrences.all %} · {% endif %}{{ signup.hours_text }}{% endif %}{% if signup.note %} · {{ signup.note }}{% endif %}</span> {% if came and came.state != 'waiting' or checkin_open %}{% include 'partials/_crew_came.html' with came=came checkin_open=checkin_open only %}{% endif %}</li>
+            {% endfor %}
+        </ul>{% else %}<p class="lnl-empty">Nobody has signed up yet.</p>{% endif %}
     {% endif %}
     {% if walk_ups %}
         <div class="lnl-section-head"><h2 class="lnl-section-title">Walked up <span class="lnl-count">{{ walk_ups|length }}</span></h2></div>
         <ul class="list-unstyled">
-            {% for came in walk_ups %}<li class="mb-1">{{ came.person }} {% include 'partials/_crew_came.html' with came=came checkin_open=checkin_open only %}</li>{% endfor %}
+            {% for came in walk_ups %}<li class="mb-1">{% person_link came.person opens=opens %} {% include 'partials/_crew_came.html' with came=came checkin_open=checkin_open only %}</li>{% endfor %}
         </ul>
     {% endif %}
-    {% if can_note %}<p><a class="lnl-section-more" href="{% if my_note %}{% url 'events:note-edit' event.id my_note.pk %}{% else %}{% url 'events:note' event.id %}{% endif %}">{% if my_note %}Your note for next time{% else %}Leave a note for next time{% endif %}</a></p>{% endif %}
+    {% if can_note %}<p class="mt-3"><a class="lnl-section-more" href="{% if my_note %}{% url 'events:note-edit' event.id my_note.pk %}{% else %}{% url 'events:note' event.id %}{% endif %}">{% if my_note %}Your note for next time{% else %}Leave a note for next time{% endif %}</a></p>{% endif %}
     {% permission request.user has 'events.edit_event_hours' of event %}
         {% if forgotten %}
             <div class="lnl-section-head"><h2 class="lnl-section-title">Never checked out <span class="lnl-count">{{ forgotten|length }}</span></h2></div>
             <ul class="list-unstyled">
                 {% for record in forgotten %}
-                    <li class="mb-2">{{ record.user }} checked in {{ record.checkin|when }}.
+                    <li class="mb-2">{% person_link record.user opens=opens %} checked in {{ record.checkin }}.
                         <a class="btn btn-outline-primary" href="{% url 'events:fix-checkout' record.pk %}">When did they leave?</a></li>
                 {% endfor %}
             </ul>
@@ -53,7 +49,7 @@
             <div class="lnl-section-head"><h2 class="lnl-section-title">Checked in now <span class="lnl-count">{{ checked_in|length }}</span></h2></div>
             <ul class="list-unstyled">
                 {% for record in checked_in %}
-                    <li class="mb-2">{{ record.user }} <span class="text-body-secondary">since {{ record.checkin|when }}</span>
+                    <li class="mb-2">{% person_link record.user opens=opens %} <span class="text-body-secondary">since {{ record.checkin }}</span>
                         <form class="d-inline" method="post" action="{% url 'events:remove-checkin' record.pk %}">{% csrf_token %}<button class="btn btn-link text-danger" type="submit" data-confirm="Remove this check-in? They get no hours from it." data-confirm-danger>Remove</button></form></li>
                 {% endfor %}
             </ul>

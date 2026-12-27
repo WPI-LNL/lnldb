@@ -32,7 +32,7 @@ def allowed(ring, kind):
 
 def where_it_is(ring):
     """What to say when ``allowed`` refuses a move."""
-    return "Key ring %s is %s." % (ring, "in the box" if ring.holder is None else "out")
+    return "%s is %s." % (ring, "in the box" if ring.holder is None else "out")
 
 
 @transaction.atomic

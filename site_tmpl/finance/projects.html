@@ -4,19 +4,33 @@
 {% load permissionif %}
 
 {% block page_head_class %}d-print-none{% endblock %}
-{% block page_title %}Projects{% endblock %}
+{% block page_back %}{% if selected %}<a class="lnl-page-back d-print-none" href="{% url 'finance:projects' %}?{{ filter_state.querystring }}">&larr; Projects</a>{% endif %}{% endblock %}
+{% block page_title %}{% if selected %}{{ selected.name }}{% if selected.is_projection %} <span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}{% if selected.archived %} <span class="lnl-tag">Archived</span>{% endif %}{% else %}Projects{% endif %}{% endblock %}
+{% block page_sub %}{% if selected.parent %}In <a href="{% url 'finance:projects-detail' selected.parent.pk %}?{{ filter_state.querystring }}">{{ selected.parent.name }}</a>{% endif %}{% endblock %}
 {% block page_actions %}
-    {% permission request.user has 'finance.manage_projecttag' %}
-        <a href="{% url 'finance:project-new' %}" class="btn btn-outline-secondary">
-            <span class="bi bi-plus-lg"></span> New project
-        </a>
-    {% endpermission %}
+    {% if selected %}
+        {% if page.has_other_pages %}
+            {# Paper takes every entry, not one page of them. #}
+            <a href="?print=1&amp;children={{ include_children|yesno:'1,0' }}&amp;{{ filter_state.querystring }}" class="btn btn-outline-secondary" title="Shows every entry on one page, to print"><span class="bi bi-printer"></span> Print</a>
+        {% else %}
+            <button type="button" class="btn btn-outline-secondary" onclick="window.print();"><span class="bi bi-printer"></span> Print</button>
+        {% endif %}
+        {% permission request.user has 'finance.manage_projecttag' %}
+            <a href="{% url 'finance:project-edit' selected.pk %}" class="btn btn-outline-primary"><span class="bi bi-pencil"></span> Edit</a>
+        {% endpermission %}
+    {% else %}
+        {% permission request.user has 'finance.manage_projecttag' %}
+            <a href="{% url 'finance:project-new' %}" class="btn btn-outline-secondary">
+                <span class="bi bi-plus-lg"></span> Add project
+            </a>
+        {% endpermission %}
+    {% endif %}
 {% endblock %}
 
 {% block page %}
     <div class="fin-print-header">
         <h3>
-            {% if selected %}{{ selected.name }}{% else %}Project Ledger{% endif %}
+            {% if selected %}{{ selected.name }}{% else %}Project ledger{% endif %}
         </h3>
         <div>
             Fully-loaded cost report &middot;
@@ -29,7 +43,7 @@
         {# ---- LEFT: hierarchical folder tree ---- #}
         <div class="card fin-tree d-print-none">
             <div class="card-header">
-                <span>All projects</span>
+                <h2 class="card-title">All projects</h2>
             </div>
             {% for item in tree %}
                 <a href="{% url 'finance:projects-detail' item.node.pk %}?{{ filter_state.querystring }}"
@@ -42,15 +56,12 @@
                             <span class="bi bi-folder2-open text-body-secondary"></span>
                         {% endif %}
                         {{ item.node.name }}
-                        {% if item.node.is_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
+                        {% if item.node.is_projection %}<span class="visually-hidden">(Projection)</span>{% endif %}
                     </span>
                     <span class="fin-tree-cost">{{ item.cost|money }}</span>
                 </a>
             {% empty %}
-                <div class="lnl-empty-state">
-                    <span class="bi bi-inbox"></span>
-                    {% if archived %}Every project is archived.{% else %}No projects yet.{% endif %}
-                </div>
+                <p class="lnl-empty-state">{% if archived %}Every project is archived.{% else %}No projects yet.{% endif %}</p>
             {% endfor %}
 
             {% comment %}
@@ -67,7 +78,7 @@
                                 <span class="bi bi-tag text-body-secondary"></span>
                                 {{ item.node.name }}
                                 {% if item.node.parent %}<span class="text-body-secondary">in {{ item.node.parent.name }}</span>{% endif %}
-                                {% if item.node.is_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
+                                {% if item.node.is_projection %}<span class="visually-hidden">(Projection)</span>{% endif %}
                             </span>
                             <span class="fin-tree-cost">{{ item.cost|money }}</span>
                         </a>
@@ -80,32 +91,14 @@
         <div class="fin-explorer-main">
             {% if selected %}
                 <div class="card">
-                    <div class="card-header">
-                        <span>
-                            {{ selected.name }}
-                            {% if selected.is_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
-                            {% if selected.archived %}<span class="lnl-tag">Archived</span>{% endif %}
-                            {% if selected.parent %}
-                                <span class="lnl-card-note">
-                                    in <a href="{% url 'finance:projects-detail' selected.parent.pk %}">{{ selected.parent.name }}</a>
-                                </span>
-                            {% endif %}
-                        </span>
-                        <span class="d-print-none d-flex flex-wrap gap-1">
-                            {# Both choices shown, the one in force pressed in, like the filter bar's side. #}
-                            <span class="btn-group" role="group">
-                                <a href="?children=0&amp;{{ filter_state.querystring }}"
-                                   class="btn btn-outline-secondary {% if not include_children %}active{% endif %}">This project only</a>
-                                <a href="?children=1&amp;{{ filter_state.querystring }}"
-                                   class="btn btn-outline-secondary {% if include_children %}active{% endif %}">Including sub-projects</a>
-                            </span>
-                            <a href="?print=1&amp;{{ filter_state.querystring }}" class="btn btn-outline-secondary"
-                               onclick="window.print();return false;">
-                                <span class="bi bi-printer"></span> Print
-                            </a>
-                            {% permission request.user has 'finance.manage_projecttag' %}
-                                <a href="{% url 'finance:project-edit' selected.pk %}" class="btn btn-outline-primary"><span class="bi bi-pencil"></span> Edit</a>
-                            {% endpermission %}
+                    <div class="card-header d-print-none">
+                        <h2 class="card-title">Cost</h2>
+                        {# Both choices shown, the one in force pressed in, like the filter bar's side. #}
+                        <span class="btn-group" role="group" aria-label="What counts">
+                            <a href="?children=0&amp;{{ filter_state.querystring }}"
+                               class="btn btn-outline-secondary {% if not include_children %}active{% endif %}">This project only</a>
+                            <a href="?children=1&amp;{{ filter_state.querystring }}"
+                               class="btn btn-outline-secondary {% if include_children %}active{% endif %}">Including sub-projects</a>
                         </span>
                     </div>
                     <div class="card-body">
@@ -128,15 +121,11 @@
                                         FY{{ filter_state.fiscal_year|stringformat:"s"|slice:"2:" }} only
                                     </div>
                                     <div class="lnl-stat-value">{{ total_cost|money }}</div>
-                                    <div class="lnl-stat-sub">matches the ledger below</div>
                                 </div>
                             {% endif %}
                             <div class="lnl-stat">
                                 <div class="lnl-stat-label">Entries</div>
-                                <div class="lnl-stat-value">{{ entries|length }}</div>
-                                <div class="lnl-stat-sub">
-                                    {% if filter_state.fiscal_year %}in the current filter{% else %}all time{% endif %}
-                                </div>
+                                <div class="lnl-stat-value">{{ page.paginator.count }}</div>
                             </div>
                             {% if children %}
                                 <div class="lnl-stat">
@@ -150,7 +139,7 @@
 
                 {% if children %}
                     <div class="card">
-                        <div class="card-header">Sub-projects</div>
+                        <div class="card-header"><h2 class="card-title">Sub-projects</h2></div>
                         <div class="lnl-table-wrap">
                             <table class="table table-hover lnl-table">
                                 <thead><tr><th>Project</th><th class="lnl-num">Fully-loaded cost</th></tr></thead>
@@ -169,7 +158,7 @@
                 {% endif %}
 
                 <div class="card">
-                    <div class="card-header">Entries</div>
+                    <div class="card-header"><h2 class="card-title">Entries</h2></div>
                     <div class="lnl-table-wrap">
                         <table class="table table-hover lnl-table lnl-stack-table fin-title-first">
                             <thead>
@@ -179,7 +168,7 @@
                                     <th>Description</th>
                                     <th>Payee</th>
                                     <th class="lnl-num">Amount</th>
-                                    <th>Category</th>
+                                    <th>Spend category</th>
                                     <th>Fund</th>
                                     <th>Project</th>
                                     <th>Workday ref</th>
@@ -193,28 +182,25 @@
                                         <td data-col="title">
                                             <a href="{% url 'finance:entry-detail' entry.pk %}">
                                                 {{ entry.description|default:"(untitled)" }}</a>{% if entry.is_projection %} <span class="visually-hidden">(Projection)</span>{% endif %}
-                                            {% if entry.refund_of %}<span class="lnl-tag lnl-tag-info">Refund</span>{% endif %}
+                                            {% if entry.refund_of_id %}<span class="lnl-tag lnl-tag-info">Refund</span>{% endif %}
                                         </td>
                                         <td data-label="Payee">{% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}{% else %}<span class="text-body-secondary">encumbrance</span>{% endif %}</td>
                                         <td data-label="Amount" class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
-                                        <td data-label="Category">{{ entry.lnl_spend_category|or_dash }}</td>
+                                        <td data-label="Spend category">{{ entry.lnl_spend_category|or_dash }}</td>
                                         <td data-label="Fund">{{ entry.fund_source|or_dash }}</td>
-                                        <td data-label="Project">{% if entry.project_tag %}{{ entry.project_tag.name }}{% endif %}</td>
+                                        <td data-label="Project">{{ entry.project_tag.name|or_dash }}</td>
                                         <td data-label="Workday ref">{% if entry.parent_transaction %}{{ entry.parent_transaction.reference }}{% else %}<span class="lnl-na">—</span>{% endif %}</td>
                                     </tr>
                                 {% empty %}
                                     <tr><td colspan="9">
-                                        <div class="lnl-empty-state">
-                                            <span class="bi bi-inbox"></span>
-                                            Nothing tagged to this project in the current filter.
-                                        </div>
+                                        <p class="lnl-empty-state">Nothing tagged to this project in the current filter.</p>
                                     </td></tr>
                                 {% endfor %}
                             </tbody>
                             {% if entries %}
                                 <tfoot>
                                     <tr>
-                                        <th colspan="4" class="text-end">Total</th>
+                                        <th colspan="4" class="text-end">Total{% if page.has_other_pages %}, all pages{% endif %}</th>
                                         <th class="lnl-num">{{ total_cost|negate|money }}</th>
                                         <th colspan="4"></th>
                                     </tr>
@@ -222,13 +208,11 @@
                             {% endif %}
                         </table>
                     </div>
+                    {% if page.has_other_pages %}<div class="card-body">{% pager page %}</div>{% endif %}
                 </div>
             {% else %}
                 <div class="card">
-                    <div class="lnl-empty-state">
-                        <span class="bi bi-inbox"></span>
-                        <strong>Pick a project from the tree.</strong>
-                    </div>
+                    <p class="lnl-empty-state">Pick a project from the tree.</p>
                 </div>
             {% endif %}
         </div>

@@ -97,7 +97,7 @@ class OnboardingContactInfoForm(forms.Form):
             Field('phone', data_lnl_phone="true"),
             HTML('{% load lnldb_tags %}{% club_details as club %}'
                  '<p class="text-body-secondary small pt-2">By clicking next you agree to our '
-                 '<a href="{{ club.privacy_url }}" target="_blank" rel="noopener">Privacy Policy</a></p>'),
+                 '<a href="{{ club.privacy_url }}" target="_blank" rel="noopener">Privacy Policy<span class="visually-hidden"> (opens in a new tab)</span></a></p>'),
         )
 
     def save(self):

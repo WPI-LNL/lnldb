@@ -1,8 +1,8 @@
 {% extends 'base_admin.html' %}
 {% load crispy_forms_tags lnldb_tags %}
 
-{% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
-{% block page_back %}{% if back_url %}<a class="lnl-page-back" href="{{ back_url }}">&larr; {{ back_label }}</a>{% endif %}{% endblock %}
+{% block title %}{{ msg }}{% form_back_link as back %}{% if back %} | {{ back.1 }}{% endif %} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% form_back_link as back %}{% if back %}<a class="lnl-page-back" href="{{ back.0 }}">&larr; {{ back.1 }}</a>{% endif %}{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
 {% block page_sub %}{{ extra_text }}{% endblock %}
 
@@ -10,6 +10,7 @@
 {% block page %}
     {% if intro %}<p class="text-body-secondary">{{ intro }}</p>{% endif %}
     <div class="lnl-form-page">
+        {% if what %}{% include 'partials/_form_refused.html' with form=formset own_errors=True %}{% endif %}
         {% crispy formset %}
         {% form_back formset as back %}{% if back %}<a class="btn btn-outline-secondary lnl-form-cancel" href="{{ back }}">Cancel</a>{% endif %}
     </div>

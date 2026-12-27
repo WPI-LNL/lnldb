@@ -2,28 +2,31 @@
 {% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 
-{# Overrides are listed whatever the year and side. #}
+{# Only what narrows this report is in the strip. Overrides are listed whatever the year and side. #}
 {% block area_bar %}{% if report.slug != 'overrides' %}{{ block.super }}{% endif %}{% endblock %}
+{% block area_year %}{% if takes != 'today' %}{{ block.super }}{% endif %}{% endblock %}
+{% block area_side %}{% if takes == 'range' or takes == 'today' %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block page_head_class %}d-print-none{% endblock %}
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:reports' %}?{{ filter_state.querystring }}">&larr; Reports</a>{% endblock %}
-{% block page_title %}{{ report.title }} <span class="fin-page-note">{{ report.period }}{% if report.dates and report.dates != report.period %} &middot; {{ report.dates }}{% endif %}{% if partition_words %} &middot; {{ partition_words }}{% endif %}</span>{% endblock %}
+{% block page_title %}{{ report.title }}{% endblock %}
+{% block page_sub %}{{ report.period }}{% if report.dates and report.dates != report.period %} &middot; {{ report.dates }}{% endif %}{% if partition_words %} &middot; {{ partition_words }}{% endif %}{% if fund %} &middot; {{ fund.name }} only{% endif %}{% endblock %}
 {% block page_actions %}
     {% if pdf_url and can_view_receipts %}
         <a href="{{ pdf_url }}" class="btn btn-outline-secondary" target="_blank" rel="noopener">
-            <span class="bi bi-file-earmark"></span> PDF for SGA
+            <span class="bi bi-file-earmark" aria-hidden="true"></span> PDF for SGA
         </a>
     {% endif %}
     {% if budget_form and budget_form.spent_lines and can_view_receipts %}
         <a href="?{{ budget_query }}&amp;format=zip" class="btn btn-outline-secondary">
-            <span class="bi bi-download"></span> Every line's PDF (zip)
+            <span class="bi bi-download" aria-hidden="true"></span> Every line's PDF (zip)
         </a>
     {% endif %}
     <a href="{{ csv_url }}" class="btn btn-outline-secondary">
-        <span class="bi bi-download"></span> Download CSV
+        <span class="bi bi-download" aria-hidden="true"></span> Download CSV
     </a>
     <button type="button" class="btn btn-outline-secondary" onclick="window.print();">
-        <span class="bi bi-printer"></span> Print
+        <span class="bi bi-printer" aria-hidden="true"></span> Print
     </button>
 {% endblock %}
 
@@ -43,109 +46,93 @@
         </div>
     </div>
 
-    <div class="card d-print-none">
-        <div class="card-body">
-            {% if takes == 'range' %}
-                <form method="get" class="lnl-form-inline">
-                    <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
-                    <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
-                    <div class="mb-3">
-                        <label class="form-label fw-normal" for="fin-report-from">From</label>
-                        <input type="date" id="fin-report-from" name="from" value="{{ range_from }}" class="form-control">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-normal" for="fin-report-to">to</label>
-                        <input type="date" id="fin-report-to" name="to" value="{{ range_to }}" class="form-control">
-                    </div>
-                    {% if fund_choices %}
-                        <div class="mb-3">
-                            <select name="fund" class="form-select" aria-label="Fund">
-                                <option value="">Every fund</option>
-                                {% for choice in fund_choices %}
-                                    <option value="{{ choice.slug }}" {% if fund and fund.pk == choice.pk %}selected{% endif %}>{{ choice.name }} only</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                    {% endif %}
-                    <button type="submit" class="btn btn-outline-secondary">Show</button>
-                    {% if range_from or range_to %}
-                        <a href="?{{ filter_state.querystring }}{% if fund %}&amp;fund={{ fund.slug }}{% endif %}" class="btn btn-link">Back to the fiscal year</a>
-                    {% endif %}
-                </form>
-                <div class="text-body-secondary mt-2">
-                    With no dates, the report covers the fiscal year chosen above.
+    {% if takes == 'range' %}
+        <form method="get" class="lnl-filters d-print-none">
+            <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
+            <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
+            <div class="lnl-filter">
+                <label for="fin-report-from">From</label>
+                <input type="date" id="fin-report-from" name="from" value="{{ range_from }}" class="form-control">
+            </div>
+            <div class="lnl-filter">
+                <label for="fin-report-to">To</label>
+                <input type="date" id="fin-report-to" name="to" value="{{ range_to }}" class="form-control">
+            </div>
+            {% if fund_choices %}
+                <div class="lnl-filter">
+                    <label for="fin-report-fund">Fund</label>
+                    <select id="fin-report-fund" name="fund" class="form-select">
+                        <option value="">Any</option>
+                        {% for choice in fund_choices %}
+                            <option value="{{ choice.slug }}" {% if fund and fund.pk == choice.pk %}selected{% endif %}>{{ choice.name }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
-            {% elif takes == 'request' %}
-                {% if fr_choices %}
-                    <form method="get" class="lnl-form-inline">
-                        <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
-                        <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
-                        <div class="mb-3">
-                            <select name="request" class="form-select" aria-label="Funding request">
-                                {% for choice in fr_choices %}
-                                    <option value="{{ choice.pk }}" {% if fr and fr.pk == choice.pk %}selected{% endif %}>{{ choice.picker_label }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <button type="submit" class="btn btn-outline-secondary">Show</button>
-                        {% if fr %}
-                            <a href="{% url 'finance:fr-detail' fr.pk %}" class="btn btn-link">Open the request</a>
-                        {% endif %}
-                    </form>
-                {% endif %}
-                <div class="text-body-secondary mt-2">
-                    The fiscal year chosen above decides which requests are offered. The form covers all of
-                    the request's spending, whenever it was.
-                    {% if fr and not can_view_receipts %}
-                        The PDF has the receipts in it, so it needs permission to view receipts.
-                    {% endif %}
-                </div>
-            {% elif takes == 'budget' %}
-                {% if budget_choices %}
-                    <form method="get" class="lnl-form-inline">
-                        <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
-                        <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
-                        <div class="mb-3">
-                            <select name="budget" class="form-select" aria-label="Budget">
-                                {% for choice in budget_choices %}
-                                    <option value="{{ choice.pk }}" {% if budget and budget.pk == choice.pk %}selected{% endif %}>{{ choice.name }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <button type="submit" class="btn btn-outline-secondary">Show</button>
-                        {% if budget %}
-                            <a href="{% url 'finance:fr-detail' budget.pk %}" class="btn btn-link">Open the budget</a>
-                        {% endif %}
-                    </form>
-                {% endif %}
-                <div class="text-body-secondary mt-2">
-                    One payment request a line item, with every purchase under it. Each line has its own PDF
-                    for SGA, with its receipts in it.
-                    {% if budget and not can_view_receipts %}
-                        The PDFs have the receipts in them, so they need permission to view receipts.
-                    {% endif %}
-                </div>
-            {% elif takes == 'year' %}
-                <p class="text-body-secondary m-0">
-                    For the fiscal year chosen above. The Event Production / Projection switch does not
-                    apply: a fund's money is the account's, whatever it was spent on.
-                </p>
-            {% else %}
-                <p class="text-body-secondary m-0">
-                    Always as of today{% if report.slug != 'overrides' %}, whichever year is chosen above{% endif %}.
-                </p>
             {% endif %}
-            {% if period_error %}
-                <div class="alert alert-warning m-0 mt-3">{{ period_error }} Showing the fiscal year instead.</div>
+            <button type="submit" class="btn btn-outline-secondary">Show</button>
+            {% if range_from or range_to %}
+                <a href="?{{ filter_state.querystring }}{% if fund %}&amp;fund={{ fund.slug }}{% endif %}" class="btn btn-link">Back to the fiscal year</a>
             {% endif %}
-        </div>
-    </div>
+        </form>
+        <p class="text-body-secondary d-print-none">With no dates, the report covers the fiscal year chosen above.</p>
+    {% elif takes == 'request' %}
+        {% if fr_choices %}
+            <form method="get" class="lnl-filters d-print-none">
+                <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
+                <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
+                <div class="lnl-filter">
+                    <label for="fin-report-request">Funding request</label>
+                    <select id="fin-report-request" name="request" class="form-select">
+                        {% for choice in fr_choices %}
+                            <option value="{{ choice.pk }}" {% if fr and fr.pk == choice.pk %}selected{% endif %}>{{ choice.picker_label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-outline-secondary">Show</button>
+                {% if fr %}<a href="{% url 'finance:fr-detail' fr.pk %}" class="btn btn-link">Open the request</a>{% endif %}
+            </form>
+        {% endif %}
+        <p class="text-body-secondary d-print-none">
+            The fiscal year chosen above decides which requests are offered. The form covers all of
+            the request's spending, whenever it was.
+            {% if fr and not can_view_receipts %}
+                The PDF has the receipts in it, so it needs permission to view receipts.
+            {% endif %}
+        </p>
+    {% elif takes == 'budget' %}
+        {% if budget_choices %}
+            <form method="get" class="lnl-filters d-print-none">
+                <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
+                <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
+                <div class="lnl-filter">
+                    <label for="fin-report-budget">Budget</label>
+                    <select id="fin-report-budget" name="budget" class="form-select">
+                        {% for choice in budget_choices %}
+                            <option value="{{ choice.pk }}" {% if budget and budget.pk == choice.pk %}selected{% endif %}>{{ choice.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-outline-secondary">Show</button>
+                {% if budget %}<a href="{% url 'finance:fr-detail' budget.pk %}" class="btn btn-link">Open the budget</a>{% endif %}
+            </form>
+        {% endif %}
+        <p class="text-body-secondary d-print-none">
+            One payment request a line item, with every purchase under it. Each line has its own PDF
+            for SGA, with its receipts in it.
+            {% if budget and not can_view_receipts %}
+                The PDFs have the receipts in them, so they need permission to view receipts.
+            {% endif %}
+        </p>
+    {% endif %}
+    {% if period_error %}
+        <div class="alert alert-warning d-print-none">{{ period_error }} Showing the fiscal year instead.</div>
+    {% endif %}
 
     {% if report.warnings %}
         <div class="alert alert-warning">
-            <ul class="fin-list-tight">
+            {% if report.warnings|length == 1 %}{{ report.warnings.0 }}{% else %}<ul class="fin-list-tight">
                 {% for warning in report.warnings %}<li>{{ warning }}</li>{% endfor %}
-            </ul>
+            </ul>{% endif %}
         </div>
     {% endif %}
 

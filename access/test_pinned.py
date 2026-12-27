@@ -55,14 +55,14 @@ class WrongPlaceTests(ViewTestCase):
         return [str(message) for message in get_messages(response.wsgi_request)][-1]
 
     def test_the_page_and_the_rule_name_the_place_alike(self):
-        self.assertEqual(self.said('in'), 'Key ring Ring A is in the box.')
-        self.assertEqual(self.said('hand-off', to=self.user.pk), 'Key ring Ring A is in the box.')
-        with self.assertRaisesMessage(ValueError, 'Key ring Ring A is in the box.'):
+        self.assertEqual(self.said('in'), 'Ring A is in the box.')
+        self.assertEqual(self.said('hand-off', to=self.user.pk), 'Ring A is in the box.')
+        with self.assertRaisesMessage(ValueError, 'Ring A is in the box.'):
             lockbox.move(self.ring, BoxEvent.IN, self.user, [])
         KeyRing.objects.filter(pk=self.ring.pk).update(holder=self.user, since=timezone.localdate())
         self.ring.refresh_from_db()
-        self.assertEqual(self.said('out'), 'Key ring Ring A is out.')
-        with self.assertRaisesMessage(ValueError, 'Key ring Ring A is out.'):
+        self.assertEqual(self.said('out'), 'Ring A is out.')
+        with self.assertRaisesMessage(ValueError, 'Ring A is out.'):
             lockbox.move(self.ring, BoxEvent.OUT, self.user, [])
         self.assertFalse(BoxEvent.objects.exists())
 

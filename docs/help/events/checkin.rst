@@ -89,7 +89,7 @@ For exec
 --------
 
 On `Open positions`, `interested` beside a job shows who asked, how often they've done it, what else they're on that
-week and their trainings. Pick someone and click `Give it to them`. They're told, and everyone else's asking is closed.
+week and their trainings. Pick someone and click `Assign`. They're told, and everyone else's asking is closed.
 Someone already on the event's crew in that department keeps their row, which gets the new job added.
 
 An event needs a chief while it has none, books a department no chief covers, or has a chief still wanted. Every morning
@@ -105,4 +105,4 @@ On the check-in page, `Bulk check-in` lets officers and the event's crew chiefs 
 swiping their WPI ID. The first swipe checks them in, the next one checks them out. Nobody is asked how their hours
 split, so correct those afterwards if it matters.
 
-It only opens while the event's check-in is open. If it says `Invalid ID`, the person's ID number isn't on their profile.
+It only opens while the event's check-in is open. If it says `Nobody has that WPI ID`, the person's ID number isn't on their profile.

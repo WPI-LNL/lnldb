@@ -43,14 +43,14 @@ class Meeting(models.Model):
     meeting remembers it (``term_meeting``), so a change to that row can move the ones not changed by hand.
     """
     icon = 'briefcase'
-    datetime = models.DateTimeField(verbose_name="Start Time")
+    datetime = models.DateTimeField(verbose_name="Start time")
     duration = models.DurationField(default=timedelta(hours=1), null=False, blank=False)
     attendance = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True)
     meeting_type = models.ForeignKey('MeetingType', on_delete=models.PROTECT, default=1)
     location = models.ForeignKey('events.Location', on_delete=models.PROTECT, null=True, blank=True)
     agenda = models.TextField(null=True, blank=True)
     minutes = models.TextField(null=True, blank=True)
-    minutes_private = models.TextField(verbose_name="Closed Minutes", null=True, blank=True)
+    minutes_private = models.TextField(verbose_name="Closed minutes", null=True, blank=True)
     term_meeting = models.ForeignKey(
         'TermMeeting', on_delete=models.SET_NULL, null=True, blank=True, related_name='made', editable=False,
         help_text="The term's weekly meeting this was made from, if it was made in bulk (meetings/terms.py).")
@@ -179,7 +179,7 @@ class MeetingAnnounce(models.Model):
     email_to = models.ForeignKey('TargetEmailList', on_delete=models.PROTECT)
     send_at = models.DateTimeField(
         null=True, blank=True, editable=False,
-        help_text="When it is to go out, while it waits. Empty once it is sent (meetings/notices.py).")
+        help_text="When it is to go out, while it waits. Empty once it is sent.")
 
     added = models.DateTimeField(auto_now_add=True)
     uuid = models.UUIDField(editable=False, default=uuid.uuid4, blank=True)
@@ -229,7 +229,7 @@ class AnnounceSend(models.Model):
     """A log of each time a meeting notice was sent, and whether sending worked."""
     announce = models.ForeignKey(MeetingAnnounce, on_delete=models.CASCADE)
     sent_at = models.DateTimeField(auto_now_add=True)
-    sent_success = models.BooleanField(default=False)
+    sent_success = models.BooleanField(default=False, verbose_name="Sent")
 
     class Meta:
         verbose_name = 'sent meeting notice'
@@ -334,13 +334,13 @@ class CCNoticeSend(models.Model):
     sent_at = models.DateTimeField(auto_now_add=True)
     send_at = models.DateTimeField(
         null=True, blank=True, editable=False,
-        help_text="When it is to go out, while it waits. Empty once it is sent (meetings/notices.py).")
-    sent_success = models.BooleanField(default=False)
+        help_text="When it is to go out, while it waits. Empty once it is sent.")
+    sent_success = models.BooleanField(default=False, verbose_name="Sent")
     uuid = models.UUIDField(editable=False, default=uuid.uuid4, blank=True)
 
     email_to = models.ForeignKey('TargetEmailList', on_delete=models.PROTECT, default=get_default_email)
 
-    addtl_message = models.TextField(null=True, blank=True, verbose_name="Additional Message")
+    addtl_message = models.TextField(null=True, blank=True, verbose_name="Additional message")
 
     class Meta:
         verbose_name = 'crew list notice'

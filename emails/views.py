@@ -12,6 +12,7 @@ from django.core.mail import EmailMultiAlternatives
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils.html import format_html
 from django.views.decorators.http import require_POST
 from easymde.widgets import EasyMDEEditor
 from reversion.models import Version
@@ -74,7 +75,7 @@ def preview_list(request):
     editable = {key for key, kind in letters.KINDS.items() if request.user.has_perm(kind.perm)}
     saved = letters.every_words()
     # A letter's subject as it is saved now, filled in with the invented names; the rest are fixed in code.
-    samples = [(key, sample.label, letters.fill_subject(saved[key][0], letters.KINDS[key].sample)
+    samples = [(key, sample.label, letters.fill_subject(saved[key][0], previews.sample_values(key))
                 if key in letters.KINDS and letters.KINDS[key].subject is not None else sample.subject)
                for key, sample in previews.SAMPLES.items()]
     return render(request, 'emails/preview_list.html', {'samples': samples, 'editable': editable})
@@ -89,6 +90,7 @@ def preview(request, key):
     subject, _, text = previews.build(key, _saved(key))
     label = previews.SAMPLES[key].label
     return render(request, 'emails/preview.html', {'key': key, 'label': label, 'subject': subject, 'text': text,
+                                                   'slack': _is_slack(key),
                                                    'may_edit': _may_edit(request, key),
                                                    'may_list': is_officer_or_superuser(request.user)})
 
@@ -100,10 +102,23 @@ def preview_html(request, key):
     _preview_allowed(request, key)
     if key not in previews.SAMPLES:
         raise Http404
-    _, html, _ = previews.build(key, _saved(key))
+    html = _drawn(key, _saved(key))
     if request.GET.get('nostyle'):
         html = re.sub(r'<style>.*?</style>', '', html, flags=re.S)
     return _framed(html)
+
+
+def _is_slack(key):
+    return key in letters.KINDS and letters.KINDS[key].slack
+
+
+def _drawn(key, words):
+    """A sample's HTML. A Slack message is no email, so it is only its words, as typed."""
+    _, html, text = previews.build(key, words)
+    if _is_slack(key):
+        return format_html('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Slack message</title></head>'
+                           '<body><pre style="white-space:pre-wrap;">{}</pre></body></html>', text)
+    return html
 
 
 def _framed(html):
@@ -233,5 +248,4 @@ def letter_edit(request, key):
 def letter_draft(request, key):
     """The editor's live preview: the email as it would be with the words in the form, not saved."""
     kind = _letter_kind(request, key)
-    _, html, _ = previews.build(kind.key, (request.POST.get('subject', ''), request.POST.get('body', '')))
-    return _framed(html)
+    return _framed(_drawn(kind.key, (request.POST.get('subject', ''), request.POST.get('body', ''))))

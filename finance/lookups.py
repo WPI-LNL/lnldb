@@ -66,7 +66,7 @@ class EventLookup(LookupChannel):
     def format_item_display(self, obj):
         """ Render one event as name, date and billing org, or its first client when it has no billing org. """
         org = obj.billing_org or obj.org.first()
-        return '&nbsp;<strong>%s</strong> <span class="text-muted">%s%s</span>' % (
+        return '&nbsp;<strong>%s</strong> <span class="text-body-secondary">%s%s</span>' % (
             escape(obj.event_name),
             escape(local_day(obj.datetime_start).strftime('%b %d, %Y')),
             ' &middot; ' + escape(org.retname) if org else '',

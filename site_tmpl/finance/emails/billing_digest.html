@@ -20,9 +20,9 @@
         {% for item in ready_to_bill %}
         <tr>
             <td valign="top" style="padding:8px 8px 8px 0; border-bottom:1px solid #d9d9d9;"><a href="{{ base }}{{ item.url }}">{{ item.name }}</a>{% if item.not_sent %}<br><span style="font-size:13px; color:#555555;">Bill made and not sent</span>{% endif %}</td>
-            <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ item.client.retname|or_dash }}</td>
+            <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ item.client.retname|default:"&mdash;" }}</td>
             <td valign="top" align="right" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ item.amount|money }}</td>
-            <td valign="top" align="right" style="padding:8px 0 8px 8px; border-bottom:1px solid #d9d9d9;">{{ item.days|or_dash }}</td>
+            <td valign="top" align="right" style="padding:8px 0 8px 8px; border-bottom:1px solid #d9d9d9;">{{ item.days|default_if_none:"&mdash;" }}</td>
         </tr>
         {% endfor %}
     </table>
@@ -41,7 +41,7 @@
         {% for item in waiting_on_client %}
         <tr>
             <td valign="top" style="padding:8px 8px 8px 0; border-bottom:1px solid #d9d9d9;"><a href="{{ base }}{{ item.url }}">{{ item.name }}</a></td>
-            <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ item.client.retname|or_dash }}</td>
+            <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ item.client.retname|default:"&mdash;" }}</td>
             <td valign="top" align="right" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ item.amount|money }}{% if item.received %}<br><span style="font-size:13px; color:#555555;">{{ item.received|money }} received</span>{% endif %}</td>
             <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ item.last_sent|day }}</td>
             <td valign="top" align="right" style="padding:8px 0 8px 8px; border-bottom:1px solid #d9d9d9;">{{ item.days }}</td>
@@ -63,7 +63,7 @@
         {% for item in waiting_on_approval %}
         <tr>
             <td valign="top" style="padding:8px 8px 8px 0; border-bottom:1px solid #d9d9d9;"><a href="{{ base }}{{ item.url }}">{{ item.name }}</a></td>
-            <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ item.client.retname|or_dash }}</td>
+            <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ item.client.retname|default:"&mdash;" }}</td>
             <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ item.bill.isd_number|default:"not recorded" }}</td>
             <td valign="top" align="right" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ item.amount|money }}{% if item.covered %}<br><span style="font-size:13px; color:#555555;">Received in full: mark it paid</span>{% elif item.received %}<br><span style="font-size:13px; color:#555555;">{{ item.received|money }} received</span>{% endif %}</td>
             <td valign="top" align="right" style="padding:8px 0 8px 8px; border-bottom:1px solid #d9d9d9;">{{ item.days }}</td>

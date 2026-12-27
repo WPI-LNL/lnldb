@@ -1,6 +1,7 @@
 {% comment %}
     Crew chiefs or assigned crew on the event page's Crew tab: ``rows`` is (crew row, how they came) pairs
-    (events/views/flow.py, _crew_tab; events/crew.py, turnout). A wanted row offers the Open positions page.
+    (events/views/flow.py, _crew_tab; events/crew.py, turnout). A wanted row offers the Open positions page. ``opens`` is whose profiles open for
+    the reader (accounts.perms.open_profiles).
 {% endcomment %}
 {% load lnldb_tags %}
 {% if not rows %}
@@ -19,11 +20,11 @@
         <tbody>
         {% for position, came in rows %}
             <tr>
-                <td data-col="title">{% if position.person %}{% person_link position.person %}{% else %}<span class="lnl-tag lnl-tag-warn">Wanted</span>{% if event.state == 'confirmed' and perms.events.view_events %} <a href="{% url 'events:open-positions' %}#event-{{ event.pk }}">I'm interested</a>{% endif %}{% endif %}</td>
+                <td data-col="title">{% if position.person %}{% person_link position.person opens=opens %}{% else %}<span class="lnl-tag lnl-tag-warn">Wanted</span>{% if event.state == 'confirmed' and perms.events.view_events %} <a href="{% url 'events:open-positions' %}#event-{{ event.pk }}">I'm interested</a>{% endif %}{% endif %}</td>
                 <td data-label="Department">{% for area in position.areas.all %}{{ area.category }}{% if area.is_lead %} <span class="lnl-tag">Lead</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}{{ None|or_dash }}{% endfor %}</td>
-                <td data-label="Role">{{ position.role|or_dash }}</td>
+                <td{% if not position.role %} class="d-none d-md-table-cell"{% endif %} data-label="Role">{{ position.role|or_dash }}</td>
                 <td data-label="Called for">{% for part in position.occurrences.all %}{{ part.name }}{% if not forloop.last %}, {% endif %}{% empty %}All of it{% endfor %}</td>
-                <td data-label="Call time">{{ position.call_time|when|or_dash }}</td>
+                <td{% if not position.call_time %} class="d-none d-md-table-cell"{% endif %} data-label="Call time">{{ position.call_time|when|or_dash }}</td>
                 <td data-label="Came">{% if position.person %}{% include 'partials/_crew_came.html' with came=came checkin_open=checkin_open only %}{% else %}{{ None|or_dash }}{% endif %}</td>
             </tr>
         {% endfor %}

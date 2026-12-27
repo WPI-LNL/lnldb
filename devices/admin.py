@@ -16,7 +16,7 @@ class LaptopForm(forms.ModelForm):
             if self.instance.pk and name in self.fields:
                 self.initial[name] = ''
                 self.fields[name].required = False
-                self.fields[name].help_text = "Leave blank to keep the one it has, which the Laptops page shows."
+                self.fields[name].help_text = "Leave it empty to keep the one it has, which the Laptops page shows."
 
     def clean(self):
         data = super().clean()

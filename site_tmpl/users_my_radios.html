@@ -7,7 +7,7 @@
 {% block title %}My radios | Lens and Lights at WPI{% endblock %}
 {% block page_title %}My radios{% endblock %}
 {% block page_actions %}
-    <a class="btn btn-primary" href="{% url 'accounts:radio-mine-add' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a radio</a>
+    <a class="btn btn-primary" href="{% url 'accounts:radio-mine-add' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add radio</a>
 {% endblock %}
 
 {% block page %}
@@ -15,7 +15,7 @@
 {% if radios %}
 <div class="lnl-table-wrap">
 <table class="table align-middle lnl-table lnl-stack-table lnl-stack-side-actions">
-    <thead><tr><th>Radio</th><th>Status</th><th><span class="visually-hidden">Change</span></th></tr></thead>
+    <thead><tr><th scope="col">Radio</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Change</span></th></tr></thead>
     <tbody>
     {% for radio in radios %}
         <tr{% if radio.status != ACTIVE and radio.status != ASKED %} class="text-body-secondary"{% endif %}>
@@ -34,7 +34,7 @@
                     <a href="{% url 'accounts:radio-mine-change' radio.pk 'transfer' %}" class="btn btn-outline-secondary">Transfer</a>
                 {% endif %}
                 {% if radio.status == ACTIVE or radio.status == ASKED %}
-                    <a href="{% url 'accounts:radio-mine-change' radio.pk 'retire' %}" class="btn btn-outline-secondary">Retire</a>
+                    <a href="{% url 'accounts:radio-mine-change' radio.pk 'retire' %}" class="btn btn-link text-danger">Retire</a>
                 {% endif %}
             </td>
         </tr>
@@ -47,7 +47,7 @@
 {% endif %}
 
 {% if log %}
-<section class="mt-4" aria-labelledby="log">
+<section class="lnl-section" aria-labelledby="log">
     <h2 class="lnl-section-title" id="log">History</h2>
     {% include 'partials/_radio_changes.html' %}
 </section>

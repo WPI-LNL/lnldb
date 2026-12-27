@@ -82,6 +82,9 @@
 
 {% block nav-global %}{% endblock %}
 
+{# Django's script opens the menu once it has loaded, which would push the page it is beside to the right. #}
+{% block nav-sidebar %}<script>try { document.getElementById('main').classList.toggle('shifted', localStorage.getItem('django.admin.navSidebarIsOpen') !== 'false'); } catch (e) { /* storage is turned off */ }</script>{{ block.super }}{% endblock %}
+
 {% block content_title %}{% if cl and not is_popup %}<h1>{{ cl.opts.verbose_name_plural|capfirst }}</h1>{% else %}{{ block.super }}{% endif %}
 {% if list_help %}<p class="help">{{ list_help }}</p>{% endif %}
 {% if front_page %}
@@ -102,7 +105,7 @@
         try { menu.scrollTop = sessionStorage.getItem(place) || 0; } catch (e) { return; }  // storage is turned off
         if (open) {
             var row = open.getBoundingClientRect(), box = menu.getBoundingClientRect();
-            if (row.top < box.top || row.bottom > Math.min(box.bottom, innerHeight)) { open.scrollIntoView({block: 'center'}); }
+            if (row.top < box.top || row.bottom > Math.min(box.bottom, innerHeight)) { menu.scrollTop += row.top - box.top - menu.clientHeight / 2; }
         }
         addEventListener('pagehide', function () { sessionStorage.setItem(place, menu.scrollTop); });
     })();

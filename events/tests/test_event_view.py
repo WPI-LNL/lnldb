@@ -85,13 +85,16 @@ class EventBasicViewTest(ViewTestCase):
         models.BaseEvent.objects.filter(pk=self.e3.pk).update(datetime_start=timezone.now() - timezone.timedelta(days=2))
         models.EventArbitrary.objects.create(event=self.e3, key_name="Video wall", key_value=12000, key_quantity=2)
         models.EventArbitrary.objects.create(event=self.e3, key_name="Loan", key_value=0)
+        models.EventArbitrary.objects.create(event=self.e3, key_name="Credit", key_value=-45)
         address = reverse("events:detail", args=[self.e3.pk])
-        new_bill = '<a class="btn %s" href="' + reverse("finance:bill-new", args=[self.e3.pk]) + '">Create bill</a>'
+        new_bill = '<a class="btn %s" href="' + reverse("finance:bill-new", args=[self.e3.pk]) + '">Add bill</a>'
 
         page = self.client.get(address)
         self.assertContains(page, new_bill % 'btn-primary', html=True)
         self.assertContains(page, "booked after it started")
         self.assertContains(page, "$24,000.00")  # as the invoice writes it
+        self.assertContains(page, "Video wall ($12,000.00)")
+        self.assertContains(page, "Credit (-$45.00)")
         self.assertNotContains(page, "-$0.00")
 
         # A second bill is only a correction, so it isn't offered as the next step
@@ -689,7 +692,7 @@ class EventBasicViewTest(ViewTestCase):
         }
 
         self.assertRedirects(self.client.post(reverse("events:add-bulk-crew", args=[self.e.pk]), valid_data),
-                             reverse("events:detail", args=[self.e.pk]))
+                             reverse("events:detail", args=[self.e.pk]) + '#reports')
 
     def test_crew_tracker(self):
         self.assertOk(self.client.get(reverse("events:crew-tracker")))
@@ -753,7 +756,7 @@ class EventBasicViewTest(ViewTestCase):
 
         # Check that we can add attachment ok
         self.assertRedirects(self.client.post(reverse("events:files", args=[self.e.pk]), valid_data),
-                             reverse("events:detail", args=[self.e.pk]))
+                             reverse("events:detail", args=[self.e.pk]) + '#files')
 
     def test_ics_download(self):
         self.setup()
@@ -1119,7 +1122,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertContains(self.client.get(url, follow=True), 'on a bill with others')
         bill.date_paid = timezone.localdate()
         bill.save()
-        self.assertContains(self.client.get(url, follow=True), 'already been paid')
+        self.assertContains(self.client.get(url, follow=True), 'already paid')
 
     def test_extras_with_no_services_are_on_the_services_tab(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
@@ -1260,7 +1263,7 @@ class EventBasicViewTest(ViewTestCase):
 
         # The Treasurer is told the worktag has arrived: not that it was "updated"
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].subject, "Worktag Received: 2019 Test Event")
+        self.assertEqual(mail.outbox[0].subject, "Worktag received: 2019 Test Event")
         self.assertEqual(mail.outbox[0].to, [ClubDetails().treasurer_email])
         self.assertIn("Worktag: 1234-AB", mail.outbox[0].body)
         self.assertNotIn("updated", mail.outbox[0].body)
@@ -1671,11 +1674,11 @@ class EventTemplateTags(TestCase):
     def test_gpa_scale_class(self):
         self.assertEqual(gpa_scale_emoji.gpa_scale_class(None), '')
         self.assertEqual(gpa_scale_emoji.gpa_scale_class(-1), '')
-        self.assertEqual(gpa_scale_emoji.gpa_scale_class(0), 'text-danger-emphasis')
-        self.assertEqual(gpa_scale_emoji.gpa_scale_class(1), 'text-danger-emphasis')
+        self.assertEqual(gpa_scale_emoji.gpa_scale_class(0), 'text-danger')
+        self.assertEqual(gpa_scale_emoji.gpa_scale_class(1), 'text-danger')
         self.assertEqual(gpa_scale_emoji.gpa_scale_class(2), 'text-warning-emphasis')
         self.assertEqual(gpa_scale_emoji.gpa_scale_class(3), '')
-        self.assertEqual(gpa_scale_emoji.gpa_scale_class(4), 'text-success-emphasis')
+        self.assertEqual(gpa_scale_emoji.gpa_scale_class(4), 'text-success')
 
 
 class LookupTests(ViewTestCase):
@@ -1808,7 +1811,7 @@ class EventFormFieldTests(TestCase):
         # A trailing comma made it a tuple, so the model's field (labeled "Cancelled reason") was used instead.
         from events.forms import InternalEventForm2019
         field = InternalEventForm2019.base_fields['cancelled_reason']
-        self.assertEqual(field.label, 'Reason for cancellation')
+        self.assertEqual(field.label, 'Why it was canceled')
         self.assertFalse(field.required)
 
     def test_the_old_events_form_spells_lnl_in_capitals(self):
@@ -1829,23 +1832,23 @@ class EventPageWordsTests(ViewTestCase):
         from events.states import State
         declined = Event2019Factory.create(event_name="Spring Gala", state=State.DECLINED)
         page = self.client.get(reverse('events:detail', args=[declined.pk]))
-        self.assertContains(page, '<th>Declined</th>', html=True)
-        self.assertContains(page, '<th>Why it was declined</th>', html=True)
-        for words in ('<th>Canceled</th>', '<th>Why it was canceled</th>', '<th>Closed</th>'):
+        self.assertContains(page, '<th scope="row">Declined</th>', html=True)
+        self.assertContains(page, '<th scope="row">Why it was declined</th>', html=True)
+        for words in ('<th scope="row">Canceled</th>', '<th scope="row">Why it was canceled</th>', '<th scope="row">Closed</th>'):
             self.assertNotContains(page, words, html=True)
         canceled = Event2019Factory.create(event_name="Fall Ball", state=State.CANCELLED)
         page = self.client.get(reverse('events:detail', args=[canceled.pk]))
-        self.assertContains(page, '<th>Canceled</th>', html=True)
-        self.assertContains(page, '<th>Why it was canceled</th>', html=True)
+        self.assertContains(page, '<th scope="row">Canceled</th>', html=True)
+        self.assertContains(page, '<th scope="row">Why it was canceled</th>', html=True)
         closed = Event2019Factory.create(event_name="Winter Show", state=State.CLOSED)
-        self.assertContains(self.client.get(reverse('events:detail', args=[closed.pk])), '<th>Closed</th>', html=True)
+        self.assertContains(self.client.get(reverse('events:detail', args=[closed.pk])), '<th scope="row">Closed</th>', html=True)
 
     def test_the_more_menu_is_left_out_when_it_would_be_empty(self):
         self.user.user_permissions.set(Permission.objects.filter(codename='view_events'))
         url = reverse('events:detail', args=[Event2019Factory.create(event_name="Spring Gala", approved=True).pk])
         self.assertNotContains(self.client.get(url), 'dropdown-toggle" type="button" data-bs-toggle="dropdown" '
                                                      'aria-expanded="false">More</button>')
-        self.user.user_permissions.add(Permission.objects.get(codename='add_raw_event'))
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('add_raw_event', 'view_event_reports')))
         self.assertContains(self.client.get(url), 'aria-expanded="false">More</button>')
 
     def test_the_requesters_phone_number_can_be_pressed(self):
@@ -1861,16 +1864,16 @@ class EventPageWordsTests(ViewTestCase):
         page = self.client.get(reverse('events:detail', args=[event.pk]))
         self.assertContains(page, '<p class="lnl-empty">No files yet.</p>', html=True)
         self.assertContains(page, '<p class="lnl-empty">No hours yet.</p>', html=True)
-        for words in ('No crew chief yet.', 'No changes yet. Status: Happened.', 'No changes yet.'):
+        for words in ('No crew chief yet.', 'No changes yet.'):
             self.assertContains(page, '<p class="lnl-empty">%s</p>' % words, html=True)
-        for heading in ('<th scope="col">From</th>', '<th>Category</th>', '<th scope="col">Call time</th>',
-                        '<th>User</th>'):
+        for heading in ('<th scope="col">From</th>', '<th scope="col">Category</th>', '<th scope="col">Call time</th>',
+                        '<th scope="col">By</th>'):
             self.assertNotContains(page, heading, html=True)
         page = self.client.get(reverse('events:review', args=[event.pk]))
-        self.assertContains(page, '<p class="lnl-empty">No hours entered.</p>', html=True)
-        self.assertNotContains(page, '<th scope="col" class="text-end">Hours</th>', html=True)
+        self.assertContains(page, '<p class="lnl-empty">No hours yet.</p>', html=True)
+        self.assertNotContains(page, '<th scope="col" class="lnl-num">Hours</th>', html=True)
         program = Program.objects.create(name="Winter Carnival")
         program.groups.create(name="Main stage")
         page = self.client.get(reverse('events:program', args=[program.pk]))
-        self.assertContains(page, '<p class="lnl-empty mb-4">No events yet.</p>', html=True)
+        self.assertContains(page, '<p class="lnl-empty lnl-section">No events yet.</p>', html=True)
         self.assertNotContains(page, '<th scope="col">Place</th>', html=True)

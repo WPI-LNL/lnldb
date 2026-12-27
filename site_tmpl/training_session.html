@@ -8,7 +8,7 @@
 {% block title %}{{ training }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'members:training:sessions' %}">&larr; Training sessions</a>{% endblock %}
 {% block page_title %}{{ training.training_type }}{% endblock %}
-{% block page_sub %}{{ training.date }}{% if training.trainer %} · trained by {{ training.trainer }}{% elif training.training_type.external %} · external{% endif %}{% endblock %}
+{% block page_sub %}{{ training.date }}{% if training.training_type.external %} · external{% endif %}{% endblock %}
 {% block page_actions %}
     {% permission request.user has 'members.change_training' %}
         <a class="btn btn-primary" href="{% url 'members:training:session-add' training.pk %}"><i class="bi bi-person-plus" aria-hidden="true"></i> Add people</a>
@@ -21,18 +21,16 @@
 
 {% block page %}
 <div class="row">
-    <div class="col-lg-4">
+    <div class="col-lg-4 lnl-section">
         <h2 class="lnl-section-title">Session</h2>
         <table class="table lnl-facts-table">
-            <tr><th>Type</th><td>{{ training.training_type }}</td></tr>
-            <tr><th>Date</th><td>{{ training.date }}</td></tr>
-            <tr><th>Trainer</th><td>{% if training.trainer.pk in opens %}<a href="{% url 'accounts:detail' training.trainer.pk %}">{{ training.trainer }}</a>{% else %}{{ training.trainer|or_dash }}{% endif %}</td></tr>
-            <tr><th>Default expiry</th><td>{{ training.expiration_date|or_dash }}</td></tr>
-            <tr><th>Recorded</th><td>{{ training.recorded_on }} by {{ training.recorded_by }}</td></tr>
-            <tr><th>Notes</th><td>{{ training.notes|or_dash|linebreaksbr }}</td></tr>
+            <tr><th scope="row">Trainer</th><td>{% if training.trainer.pk in opens %}<a href="{% url 'accounts:detail' training.trainer.pk %}">{{ training.trainer }}</a>{% else %}{{ training.trainer|or_dash }}{% endif %}</td></tr>
+            <tr><th scope="row">Default expiry</th><td>{{ training.expiration_date|or_dash }}</td></tr>
+            <tr><th scope="row">Recorded</th><td>{{ training.recorded_on }} by {{ training.recorded_by }}</td></tr>
+            <tr><th scope="row">Notes</th><td>{{ training.notes|or_dash|linebreaksbr }}</td></tr>
         </table>
     </div>
-    <div class="col-lg-8">
+    <div class="col-lg-8 lnl-section">
         <div class="lnl-section-head">
             <h2 class="lnl-section-title">People trained <span class="lnl-count">{{ trainees|length }}</span></h2>
         </div>
@@ -40,11 +38,11 @@
         <div class="lnl-table-wrap">
         <table class="table lnl-table lnl-stack-table align-middle">
             <thead><tr>
-                <th>Name</th>
-                <th>Standing</th>
-                <th>Expiry</th>
-                {% if tells_why %}<th>Notes</th>{% endif %}
-                <th class="d-print-none"><span class="visually-hidden">Actions</span></th>
+                <th scope="col">Name</th>
+                <th scope="col">Standing</th>
+                <th scope="col">Expiry</th>
+                {% if tells_why %}<th scope="col">Notes</th>{% endif %}
+                <th scope="col" class="d-print-none"><span class="visually-hidden">Actions</span></th>
             </tr></thead>
             <tbody>
             {% for t in trainees %}
@@ -72,7 +70,7 @@
         </table>
         </div>
         {% else %}
-            <p class="lnl-empty-state">No one is recorded in this session.</p>
+            <p class="lnl-empty">Nobody is recorded in this session.</p>
         {% endif %}
     </div>
 </div>

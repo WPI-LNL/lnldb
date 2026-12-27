@@ -392,7 +392,7 @@ CHARTS = (
     Chart('newcomers', 'New people', newcomers, all_years=True, events=False),
     Chart('chiefs', 'Events with a crew chief', covered, all_years=True),
     Chart('training', 'Projectionist training', training, all_years=True, events=False),
-    Chart('reports', 'Crew chief reports', written, wide=True, all_years=True),
+    Chart('reports', 'Crew chief reports', written, all_years=True),
 )
 
 

@@ -23,9 +23,10 @@ from django.views import generic
 from django_saml2_auth.views import signin as saml_login
 
 from data.backends import WAIT, count_try, too_many_tries
-from data.forms import form_footer
+from data.forms import DangerSubmit, DeclineSubmit, form_footer
 from data.models import ClubDetails
 from data.search import text_matches
+from data.templatetags.lnldb_tags import form_sections
 from emails import letters
 from events import office_hours, reports
 from events.crew import chiefs_of
@@ -57,7 +58,7 @@ class UserAddView(mixins.SetFormMsgMixin, mixins.HasPermMixin, mixins.Conditiona
     model = get_user_model()
     perms = 'accounts.add_user'
     template_name = 'form_crispy.html'
-    msg = "Add user manually"
+    msg = "Add user"
 
     def get_success_url(self):
         return reverse('accounts:detail', args=(self.object.id,))
@@ -88,7 +89,9 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context.update(msg="Edit profile: %s" % self.saved_name, back_label=self.saved_name)
+        trouble = [part for part in form_sections(context['form']) if part['errors']]
+        context.update(msg="Edit profile", back_label=self.saved_name, trouble=trouble,
+                       to_fix=sum(part['errors'] for part in trouble))
         return context
 
     def get_form(self, form_class=None):
@@ -334,7 +337,7 @@ class LimboList(BaseUserList):
     """Lists unassociated users"""
     perms = ['accounts.view_user']
     queryset = get_user_model().objects.filter(groups__isnull=True)
-    name = "Unaffiliated users"
+    name = "Unaffiliated"
     accounts_disabled_column = True
     paginate_by = 100
 
@@ -447,7 +450,7 @@ def radio_add(request):
         radio = radio_moves.add(form.save(commit=False), request.user, form.cleaned_data['note'])
         messages.success(request, "%s added. The Repeater Manager will approve it." % radio)
         return HttpResponseRedirect(reverse('accounts:radio-mine'))
-    return render(request, 'form_crispy.html', {'form': form, 'msg': "Add your radio",
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "Add radio",
                                                 'back_url': reverse('accounts:radio-mine')})
 
 
@@ -460,7 +463,7 @@ def radio_mine_change(request, pk, change):
     if change == 'transfer':
         form = forms.RadioTransferForm(radio, request.POST or None)
     else:
-        form = forms.RadioNoteForm(request.POST or None, button='Retire it')
+        form = forms.RadioNoteForm(request.POST or None, button='Retire radio', kind=DangerSubmit)
     if request.method == 'POST' and form.is_valid():
         try:
             if change == 'transfer':
@@ -493,24 +496,26 @@ def radio_requests(request):
 @login_required
 @permission_required('accounts.edit_mdc', raise_exception=True)
 def radio_decide(request, pk, decision):
-    """Approve or turn down a member's radio, or a transfer of one, with a note the owner is sent."""
+    """Approve or decline a member's radio, or a transfer of one, with a note the owner is sent."""
     radio = get_object_or_404(Radio.objects.members(), pk=pk)
     back = reverse('accounts:radio-requests')
     approve = decision == 'approve'
-    form = forms.RadioNoteForm(request.POST or None, button='Approve' if approve else 'Turn down')
+    form = forms.RadioNoteForm(request.POST or None) if approve else forms.RadioNoteForm(
+        request.POST or None, button='Decline', kind=DeclineSubmit)
     if request.method == 'POST' and form.is_valid():
         try:
             radio_moves.decide(radio, request.user, approve, form.cleaned_data['note'])
-            messages.success(request, "%s %s." % (radio, 'approved' if approve else 'turned down'))
+            messages.success(request, "%s %s." % (radio, 'approved' if approve else 'declined'))
         except ValueError as error:
             messages.error(request, str(error))
         return HttpResponseRedirect(back)
     what = ("the transfer of %s from %s to %s" % (radio, radio.owner, radio.transfer_to)) if radio.transfer_to_id \
         else "%s's %s" % (radio.owner, radio)
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "%s %s" % ('Approve' if approve else 'Turn down', what), 'back_url': back,
-        'sub': "Serial %s.%s" % (
-            radio.serial or 'not given', ' They need help programming it.' if radio.needs_help else ''),
+        'form': form, 'msg': "%s %s" % ('Approve' if approve else 'Decline', what), 'back_url': back,
+        'back_label': "Radio requests",
+        'sub': "Serial %s%s" % (
+            radio.serial or 'not given', ' · needs help programming' if radio.needs_help else ''),
         'intro': "The owner is sent your note."})
 
 
@@ -567,7 +572,7 @@ def radio_move(request, pk, kind):
                                  ', '.join(str(gone) for gone in entry.missing.all()))
             return HttpResponseRedirect(back)
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "%s %s" % (VERBS[kind], radio), 'back_url': back,
+        'form': form, 'msg': "%s %s" % (VERBS[kind], radio), 'back_url': back, 'back_label': "Radio checkout",
         'sub': "With %s" % radio.holder if radio.holder_id else "In the charger"})
 
 
@@ -685,11 +690,10 @@ def user_preferences(request):
         form.save()
         messages.success(request, 'Preferences saved.')
         return HttpResponseRedirect(reverse('accounts:preferences'))
-    groups = request.user.group_str
     context = {
         'form': form,
         # Crew chief requests go to every member through a mailing list: only someone not active can leave it.
-        'cc_needed_optional': 'Inactive' in groups or 'Unclassified' in groups,
+        'cc_needed_optional': not challenges.has_role(request.user, Role.OFFICER, Role.ACTIVE, Role.ASSOCIATE, Role.AWAY),
     }
     return render(request, 'preferences.html', context)
 
@@ -697,10 +701,10 @@ def user_preferences(request):
 @login_required
 @permission_required('accounts.change_membership', raise_exception=True)
 def officer_photos(request, pk=None):
-    """Update officer headshot (displayed on the main LNL website about page)"""
+    """Change an officer's headshot (displayed on the main LNL website about page)"""
     officer = get_object_or_404(get_user_model(), pk=request.user.pk if pk is None else pk)
     if not challenges.is_officer(officer):
-        messages.error(request, 'This feature is not available for this user.')
+        messages.error(request, 'Only officers have an officer photo.')
         return HttpResponseRedirect(reverse("home"))
 
     profile = reverse("accounts:detail", args=[officer.pk])
@@ -723,4 +727,4 @@ def officer_photos(request, pk=None):
             return HttpResponseRedirect(profile)
     # The header links back to their profile, which says whose photo it is.
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "Update officer photo", 'officer': officer, 'back_url': profile, 'back_label': officer})
+        'form': form, 'msg': "Change officer photo", 'officer': officer, 'back_url': profile, 'back_label': officer})

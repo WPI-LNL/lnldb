@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from accounts.perms import open_profiles
 from events import documents, groups, reports
 from events.checkin import last_end
 from events.forms import EventGroupForm, ProgramForm, StepForm
@@ -22,6 +23,9 @@ from events.tell import link_to, tell_exec
 from events.visibility import can_view, visible_to
 from helpers.revision import set_revision_comment
 from helpers.util import row_ids
+
+#: The most events the page that adds existing ones to a group lists. Its search finds the rest.
+MOST = 30
 
 
 @login_required
@@ -68,16 +72,21 @@ def group(request, id):
     sees_money = user.has_perm('events.view_event_billing')
     sees_all = groups.sees_all(user, item, events)
     sent = documents.history(item) if sees_money else []
+    chief = reports.is_chief(user, item)
+    positions = item.positions.select_related('person').prefetch_related('areas__category')
+    owing = [duty for duty in reports.missing(over=False, event__group=item) if duty.group]
     return render(request, 'event_group.html', {
+        'opens': open_profiles(user, [each.person for each in (*positions, *owing)] + [each.sent_by for each in sent]),
         'group': item, 'events': events, 'summary': groups.summary(events),
-        'positions': item.positions.select_related('person').prefetch_related('areas__category'),
+        'positions': positions,
         'assigns': user.has_perm('events.assign_positions') and sees_all,
         'edits': user.has_perm('events.edit_event_groups') and not item.is_billed,
         'copies': user.has_perm('events.edit_event_groups') and user.has_perm('events.add_raw_event') and events,
         'sees_reports': user.has_perm('events.view_event_reports'),
         'reports': item.ccreport_set.filter(draft=False).select_related('crew_chief'),
-        'owing': [duty for duty in reports.missing(over=False, event__group=item) if duty.group],
-        'my_report_url': reports.write_url(group=item) if reports.is_chief(user, item) else None,
+        'owing': owing,
+        'my_report_url': reports.write_url(group=item) if chief else None,
+        'my_report_in': chief and item.ccreport_set.filter(crew_chief=user, draft=False).exists(),
         'documents': sent,
         'stale_quote': documents.stale_quote(item, sent, events if sees_all else None) if sees_money else None,
         'sends': user.has_perm('events.send_event_documents') and sees_all and documents.can_quote(item, events),
@@ -89,10 +98,10 @@ def group(request, id):
         'bill_url': groups.bill_address(item) if user.has_perm('events.bill_event') else None})
 
 
-def _edit(request, form, title, item, back):
-    """The one page both forms use."""
+def _edit(request, form, title, item, back, thing):
+    """The one page both forms use. ``thing`` names what is being saved, for the red summary."""
     return render(request, 'event_group_form.html', {
-        'form': form, 'title': title, 'item': item,
+        'form': form, 'title': title, 'item': item, 'thing': thing,
         'back_url': reverse(back, args=[item.pk]) if item else reverse('events:programs')})
 
 
@@ -105,7 +114,7 @@ def edit_program(request, id=None):
     if request.method == 'POST' and form.is_valid():
         item = form.save()
         return HttpResponseRedirect(reverse('events:program', args=[item.pk]))
-    return _edit(request, form, "Edit program" if id else "New program", item, 'events:program')
+    return _edit(request, form, "Edit program" if id else "Add program", item, 'events:program', "The program")
 
 
 @login_required
@@ -138,7 +147,7 @@ def edit_group(request, id=None):
                     left, ' is' if left == 1 else 's are', 'it stays' if left == 1 else 'they stay',
                     'it was' if left == 1 else 'they were'))
         return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
-    return _edit(request, form, "Edit group" if id else "New group", item, 'events:group')
+    return _edit(request, form, "Edit group" if id else "Add group", item, 'events:group', "The group")
 
 
 @login_required
@@ -150,7 +159,7 @@ def add_to_group(request, id):
     soon = seen.filter(NOT_OFF, group__isnull=True).exclude(state=State.CLOSED).exclude(
         billings__isnull=False).exclude(multibillings__isnull=False).select_related('location').order_by('-datetime_start')
     asked = request.GET.get('q', '').strip()
-    found = soon.filter(event_name__icontains=asked)[:30] if asked else soon[:30]
+    found = list((soon.filter(event_name__icontains=asked) if asked else soon)[:MOST + 1])
     if request.method == 'POST':
         added, had_review = 0, item.reviewed_on is not None
         for event in seen.filter(pk__in=row_ids(request.POST.getlist('events'))):
@@ -165,7 +174,8 @@ def add_to_group(request, id):
             if had_review:
                 messages.warning(request, "The group had been reviewed. Review it again, with what was added.")
         return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
-    return render(request, 'event_group_add.html', {'group': item, 'events': found, 'asked': asked})
+    return render(request, 'event_group_add.html', {'group': item, 'events': found[:MOST], 'asked': asked,
+                                                    'cut_off': len(found) > MOST})
 
 
 @login_required

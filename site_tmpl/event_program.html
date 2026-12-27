@@ -2,22 +2,22 @@
 {% load lnldb_tags markdown_deux_tags %}
 
 {% block title %}{{ program }} | Lens and Lights at WPI{% endblock %}
-{% block page_back %}<a class="lnl-page-back" href="{% url 'events:programs' %}">&larr; Programs</a>{% endblock %}
+{% block page_back %}{% if perms.events.view_events %}<a class="lnl-page-back" href="{% url 'events:programs' %}">&larr; Programs</a>{% else %}<a class="lnl-page-back" href="{% url 'my:events' %}">&larr; My events</a>{% endif %}{% endblock %}
 {% block page_title %}{{ program }}{% endblock %}
 {% block page_sub %}Program · {{ summary }}{% endblock %}
 {% block page_actions %}
     {% if edits %}
         <a class="btn btn-outline-primary" href="{% url 'events:program-edit' program.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
-        <a class="btn btn-outline-secondary" href="{% url 'events:group-new' %}?program={{ program.pk }}">Add a group</a>
-        <a class="btn btn-outline-secondary" href="{% url 'events:new' %}?program={{ program.pk }}">Add an event</a>
+        <a class="btn btn-outline-secondary" href="{% url 'events:group-new' %}?program={{ program.pk }}">Add group</a>
+        <a class="btn btn-outline-secondary" href="{% url 'events:new' %}?program={{ program.pk }}">Add event</a>
     {% endif %}
 {% endblock %}
 
 {% block page %}
     <table class="lnl-facts-table table lnl-form-page">
-        <tr><th>LNL contact</th><td>{{ program.lnl_contact|or_dash }}</td></tr>
-        {% if program.funding_request %}<tr><th>Funding request</th><td>{{ program.funding_request }}</td></tr>{% endif %}
-        {% if edits and program.notes %}<tr><th>Notes</th><td>{{ program.notes|markdown }}</td></tr>{% endif %}
+        <tr><th scope="row">LNL contact</th><td>{% person_link program.lnl_contact %}</td></tr>
+        {% if program.funding_request %}<tr><th scope="row">Funding request</th><td>{{ program.funding_request }}</td></tr>{% endif %}
+        {% if edits and program.notes %}<tr><th scope="row">Notes</th><td>{{ program.notes|markdown }}</td></tr>{% endif %}
     </table>
     {% for group, shown, where in groups %}
         <div class="lnl-section-head">

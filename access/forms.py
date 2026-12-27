@@ -7,6 +7,7 @@ from crispy_forms.layout import HTML, Layout, Submit
 from django import forms
 from django.utils import timezone
 
+from data.forms import DeclineSubmit
 from data.since_opened import SinceOpened
 from events.crew import chiefs_of
 from events.lists import still_on
@@ -49,7 +50,7 @@ class AccessForm(SinceOpened, forms.ModelForm):
         fields = ('reasons', 'ends', 'note')
         widgets = {'ends': NativeDateInput(), 'reasons': forms.CheckboxSelectMultiple,
                    'note': forms.Textarea(attrs={'rows': 3})}
-        help_texts = {'ends': "Leave blank to have it worked out from the reasons."}
+        help_texts = {'ends': "Leave it empty to have it worked out from the reasons."}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -231,7 +232,7 @@ class TempIDForm(forms.ModelForm):
         if not ask_for_others:
             del self.fields['person']
         self.helper = FormHelper()
-        self.helper.layout = Layout(*self.fields, FormActions(Submit('save', 'Ask')))
+        self.helper.layout = Layout(*self.fields, FormActions(Submit('save', 'Ask for a temp ID')))
 
     def clean_person(self):
         person = self.cleaned_data['person']
@@ -261,7 +262,7 @@ class DeclineForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.helper = FormHelper()
-        self.helper.layout = Layout('because', FormActions(Submit('save', 'Decline')))
+        self.helper.layout = Layout('because', FormActions(DeclineSubmit('save', 'Decline')))
 
 
 class HandOverForm(forms.Form):
@@ -280,7 +281,7 @@ class MoveForm(TickedMoveForm):
     handing it off, to whom."""
     in_box = forms.ModelMultipleChoiceField(
         KeyRing.objects.none(), required=False, widget=forms.CheckboxSelectMultiple,
-        label="Tick each ring you can see in the box", help_text="Exec are told of any that aren't there.")
+        label="Tick each ring you can see in the box", help_text="The President is told of any that aren't there.")
     ticks = 'in_box'
 
     def __init__(self, ring, kind, *args, **kwargs):
@@ -302,4 +303,4 @@ class RemindForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.helper = FormHelper()
-        self.helper.layout = Layout('remind_days', FormActions(Submit('save', 'Save')))
+        self.helper.layout = Layout('remind_days', FormActions(Submit('save', 'Save changes')))

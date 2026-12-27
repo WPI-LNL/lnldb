@@ -22,7 +22,7 @@ is from one of its nights: open the event and click *Make a film showing from th
 filled in from the event's name: *LNL Presents: Jaws on DCP* gives the presents line *LNL Presents*, the title *Jaws*
 and the format *Digital Projection*. Check it, add the rest, and save.
 
-You can also go to `Projection` > `Films` > `Showings` and click `New film showing`.
+You can also go to `Projection` > `Films` > `Showings` and click `Add film showing`.
 
 - **Title** and **Release year**: the year only matters to tell remakes apart.
 - **Format**: how it is shown: *16mm*, *35mm*, *70mm* or *Digital Projection*, the Projection services. It is added

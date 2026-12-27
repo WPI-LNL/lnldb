@@ -8,12 +8,12 @@ agendas, attendance and files.
 .. caution::
     **Permission Required:** Create a meeting, and Edit all meeting info to change one
 
-    No `New meeting` button on the `Meetings` page? Your role doesn't let you add meetings.
+    No `Add meeting` button on the `Meetings` page? Your role doesn't let you add meetings.
 
 
 **To create a new meeting:**
 
-#. In the navigation bar, select `Meetings`, then click `New meeting` on the right.
+#. In the navigation bar, select `Meetings`, then click `Add meeting` on the right.
 #. Choose the `Type`. The form fills in the usual start time, room and length: from that meeting's weekly time and
    room for the term, if the Secretary has set them, with the date moved to its next meeting day (between terms,
    the next term's first meeting day); otherwise from the last meeting of that type. Change any of them if this one is different. To make a whole term of weekly meetings at
@@ -67,4 +67,4 @@ results to add them.
 
 Each person added shows above the box with an × after their name; click the × to take them off the list.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

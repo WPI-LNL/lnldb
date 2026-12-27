@@ -37,80 +37,74 @@
 
 {% block page %}
     <div class="row">
-        <div class="col-md-6 col-xl-4">
+        <div class="col-md-6 col-xl-4 lnl-section">
             <h2 class="lnl-section-title">Contact</h2>
-            <table class="lnl-facts-table table text-break">
+            <table class="lnl-facts-table table text-break mb-0">
                 <tr>
-                    <th>Address</th>
+                    <th scope="row">Address</th>
                     <td>{% if org.address %}{{ org.address|linebreaksbr }}{% else %}{{ None|or_dash }}{% endif %}</td>
                 </tr>
                 <tr>
-                    <th>Phone</th>
-                    <td>{{ org.phone|phone }}</td>
+                    <th scope="row">Phone</th>
+                    <td>{% with number=org.phone|phone %}{% if number == org.phone %}<a href="tel:{{ number }}">{{ number }}</a>{% else %}{{ number }}{% endif %}{% endwith %}</td>
                 </tr>
                 <tr>
-                    <th>Email</th>
-                    <td>{% if org.exec_email %}<a href="mailto:{{ org.exec_email }}">{{ org.exec_email }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                    <th scope="row">Email</th>
+                    <td>{% if org.exec_email %}<a href="mailto:{{ org.exec_email }}">{{ org.exec_email }}</a>{% else %}{{ None|or_dash }}{% endif %}</td>
                 </tr>
                 <tr>
-                    <th>Owner</th>
-                    <td>{{ org.user_in_charge|or_dash }}</td>
-                </tr>
-                <tr>
-                    <th>Info last updated</th>
+                    <th scope="row">Last changed</th>
                     <td>{{ history.first.revision.date_created|or_dash }}</td>
                 </tr>
             </table>
         </div>
-        <div class="col-md-3">
+        <div class="col-md-3 lnl-section">
             <h2 class="lnl-section-title">People</h2>
-            <ul class="list-unstyled">
-                <li><b>
-                    {% if org.user_in_charge.pk in opens %}<a class="d-block d-lg-inline py-2 py-lg-0" href="{% url 'accounts:detail' org.user_in_charge.pk %}">{% endif %}
-                    {{ org.user_in_charge }} <span class="lnl-tag">Owner</span>
-                    {% if org.user_in_charge.pk in opens %}</a>{% endif %}
-                </b></li>
+            <ul class="list-unstyled lnl-tap-list mb-0">
+                <li><b>{% person_link org.user_in_charge opens %}</b> <span class="lnl-tag">Owner</span></li>
                 {% permission request.user has 'events.list_org_members' of org %}
-                {% for u in org.associated_users.all %}{% if u != org.user_in_charge %}
-                    <li>
-                        {% if u.pk in opens %}<a class="d-block d-lg-inline py-2 py-lg-0" href="{% url 'accounts:detail' u.pk %}">{{ u }}</a>{% else %}{{ u }}{% endif %}
-                    </li>
-                {% endif %}{% endfor %}
+                {% for u in people|slice:":9" %}<li>{% person_link u opens %}</li>{% endfor %}
                 {% endpermission %}
             </ul>
+            {% permission request.user has 'events.list_org_members' of org %}
+            {% if people|length > 9 %}
+                <details class="lnl-more"><summary>All {{ people|length|add:1 }} people</summary>
+                    <ul class="list-unstyled lnl-tap-list mb-0">
+                        {% for u in people|slice:"9:" %}<li>{% person_link u opens %}</li>{% endfor %}
+                    </ul>
+                </details>
+            {% endif %}
+            {% endpermission %}
         </div>
-        <div class="col-md-3">
-            <h2 class="lnl-section-title">Related {% if perms.events.view_org %}client{% else %}organization{% endif %}s</h2>
-            <ul class="list-unstyled">
-                {% for o in org.associated_orgs.all %}
-                <li>{% permission user has 'events.view_org' of o %}<a class="d-block d-lg-inline py-2 py-lg-0" href="{% url "orgs:detail" o.id %}">{{ o }}</a>{% else %}{{ o }}{% endpermission %}</li>
-                {% empty %}
-                <li>{{ None|or_dash }}</li>
-                {% endfor %}
-            </ul>
-        </div>
+        {% if related %}
+            <div class="col-md-3 lnl-section">
+                <h2 class="lnl-section-title">Related {% if perms.events.view_org %}client{% else %}organization{% endif %}s</h2>
+                <ul class="list-unstyled lnl-tap-list mb-0">
+                    {% for o in related %}
+                    <li>{% permission user has 'events.view_org' of o %}<a href="{% url "orgs:detail" o.id %}">{{ o }}</a>{% else %}{{ o }}{% endpermission %}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
     </div>
     {% permission user has 'events.view_org_notes' of org %}
-        <hr>
-        <div class="row">
-            <div class="col-md-12">
-                <h2 class="lnl-section-title">Internal notes</h2>
-                {% if org.notes %}<div class="text-break">{{ org.notes|markdown }}</div>{% else %}<p><span class="lnl-na" title="None">&mdash;</span></p>{% endif %}
-            </div>
-        </div>
-        <hr>
+        {% if org.notes %}
+            <section class="lnl-section" aria-labelledby="client-notes">
+                <h2 class="lnl-section-title" id="client-notes">Internal notes</h2>
+                <div class="text-break">{{ org.notes|markdown }}</div>
+            </section>
+        {% endif %}
     {% endpermission %}
     {% permission user has 'events.list_org_events' of org %}
-        <div class="row">
-            <div class="col-md-12">
-                <h2 class="lnl-section-title">Events</h2>
-                {% if events %}
-                <div class="lnl-table-wrap mb-3">
-                <table class="table lnl-table lnl-stack-table event-list">
+        <section class="lnl-section" aria-labelledby="client-events">
+            <h2 class="lnl-section-title" id="client-events">Events</h2>
+            {% if events %}
+                <div class="lnl-table-wrap">
+                <table class="table table-hover lnl-table lnl-stack-table event-list">
                     <thead>
                     <tr>
-                        <th scope="col">Event name</th>
-                        <th scope="col">Date ended</th>
+                        <th scope="col">Event</th>
+                        <th scope="col">Ends</th>
                         <th scope="col">Location</th>
                         <th scope="col">Services</th>
                         <th scope="col">Status</th>
@@ -121,17 +115,11 @@
                     {% for e in events %}
                         {% permission user has 'events.view_events' of e %}
                     <tr class="event-status-{{ e.status|slugify }} {{ e|projection_class:films }}">
-                        <td data-col="event_name"><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>{{ e|projection_word:films }}</td>
-                        <td class="text-nowrap" data-label="Date ended">{{ e.datetime_end|when }}</td>
-                        <td data-label="Location">
-                            {{ e.location }}
-                        </td>
-                        <td data-label="Services">
-                            {% for s in e.allservices %}{% if forloop.first %}{{ s.title|capfirst }}{% else %}, {{ s.title }}{% endif %}{% empty %}{{ None|or_dash }}{% endfor %}
-                        </td>
-                        <td data-label="Status">
-                            {{ e|off_mark }}{{ e.status }}
-                        </td>
+                        <td data-col="event_name"><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>{% if e.kind.stands_out %} <span class="lnl-tag">{{ e.kind }}</span>{% endif %}{{ e|projection_word:films }}</td>
+                        <td class="text-nowrap" data-label="Ends">{{ e.datetime_end|when }}</td>
+                        <td data-label="Location">{{ e.location }}</td>
+                        <td data-label="Services">{{ e.service_categories|or_dash }}</td>
+                        <td data-label="Status">{{ e|off_mark }}{{ e.status }}</td>
                     </tr>
                         {% endpermission %}
                     {% endfor %}
@@ -139,41 +127,34 @@
                 </table>
                 </div>
                 {% pager events %}
-                {% else %}
-                <p class="lnl-empty mb-3">No events yet.</p>
-                {% endif %}
-            </div>
-        </div>
+            {% else %}
+                <p class="lnl-empty">No events yet.</p>
+            {% endif %}
+        </section>
     {% endpermission %}
-    <div class="row">
-        <div class="col-md-12">
-            <h2 class="lnl-section-title">Change history</h2>
-            {% if history %}
-            <table class="table lnl-stack-table">
+    <section class="lnl-section" aria-labelledby="client-history">
+        <h2 class="lnl-section-title" id="client-history">History</h2>
+        {% if history %}
+            <div class="lnl-table-wrap">
+            <table class="table lnl-table lnl-stack-table">
                 <thead><tr>
-                    <th>Date</th>
-                    <th>User</th>
-                    <th>Comment</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">By</th>
+                    <th scope="col">Comment</th>
                 </tr></thead>
+                <tbody>
                 {% for version in history %}
                     <tr>
-                        <td data-label="Date">
-                            {{ version.revision.date_created }}
-                        </td>
-                        <td data-label="User">
-                            {% if version.revision.user %}
-                                {{ version.revision.user }}
-                            {% else %}
-                                <span class="lnl-na" title="None">&mdash;</span>
-                            {% endif %}
-                        </td>
+                        <td data-col="title">{{ version.revision.date_created }}</td>
+                        <td data-label="By">{% person_link version.revision.user opens %}</td>
                         <td class="text-break" data-label="Comment">{{ version.revision.comment|or_dash }}</td>
                     </tr>
                 {% endfor %}
+                </tbody>
             </table>
-            {% else %}
+            </div>
+        {% else %}
             <p class="lnl-empty">No changes yet.</p>
-            {% endif %}
-        </div>
-    </div>
+        {% endif %}
+    </section>
 {% endblock %}

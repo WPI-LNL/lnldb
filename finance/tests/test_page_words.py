@@ -359,7 +359,7 @@ class ClientBarsTests(FinanceViewTestCase):
 class NotKnownYetTests(SimpleTestCase):
     """ The ``?`` of a figure not known yet says why on hover, in the words of the figure it stands for. """
     MARK = '<span class="fin-unknown" title="%s">?</span>'
-    PENDING = '<span class="fin-approval is-waiting">Pending SGA Approval</span>'
+    PENDING = '<span class="lnl-tag lnl-tag-warn">Pending SGA Approval</span>'
 
     def test_each_says_its_own_reason(self):
         self.assertEqual(figure(None), self.MARK % 'Not known yet')

@@ -36,6 +36,15 @@ class SharedPagerTests(ViewTestCase):
         self.assertIn('href="?page=1&amp;status=all"', html)
         self.assertIn('name="status" value="all"', html)              # the box carries the filters
 
+    def test_a_list_of_its_own_on_a_page_with_several(self):
+        request = RequestFactory().get('/?page=2&hours=3')
+        page = Paginator(range(5), 1).get_page(3)
+        html = Template("{% load lnldb_tags %}{% pager page param='hours' at='worked' %}").render(
+            Context({'request': request, 'page': page}))
+        self.assertIn('href="?hours=4&amp;page=2#worked"', html)      # the other list stays on its page
+        self.assertIn('action="#worked"', html)
+        self.assertIn('name="hours"', html)
+
     def test_a_gap_of_one_page_is_that_page(self):
         def shown(number):
             page = Paginator(range(10), 1).get_page(number)

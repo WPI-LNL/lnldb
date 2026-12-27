@@ -144,8 +144,7 @@ class PickerTests(TestCase):
         self.assertIn('id="id_requester_text"', html)
         self.assertIn('placeholder="Type to search"', html)
         self.assertIn('placeholder="Type to add one or more"', html)
-        # The several-value field's own default help is crispy's, and lnl.js takes it away.
-        self.assertEqual(html.count('Enter text to search.'), 1)
+        self.assertNotIn('Enter text to search.', html)
 
     def test_a_fields_own_help_still_shows(self):
         html = Template('{{ form.payer }}').render(Context({'form': PickerForm()}))

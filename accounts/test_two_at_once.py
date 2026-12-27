@@ -159,9 +159,10 @@ class EditProfileTests(ViewTestCase):
         page = filled(self.client.get(self.url))
         answer = self.client.post(self.url, {**page, 'first_name': '', 'last_name': 'Unsaved'})
         self.assertIn('first_name', answer.context['form'].errors)
-        self.assertContains(answer, 'Edit profile: Pat Example')
+        self.assertContains(answer, "The profile isn't saved yet.")
+        self.assertContains(answer, '1 box needs fixing')
         self.assertContains(answer, '&larr; Pat Example')
-        self.assertNotContains(answer, 'Edit profile: Unsaved')
+        self.assertNotContains(answer, '&larr; Unsaved')
 
     def test_whoever_may_not_change_the_name_is_not_asked_for_one(self):
         """The Repeater Manager still gives a radio ID to an account with no first name."""

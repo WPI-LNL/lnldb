@@ -92,7 +92,7 @@ class IncomeAndSpendingWordingTests(CacheResetMixin, TestCase):
         report = income_and_spending(Period.for_fiscal_year(2026, TODAY))
         self.assertEqual(report.notes[2:], [
             "Nothing is compared with FY25: the ledger starts on Jul 1, 2025, after it ended."])
-        self.assertEqual(headlines(report)[0], ('Money in', '0.00', '', 'text-muted'))
+        self.assertEqual(headlines(report)[0], ('Money in', '0.00', '', 'text-body-secondary'))
 
     def test_a_comparison_that_starts_before_the_books(self):
         report = income_and_spending(Period(datetime.date(2026, 5, 1), datetime.date(2026, 7, 31)))
@@ -155,7 +155,7 @@ class EventReportWordingTests(TestCase):
 
     def test_every_event(self):
         report = event_report(Period.for_fiscal_year(2027, TODAY), today=TODAY)
-        self.assertEqual(totals(report), [('Departments and external', 'Total, 3 events')])
+        self.assertEqual(totals(report), [('Departments and outside clients', 'Total, 3 events')])
         self.assertEqual([(row.cells['event'], row.note, row.cells['flags']) for row in report.sections[0].rows], [
             ('Film 1', 'share of a multi-bill',
              'Cost LNL more than it brought in; Rental cost more than was billed for it; Billed, not yet received'),
@@ -179,14 +179,14 @@ class EventReportWordingTests(TestCase):
 
     def test_one_side(self):
         films = event_report(Period.for_fiscal_year(2027, TODAY), is_projection=True, today=TODAY)
-        self.assertEqual(totals(films), [('Departments and external', 'Total, 2 events')])
+        self.assertEqual(totals(films), [('Departments and outside clients', 'Total, 2 events')])
         self.assertEqual(films.notes[-1], "Only films. Every entry linked to one counts, on either side.")
         self.assertEqual(headlines(films)[3], ('Margin', '-400.00', '1 event lost money', 'text-danger'))
         others = event_report(Period.for_fiscal_year(2027, TODAY), is_projection=False, today=TODAY)
-        self.assertEqual(totals(others), [('Departments and external', 'Total, 1 event')])
+        self.assertEqual(totals(others), [('Departments and outside clients', 'Total, 1 event')])
         self.assertEqual(others.notes[-1],
                          "Films are left out. Every entry linked to the other events counts, on either side.")
-        self.assertEqual(headlines(others)[2:4], [("LNL's costs", '0.00', 'none paid by SGA', 'text-muted'),
+        self.assertEqual(headlines(others)[2:4], [("LNL's costs", '0.00', 'none paid by SGA', 'text-body-secondary'),
                                                   ('Margin', '1000.00', '0 events lost money', 'text-success')])
 
     def test_events_are_in_the_order_they_ran_whatever_each_made(self):

@@ -52,7 +52,7 @@
     $form.on('input change', '.fin-line-amount', recalc);
 
     /* Enter in a box, or on a tick, does nothing: it would press the form's
-       first button, which is Cancel, and lose every edit. */
+       first button, and apply the page before it is checked. */
     $form.on('keydown', 'input', function (event) {
         if (event.key === 'Enter') { event.preventDefault(); }
     });

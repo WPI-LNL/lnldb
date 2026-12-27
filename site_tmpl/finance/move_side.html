@@ -7,52 +7,46 @@
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{{ back }}">&larr; {{ funding.name }}</a>{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-7">
-            <div class="card">
-                <div class="card-body">
-                    <p>
-                        {{ plan.name }} is {% if plan.now %}Projection{% else %}Event Production{% endif %}. Every entry
-                        charged to it, or paid for it by SGA, took that side when it was saved, so the side can't
-                        be changed on its own. This moves {% if plan.entries %}it and all {{ plan.entries|length }}
-                        entr{{ plan.entries|length|pluralize:"y,ies" }}, {{ plan.total|money }} in all,{% else %}it{% endif %}
-                        to {% if plan.to %}Projection{% else %}Event Production{% endif %} together.
-                    </p>
+    <div class="lnl-form-page">
+        <p>
+            {{ plan.name }} is {% if plan.now %}Projection{% else %}Event Production{% endif %}. Every entry
+            charged to it, or paid for it by SGA, took that side when it was saved, so the side can't
+            be changed on its own. {% if not plan.blocked %}This moves {% if plan.entries %}it and all {{ plan.entries|length }}
+            entr{{ plan.entries|length|pluralize:"y,ies" }}, {{ plan.total|money }} in all,{% else %}it{% endif %}
+            to {% if plan.to %}Projection{% else %}Event Production{% endif %} together.{% endif %}
+        </p>
 
-                    {% if plan.crossing %}
-                        <div class="alert alert-info">
-                            {{ plan.crossing|length }} entr{{ plan.crossing|length|pluralize:"y,ies" }} will then count on
-                            the other side from the account {{ plan.crossing|length|pluralize:"it was,they were" }} paid
-                            from, which has to be explained. Your reason below is used as the explanation.
-                        </div>
-                    {% endif %}
-                    {% if plan.closed_years %}
-                        <div class="alert alert-warning">
-                            Some of it is in {{ plan.closed_year_names }}, which is closed. Moving it makes that year's
-                            figures on the Balances tab differ from what was closed.
-                        </div>
-                    {% endif %}
-
-                    {% if plan.blocked %}
-                        <div class="alert alert-warning">{{ plan.blocked }}</div>
-                        <a href="{{ back }}" class="btn btn-outline-secondary">Back</a>
-                    {% else %}
-                        <form method="post">
-                            {% csrf_token %}
-                            <div class="mb-3{% if form.reason.errors %} lnl-has-error{% endif %}">
-                                <label class="form-label" for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>
-                                {{ form.reason }}
-                                {% for error in form.reason.errors %}<span class="form-text">{{ error }}</span>{% endfor %}
-                                <span class="form-text">{{ form.reason.help_text }}</span>
-                            </div>
-                            <div class="text-end">
-                                <a href="{{ back }}" class="btn btn-outline-secondary">Cancel</a>
-                                <button type="submit" class="btn btn-primary">Move to {% if plan.to %}Projection{% else %}Event Production{% endif %}</button>
-                            </div>
-                        </form>
-                    {% endif %}
-                </div>
+        {% if plan.crossing %}
+            <div class="alert alert-info">
+                {{ plan.crossing|length }} entr{{ plan.crossing|length|pluralize:"y,ies" }} will then count on
+                the other side from the account {{ plan.crossing|length|pluralize:"it was,they were" }} paid
+                from, which has to be explained. Your reason below is used as the explanation.
             </div>
-        </div>
+        {% endif %}
+        {% if plan.closed_years %}
+            <div class="alert alert-warning">
+                Some of it is in {{ plan.closed_year_names }}, which is closed. Moving it makes that year's
+                figures on the Balances tab differ from what was closed.
+            </div>
+        {% endif %}
+
+        {% if plan.blocked %}
+            <div class="alert alert-warning">{{ plan.blocked }}</div>
+            <a href="{{ back }}" class="btn btn-outline-secondary">Back</a>
+        {% else %}
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3{% if form.reason.errors %} lnl-has-error{% endif %}">
+                    <label class="form-label" for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>
+                    {{ form.reason }}
+                    {% for error in form.reason.errors %}<div class="form-text">{{ error }}</div>{% endfor %}
+                    <span class="form-text">{{ form.reason.help_text }}</span>
+                </div>
+                <div class="lnl-form-actions">
+                    <button type="submit" class="btn btn-primary">Move to {% if plan.to %}Projection{% else %}Event Production{% endif %}</button>
+                    <a href="{{ back }}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        {% endif %}
     </div>
 {% endblock %}

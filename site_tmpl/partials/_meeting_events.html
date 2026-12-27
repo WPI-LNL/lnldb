@@ -2,12 +2,12 @@
     One week of a meeting's Events tab (meeting_view.html). Pass events. Description opens under its row, from a button
     and not from the row itself: Bootstrap stops every link inside a row that folds something.
 {% endcomment %}
-{% load lnldb_tags markdown_deux_tags permissionif projection_marks %}
+{% load lnldb_tags markdown_deux_tags permissionif projection_marks status_marks %}
 {% if events %}
-    <div class="lnl-table-wrap mb-4">
+    <div class="lnl-table-wrap">
         <table class="table lnl-table lnl-stack-table event-list">
             <thead><tr>
-                <th scope="col">Name</th>
+                <th scope="col">Event</th>
                 <th scope="col">Services</th>
                 <th scope="col">Schedule</th>
                 <th scope="col">Setup completed by</th>
@@ -18,7 +18,7 @@
             {% projection_rows events as films %}
             {% for e in events %}
                 <tr class="{% if e.cancelled %}event-status-{{ e.status|slugify }} {% endif %}{{ e|projection_class:films }}">
-                    <td data-col="event_name"><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>{% if e.cancelled %} <span class="lnl-status lnl-status-off"><span class="bi bi-slash-circle" aria-hidden="true"></span>{% if e.costs_billed %}Canceled · {% endif %}{{ e.status }}</span>{% endif %}{{ e|projection_word:films }}</td>
+                    <td data-col="event_name"><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>{% if e.cancelled %} <span class="lnl-status lnl-status-off">{{ e|off_mark }}{{ e.status }}</span>{% endif %}{{ e|projection_word:films }}</td>
                     <td data-label="Services">{{ e.service_categories|or_dash }}</td>
                     <td data-label="Schedule">
                         {% for part in e.occurrences.all %}
@@ -35,9 +35,9 @@
                         {% endfor %}
                     </td>
                     <td class="text-nowrap text-end" data-col="actions">
-                        {% if e.description %}<button class="btn btn-link ps-0" type="button" data-bs-toggle="collapse" data-bs-target="#entry{{ e.id }}" aria-expanded="false" aria-controls="entry{{ e.id }}">Description</button>{% endif %}
+                        {% if e.description %}<button class="btn btn-link" type="button" data-bs-toggle="collapse" data-bs-target="#entry{{ e.id }}" aria-expanded="false" aria-controls="entry{{ e.id }}">Description</button>{% endif %}
                         {% permission user has 'events.assign_positions' of e %}
-                        <a class="btn btn-outline-secondary" href="{% url "events:chiefs" e.id %}">Crew</a>
+                        <a class="btn btn-outline-primary" href="{% url "events:chiefs" e.id %}">Edit crew</a>
                         {% endpermission %}
                     </td>
                 </tr>
@@ -51,5 +51,5 @@
         </table>
     </div>
 {% else %}
-    <p class="lnl-empty mb-4">No events.</p>
+    <p class="lnl-empty">No events.</p>
 {% endif %}

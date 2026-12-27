@@ -59,7 +59,7 @@ Notes
 
 A note is something for the calendar that isn't an event, such as Spring break or a reading day. Officers click
 `Add notes` and fill in a row for each: a title, the first and last day (leave the last day empty for one day) and who
-sees it, everyone, members or officers. `Add a line` gives another row, and empty rows are skipped, so a whole term's
+sees it, everyone, members or officers. `Add a note` gives another row, and empty rows are skipped, so a whole term's
 academic days can go in at once. To change or delete a note, click it on the calendar.
 
 Terms

@@ -21,9 +21,9 @@ def gpa_scale_class(value):
     if value is None or value < 0:
         return ''
     if value <= 1.0:
-        return 'text-danger-emphasis'
+        return 'text-danger'
     if value <= 2.0:
         return 'text-warning-emphasis'
     if 3.0 < value <= 4.0:
-        return 'text-success-emphasis'
+        return 'text-success'
     return ''

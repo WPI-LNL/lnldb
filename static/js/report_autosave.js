@@ -35,7 +35,13 @@
             return editor() ? editor().getValue() : box.value;
         }
         function at(when) {
-            return new Date(when).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+            return new Date(when).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
+        }
+        // With the day too, unless it is today: a copy can be offered back days later
+        function moment(when) {
+            var day = new Date(when);
+            return (day.toDateString() === new Date().toDateString() ? 'at '
+                : 'on ' + day.toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'}) + ' at ') + at(when);
         }
         function say(words) {
             if (said) { said.textContent = words; }
@@ -93,8 +99,8 @@
             store();
             var kept = older[older.length - 1];
             if (!kept || !said) { return; }
-            said.textContent = kept.sent ? 'What you sent at ' + at(kept.at) + " is still kept here, in case it wasn't saved. "
-                : 'You have changes from ' + at(kept.at) + ' that were never saved. ';
+            said.textContent = kept.sent ? 'What you sent ' + moment(kept.at) + " is still kept here, in case it wasn't saved. "
+                : 'You made changes ' + moment(kept.at) + ' that were never saved. ';
             [['Put them back', function () {
                 older.pop();
                 if (text() !== saved) { older.push({text: text(), at: Date.now()}); }  // what it replaces is offered in turn
@@ -126,7 +132,7 @@
         function showWhose() {
             if (!drafting) { return; }
             if (draftButton) { draftButton.hidden = !own(); }
-            if (submit) { submit.textContent = own() ? 'Submit report' : 'Save'; }
+            if (submit) { submit.textContent = own() ? 'Submit report' : 'Add report'; }
             usual = own() ? draftWords : localWords;
             say(usual);
             // Not on opening: put back while the page is still your own, it would be saved as your own draft.

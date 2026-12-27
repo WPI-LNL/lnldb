@@ -12,6 +12,7 @@ from decimal import Decimal
 import reversion
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.paginator import Paginator
 from django.db.models import F, Prefetch, Sum
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -27,7 +28,7 @@ from finance.locks import locks_books
 from finance.models import (FRLineItem, FundingKind, FundingRequest, LineTotals,
                             ParsedTransaction, ProjectTag, budget_name, current_fiscal_year,
                             money, project_tag_costs)
-from finance.views.shared import counted
+from finance.views.shared import ROWS_PAGE, counted
 
 
 def _tree_context(state, selected=None, rollup=None):
@@ -87,7 +88,7 @@ def project_explorer(request, pk=None):
     selected = get_object_or_404(ProjectTag, pk=pk) if pk is not None else None
 
     include_children = request.GET.get('children', '1') != '0'
-    entries, total, children = [], Decimal('0.00'), []
+    page, total, children = None, Decimal('0.00'), []
     lifetime = Decimal('0.00')
 
     # One pass for the sidebar, the lifetime figure and the child list, all of
@@ -102,7 +103,9 @@ def project_explorer(request, pk=None):
         qs = state.apply(qs).select_related(
             'parent_transaction', 'project_tag', 'linked_event', 'lnl_spend_category', 'fund_source',
             'fr_line_target__funding_request').order_by('-effective_date', '-pk')
-        entries = list(qs)
+        # Every entry on one page to print, which has the total under it.
+        size = max(qs.count(), 1) if request.GET.get('print') == '1' else ROWS_PAGE
+        page = Paginator(qs, size).get_page(request.GET.get('page'))
         total = -money(qs.aggregate(t=Sum('amount'))['t'])
 
         for child in selected.get_children():
@@ -111,16 +114,17 @@ def project_explorer(request, pk=None):
 
     tree, archived = _tree_context(state, selected, rollup_costs)
     context = {
-        'h2': "Projects",
+        'h2': selected.name if selected is not None else "Projects",
+        'title_of': "Projects" if selected is not None else None,
         'tree': tree,
         'archived': archived,
         'selected': selected,
-        'entries': entries,
+        'page': page,
+        'entries': page.object_list if page is not None else [],
         'total_cost': total,
         'lifetime_cost': lifetime,
         'children': children,
         'include_children': include_children,
-        'print_mode': request.GET.get('print') == '1',
         'can_edit': request.user.has_perm('finance.manage_projecttag'),
     }
     context.update(filter_context(request))
@@ -151,7 +155,10 @@ def project_edit(request, pk=None):
         form = ProjectTagForm(instance=instance)
 
     context = {
-        'h2': "New project" if instance is None else "Edit %s" % instance,
+        'h2': "Add project" if instance is None else "Edit project",
+        'title_of': instance.name if instance is not None else None,
+        'cancel_url': reverse('finance:projects-detail', args=[instance.pk]) if instance is not None else reverse('finance:projects'),
+        'back_label': instance.name if instance is not None else "Projects",
         'form': form,
         'instance': instance,
     }
@@ -283,6 +290,7 @@ def funding_detail(request, pk):
 
     context = {
         'h2': fr.name,
+        'title_of': "SGA Funding",
         'fr': fr,
         'lines': lines,
         # SGA's own payments for the request: reimbursements, and anything it
@@ -329,6 +337,7 @@ def budget_detail(request, budget):
 
     context = {
         'h2': budget.name,
+        'title_of': "SGA Funding",
         'fr': budget,
         'totals': LineTotals(lines),
         'sides': [('Event Production',
@@ -487,11 +496,14 @@ def funding_edit(request, pk=None):
         categories = BudgetCategoryFormSet(instance=instance, prefix='budget_categories')
 
     if instance is not None:
-        h2 = "Edit %s" % instance.name
+        h2 = "Edit budget" if instance.is_budget else "Edit funding request"
     else:
-        h2 = "New budget" if kind == FundingKind.BUDGET else "New funding request"
+        h2 = "Add budget" if kind == FundingKind.BUDGET else "Add funding request"
     context = {
         'h2': h2,
+        'title_of': instance.name if instance is not None else None,
+        'cancel_url': reverse('finance:fr-detail', args=[instance.pk]) if instance is not None else reverse('finance:fr-list'),
+        'back_label': instance.name if instance is not None else "SGA Funding",
         'form': form,
         'formset': formset,
         'categories': categories,

@@ -202,7 +202,7 @@ class KeptReport(models.Model):
     #: The permissions that change what a report shows its reader.
     SHAPED_BY = ('events.view_hidden_event', 'events.view_event_billing')
 
-    slug = models.SlugField(max_length=40, help_text="The report's key in analytics.reports.REPORTS.")
+    slug = models.SlugField(max_length=40, help_text="Which report it is.")
     title = models.CharField(max_length=120)
     period = models.CharField(max_length=120, help_text="What it covers, in words.")
     address = models.CharField(max_length=500, blank=True, help_text="The choices it was made with.")

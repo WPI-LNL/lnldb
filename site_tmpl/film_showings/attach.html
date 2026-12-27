@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load lnldb_tags projection_marks %}
+{% load lnldb_tags projection_marks status_marks %}
 {% comment %}
     Attaching events to a film showing as its nights (projection.film_showing_views.film_showing_attach). Any kind of
     event can be one: a film on the quad stays an Event. Started from an event, the run's other nights are listed
@@ -7,7 +7,7 @@
 {% endcomment %}
 {% block title %}Attach nights | {{ film_showing }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{{ film_showing.get_absolute_url }}">&larr; {{ film_showing }}</a>{% endblock %}
-{% block page_title %}Attach nights to {{ film_showing }}{% endblock %}
+{% block page_title %}Attach nights{% endblock %}
 {% block page %}
 <form class="lnl-filters d-print-none" method="get" action="">
     <div class="lnl-filter">
@@ -20,7 +20,7 @@
         <label for="f-to">to</label>
         <input id="f-to" class="form-control" type="date" name="to" value="{{ request.GET.to }}" data-not-before="f-from">
     </div>
-    <button class="btn btn-outline-secondary" type="submit">Find events</button>
+    <button class="btn btn-outline-secondary" type="submit">Find</button>
 </form>
 <p class="text-body-secondary">Any event can be a night. Attaching books the film's format on it, and a Film TBD takes the film's name.</p>
 
@@ -38,7 +38,7 @@
                     <th scope="col" class="lnl-x-col"><span class="visually-hidden">Attach</span></th>
                     <th scope="col">When</th>
                     <th scope="col">Event</th>
-                    <th scope="col">Where</th>
+                    <th scope="col">Location</th>
                 </tr>
             </thead>
             <tbody>
@@ -47,10 +47,10 @@
                 <tr class="{{ event|projection_class:films }}">
                     <td data-col="tick"><input class="form-check-input" type="checkbox" name="event" value="{{ event.pk }}" id="e-{{ event.pk }}"{% if event.pk in ticked %} checked{% endif %}></td>
                     <td data-col="title"><label for="e-{{ event.pk }}">{{ event.datetime_nice }}</label></td>
-                    <td data-label="Event"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
+                    <td data-label="Event"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{% if event.cancelled %} <span class="lnl-status lnl-status-off">{{ event|off_mark }}{{ event.status }}</span>{% endif %}{{ event|projection_word:films }}
                         <span class="lnl-tag">{{ event.kind }}</span>
                         {% if event.night %}<div class="text-body-secondary">Now a night of <a href="{{ event.night.film_showing.get_absolute_url }}">{{ event.night.film_showing }}</a>; attaching moves it here.</div>{% endif %}</td>
-                    <td data-label="Where">{{ event.location|or_dash }}</td>
+                    <td data-label="Location">{{ event.location|or_dash }}</td>
                 </tr>
             {% endfor %}
             </tbody>

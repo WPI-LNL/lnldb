@@ -23,8 +23,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 STATIC_JS = os.path.join(REPO, 'static', 'js')
 
 #: Not lnldb's pages: emails and PDFs carry their own inline styles, and admin/ overrides
-#: Django admin's templates.
-SKIP_DIRS = {'emails', 'pdf_templates', 'admin'}
+#: Django admin's templates, as events_admin/ adds pages to it.
+SKIP_DIRS = {'emails', 'pdf_templates', 'admin', 'events_admin'}
 #: Our own scripts: everything in static/js but the one library there.
 OWN_JS = sorted(name for name in os.listdir(STATIC_JS) if name.endswith('.js') and name != 'Chart.bundle.min.js')
 
@@ -91,6 +91,14 @@ def members_pages():
             parent = extends(texts.get(parent, ''))
         if parent:
             yield rel, text
+
+
+def pages_and_their_parts():
+    """ (name, text) of every members' page and of every partial, which are drawn in one. """
+    yield from members_pages()
+    for path, rel in our_templates():
+        if 'partials/' in rel and not drawn_on_paper_or_in_email(rel):
+            yield rel, read(path)
 
 
 def class_values(text):
@@ -247,7 +255,7 @@ class FrontEndTests(SimpleTestCase):
         response = server_error(RequestFactory().get('/'))
         self.assertEqual(response.status_code, 500)
         html = response.content.decode()
-        self.assertIn("I don't know what went wrong!", html)
+        self.assertIn('Something went wrong</h1>', html)
         self.assertIn('vendor/bootstrap-5.3.9/css/bootstrap.min.css', html)
         self.assertIn('img/lnl-mark.svg', html)  # the other error pages' look, from Bootstrap's classes
         self.assertNotIn('<script', html)
@@ -377,7 +385,40 @@ class DesignRuleTests(SimpleTestCase):
             for value in class_values(text):
                 if size.search(value):
                     found.append('%s: %s' % (rel, value))
+        # A form's widgets get their classes in Python.
+        found += [path for path, text in our_python() if size.search(text)]
         self.assertEqual(found, [], 'size classes: the theme sizes a button by where it sits')
+
+    def test_no_class_stands_in_for_one_of_ours(self):
+        """ Bootstrap's own names for what the theme already has: quiet words, red words, and a row set apart. """
+        ours = {'text-muted': 'text-body-secondary', 'text-danger-emphasis': 'text-danger', 'table-active': 'lnl-row-apart',
+                'form-horizontal': 'nothing: labels go above their boxes'}
+        found = ['%s: %s, use %s' % (rel, name, ours[name]) for path, rel in our_templates()
+                 for value in class_values(read(path)) for name in value.split() if name in ours]
+        self.assertEqual(found, [])
+
+    def test_the_space_between_sections_is_the_themes(self):
+        """ One gap over every section (DESIGN.md, "Spacing"): lnl-section has it. A page that adds a margin or a line of
+        its own is how there came to be seven. """
+        found = []
+        for rel, text in pages_and_their_parts():
+            found += ['%s: %s' % (rel, value) for value in class_values(text) if re.search(r'(?<![\w-])m[tby]-[45](?![\w-])', value)]
+            found += ['%s: %s' % (rel, line) for line in re.findall(r'<hr\b[^>]*>', text) if 'dropdown-divider' not in line]
+        self.assertEqual(found, [], 'use <section class="lnl-section">')
+
+    def test_no_style_is_written_on_an_element(self):
+        """ But a column's width, what a script shows or hides, and a value that comes from the record. """
+        may = re.compile(r'\s*(?:(?:min-)?width:\s*[\d.]+(?:px|rem|%);?|display:\s*none;?)\s*')
+        found = ['%s: %s' % (rel, style) for path, rel in our_templates() if not drawn_on_paper_or_in_email(rel)
+                 for style in re.findall(r'\sstyle="([^"]*)"', read(path)) if '{{' not in style and not may.fullmatch(style)]
+        self.assertEqual(found, [], 'use a class')
+
+    def test_every_column_name_says_what_it_heads(self):
+        """ scope="col" in a heading row, "row" at the start of a row, for a screen reader. Finance's tables wait. """
+        found = ['%s: %s' % (rel, cell) for path, rel in our_templates()
+                 if not drawn_on_paper_or_in_email(rel) and not rel.startswith('finance/')
+                 for cell in re.findall(r'<th\b[^>]*>', read(path)) if 'scope=' not in cell]
+        self.assertEqual(found, [])
 
     def test_a_table_wider_than_the_phone_scrolls_in_its_box(self):
         """ Words for screen readers are positioned, so they hang outside a box that isn't, and the page slides. """
@@ -426,7 +467,7 @@ class DesignRuleTests(SimpleTestCase):
     def test_a_tags_note_opens_without_a_mouse(self):
         """ The body listens for every tag, so a new one needs only its title; a link or a button is pressed instead. """
         script = read(os.path.join(STATIC_JS, 'lnl.js'))
-        self.assertIn("new bootstrap.Tooltip(document.body, {selector: NOTES, container: 'body', trigger: 'hover focus'})", script)
+        self.assertIn("new bootstrap.Tooltip(document.body, {selector: NOTES, container: 'body', trigger: 'hover focus'", script)
         notes = script[script.index('var NOTES'):script.index("].join('')")]
         for part in ('.lnl-tag', '.lnl-status', '.fin-cross-badge', '[title]', '[data-bs-original-title]',
                      'button, label, summary) *'):
@@ -474,15 +515,14 @@ class DesignRuleTests(SimpleTestCase):
         self.assertEqual(found, [], 'lnl-theme.css stripes every .table already')
 
     def test_no_green_or_amber_buttons(self):
-        """ Blue is the one main action, outline any other, red only the last step of a delete. The new member's welcome
-        screen (onboarding.html), a dark page outside the members' app, keeps its one amber button. """
+        """ Blue is the one main action, outline any other, red only the last step of a delete. """
         color = re.compile(r'(?<![\w-])btn-(?:success|warning|info|outline-success|outline-warning|outline-info)(?![\w-])')
         found = []
         for path, rel in our_templates():
             with open(path, encoding='utf-8') as f:
                 text = f.read()
             for value in class_values(text):
-                if color.search(value) and rel != 'onboarding.html':
+                if color.search(value):
                     found.append('%s: %s' % (rel, value))
         self.assertEqual(found, [])
 
@@ -757,13 +797,13 @@ class ShellTests(TestCase):
         self.assertRegex(css('lnl-theme.css'), r'\.lnl-weeks > tbody > tr \{\s*display: grid; grid-template-columns: repeat\(7,')
 
     def test_a_notices_events_stack_on_a_phone(self):
-        """ Four columns ran off a 360px screen. Only a narrow screen stacks them, and only this email says so. """
+        """ Four columns ran off a 360px screen. Only a narrow screen stacks them, and the crew list's table does the same. """
         from emails import previews
         page = previews.build('meeting-notice')[1]
         phone = page[page.index('@media (max-width: 480px)'):page.index('</style>')]
         self.assertIn('.lnl-events td { display: block !important; }', phone)
         self.assertIn('<table class="lnl-events"', page)
-        self.assertNotIn('lnl-events', previews.build('crew-list')[1])
+        self.assertIn('<table class="lnl-events"', previews.build('crew-list')[1])
 
     def test_buttons_in_the_tab_row_give_way_to_the_tabs(self):
         """ Where the tabs don't fit beside them they keep only their icons, so every one has an icon or is short, and the
@@ -834,7 +874,7 @@ class FormRuleTests(SimpleTestCase):
     """ One way to lay out and send a form (docs/develop/front-end.rst, "Form pages"). """
 
     def test_no_form_puts_its_labels_at_the_left(self):
-        found = [path for path, text in our_python() if re.search(r'\.label_class\s*=', text)]
+        found = [path for path, text in our_python() if re.search(r'\blabel_class\s*=|form-horizontal', text)]
         self.assertEqual(found, [], 'labels go above their boxes; a form in parts uses data.forms.Section')
 
     def test_no_form_is_in_tabs(self):
@@ -852,7 +892,25 @@ class FormRuleTests(SimpleTestCase):
     def test_a_button_says_what_it_does(self):
         vague = re.compile(r"""Submit\(\s*['"]\w+['"]\s*,\s*['"](?:Submit|Update|Yes!|Enter|OK)['"]""")
         found = [path for path, text in our_python() if vague.search(text)]
+        found += [rel for path, rel in our_templates() if re.search(r'>\s*(?:Submit|Update|Yes!|Enter|OK)\s*</button>', read(path))]
         self.assertEqual(found, [], 'name the button for its action: Save changes, Send, Mark as reviewed')
+
+    def test_making_something_is_add(self):
+        """ Add, not New or Create, on the button that opens the form, its title and the button that saves it. """
+        made = re.compile(r"""Submit\(\s*['"]\w+['"]\s*,\s*['"](?:New|Create) |\blabel=['"](?:New|Create) (?!password)""")
+        found = [path for path, text in our_python() if made.search(text)]
+        found += [rel for rel, text in members_pages() if re.search(r'block page_title\s*%\}\s*(?:New|Create) ', text)]
+        found += [rel for path, rel in our_templates()
+                  if re.search(r'(?:</i>|class="[^"]*\bbtn\b[^"]*"[^>]*>)\s*(?:New|Create) \w+[^<]*</(?:a|button)>', read(path))]
+        self.assertEqual(found, [], 'say Add')
+
+    def test_the_main_button_comes_before_cancel(self):
+        """ A form's foot is the main button, Cancel, then a quiet Delete, at the left. """
+        after = re.compile(r'>\s*Cancel\s*</a>(?:(?!</div>|</form>).)*?class="btn btn-(?:primary|danger)', re.S)
+        found = [rel for path, rel in our_templates() if after.search(read(path))]
+        found += ['%s: %s' % (rel, value) for path, rel in our_templates() for value in class_values(read(path))
+                  if 'lnl-form-actions' in value and 'text-end' in value]
+        self.assertEqual(found, [])
 
     def test_a_table_of_lines_opens_with_its_saved_lines(self):
         """
@@ -938,12 +996,11 @@ class PageHeaderTests(SimpleTestCase):
         self.assertEqual(found, [], 'fill in page_title, page_sub, page_back and page_actions')
 
     def test_the_line_under_a_title_is_about_this_record(self):
-        """ Words that are the same every time say what the page is for: they go in a paragraph on it, or nowhere. A
-        budget's page says what kind of record it is. """
+        """ Words that are the same every time say what the page is for: they go in a paragraph on it, or nowhere. """
         subs = {rel: re.search(r'\{%\s*block page_sub\s*%\}(.*?)\{%\s*endblock', text, re.S)
                 for rel, text in members_pages()}
         found = [rel for rel, sub in subs.items() if sub and sub.group(1).strip() and '{' not in sub.group(1)]
-        self.assertEqual(found, ['finance/budget_detail.html'], 'page_sub is for facts; put instructions in page')
+        self.assertEqual(found, [], 'page_sub is for facts; put instructions in page')
         self.assertIn('orgs.html', subs)
 
     def test_the_scan_sees_pages_several_steps_from_the_base(self):

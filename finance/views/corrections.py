@@ -79,7 +79,7 @@ def move_to_other_side(request, pk, line_pk=None):
             messages.warning(request, "Some of it is in %s, which is closed: that year's figures on the "
                                       "Balances tab now differ from what was closed." % done.closed_year_names)
         return HttpResponseRedirect(back)
-    context = {'h2': "Move %s to %s?" % (plan.name, side_name(plan.to)), 'plan': plan, 'form': form,
+    context = {'h2': "Move to %s?" % side_name(plan.to), 'title_of': plan.name, 'plan': plan, 'form': form,
                'back': back, 'funding': funding}
     context.update(filter_context(request))
     return render(request, 'finance/move_side.html', context)

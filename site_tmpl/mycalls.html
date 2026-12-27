@@ -9,17 +9,17 @@
 {% block page_title %}My calls{% endblock %}
 {% block page_actions %}
     {% if checked_in %}
-        <a class="btn btn-primary" href="{% url 'events:crew-checkout' %}">Check out</a>
+        <a class="btn btn-primary" href="{% url 'events:crew-checkout' %}"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Check out</a>
     {% else %}
-        <a class="btn btn-primary" href="{% url 'events:crew-checkin' %}">Check in</a>
+        <a class="btn btn-primary" href="{% url 'events:crew-checkin' %}"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Check in</a>
     {% endif %}
 {% endblock %}
 
 {% block page %}
-    {% if checked_in.event %}<p>You're checked in to {{ checked_in.event }}.</p>{% endif %}
+    {% if checked_in.event %}<p>You're checked in to <a href="{% url 'events:detail' checked_in.event_id %}">{{ checked_in.event }}</a>.</p>{% endif %}
     {% for record in unfinished %}
         <div class="alert alert-warning" role="alert">
-            You checked in to {{ record.event }} at {{ record.checkin|when }} and never checked out.
+            You checked in to {{ record.event }} on {{ record.checkin }} and never checked out.
             <a class="alert-link" href="{% url 'events:fix-checkout' record.pk %}">Say when you left</a>, so you get your hours.
         </div>
     {% endfor %}
@@ -37,6 +37,6 @@
             </div>
         </div>
     {% empty %}
-        <p class="lnl-empty">Nothing coming up. Events you're on or coming to show here.</p>
+        <p class="lnl-empty-state">Nothing coming up.</p>
     {% endfor %}
 {% endblock %}

@@ -5,52 +5,55 @@
     stage. Open to any signed-in account on purpose: Campus Police open it with their own WPI accounts, which hold no
     LNL permissions (members/CLAUDE.md).
 {% endcomment %}
-{% block title %}LNL Authorized Members | Lens and Lights at WPI{% endblock %}
+{% block title %}LNL authorized members | Lens and Lights at WPI{% endblock %}
 {% block page_title %}LNL authorized members{% endblock %}
 
 {% block page %}
 {% club_details as club %}
-<h2 class="lnl-section-title">Authorized callers</h2>
+<section class="lnl-section" aria-labelledby="callers">
+<h2 class="lnl-section-title" id="callers">Authorized callers</h2>
 <p>{{ club.for_campus_police.0|linebreaksbr }}</p>
 {% if callers %}
 <div class="lnl-table-wrap">
 <table class="table table-sm lnl-table lnl-stack-table">
-    <thead><tr> 
-        <th>Full name</th>
-        <th>LNL position</th>
-        <th>Phone number</th>
-        <th>Email</th>
+    <thead><tr>
+        <th scope="col">Full name</th>
+        <th scope="col">LNL position</th>
+        <th scope="col">Phone number</th>
+        <th scope="col">Email</th>
     </tr></thead>
     <tbody>
     {% for user in callers %}
         <tr>
-            {% include 'partials/_authorized_person.html' with person=user fallback='Active Member and Authorized Caller' %}
-            <td class="text-nowrap" data-label="Phone number">{% if user.phone %}{{ user.phone|phone }}{% else %}{{ None|or_dash }}{% endif %}</td>
-            <td data-label="Email">{{ user.email|or_dash }}</td>
+            {% include 'partials/_authorized_person.html' with person=user fallback='Active member and authorized caller' %}
+            <td class="text-nowrap" data-label="Phone number">{% if user.phone %}<a href="tel:{{ user.phone }}">{{ user.phone|phone }}</a>{% else %}{{ None|or_dash }}{% endif %}</td>
+            <td data-label="Email">{% if user.email %}<a href="mailto:{{ user.email }}">{{ user.email }}</a>{% else %}{{ None|or_dash }}{% endif %}</td>
         </tr>
     {% endfor %}
     </tbody>
 </table>
 </div>
 {% else %}
-    <p class="lnl-empty-state">No authorized callers on record.</p>
+    <p class="lnl-empty">No authorized callers on record.</p>
 {% endif %}
-<h2 class="lnl-section-title mt-4">Members trained and authorized for Alden stage rigging and above-stage access</h2>
+</section>
+<section class="lnl-section" aria-labelledby="above-stage">
+<h2 class="lnl-section-title" id="above-stage">Members trained and authorized for Alden stage rigging and above-stage access</h2>
 <p>{{ club.for_campus_police.1|linebreaksbr }}</p>
 {% if batten_users %}
 <div class="lnl-table-wrap">
 <table class="table table-sm lnl-table lnl-stack-table">
-    <thead><tr> 
-        <th>Full name</th>
-        <th>LNL position</th>
-        <th>Email</th>
-        <th>Training date</th>
+    <thead><tr>
+        <th scope="col">Full name</th>
+        <th scope="col">LNL position</th>
+        <th scope="col">Email</th>
+        <th scope="col">Training date</th>
     </tr></thead>
     <tbody>
     {% for trainee in batten_users %}
         <tr>
-            {% include 'partials/_authorized_person.html' with person=trainee.person fallback='Authorized Member' %}
-            <td data-label="Email">{{ trainee.person.email|or_dash }}</td>
+            {% include 'partials/_authorized_person.html' with person=trainee.person fallback='Authorized member' %}
+            <td data-label="Email">{% if trainee.person.email %}<a href="mailto:{{ trainee.person.email }}">{{ trainee.person.email }}</a>{% else %}{{ None|or_dash }}{% endif %}</td>
             <td class="text-nowrap" data-label="Training date">{{ trainee.training.date }}</td>
         </tr>
     {% endfor %}
@@ -58,6 +61,7 @@
 </table>
 </div>
 {% else %}
-    <p class="lnl-empty-state">No one is trained and authorized on record.</p>
+    <p class="lnl-empty">Nobody is trained and authorized on record.</p>
 {% endif %}
+</section>
 {% endblock %}

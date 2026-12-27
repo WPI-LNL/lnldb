@@ -9,13 +9,13 @@
         {# The request box narrows the line picker under it, as on a queue row; the line is what is saved. #}
         <div class="mb-3 fin-cell-group">{{ line.fr_request }}</div>
         <div class="mb-3 fin-cell-group">{{ line.fr_line_target }}</div>
-        <div class="lnl-check fin-cell-group small m-0">
-            <label title="{{ line.allow_cross_year_fr.help_text }}">{{ line.allow_cross_year_fr }} Other year</label>
+        <div class="fin-cell-group" title="{{ line.allow_cross_year_fr.help_text }}">
+            <div class="form-check form-switch">{{ line.allow_cross_year_fr }}<label class="form-check-label" for="{{ line.allow_cross_year_fr.id_for_label }}">Charge another year</label></div>
         </div>
     </td>
     <td data-label="Incurred for event">{{ line.linked_event }}</td>
     <td data-label="Project">{{ line.project_tag }}</td>
-    <td class="text-md-center" data-label="Projection">{{ line.is_projection }}</td>
+    <td data-label="Projection"><div class="form-check form-switch">{{ line.is_projection }}</div></td>
     <td class="lnl-row-remove">{% include 'partials/_row_remove.html' with form=line %}</td>
 </tr>
 {% if line.errors %}

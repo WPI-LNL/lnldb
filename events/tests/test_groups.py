@@ -1,5 +1,6 @@
 """Programs and Groups: what a group's events share, who sees them, and reviewing and billing them together."""
 import datetime
+from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.core import mail
@@ -18,7 +19,7 @@ from events.workflow import Refused, move, not_ours
 from finance.billing import billable_events, billing_items
 from finance.models import MultiBilling, NoBillNeeded, ParsedTransaction
 
-from .generators import Event2019Factory, LocationFactory, OrgFactory, ServiceInstanceFactory, UserFactory
+from .generators import Event2019Factory, LeadFactory, LocationFactory, OrgFactory, ServiceInstanceFactory, UserFactory
 
 HOUR = datetime.timedelta(hours=1)
 
@@ -273,6 +274,26 @@ class GroupPageTests(ViewTestCase):
         self.assertContains(page, 'It keeps its place and payer.')
         self.assertIsNone(again(event).group)
 
+    def test_adding_says_when_the_list_is_cut_short(self):
+        self.allow('edit_event_groups')
+        show('First Session', cost=0), show('Second Session', cost=0)
+        add = reverse('events:group-add', args=[self.group.pk])
+        for most, said in ((2, False), (1, True)):
+            with mock.patch('events.views.groups.MOST', most):
+                page = self.client.get(add)
+            self.assertEqual(len(page.context['events']), most)
+            self.assertEqual('Search by name to find others' in page.content.decode(), said)
+
+    def test_the_way_back_opens_for_whoever_reads_the_page(self):
+        chief = UserFactory.create(is_superuser=False)
+        event = show()
+        LeadFactory.create(event=event, crew_chief=chief)
+        self.put(event)
+        self.client.force_login(chief)
+        page = self.client.get(reverse('events:program', args=[self.program.pk]))
+        self.assertContains(page, '&larr; My events')
+        self.assertNotContains(page, 'href="%s"' % reverse('events:programs'))
+
     def test_an_odd_id_is_no_event(self):
         """ A superscript 2, or a number too long for one, was an error page. """
         self.allow('edit_event_groups', 'add_raw_event', 'view_org')
@@ -334,7 +355,7 @@ class GroupPageTests(ViewTestCase):
         self.assertContains(self.client.post(url, {}), 'required')
         self.client.post(url, {'note': 'One bill for both'})
         self.assertEqual(set(self.group.events.values_list('state', flat=True)), {State.REVIEWED})
-        self.assertContains(self.client.get(reverse('events:group', args=[self.group.pk])), 'Create group bill')
+        self.assertContains(self.client.get(reverse('events:group', args=[self.group.pk])), 'Add group bill')
 
     def test_the_review_page_takes_no_more_queries_for_more_events(self):
         self.allow('review_event', 'view_event_billing', 'bill_event')
@@ -357,7 +378,7 @@ class GroupPageTests(ViewTestCase):
         self.put(event)
         self.assertRedirects(self.client.get(reverse('finance:bill-new', args=[event.pk])),
                              reverse('events:group', args=[self.group.pk]))
-        self.assertNotContains(self.client.get(reverse('events:detail', args=[event.pk])), 'Create bill')
+        self.assertNotContains(self.client.get(reverse('events:detail', args=[event.pk])), 'Add bill')
 
     def test_event_form(self):
         """ The group's payer isn't offered on its events, and a new event can start in a group. """

@@ -91,9 +91,10 @@ class BillingPageMixin:
         context = super().get_context_data(**kwargs)
         context.update(_billing_context(self.request, h2=self.msg, cancel_url=self.get_back_url(),
                                         back_label=self.back_label))
-        # The event the bill is for, named under the title: "New bill" alone does not say whose.
+        # The event the bill is for, named under the title: "Add bill" alone does not say whose.
         billing = getattr(self, 'billing', None)
-        context['bill_event'] = getattr(self, 'event', None) or (billing.event if billing else None)
+        event = context['bill_event'] = getattr(self, 'event', None) or (billing.event if billing else None)
+        context['title_of'] = event.event_name if event else self.back_label
         return context
 
 
@@ -147,7 +148,7 @@ class BillingCreate(SaveAnywayMixin, EventBillMixin, BillingPageMixin, SetFormMs
     model = Billing
     form_class = BillingForm
     template_name = "finance/bill_form.html"
-    msg = "New bill"
+    msg = "Add bill"
 
     def refusal(self, request):
         decided = no_bill_needed_for(self.event)
@@ -186,7 +187,7 @@ class BillingCreate(SaveAnywayMixin, EventBillMixin, BillingPageMixin, SetFormMs
         return kwargs
 
     def form_valid(self, form):
-        messages.success(self.request, "Bill created.", extra_tags='success')
+        messages.success(self.request, "Bill added.", extra_tags='success')
         return super().form_valid(form)
 
     def get_success_url(self):
@@ -352,7 +353,7 @@ class MultiBillingDelete(DeleteBillMixin, BillingPageMixin, SetFormMsgMixin, Has
             lock_books()
         bill = MultiBilling.objects.filter(pk=kwargs.get('pk')).first()
         if bill is not None and bill.subledger_entries.exists():
-            messages.error(request, "%s has payments linked to it in the ledger, so it cannot be "
+            messages.error(request, "%s has payments linked to it in the ledger, so it can't be "
                                     "deleted. Link them to its events instead first."
                            % bill.display_name)
             return HttpResponseRedirect(reverse('finance:multibill-detail', args=[bill.pk]))
@@ -375,7 +376,7 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
     model = BillingEmail
     form_class = BillingEmailForm
     template_name = "finance/bill_form.html"
-    msg = "New billing email"
+    msg = "Email client"
     perms = 'events.bill_event'
 
     def dispatch(self, request, *args, **kwargs):
@@ -461,7 +462,7 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
     model = MultiBillingEmail
     form_class = MultiBillingEmailForm
     template_name = "finance/bill_form.html"
-    msg = "New billing email"
+    msg = "Email client"
     perms = 'events.bill_event'
 
     @property
@@ -566,7 +567,7 @@ def isd_now_differs(bill):
 def _bill_closed(request, bill, events):
     """ The response refusing to change a bill with a closed event, or ``None``. """
     if any(event.closed for event in events):
-        messages.error(request, "An event on this bill is closed, so the bill cannot be changed.")
+        messages.error(request, "An event on this bill is closed, so the bill can't be changed.")
         return HttpResponseRedirect(_bill_url(bill))
     return None
 
@@ -575,6 +576,21 @@ def _bill_url(bill):
     if isinstance(bill, MultiBilling):
         return reverse('finance:multibill-detail', args=(bill.pk,))
     return reverse('events:detail', args=(bill.event_id,)) + '#billing'
+
+
+def _way_back(request, bill, default, event=None):
+    """
+    ``cancel_url``, and ``back_label`` that says where it goes, for a form several pages open. ``title_of`` and
+    ``record_url`` are the event or multi-bill the form is about, or ``event`` for one with no bill.
+    """
+    url = back_to(request, default)
+    record = bill if isinstance(bill, MultiBilling) else event or bill.event
+    name = record.display_name if record is bill else record.event_name
+    record_url = _bill_url(bill) if bill else reverse('events:detail', args=(record.pk,))
+    places = {reverse('finance:billing'): "Billing", reverse('finance:multibill-list'): "Multi-bills",
+              reverse('finance:events'): "Events", record_url.split('#')[0]: name}
+    return {'cancel_url': url, 'back_label': places.get(url.split('#')[0].split('?')[0], "Back"),
+            'title_of': name, 'record_url': record_url}
 
 
 def _record_workday(request, bill, form_class):
@@ -624,9 +640,8 @@ def _record_workday(request, bill, form_class):
         return HttpResponseRedirect(back_to(request, billing_url(CREATE_ISD)))
     isd = form_class is BillISDForm
     context = _billing_context(
-        request, h2=("Record the ISD for %s" if isd else "Record the worktag for %s") % name, bill=bill,
-        item=item, form=form, isd=isd, cancel_url=back_to(request, billing_url()),
-        overrides=overrides_for([bill]))
+        request, h2="Enter worktag" if not isd else "Change ISD" if bill.isd_number else "Record ISD", bill=bill,
+        item=item, form=form, isd=isd, overrides=overrides_for([bill]), **_way_back(request, bill, billing_url()))
     context.update(_override_context(request, posted, form))
     return render(request, 'finance/bill_workday_form.html', context)
 
@@ -721,8 +736,8 @@ def no_bill_needed(request, event):
         record.save()
         messages.success(request, "%s needs no bill: %s." % (event.event_name, record.get_reason_display()))
         return HttpResponseRedirect(back_to(request, billing_url(READY)))
-    context = _billing_context(request, h2="No bill needed for %s" % event.event_name, event=event, item=item,
-                               form=form, decided=decided, cancel_url=back_to(request, billing_url(READY)))
+    context = _billing_context(request, h2="No bill needed", event=event, item=item, form=form, decided=decided,
+                               **_way_back(request, None, billing_url(READY), event=event))
     return render(request, 'finance/no_bill_needed_form.html', context)
 
 
@@ -862,7 +877,7 @@ def billing_close(request):
         override.missing_reason = bool(posted.ticked_without_reason)
         return render(request, 'finance/close_owed.html', _billing_context(
             request, h2="Close with money still owed?", items=stopped, override=override, fixes_needed=False,
-            cancel_url=back))
+            cancel_url=back, back_label="Billing"))
     return HttpResponseRedirect(back)
 
 
@@ -895,7 +910,7 @@ def _refuse_change(request, bill):
     if bill.events.filter(state__in=LOCKED).exists():
         raise PermissionDenied
     if bill.date_paid:
-        messages.error(request, "%s was marked paid on %s, so it cannot be changed. Mark it unpaid first."
+        messages.error(request, "%s was marked paid on %s, so it can't be changed. Mark it unpaid first."
                        % (bill.display_name, date_format(bill.date_paid, 'M j, Y')))
         return HttpResponseRedirect(reverse('finance:multibill-detail', args=(bill.pk,)))
     return None
@@ -937,7 +952,7 @@ def multibill_detail(request, pk):
     emails = (bill.multibillingemail_set.order_by('-sent_at', '-pk')
               .prefetch_related('email_to_users', 'email_to_orgs'))
     context = _billing_context(
-        request, h2=bill.display_name, bill=bill, breakdown=breakdown, saved_total=saved,
+        request, h2=bill.display_name, title_of="Multi-bills", bill=bill, breakdown=breakdown, saved_total=saved,
         total_differs=breakdown['total'] != saved, invoice_keeps=invoice_total(bill, breakdown) == saved,
         clients=client_tally(row['event'] for row in breakdown['events']),
         has_closed_events=has_closed, can_change=not has_closed and not bill.date_paid,
@@ -987,7 +1002,7 @@ def multibill_edit(request, pk=None):
         # Only the box this form has: the bill's ISD and dates are other pages'.
         _note_saved_past(request, record_overrides([saved], posted.reason_given, request.user, rules=form.RULES))
         messages.success(request, "%s %s. It comes to %s."
-                         % ("Saved" if pk else "Created", saved.display_name, dollars(saved.amount)))
+                         % ("Saved" if pk else "Added", saved.display_name, dollars(saved.amount)))
         if saved.isd_differs:
             messages.warning(request, isd_now_differs(saved))
         if 'save-and-email' in request.POST:
@@ -996,8 +1011,9 @@ def multibill_edit(request, pk=None):
     cancel_url = (reverse('finance:multibill-detail', args=(bill.pk,)) if bill
                   else reverse('finance:multibill-list'))
     context = _billing_context(
-        request, h2="Change %s" % bill.display_name if bill else "New multi-bill", bill=bill, form=form,
-        include_unmarked=include_unmarked, chosen=chosen, cancel_url=cancel_url)
+        request, h2="Edit multi-bill" if bill else "Add multi-bill", bill=bill, form=form, include_unmarked=include_unmarked,
+        chosen=chosen, cancel_url=cancel_url, back_label=bill.display_name if bill else "Multi-bills",
+        title_of=bill.display_name if bill else None)
     context.update(_override_context(request, posted, form))
     return render(request, 'finance/multibill_form.html', context)
 
@@ -1053,9 +1069,9 @@ def multibill_charge(request, pk, charge_pk=None):
             messages.warning(request, isd_now_differs(bill))
         return HttpResponseRedirect(reverse('finance:multibill-detail', args=(bill.pk,)))
     context = _billing_context(
-        request, h2="Change a charge" if charge_pk else "Add a charge to %s" % bill.display_name,
-        bill=bill, form=form, cancel_url=reverse('finance:multibill-detail', args=(bill.pk,)),
-        overrides=overrides_for([charge]))
+        request, h2="Edit charge" if charge_pk else "Add charge", bill=bill, form=form,
+        cancel_url=reverse('finance:multibill-detail', args=(bill.pk,)), back_label=bill.display_name,
+        title_of=bill.display_name, overrides=overrides_for([charge]))
     context.update(_override_context(request, posted, form))
     return render(request, 'finance/multibill_charge_form.html', context)
 
@@ -1194,10 +1210,10 @@ def _mark_paid(request, bill):
     start = books_start_date()
     before_books = start is not None and any(
         timezone.localtime(event.datetime_start).date() < start for event in bill_events(bill))
-    context = _billing_context(request, h2="Mark %s paid" % name, bill=bill, form=form, received=received,
+    context = _billing_context(request, h2="Mark paid", bill=bill, form=form, received=received,
                                owed=owed, covered=covered, last_payment=last_payment, books_start=start,
                                before_books=before_books, is_multibill=isinstance(bill, MultiBilling),
-                               cancel_url=back_to(request, back))
+                               **_way_back(request, bill, back))
     context.update(_override_context(request, posted, form))
     return render(request, 'finance/bill_paid_form.html', context)
 
@@ -1240,8 +1256,8 @@ def _mark_sent(request, bill):
                                                    rules=BillSentForm.RULES))
         messages.success(request, "Marked %s sent on %s." % (name, date_format(bill.sent_on, 'M j, Y')))
         return HttpResponseRedirect(back_to(request, back))
-    context = _billing_context(request, h2="Mark %s sent" % name, bill=bill, form=form,
-                               is_multibill=isinstance(bill, MultiBilling), cancel_url=back_to(request, back))
+    context = _billing_context(request, h2="Change sent date" if bill.sent_on else "Mark sent", bill=bill, form=form,
+                               is_multibill=isinstance(bill, MultiBilling), **_way_back(request, bill, back))
     context.update(_override_context(request, posted, form))
     return render(request, 'finance/bill_sent_form.html', context)
 

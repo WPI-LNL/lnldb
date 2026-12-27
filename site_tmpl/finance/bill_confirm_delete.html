@@ -6,21 +6,15 @@
 {% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-body">
-                    {% if isd_warning %}<div class="alert alert-warning">{{ isd_warning }}</div>{% endif %}
-                    <p><strong>{% firstof object.display_name object %}</strong> will be deleted. This cannot be undone.</p>
-                    <form method="post">
-                        {% csrf_token %}
-                        <div class="text-end">
-                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
-                            <button type="submit" class="btn btn-danger">Delete</button>
-                        </div>
-                    </form>
-                </div>
+    <div class="lnl-form-page">
+        {% if isd_warning %}<div class="alert alert-warning">{{ isd_warning }}</div>{% endif %}
+        <p><strong>{% firstof object.display_name object %}</strong> will be deleted. This can't be undone.</p>
+        <form method="post">
+            {% csrf_token %}
+            <div class="lnl-form-actions">
+                <button type="submit" class="btn btn-danger">Delete</button>
+                <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
             </div>
-        </div>
+        </form>
     </div>
 {% endblock %}

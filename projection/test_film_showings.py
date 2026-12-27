@@ -159,6 +159,8 @@ class FilmPageTests(ViewTestCase):
         self.client.post(reverse('projection:film-showing-attach', args=[self.film_showing.pk]), {'event': [event.pk]})
         night = Night.objects.get(event=event)
         self.assertEqual((night.film_showing, night.mywpi_url), (self.film_showing, ''))
+        page = self.client.get(reverse('projection:night-edit', args=[night.pk]))
+        self.assertContains(page, event.datetime_nice)  # a run's nights can share a name
         self.client.post(reverse('projection:night-edit', args=[night.pk]), {'mywpi_url': 'https://example.com/e'})
         self.assertEqual(Night.objects.get(pk=night.pk).mywpi_url, 'https://example.com/e')
         self.client.post(reverse('projection:night-remove', args=[night.pk]))
@@ -176,6 +178,12 @@ class FilmPageTests(ViewTestCase):
         self.assertEqual(response.context['found'], [])
         self.client.post(reverse('projection:film-showing-attach', args=[self.film_showing.pk]), {'event': [hidden.pk]})
         self.assertFalse(Night.objects.exists())
+
+    def test_a_canceled_event_says_so_where_nights_are_attached(self):
+        self.grant('change_filmshowing', 'view_filmshowing')
+        Event2019Factory(event_name='Rained off', state=State.CANCELLED)
+        page = self.client.get(reverse('projection:film-showing-attach', args=[self.film_showing.pk]) + '?name=Rained')
+        self.assertContains(page, 'lnl-status-off')
 
     def test_a_poster_is_shrunk_to_webp(self):
         # A large picture comes back as WebP inside the 1100x1700 box, its shape kept; unreadable bytes are kept as
@@ -575,6 +583,8 @@ class BulkFilmTests(ViewTestCase):
             page = self.client.get(reverse('projection:add-films'), dict(asked, date_first=first, date_second=last))
             self.assertEqual(page.status_code, 200)
             self.assertEqual([name for name in getattr(page.context['form'], 'errors', {}) if name], wrong)
+            (self.assertContains if wrong else self.assertNotContains)(page, "This step isn't done yet.")
+        self.assertNotContains(self.client.get(reverse('projection:add-films')), "This step isn't done yet.")
 
     def test_the_place_starts_as_the_last_batchs(self):
         from projection.forms import BulkCreateForm

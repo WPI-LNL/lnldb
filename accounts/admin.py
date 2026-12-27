@@ -205,9 +205,9 @@ class SiteGroupAdmin(KeepsMixin, VersionAdmin, GroupAdmin):
     def people(self, group):
         return group.people
 
-    @admin.display(description='roles')
+    @admin.display(description='Roles')
     def site_roles(self, group):
-        return ', '.join(map(str, group.roles.all())) or '-'
+        return ', '.join(map(str, group.roles.all())) or None
 
     def has_add_permission(self, request):
         return request.user.is_superuser

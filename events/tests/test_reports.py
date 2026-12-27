@@ -243,11 +243,11 @@ class WritingTests(ViewTestCase):
         lead(self.user, event=self.event)
         self.user.user_permissions.add(Permission.objects.get(codename='view_event_reports'))
         page = reverse('events:detail', args=[self.event.pk])
-        self.assertContains(self.client.get(page), 'Write your report')
+        self.assertContains(self.client.get(page), 'Write report')
         CCReport.objects.create(event=self.event, crew_chief=self.user, report=WORDS, draft=True)
-        self.assertContains(self.client.get(page), 'Write your report')
+        self.assertContains(self.client.get(page), 'Write report')
         CCReport.objects.update(draft=False)
-        self.assertNotContains(self.client.get(page), 'Write your report')
+        self.assertNotContains(self.client.get(page), 'Write report')
 
     def test_the_tab_counts_the_reports_it_lists(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'view_event_reports')))
@@ -291,17 +291,17 @@ class WritingTests(ViewTestCase):
         event_page, add = reverse('events:detail', args=[self.event.pk]), reverse('events:reports:new', args=[self.event.pk])
         # Not a chief: Add report, which is your own page until yours is in, asking whose it is
         self.assertContains(self.client.get(event_page), 'Add report')
-        self.assertNotContains(self.client.get(event_page), 'Write your report')
+        self.assertNotContains(self.client.get(event_page), 'Write report')
         self.assertRedirects(self.client.get(add), self.url)
         self.assertContains(self.client.get(self.url), 'Whose report')
         # A chief who is an officer sees one button too
         lead(self.user, event=self.event)
-        self.assertContains(self.client.get(event_page), 'Write your report')
+        self.assertContains(self.client.get(event_page), 'Write report')
         self.assertNotContains(self.client.get(event_page), 'Add report')
         self.client.post(self.url, {'report': WORDS})
         self.assertContains(self.client.get(event_page), 'Add report')
         # Once yours is in, Add report is a new one in someone else's name
-        self.assertContains(self.client.get(add), 'Add a crew chief report')
+        self.assertContains(self.client.get(add), 'Add report')
         self.assertContains(self.client.post(add, {'report': WORDS}), 'This field is required')
         chief = person()
         self.client.post(add, {'report': WORDS + ' Sent by email.', 'crew_chief': chief.pk})

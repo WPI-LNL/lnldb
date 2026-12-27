@@ -4,25 +4,25 @@
     Everything about an event's services on one page (events.views.lines.services, events.forms.ServicesForm): a card
     for each category, listed at the left like the event form's parts, with its booked services (dragged into order
     with line_order.js, each with the X that removes it) and what the client said, a button that adds a service in it,
-    and its extras folded away. Whoever may only edit the event's text sees the services and extras as text.
+    and its extras folded away. Whoever may only edit the event's text sees the booked services as text, and no extras.
 {% endcomment %}
 
-{% block title %}Services for {{ event }} | Lens and Lights at WPI{% endblock %}
+{% block title %}Edit services | {{ event }} | Lens and Lights at WPI{% endblock %}
 {% block extras %}{{ block.super }}{% if charges %}<script defer src="{% static 'js/line_order.js' %}"></script>{% endif %}{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}#services">&larr; {{ event }}</a>{% endblock %}
-{% block page_title %}Services{% endblock %}
-{% block page_sub %}{{ event }}{% if event.pricelist %} &middot; {{ event.pricelist }}{% endif %}{% endblock %}
+{% block page_title %}Edit services{% endblock %}
+{% block page_sub %}<span class="d-none d-print-inline">{{ event }}{% if event.pricelist %} · {% endif %}</span>{% if event.pricelist %}{{ event.pricelist }} price list{% endif %}{% endblock %}
 
 {% block page %}
     {% if event.prices_frozen_on %}
-        <div class="alert alert-info" role="status">Prices were fixed {{ event.prices_frozen_on|when }}. A service or extra you add or change here is charged at today's price.</div>
+        <div class="alert alert-info" role="status">Prices were fixed {{ event.prices_frozen_on }}. A service or extra you add or change here is charged at today's price.</div>
     {% endif %}
     <div class="lnl-form-with-nav">
     {% include 'partials/_form_nav.html' %}
     <form method="post" class="lnl-form-parts lnl-services-form">
         {% csrf_token %}
         {% include 'partials/_since_opened.html' %}
-        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
         {% for group in parts %}
             <section class="card mb-3" id="services-{{ group.category.pk }}" aria-labelledby="category-{{ group.category.pk }}">
                 <div class="card-header"><h2 class="lnl-section-title mb-0" id="category-{{ group.category.pk }}">{{ group.category }}</h2>{% if charges and group.lines|length > 1 %}<span class="lnl-card-note">Drag to reorder</span>{% endif %}</div>
@@ -36,9 +36,9 @@
                                 <div class="lnl-service-line-body">
                                     {% if row.service %}
                                         <div class="lnl-service-line-head">
-                                            <div class="flex-grow-1">
+                                            <div class="flex-grow-1{% if row.service.errors %} lnl-has-error{% endif %}">
                                                 <label class="visually-hidden" for="{{ row.service.id_for_label }}">Service</label>{{ row.service }}
-                                                {% if row.service.errors %}<div class="invalid-feedback d-block">{{ row.service.errors|join:" " }}</div>{% endif %}
+                                                {% if row.service.errors %}<div class="invalid-feedback d-block" id="{{ row.service.auto_id }}_error">{{ row.service.errors|join:" " }}</div>{% endif %}
                                             </div>
                                         </div>
                                     {% else %}
@@ -58,7 +58,7 @@
                         {% endfor %}
                     </ul>
                 {% endif %}
-                {% if group.new or group.extras %}
+                {% if group.new or charges and group.extras %}
                     <div class="card-body">
                         {% if group.new %}
                             <div class="lnl-new-services">
@@ -67,7 +67,7 @@
                         {% elif not group.lines %}
                             <p class="lnl-empty mb-0">Nothing booked.</p>
                         {% endif %}
-                        {% if group.extras %}
+                        {% if charges and group.extras %}
                             <details class="lnl-fold lnl-extras-fold"{% if group.extras_open %} open{% endif %}>
                                 <summary>
                                     <span class="lnl-fold-sum"><strong>{{ group.category }} extras</strong>{% if group.booked_extras %} &middot; {{ group.booked_extras }} booked{% endif %}</span>
@@ -80,12 +80,12 @@
                 {% endif %}
             </section>
         {% empty %}
-            <p class="lnl-empty">The price list has no services.</p>
+            <p class="lnl-empty">{% if charges %}The price list has no services.{% else %}No services yet.{% endif %}</p>
         {% endfor %}
         {% if charges %}<p id="order-status" class="visually-hidden" role="status"></p>{% endif %}
 
         <div class="lnl-form-actions lnl-form-actions-sticky">
-            <button type="submit" class="btn btn-primary">Save changes</button>
+            {% if parts %}<button type="submit" class="btn btn-primary">Save changes</button>{% endif %}
             <a class="btn btn-outline-secondary" href="{% url 'events:detail' event.pk %}#services">Cancel</a>
         </div>
     </form>

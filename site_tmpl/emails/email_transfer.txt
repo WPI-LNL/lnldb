@@ -1,6 +1,6 @@
 {% load lnldb_tags %}{% autoescape off %}{{ subject }}
 
-{{ object.initiator }} has asked to hand {{ object.org.name }} over from {{ object.old_user_in_charge }} to {{ object.new_user_in_charge }}. Follow the link to finish the transfer:
+{{ object.initiator.get_full_name|default:object.initiator }} has asked to hand {{ object.org.name }} over from {{ object.old_user_in_charge.get_full_name|default:object.old_user_in_charge }} to {{ object.new_user_in_charge.get_full_name|default:object.new_user_in_charge }}. Follow the link to finish the transfer:
 
 {% get_base_url %}{% url "my:org-accept" object.uuid.hex %}
 

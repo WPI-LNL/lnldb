@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', function () {
         boxes.forEach(function (box) {
             const wrapper = box.closest('[id^="div_id_"]') || box.parentElement;
             wrapper.hidden = !box.dataset.signupFor.split(' ').includes(plan);
+            box.dataset.settled = '';  // until now lnl-theme.css kept it off the page, so nothing jumps when it goes
         });
     }
 

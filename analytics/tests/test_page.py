@@ -120,7 +120,8 @@ class PageTests(PageShows, ViewTestCase):
                           ('a page that never comes is let go', 'setTimeout(function () { stop.abort(); }, PATIENCE)'),
                           ('a second choice keeps the one still on its way',
                            'if (to.searchParams.has(name)) { first.searchParams.set(name, to.searchParams.get(name)); }'),
-                          ('a screen reader is told another tab is open', "said.textContent = same ? '' : next.title"),
+                          ('a screen reader is told another tab is open, or that the charts changed',
+                           "said.textContent = same ? 'Charts updated.' : next.title"),
                           ('the link that skips to the page keeps the focus it gave', 'if (coming || here() !== shownAt)')):
             self.assertIn(line, script, why)
         self.assertIn('picked.focus({preventScroll: true})',  # the menu that was used keeps the focus, on any page

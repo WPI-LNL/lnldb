@@ -98,6 +98,7 @@ def _render_form(request, form, title, intro, cancel_year, **extra):
         'form': form,
         'intro': intro,
         'cancel_url': _balances_url(cancel_year),
+        'title_of': "Balances",
     }
     context.update(extra)
     context.update(filter_context(request))
@@ -127,7 +128,7 @@ def checkpoint_new(request):
         messages.success(request, "Recorded %s." % checkpoint)
         return HttpResponseRedirect(_balances_url(fiscal_year_for(checkpoint.as_of)))
     return _render_form(
-        request, form, "Record a Workday balance",
+        request, form, "Record Workday balance",
         "Copy an account's balance out of Workday, with the day it is for. The earliest "
         "one for an account is where its cash is counted from; every later one checks "
         "that no line is missing from the ledger.",
@@ -176,7 +177,7 @@ def transfer_new(request):
             return HttpResponseRedirect(_balances_url(transfer.fiscal_year))
         override, fixes_needed = stopped_page(posted, form)
     return _render_form(
-        request, form, "Move money between funds",
+        request, form, "Move money",
         "For money changing funds without leaving the account, which Workday never sees, "
         "such as paying out of Legacy for something charged to the budget. The "
         "account's total does not change; one fund goes down by exactly what the other "
@@ -276,6 +277,7 @@ def opening_balances(request):
 
     context = {
         'h2': "Opening balances",
+        'title_of': "Balances",
         'form': form,
         'books_start': start,
         'night_before': night_before,
@@ -353,6 +355,7 @@ def close_year(request, fiscal_year):
 
     context = {
         'h2': "Close %s" % named,
+        'title_of': "Balances",
         'year': year,
         'form': form,
         'proposals': proposals,

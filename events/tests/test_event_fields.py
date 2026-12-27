@@ -248,7 +248,7 @@ class EventFormTests(ViewTestCase):
         self.assertNotIn('cancelled_reason', form.fields)
         self.assertNotIn('entered_into_workday', form.fields)
         self.assertIsNone(form['datetime_start'].value())
-        self.assertContains(page, 'Create event')
+        self.assertContains(page, 'Add event</button>')
         self.assertNotContains(page, 'id="services"')  # services have their own page
         self.assertNotContains(page, 'nav-tabs')
         self.assertContains(page, '<details class="lnl-fold">')  # billing folded on a new event
@@ -256,6 +256,36 @@ class EventFormTests(ViewTestCase):
         page = self.client.get(reverse('events:edit', args=[event.pk]))
         self.assertIn('entered_into_workday', page.context['form'].fields)
         self.assertContains(page, '<details class="lnl-fold" open>')
+
+    def test_people_and_billing_someone_cannot_change_are_not_on_their_form(self):
+        self.user.user_permissions.set(Permission.objects.filter(codename__in=(
+            'view_events', 'view_hidden_event', 'edit_event_text', 'view_event_billing')))
+        self.user.is_superuser = False
+        self.user.save()
+        event = Event2019Factory.create(datetime_setup_complete=None)
+        page = self.client.get(reverse('events:edit', args=[event.pk]))
+        self.assertEqual([section['key'] for section in page.context['sections']], ['event', 'when'])
+        self.assertNotContains(page, 'id="people"')
+        self.assertContains(page, 'Only if you need LNL set up by a certain time.')  # not a member
+
+    def test_a_crew_chiefs_save_keeps_what_their_form_leaves_out(self):
+        client = OrgFactory.create()
+        contact = UserFactory.create()
+        event = Event2019Factory.create(billing_org=client, lnl_contact=contact, location=self.location,
+                                        pricelist=Pricelist.objects.create(name='FY27'), is_sga_funded=True)
+        event.org.add(client)
+        LeadFactory.create(event=event, crew_chief=self.user)
+        self.user.is_superuser = False
+        self.user.save()
+        address = reverse('events:edit', args=[event.pk])
+        self.assertNotIn('billing_org', self.client.get(address).context['form'].fields)
+        response = self.client.post(address, self.data(event_name='Renamed by its chief', billing_org='', lnl_contact='',
+                                                       pricelist='', org=''))
+        self.assertEqual(response.status_code, 302, response.context and response.context['form'].errors)
+        saved = Event2019.objects.get(pk=event.pk)
+        self.assertEqual(saved.event_name, 'Renamed by its chief')
+        self.assertEqual((saved.billing_org, saved.lnl_contact, saved.pricelist, saved.is_sga_funded, list(saved.org.all())),
+                         (client, contact, event.pricelist, True, [client]))
 
     def test_the_page_says_where_to_fix(self):
         response = self.client.post(reverse('events:new'), self.data(datetime_start_0='', location='',
@@ -631,7 +661,7 @@ class RainPlanTests(ViewTestCase):
         call_rain_plan(self.event, self.user, True)
         page = self.client.get(reverse('events:detail', args=[self.event.pk]))
         self.assertContains(page, 'data-confirm="Move the event back out of Alden Hall? The crew will be told. '
-                                  'The client will not.">Call off the rain plan</button>')
+                                  "The client won't.\">Call off the rain plan</button>")
 
     def test_nothing_to_call(self):
         self.user.user_permissions.add(Permission.objects.get(codename='call_rain_plan'))
