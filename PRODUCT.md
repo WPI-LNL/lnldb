@@ -17,6 +17,7 @@ Officers enter event requests themselves today. A form for clients to ask on, an
 ## Operating Context
 - Server-rendered Django 5.2 app (Python 3.12), MySQL (MariaDB) in production, SQLite locally.
 - The finance module follows WPI's Workday exports and SGA (Student Government Association) funding rules; its wording is fixed (for example "settle" a line, "encumbrance", figures below zero in parentheses).
+- Finance is where the Treasurer does the books. Analytics is where exec reads how LNL is doing, money trends included. A figure belongs with whoever needs it.
 
 ## Capabilities and Constraints
 - UI stays on Bootstrap 5.3.9 with Bootstrap Icons, rendered by Django templates. The whole app is on this base, in light and dark mode (`docs/plans/bootstrap5.md`).

@@ -5,7 +5,8 @@ Charts and reports that show officers how LNL is doing. There is a tab of charts
 events, when, who for and what they booked, and one term against another. *Timing* has when LNL is busy and how far
 ahead people ask. *Clients* has who comes back, where events are, and SGA-funded events beside the rest. *Services* has
 what the work was made of, what is booked, fees and discounts, and each service's price on every price list. *Money* has
-what the work was worth, what a typical event comes to and what sub-rentals cost. *Crew* has the hours worked, who
+what the work was worth, what a typical event comes to, what sub-rentals cost and, for people who can see the books,
+what came in. *Crew* has the hours worked, who
 stays, and crew chiefs and their reports. *Reports* has tables to print or download. The plans and their decisions are in ``docs/plans/event-analytics.md`` and
 ``docs/plans/analytics-before-snipe.md``.
 
@@ -15,8 +16,11 @@ How it works
 - *Analytics* (``/db/analytics/``) is its own area in the top bar, opened with ``analytics.view_analytics`` ("See
   analytics"). Saying what charges were for takes ``analytics.edit_analytics``. The Officer group has both. They sit on
   a model with no table (``analytics.models.Analytics``).
-- It reads events, their prices and charges, and the crew's hours, check-ins and reports. It never reads the Workday
-  ledger. Every figure comes from the place the rest of the site takes it: prices and client types from
+- It reads events, their prices and charges, and the crew's hours, check-ins and reports. Of the Workday ledger it shows
+  only yearly totals, on the *Money* tab, to people with ``finance.view_subledger``. **What goes here and what goes in
+  finance is decided by who it is for:** finance has what the Treasurer needs to do the books, and statements made from
+  them, and analytics has what exec uses to decide.
+- Every figure comes from the place the rest of the site takes it: prices and client types from
   ``finance/activity.py``, fiscal years from finance, terms from ``events/terms.py``, and which events are films from
   ``events.models``. No app's code imports ``analytics`` (one test in ``events`` does).
 - Nothing worked out is saved to be read back. The database holds only what people typed or chose to keep: milestones,
@@ -203,7 +207,8 @@ The Money tab
 -------------
 
 ``/db/analytics/money/``. The tiles and the first two charts are service value, with the rental fee or without, from
-prices and never bills. The last two are the charges that aren't in it.
+prices and never bills. The next two are the charges that aren't in it. The last four are what came in, and only someone
+with ``finance.view_subledger`` has them.
 
 - **Four tiles:** what this fiscal year's work so far was worth, the part charged, the part not charged and LNL's own
   events, each with the same dates of last year under it.
@@ -221,6 +226,24 @@ prices and never bills. The last two are the charges that aren't in it.
   price typed in for a type, the price stands beside it, and the table has what buying would save a year (the share of
   the hiring it would replace, less its upkeep) and how many years it takes to pay off. The note under it says what hiring
   has no type: charges nobody has split or placed.
+
+The four charts of what came in are in ``analytics/payments.py``, the only module here that reads the ledger. Every figure
+is one of finance's own functions' (``finance/calculators.py``), in the fiscal year the money reached Workday, which is
+often not the event's. A year from before the books start has no figure. They are marked with a ``permission``
+(``charts.Chart``), so for anybody else the page has no such chart and its CSV is a 404. The tab links to finance's
+dashboard, and *Revenue by source* there links back.
+
+- **Income by source.** Event billing and each kind of other income, less what SGA took back (``revenue_by_source``).
+  Income isn't an event's, so of the menus at the top only the *Partition* switch narrows it, by the side each entry is
+  on. The line under it says so when the page is narrowed.
+- **Payments by client type** (``client_type_breakdown``), in finance's four groups, so outside clients are with the
+  departments.
+- **Payments by service** (``service_mix``). A payment is shared across the services its event booked, by list price.
+- **Payments by client** (``revenue_by_client``). A heatmap of the fifteen clients who paid the most, by who the bill was
+  to. It counts only events the reader may see, and says how many it left out.
+
+The last three are what was paid for events, sub-rentals and one-off charges included, narrowed by every menu as the rest
+of the tab is. They are read once, when a chart first asks (``payments.Payments``).
 
 What charges are for
 --------------------
@@ -282,7 +305,7 @@ The Reports tab
 ---------------
 
 ``/db/analytics/reports/``. Tables to print or download, beside the charts. **Finance's reports say what money moved or
-is owed, from the books. These say what LNL did, from events.** A new report goes by that.
+is owed, from the books. These say what LNL did, from events.** A new report goes by that, and by who needs it.
 
 ======================================  =====================  =======================================================
 Report                                  Covers                 What it answers

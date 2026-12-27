@@ -601,10 +601,8 @@ class FinanceSettingsAdmin(OneRowMixin, SaysWhatMoves, VersionAdmin):
 @admin.register(ServiceColor)
 class ServiceColorAdmin(admin.ModelAdmin):
     """
-    Chart colors for the events app's service categories.
-
-    A category with no row here falls back to the shared ramp, so this table
-    only needs the services worth pinning to a recognizable color.
+    Chart colors for the events app's service categories. Nothing draws with
+    them now (``ServiceColor``).
     """
     list_display = ('category', 'swatch', 'color')
     list_select_related = ('category',)

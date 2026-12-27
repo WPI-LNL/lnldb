@@ -12,19 +12,17 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Sum
 from django.shortcuts import render
 
-from finance.activity import CLIENT_GROUPS, Prices
+from finance.activity import Prices
 from finance.balances import Books, statement
-from finance.calculators import (billing_totals, cash_flow_by_month, client_retention,
-                                 client_type_breakdown, event_billing_kept, event_pnl_rows,
-                                 project_composition, revenue_by_client, revenue_by_source,
-                                 revenue_rows, service_mix, sga_receivables, spend_by_category)
+from finance.calculators import (billing_totals, cash_flow_by_month, event_billing_kept, event_pnl_rows,
+                                 project_composition, revenue_by_source, sga_receivables, spend_by_category)
 from finance.filters import filter_context, get_filter_state
 from finance.models import (ZERO, FundingKind, FundingRequest, LineTotals, ParsedTransaction,
                             TransactionStatus, WorkdayTransaction, books_start_date, current_fiscal_year,
                             money)
 
 
-def _doughnut(rows, label_key='label'):
+def _doughnut(rows):
     """
     Shape a calculator result for Chart.js.
 
@@ -33,7 +31,7 @@ def _doughnut(rows, label_key='label'):
     zero.
     """
     return {
-        'labels': [str(row[label_key]) for row in rows],
+        'labels': [str(row['label']) for row in rows],
         'data': [float(row['amount']) for row in rows],
         'colors': [row['color'] for row in rows],
     }
@@ -113,16 +111,6 @@ def dashboard(request):
     categories = spend_by_category(fiscal_year=fy, is_projection=proj)
     cash_flow = cash_flow_by_month(fiscal_year=fy, is_projection=proj)
 
-    # One enriched revenue pass feeds every revenue widget below rather than
-    # re-resolving the polymorphic events once per widget.
-    rev_rows = revenue_rows(fiscal_year=fy, is_projection=proj, prices=prices)
-    clients = revenue_by_client(rows=rev_rows)
-    client_types = client_type_breakdown(rows=rev_rows)
-    for group in client_types:  # named as the reports name them: outside clients count with the departments
-        group['label'] = CLIENT_GROUPS[group['key']]
-    services = service_mix(rows=rev_rows)
-    retention = client_retention(fy, proj, rows=rev_rows)
-
     # -- what is owed ----------------------------------------------------------
     # Today's balances whatever year the filter shows: what a fund holds, and
     # what LNL is owed, are questions about now.
@@ -149,21 +137,13 @@ def dashboard(request):
         'categories': categories,
         'category_total': sum((c['amount'] for c in categories), ZERO),
         'cash_flow_peak': max([r['revenue'] for r in cash_flow] + [r['expense'] for r in cash_flow] + [ZERO]),
-        'clients': clients,
-        'client_total': sum((c['amount'] for c in clients), ZERO),
-        # Bars are drawn relative to the biggest value so the leader fills the
-        # track; the true share of total is shown as the percentage label.
-        'client_max': max([c['amount'] for c in clients] + [ZERO]),
-        'client_types': client_types,
-        'client_type_shows': sum(c['shows'] for c in client_types),
-        'services': services,
-        'service_total': sum((s['amount'] for s in services), ZERO),
         'projects': projects,
+        # Bars are drawn relative to the biggest value so the leader fills the
+        # track; each project's true figure is beside its name.
         'project_max': max([p['total'] for p in projects] + [ZERO]),
         'event_losses': event_losses,
         'revenue_sources': revenue_by_source(fiscal_year=fy, is_projection=proj),
         'billing_kept': event_billing_kept(fiscal_year=fy, is_projection=proj),
-        'retention': retention,
         'funds_now': funds_now,
         # Narrowed to the side chosen, as the clients' figure beside it and the report both link to are.
         'owed_by_sga': sum((row['awaiting'] for row in receivables['rows'] if row['awaiting'] > 0
@@ -174,8 +154,6 @@ def dashboard(request):
 
         'chart_data': {
             'categories': _doughnut(categories),
-            'client_types': _doughnut(client_types),
-            'services': _doughnut(services),
             'cash_flow': {
                 'labels': [r['label'] for r in cash_flow],
                 'revenue': [float(r['revenue']) for r in cash_flow],

@@ -1,10 +1,10 @@
-{# One doughnut chart plus its legend. Included several times per dashboard. #}
+{# One doughnut chart plus its legend, on the dashboard. #}
 {% load finance_extras %}
 {% comment %}
     A doughnut chart with a scannable legend beside it.
 
-    Expects: rows (label/amount/color/percent, plus optional shows), canvas_id,
-    total, and empty_text for the no-data case. Optional
+    Expects: rows (label/amount/color/percent), canvas_id, and empty_text for
+    the no-data case. Optional
     legend_link_prefix turns each legend row into a ledger link.
 {% endcomment %}
 {% if rows %}
@@ -22,9 +22,6 @@
                             <a href="{{ legend_link_prefix }}{{ row.key }}&amp;{{ filter_state.querystring }}">{{ row.label }}</a>
                         {% else %}
                             {{ row.label }}
-                        {% endif %}
-                        {% if row.shows %}
-                            <span class="text-body-secondary">&middot; {{ row.shows }} event{{ row.shows|pluralize }}</span>
                         {% endif %}
                     </span>
                     <span class="fin-legend-value">

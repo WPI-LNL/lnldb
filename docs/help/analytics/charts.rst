@@ -106,8 +106,8 @@ Money
 -----
 
 The figures at the top and the first two charts are what our own work was worth, from the prices on each event and not
-from bills or payments. Sub-rentals and one-off charges aren't in them, so a bill can come to more. The last two
-charts are about those.
+from bills or payments. Sub-rentals and one-off charges aren't in them, so a bill can come to more. The next two
+charts are about those. If you can see the books in Finance, four more show what came in.
 
 - **What the work was worth** splits each fiscal year into the part clients were charged, the part they weren't
   because SGA funds the event, and the work on LNL's own events.
@@ -119,6 +119,15 @@ charts are about those.
 - **Buy or rent** shows what hiring each sort of gear costs in an average year. Once somebody types in what buying it
   would cost, *Figures* also says how many years that would take to pay off. Prices are typed in the admin, under
   *Equipment types*. The line under the chart says how much hiring is left out because nobody has said what it was.
+
+These four take the year the money reached Workday, which can be the year after the event:
+
+- **Income by source** is everything that came in, from event bills, SGA and anywhere else.
+- **Payments by client type** splits what was paid for events between student organizations, departments and outside
+  clients.
+- **Payments by service** shares each payment across what the event booked, by list price.
+- **Payments by client** has the fifteen clients who paid the most. Events you can't see are left out of it, and the
+  line under it says how many.
 
 **To say what a charge was for:** the site works out what a charge was for from its name. When it can't tell, or one charge was
 several sorts of gear, a person has to say.

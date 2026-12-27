@@ -282,17 +282,21 @@ class DashboardTests(FinanceViewTestCase):
             effective_date=expense.accounting_date)
 
         response = self.client.get(reverse('finance:dashboard') + '?fy=2026')
-        for canvas in ('fin-cashflow', 'fin-chart-categories',
-                       'fin-chart-clienttypes', 'fin-chart-services'):
+        for canvas in ('fin-cashflow', 'fin-chart-categories'):
             self.assertContains(response, canvas)
-        self.assertContains(response, 'Revenue by client')
+        self.assertContains(response, 'Revenue by source')
         self.assertContains(response, 'Project spending')
-        self.assertContains(response, 'Student Group')      # client bar
-        # The client-type slice is named as the reports name the group, not by the type's own label.
-        self.assertEqual([group['label'] for group in response.context['client_types']], ['Student organizations'])
-        self.assertContains(response, 'Student organizations')
-        self.assertNotContains(response, 'Student Organization')
         self.assertContains(response, 'NEL26')              # project stack
+
+    def test_who_paid_is_in_analytics_and_only_someone_who_may_open_it_is_sent_there(self):
+        """ Payments by client, client type and service are trends exec reads, not the books. """
+        address = reverse('analytics:money') + '#chart-income'
+        for allowed in (False, True):
+            if allowed:
+                self.user.user_permissions.add(Permission.objects.get(codename='view_analytics'))
+            response = self.client.get(reverse('finance:dashboard') + '?fy=2026')
+            self.assertEqual(address in response.content.decode(), allowed)
+            self.assertNotContains(response, 'Revenue by client')
 
     def test_chart_payload_is_json_not_stringified_decimals(self):
         """

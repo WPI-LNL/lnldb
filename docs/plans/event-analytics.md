@@ -35,7 +35,7 @@ The old branch was never merged and never will be (D4). It is a parts bin: see "
 | D3 | **Terms come from the database.** Analytics asks `events/terms.py` which term a day is in and never holds dates of its own. | Decided 2026-12-16 |
 | D4 | **Take parts from the old branch, don't merge it.** | Decided 2026-12-21 |
 | D5 | **A new app, `analytics`,** at `/db/analytics/`, with its own area in the top bar. It isn't part of finance, so someone can be given it without being given the books. | Decided 2026-12-11 (A1) |
-| D6 | **Never the Workday ledger.** Analytics reads events, prices and bills. Margin, payments and funding requests stay finance's. No forecasting (`finance/CLAUDE.md`). | Decided 2026-12-11 (C5) |
+| D6 | *Changed 2026-12-27: yearly totals are shown to people who can see the books (S3 of `analytics-before-snipe.md`).* **Never the Workday ledger.** Analytics reads events, prices and bills. Margin, payments and funding requests stay finance's. No forecasting (`finance/CLAUDE.md`). | Decided 2026-12-11 (C5) |
 | D7 | **One answer for each figure.** Prices come from `finance/activity.py`, client types from `finance.models.client_type_answer`, fiscal years from finance's helpers, projection from `events.models`, terms from `events/terms.py`. Analytics may import events and finance. Nothing imports analytics. Where a rule exists, analytics calls it or links to its page: activation is the Secretary dashboard's, whose report is owed is `events/reports.py`'s, who is crew is `events/crew.py`'s. | Decided 2026-12-11 (A3, A8, C6) |
 | D8 | **Finance keeps its two reports about events** (*Student organizations and departments*, *Event activity*). *Event activity* reads the database's terms, so it and the charts put every event in the same term. Whether the charts replace it one day is asked once they cover it. | Decided 2026-12-16, built. Changes A2. Replaced by D18 |
 | D18 | **Finance's reports say what money moved or is owed, from the books; analytics' say what LNL did, from events.** *Event activity* and *Student organizations and departments* are analytics' now, and their old addresses go there. Changes D8. | Asked for 2026-12-23, split chosen while building, built |
@@ -99,7 +99,7 @@ Checked on 2026-12-21, on 2026-12-22 after the second deep review, and on 2026-1
 
 These are in `analytics/CLAUDE.md`, which has the current wording.
 
-- **Never the ledger** (D6). No Workday lines, entries, encumbrances or funding requests.
+- **The ledger only as yearly totals** (D6, as S3 of `analytics-before-snipe.md` changed it). No Workday lines, entries, encumbrances or funding requests.
 - **One answer for each figure** (D7). Never write a second copy of a rule finance or events already has.
 - **Nothing imports analytics.** Where events has to tell analytics something, it sends a signal and analytics listens.
 - **Drawing a page never writes** (A11), and **a person's choice is never overwritten** (A12).

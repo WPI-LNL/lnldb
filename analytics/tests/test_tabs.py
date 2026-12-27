@@ -24,7 +24,7 @@ class TabTests(PageShows, ViewTestCase):
 
     def setUp(self):
         super().setUp()
-        self.allow('view_analytics')
+        self.allow('view_analytics', 'view_subledger')  # the books too, or the charts of payments aren't checked
 
     def test_every_tab_is_in_the_menu_and_refuses_someone_without_the_permission(self):
         area = next(area for area in AREAS if area.label == 'Analytics')

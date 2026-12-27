@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, TestCase
 
 from events.tests.generators import (CategoryFactory, Event2019Factory, OrgFactory, ServiceFactory,
                                      ServiceInstanceFactory)
-from finance.calculators import (CLIENT_TYPE_COLORS, SERIES_COLORS, cash_flow_by_month, client_type_breakdown,
+from finance.calculators import (SERIES_COLORS, cash_flow_by_month, client_type_breakdown,
                                  project_composition, revenue_by_client, revenue_rows, service_mix, spend_by_category)
 from finance.models import ClientType, ParsedTransaction, ProjectTag, WorkdayTransaction
 from finance.tests.util import category, fund, revenue_source
@@ -37,7 +37,7 @@ def slice_(parent, amount, date=None, **kwargs):
 class ChartColorTests(SimpleTestCase):
     def test_no_chart_color_is_purple(self):
         """ Purple means Projection everywhere on the site (DESIGN.md, "The two sides"). """
-        for color in (*SERIES_COLORS, *CLIENT_TYPE_COLORS.values()):
+        for color in SERIES_COLORS:
             hue, _, saturation = colorsys.rgb_to_hls(*(int(color[at:at + 2], 16) / 255 for at in (1, 3, 5)))
             self.assertFalse(250 < hue * 360 < 330 and saturation > 0.15, color)
         self.assertEqual(len(set(SERIES_COLORS)), len(SERIES_COLORS))
@@ -144,28 +144,14 @@ class RevenueBreakdownTests(TestCase):
         # would be invisible.
         self.assertTrue(all(hasattr(r['event'], 'workday_fund') for r in linked))
 
-    def test_revenue_by_client_ranks_and_includes_non_event(self):
-        rows = revenue_by_client(fiscal_year=FY26)
-        labels = [r['label'] for r in rows]
-        self.assertEqual(labels[0], 'SAB')             # 800, biggest
-        self.assertEqual(rows[0]['amount'], Decimal('800.00'))
-        self.assertIn('OSL', labels)
-        self.assertIn('SGA Budget', labels)            # non-event kept, labeled
-
-    def test_revenue_by_client_rolls_up_the_tail(self):
-        for index in range(6):
-            org = OrgFactory.create(name='Tiny Org %s' % index, workday_fund=810)
-            event = Event2019Factory.create(billing_org=org)
-            slice_(bank('T%s' % index, '10.00'), '10.00', linked_event=event)
-        rows = revenue_by_client(fiscal_year=FY26, limit=3)
-        self.assertEqual(len(rows), 4)                  # 3 + an "others" row
-        self.assertIn('others', rows[-1]['label'])
+    def test_revenue_by_client_ranks_and_leaves_out_what_has_no_client(self):
+        self.assertEqual([(row['label'], row['amount']) for row in revenue_by_client(fiscal_year=FY26)],
+                         [('Student Activities Board', Decimal('800.00')), ('Office of Student Life', Decimal('600.00'))])
 
     def test_client_type_breakdown(self):
         rows = {r['key']: r for r in client_type_breakdown(fiscal_year=FY26)}
         self.assertEqual(rows[ClientType.STUDENT_ORG]['amount'], Decimal('800.00'))
         self.assertEqual(rows[ClientType.DEPARTMENT]['amount'], Decimal('600.00'))
-        self.assertEqual(rows[ClientType.STUDENT_ORG]['shows'], 1)
         # Non-event revenue has no client and must not be bucketed as Unknown.
         self.assertEqual(sum(r['amount'] for r in rows.values()), Decimal('1400.00'))
 
@@ -175,8 +161,6 @@ class RevenueBreakdownTests(TestCase):
         # Show B: 600 all lighting.
         self.assertEqual(rows['Lighting']['amount'], Decimal('1200.00'))
         self.assertEqual(rows['Sound']['amount'], Decimal('200.00'))
-        self.assertEqual(rows['Lighting']['shows'], 2)
-        self.assertEqual(rows['Sound']['shows'], 1)
 
     def test_service_mix_totals_match_linked_revenue(self):
         total = sum(r['amount'] for r in service_mix(fiscal_year=FY26))
@@ -189,7 +173,7 @@ class RevenueBreakdownTests(TestCase):
         self.assertEqual(rows['Unspecified']['amount'], Decimal('90.00'))
 
     def test_one_revenue_pass_can_be_shared(self):
-        """ The view resolves events once and hands the rows to each widget. """
+        """ Analytics resolves events once and hands the rows to each chart. """
         rows = revenue_rows(fiscal_year=FY26)
         self.assertEqual(revenue_by_client(rows=rows), revenue_by_client(fiscal_year=FY26))
         self.assertEqual(client_type_breakdown(rows=rows), client_type_breakdown(fiscal_year=FY26))

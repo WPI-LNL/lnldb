@@ -164,6 +164,9 @@ SGA Funding    Enter SGA funding requests, and see what SGA still owes on each.
 Reports        Print or download reports for the board, for SGA and for budget requests.
 =============  ========================================================================================================
 
+What clients paid from year to year, by client, by type of client and by service, is in `Analytics`, on its *Money* tab
+(see :doc:`/help/analytics/charts`).
+
 **The filter bar** at the top of every list and report it narrows chooses the **fiscal year** and the side: `Event
 Production`, `Projection` or both. A page about today (what each fund holds now, and what is owed) says so. A form, or a
 page about one record, has no filter bar; your choice is kept for the next list.
@@ -204,4 +207,4 @@ bill paid once the payment arrives. See :doc:`events`.
     New to the role? Read this page, then :doc:`import-and-settle`. Most of the job is the monthly import, and the queue
     fills in most of each line for you.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

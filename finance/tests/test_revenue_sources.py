@@ -28,7 +28,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from events.tests.generators import Event2019Factory, OrgFactory
-from finance.calculators import (billing_receivables, client_retention, event_billing_kept,
+from finance.calculators import (billing_receivables, event_billing_kept,
                                  event_financials, event_pnl_rows, revenue_by_source,
                                  sga_receivables)
 from finance.forms import AllocationForm, ReconcileForm, SplitFormSet
@@ -681,45 +681,6 @@ class BillingKeptTests(CacheResetMixin, TestCase):
         self.assertEqual((kept['gross'], kept['passthrough'], kept['kept'], kept['kept_percent']),
                          (Decimal('1000.00'), Decimal('600.00'), Decimal('400.00'),
                           Decimal('40.0')))
-
-
-class ClientRetentionTests(CacheResetMixin, TestCase):
-    """ A client LNL worked for in an earlier year is returning. """
-
-    def test_new_and_returning(self):
-        old_friend = OrgFactory(name='Student Activities Board', shortname='SAB')
-        stranger = OrgFactory(name='Robotics Club', shortname='RBC')
-        make_event('SAB Fall Concert', when(2024, 10, 1), billing_org=old_friend)
-        this_year = make_event('SAB Spring Concert', when(2026, 4, 1), billing_org=old_friend)
-        first_time = make_event('Robot Gala', when(2026, 4, 2), billing_org=stranger)
-        event_income(this_year, '700.00')
-        event_income(first_time, '300.00', date=datetime.date(2026, 5, 16))
-        split = client_retention(2026)
-        self.assertEqual((split['returning']['count'], split['returning']['amount']),
-                         (1, Decimal('700.00')))
-        self.assertEqual((split['new']['count'], split['new']['amount']),
-                         (1, Decimal('300.00')))
-        self.assertEqual([c['name'] for c in split['new_clients']], [stranger.retname])
-
-    def test_a_show_on_the_first_day_of_the_year_is_this_years(self):
-        event_income(make_event('Robot Gala', when(2025, 7, 1), billing_org=OrgFactory(name='Robotics Club')), '300.00')
-        split = client_retention(2026)
-        self.assertEqual((split['returning']['count'], split['new']['count']), (0, 1))
-
-    def test_a_client_billed_by_multi_bill_before_is_returning(self):
-        payer, booker = OrgFactory(name='Student Life', shortname='SL'), OrgFactory(name='Film Club', shortname='FC')
-        for year in (2024, 2026):
-            event = make_event('Gala %s' % year, when(year, 4, 1))
-            event.org.set([booker])
-            bill = MultiBilling.objects.create(org=payer, date_billed=datetime.date(year, 4, 2),
-                                               amount=Decimal('100.00'))
-            bill.events.add(event)
-        event_income(event, '100.00')
-        split = client_retention(2026)
-        self.assertEqual((split['returning']['count'], split['new']['count']), (1, 0))
-
-    def test_every_year_at_once_has_no_new(self):
-        self.assertIsNone(client_retention(None))
 
 
 class EventPaymentStateTests(CacheResetMixin, TestCase):

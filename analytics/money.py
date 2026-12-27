@@ -3,7 +3,8 @@ event comes to, what gear LNL hires in, and what buying it would save.
 
 The tiles and the first two charts are service value, from prices and not bills, so a mistyped bill can't bend a year. What
 LNL passes on at cost (hired-in gear) and one-off charges are in none of it, so the parts of a bar add up to the whole. The
-last two charts are of those charges (``charges.py``).
+next two charts are of those charges (``charges.py``). The last four, only for people who can see the books, are of what
+came in (``payments.py``).
 """
 import statistics
 from collections import Counter, defaultdict
@@ -16,7 +17,7 @@ from django.db.models import Prefetch
 from finance.models import ZERO, ClientType, dollars, fiscal_year_for, money
 from finance.reports import Column, plural, short_year
 
-from . import charts
+from . import charts, payments
 from .charges import NO_KIND, for_page, hired_by_type, to_sort
 from .charts import (BARS, CLIENT_GROUPS, COLORS, COUNT, COUNTED_NOTE, FEE, GRAY, MONEY, MOST, RANGE, STACKED,
                      VALUE_NOTES, YEARS, Answer, Chart, Choice, Series, client_group, counting_for, during, in_years,
@@ -32,7 +33,8 @@ NOTES = (
     "Charged is LNL's own work that the client pays for. SGA-funded, not charged is the same work on events SGA funds, "
     "where the client pays only for sub-rentals and one-off charges. LNL's own events is the work on events LNL put on "
     "itself, which nobody pays for, unless SGA funded them. Together the three are what the work was worth.",
-    "All three come from each event's prices, not its bills or what was paid. For money billed and received, see Finance.",
+    "All three come from each event's prices, not its bills or what was paid. What was paid is in Finance, and in the "
+    "charts of income and payments here for people who can see the books.",
     "What a charge was for comes from its name, by rules edited in the admin, unless somebody said. Sub-rentals are "
     "passed on at cost, so it is what clients paid for them too.",
     "Saved a year by buying is the share of the renting a purchase would replace, less the upkeep of owning it. Years to "
@@ -49,9 +51,10 @@ OTHER = 'Other types'
 
 
 class Loaded(NamedTuple):
-    """What the tab reads: the shows, and the charges on them."""
+    """What the tab reads: the shows, the charges on them, and what was paid, which is read only if a chart asks."""
     work: list
     charges: list
+    paid: payments.Payments
 
 
 def selects(ask):
@@ -62,7 +65,7 @@ def load(ask):
     """The shows of the years asked for and the last two, all with their prices, and the charges on them."""
     # What was hired in for each show is wanted whether or not service value has the fee on it.
     hired = () if FEE.of(ask) == 'with' else (Prefetch('rentals', to_attr='priced_rentals'),)
-    return Loaded(charts.load(ask, priced=True, related=hired), for_page(ask))
+    return Loaded(charts.load(ask, priced=True, related=hired), for_page(ask), payments.Payments(ask))
 
 
 def _worth(ask):
@@ -242,6 +245,7 @@ CHARTS = (
     Chart('typical', 'The typical event', typical, lambda ask: [TYPICAL.select(ask)], wide=True, all_years=True),
     Chart('charges', 'Sub-rentals', spending, lambda ask: [SPENDING.select(ask)], all_years=True),
     Chart('buy-or-rent', 'Buy or rent', buy_or_rent, all_years=True),
+    *payments.CHARTS,
 )
 
 

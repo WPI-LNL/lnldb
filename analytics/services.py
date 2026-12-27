@@ -9,7 +9,6 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from events.models import Category, Discount, Fee, Pricelist, ServicePrice
-from finance import activity
 from finance.activity import DISCOUNT, FEE as FEES
 from finance.models import ZERO, dollars, fiscal_year_for
 from finance.reports import Column, short_year

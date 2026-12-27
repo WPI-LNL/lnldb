@@ -88,9 +88,9 @@
         </div>
     </div>
 
-    {# ---- Three doughnuts: where money goes, who it comes from, what we sold ---- #}
+    {# ---- Where the money goes, and where it comes from ---- #}
     <div class="row">
-        <div class="col-md-4">
+        <div class="col-md-6">
             <div class="card">
                 <div class="card-header">
                     <h2 class="card-title">Spending by category</h2>
@@ -103,55 +103,13 @@
             </div>
         </div>
 
-        <div class="col-md-4">
-            <div class="card">
-                <div class="card-header">
-                    <h2 class="card-title">Clients by type</h2>
-                    <span class="lnl-card-note">
-                        {{ client_type_shows }} event{{ client_type_shows|pluralize }}
-                    </span>
-                </div>
-                <div class="card-body">
-                    {% include 'finance/partials/_doughnut.html' with rows=client_types canvas_id='fin-chart-clienttypes' empty_text='No event revenue linked yet.' %}
-                    {% if client_types %}
-                        <p class="fin-chart-note">
-                            Event revenue only. A client counts as its category says, or by its Workday
-                            fund when that doesn't say.
-                        </p>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-4">
-            <div class="card">
-                <div class="card-header">
-                    <h2 class="card-title">Service mix</h2>
-                    <span class="lnl-card-note">{{ service_total|money }}</span>
-                </div>
-                <div class="card-body">
-                    {% include 'finance/partials/_doughnut.html' with rows=services canvas_id='fin-chart-services' empty_text='No services on linked events.' %}
-                    {% if services %}
-                        <p class="fin-chart-note">
-                            An event&rsquo;s revenue is shared across its services by list price.
-                        </p>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {# ---- Where the money comes from ---- #}
-    {% comment %}
-        Three things the charts above do not say: which kind of income it was,
-        how much of event billing LNL kept once hired-in gear was paid for, and
-        whether the clients are new. finance.calculators has the rules.
-    {% endcomment %}
-    <div class="row">
         <div class="col-md-6">
             <div class="card">
                 <div class="card-header">
                     <h2 class="card-title">Revenue by source</h2>
+                    {% if perms.analytics.view_analytics %}
+                        <a href="{% url 'analytics:money' %}#chart-income" class="lnl-card-note">By year in Analytics &rarr;</a>
+                    {% endif %}
                 </div>
                 <div class="card-body">
                     {% for row in revenue_sources %}
@@ -179,7 +137,10 @@
                 </div>
             </div>
         </div>
+    </div>
 
+    {# ---- What LNL kept of it, and what projects cost ---- #}
+    <div class="row">
         <div class="col-md-6">
             <div class="card">
                 <div class="card-header">
@@ -193,7 +154,7 @@
                         the rental house. Counting it as income makes LNL look like
                         a bigger business than it is.
                     {% endcomment %}
-                    <div class="lnl-stats mb-3">
+                    <div class="lnl-stats mb-0">
                         <div class="lnl-stat">
                             <div class="lnl-stat-label">Billed and received</div>
                             <div class="lnl-stat-value">{{ billing_kept.gross|money }}</div>
@@ -211,61 +172,6 @@
                             {% endif %}
                         </div>
                     </div>
-                    {% if retention %}
-                        <div class="fin-panel-subhead">Clients this year</div>
-                        <div class="lnl-stats mb-1">
-                            <div class="lnl-stat">
-                                <div class="lnl-stat-label">Returning</div>
-                                <div class="lnl-stat-value">{{ retention.returning.count }}</div>
-                                <div class="lnl-stat-sub">{{ retention.returning.amount|money }}</div>
-                            </div>
-                            <div class="lnl-stat">
-                                <div class="lnl-stat-label">New</div>
-                                <div class="lnl-stat-value text-success">{{ retention.new.count }}</div>
-                                <div class="lnl-stat-sub">{{ retention.new.amount|money }}</div>
-                            </div>
-                        </div>
-                        {% if retention.new_clients %}
-                            <div class="text-body-secondary small"
-                                 title="Clients LNL never worked for before this fiscal year, by what they paid">
-                                New: {% for client in retention.new_clients %}{{ client.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
-                            </div>
-                        {% endif %}
-                    {% elif not filter_state.fiscal_year %}
-                        <div class="text-body-secondary small">Pick a fiscal year to see which clients are new.</div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {# ---- Clients and projects ---- #}
-    <div class="row">
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">
-                    <h2 class="card-title">Revenue by client</h2>
-                    <span class="lnl-card-note">{{ client_total|money }}</span>
-                </div>
-                <div class="card-body">
-                    {% for row in clients %}
-                        <div class="fin-rank">
-                            <div class="fin-rank-head">
-                                {# Ellipsized in CSS, so the full name has to be reachable somehow. #}
-                                <span class="fin-rank-label" title="{{ row.label }}">{{ row.label }}</span>
-                                <span class="fin-rank-value">
-                                    {{ row.amount|money }}
-                                    <span class="text-body-secondary">{{ row.percent }}%</span>
-                                </span>
-                            </div>
-                            <div class="fin-rank-track">
-                                <div class="fin-rank-fill"
-                                     style="width:{{ row.amount|percent_of:client_max }}%;background:{{ row.color }}"></div>
-                            </div>
-                        </div>
-                    {% empty %}
-                        <p class="lnl-empty">No revenue recorded in this period yet.</p>
-                    {% endfor %}
                 </div>
             </div>
         </div>

@@ -1058,4 +1058,4 @@ class MultiBillElsewhereInFinanceTests(TestCase):
         event_income(first, '500.00')
         event_income(second, '500.00')
         clients = {row['label']: row['amount'] for row in revenue_by_client()}
-        self.assertEqual(clients, {'SocComm': Decimal('1000.00')})
+        self.assertEqual(clients, {self.socomm.name: Decimal('1000.00')})

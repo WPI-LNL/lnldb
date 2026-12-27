@@ -898,14 +898,7 @@ input.hidden-file-input { display: none; }
 .fin-legend-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fin-legend-value { font-variant-numeric: tabular-nums; color: var(--lnl-text-soft); white-space: nowrap; }
 
-.fin-chart-note {
-    font-size: var(--lnl-fs-caption);
-    color: var(--lnl-muted);
-    margin: 10px 0 0;
-    line-height: 1.4;
-}
-
-/* ---- Ranked bars (revenue by client) -------------------------------------- */
+/* ---- Ranked bars (revenue by source) -------------------------------------- */
 .fin-rank { margin-bottom: 10px; }
 .fin-rank:last-child { margin-bottom: 0; }
 

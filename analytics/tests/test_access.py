@@ -34,7 +34,8 @@ class AccessTests(PageShows, ViewTestCase):
             address = reverse('analytics:charts' if key == 'overview' else 'analytics:%s' % key)
             yield address, {}, {SEE}
             for chart in tab.CHARTS:
-                yield address, {'csv': chart.key}, {SEE}
+                if not chart.permission:  # the rest are below: a page that opens may still not have them
+                    yield address, {'csv': chart.key}, {SEE}
         yield reverse('analytics:reports'), {}, {SEE, BOOKS}
         yield reverse('analytics:workbook'), {}, {SEE}
         for slug, listed in REPORTS.items():

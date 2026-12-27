@@ -122,6 +122,11 @@ def _csv(chart, answer):
     return csv_response(out.getvalue(), 'lnl-analytics-%s.csv' % chart.key)
 
 
+def _offered(tab, user):
+    """The tab's charts this reader may see."""
+    return [chart for chart in tab.CHARTS if not chart.permission or user.has_perm(chart.permission)]
+
+
 def _address(params, changes):
     """This page's address with some of it changed. A change to None takes that name out."""
     kept = {name: value for name, value in params.items() if name not in NOT_KEPT and name not in changes}
@@ -180,11 +185,13 @@ def _warnings(request, selects):
 @require_GET
 @permission_required('analytics.view_analytics', raise_exception=True)
 def page(request, key):
-    """A tab, or with ``?csv=`` and a chart's key, that chart's figures as a file. A key the tab doesn't have is a 404."""
+    """A tab, or with ``?csv=`` and a chart's key, that chart's figures as a file. A key the tab doesn't have, or has only
+    for other readers, is a 404."""
     tab = TABS[key]
+    offered = _offered(tab, request.user)
     ask, top, more = narrowed(request)
     wanted = request.GET.get('csv')
-    asked = next((chart for chart in tab.CHARTS if chart.key == wanted), None)
+    asked = next((chart for chart in offered if chart.key == wanted), None)
     if wanted and asked is None:
         raise Http404
     if asked is not None and not asked.all_years:
@@ -196,7 +203,7 @@ def page(request, key):
 
     milestones = list(Milestone.objects.all())
     listed = _listed(ask, [*top, *more])
-    cards = [_card(listed, chart, loaded, ask, milestones, request.GET) for chart in tab.CHARTS]
+    cards = [_card(listed, chart, loaded, ask, milestones, request.GET) for chart in offered]
     # The menus at the top change every chart: the tab's own, and the building and funding every tab can be narrowed to.
     selects = [*tab.selects(ask), *top]
     return render(request, 'analytics/charts.html', {

@@ -18,8 +18,11 @@
     {# Under every menu, on a line of its own, so it stays put however many menus there are. #}
     <div class="lnl-filter-line">
         <div class="lnl-filter">{% include 'partials/_projection_filter.html' %}</div>
-        {# A link, not a button, so Money's cards start where the other tabs' do. #}
-        {% if key == 'money' and perms.analytics.edit_analytics %}<a class="lnl-section-more" href="{% url 'analytics:charges' %}">What charges were for</a>{% endif %}
+        {# Links, not buttons, so Money's cards start where the other tabs' do. #}
+        {% if key == 'money' %}<div class="d-flex flex-wrap gap-3">
+            {% if perms.analytics.edit_analytics %}<a class="lnl-section-more" href="{% url 'analytics:charges' %}">What charges were for</a>{% endif %}
+            {% if perms.finance.view_subledger %}<a class="lnl-section-more" href="{% url 'finance:dashboard' %}">Finance dashboard</a>{% endif %}
+        </div>{% endif %}
     </div>
 </form>
 

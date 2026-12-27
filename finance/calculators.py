@@ -3,7 +3,9 @@ Derived figures: the dashboard's, each event's, and what LNL is owed.
 
 The dashboard's figures take the same ``(fiscal_year, is_projection)`` pair the
 global filter bar produces, so every widget on the page answers the same
-question for the same slice of the ledger. The rest are about one thing rather
+question for the same slice of the ledger. So do what clients paid for events,
+which analytics' *Money* tab draws year by year for people who can see the
+books. The rest are about one thing rather
 than one year: what an event was billed, received and cost
 (:func:`event_financials`, and :func:`event_pnl_rows` for the Events tab), and
 what SGA and clients owe today (:func:`sga_receivables`,
@@ -24,16 +26,16 @@ from django.utils import timezone
 from finance.models import (ZERO, Billing, ClientType, FundBehaviour, FundingRequest, MultiBilling,
                             ParsedTransaction, as_lists, books_start_date, client_of, client_type_for,
                             fiscal_year_bounds, held, local_day, money, no_bill_needed_for, request_charges,
-                            service_colors, service_level_names, started_between)
-from events.states import NOT_OFF, OFF
+                            service_level_names, started_between)
+from events.states import OFF
 
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Palette
 #
-# A colorblind-safe qualitative ramp for anything open-ended: clients and
-# projects cycle through it by rank. Spend categories carry their own color on
+# A colorblind-safe qualitative ramp for anything open-ended: sources of income
+# and projects cycle through it by rank. Spend categories carry their own color on
 # the SpendCategory row so the Treasurer can recolor a slice from the admin,
 # and it stays the same slice on every chart. No purple: it means Projection
 # (DESIGN.md, "The two sides").
@@ -45,18 +47,6 @@ SERIES_COLORS = (
 )
 
 FALLBACK_COLOR = '#BAB0AC'
-
-# Service colors come from finance.models.service_colors(): the rows of the
-# ServiceColor table (keyed to the events app's own Category rows). A category
-# with none falls back to the ramp above, so adding a service needs no code and
-# no data.
-
-CLIENT_TYPE_COLORS = {
-    ClientType.STUDENT_ORG: '#59A14F',
-    ClientType.DEPARTMENT: '#4E79A7',
-    ClientType.INTERNAL: '#8A8D2F',
-    ClientType.UNKNOWN: FALLBACK_COLOR,
-}
 
 
 def series_color(index):
@@ -189,11 +179,11 @@ def cash_flow_by_month(fiscal_year=None, is_projection=None, months=12):
 
 
 # ---------------------------------------------------------------------------
-# Revenue analysis
+# What clients paid for events
 #
-# Revenue routing is per-entry and depends on the linked Event's client and
-# services, which live on a polymorphic model. Rather than three separate
-# query passes, one enriched pass feeds every revenue widget.
+# It goes by the linked Event's client and services, which live on a
+# polymorphic model. Rather than three separate query passes, one enriched
+# pass feeds all three figures.
 # ---------------------------------------------------------------------------
 
 def _service_costs(event):
@@ -261,80 +251,52 @@ def revenue_rows(fiscal_year=None, is_projection=None, prices=None):
     return rows
 
 
-def revenue_by_client(fiscal_year=None, is_projection=None, limit=8, rows=None):
-    """ Where the money came from, biggest first, with a rolled-up "Others". """
+def _ranked(totals):
+    """ ``{label: amount}`` as rows, the biggest first. """
+    return [{'label': label, 'amount': amount} for label, amount in sorted(totals.items(), key=lambda kv: -kv[1])]
+
+
+def revenue_by_client(fiscal_year=None, is_projection=None, rows=None):
+    """
+    What each client paid for events, biggest first.
+
+    This and the two below are drawn by analytics' *Money* tab, which counts
+    only the clients its reader may see. Non-event revenue (SGA's payments,
+    gifts) has no client, so all three leave it out rather than calling it
+    "Unknown".
+    """
     rows = revenue_rows(fiscal_year, is_projection) if rows is None else rows
 
-    totals, shows = {}, {}
-
+    totals = {}
     for row in rows:
-        event = row['event']
-        if event is not None:
-            org = payer_of(event)
-            label = org.retname if org else '(no client on file)'
-        else:
-            source = row['entry'].non_event_revenue_type
-            label = str(source) if source else 'Other non-event'
-        totals[label] = totals.get(label, Decimal('0.00')) + row['amount']
-        shows[label] = shows.get(label, 0) + 1
-
-    ordered = sorted(totals.items(), key=lambda kv: -kv[1])
-    grand = sum(totals.values(), Decimal('0.00'))
-
-    out = []
-    for index, (label, amount) in enumerate(ordered[:limit]):
-        out.append({'label': label, 'amount': amount, 'entries': shows[label],
-                    'color': series_color(index), 'percent': percent(amount, grand)})
-
-    remainder = ordered[limit:]
-    if remainder:
-        amount = sum((a for _, a in remainder), Decimal('0.00'))
-        out.append({'label': '%s others' % len(remainder), 'amount': amount,
-                    'entries': sum(shows[name] for name, _ in remainder),
-                    'color': FALLBACK_COLOR, 'percent': percent(amount, grand)})
-    return out
+        if row['event'] is not None:
+            org = payer_of(row['event'])
+            label = org.name if org else 'No client on file'
+            totals[label] = totals.get(label, ZERO) + row['amount']
+    return _ranked(totals)
 
 
 def client_type_breakdown(fiscal_year=None, is_projection=None, rows=None):
-    """
-    Clients by type (departments against student organizations), by revenue and by number of shows.
-
-    Non-event revenue (SGA's payments, gifts) has no client and is excluded
-    rather than silently bucketed as "Unknown".
-    """
+    """ What each type of client paid for events, each row with its ``ClientType`` as ``key``. """
     rows = revenue_rows(fiscal_year, is_projection) if rows is None else rows
 
-    totals = OrderedDict((k, Decimal('0.00')) for k in
-                         (ClientType.STUDENT_ORG, ClientType.DEPARTMENT, ClientType.INTERNAL, ClientType.UNKNOWN))
-    events_seen = {k: set() for k in totals}
-
+    totals = OrderedDict()
     for row in rows:
-        event = row['event']
-        if event is None:
-            continue
-        kind = client_type_for(event)
-        totals[kind] += row['amount']
-        events_seen[kind].add(event.pk)
+        if row['event'] is not None:
+            kind = client_type_for(row['event'])
+            totals[kind] = totals.get(kind, ZERO) + row['amount']
+    return [{'key': kind, 'label': ClientType(kind).label, 'amount': totals[kind]}
+            for kind in (ClientType.STUDENT_ORG, ClientType.DEPARTMENT, ClientType.INTERNAL, ClientType.UNKNOWN)
+            if kind in totals]
 
-    grand = sum(totals.values(), Decimal('0.00'))
-    out = []
-    for kind, amount in totals.items():
-        if amount == 0 and not events_seen[kind]:
-            continue
-        out.append({
-            'key': kind,
-            'label': ClientType(kind).label,
-            'amount': amount,
-            'shows': len(events_seen[kind]),
-            'color': CLIENT_TYPE_COLORS.get(kind, FALLBACK_COLOR),
-            'percent': percent(amount, grand),
-        })
-    return out
+
+#: What :func:`service_mix` calls the payments for an event with no service on it.
+NO_SERVICE = 'Unspecified'
 
 
 def service_mix(fiscal_year=None, is_projection=None, rows=None):
     """
-    Revenue attributed to Lighting / Sound / Projection / other.
+    What was paid for events, shared out to Lighting / Sound / Projection / other.
 
     A show's revenue is split across its service categories in proportion to
     their list prices, so a two-service show contributes to both rather than
@@ -343,43 +305,19 @@ def service_mix(fiscal_year=None, is_projection=None, rows=None):
     """
     rows = revenue_rows(fiscal_year, is_projection) if rows is None else rows
 
-    totals, shows = {}, {}
+    totals = {}
     for row in rows:
-        event = row['event']
-        if event is None:
+        if row['event'] is None:
             continue
-        costs = _service_costs(event)
-        if not costs:
-            totals['Unspecified'] = totals.get('Unspecified', Decimal('0.00')) + row['amount']
-            shows.setdefault('Unspecified', set()).add(event.pk)
-            continue
-
+        costs = _service_costs(row['event']) or {NO_SERVICE: ZERO}
         weight_total = sum(costs.values())
-        names = list(costs.keys())
-        for index, name in enumerate(names):
-            if weight_total > 0:
-                share = row['amount'] * (costs[name] / weight_total)
-            else:
-                share = row['amount'] / len(names)
+        for name, cost in costs.items():
+            share = row['amount'] * (cost / weight_total) if weight_total > 0 else row['amount'] / len(costs)
             # Each share is rounded to the cent on its own, so a show's parts
             # can miss its total by a cent or two. Nothing absorbs the drift:
             # this feeds a chart of proportions, where a cent does not show.
-            share = share.quantize(Decimal('0.01'))
-            totals[name] = totals.get(name, Decimal('0.00')) + share
-            shows.setdefault(name, set()).add(event.pk)
-
-    ordered = sorted(totals.items(), key=lambda kv: -kv[1])
-    grand = sum(totals.values(), Decimal('0.00'))
-    out = []
-    for index, (name, amount) in enumerate(ordered):
-        out.append({
-            'label': name,
-            'amount': amount,
-            'shows': len(shows[name]),
-            'color': service_colors().get(name, series_color(index + 3)),
-            'percent': percent(amount, grand),
-        })
-    return out
+            totals[name] = totals.get(name, ZERO) + share.quantize(Decimal('0.01'))
+    return _ranked(totals)
 
 
 # ---------------------------------------------------------------------------
@@ -1128,10 +1066,9 @@ def event_pnl_totals(rows):
 # ---------------------------------------------------------------------------
 # Where the money comes from
 #
-# Three questions the revenue charts above do not answer: which kind of income
-# it was (event billing, or one of SGA's three kinds of payment, or a gift);
-# how much of event billing LNL actually kept once the gear it hired in for
-# the show was paid for; and whether the clients paying are new.
+# Which kind of income it was (event billing, or one of SGA's three kinds of
+# payment, or a gift), and how much of event billing LNL actually kept once the
+# gear it hired in for the show was paid for.
 # ---------------------------------------------------------------------------
 
 #: The color event billing is drawn in, wherever income is broken down.
@@ -1223,53 +1160,6 @@ def event_billing_kept(fiscal_year=None, is_projection=None):
     kept = gross - passthrough
     return {'gross': gross, 'passthrough': passthrough, 'kept': kept,
             'kept_percent': percent(kept, gross) if gross > 0 else None}
-
-
-def client_retention(fiscal_year=None, is_projection=None, rows=None, limit=5):
-    """
-    The clients who paid for events this year, split into new and returning.
-
-    Returning means LNL worked a show for them in an earlier fiscal year:
-    asked of the events app, which goes back much further than the ledger.
-    ``None`` with no year selected: "new" means nothing across all of them.
-    """
-    from events.models import BaseEvent
-
-    if not fiscal_year:
-        return None
-    rows = revenue_rows(fiscal_year, is_projection) if rows is None else rows
-    clients = {}
-    for row in rows:
-        event = row['event']
-        org = payer_of(event) if event is not None else None
-        if org is None:
-            continue
-        entry = clients.setdefault(org.pk, {'name': org.retname, 'amount': ZERO})
-        entry['amount'] += row['amount']
-    if not clients:
-        return {'new': {'count': 0, 'amount': ZERO}, 'returning': {'count': 0, 'amount': ZERO},
-                'new_clients': []}
-
-    start, _ = fiscal_year_bounds(fiscal_year)
-    earlier = set()
-    previous = (BaseEvent.objects
-                .filter(Q(billing_org__in=list(clients)) | Q(org__in=list(clients))
-                        | Q(multibillings__org__in=list(clients)),
-                        started_between(last=start - datetime.timedelta(days=1)), NOT_OFF,
-                        kind__counts_in_stats=True)
-                .values_list('billing_org', 'org', 'multibillings__org'))
-    for payers in previous:
-        earlier.update(pk for pk in payers if pk in clients)
-
-    out = {'new': {'count': 0, 'amount': ZERO}, 'returning': {'count': 0, 'amount': ZERO}}
-    for pk, entry in clients.items():
-        bucket = out['returning'] if pk in earlier else out['new']
-        bucket['count'] += 1
-        bucket['amount'] += entry['amount']
-    newcomers = sorted((entry for pk, entry in clients.items() if pk not in earlier),
-                       key=lambda e: -e['amount'])
-    out['new_clients'] = newcomers[:limit]
-    return out
 
 
 # ---------------------------------------------------------------------------

@@ -181,7 +181,8 @@ How the apps depend on each other
   Finance only links to its reports. Copying an event sends a signal (``events.copying.charge_copied``), and analytics
   listens so a copied charge keeps what a person said it was for. Its charts take prices and client types from
   ``finance/activity.py``, terms from ``events/terms.py`` and fiscal years from finance, so a figure has one answer
-  everywhere. It never reads the Workday ledger.
+  everywhere. What it shows of the Workday ledger is yearly totals from ``finance/calculators.py``, to people who can see
+  the books.
 - **Meetings** list events in notices and use ``events.cal`` for invites.
 - **Accounts** imports ``events.Organization`` and ``meetings.MeetingType`` for preferences and profiles.
 - **data** is imported by everything for navigation, template tags and forms, and imports from other apps only

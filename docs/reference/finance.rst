@@ -2108,7 +2108,7 @@ event already says what the money was for, so making the Treasurer also choose
 a category is a question with no useful answer; an explicit choice is never
 overwritten.
 
-Note that these expenses stay out of the revenue charts. Those read
+Note that these expenses stay out of the charts of payments in Analytics. Those read
 :func:`finance.calculators.revenue_rows`, which selects on the sign, so a cost
 billed to an event never reads as income from it.
 
@@ -2925,7 +2925,7 @@ SGA normally funds. It only warns.
 
 **Elsewhere in finance:**
 
-* **Revenue by client and client retention** credit an event on a multi-bill to
+* **Payments by client**, in Analytics, credits an event on a multi-bill to
   the bill's *Bill to* (:func:`~finance.calculators.payer_of`), and *Owed by* on
   the Owed to LNL report names the same client.
 * **The rental check** credits each event with its share of the bill's
@@ -3306,12 +3306,18 @@ each widget answers the same question about the same slice of the ledger.
 
 The page reads from the top: the year's headline figures (revenue, expenses,
 the net and what is still in the queue); money in against money out by month;
-spending by category; departments against student organizations; the service
-mix; revenue by source; event billing kept; revenue by client; project
-spending; what each fund holds today; what is owed to LNL; the events that
-cost more than they brought in; and the funding request burndown. Two of those
+spending by category; revenue by source; event billing kept; project spending;
+what each fund holds today; what is owed to LNL; the events that cost more than
+they brought in; and the funding request burndown. Two of those
 are about now, whatever year is chosen: what each fund holds
 (:mod:`finance.balances`), and what is owed.
+
+**Finance or Analytics goes by who it is for.** Finance has what the Treasurer
+needs to do the books, and statements made from them. Analytics has what exec
+uses to decide, money trends included, so what clients paid, by client type, by
+service and by client, is on its *Money* tab, year by year, for people who can
+see the books (:doc:`analytics`). Those three were panels here until December
+2026. *Revenue by source* links there.
 
 A few deliberate choices are worth knowing when reading the numbers:
 
@@ -3354,11 +3360,6 @@ much bigger business than it is. Pass-through costs with no event linked still
 count, since a missing link should not make a cost vanish from the figure. A
 hire SGA paid for, on a funding request or a budget, does not: no billing paid for it.
 
-**New and returning clients** asks the events app, not the ledger, whether LNL
-worked a show for each paying client in an earlier fiscal year (as its client,
-its billing client or a multi-bill's), because the
-events app goes back much further. It needs a fiscal year to be selected.
-
 **Owed to LNL** is today's figure whatever year is selected: what SGA owes on
 funding requests, and what clients owe on bills for events since the books
 started, sent or not. Both figures follow the side chosen in the filter bar, and
@@ -3383,23 +3384,24 @@ both link to the *Owed to LNL* report, which follows it too.
    "this was funded by SGA" is wrong, and is precisely what the mapping
    described in *Fund codes are admin data* was removed for doing.
 
-**Service mix** splits a show's revenue across its service categories in
-proportion to their list prices, so a lighting-and-sound show contributes to
+**What clients paid for events** is drawn by Analytics and worked out here, so it
+can't disagree with the rest of the books.
+:func:`~finance.calculators.service_mix` splits a show's revenue across its
+service categories in proportion to their list prices, so a lighting-and-sound show contributes to
 both instead of being filed under whichever service happens to sort first.
 List price is used rather than ``ServiceInstance.cost`` because only the ratio
 matters and the pricelist lookup costs a query per instance. Shows with no
 recorded services are grouped as "Unspecified" rather than dropped, so the
 parts sum to total linked revenue, give or take a cent or two of rounding.
 
-**Revenue rows** are resolved once per request and shared by the client,
-client-type and service widgets. The re-fetch through the polymorphic manager
+**Revenue rows** are resolved once per page and shared by the client,
+client-type and service figures. The re-fetch through the polymorphic manager
 in :func:`finance.calculators.revenue_rows` is deliberate: ``select_related``
 across a polymorphic foreign key yields base ``BaseEvent`` instances, which
 would hide ``Event2019.workday_fund`` and misclassify every client.
 
-**Bar widths** on the client and project panels scale to the largest value so
-the leader fills its track; the true share of the total is shown as the
-percentage label beside it.
+**Bar widths** on the source and project panels scale to the largest value so
+the leader fills its track; the true figure is beside its name.
 
 Reports to print and hand over
 ------------------------------
@@ -3641,9 +3643,8 @@ Table                Holds
                      the filter bar offers, how near an encumbrance must be
                      to warn and how far one stretches, and the billing
                      digest's two limits
-``ServiceColor``     The color of each service category on the service-mix
-                     chart, keyed to the events app's own ``Category`` row so a
-                     rename does not lose it
+``ServiceColor``     Unused since December 2026, when the service-mix chart it
+                     colored left the dashboard. Analytics has colors of its own
 ``ColumnAlias``      Extra spellings of Workday CSV columns, for when Workday
                      relabels one
 ===================  ==========================================================

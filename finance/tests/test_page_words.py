@@ -17,7 +17,7 @@ from types import SimpleNamespace
 from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
 
-from events.tests.generators import Event2019Factory, OrgFactory
+from events.tests.generators import Event2019Factory
 from finance.models import BalanceCheckpoint, ParsedTransaction, RuleOverride, WorkdayTransaction
 from finance.templatetags.finance_extras import approved, figure, requested
 from finance.tests.test_balances import FY26, LedgerFixture, account
@@ -341,19 +341,20 @@ class CloseYearWordsTests(LedgerFixture, FinanceViewTestCase):
                          [('error', 'There is nothing to close in FY01.')])
 
 
-class ClientBarsTests(FinanceViewTestCase):
-    """ The dashboard's bars of revenue by client are drawn against the largest, so the leader fills its track. """
+class SourceBarsTests(FinanceViewTestCase):
+    """ The dashboard's bars of revenue by source are drawn against the largest, so the leader fills its track. """
 
     def test_each_bar_is_its_share_of_the_largest(self):
         self.grant('view_subledger')
-        for index, (name, amount) in enumerate((('Juggling Club', '800.00'), ('Chess Club', '200.00'))):
-            event = Event2019Factory.create(billing_org=OrgFactory.create(name=name, workday_fund=810))
+        for index, (more, amount) in enumerate((({'linked_event': Event2019Factory.create()}, '800.00'),
+                                                ({'non_event_revenue_type': revenue_source('donations')}, '200.00'))):
             line = self.make_txn(op='OT-C%s' % index, amount=amount)
             ParsedTransaction.objects.create(parent_transaction=line, amount=Decimal(amount),
-                                             effective_date=line.accounting_date, linked_event=event)
+                                             effective_date=line.accounting_date, **more)
         page = self.client.get(reverse('finance:dashboard'), {'fy': 2026, 'partition': 'all'})
-        self.assertEqual([row['label'] for row in page.context['clients']], ['Juggling Club', 'Chess Club'])
-        self.assertEqual(re.findall(r'fin-rank-fill"\s+style="width:(\d+)%', page.content.decode()), ['100', '25'])
+        self.assertEqual([row['key'] for row in page.context['revenue_sources']], ['event', 'donations'])
+        self.assertEqual([float(width) for width in re.findall(r'fin-rank-fill"\s+style="width:([\d.]+)%', page.content.decode())],
+                         [100, 25])
 
 
 class NotKnownYetTests(SimpleTestCase):

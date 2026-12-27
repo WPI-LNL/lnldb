@@ -1323,12 +1323,8 @@ def partition_worktag_keys():
 
 class ServiceColor(models.Model):
     """
-    The color a service category is drawn in on the dashboard.
-
-    Points at the events app's own ``Category`` rather than storing its name,
-    so renaming "Sound" does not silently turn that slice gray. A category with
-    no row here falls back to the qualitative ramp, which is why adding a new
-    service is not a code change either: assigning it a color is optional.
+    The color a service category is drawn in. Unused: the chart that read it
+    left the dashboard for analytics, which has colors of its own.
     """
     category = models.OneToOneField('events.Category', on_delete=models.CASCADE,
                                     related_name='finance_color')
@@ -1347,8 +1343,8 @@ class ServiceColor(models.Model):
 
 def service_colors():
     """
-    ``{category name: hex}``, of the categories that have a color. Any other
-    takes the next one off the qualitative ramp.
+    ``{category name: hex}``, of the categories that have a color. Unused, as
+    :class:`ServiceColor` is.
     """
     return _cached('service_colors', lambda: {
         row.category.name: row.color for row in ServiceColor.objects.select_related('category')}, {})

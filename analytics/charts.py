@@ -18,8 +18,8 @@ figures, the CSV and the empty state all follow from that answer, so a new chart
 own (docs/reference/analytics.rst, "Adding a chart").
 
 Nothing here keeps a rule of its own. Prices and client types are finance's (``finance/activity.py``), terms are
-``events/terms.py``'s, fiscal years are finance's, and which events are films is ``events.models``'s. Nothing here
-reads the Workday ledger (docs/plans/event-analytics.md, D6 and D7).
+``events/terms.py``'s, fiscal years are finance's, and which events are films is ``events.models``'s
+(docs/plans/event-analytics.md, D7). Only ``payments.py`` reads the Workday ledger, and only its yearly totals.
 """
 import datetime
 from dataclasses import dataclass, field
@@ -246,7 +246,8 @@ class Chart:
     the choices it offers, if any, and a ``wide`` chart takes the page's whole width. ``all_years`` says it reads every
     fiscal year the page was asked for. A chart without it reads this year and last (and the terms Overview's ``load``
     adds), so its CSV loads no more than that. ``tall`` matches a chart to a taller one beside it. ``events=False`` keeps
-    its years from linking to the events held in them, for a chart the menus at the top don't narrow."""
+    its years from linking to the events held in them, for a chart of something else. ``permission`` is what a reader needs
+    besides analytics: without it the page has no such chart."""
     key: str
     title: str
     answer: Callable
@@ -255,6 +256,7 @@ class Chart:
     all_years: bool = False
     tall: bool = False
     events: bool = True
+    permission: str = ''
 
 
 # ---------------------------------------------------------------------------

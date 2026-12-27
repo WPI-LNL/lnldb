@@ -41,8 +41,8 @@
     /* ---- Tooltips that are not trapped in the canvas -----------------------
 
        Chart.js 2.x paints its tooltip onto the canvas, so it can never be
-       wider than the canvas it belongs to. The doughnuts here are 150px wide
-       and their labels are things like "Supplies - Personal Protection
+       wider than the canvas it belongs to. The doughnut here is 150px wide
+       and its labels are things like "Supplies - Personal Protection
        Equipment (PPE): $1,234.56 (12.3%)", so the text ran off the edge
        and was clipped.
 
@@ -127,7 +127,7 @@
         node.style.top = Math.round(top) + 'px';
     }
 
-    /* ---- Doughnuts --------------------------------------------------------- */
+    /* ---- The doughnut --------------------------------------------------------- */
     function doughnut(canvasId, spec) {
         var el = document.getElementById(canvasId);
         if (!el || !spec || !spec.data || !spec.data.length) { return; }
@@ -167,8 +167,6 @@
     }
 
     doughnut('fin-chart-categories', data.categories);
-    doughnut('fin-chart-clienttypes', data.client_types);
-    doughnut('fin-chart-services', data.services);
 
     /* ---- Cash flow --------------------------------------------------------- */
     var cashEl = document.getElementById('fin-cashflow');
