@@ -4,7 +4,7 @@ Analytics
 Charts and reports that show officers how LNL is doing. There is a tab of charts for each topic. *Overview* has how many
 events, when, who for and what they booked, and one term against another. *Timing* has when LNL is busy and how far
 ahead people ask. *Clients* has who comes back and where events are. *Money* has what the work was worth, what a typical
-event comes to and what hired-in gear costs. *Crew* has the hours worked, who stays, and crew chiefs and their reports.
+event comes to and what sub-rentals cost. *Crew* has the hours worked, who stays, and crew chiefs and their reports.
 *Reports* has tables to print or download. The plan and its decisions are in ``docs/plans/event-analytics.md``.
 
 How it works
@@ -95,11 +95,11 @@ over. *Charges* has the menu too, and a report's link to *To check* or *Charges*
 *Years* is how many fiscal years are covered: 3, 5 or 10. It is at the top of every tab but *Overview*, where only the
 first chart reads it.
 
-*Service value* is at the top of *Overview* and *Money*. It adds LNL's fee on hired-in gear (``Work.rental_fee``) to
+*Service value* is at the top of *Overview* and *Money*. It adds LNL's fee on sub-rentals (``Work.rental_fee``) to
 service value or leaves it out (``?fee=without``). The page opens with it. The reports leave it out, so *Without rental
 fee* is the one to compare with them. Only an event that was charged the fee adds one: the original discount system
 (``uses_new_discounts`` off) never did. The gear's own cost is never counted. With the fee, service value is close to
-what gross profit would be if every client were charged: crew are volunteers, hired-in gear is passed on at cost and
+what gross profit would be if every client were charged: crew are volunteers, sub-rentals are passed on at cost and
 supplies are overhead. Only one-off charges and LNL's own gear rented out are missing from it.
 
 The Overview tab
@@ -162,14 +162,14 @@ prices and never bills. The last two are the charges that aren't in it.
 - **Four tiles:** what this fiscal year's work so far was worth, the part charged, the part not charged and LNL's own
   events, each with the same dates of last year under it.
 - **What the work was worth.** A bar for each fiscal year, in three parts (``money._part``). An SGA-funded event
-  (``is_sga_funded``), LNL's own too, is *SGA-funded, not charged*, because its client pays only for hired-in gear and
+  (``is_sga_funded``), LNL's own too, is *SGA-funded, not charged*, because its client pays only for sub-rentals and
   one-off charges. Any other event that counts as LNL's own is *LNL's own events*, which nobody pays for, and the rest
-  are *Charged*. Hired-in gear and one-off charges aren't in the bar, so the three parts always add up to the service
-  value on the Overview tab. It is not ``Work.charged``, which has the hired-in gear in it.
+  are *Charged*. Sub-rentals and one-off charges aren't in the bar, so the three parts always add up to the service
+  value on the Overview tab. It is not ``Work.charged``, which has sub-rentals in it.
 - **The typical event.** For each client type, kind of event or fiscal year (*Split by*), over the years chosen, a bar
   for the middle half of its events and a mark at the median. An event with nothing priced is left out and counted under the chart. A
   group with fewer than five priced events (``money.FEWEST``) is in the table and has no bar.
-- **Gear we hire in.** What it cost each year by equipment type, or every charge by what it was for, with LNL's rental
+- **Sub-rentals.** What it cost each year by equipment type, or every charge by what it was for, with LNL's rental
   fee beside them. Credits are only in the table.
 - **Buy or rent.** What hiring each type costs in an average year, over the whole fiscal years chosen. With a purchase
   price typed in for a type, the price stands beside it, and the table has what buying would save a year (the share of
@@ -181,7 +181,7 @@ What charges are for
 
 A charge is anything on an event or a bill that isn't a service or an extra: a sub-rental (``events.Rental``), a one-off
 charge (``EventArbitrary``), a charge on a multi-bill (``finance.MultiBillingCharge``, counted once, in the year of the
-bill's first event) and a priced line of a pull list on an event priced by its gear. LNL's fee on hired-in gear is
+bill's first event) and a priced line of a pull list on an event priced by its gear. LNL's fee on sub-rentals is
 worked out and never stored.
 
 ``analytics/charges.py`` says what each was for. The rules are read whenever a page needs them, so a change to one shows
@@ -250,7 +250,7 @@ SGA-funded work                         a fiscal year, or any  SGA-funded events
 Events                                  a fiscal year, or any  The events behind a figure, narrowed as the tabs are
                                         dates
 Clients                                 3, 5 or 10 years       Every client's events and their service value each year
-Charges                                 3, 5 or 10 years       Hired-in gear by type, and every charge by what it was
+Charges                                 3, 5 or 10 years       Sub-rentals by type, and every charge by what it was
                                                                for
 Crew                                    3, 5 or 10 years       Hours, people and crew chief reports by year and term
 To check                                3, 5 or 10 years       Records that are probably wrong, with a link to each
@@ -315,7 +315,7 @@ still to come, are left out. The Event Production / Projection switch does not a
 service.
 
 **Service value** is what the events app would charge for LNL's own services and extras, after its discounts and fees:
-``Event2019.lnl_services_subtotal``, and for a 2012 event its total less one-off charges. Hired-in gear, one-off charges
+``Event2019.lnl_services_subtotal``, and for a 2012 event its total less one-off charges. Sub-rentals, one-off charges
 and LNL's own gear rented out are left out. Pricing one show through the model costs a query for every service on it, so
 :mod:`finance.activity` loads every price once and works the same figures out in memory; ``finance.tests.test_activity``
 checks it against the model for every pricing path. A show's discounts and fees are shared out across the services and
@@ -333,7 +333,7 @@ went to clients billed at full rates:
   departments and outside clients / (student organizations + departments and outside clients)
 
 *Their share of what was charged* is the same sum over what each event's prices charge its client (``Work.charged``),
-less the gear hired in for it, which is passed on at cost and has a column of its own. The line under it gives the
+less its sub-rentals, which are passed on at cost and have a column of their own. The line under it gives the
 share with that gear left in, which is what adding up everything on the bills gives. An SGA-funded show is charged only
 its one-off charges and that gear, so this share is the larger of the two, and it is the one a count of income gives.
 *Billed* is the latest bill, hired gear and all, and is not compared with either. Outside clients have a row apart from
@@ -354,7 +354,7 @@ running, only up to the same point in it, counted from each term's first day of 
 term half over is compared with the same part of the one before even when the two began on different days. With that
 term not typed in there is no change column. By year, the change is from the same dates a year earlier. Each cell counts
 events or adds up their service value. Under services it counts the events that used each one; under service tiers and
-add-ons, how many were booked; and for hired-in gear, how many items were hired, or what they cost.
+add-ons, how many were booked; and for sub-rentals, how many items were rented, or what they cost.
 
 Milestones
 ----------

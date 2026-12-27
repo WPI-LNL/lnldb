@@ -30,12 +30,12 @@ CHARGED, NOT_CHARGED, OWN = 'Charged', 'SGA-funded, not charged', "LNL's own eve
 NOTES = (
     *VALUE_NOTES,
     "Charged is LNL's own work that the client pays for. SGA-funded, not charged is the same work on events SGA funds, "
-    "where the client pays only for hired-in gear and one-off charges. LNL's own events is the work on events LNL put on "
+    "where the client pays only for sub-rentals and one-off charges. LNL's own events is the work on events LNL put on "
     "itself, which nobody pays for, unless SGA funded them. Together the three are what the work was worth.",
     "All three come from each event's prices, not its bills or what was paid. For money billed and received, see Finance.",
-    "What a charge was for comes from its name, by rules edited in the admin, unless somebody said. Gear hired in is "
-    "passed on at cost, so it is what clients paid for it too.",
-    "Saved a year by buying is the share of the hiring a purchase would replace, less the upkeep of owning it. Years to "
+    "What a charge was for comes from its name, by rules edited in the admin, unless somebody said. Sub-rentals are "
+    "passed on at cost, so it is what clients paid for them too.",
+    "Saved a year by buying is the share of the renting a purchase would replace, less the upkeep of owning it. Years to "
     "pay off is the price to buy over that.",
     COUNTED_NOTE,
 )
@@ -89,7 +89,7 @@ def by_year(loaded, ask):
     return Answer(year_labels(ask),
                   [Series(part, list(by_year.values()), color) for (part, by_year), color in zip(parts.items(), COLORS)],
                   'Fiscal year', unit=MONEY, spans=year_spans(ask),
-                  covers="%s. Hired-in gear at cost and one-off charges aren't in it, so a bill can come to more."
+                  covers="%s. Sub-rentals at cost and one-off charges aren't in it, so a bill can come to more."
                          % counting_for(ask, 'value').covers)
 
 
@@ -137,14 +137,14 @@ def spending(loaded, ask):
     """What each year's charges were for: gear hired in by its type, or every charge by its kind."""
     if SPENDING.of(ask) == 'kind':
         return _by_kind(loaded, ask)
-    covers = 'What hired-in gear cost, passed on to clients at that price. ' + to_sort(
+    covers = 'What sub-rentals cost, passed on to clients at that price. ' + to_sort(
         charge for charge in loaded.charges if charge.is_hired)
     return Answer(year_labels(ask), _grouped(hired_by_type(loaded.charges), ask.years), 'Fiscal year', unit=MONEY,
-                  shape=STACKED, covers=covers.strip(), spans=year_spans(ask), title='Gear we hire in', empty='No charges')
+                  shape=STACKED, covers=covers.strip(), spans=year_spans(ask), title='Sub-rentals', empty='No charges')
 
 
 def _by_kind(loaded, ask):
-    """Every charge by its kind, with LNL's fee on hired-in gear. Credits come off something else, so they are in the
+    """Every charge by its kind, with LNL's fee on sub-rentals. Credits come off something else, so they are in the
     table and not in a bar."""
     groups, credits = defaultdict(Counter), Counter()
     for charge in loaded.charges:
@@ -219,19 +219,19 @@ def buy_or_rent(loaded, ask):
     if not priced:
         covers += ' No purchase prices are typed in yet, so nothing here says when buying would pay off.'
     return Answer([row.name for row in rows],
-                  [Series('Hired in a year', [row.yearly for row in rows], COLORS[0]),
+                  [Series('Sub-rentals a year', [row.yearly for row in rows], COLORS[0]),
                    Series('Price to buy', [row.price for row in rows], COLORS[1], drawn=priced),
                    Series('Saved a year by buying', [row.saved for row in rows], GRAY, drawn=False),
                    Series('Years to pay off', [row.payback for row in rows], GRAY, unit=COUNT, drawn=False)],
                   'Equipment type', unit=MONEY, shape=BARS, covers=covers, missing='No price typed in, or it never pays off',
-                  empty='No gear hired in before this year')
+                  empty='No sub-rentals before this year')
 
 
 #: Every chart on the Money tab, in the order the page shows them.
 CHARTS = (
     Chart('worth', 'What the work was worth', by_year, wide=True, all_years=True),
     Chart('typical', 'The typical event', typical, lambda ask: [TYPICAL.select(ask)], wide=True, all_years=True),
-    Chart('charges', 'Gear we hire in', spending, lambda ask: [SPENDING.select(ask)], all_years=True),
+    Chart('charges', 'Sub-rentals', spending, lambda ask: [SPENDING.select(ask)], all_years=True),
     Chart('buy-or-rent', 'Buy or rent', buy_or_rent, all_years=True),
 )
 

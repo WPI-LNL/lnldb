@@ -147,7 +147,7 @@ def _before_review(event):
     elif event.datetime_end > timezone.now():
         found.append(Caution("This event hasn't happened yet.", True))
     elif checkin.last_end(event) > timezone.now():
-        found.append(Caution("This event isn't over yet: its last part is still to come or still going.", True))
+        found.append(Caution("This event isn't over yet: its last occurrence is still to come or still going.", True))
     sga = clients.sga_warning(event)
     if sga:
         found.append(Caution(sga, False))

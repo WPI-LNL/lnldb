@@ -1,7 +1,7 @@
 {% load lnldb_tags static %}
 {% load permissionif %}
 {% comment %}
-    The event page's Schedule tab: its times and parts, the other places it uses and the rain plan. Drawn by
+    The event page's Schedule tab: its times and occurrences, the other places it uses and the rain plan. Drawn by
     uglydetail.html (events.views.flow.viewevent). Needs `event` and `request`, and what _when_and_where
     gathers.
 {% endcomment %}
@@ -29,11 +29,11 @@
         here and fetched by event-schedule.js only when the grid is first shown, so the other tabs and a phone
         never download them.
     {% endcomment %}
-    {% if not schedule_days %}<p class="lnl-empty">No parts yet.</p>{% endif %}
+    {% if not schedule_days %}<p class="lnl-empty">No occurrences yet.</p>{% endif %}
     {% if schedule_grid %}
         <div class="lnl-schedule-grid" id="schedule-grid" data-lnl-schedule="schedule-grid-data" data-lnl-scripts="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %} {% static 'js/lnl-calendar.js' %}"></div>
         {{ schedule_grid|json_script:"schedule-grid-data" }}
-        {% if schedule_days %}<p class="lnl-schedule-key">The shading behind the parts is the event itself, from its start to its end.</p>{% endif %}
+        {% if schedule_days %}<p class="lnl-schedule-key">The shading behind the occurrences is the event itself, from its start to its end.</p>{% endif %}
     {% endif %}
     {% if schedule_days %}
         <div class="lnl-schedule-days{% if schedule_grid %} lnl-schedule-days-narrow{% endif %}">

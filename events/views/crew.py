@@ -123,7 +123,7 @@ def sign_up(request, id):
         form.save()
         messages.success(request, "See you there! The crew chiefs can see you're coming.")
         for moment in form.outside_the_event():
-            what = "the parts you picked" if form.instance.occurrences.exists() else "the event (%s)" % event.datetime_nice
+            what = "the occurrences you picked" if form.instance.occurrences.exists() else "the event (%s)" % event.datetime_nice
             messages.warning(request, "%s is outside %s. Check the time if that isn't what you meant." % (when(moment), what))
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#crew')
     return render(request, 'event_signup.html', {'event': event, 'form': form, 'mine': mine})

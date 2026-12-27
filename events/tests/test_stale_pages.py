@@ -444,7 +444,7 @@ class MovedTests(Stale):
             said = self.move(days)
             self.assertEqual(self.times(), [at and at + datetime.timedelta(days=days) for at in before])
             self.assertIn('The event moved %d days %s.' % (abs(days), 'later' if days > 0 else 'earlier'), said)
-            for name, words in (('occurrences', '1 part'), ('chiefs', '1 call time')):
+            for name, words in (('occurrences', '1 occurrence'), ('chiefs', '1 call time')):
                 self.assertIn('href="%s">%s</a>' % (reverse('events:' + name, args=[self.event.pk]), words), said)
             self.assertIn('2 stagehand times</a>.', said)
             self.assertNotIn('times of day', said)

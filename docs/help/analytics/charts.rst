@@ -53,7 +53,7 @@ Overview
     *Service value* is what LNL's services and extras come to after discounts and fees. It is what the work was worth,
     not what was billed or paid.
 
-    The *Service value* menu, on *Overview* and *Money*, adds LNL's fee on hired-in gear or leaves it out. The page
+    The *Service value* menu, on *Overview* and *Money*, adds LNL's fee on sub-rentals or leaves it out. The page
     opens with it. Choose *Without rental fee* to compare with the reports, which never have it.
 
 
@@ -83,7 +83,7 @@ Money
 -----
 
 The figures at the top and the first two charts are what our own work was worth, from the prices on each event and not
-from bills or payments. Hired-in gear and one-off charges aren't in them, so a bill can come to more. The last two
+from bills or payments. Sub-rentals and one-off charges aren't in them, so a bill can come to more. The last two
 charts are about those.
 
 - **What the work was worth** splits each fiscal year into the part clients were charged, the part they weren't
@@ -91,7 +91,7 @@ charts are about those.
 - **The typical event** shows what one event comes to for each client type, kind of event or fiscal year. The mark is the middle
   event: half came to less and half to more. The bar around it is the middle half of the events, so a few very large
   ones don't stretch it. The largest is under *Figures*.
-- **Gear we hire in** shows what sub-rentals cost each year, by sort of gear. Set *Split by* to *What it was for* to see
+- **Sub-rentals** shows what they cost each year, by sort of gear. Set *Split by* to *What it was for* to see
   every charge that isn't a service.
 - **Buy or rent** shows what hiring each sort of gear costs in an average year. Once somebody types in what buying it
   would cost, *Figures* also says how many years that would take to pay off. Prices are typed in the admin, under

@@ -195,7 +195,7 @@ class ActivityTrendTests(Catalog, TestCase):
         report = activity_trends(2027, 'term', 'events', TODAY)
         self.assertEqual(self.cells(report, 'Service tiers and add-ons', 'Hazer (add-on)'),
                          [2, 0, 0, 0, 0, 0, 0, -2])
-        self.assertEqual(self.cells(report, 'Service tiers and add-ons', 'Hired-in gear (items)'),
+        self.assertEqual(self.cells(report, 'Service tiers and add-ons', 'Sub-rentals (items)'),
                          [0, 0, 3, 0, 0, 0, 0, 0])
 
     def test_service_value_year_over_year(self):
@@ -341,7 +341,7 @@ class PageTests(PageShows, ViewTestCase):
     def test_charges_by_kind_and_type(self):
         self.allow('view_analytics')
         self.assertEqual(self.rows('charges', 'What it was for')['Not placed'].cells['y2027'], 25)
-        self.assertEqual(self.rows('charges', 'Gear hired in')['Rigging, truss and drape'].cells['y2027'], 100)
+        self.assertEqual(self.rows('charges', 'Sub-rentals')['Rigging, truss and drape'].cells['y2027'], 100)
         self.assertContains(self.get('charges'), '1 charge needs a person to say what it was for')
 
     def test_the_events_behind_a_figure_are_listed_narrowed_and_only_by_name_if_you_may_see_them(self):
@@ -467,14 +467,14 @@ class PageTests(PageShows, ViewTestCase):
     def test_hired_gear_says_how_often_and_who_paid(self):
         from events.models import Event2019
         self.allow('view_analytics')
-        times = self.rows('charges', 'Times hired')
+        times = self.rows('charges', 'Times rented')
         self.assertEqual(times['Rigging, truss and drape'].cells['y2027'], 1)
-        paid = self.rows('charges', 'Who paid for gear hired in')
+        paid = self.rows('charges', 'Who paid for sub-rentals')
         self.assertEqual(sum(row.cells.get('y2027') or 0 for row in paid.values()), 100)
         Event2019.objects.update(uses_new_discounts=True, is_sga_funded=True)
-        self.assertEqual(list(self.rows('charges', 'Who paid for gear hired in')), ['Clients, on SGA-funded events'])
+        self.assertEqual(list(self.rows('charges', 'Who paid for sub-rentals')), ['Clients, on SGA-funded events'])
         Event2019.objects.update(is_sga_funded=False)
-        self.assertEqual(list(self.rows('charges', 'Who paid for gear hired in')), ['Clients, on other events'])
+        self.assertEqual(list(self.rows('charges', 'Who paid for sub-rentals')), ['Clients, on other events'])
 
     def test_a_report_of_the_last_few_years_can_end_at_an_earlier_one(self):
         self.allow('view_analytics')
@@ -578,7 +578,7 @@ class PageTests(PageShows, ViewTestCase):
         asked = ' '.join(query['sql'] for query in queries)
         for table in ('finance_billing', 'finance_multibilling', 'events_eventarbitrary', 'events_pullitem'):
             self.assertNotIn(table, asked)
-        hired = next(row for row in report.sections[2].rows if row.cells['line'].startswith('Hired-in gear'))
+        hired = next(row for row in report.sections[2].rows if row.cells['line'].startswith('Sub-rentals'))
         self.assertIn(Decimal('100'), hired.cells.values())
 
     def test_no_report_asks_more_as_events_are_added(self):

@@ -2251,7 +2251,7 @@ class Position(models.Model):
     call_time = models.DateTimeField(null=True, blank=True,
                                      help_text="When to arrive, if they were given a time. Hours don't depend on it.")
     occurrences = models.ManyToManyField('EventOccurrence', blank=True, related_name='positions',
-                                         help_text="The parts of the event they are called for. None means all of it.")
+                                         help_text="The occurrences they are called for. None means the whole event.")
     from_group = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, editable=False,
                                    related_name='copies')
 
@@ -2826,8 +2826,8 @@ class EventRules(SettingsRow):
         help_text='How many days after the event a crew chief is reminded of a missing report or hours, soonest first.')
     check_in_hours = models.PositiveSmallIntegerField(
         default=5, validators=[MaxValueValidator(168)], verbose_name='Check-in stays open (hours)',
-        help_text="How long after an event's last part ends crew can still check in or out. The event can't close before "
-                  "then.")
+        help_text="How long after an event's last occurrence ends crew can still check in or out. The event can't "
+                  "close before then.")
     missing_payer_days = models.PositiveSmallIntegerField(
         default=21, validators=[MinValueValidator(1)], verbose_name='Look for a missing payer (days ahead)',
         help_text="For the weekly email and the Treasurer's Home.")

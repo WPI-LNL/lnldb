@@ -28,7 +28,7 @@ NOTES = (
 TOP_CLIENTS = 10
 #: The first chart's groups for the ones too small to name, and for an event with no service.
 OTHER, NOTHING_BOOKED = 'Other', 'Nothing booked'
-#: The first chart's group for LNL's fee on hired-in gear, which belongs to no service.
+#: The first chart's group for LNL's fee on sub-rentals, which belongs to no service.
 RENTAL_FEE = 'Rental fee'
 #: The steps either side of a term's weeks.
 BEFORE_CLASSES, AFTER_CLASSES = 'Before classes', 'After classes'

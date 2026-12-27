@@ -40,7 +40,7 @@ Each is the site's most common way of doing it, or what `DESIGN.md` or `maintain
 11. **Analytics' and the film list's facts go in the line under the title,** not inside it.
 
 12. **Get started stays the one yellow button.** It is the only button on the welcome page, on black, and `DESIGN.md` names it as the exception.
-13. **A person sees only the boxes they may change on Edit event.** The rest used to be drawn gray. The event page shows those facts, and a save leaves them as they were.
+13. **Edit event shows what a person can't change in gray,** as it did before the review. The review had hidden those boxes. The maintainer wants them seen.
 
 ## Phases
 
@@ -49,18 +49,16 @@ Each is the site's most common way of doing it, or what `DESIGN.md` or `maintain
 3. Photograph every page again, compare, and fix what the fixes broke.
 4. The whole test suite, then into `claudes-plan`.
 
-## Questions for the maintainer
+## The maintainer's answers (2026-12-27)
 
-What is built is named first in each.
-
-1. A piece of an event's schedule is an *occurrence* on the calendar and a *part* on the schedule. One word?
-2. Analytics says *gear hired in* where the event page says *sub-rentals*. One word?
-3. A crew chief report is sent with *Submit report*, against the rule on *Submit*. Keep it, or *Send report*?
-4. A link inside a sentence is told apart only by its color, which is too close to the words around it for some people. Underline those links, and only those?
-5. *Get started* is yellow. Keep it, or blue like every other main button?
-6. Edit event hides what a person can't change. Keep it, or show those boxes gray as before?
-7. The button that sends a client to a new person in charge says *Ask to transfer*. Is that the right name?
-8. The saved letters that go with a bill still sign *Lens & Lights*, where the site says *Lens and Lights*. They are the Treasurer's to edit, so nothing was changed.
+1. A piece of an event's schedule is an **occurrence** wherever people read it, never a part.
+2. **Sub-rentals** in Analytics and Finance too, not *hired-in gear*. A migration renames the kind of charge called *Hired in*, unless somebody has renamed it.
+3. A crew chief report is sent with **Send report**.
+4. Links inside a sentence stay as they are, told apart by color.
+5. *Get started* stays yellow.
+6. Edit event shows locked boxes in gray (decision 13).
+7. *Ask to transfer* stays.
+8. The two bill letters sign **Lens and Lights**. A migration changes the last line where nobody has reworded it.
 
 ## Left as it was
 
@@ -76,5 +74,6 @@ What is built is named first in each.
 - **Phase 2** done 2026-12-27: sixteen owners, about 475 files. New rules are in `DESIGN.md`, the pieces in `docs/develop/front-end.rst`, and the tests now fail on the faults a scan can find (old classes, written margins, inline styles, a heading cell with no scope, Cancel before the main button, and *New* or *Create* on a button).
 - **Phase 3** done 2026-12-27: every page photographed again, looked at by ten readers beside the first pictures and fixed, while three others read the code for bugs. They found an email that lost the name of a person with no name on file, and a list on the event page that asked the database more as it grew. Both are fixed.
 - **Phase 4** done 2026-12-27: the whole suite passes but for the three tests that always fail on Windows. On MariaDB no query was refused.
-- **To run:** seven migrations. Six change only labels and help. `events/0111` gives the permission to add files to an event its new name on existing databases.
+- **The answers** built 2026-12-27.
+- **To run:** eleven migrations. Seven come with the review and four with the answers. Of the seven, six change only labels and help. `events/0111` gives the permission to add files to an event its new name on existing databases.
 - **Not checked:** the 2025 invoice, quote and estimate, the group's quote and estimate, and the multi-bill invoice can't be drawn on Windows. Only their words and alignment changed. Pictures in the help pages were not taken again.

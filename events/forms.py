@@ -747,14 +747,6 @@ class EventAccess(KindAccess):
         lambda user, instance: user.has_perm('events.edit_event_lnl_contact', instance),
         enable=('lnl_contact',)
     )
-    # What someone can't change isn't on their form: the event's page shows it
-    billing_hide = FieldAccessLevel(lambda user, instance: not user.has_perm('events.edit_event_fund'),
-                                    exclude=('billing_org', 'billed_in_bulk', 'pricelist', 'applied_fees',
-                                             'applied_discounts', 'is_sga_funded'))
-    owner_hide = FieldAccessLevel(lambda user, instance: not user.has_perm('events.adjust_event_owner', instance),
-                                  exclude=('contact', 'org'))
-    lnl_contact_hide = FieldAccessLevel(
-        lambda user, instance: not user.has_perm('events.edit_event_lnl_contact', instance), exclude=('lnl_contact',))
 
 
 class InternalEventForm(SinceOpened, KindAndVisibility, FieldAccessForm):
@@ -1689,10 +1681,10 @@ class SignupForm(forms.ModelForm):
         parts = signup.event.occurrences.all()
         if parts:
             self.fields['occurrences'].queryset = parts
-            # The page is already about the event, so a part goes by its own name and when it is
+            # The page is already about the event, so an occurrence goes by its own name and when it is
             self.fields['occurrences'].label_from_instance = lambda part: "%s, %s" % (
                 part.name, format_range(part.start, part.end))
-            self.fields['occurrences'].label = "Which parts?"
+            self.fields['occurrences'].label = "Which occurrences?"
             self.fields['occurrences'].help_text = "Tick none if you aren't sure yet."
         else:
             del self.fields['occurrences']
@@ -2037,7 +2029,7 @@ class CopyForm(forms.Form):
     times = forms.BooleanField(required=False, initial=True, label="Times",
                                help_text="Without them, the copy has a date and \"time not known yet\".")
     occurrences = forms.BooleanField(required=False, initial=True, label="Schedule", help_text="Setup, strike and its other "
-                                     "parts. Needs the times.")
+                                     "occurrences. Needs the times.")
     places = forms.BooleanField(required=False, initial=True, label="Rain plan and other places")
     lines = forms.BooleanField(required=False, initial=True, label="What's booked",
                                help_text="Services, extras, sub-rentals and charges, at today's price list.")

@@ -47,7 +47,7 @@ class RulesTests(Charges, TestCase):
         self.charge('Late booking fee', '50')
         self.charge('Rental fee, waived', '-30')
         self.charge('Something odd', '10')
-        self.assertEqual(self.placed('Truss, 10 ft'), ('Hired in', 'Rigging, truss and drape'))
+        self.assertEqual(self.placed('Truss, 10 ft'), ('Sub-rentals', 'Rigging, truss and drape'))
         self.assertEqual(self.placed('Truck transport'), ('Rental transport', 'Transport'))
         self.assertEqual(self.placed('Rental fee'), ("LNL's rental fee", None))
         self.assertEqual(self.placed('Late booking fee'), ('Fee or surcharge', None))
@@ -59,9 +59,9 @@ class RulesTests(Charges, TestCase):
         self.rent('Lighting and power package', '500')
         self.rent('Speakers, projector and drape', '900')
         self.rent('A box of bits', '5')
-        self.assertEqual(self.placed('Lighting and power package'), ('Hired in', 'Lighting'))
-        self.assertEqual(self.placed('Speakers, projector and drape'), ('Hired in', 'Mixed package'))
-        self.assertEqual(self.placed('A box of bits'), ('Hired in', 'Not placed'))
+        self.assertEqual(self.placed('Lighting and power package'), ('Sub-rentals', 'Lighting'))
+        self.assertEqual(self.placed('Speakers, projector and drape'), ('Sub-rentals', 'Mixed package'))
+        self.assertEqual(self.placed('A box of bits'), ('Sub-rentals', 'Not placed'))
         self.assertTrue(self.found()['Speakers, projector and drape'].unsure)
 
     def test_gear_on_an_event_priced_by_its_gear_is_lnls_own(self):
@@ -149,7 +149,7 @@ class ChartsTests(Charges, TestCase):
         self.charge('Goodwill', '-40')
         answer = self.answer('charges', charges='kind')
         figures = {name: data[-1] for name, data in self.figures(answer).items()}
-        self.assertEqual(figures, {'Hired in': 100, "LNL's rental fee": 15, 'Credits': -40})
+        self.assertEqual(figures, {'Sub-rentals': 100, "LNL's rental fee": 15, 'Credits': -40})
         self.assertEqual([series.label for series in answer.series if not series.drawn], ['Credits'])
         self.assertIn('Credits are in the table', answer.covers)
         EventArbitrary.objects.all().delete()
@@ -160,7 +160,7 @@ class ChartsTests(Charges, TestCase):
         self.rent('Truss', '1200', event=self.last)
         answer = self.answer('buy-or-rent')
         # One of the two whole years had 1,200 of it.
-        self.assertEqual(self.figures(answer)['Hired in a year'], [600])
+        self.assertEqual(self.figures(answer)['Sub-rentals a year'], [600])
         self.assertIn('No purchase prices are typed in yet', answer.covers)
         EquipmentType.objects.filter(name='Rigging, truss and drape').update(
             purchase_price=Decimal('1000'), yearly_upkeep=Decimal('50'), replace_percent=50)
@@ -240,7 +240,7 @@ class SortingTests(Charges, PageShows, ViewTestCase):
         self.allow('edit_analytics')
         self.assertOk(self.client.get(self.address))
         self.client.post(self.address, self.data())
-        self.assertEqual(self.placed('Something odd'), ('Hired in', 'Lighting'))
+        self.assertEqual(self.placed('Something odd'), ('Sub-rentals', 'Lighting'))
         self.assertEqual(ChargeChoice.objects.get().chosen_by, self.user)
         self.assertContains(self.client.get(reverse('analytics:charges'), {'show': 'person'}), 'Something odd')
         self.client.post(self.address, {'rules': '1'})

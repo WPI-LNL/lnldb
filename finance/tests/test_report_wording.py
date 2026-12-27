@@ -167,7 +167,7 @@ class EventReportWordingTests(TestCase):
             ("LNL's costs", '-400.00', 'none paid by SGA', 'text-danger'),
             ('Margin', '600.00', '1 event lost money', 'text-success'),
             ('Margin on billed events', '60.0', 'of what billed events brought in', ''),
-            ('Hired-in gear', '-400.00', 'cost LNL, against $57.50 billed for it; 1 under-billed', '')])
+            ('Sub-rentals', '-400.00', 'cost LNL, against $57.50 billed for it; 1 under-billed', '')])
         self.assertEqual(report.notes, [
             "An event belongs to the period it ran in, and every entry linked to it counts, whenever it landed.",
             "Billed is the latest bill, since a re-issued bill replaces the one before. A multi-bill is shared between "

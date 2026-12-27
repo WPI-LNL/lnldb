@@ -369,7 +369,7 @@ class MoneyPageTests(PageShows, ViewTestCase):
         response = self.client.get(self.url)
         self.assertOk(response)
         self.assertEqual([card['title'] for card in response.context['cards']],
-                         ['What the work was worth', 'The typical event', 'Gear we hire in', 'Buy or rent'])
+                         ['What the work was worth', 'The typical event', 'Sub-rentals', 'Buy or rent'])
         self.assertEqual([select.name for select in response.context['selects']], ['years', 'fee', 'building', 'funding'])
         self.assertContains(response, 'SGA-funded, not charged, FY27 to date')
         self.assertContains(response, escape(SERVICE_VALUE_NOTE), count=1)

@@ -252,7 +252,7 @@ class StrikeStillOnTests(TestCase):
         self.assertEqual(self.in_lists(), {'upcoming'})
         self.assertTrue(next_step(self.event)[1].startswith('Confirmed. On now.'))
         self.assertNotIn('reports', tab_flags(self.event))
-        self.assertIn("This event isn't over yet: its last part is still to come or still going.",
+        self.assertIn("This event isn't over yet: its last occurrence is still to come or still going.",
                       [caution.text for caution in workflow.warnings_for(self.event, State.REVIEWED)])
 
     def test_it_is_once_the_strike_ends(self):

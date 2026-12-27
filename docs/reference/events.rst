@@ -141,7 +141,7 @@ An event's life
    afterwards. The client is never emailed about a decline or a cancellation; a person tells them (``events/notices.py``).
 3. **Crewed.** Crew rows are filled, members sign up, and crew check in and out on the day. See "Crew" below.
 4. **Reported.** Each crew chief writes a report. See "Reports" below.
-5. **Happened.** A scheduled job sets this once the end has passed, and the end of its last part (``events/jobs.py``).
+5. **Happened.** A scheduled job sets this once the end has passed, and the end of its last occurrence (``events/jobs.py``).
 6. **Reviewed for billing** (``steps.review``): the clients and client to bill are confirmed. Someone still checked in
    only warns: they can still check out, and are asked once check-in closes. An event that comes to $0 gets *No bill
    needed* here.
@@ -155,7 +155,7 @@ a client who wants theirs called off asks LNL. The VP's list, the crew and anyon
 if it is reopened. The start of a confirmed event that has started stays as it is for the client, too
 (``forms.may_move``).
 
-**Moving an event** to another day, on Edit or at Confirm, takes its parts, its crew's call times and the times stagehands
+**Moving an event** to another day, on Edit or at Confirm, takes its occurrences, its crew's call times and the times stagehands
 gave with it (``events/moving.py``). They move by the same number of days and keep their time of day, whatever they were,
 so moving it back puts everything where it was. A new hour on the same day moves none of them, and *Setup complete by* is
 a box on both pages, so what is typed there stands. The next page says what moved, each a link for whoever may change it,
@@ -194,7 +194,7 @@ latest bill, as finance's pages do (:func:`~finance.calculators.latest_bill`): a
 which was then billed again is Awaiting payment until the new bill is paid. ``events.progress.next_step`` says
 what happens next as a sentence for the top of the event page. ``events.progress.tab_flags`` puts the same thing on the
 tab it concerns: crew chiefs still needed on Crew before the event, reports still due on Reports after it. Both, and the
-*Upcoming* and *Waiting for billing review* lists, take an event to end with its last part, such as a strike, as the job
+*Upcoming* and *Waiting for billing review* lists, take an event to end with its last occurrence, such as a strike, as the job
 that marks events Happened does.
 
 The event's client reads sentences of their own, at every status: ``progress.clients_next_step`` until the review, and
@@ -219,12 +219,12 @@ Crew
   same groups the old crew chief picker offered). Anyone else is stopped once with a warning, and the page then offers
   *Save anyway* (``CrewFormSet.ANYWAY``).
 - **Assigned crew** are expected to show up for a job. They see the event and keep its pull list, nothing else.
-- **Stagehands** have no row. They sign up (``CrewSignup``), saying which parts they're coming to, or just turn up.
+- **Stagehands** have no row. They sign up (``CrewSignup``), saying which occurrences they're coming to, or just turn up.
   Signing up opens as soon as they can see the event, before it is confirmed, and closes once it is over or called off
   (``crew.can_sign_up``), on a kind that allows check-in (``EventKind.checkin_allowed``). It replaces reacting to the call for crew in Slack's #work-announcements.
 - A stagehand also says how long they can stay: the whole time, late, leaving early, or both. They pick a time of day,
-  and ``crew.on_the_day`` puts it on whichever day of the parts they ticked, or of the event, is nearest them, so 12:30 AM on a show that runs
-  past midnight is the next morning. A time outside those parts, or the event, warns after saving, and is kept. The times show on the
+  and ``crew.on_the_day`` puts it on whichever day of the occurrences they ticked, or of the event, is nearest them, so 12:30 AM on a show that runs
+  past midnight is the next morning. A time outside those, or the event, warns after saving, and is kept. The times show on the
   Crew tab ("from 7:00 PM", "until 9:30 PM") and in My calls. They are only a plan: hours come
   from checking in and out, and nobody is told when they change. Assigned crew have no such times, since they are
   there the whole time.
@@ -280,7 +280,7 @@ which departments ("no Sound chief"): films to the Head Projectionist's list, th
 listed each day until it has the chiefs it needs.
 
 **Where someone is expected** is worked out once, in ``crew.calls_of``: their crew rows and what they signed up for,
-from their call time, their parts of the event, or its first part, until the last of their parts is over (the event's
+from their call time, their occurrences, or the event's first, until the last of theirs is over (the event's
 last, when they are called for all of it) or when they said they leave. *My calls* shows it.
 
 **Checking in** is on the event, for anyone who can sign in and see it, member or not. It opens at the earliest start
@@ -363,7 +363,7 @@ the admin, where the last role with the main or rain purpose can't lose it or be
 Alden)" stay as they are until someone runs ``manage.py convert_rain_locations``. A place taken off the forms
 (``Location.show_in_wo_form``) stays on what is already there, whose form still offers it (``forms.keep_place``).
 
-**Times.** An event, one of its parts or an office hours slot can't end before it starts (``forms.check_order``, checked
+**Times.** An event, one of its occurrences or an office hours slot can't end before it starts (``forms.check_order``, checked
 when a time is changed). On the night the clocks go back, a time in the hour that comes twice is read as the first of the
 two (``data.forms.SplitDateTimeField``).
 
@@ -686,7 +686,7 @@ A new rule goes where its cost puts it; the order never changes an answer.
 
 The event edit form (``InternalEventForm2019``) is a ``FieldAccessForm`` (``data/forms.py``): each field is editable,
 read-only or hidden depending on these permissions, so one form serves a chief, the VP and the Treasurer. What someone
-can't change about the people, the payer and the price is hidden, since the event's page shows it. On the services page,
+can see and can't change about the people, the payer and the price is gray. On the services page,
 someone who can't change the services sees them as text. *Entered into Workday* is only on it for the site-wide ``bill_event``, and
 why an event was canceled for ``event_view_sensitive``, like the internal notes. A description, a service's notes, or
 what a 2012 event asks for can't be changed to one longer than 20,000 characters (``forms.LONGEST_TEXT``) by its client. The check goes by permission: the description and what a 2012 event asks for, for anyone without the site-wide ``events.edit_event_text``, and a service's notes for anyone without ``adjust_event_charges`` on the event.
@@ -893,7 +893,7 @@ Pages
      - Fixing a pull list, copying one, and ticking its lines off
      - ``views/files.py``
    * - ``/db/events/extras/<id>/``, ``oneoff``, ``rentals``, ``occurrences``, ``places``, ``attachments``
-     - An event's extras, one-off charges, sub-rentals, parts, places and files, each a page of its own
+     - An event's extras, one-off charges, sub-rentals, occurrences, places and files, each a page of its own
      - ``views/flow.py``
    * - ``/db/survey-dashboard/``
      - What clients' surveys came to
@@ -1060,7 +1060,7 @@ ticked (``cal.LIST_TICKS``); a list that isn't a stage opens the calendar as it 
 (``cal.EverythingCalJsonView``) and the public one send the kinds in ``?show=``, a list such as ``event,part,meeting``.
 ``cal.offered`` says which kinds and stages a calendar offers a reader and which are on at first (``cal.CALENDARS``: the
 members' calendar and the public calendar): on the members' calendar meetings only to who can list them, *Not confirmed
-yet* only to exec, and on the public calendar events, their parts, meetings and academic dates with public notes, with
+yet* only to exec, and on the public calendar events, their occurrences, meetings and academic dates with public notes, with
 no stages to choose. Where there is more than one to choose, the *Meetings* chip has a menu of meeting types
 (``cal.meeting_boxes``): a box ``meeting-<id>`` per type with a public name, then ``meeting-other``, all on at first;
 the feed marks each meeting's ``meetingType`` and the script hides those unticked. An old ``?show=`` with ``meeting``
@@ -1070,7 +1070,7 @@ with every kind the reader may see, keeps it, and does the showing and hiding it
 a setup or strike in a month its event isn't in comes with that month too; the months either side are asked for ahead. The month the page opens at and the one either side come with the page itself (``cal.opening``), so its first drawing waits for no request.
 It keeps the reader's place: a change to what shows keeps the week at the top where it was, another view opens on the
 day in sight (today if it is there), *Week* keeps its hour, and ``?date=`` is that day, so a reload comes back to it.
-For that the feed sends both sides of the partition, a film and its parts marked ``projection`` (the Projection side of
+For that the feed sends both sides of the partition, a film and its occurrences marked ``projection`` (the Projection side of
 ``models.projection_filter``), says each one's ``stage`` (``cal.stage_of``), and on the members' calendar marks
 ``needsChief`` the ones that need a crew chief and weren't called off. On the grids, a break or any academic date of more than a day is drawn as a shade over
 its days rather than an entry; a list has one entry, on its first day in sight. A note's name links to it for whoever can

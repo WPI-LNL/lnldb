@@ -86,10 +86,10 @@ emailed when its charges change.
 Rain Plans and Other Places
 ---------------------------
 
-The `Schedule` tab shows the event's start and end, then its parts (setup, each show, strike) hour by hour, one column
-for each day it runs. A part held somewhere else names its place, and the gray shading behind the parts is the event
+The `Schedule` tab shows the event's start and end, then its occurrences (setup, each show, strike) hour by hour, one column
+for each day it runs. An occurrence held somewhere else names its place, and the gray shading behind the occurrences is the event
 itself. `Week` and `Month` show the whole week or month around it, and the arrows move on when it runs longer than a
-week. On a phone, and when you print the page, the parts are listed day by day instead.
+week. On a phone, and when you print the page, the occurrences are listed day by day instead.
 
 On the event's `Schedule` tab, click `Edit other places` to add a rain location, or where load-in or storage is. If it
 rains, `Call the rain plan` moves the event there: every page and calendar follows, and the crew are told. The client

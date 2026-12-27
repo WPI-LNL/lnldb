@@ -132,7 +132,7 @@
         function showWhose() {
             if (!drafting) { return; }
             if (draftButton) { draftButton.hidden = !own(); }
-            if (submit) { submit.textContent = own() ? 'Submit report' : 'Add report'; }
+            if (submit) { submit.textContent = own() ? 'Send report' : 'Add report'; }
             usual = own() ? draftWords : localWords;
             say(usual);
             // Not on opening: put back while the page is still your own, it would be saved as your own draft.

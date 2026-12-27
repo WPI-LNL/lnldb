@@ -68,7 +68,7 @@ def moved(request, event, before, told=()):
     page = event.get_absolute_url()
     went = []
     if request.user.has_perm('events.edit_event_times', event):
-        went.append((reverse('events:occurrences', args=[event.pk]), parts, 'part'))
+        went.append((reverse('events:occurrences', args=[event.pk]), parts, 'occurrence'))
     if request.user.has_perm('events.assign_positions', event):
         went.append((reverse('events:chiefs', args=[event.pk]), calls, 'call time'))
         went.append((page + '#crew', stagehands, 'stagehand time'))

@@ -64,16 +64,16 @@ SERVICE_VALUE_NOTE = ("Service value is what the events app would charge for LNL
                       "services and extras, after its discounts and fees: what the work is "
                       "worth at full rates, whether or not anybody was billed for it. Prices "
                       "are the ones frozen on the event when it was quoted or billed, or else "
-                      "its price list's. Hired-in gear, one-off charges and LNL's own gear "
+                      "its price list's. Sub-rentals, one-off charges and LNL's own gear "
                       "rented out are left out.")
 #: What the foot of a tab says about service value.
 VALUE_NOTES = (
     SERVICE_VALUE_NOTE,
-    "With rental fee adds LNL's fee on the gear hired in for an event, a percentage of what the gear cost, on events "
+    "With rental fee adds LNL's fee on an event's sub-rentals, a percentage of what the gear cost, on events "
     "that were priced with one. Events on the original 15% discount were not. The gear's own cost is never counted. "
     "The reports leave the fee out, so choose Without rental fee to compare with them.",
     "With the rental fee, service value is close to what LNL's gross profit would be if every client were charged: "
-    "crew are volunteers, hired-in gear is passed on at cost, and supplies such as tape and batteries are overhead. "
+    "crew are volunteers, sub-rentals are passed on at cost, and supplies such as tape and batteries are overhead. "
     "Overhead, and buying and repairing gear, still have to come out of it.",
 )
 #: What it says about which events count.
@@ -296,7 +296,7 @@ class Choice:
 YEARS = Choice('years', 'Years', (('3', 'Last 3'), ('5', 'Last 5'), ('10', 'Last 10')))
 #: What a chart has a column for.
 PER = Choice('per', 'Per', (('term', 'Term'), ('year', 'Fiscal year')))
-#: Whether service value has LNL's fee on hired-in gear added.
+#: Whether service value has LNL's fee on sub-rentals added.
 FEE = Choice('fee', 'Service value', (('with', 'With rental fee'), ('without', 'Without rental fee')))
 #: Every tab can be narrowed to events SGA funds, or to the rest.
 FUNDING = Choice('funding', 'Funding', (('all', 'Any'), ('funded', 'SGA-funded'), ('other', 'Not SGA-funded')))
@@ -540,7 +540,7 @@ TYPE = Choice('type', 'Client type', (('all', 'Any'), *((kind.value, label) for 
 @dataclass(frozen=True)
 class Counting:
     """What the first chart counts: its label, how the line under the chart says it, its unit, and a show's figure.
-    ``rental_fee`` says the figure has LNL's fee on hired-in gear in it, which belongs to no service."""
+    ``rental_fee`` says the figure has LNL's fee on sub-rentals in it, which belongs to no service."""
     label: str
     covers: str
     unit: str
@@ -558,7 +558,7 @@ COUNTS = {
     'events': Counting('Events', 'Events held', COUNT, lambda item: 1),
     'value': Counting('Service value', 'Service value of events held', MONEY, lambda item: item.value),
 }
-#: Service value with LNL's fee on hired-in gear added, in place of ``COUNTS['value']`` when the page asks for it.
+#: Service value with LNL's fee on sub-rentals added, in place of ``COUNTS['value']`` when the page asks for it.
 VALUE_WITH_FEE = Counting('Service value with rental fee', 'Service value of events held, with the rental fee', MONEY,
                           lambda item: item.value + item.rental_fee, rental_fee=True)
 

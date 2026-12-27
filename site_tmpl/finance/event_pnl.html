@@ -75,7 +75,7 @@
                         <th class="lnl-num">Received</th>
                         <th class="lnl-num">Direct costs</th>
                         <th class="lnl-num" title="What came in, less the costs LNL paid itself. A cost charged to a funding request or the SGA budget is paid by SGA, so it is not counted against the event.">Margin</th>
-                        <th class="lnl-num" title="What the event billed its client for hired-in gear, plus LNL's rental fee, against what the hire actually cost">Rentals billed / cost</th>
+                        <th class="lnl-num" title="What the event billed its client for sub-rentals, plus LNL's rental fee, against what the hire actually cost">Rentals billed / cost</th>
                         <th></th>
                         <th class="lnl-num">Entries</th>
                     </tr>
@@ -136,7 +136,7 @@
                                 {% if row.rentals_billed or row.passthrough_cost %}
                                     {{ row.rentals_recovered|money }} / {{ row.passthrough_cost|negate|money }}
                                 {% else %}
-                                    <span class="lnl-na" title="No gear was hired in for this event">—</span>
+                                    <span class="lnl-na" title="No sub-rentals for this event">—</span>
                                 {% endif %}
                             </td>
                             <td data-col="actions">

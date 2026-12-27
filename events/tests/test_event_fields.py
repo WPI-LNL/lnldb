@@ -257,18 +257,19 @@ class EventFormTests(ViewTestCase):
         self.assertIn('entered_into_workday', page.context['form'].fields)
         self.assertContains(page, '<details class="lnl-fold" open>')
 
-    def test_people_and_billing_someone_cannot_change_are_not_on_their_form(self):
+    def test_people_and_billing_someone_cannot_change_are_gray_on_their_form(self):
         self.user.user_permissions.set(Permission.objects.filter(codename__in=(
             'view_events', 'view_hidden_event', 'edit_event_text', 'view_event_billing')))
         self.user.is_superuser = False
         self.user.save()
         event = Event2019Factory.create(datetime_setup_complete=None)
         page = self.client.get(reverse('events:edit', args=[event.pk]))
-        self.assertEqual([section['key'] for section in page.context['sections']], ['event', 'when'])
-        self.assertNotContains(page, 'id="people"')
+        self.assertContains(page, 'id="people"')
+        fields = page.context['form'].fields
+        self.assertEqual([name for name in ('contact', 'org', 'lnl_contact', 'billing_org') if not fields[name].disabled], [])
         self.assertContains(page, 'Only if you need LNL set up by a certain time.')  # not a member
 
-    def test_a_crew_chiefs_save_keeps_what_their_form_leaves_out(self):
+    def test_a_crew_chiefs_save_keeps_what_they_cannot_change(self):
         client = OrgFactory.create()
         contact = UserFactory.create()
         event = Event2019Factory.create(billing_org=client, lnl_contact=contact, location=self.location,
@@ -278,7 +279,7 @@ class EventFormTests(ViewTestCase):
         self.user.is_superuser = False
         self.user.save()
         address = reverse('events:edit', args=[event.pk])
-        self.assertNotIn('billing_org', self.client.get(address).context['form'].fields)
+        self.assertTrue(self.client.get(address).context['form'].fields['billing_org'].disabled)
         response = self.client.post(address, self.data(event_name='Renamed by its chief', billing_org='', lnl_contact='',
                                                        pricelist='', org=''))
         self.assertEqual(response.status_code, 302, response.context and response.context['form'].errors)

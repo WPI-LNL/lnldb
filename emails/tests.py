@@ -6,6 +6,7 @@ from data.tests.util import ViewTestCase
 from django.apps import apps
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
+from django.db import connection
 from django.template.loader import render_to_string
 from django.test import TestCase
 from django.utils import timezone
@@ -19,6 +20,7 @@ from finance.models import Billing
 import logging
 import pathlib
 import re
+from types import SimpleNamespace
 from unittest import mock
 
 from . import letters, previews
@@ -344,6 +346,20 @@ class WelcomeNumbersTests(TestCase):
             change.forward(apps, None)
         self.assertEqual((slack.get().subject, slack.get().body), letters.words('slack-welcome'))
         self.assertEqual(slack.get().body, letters.SLACK_WELCOME_BODY)
+
+    def test_the_bill_letters_sign_as_the_site_does_unless_reworded(self):
+        change = import_module('emails.migrations.0012_bill_letters_signature')
+        editor = SimpleNamespace(connection=connection)
+        for key in ('bill', 'multibill'):
+            self.assertTrue(Letter.objects.get(key=key).body.endswith('\nWPI Lens and Lights Treasurer'))
+        bill = Letter.objects.filter(key='bill')
+        for before, after in (('Pay us.\n\nWPI Lens & Lights Treasurer', 'Pay us.\n\nWPI Lens and Lights Treasurer'),
+                              ('Pay us.\n\nThe Lens & Lights bursar', 'Pay us.\n\nThe Lens & Lights bursar')):
+            bill.update(body=before)
+            change.resign(change.OLD, change.NEW)(apps, editor)
+            self.assertEqual(bill.get().body, after)
+            change.resign(change.NEW, change.OLD)(apps, editor)
+            self.assertEqual(bill.get().body, before)
 
     def test_officers_may_see_the_list_and_no_longer_once_rolled_back(self):
         change = import_module('emails.migrations.0011_welcome_numbers_and_slack_welcome')

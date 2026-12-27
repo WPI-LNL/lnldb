@@ -276,12 +276,12 @@ def _buy_or_rent(sheet, charges, labels, heads, whole):
     """What each type costs to hire, by year, and when buying it would pay off, by the prices in the yellow cells."""
     hired = ChargeKind.objects.filter(purpose=ChargeKind.Purpose.HIRED).first()
     types = list(EquipmentType.objects.all())
-    sheet.heading('Gear hired in', heads)
+    sheet.heading('Sub-rentals', heads)
     first = sheet.at
     for equipment in types:
         sheet.row(equipment.name, [charges.add_up('Amount $', FY=label, What_it_was_for=hired.name if hired else '',
                                                   Equipment_type=equipment.name) for label in labels])
-    sheet.heading('Buy or rent', ['Hired a year', 'Price to buy', 'Upkeep a year', 'Percent replaced', 'Saved a year',
+    sheet.heading('Buy or rent', ['Sub-rentals a year', 'Price to buy', 'Upkeep a year', 'Percent replaced', 'Saved a year',
                                   'Years to pay off'])
     cells = [get_column_letter(column) for column, is_whole in enumerate(whole, 2) if is_whole]
     for offset, equipment in enumerate(types):
@@ -309,11 +309,11 @@ def _read_me(sheet, ask):
             'follows. An event with a client type of its own keeps it. Nothing goes back to the site.',
             charts.COUNTED_NOTE,
             charts.SERVICE_VALUE_NOTE,
-            'Full price is service value, with one-off charges, gear hired in, the fee on it and gear rented out. Charged is '
-            'what the client is charged: for an SGA-funded event, only one-off charges and gear hired in.',
-            "Charges has everything that is not a service or an extra. LNL's fee on gear hired in for one event is not on it: it "
-            'is on Events. The fee on gear hired in on a multi-bill is.',
-            'Buy or rent averages the whole fiscal years. Saved a year is the hiring a purchase would replace, less the '
+            'Full price is service value, with one-off charges, sub-rentals, the fee on them and gear rented out. Charged is '
+            'what the client is charged: for an SGA-funded event, only one-off charges and sub-rentals.',
+            "Charges has everything that is not a service or an extra. LNL's fee on one event's sub-rentals is not on it: it "
+            "is on Events. The fee on a multi-bill's sub-rentals is.",
+            'Buy or rent averages the whole fiscal years. Saved a year is the renting a purchase would replace, less the '
             'upkeep of owning it.',
             "An event you can't see on the site is here without its name or its charges' names, so the totals hold."), 1):
         cell = sheet.cell(number, 1, words)

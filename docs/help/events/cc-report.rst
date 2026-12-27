@@ -11,7 +11,7 @@ Writing it
 1. After the event, go to `Home` and click `Write report` beside it. It's also at the top of `My events`, under
    `Reports to write`, and on the event's `Reports` tab.
 2. Say how it was set up and roughly with what, what changed or went wrong, and whether it was the size it was booked as.
-3. Click `Submit report`.
+3. Click `Send report`.
 
 What you write is saved as a draft a few seconds after you stop typing, so you can leave and come back. Only you can
 see a draft, and it counts as missing until you submit it. You can change a report at any time afterwards, with `Edit`

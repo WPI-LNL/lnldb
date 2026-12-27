@@ -24,7 +24,7 @@ Sign up as a stagehand
 ----------------------
 
 Open an event and click `I'm coming` on its `Crew` tab. You can do this as soon as you can see the event, before it is
-confirmed. Pick the parts you'll be there for, such as setup or strike, and say how long you can stay: the whole time,
+confirmed. Pick the occurrences you'll be there for, such as setup or strike, and say how long you can stay: the whole time,
 late, leaving early, or both, with the time. Leave the crew chiefs a note if you need to. It only tells them who to
 expect, and you can change it any time; your hours still come from checking in and out.
 
@@ -37,8 +37,8 @@ Check in
 On your phone, go to `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_, or use the button on Home while an event is on. Tap
 `Check in` and pick the event.
 
-Check-in opens when the event's first part starts, which is setup if setup is on its schedule, and closes five hours
-after the last part ends. You can be checked in to one event at a time.
+Check-in opens when the event's first occurrence starts, which is setup if setup is on its schedule, and closes five hours
+after the last occurrence ends. You can be checked in to one event at a time.
 
 Check out
 ---------
@@ -56,7 +56,7 @@ click `Change`. You can share them out again, but the total stays the same. Ask 
 If you forget to check out
 --------------------------
 
-The site closes your check-in when check-in ends, five hours after the event's last part, and asks you when you left,
+The site closes your check-in when check-in ends, five hours after the event's last occurrence, and asks you when you left,
 by email or Slack, whichever you picked
 in your preferences. Follow the link, or find it under `My calls`. A crew chief can answer for you. The same happens if
 your card is swiped out at the door more than a day after you came.
@@ -73,7 +73,7 @@ On the event's `Crew` tab:
   the chief in charge of the department; it is only a label, and saving warns if a department has two. Crew chiefs are
   usually active members, alumni or officers: for anyone else, tick `Save anyway` when the page asks.
   `Called for` says *All occurrences* until you open it and tick the
-  parts of the event someone is called for; it then says how many, such as *2 of 7*. `Add someone` adds a row, and the
+  occurrences someone is called for; it then says how many, such as *2 of 7*. `Add someone` adds a row, and the
   × at the end of a row takes it away.
 - Every crew chief writes a report, lead or not, and any chief can change the whole crew.
 - The tab lists the chiefs, the assigned crew, the stagehands who signed up and anyone who walked up, each with whether

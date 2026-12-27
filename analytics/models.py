@@ -52,9 +52,9 @@ def _only_one(row):
 class ChargeKind(models.Model):
     """What a charge was for: gear hired in, its transport, LNL's own gear rented out, a fee, a credit, film rights."""
     class Purpose(models.TextChoices):
-        HIRED = 'hired', 'Gear hired in, which buy or rent weighs'
+        HIRED = 'hired', 'Sub-rentals, which buy or rent weighs'
         OWN_GEAR = 'own-gear', "LNL's own gear rented out"
-        RENTAL_FEE = 'rental-fee', "LNL's fee on gear hired in"
+        RENTAL_FEE = 'rental-fee', "LNL's fee on sub-rentals"
         UNKNOWN = 'unknown', 'Charges no rule places'
 
     name = models.CharField(max_length=48, unique=True)
@@ -93,7 +93,7 @@ class EquipmentType(models.Model):
     yearly_upkeep = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True,
                                         help_text="What owning it would cost a year: repairs, storage, insurance.")
     replace_percent = models.PositiveSmallIntegerField(
-        default=100, help_text="How much of the hiring a purchase would replace, in percent.")
+        default=100, help_text="How much of the renting a purchase would replace, in percent.")
     notes = models.TextField(blank=True)
 
     class Meta:

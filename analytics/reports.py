@@ -173,10 +173,10 @@ def work_split(period, today=None, user=None):
            Column('events_share', 'Share of events', Column.PERCENT),
            Column('value', 'Service value', Column.MONEY),
            Column('value_share', 'Share of value', Column.PERCENT),
-           Column('charged', 'Charged, less hired gear', Column.MONEY,
-                  title="What each event's prices charge its client, without the gear hired in for it"),
+           Column('charged', 'Charged, less sub-rentals', Column.MONEY,
+                  title="What each event's prices charge its client, without its sub-rentals"),
            Column('charged_share', 'Share of charged', Column.PERCENT),
-           Column('hired', 'Hired gear at cost', Column.MONEY, title="Gear hired in for the event and passed on"),
+           Column('hired', 'Sub-rentals at cost', Column.MONEY, title="Gear rented for the event and passed on"),
            Column('billed', 'Billed', Column.MONEY,
                   title="The latest bill for each event, or its share of a multi-bill")]
 
@@ -231,7 +231,7 @@ def work_split(period, today=None, user=None):
         Stat('Departments and outside clients', external['value'], described(external)),
         Stat('Department and outside share', wear, 'of the work that can be placed', kind=Column.PERCENT),
         Stat('Their share of what was charged', charged_share,
-             'less hired gear, which is passed on at cost' + ('. %s%% with it' % with_hired if with_hired is not None else ''),
+             'less sub-rentals, which are passed on at cost' + ('. %s%% with it' % with_hired if with_hired is not None else ''),
              kind=Column.PERCENT),
     ]
 
@@ -260,9 +260,9 @@ def work_split(period, today=None, user=None):
              "Each show's discounts and fees are shared out across the services they "
              "apply to, so the services add up to the show's value to the cent.",
              "Charged is worked out from each event's prices, like service value, so the two shares "
-             "compare. An SGA-funded show is charged only its one-off charges and the gear hired in "
-             "for it. Hired gear is passed on at cost, so it stands apart.",
-             "Billed is the events app's latest bill for each event, hired gear and all.",
+             "compare. An SGA-funded show is charged only its one-off charges and its "
+             "sub-rentals. Those are passed on at cost, so they stand apart.",
+             "Billed is the events app's latest bill for each event, sub-rentals and all.",
              EVENTS_COUNTED_NOTE]
     return Report('work-split', 'Student organizations and departments', period.label,
                   period.dates, period.file_part, who, sections, stats, notes, warnings)
@@ -329,8 +329,8 @@ def hours_on(work):
 SGA_NOTES = (
     SERVICE_VALUE_NOTE,
     "Charged is what each event's prices charge its client. For an SGA-funded event that is its one-off "
-    "charges and the gear hired in for it, which is passed on at cost. Not charged is the full price less "
-    "that: the service value, and with it LNL's own gear rented out and its fee on the hired gear, so it "
+    "charges and its sub-rentals, which are passed on at cost. Not charged is the full price less "
+    "that: the service value, and with it LNL's own gear rented out and its fee on the sub-rentals, so it "
     "can be more than the service value.",
     "Crew-hours are the hours typed in for these events. An event with none in yet adds nothing.",
     "An event is SGA-funded when the box on it says so. " + COUNTED_NOTE,
@@ -369,9 +369,9 @@ def sga_report(period, ask):
     total = _total(groups)
     columns = [Column('client', 'Client'), Column('events', 'Events', Column.NUMBER),
                Column('value', 'Service value', Column.MONEY),
-               Column('charged', 'Charged', Column.MONEY, title="One-off charges and the gear hired in for the event"),
+               Column('charged', 'Charged', Column.MONEY, title="One-off charges and the event's sub-rentals"),
                Column('left', 'Not charged', Column.MONEY, title="The full price less what was charged"),
-               Column('hired', 'Hired gear at cost', Column.MONEY), Column('hours', 'Crew-hours', Column.NUMBER)]
+               Column('hired', 'Sub-rentals at cost', Column.MONEY), Column('hours', 'Crew-hours', Column.NUMBER)]
     order = sorted(groups, key=lambda key: (key == HIDDEN, -groups[key]['value'], name(key)))
     section = Section('By client', [row(key) for key in order],
                       Row({'client': 'All SGA-funded events', **total, 'hours': _whole(total['hours'])}),
@@ -531,7 +531,7 @@ class _Trends:
 
         tiers = [self.row(self.labels[key], ('item',) + key)
                  for key in sorted(self.order, key=self.order.get)]
-        tiers.append(self.row('Hired-in gear' + (' (items)' if self.counting else ', at cost'), ('rentals',),
+        tiers.append(self.row('Sub-rentals' + (' (items)' if self.counting else ', at cost'), ('rentals',),
                               note='' if self.counting else 'not part of service value'))
         return [
             Section('Who it was for', who, self.total(), empty="No events in these periods"),
@@ -630,9 +630,9 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None, user=N
                               title="The latest column less the same stretch a year before"))
 
     counted = ("Each cell counts events; under Services, the events that used it; under "
-               "service tiers and add-ons, how many were booked; for hired-in gear, how many "
-               "items were hired." if counting else
-               "Each cell is service value, except hired-in gear, which is what it cost.")
+               "service tiers and add-ons, how many were booked; for sub-rentals, how many "
+               "items were rented." if counting else
+               "Each cell is service value, except sub-rentals, which are what they cost.")
     notes = [counted, SERVICE_VALUE_NOTE, client_type_note(), EVENTS_COUNTED_NOTE]
     if by == 'term':
         notes.append("Terms are WPI's own dates, typed in under Terms and meetings on the "
@@ -814,11 +814,11 @@ def _crew_each_term(loaded, ask):
 
 #: What the foot of the Charges report says.
 CHARGES_NOTES = (
-    "Times hired counts charges, so gear hired twice for one event is two. A charge split into several types counts "
+    "Times rented counts charges, so gear rented twice for one event is two. A charge split into several types counts "
     "once under each.",
-    "Who paid goes by the event: its client pays for gear hired in for it, from SGA's money when the event is "
-    "SGA-funded. An event on the original discount had no hired gear in its price.",
-    "LNL's fee on gear hired in for one event is worked out with the event's price, so it is here only where somebody "
+    "Who paid goes by the event: its client pays for its sub-rentals, from SGA's money when the event is "
+    "SGA-funded. An event on the original discount had no sub-rentals in its price.",
+    "LNL's fee on one event's sub-rentals is worked out with the event's price, so it is here only where somebody "
     "typed it as a charge. The fee on a multi-bill's gear is here.",
     "A multi-bill's own charges count once, in the year of its first event.",
 )
@@ -843,12 +843,12 @@ def charges_report(ask):
         Section('What it was for', [
             _year_row(str(kind or charges.NO_KIND), kinds[kind], ask)
             for kind in sorted(kinds, key=lambda kind: (kind is None, kind and (kind.order, kind.name)))], empty='No charges'),
-        Section('Gear hired in', [_year_row(name, types[name], ask)
+        Section('Sub-rentals', [_year_row(name, types[name], ask)
                                   for name in sorted(types, key=lambda name: (-sum(types[name].values()), name))],
-                _year_row('All gear hired in', _total(types), ask), empty='No gear hired in'),
-        Section('Times hired', [_year_row(name, times[name], ask)
+                _year_row('All sub-rentals', _total(types), ask), empty='No sub-rentals'),
+        Section('Times rented', [_year_row(name, times[name], ask)
                                 for name in sorted(times, key=lambda name: (-sum(times[name].values()), name))],
-                columns=[Column('line', 'Equipment type')] + _year_columns(ask), empty='No gear hired in'),
+                columns=[Column('line', 'Equipment type')] + _year_columns(ask), empty='No sub-rentals'),
         _who_paid(found, ask),
     ], warnings=warnings, notes=CHARGES_NOTES)
 
@@ -871,9 +871,9 @@ def _who_paid(found, ask):
         funded, priced = events.get(charge.event_pk, (False, False))
         who = ON_BILL if charge.event_pk is None else NOT_PRICED if not priced else SGA_PAID if funded else CLIENT_PAID
         paid[who][charge.year] += charge.amount
-    return Section('Who paid for gear hired in',
+    return Section('Who paid for sub-rentals',
                    [_year_row(who, paid[who], ask) for who in (SGA_PAID, CLIENT_PAID, NOT_PRICED, ON_BILL) if who in paid],
-                   empty='No gear hired in')
+                   empty='No sub-rentals')
 
 
 # ---------------------------------------------------------------------------
@@ -1026,7 +1026,7 @@ REPORTS = OrderedDict((
                       'Fiscal year or any dates', dated(events_report), takes_dates=True, narrowed=True)),
     ('clients', Listed('Clients', 'Every client, with its events and what they were worth each year.',
                        LAST_FEW, by_year(clients_report))),
-    ('charges', Listed('Charges', 'Hired-in gear by type, and every charge by what it was for.',
+    ('charges', Listed('Charges', 'Sub-rentals by type, and every charge by what it was for.',
                        LAST_FEW, by_year(charges_report))),
     ('crew', Listed('Crew', 'Hours, people and crew chief reports each year and term.',
                     LAST_FEW, by_year(crew_report))),

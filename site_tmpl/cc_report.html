@@ -22,7 +22,7 @@
         {{ prompts }}
         {% crispy form %}
         <div class="lnl-form-actions">
-            <button type="submit" class="btn btn-primary" data-report-submit>{% if draft %}Submit report{% elif report.pk %}Save changes{% else %}Add report{% endif %}</button>
+            <button type="submit" class="btn btn-primary" data-report-submit>{% if draft %}Send report{% elif report.pk %}Save changes{% else %}Add report{% endif %}</button>
             {% if draft %}
                 <button type="submit" name="save_draft" value="1" data-report-draft class="btn btn-outline-secondary" formnovalidate>Save draft</button>
             {% endif %}

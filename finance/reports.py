@@ -967,7 +967,7 @@ def _event_stats(rows):
                           'of what billed events brought in', kind=Column.PERCENT))
     if hired:
         under = sum(1 for r in hired if 'rental_under_billed' in r['flag_keys'])
-        stats.append(Stat('Hired-in gear', _outgoing(sum((r['passthrough_cost'] for r in hired), ZERO)),
+        stats.append(Stat('Sub-rentals', _outgoing(sum((r['passthrough_cost'] for r in hired), ZERO)),
                           'cost LNL, against %s billed for it%s'
                           % (_dollars(sum((r['rentals_recovered'] for r in hired), ZERO)),
                              '; %s under-billed' % under if under else '')))

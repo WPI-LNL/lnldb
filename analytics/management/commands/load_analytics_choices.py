@@ -23,8 +23,8 @@ from events.models import ClientCategory, Organization
 #: What the file calls each type, and what a category counts as. The last says nothing, so its clients are left alone.
 TYPES = {'Student organization': 'student_org', 'Department': 'department', 'External': 'external',
          "LNL's own": 'internal', "Can't be placed": None}
-#: What the first files called two kinds of charge.
-KINDS = {'Rented in': 'Hired in', 'LNL gear rented out': "LNL's gear rented out"}
+#: What older files call two kinds of charge.
+KINDS = {'Rented in': 'Sub-rentals', 'Hired in': 'Sub-rentals', 'LNL gear rented out': "LNL's gear rented out"}
 
 
 class Command(BaseCommand):

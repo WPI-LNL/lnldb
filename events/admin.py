@@ -266,7 +266,7 @@ def on_each_list(rows):
 
 class EventOccurrenceInline(Rows):
     model = models.EventOccurrence
-    verbose_name, verbose_name_plural = 'part', 'parts, such as setup'
+    verbose_name, verbose_name_plural = 'occurrence', 'occurrences, such as setup'
     menus = ('location',)
     named_after = ('event',)
 
