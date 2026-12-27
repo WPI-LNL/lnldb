@@ -1,6 +1,6 @@
 # Building the maintainer's answers
 
-Asked 2026-12-25. Status: **built** on `agent-docs` (off `claudes-plan`), to be merged once the review there ends. What was decided and why is in [maintainer-answers.md](maintainer-answers.md); this file says how it is built and how far it is. Answers about security are built from a private file and not listed here.
+Asked 2026-12-25. Status: **built** on `agent-docs` and merged into `claudes-plan`. What was decided and why is in [maintainer-answers.md](maintainer-answers.md); this file says how it is built and how far it is. Answers about security are built from a private file and not listed here.
 
 ## How it is built
 

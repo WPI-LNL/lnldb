@@ -23,9 +23,18 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 - The packages in the lock have the fixes for GitHub's alerts, which are about `master`, but for docutils, which only building the docs uses.
 
 ## 1. Finish the code
-- [ ] **Merge `cc-interest`** (crew chief calls and GBM slides). On 2026-12-27 it was 133 commits behind and conflicted in nine files. Merge `claudes-plan` into it first and often. Its migrations, `events` 0097 to 0105, use numbers `claudes-plan` has too, up to 0109. Nobody edits those that are committed: a merge migration joins the two lines, and the collapse tidies it.
+- [ ] **Merge `cc-interest`** (crew chief calls and GBM slides). On 2026-12-27 it was 134 commits behind and conflicted in nine files. Merge `claudes-plan` into it first and often. Its migrations, `events` 0097 to 0105, use numbers `claudes-plan` has too, up to 0109. Nobody edits those that are committed: a merge migration joins the two lines, and the collapse tidies it.
+- [ ] **Check that it replaces the work done by hand:** the crew chief interest form in Qualtrics, and the weekly event slides.
+- [ ] **Decide whether calendar invites for crew chiefs come before the deploy or after.** They are only planned, with eight questions (`crew-invites.md`).
 - [ ] **No more features** once it is in. What comes after is fixing, cleaning up and documenting.
 - [ ] **One review of what is new** since the fourth deep review and the design review: `cc-interest`, the analytics work of 2026-12-27 and the statements. The rest has been gone over. Use the `ui-pass` skill for the pages.
+- [ ] **Clean up what is left** (the maintainer's list, 2026-12-27):
+  - Notifications: the words in emails and Slack, and how the settings work across the site.
+  - The wording on *Open positions*.
+  - Onboarding.
+  - Workorder PDFs: the design review went over them, so say whether anything else is needed.
+- [ ] **Test events that belong together:** programs, groups and an event's occurrences.
+- [ ] **A last look at the pages and the permissions,** only for what is new since the last ones.
 - [ ] **The Treasurer looks over** *Profit and loss* and *Balance sheet* (`analytics-before-snipe.md`), and says whether services at $0 on the FY27 list are meant to be free.
 - [ ] **Review the plans under *Waiting for review*** in `README.md`, or say they are done.
 - [ ] **Answer what holds the deploy up** under *For the other developer* in `maintainer-answers.md`: CI on MariaDB (5) and development data (9). Slack's new upload method (3) matters only once Slack ends the old one: check the date. The others can wait.
@@ -64,8 +73,9 @@ None of this needs code first, so it can start now.
 - [ ] **Which visibility each event kind and subtype should have** (`calendar-feed.md`, question 3): ask the officers. The feed itself was decided and built 2026-12-18 (one `feed.ics` as on production, members' events); it follows whatever visibility is set.
 - [ ] **Review that members' events belong on the calendar feed** (`calendar-feed.md`, C2, added 2026-12-18): `feed.ics` has no sign-in, so anyone with the address can read the events marked for members, as on production. Decide with the officers that this is fine, or keep the feed to Public events.
 - [ ] **Check what each group may do, on the dev server** (bug sweep 2, decided 2026-12-18): list every group in the admin with its permissions and members, and compare with what each should hold. The membership groups and Officer are the base; each role group (AVP, AHP, ATD and the like) should hold less than Officer, and a group left from testing goes. The profile page lets anyone who changes memberships tick any group, so a group that holds too much is one tick away.
+- [ ] **Say who types in the yearly spending targets** (`analytics-before-snipe.md`).
 - [ ] **Say who holds each officer position** that is told about temp ID requests, in the admin. On the copy nobody does, and then nobody hears of a request.
-- [ ] **Tell people what will change.** The *Before merging* lists in `deep-review-2026-12-21-2.md` (6), `deep-review-2026-12-24.md` (5) and `deep-review-2026-12-24-2.md` (6) say what they will notice.
+- [ ] **Tell people what will change.** `whats-new.md` has everything in short. The *Before merging* lists in `deep-review-2026-12-21-2.md` (6), `deep-review-2026-12-24.md` (5) and `deep-review-2026-12-24-2.md` (6) say what they will notice.
 
 ## 6. The week before
 - [ ] **Save the onboarding screens written in production's admin** (added 2026-12-21): migration `pages.0009` drops them and their records when this branch is deployed (`dead-code-cleanup.md`, Phase 6). Copy any screen's words worth keeping to the wiki, or into the onboarding wizard (`accounts/onboarding.py`), before the deploy.
@@ -111,10 +121,11 @@ Follow "The first release of finance and the events overhaul" in `docs/develop/d
 - [ ] Delete the commands that ran once and their tests: `close_finished_events` (`events-overhaul.md`, M12) and `projection_cleanup`.
 
 ## Long-term projects, after the deploy
-Slack integration (including the old TODO to add new active members to the active channel, `accounts/views.py`), Snipe-IT integration, prices, wear and depreciation worked out from the gear in it (`pricing.md`, which lists everything that waits), SharePoint integration, the event intake forms, quoting on the web, moving to PostgreSQL, and moving to RHEL 9 with a newer Python and WeasyPrint. Event series (`event-series.md`) stays parked.
+Slack integration (including the old TODO to add new active members to the active channel, `accounts/views.py`), Snipe-IT integration, prices, wear and depreciation worked out from the gear in it (`pricing.md`, which lists everything that waits), SharePoint integration, the event intake forms, quoting on the web, moving to PostgreSQL, moving to RHEL 9 with a newer Python and WeasyPrint (and the rest of the PDFs onto WeasyPrint), LNLDB as the sign-in for Snipe-IT, the wiki and Vaultwarden, email alias management, an MCP server for LNLDB, and TF tickets. Event series (`event-series.md`) stays parked.
 
 ## Progress
 - 2026-12-16: written from the maintainer's road map.
 - 2026-12-16: fixed from the review of open items: the carrier's help text and two finance help texts with ` -- ` (`accounts.0020`, `finance.0015`, words only, no SQL either way); the flaky `test_the_confirmation_reports_what_will_be_skipped` (the stale-upload purge tests purged the shared store as if hours had passed, taking other tests' uploads; they now have a store of their own; 0 failures in 6 parallel runs); the Slack TODO in `accounts/views.py` points here. The multi-bill's *Rental* charge is *Sub-rental*, with its fee box, check and help (`finance.0015`, words only). The list of matches under a picker is drawn like the site's other menus, and its names, dark gray in dark mode before, read in both.
 - 2026-12-17: Stage 1 as first planned was done: the review of built work, the permission pass, the bug sweep, the emails and every migration of the time (137) on MariaDB. What it found is in git history and `bug-sweep.md`.
 - 2026-12-27: gone over against the code and written again as one list in order. The steps for the day are only in `docs/develop/deploy.rst` now, where some had been in both and at different times.
+- 2026-12-27: matched to the maintainer's to-do list: the cleanup that was in no plan is under 1, and `whats-new.md` lists what the branch has.
