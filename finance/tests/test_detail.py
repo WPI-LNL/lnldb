@@ -466,8 +466,8 @@ class EntryDetailTests(FinanceViewTestCase):
             parent_transaction=self.make_txn(op='OT-D3', amount='50.00', org='226-<u>AG'), amount=Decimal('50.00'),
             description='Gift', fund_source=fund('legacy'), non_event_revenue_type=revenue_source('donations'))
         page = self.client.get(reverse('finance:entry-detail', args=[gift.pk]))
-        self.assertContains(page, 'Everything else on 226-&lt;u&gt;AG is Legacy &lt;i&gt;&amp; gifts&lt;/i&gt;.')
-        self.assertContains(page, 'Paid out of 226-&lt;u&gt;AG, so it starts as')
+        self.assertContains(page, 'For anything else, pick Legacy &lt;i&gt;&amp; gifts&lt;/i&gt;.')
+        self.assertContains(page, "226-&lt;u&gt;AG is Event Production's account. Tick this if the money is for Projection.")
         self.assertNotContains(page, '226-<u>AG')
 
     def test_an_edit_is_saved(self):
@@ -486,7 +486,7 @@ class EntryDetailTests(FinanceViewTestCase):
         response = self.client.get(self._url())
         trail = response.context['audit_trail']
         self.assertTrue(trail)
-        self.assertIn('Edited from the line item detail page', trail[0]['comment'])
+        self.assertIn("Edited on the entry's page", trail[0]['comment'])
 
     def test_the_trail_names_what_changed(self):
         """
@@ -553,9 +553,36 @@ class EntryDetailTests(FinanceViewTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(any(item['unreadable'] for item in response.context['audit_trail']))
 
-    def test_a_receipt_is_reported_as_missing_when_there_is_none(self):
+    def test_a_receipt_is_asked_for_and_reported_as_missing_when_there_is_none(self):
         """ Optional, but a line without one is a line to chase. """
-        self.assertContains(self.client.get(self._url()), 'No receipt attached')
+        self.assertContains(self.client.get(self._url()), 'Strongly encouraged, but you can save without one.')
+        self.assertNotContains(self.client.get(self._url()), 'No receipt attached')
+        self.revoke('edit_subledger')
+        self.assertContains(self.client.get(self._url()), 'No receipt attached.')
+
+    def test_what_money_in_is_not_for_is_folded_away(self):
+        """ Once an entry says what it is for, the other answers are under one line, which opens if one is filled in. """
+        gift = ParsedTransaction.objects.create(
+            parent_transaction=self.make_txn(op='OT-D4', amount='50.00'), amount=Decimal('50.00'), description='Gift',
+            fund_source=fund('legacy'), non_event_revenue_type=revenue_source('donations'))
+        url = reverse('finance:entry-detail', args=[gift.pk])
+        page = self.client.get(url).content.decode()
+        before, fold = page.split('<details class="lnl-fold mb-3">')
+        fold = fold.split('</details>')[0]
+        self.assertIn("really for an event, a multi-bill or a refund", fold)
+        self.assertIn('name="non_event_revenue_type"', before)
+        for name in ('linked_event', 'linked_multibill', 'refund_of'):
+            self.assertIn('name="%s"' % name, fold)
+        self.assertNotIn('Positive = money in', page)  # the Workday line decides the sign
+
+        both = self.client.post(url, {'amount': '50', 'effective_date': '2025-09-15', 'description': 'Gift',
+                                      'fund_source': fund('legacy').pk, 'linked_event': '999999',
+                                      'non_event_revenue_type': revenue_source('donations').pk})
+        self.assertContains(both, '<details class="lnl-fold mb-3" open>')
+
+        ParsedTransaction.objects.filter(pk=gift.pk).update(non_event_revenue_type=None)
+        self.assertNotContains(self.client.get(url), 'lnl-fold')
+        self.assertNotContains(self.client.get(self._url()), 'lnl-fold')
 
     def test_an_entry_saves_without_paperwork(self):
         response = self._post(description='Spike tape')
@@ -1021,7 +1048,7 @@ class ReceiptUploadTests(FinanceViewTestCase):
         self.assertContains(page, '<a href="%s">tape-invoice.pdf</a>' % reverse('finance:receipt', args=['entry', self.entry.pk]),
                             html=True)
         self.assertNotContains(page, 'finance/receipts/20')  # the folder it is stored in, by year and month
-        self.assertContains(page, '<span class="text-body-secondary">tape-invoice.pdf</span>', html=True)  # beside View receipt
+        self.assertNotContains(page, 'View receipt')  # the box has the link, so there is no second panel
         self.assertNotContains(page, 'Currently')
 
     def test_an_encumbrance_page_names_its_quote_the_same_way(self):

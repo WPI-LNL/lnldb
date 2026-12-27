@@ -856,7 +856,7 @@ def fund_balances(fiscal_year, today=None):
                         " The newest imported line is from %s." % date_words(year.latest_line_date)
                         if year.latest_line_date else ''))
     if year.unassigned_lines:
-        warnings.append("%s imported line%s carr%s no account code lnldb knows, so %s left "
+        warnings.append("%s imported line%s carr%s no account code LNLDB knows, so %s left "
                         "out." % (year.unassigned_lines,
                                   '' if year.unassigned_lines == 1 else 's',
                                   'ies' if year.unassigned_lines == 1 else 'y',

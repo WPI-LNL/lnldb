@@ -158,6 +158,9 @@
 .fin-balance-table > tfoot > tr > th .text-body-secondary { font-weight: 400; font-size: var(--lnl-fs-caption); }
 .fin-balance-table .fin-col-key { font-weight: 600; background: var(--lnl-surface-soft); }
 .fin-balance-table > thead > tr > th.fin-col-key { background: var(--lnl-surface-tint); }
+.fin-balance-table > tfoot > tr > th.fin-col-key { font-weight: 700; }  /* as bold as the rest of the total */
+/* An encumbrance whose lines are all matched has none here: no column names over nothing. */
+#fin-encumbrance-lines:not(:has(tbody > tr)) > thead { display: none; }
 .fin-balance-table .fin-col-sep { border-left: 1px solid var(--lnl-border); }
 .fin-balance-table .fin-row-idle > td,
 .fin-balance-table .fin-row-idle > td a { color: var(--lnl-muted); }

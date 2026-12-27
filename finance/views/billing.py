@@ -201,7 +201,7 @@ class BillingUpdate(SaveAnywayMixin, EventBillMixin, BillingPageMixin, SetFormMs
     model = Billing
     form_class = BillingUpdateForm
     template_name = "finance/bill_form.html"
-    msg = "Update bill"
+    msg = "Edit bill"
 
     def refusal(self, request):
         bill = self.get_queryset().filter(pk=self.kwargs['pk']).first()

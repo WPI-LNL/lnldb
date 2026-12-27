@@ -200,7 +200,7 @@
                                         <td data-label="Category">{{ entry.lnl_spend_category|or_dash }}</td>
                                         <td data-label="Fund">{{ entry.fund_source|or_dash }}</td>
                                         <td data-label="Project">{% if entry.project_tag %}{{ entry.project_tag.name }}{% endif %}</td>
-                                        <td data-label="Workday ref">{% if entry.parent_transaction %}<code>{{ entry.parent_transaction.reference }}</code>{% else %}<span class="lnl-na">—</span>{% endif %}</td>
+                                        <td data-label="Workday ref">{% if entry.parent_transaction %}{{ entry.parent_transaction.reference }}{% else %}<span class="lnl-na">—</span>{% endif %}</td>
                                     </tr>
                                 {% empty %}
                                     <tr><td colspan="9">

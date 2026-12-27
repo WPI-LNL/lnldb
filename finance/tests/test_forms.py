@@ -678,7 +678,8 @@ class RefundGuardTests(TestCase):
         """ The credit for a June purchase often lands in July, in the next fiscal year. """
         june = self._purchase('OT-RF6', datetime.date(2025, 6, 20))
         older = self._purchase('OT-RF7', datetime.date(2024, 6, 20))
-        offered = list(AllocationForm(parent_transaction=self.txn).fields['refund_of'].queryset)
+        credit = bank(op='OT-RF10', amount='20.00')
+        offered = list(AllocationForm(parent_transaction=credit).fields['refund_of'].queryset)
         self.assertIn(self.expense, offered)
         self.assertIn(june, offered)
         self.assertNotIn(older, offered)
@@ -1928,7 +1929,7 @@ class RefundPickerTests(TestCase):
 
     def test_only_the_entry_page_offers_the_field_at_all(self):
         """
-        On a debit line, at least. A declared form field lands on every
+        On money coming in. A declared form field lands on every
         subclass whatever its ``Meta.fields`` says, which is why ``refund_of``
         comes in through ``field_classes``: the encumbrance and split forms
         leave it out on purpose. The queue's form does carry it, but drops it
@@ -1943,8 +1944,9 @@ class RefundPickerTests(TestCase):
     def test_an_entry_is_not_offered_as_its_own_refund(self):
         form = AllocationForm(instance=self.expense,
                               parent_transaction=self.txn, prefix='t')
-        values = [value for value, label in form.fields['refund_of'].choices if value]
-        self.assertNotIn(self.expense.pk, [int(v) for v in values])
+        self.assertNotIn(self.expense, list(form._refundable_queryset()))
+        # Money going out is no refund at all, so its page doesn't ask.
+        self.assertNotIn('refund_of', form.fields)
 
     def test_the_picker_costs_no_query_per_option(self):
         """ Every label reads the payee off the bank line; that is one join. """

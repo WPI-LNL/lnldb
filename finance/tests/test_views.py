@@ -923,7 +923,7 @@ class EntryDetailTests(FinanceViewTestCase):
             effective_date=revenue_parent.accounting_date)
         response = self.client.get(reverse('finance:entry-detail', args=[entry.pk]))
         self.assertContains(response, "<dt>Client type</dt><dd>Student organizations</dd>", html=True)  # as the reports say it
-        self.assertContains(response, "Inherited from the event")
+        self.assertContains(response, "From the event")
 
     def test_history_from_an_older_schema_still_renders(self):
         """

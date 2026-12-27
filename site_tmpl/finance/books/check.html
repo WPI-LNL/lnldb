@@ -5,7 +5,7 @@
 <div id="content-main">
   {% if report.manifest %}
     <p>Exported {{ report.manifest.exported_at }}{% if report.manifest.exported_by %} by {{ report.manifest.exported_by }}{% endif %},
-      by lnldb {{ report.manifest.lnldb_release|slice:":7" }}, books format {{ report.manifest.format_version }}.
+      by LNLDB {{ report.manifest.lnldb_release|slice:":7" }}, books format {{ report.manifest.format_version }}.
       {% if not report.manifest.with_files %}Receipts were left out of it.{% endif %}</p>
   {% endif %}
   {% if report.ok %}<p><strong>Nothing stops this import.</strong> Nothing has been changed yet.</p>{% endif %}

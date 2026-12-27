@@ -117,7 +117,7 @@
                                         {{ row.owed|money }} owed{% if row.days_owed is not None %} &middot; {{ row.days_owed }}d{% endif %}
                                     </div>
                                 {% elif row.bill_paid_on %}
-                                    <div class="text-body-secondary" title="The date lnldb has the bill marked paid">paid {{ row.bill_paid_on|date:"M j" }}</div>
+                                    <div class="text-body-secondary" title="The date LNLDB has the bill marked paid">paid {{ row.bill_paid_on|date:"M j" }}</div>
                                 {% endif %}
                             </td>
                             <td class="lnl-num" data-label="Direct costs">
@@ -148,7 +148,7 @@
                                 {% endfor %}
                                 {% comment %}
                                     The payment received against the event covers the
-                                    bill, and lnldb still has it unpaid. The bill's
+                                    bill, and LNLDB still has it unpaid. The bill's
                                     Mark paid form opens with the day the last of the
                                     money arrived filled in; nothing is marked until
                                     it is submitted.

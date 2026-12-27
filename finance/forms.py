@@ -20,7 +20,7 @@ from decimal import Decimal, InvalidOperation
 
 from ajax_select.fields import AutoCompleteSelectField
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Div, Layout
+from crispy_forms.layout import Div, Layout, LayoutObject
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.core.validators import MinValueValidator
@@ -35,7 +35,7 @@ from django.utils.html import conditional_escape, format_html
 from django.utils.safestring import mark_safe
 from mptt.forms import TreeNodeChoiceField
 
-from data.forms import LinesInlineFormSet
+from data.forms import DynamicFieldContainer, LinesInlineFormSet
 from data.since_opened import SinceOpened, mark
 from data.templatetags.lnldb_tags import share_choices
 from events.models import BaseEvent
@@ -325,7 +325,7 @@ class LineRequestChoiceField(forms.ModelChoiceField):
         kwargs.setdefault('required', False)
         kwargs.setdefault('label', "Funding request")
         kwargs.setdefault('empty_label', "Any")
-        kwargs.setdefault('help_text', "Lists only its lines in the line picker.")
+        kwargs.setdefault('help_text', "Narrows the lines to pick from below.")
         super().__init__(*args, **kwargs)
         self.widget.attrs['data-budget-label'] = "Budget"
 
@@ -1163,6 +1163,9 @@ class BaseAllocationForm(forms.ModelForm):
         elif direction == 'expense':
             for name in ParsedTransaction.REVENUE_FIELDS:
                 self.fields.pop(name, None)
+            fund = self.fields.get('fund_source')
+            if fund is not None:
+                fund.help_text = "The fund this money came out of."
             if request is not None:
                 request.label = "SGA took back money for"
                 request.help_text = ("Only when SGA is reclaiming money it paid, such as a "
@@ -1199,10 +1202,8 @@ class BaseAllocationForm(forms.ModelForm):
         in with ``format_html``, here and in :meth:`_apply_partition_default`.
         """
         own = own_fund_for_account(getattr(self.parent_transaction, 'partition_code_label', ''))
-        tail = (format_html(" Everything else on {} is {}.", self.parent_transaction.partition_code_label, own)
-                if own is not None else "")
-        return format_html("The fund this money adds to. An SGA reimbursement goes to the fund that "
-                           "spent it, which brings that fund back toward zero.{}", tail)
+        tail = format_html(" For anything else, pick {}.", own) if own is not None else ""
+        return format_html("For an SGA reimbursement, pick the fund that paid for the purchase.{}", tail)
 
     def _apply_partition_default(self):
         """
@@ -1217,7 +1218,10 @@ class BaseAllocationForm(forms.ModelForm):
         """
         parent = self.parent_transaction
         field = self.fields.get('is_projection')
-        if parent is None or field is None:
+        if field is None:
+            return
+        if parent is None:
+            field.help_text = "Tick this if the money is for Projection."
             return
 
         match = parent.matched_partition_code
@@ -1225,17 +1229,11 @@ class BaseAllocationForm(forms.ModelForm):
             return
         if not self.instance.pk:
             field.initial = bool(match['is_projection'])
-        side = "Projection" if match['is_projection'] else "Event Production"
-        other = "Event Production" if match['is_projection'] else "Projection"
-        if match.get('crossing_requires_reason'):
-            field.help_text = format_html(
-                "Paid out of {}, so it starts as {} spending. Counting it as {} is allowed "
-                "but has to be explained in the audit note.", match['code'], side, other)
-        else:
-            field.help_text = format_html(
-                "Paid out of {}, so it starts as {} spending. Change it if the money was "
-                "really for {}, which is normal when SGA reimburses this account.",
-                match['code'], side, other)
+        side, press, other = (("Projection", "Untick", "Event Production") if match['is_projection']
+                              else ("Event Production", "Tick", "Projection"))
+        why = ", and say why in the audit note" if match.get('crossing_requires_reason') else ""
+        field.help_text = format_html("{} is {}'s account. {} this if the money is for {}{}.",
+                                      match['code'], side, press, other, why)
 
     def clean(self):
         """
@@ -1462,6 +1460,21 @@ class RowSinceOpened(KeepsOthers):
         return cleaned
 
 
+class FoldedBoxes(LayoutObject):
+    """ Boxes few entries need, folded under one line. Open when one is filled in or has an error. """
+
+    def __init__(self, about, *fields):
+        self.about, self.fields = about, fields
+
+    def render(self, form, context, template_pack='bootstrap5', **kwargs):
+        inside = DynamicFieldContainer(*self.fields).render(form, context, template_pack)
+        used = any(form[name].value() or name in form.errors for name in self.fields)
+        return format_html(
+            '<details class="lnl-fold mb-3"{}><summary><span class="lnl-fold-sum">{}</span>'
+            '<span class="lnl-fold-show">Show</span><span class="lnl-fold-hide">Hide</span></summary>'
+            '<div class="lnl-fold-body">{}</div></details>', mark_safe(' open') if used else '', self.about, mark_safe(inside))
+
+
 class AllocationForm(KeepsOthers, BaseAllocationForm):
     """
     Full-page edit of a single slice (the Entry page).
@@ -1490,14 +1503,33 @@ class AllocationForm(KeepsOthers, BaseAllocationForm):
         super().__init__(*args, **kwargs)
         receipt = self.fields.get('receipt_file')
         if receipt is not None and not receipt.required:
-            receipt.help_text = ("Attach one if you have it. Entries without a receipt can "
-                                 "still be saved, and show as missing on the entry page.")
+            receipt.help_text = "Strongly encouraged, but you can save without one."
         explanation = self.fields.get('audit_explanation')
         if explanation is not None and not explanation.required:
             explanation.help_text = "Optional, but the first thing an auditor asks for."
+        if self._is_encumbrance() or self._runs_with_line():
+            self.fields['amount'].help_text = ''  # either sign does: see clean_amount
         self._remember_amount()
         self.helper = finance_form_helper(
             label_class='col-md-4', field_class='col-md-8', form_class='form-horizontal')
+        self.helper.layout = self._layout()
+
+    #: What money coming in can be for. An entry is for one, so once one is filled in the others are folded away.
+    MONEY_IN_IS_FOR = {'linked_event': "an event", 'linked_multibill': "a multi-bill",
+                       'non_event_revenue_type': "other income", 'refund_of': "a refund"}
+
+    def _layout(self):
+        """ Every box in its order, with the ones this entry's money in isn't for folded after the rest of the routing. """
+        names = list(self.fields)
+        about = [name for name in self.MONEY_IN_IS_FOR if name in self.fields]
+        empty = [name for name in about if not self.get_initial_for_field(self.fields[name], name)]
+        if self._direction() != 'revenue' or empty == about:
+            return Layout(*names)
+        shown = [name for name in names if name not in empty]
+        words = [self.MONEY_IN_IS_FOR[name] for name in empty]
+        fold = FoldedBoxes("If it's really for %s" % (", ".join(words[:-1]) + " or " + words[-1] if words[1:] else words[0]), *empty)
+        paperwork = shown.index('audit_explanation')
+        return Layout(*shown[:paperwork], fold, *shown[paperwork:])
 
     def _apply_direction_rules(self):
         """
@@ -1510,6 +1542,9 @@ class AllocationForm(KeepsOthers, BaseAllocationForm):
         money as something else.
         """
         super()._apply_direction_rules()
+        # Only money coming in can be a refund.
+        if self._direction() == 'expense' and not self._refund_selected():
+            self.fields.pop('refund_of', None)
         if self.is_bound:
             refund = self.data.get(self.add_prefix('refund_of'))
         else:
@@ -1740,6 +1775,7 @@ class EncumbranceForm(RowSinceOpened, forms.ModelForm):
         widgets = {
             'description': forms.TextInput(attrs={'placeholder': 'e.g. Spring gear order'}),
         }
+        help_texts = {'description': ''}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -3075,7 +3111,7 @@ class YearCloseForm(forms.Form):
                              if row.checkpoint.as_of == year_end), None)
             self.fields[name] = _money_field(
                 "%s on %s" % (account.code, date_format(year_end, 'M j, Y')), initial=existing,
-                help_text='The balance Workday shows. Optional, but the only check that no line is missing.')
+                help_text="Type Workday's balance here. Optional, but it's the only check that no line is missing.")
             self.workday_fields.append((account, name))
 
         for proposal in self.proposals:

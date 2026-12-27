@@ -13,7 +13,7 @@
         <span class="lnl-tag">Unpaid</span>
     {% endif %}
 {% endblock %}
-{% block page_sub %}{{ bill.events.all|length }} event{{ bill.events.all|length|pluralize }}{% endblock %}
+{% block page_sub %}{% if bill.name %}{{ bill.events.all|length }} event{{ bill.events.all|length|pluralize }}{% endif %}{% endblock %}
 {% block page_actions %}
     {# What comes next for this bill first: its ISD once the worktag is charged, then its payment. #}
     {% if can_change and bill.worktag_charged and not bill.isd_number %}

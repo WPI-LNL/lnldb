@@ -1586,8 +1586,16 @@ were mandatory, and that made the page unusable for its commonest job: fixing
 a spend category chosen wrong three weeks ago meant first producing a receipt
 for somebody else's purchase, or inventing a sentence about it. Missing
 paperwork is chased afterwards instead: the entry page says plainly when a
-receipt is absent, and the ledger has a Receipt column to show
-it. The encumbrance form asks for one description, of the whole purchase; it
+receipt is absent, beside the box that takes one, and the ledger has a Receipt column to show
+it.
+
+The page asks only what the entry could be. Money going out has no *Refund of* unless it already is one. Money
+coming in that already says what it's for (an event, a multi-bill, a refund or other income) folds the other three
+under one line (``FoldedBoxes`` in ``finance/forms.py``), which opens by itself when one of them is filled in or has an
+error. The account a line was paid from is a plain row, and turns into a warning only when the entry is counted on the
+other side.
+
+The encumbrance form asks for one description, of the whole purchase; it
 used to ask "What is this for?" as well, which nearly always got the
 description typed twice.
 

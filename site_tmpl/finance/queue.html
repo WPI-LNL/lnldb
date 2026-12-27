@@ -39,7 +39,7 @@
                 <div class="lnl-stat-value {% if autofilled_count %}text-success{% endif %}">
                     {{ autofilled_count }}
                 </div>
-                <div class="lnl-stat-sub">boxes on this page</div>
+                <div class="lnl-stat-sub">box{{ autofilled_count|pluralize:"es" }} on this page</div>
             </div>
         {% endif %}
     </div>
@@ -189,10 +189,10 @@
                     {% endif %}
 
                     {% comment %}
-                        A request number the memo quotes that lnldb has never
+                        A request number the memo quotes that LNLDB has never
                         heard of. The fund is still filled in (every SGA
                         number is a funding request) but which request is the
-                        open question. When lnldb has the same number under
+                        open question. When LNLDB has the same number under
                         another body's letter, the tag names both, because a
                         typo on one side is the likeliest story and only the
                         Treasurer can say which.
@@ -207,13 +207,13 @@
                             {% endif %}
                         </span>
                         {% comment %}
-                            Money tracked to the budget in a year lnldb has no
+                            Money tracked to the budget in a year LNLDB has no
                             budget for: a link to add it, its year filled in.
                         {% endcomment %}
                         {% if can_add_request and row.suggestions.unknown_budget %}
                             {% with year=row.suggestions.unknown_budget.fiscal_year %}
                                 <a class="lnl-tag" href="{% url 'finance:fr-new' %}?kind=budget&amp;fiscal_year={{ year }}&amp;next={{ request.get_full_path|urlencode }}%23txn-{{ row.txn.pk }}"
-                                   title="Enter the year's SGA budget in lnldb">
+                                   title="Enter the year's SGA budget in LNLDB">
                                     <span class="bi bi-plus-lg"></span> Add budget
                                 </a>
                             {% endwith %}
@@ -227,7 +227,7 @@
                         {% if can_add_request and row.suggestions.unknown_request %}
                             {% with new=row.suggestions.unknown_request %}
                                 <a class="lnl-tag" href="{% url 'finance:fr-new' %}?reference={{ new.reference|urlencode }}&amp;name={{ new.name|urlencode }}&amp;fiscal_year={{ new.fiscal_year }}&amp;next={{ request.get_full_path|urlencode }}%23txn-{{ row.txn.pk }}"
-                                   title="Enter {{ new.reference }} in lnldb, pre-filled from this line">
+                                   title="Enter {{ new.reference }} in LNLDB, pre-filled from this line">
                                     <span class="bi bi-plus-lg"></span> Add {{ new.reference }}
                                 </a>
                             {% endwith %}
@@ -278,7 +278,7 @@
                     {% endcomment %}
                     {% if row.needs_event %}
                         <span class="lnl-tag lnl-tag-warn"
-                              title="{% if row.is_revenue %}LNL billing (an Internal Service Delivery) that names no event lnldb has. Link the event so its P&amp;L counts this money.{% else %}This looks like a cost passed through to one event. Name the event under More so it counts against that show.{% endif %}">
+                              title="{% if row.is_revenue %}LNL billing (an Internal Service Delivery) that names no event LNLDB has. Link the event so its P&amp;L counts this money.{% else %}This looks like a cost passed through to one event. Name the event under More so it counts against that show.{% endif %}">
                             <span class="bi bi-calendar"></span> Which event?
                         </span>
                     {% endif %}
@@ -414,7 +414,7 @@
                                     Both hidden by routing.js unless the chosen
                                     fund draws on a funding request, so the
                                     common case never sees them. The request is
-                                    filled in whenever the memo quotes one lnldb
+                                    filled in whenever the memo quotes one LNLDB
                                     holds, even when which line it means cannot
                                     be told, and narrows the line picker to that
                                     request's lines.

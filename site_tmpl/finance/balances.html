@@ -75,7 +75,7 @@
             {% if year.unassigned_lines %}
                 <div class="alert alert-warning m-0 mt-3">
                     {{ year.unassigned_lines }} imported line{{ year.unassigned_lines|pluralize }}
-                    carr{{ year.unassigned_lines|pluralize:"ies,y" }} no account code that lnldb knows, so
+                    carr{{ year.unassigned_lines|pluralize:"ies,y" }} no account code that LNLDB knows, so
                     {{ year.unassigned_lines|pluralize:"it is,they are" }} left out of every balance here.
                     Add the code under Partition codes in the admin.
                 </div>
@@ -187,7 +187,7 @@
 
                 {% if not account.cash_known %}
                     <div class="alert alert-info m-0 mt-3">
-                        lnldb does not know what {{ account.code }} holds yet, so
+                        LNLDB does not know what {{ account.code }} holds yet, so
                         {% if account.own_fund %}{{ account.own_fund }}{% else %}its own money{% endif %}
                         shows only what moved. Copy any balance for it out of Workday, even
                         today's, and every other day is worked out from it.
@@ -251,7 +251,7 @@
                             <tr>
                                 <td>
                                     <a href="{% url 'finance:queue' %}?fy={{ year.fiscal_year }}">Not settled yet</a>
-                                    <div class="text-body-secondary">lines in the queue, in no fund until they are settled</div>
+                                    <div class="text-body-secondary">Lines in the queue, in no fund until they are settled</div>
                                 </td>
                                 <td class="lnl-num">{{ account.unfiled_opening|figure }}</td>
                                 <td class="lnl-num"><span class="lnl-na" title="A line is in or out of the queue; it does not come in, go out or move between funds there">—</span></td>
@@ -267,7 +267,7 @@
                     {# Opening and closing are the account's cash, which the rows above add up to; without a Workday balance they are unknown, but the movements are not. #}
                     <tfoot>
                         <tr>
-                            <th>{{ account.code }} in total<div class="text-body-secondary">the account's cash</div></th>
+                            <th>{{ account.code }} in total<div class="text-body-secondary">The account's cash</div></th>
                             <th class="lnl-num">{{ account.opening_cash|figure }}</th>
                             <th class="lnl-num">{{ account.received|figure }}</th>
                             <th class="lnl-num">{{ account.spent|negate|figure }}</th>

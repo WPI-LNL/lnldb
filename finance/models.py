@@ -4328,7 +4328,7 @@ class ParsedTransaction(models.Model):
         """ One sentence for the badge, or ``''`` when nothing crossed. """
         if not self.crosses_partition:
             return ''
-        return ("Paid out of %s but counted as %s spending."
+        return ("%s money, counted as %s."
                 % (self.parent_transaction.partition_code_label,
                    "Projection" if self.is_projection else "Event Production"))
 

@@ -25,7 +25,7 @@
             </div>
             {% permission request.user has 'finance.edit_subledger' %}
                 <a href="{% url 'finance:queue' %}?{{ filter_state.querystring }}" class="btn btn-primary">
-                    Clear queue &rarr;
+                    Open the queue &rarr;
                 </a>
             {% endpermission %}
         </div>
@@ -191,7 +191,7 @@
                 <div class="card-header">
                     <span>Event billing, kept</span>
                     <a href="{% url 'finance:events' %}?{{ filter_state.querystring }}"
-                       class="lnl-card-note">Event P&amp;L &rarr;</a>
+                       class="lnl-card-note">Events &rarr;</a>
                 </div>
                 <div class="card-body">
                     {% comment %}
@@ -284,7 +284,7 @@
                 <div class="card-header">
                     <span>Project spending</span>
                     <a href="{% url 'finance:projects' %}?{{ filter_state.querystring }}"
-                       class="lnl-card-note">Explore &rarr;</a>
+                       class="lnl-card-note">Projects &rarr;</a>
                 </div>
                 <div class="card-body">
                     {% for project in projects %}
@@ -358,7 +358,7 @@
                             <tr>
                                 <td><a href="{% url 'finance:queue' %}">Not settled yet</a></td>
                                 <td class="lnl-num">{{ account.unfiled_closing|money }}</td>
-                                <td class="text-body-secondary">in no fund until it is settled</td>
+                                <td class="text-body-secondary">In no fund until it is settled</td>
                             </tr>
                         {% endif %}
                     {% endfor %}
@@ -371,7 +371,7 @@
     {% comment %}
         Money LNL has earned and not yet been paid, across every year since the
         books started: SGA's reimbursement for funding-request spending, and
-        clients' payment of bills lnldb sent. Each figure links to the page
+        clients' payment of bills LNLDB sent. Each figure links to the page
         that lists it.
     {% endcomment %}
     {% if owed_by_sga or owed_by_clients %}

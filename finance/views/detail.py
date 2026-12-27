@@ -518,7 +518,7 @@ def entry_detail(request, pk):
         elif form.is_valid():
             with reversion.create_revision():
                 reversion.set_user(request.user)
-                reversion.set_comment("Edited from the line item detail page")
+                reversion.set_comment("Edited on the entry's page")
                 obj = form.save(commit=False)
                 obj.full_clean()
                 obj.save()

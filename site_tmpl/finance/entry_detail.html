@@ -38,10 +38,11 @@
                     <div class="card-body">
                         <dl class="fin-kv">
                             <dt>Operational transaction</dt>
-                            <dd><a href="{% url 'finance:txn-detail' txn.pk %}"><code>{{ txn.reference }}</code></a></dd>
+                            <dd><a href="{% url 'finance:txn-detail' txn.pk %}">{{ txn.reference }}</a></dd>
                             <dt>Accounting date</dt><dd>{{ txn.accounting_date|date:"M j, Y" }}</dd>
                             <dt>Workday line total</dt>
                             <dd class="{{ txn.net_amount|money_class }}"><strong>{{ txn.net_amount|money }}</strong></dd>
+                            {% if txn.default_partition %}<dt>Account</dt><dd>{{ txn.partition_code_label }}</dd>{% endif %}
                             {% if txn.payee %}<dt>Payee</dt><dd>{{ txn.payee }}</dd>{% endif %}
                             {% if txn.memo %}<dt>Memo</dt><dd>{{ txn.memo }}</dd>{% endif %}
                         </dl>
@@ -54,14 +55,7 @@
                         {% if entry.crosses_partition %}
                             <div class="alert alert-warning mb-0 mt-2">
                                 <span class="bi bi-arrow-left-right"></span>
-                                {{ entry.partition_note }}
-                                That is allowed, because SGA reimburses one account for the other’s
-                                spending, but make sure it is deliberate.
-                            </div>
-                        {% elif txn.default_partition %}
-                            <div class="alert alert-info mb-0 mt-2">
-                                Paid out of <code>{{ txn.partition_code_label }}</code>, and counted
-                                on that side.
+                                {{ entry.partition_note }} That's allowed, but check it's meant.
                             </div>
                         {% endif %}
                     </div>
@@ -127,8 +121,7 @@
             {% if entry.linked_event %}
                 <div class="card">
                     <div class="card-header">
-                        <span>Inherited from the event</span>
-                        <span class="lnl-card-note">never re-keyed</span>
+                        <span>From the event</span>
                     </div>
                     <div class="card-body">
                         <dl class="fin-kv">
@@ -179,7 +172,8 @@
                 </div>
             </div>
 
-            {# ---- Receipt ---- #}
+            {# ---- Receipt, for whoever the form's own box doesn't show it to ---- #}
+            {% if not can_edit or entry.receipt_file and not can_view_receipts %}
             <div class="card">
                 <div class="card-header">Receipt</div>
                 <div class="card-body">
@@ -194,13 +188,11 @@
                             <span class="text-body-secondary">A receipt is attached, but you don't have permission to view it.</span>
                         {% endif %}
                     {% else %}
-                        <span class="text-body-secondary">
-                            No receipt attached.
-                            {% if can_edit %}Use the field above to upload a PDF.{% endif %}
-                        </span>
+                        <span class="text-body-secondary">No receipt attached.</span>
                     {% endif %}
                 </div>
             </div>
+            {% endif %}
 
             {# ---- Audit trail ---- #}
             <div class="card">

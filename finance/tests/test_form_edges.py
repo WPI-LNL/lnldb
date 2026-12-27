@@ -92,7 +92,7 @@ class FarOffDateTests(TestCase):
                 ParsedTransaction.objects.filter(pk=entry.pk).update(effective_date=day)
                 entry.refresh_from_db()
                 form = AllocationForm(instance=entry, parent_transaction=txn)
-                self.assertEqual(list(form.fields['refund_of'].queryset), [])
+                self.assertEqual(list(form._refundable_queryset()), [])
                 self.assertEqual(len(SplitFormSet(instance=txn, parent_transaction=txn).forms), 1)
 
     def test_the_date_can_then_be_put_right(self):

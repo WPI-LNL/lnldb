@@ -32,10 +32,10 @@
                         <dt>Operational transaction</dt>
                         <dd>
                             {% if txn.operational_transaction %}
-                                <code>{{ txn.operational_transaction }}</code>
+                                {{ txn.operational_transaction }}
                             {% else %}
                                 <span class="text-body-secondary">none (a journal entry)</span>
-                                {% if txn.journal_reference %}<code>{{ txn.journal_reference }}</code>{% endif %}
+                                {% if txn.journal_reference %}{{ txn.journal_reference }}{% endif %}
                             {% endif %}
                             {% if txn.fingerprint_ordinal > 1 %}
                                 <span class="text-body-secondary">&middot; occurrence {{ txn.fingerprint_ordinal }} of an identical pair</span>
@@ -53,6 +53,13 @@
                             </span>
                         </dd>
 
+                        {% if txn.default_partition %}
+                            <dt>Account</dt>
+                            <dd>
+                                {{ txn.partition_code_label }}
+                                <div class="text-body-secondary">Entries start as {% if txn.defaults_to_projection %}Projection{% else %}Event Production{% endif %}.{% if txn.crossing_requires_reason %} One counted on the other side needs a note saying why.{% endif %}</div>
+                            </dd>
+                        {% endif %}
                         {% if txn.supplier %}<dt>Supplier</dt><dd>{{ txn.supplier }}</dd>{% endif %}
                         {% if txn.employee %}<dt>Employee</dt><dd>{{ txn.employee }}</dd>{% endif %}
                         {% if txn.memo %}<dt>Memo</dt><dd>{{ txn.memo }}</dd>{% endif %}
@@ -68,21 +75,6 @@
                         </dd>
                     </dl>
 
-                    {% if txn.default_partition %}
-                        <div class="alert alert-info mt-3 mb-0">
-                            <strong>{{ txn.partition_code_label }}.</strong>
-                            Entries on this line start as
-                            {% if txn.defaults_to_projection %}Projection{% else %}Event
-                            Production{% endif %} spending.
-                            {% if txn.crossing_requires_reason %}
-                                Counting one on the other side has to be explained, because SGA
-                                funds this account for Projection directly.
-                            {% else %}
-                                Counting one on the other side is normal when SGA reimburses this
-                                account.
-                            {% endif %}
-                        </div>
-                    {% endif %}
                 </div>
 
                 {# Same Workday record, so the same box. Folded, as they are looked up rather than read. #}

@@ -162,8 +162,7 @@ class FailedEntrySaveTests(FinanceViewTestCase):
         shown = page.context['entry']
         self.assertEqual((shown.description, shown.amount), ('Gaff tape', Decimal('-120.00')))
         # The file came with a save that didn't happen, so nothing is attached and there is no link to it.
-        self.assertContains(page, 'No receipt attached.')
-        self.assertNotContains(page, 'View receipt')
+        self.assertNotContains(page, 'lnl-file-kept')
 
 
 class ImportBannerTests(FinanceViewTestCase):

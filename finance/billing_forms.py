@@ -59,6 +59,8 @@ class SecondarySubmit(Submit):
 
 
 #: Finance's *Save anyway* box, inside a form crispy writes the ``<form>`` of.
+#: Before the save button, at the right, as on every other finance form.
+CANCEL = HTML('{% if cancel_url %}<a class="btn btn-outline-secondary me-1" href="{{ cancel_url }}">Cancel</a>{% endif %}')
 OVERRIDE_BOX = HTML("{% include 'finance/partials/_override_box.html' %}")
 
 
@@ -86,8 +88,10 @@ class BillingForm(forms.ModelForm):
             PrependedText('amount', '$'),
             OVERRIDE_BOX,
             FormActions(
+                CANCEL,
                 Submit('save-and-return', 'Save and return'),
                 SecondarySubmit('save-and-make-email', 'Save and make email'),
+                css_class='text-end',
             )
         )
         super().__init__(*args, **kwargs)
@@ -145,7 +149,9 @@ class BillingUpdateForm(forms.ModelForm):
             PrependedText('amount', '$'),
             OVERRIDE_BOX,
             FormActions(
+                CANCEL,
                 Submit('save', 'Save changes'),
+                css_class='text-end',
             )
         )
         super().__init__(*args, **kwargs)
@@ -679,7 +685,9 @@ class BillingEmailForm(BillEmailRecipientsForm):
             'email_to_users',
             'email_to_orgs',
             FormActions(
+                CANCEL,
                 Submit('save', 'Send email'),
+                css_class='text-end',
             )
         )
 
@@ -717,7 +725,9 @@ class MultiBillingEmailForm(BillEmailRecipientsForm):
             'email_to_users',
             'email_to_orgs',
             FormActions(
+                CANCEL,
                 Submit('save', 'Send email'),
+                css_class='text-end',
             )
         )
 
