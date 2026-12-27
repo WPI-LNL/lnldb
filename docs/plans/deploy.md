@@ -27,7 +27,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 - [ ] **Check that it replaces the work done by hand:** the crew chief interest form in Qualtrics, and the weekly event slides.
 - [ ] **Decide whether calendar invites for crew chiefs come before the deploy or after.** They are only planned, with eight questions (`crew-invites.md`).
 - [ ] **No more features** once it is in. What comes after is fixing, cleaning up and documenting.
-- [ ] **One review of what is new** since the fourth deep review and the design review: `cc-interest`, the analytics work of 2026-12-27 and the statements. The rest has been gone over. Use the `ui-pass` skill for the pages.
+- [ ] **One review of what is new** since the fourth deep review and the design review: `cc-interest`, the analytics work of 2026-12-27 and the statements. The rest has been gone over. Use the `ui-pass` skill for the pages. The analytics work and the statements were reviewed on 2026-12-27, which leaves `cc-interest`.
 - [ ] **Clean up what is left** (the maintainer's list, 2026-12-27):
   - Notifications: the words in emails and Slack, and how the settings work across the site.
   - The wording on *Open positions*.

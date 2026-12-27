@@ -3387,10 +3387,11 @@ both link to the *Owed to LNL* report, which follows it too.
 **What clients paid for events** is drawn by Analytics and worked out here, so it
 can't disagree with the rest of the books.
 :func:`~finance.calculators.service_mix` splits a show's revenue across its
-service categories in proportion to their list prices, so a lighting-and-sound show contributes to
+service categories in proportion to what each cost, so a lighting-and-sound show contributes to
 both instead of being filed under whichever service happens to sort first.
-List price is used rather than ``ServiceInstance.cost`` because only the ratio
-matters and the pricelist lookup costs a query per instance. Shows with no
+The costs are the event's own (:func:`finance.activity.service_prices`): the price
+frozen on it, else its price list's. A service's base price is $0 for many of those
+on a price list, so it can't be used. Shows with no
 recorded services are grouped as "Unspecified" rather than dropped, so the
 parts sum to total linked revenue, give or take a cent or two of rounding.
 
@@ -3451,7 +3452,8 @@ copies. Its page is drawn from that CSV (:func:`finance.kept.tables`), so it
 has the tables and a report's notice (below), not the headline figures or the
 warnings, its figures carry no dollar sign, and it doesn't mark what is Projection's, which the CSV doesn't
 say. The address kept with it has the year and side in it even when the page
-took them from the session. Whoever may read the reports may open any copy: the
+took them from the session. Whoever may read the reports may open any copy, and
+sees its figures in the admin (``KeptReport.SHAPED_BY``): the
 tables are the same for every reader, and only the warnings name receipts'
 files. Its keeper deletes it, or anybody with ``delete_keptreport``, which
 Officers have. Nothing reads a copy to work a figure out, and it isn't in the

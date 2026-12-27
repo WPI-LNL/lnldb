@@ -5050,8 +5050,10 @@ class KeptReport(KeptCopy):
     """
     A report as it stood when somebody kept it on its page. A later entry, bill or correction doesn't change it, and
     nothing reads it to work a figure out. Every reader of finance's reports is shown the same tables, so any of them
-    may open one.
+    may open one, in the admin too.
     """
+    SHAPED_BY = ('finance.view_subledger',)
+
     kept_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
 
     class Meta(KeptCopy.Meta):

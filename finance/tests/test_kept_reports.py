@@ -68,6 +68,17 @@ class KeptReportTests(FinanceViewTestCase):
         self.assertNotContains(self.client.get(reverse('finance:report', args=['fr-report-form'])), 'Keep a copy')
         self.assertEqual(self.client.post(reverse('finance:keep', args=['fr-report-form'])).status_code, 404)
 
+    def test_the_admin_shows_a_copys_figures_only_to_somebody_who_can_see_the_books(self):
+        copy = KeptReport.objects.create(slug='events', title='Events', period='FY27', filename='events-fy27.csv',
+                                         figures='Event\nExample Gala\n', kept_by=UserFactory.create())
+        self.user.is_staff = True
+        self.user.save()
+        self.user.user_permissions.add(kept_permissions('finance', 'view').get())
+        page = reverse('admin:finance_keptreport_change', args=[copy.pk])
+        self.assertNotContains(self.client.get(page), 'Example Gala')
+        self.grant('view_subledger')
+        self.assertContains(self.client.get(page), 'Example Gala')
+
     def test_any_reader_opens_a_copy_and_its_keeper_or_an_officer_deletes_it(self):
         def made(keeper):
             return KeptReport.objects.create(slug='events', title='Events', period='FY27', filename='events-fy27.csv',
@@ -84,6 +95,6 @@ class KeptReportTests(FinanceViewTestCase):
         self.assertEqual(delete(theirs), 302)
 
 
-def kept_permissions(app):
+def kept_permissions(app, action='delete'):
     from django.contrib.auth.models import Permission
-    return Permission.objects.filter(content_type__app_label=app, codename='delete_keptreport')
+    return Permission.objects.filter(content_type__app_label=app, codename='%s_keptreport' % action)

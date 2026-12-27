@@ -26,7 +26,7 @@ from django.utils import timezone
 from finance.models import (ZERO, Billing, ClientType, FundBehaviour, FundingRequest, MultiBilling,
                             ParsedTransaction, as_lists, books_start_date, client_of, client_type_for,
                             fiscal_year_bounds, held, local_day, money, no_bill_needed_for, request_charges,
-                            service_level_names, started_between)
+                            started_between)
 from events.states import OFF
 
 logger = logging.getLogger(__name__)
@@ -186,34 +186,6 @@ def cash_flow_by_month(fiscal_year=None, is_projection=None, months=12):
 # pass feeds all three figures.
 # ---------------------------------------------------------------------------
 
-def _service_costs(event):
-    """
-    ``{category name: list price}`` for a show, used purely as relative weights.
-
-    List price (``Service.base_cost``) is deliberate: the pricelist lookup on
-    ``ServiceInstance.cost`` issues a query per instance, and only the ratio
-    between services matters here.
-    """
-    costs = {}
-    instances = getattr(event, 'serviceinstance_set', None)
-    if instances is not None:
-        for instance in instances.all():
-            service = instance.service
-            if service is None:
-                continue
-            name = service.category.name if service.category_id else 'Other'
-            costs[name] = costs.get(name, Decimal('0.00')) + (service.base_cost or Decimal('0.00'))
-    if costs:
-        return costs
-
-    # Legacy Event: one flat service per slot.
-    for attr, label in service_level_names().items():
-        service = getattr(event, attr, None)
-        if service is not None:
-            costs[label] = costs.get(label, Decimal('0.00')) + (service.base_cost or Decimal('0.00'))
-    return costs
-
-
 def revenue_rows(fiscal_year=None, is_projection=None, prices=None):
     """
     Every revenue slice with its Event resolved to a concrete subclass.
@@ -238,8 +210,7 @@ def revenue_rows(fiscal_year=None, is_projection=None, prices=None):
     if event_ids:
         qs = (BaseEvent.objects.filter(pk__in=event_ids)
               .select_related('billing_org')
-              .prefetch_related('org', 'serviceinstance_set__service__category',
-                                'billings', 'multibillings__org'))
+              .prefetch_related('org', 'billings', 'multibillings__org'))
         events = {event.pk: event for event in qs}
 
     rows = []
@@ -294,22 +265,28 @@ def client_type_breakdown(fiscal_year=None, is_projection=None, rows=None):
 NO_SERVICE = 'Unspecified'
 
 
-def service_mix(fiscal_year=None, is_projection=None, rows=None):
+def service_mix(fiscal_year=None, is_projection=None, rows=None, prices=None):
     """
     What was paid for events, shared out to Lighting / Sound / Projection / other.
 
     A show's revenue is split across its service categories in proportion to
-    their list prices, so a two-service show contributes to both rather than
+    what each cost, so a two-service show contributes to both rather than
     being filed under whichever service happens to be first. Shows with no
     recorded services are grouped as "Unspecified" instead of being dropped.
+    ``prices`` is :func:`finance.activity.service_prices` of the rows' events,
+    for a reader that shares out several years.
     """
+    from finance.activity import service_prices
+
     rows = revenue_rows(fiscal_year, is_projection) if rows is None else rows
+    if prices is None:
+        prices = service_prices({row['event'].pk for row in rows if row['event'] is not None})
 
     totals = {}
     for row in rows:
         if row['event'] is None:
             continue
-        costs = _service_costs(row['event']) or {NO_SERVICE: ZERO}
+        costs = prices.get(row['event'].pk) or {NO_SERVICE: ZERO}
         weight_total = sum(costs.values())
         for name, cost in costs.items():
             share = row['amount'] * (cost / weight_total) if weight_total > 0 else row['amount'] / len(costs)

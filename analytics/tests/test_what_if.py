@@ -53,6 +53,14 @@ class WhatIfTests(PageShows, ViewTestCase):
             for key in ('now', 'then', 'change', 'clients'):
                 self.assertEqual(sum(row.cells[key] for row in section.rows), section.total.cells[key], (section.title, key))
 
+    def test_nobody_pays_the_change_on_lnls_own_event(self):
+        Event2019.objects.filter(pk=self.paying.pk).update(lnl_own=True)
+        self.assertEqual(self.rows('By funding')['Not SGA-funded'], [2, 1000, 1120, 120, 10])
+        self.assertEqual(self.rows('By service')['Lighting'], [2, 800, 1000, 200, 0])
+        report = self.get().context['report']
+        section = next(section for section in report.sections if section.title == 'Largest changes')
+        self.assertEqual([row.cells.get('funded') for row in section.rows], ['Nobody', 'SGA', None])
+
     def test_the_rental_fee_follows_the_list_and_what_was_hired_is_not_compared(self):
         Rental.objects.create(event=self.paying, name='Truss', cost=Decimal('200.00'), quantity=1)
         EventArbitrary.objects.create(event=self.paying, key_name='Gels', key_value=Decimal('50'))

@@ -64,7 +64,7 @@ anyone is charged it.
 #. To try the same list with everything a little higher, type a number in *Percent on top*. ``3`` adds 3%.
 
 *Now* is what the events come to at the prices they have, and the next column is what they would come to. *Change for
-clients* is only the events SGA doesn't fund, because an SGA-funded event isn't charged for our work. Sub-rentals and one-off
+clients* leaves out SGA-funded events and LNL's own, because nobody is charged for our work on those. Sub-rentals and one-off
 charges aren't in any of it, since they cost the same on every list.
 
 *Largest changes* lists the events that move the most. *Prices to look at* lists what the new list has no price for, or

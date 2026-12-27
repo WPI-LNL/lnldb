@@ -604,6 +604,22 @@ def load_work(first=None, last=None, today=None, billed=True, related=(), priced
     return out
 
 
+def service_prices(events):
+    """
+    ``{event pk: {service category: what the event's services in it cost}}``, for the events with these pks: each at the
+    price frozen on it, else its price list's, before discounts and fees. An event with no service has an empty one.
+    """
+    from events.models import Event2019
+
+    shows, book, out = priced_shows(Q(pk__in=events), costs=False), PriceBook(), {}
+    for event in shows:
+        costs = out[event.pk] = {}
+        for line in _lines_2019(event, book) if isinstance(event, Event2019) else _lines_legacy(event, []):
+            if line.kind == Line.SERVICE:
+                costs[line.category_name] = costs.get(line.category_name, ZERO) + line.amount
+    return out
+
+
 def load_any(filters=(), booked=False, clients=True):
     """
     Every event matching ``filters``, whatever its status or its day, as a

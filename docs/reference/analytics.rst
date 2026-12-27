@@ -238,7 +238,7 @@ dashboard, and *Revenue by source* there links back.
   on. The line under it says so when the page is narrowed.
 - **Payments by client type** (``client_type_breakdown``), in finance's four groups, so outside clients are with the
   departments.
-- **Payments by service** (``service_mix``). A payment is shared across the services its event booked, by list price.
+- **Payments by service** (``service_mix``). A payment is shared across the services its event booked, by what each cost.
 - **Payments by client** (``revenue_by_client``). A heatmap of the fifteen clients who paid the most, by who the bill was
   to. It counts only events the reader may see, and says how many it left out.
 - **Spending against target** (``spend_by_category``). Each category's spending in the one fiscal year that is on, beside
@@ -352,7 +352,7 @@ another picks the list on them and expects what the events app then charges. An 
 and its fees. What the list has no price for keeps the price it had, and is listed under *Prices to look at* with
 anything that costs something on only one of the two. Events on no price list (all from before FY26) are counted in a
 warning and left out. What is compared is service value and the rental fee, because sub-rentals and one-off charges cost
-the same on any list. *Change for clients* is the change on the events SGA doesn't fund. *Largest changes* names only
+the same on any list. *Change for clients* leaves out SGA-funded events and LNL's own, which pay nothing for the work. *Largest changes* names only
 events the reader may see. To try next year's prices, duplicate the price list in the admin and change the copy: a list
 nobody has ticked for new events prices nothing but this.
 
