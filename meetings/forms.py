@@ -104,7 +104,7 @@ class MeetingAdditionForm(SinceOpened, FieldAccessForm):
     minutes = forms.CharField(widget=EasyMDEEditor(), required=False, label="Open minutes")
     agenda = forms.CharField(widget=EasyMDEEditor(), required=False)
     minutes_private = forms.CharField(widget=EasyMDEEditor(), label="Closed minutes", required=False,
-                                      help_text="Seen only by those allowed to read closed minutes.")
+                                      help_text="Seen only by those allowed to read closed minutes. A picture added here can be opened by anyone who has its address.")
 
     #: The page's sections, in order: its id, its title and the fields in it (``meeting_form.html`` lays them out).
     SECTIONS = (

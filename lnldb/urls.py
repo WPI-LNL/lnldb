@@ -78,6 +78,8 @@ urlpatterns += [
     # Pages that belong to no one app.
     re_path(r'^db/$', db_home, name="home"),
     re_path(r'^db/search$', data.views.search, name="search"),
+    re_path(r'^db/pictures/$', data.views.picture_upload, name="picture-upload"),
+    re_path(r'^db/pictures/(?P<name>[^/]+)$', data.views.picture, name="picture"),
     re_path(r'^db/search/quick$', data.views.search_quick, name="search-quick"),
     re_path(r'^db/survey-dashboard/$', survey_dashboard, name="survey-dashboard"),
 

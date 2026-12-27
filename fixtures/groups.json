@@ -626,6 +626,21 @@
         "notification"
       ],
       [
+        "change_picture",
+        "data",
+        "picture"
+      ],
+      [
+        "delete_picture",
+        "data",
+        "picture"
+      ],
+      [
+        "view_picture",
+        "data",
+        "picture"
+      ],
+      [
         "add_laptop",
         "devices",
         "laptop"

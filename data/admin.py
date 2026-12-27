@@ -1,5 +1,7 @@
-"""Admin for the club's details, Home's quick links and sections, redirects, website notices, the scheduled jobs' log
-and the admin's own log."""
+"""Admin for the club's details, Home's quick links and sections, redirects, website notices, the pictures put in
+Markdown, the scheduled jobs' log and the admin's own log."""
+import datetime
+
 from django.contrib import admin, messages
 from django.contrib.admin.models import LogEntry
 from django.contrib.redirects.models import Redirect as BaseRedirect
@@ -7,6 +9,7 @@ from django.contrib.sites.models import Site
 from django import forms
 from django.conf import settings
 from django.db.models import Case, IntegerField, When
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
@@ -15,7 +18,7 @@ from helpers.admin import OneRowMixin, OrderedListAdmin, PicksMixin, ReadOnlyAdm
 
 from .jobs import HEARTBEAT, all_jobs, quiet_since
 from .models import (HOME_ROLE_PLACE, HOME_SECTIONS, HOME_SECTION_PLACES, ClubDetails, HomeSection, JobRun, Notification,
-                     QuickLink, ResizedRedirect)
+                     Picture, QuickLink, ResizedRedirect, pictures_in_use)
 
 
 class RedirectAdmin(VersionAdmin):
@@ -231,3 +234,51 @@ class SiteAdmin(OneRowMixin, admin.ModelAdmin):
 
     def the_row(self):
         return Site.objects.get_current()
+
+
+#: How long a picture no text uses is kept by *Delete the unused ones*: it is uploaded before its form is saved.
+UNUSED_AFTER = datetime.timedelta(days=30)
+
+
+@admin.register(Picture)
+class PictureAdmin(admin.ModelAdmin):
+    """The pictures LNL members put in Markdown, for taking one down. They come only from the Markdown editor. Whether
+    one is in use is looked for in every text on the site (``pictures_in_use``), which old emails are not."""
+    list_display = ('shown', 'uploaded_by', 'uploaded_on', 'in_use')
+    fields = readonly_fields = ('shown', 'address', 'uploaded_by', 'uploaded_on', 'in_use')
+    list_select_related = ('uploaded_by',)
+    actions = ('delete_unused',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def get_changelist_instance(self, request):
+        listed = super().get_changelist_instance(request)
+        used = pictures_in_use(picture.name for picture in listed.result_list)
+        for picture in listed.result_list:
+            picture.used = picture.name in used
+        return listed
+
+    @admin.display(description='Picture')
+    def shown(self, picture):
+        return format_html('<img src="{}" alt="" style="max-height: 4rem; max-width: 8rem">', self.address(picture))
+
+    @admin.display(description='Address')
+    def address(self, picture):
+        return reverse('picture', args=[picture.name])
+
+    @admin.display(boolean=True, description='In use')
+    def in_use(self, picture):
+        return picture.used if hasattr(picture, 'used') else picture.name in pictures_in_use([picture.name])
+
+    @admin.action(description='Delete the unused ones (old emails may still show them)', permissions=['delete'])
+    def delete_unused(self, request, queryset):
+        total = queryset.count()
+        old = list(queryset.filter(uploaded_on__lt=timezone.now() - UNUSED_AFTER))
+        used = pictures_in_use(picture.name for picture in old)
+        gone = [picture for picture in old if picture.name not in used]
+        self.log_deletions(request, gone)
+        for picture in gone:
+            picture.delete()
+        self.message_user(request, "Deleted %d. Kept %d in use or uploaded in the last %d days." % (
+            len(gone), total - len(gone), UNUSED_AFTER.days))

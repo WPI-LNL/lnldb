@@ -230,6 +230,19 @@ Forms
 
 Markdown
 --------
+An LNL member can put a picture in any Markdown box with the editor's picture button, or by dragging or pasting one in
+(``data.views.picture_upload``). It is shrunk to fit 1600 pixels, saved as WebP without its metadata, and kept in the
+public store under a name nobody can guess. The site sends it from ``/db/pictures/<name>.webp`` (``data.views.picture``),
+so Markdown shows it whatever the store is, and an email can too. Anyone who has the address can open it, so the closed
+minutes box says so.
+
+Each picture is a row in the admin's *Pictures in Markdown* (``data.models.Picture``): who uploaded it and when, and
+whether any text on the site still uses it. That looks in every text column of every table, so a new Markdown box is
+counted without a list to keep, but not in old versions in the history or in emails already sent. Officers can delete
+one to take it down, and its address stops working. *Delete the unused ones* deletes the ticked pictures no text uses,
+and keeps any uploaded in the last 30 days, since a picture goes up before its form is saved. Nothing deletes pictures
+by itself: an email already sent may still show one.
+
 .. automodule:: data.markdown
     :members:
 

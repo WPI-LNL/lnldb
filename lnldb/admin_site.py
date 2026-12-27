@@ -119,6 +119,7 @@ SECTIONS = (
         'data.HomeSection',
         'data.Notification',
         'data.ResizedRedirect',
+        'data.Picture',
         'sites.Site',
     )),
 )

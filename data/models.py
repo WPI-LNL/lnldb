@@ -1,6 +1,6 @@
 """Models the whole site shares: Home's quick links and sections, redirects for old addresses, notices for the
 club's website, site-wide permissions, the scheduled jobs' log (``JobRun``) and the club's own details
-(``ClubDetails``). ``StupidCat`` is unused.
+(``ClubDetails``) and the pictures people put in Markdown (``Picture``). ``StupidCat`` is unused.
 
 ``QuickLink``, ``HomeSection`` and ``ClubDetails`` are edited in the admin. ``docs/reference/data.rst`` explains both.
 """
@@ -14,6 +14,7 @@ from django.core.validators import RegexValidator
 from django.contrib.sites.models import Site
 from django.utils.translation import gettext_lazy as _
 
+from data.storage import delete_files_with_rows
 from helpers.settings_row import SettingsRow
 
 
@@ -330,3 +331,51 @@ class ClubDetails(SettingsRow):
     def for_campus_police(self):
         """The two notes with the club's address in them."""
         return [note.replace('{email}', self.email) for note in (self.callers_note, self.stage_note)]
+
+
+class Picture(models.Model):
+    """A picture an LNL member put in Markdown (``views.picture_upload``), kept in the public store and sent from this
+    site by ``views.picture``. Deleting the row deletes the file, and its address stops working."""
+    file = models.FileField(upload_to='markdown/', editable=False)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+',
+                                    editable=False)
+    uploaded_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-uploaded_on']
+        verbose_name = 'picture in Markdown'
+        verbose_name_plural = 'pictures in Markdown'
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def name(self):
+        """The file's name, the last part of its address."""
+        return self.file.name.rpartition('/')[2]
+
+
+def pictures_in_use(names):
+    """Which of these picture names any text on the site holds: every text column of every table, so a Markdown box
+    added later is counted without a list to keep. Old versions in the history and the admin's log don't count. One
+    query per column, however many names."""
+    from functools import reduce
+    from operator import or_
+
+    from django.apps import apps
+    names, found = set(names), set()
+    if not names:
+        return found
+    for model in apps.get_models():
+        if model._meta.app_label in ('reversion', 'admin', 'sessions') or model._meta.proxy:
+            continue
+        for field in model._meta.local_concrete_fields:
+            if not isinstance(field, models.TextField):
+                continue
+            match = reduce(or_, (models.Q(**{field.name + '__contains': name}) for name in names))
+            for text in model._base_manager.filter(match).values_list(field.name, flat=True):
+                found |= {name for name in names if name in text}
+    return found
+
+
+delete_files_with_rows(Picture, 'file')

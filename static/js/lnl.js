@@ -482,6 +482,25 @@
             if (area.hasAttribute(name)) { cm.getInputField().setAttribute(name, area.getAttribute(name)); }
         });
     }
+    /* For LNL members (base.html marks the page), the picture button, dragging and pasting upload a picture
+       (data.views.picture_upload) before easymde.init.js reads the options. A formset row added later has none. */
+    var pictureUpload = document.body.dataset.pictureUpload;
+    if (pictureUpload) {
+        document.querySelectorAll('textarea.easymde-box').forEach(function (area) {
+            var options;
+            try { options = JSON.parse(area.getAttribute('data-easymde-options') || '{}'); } catch (err) { return; }
+            Object.assign(options, {
+                uploadImage: true, imageUploadEndpoint: pictureUpload, imagePathAbsolute: true,
+                imageMaxSize: 10 * 1024 * 1024, imageAccept: 'image/png, image/jpeg, image/webp, image/gif',
+                imageCSRFToken: csrfToken(),
+                // The picture button asks for an address; this one uploads a file instead
+                hideIcons: (options.hideIcons || []).concat('image'),
+                showIcons: (options.showIcons || []).concat('upload-image')
+            });
+            area.setAttribute('data-easymde-options', JSON.stringify(options));
+        });
+    }
+
     // easymde.init.js builds the page's editors when jQuery says the page is ready, so this gets in line behind it.
     document.addEventListener('DOMContentLoaded', function () {
         window.jQuery(function () { document.querySelectorAll('textarea.easymde-box').forEach(openEditor); });

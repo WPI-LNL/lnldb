@@ -61,7 +61,7 @@
         {% endblock %}
     </head>
 
-    <body>
+    <body{% if request.user.is_lnl %} data-picture-upload="{% url 'picture-upload' %}"{% endif %}>
     {# The first thing a keyboard reaches: past the bars, straight to the page. Hidden until it has the focus. #}
     <a class="visually-hidden-focusable lnl-skip" href="#lnl-page">Skip to the page</a>
     {% block modals %}{% endblock %}

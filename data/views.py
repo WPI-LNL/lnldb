@@ -5,10 +5,13 @@ import os
 from ajax_select import registry
 from ajax_select.views import ajax_lookup
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.files.base import ContentFile
 from django.http import FileResponse, Http404, HttpResponseNotModified, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils.crypto import get_random_string
 from django.utils.http import http_date
+from django.views.decorators.http import require_POST
 from django.views.static import was_modified_since
 
 
@@ -159,6 +162,46 @@ def serve_file(request, att_file, forced_name=None):
         return HttpResponseNotModified()
     response = FileResponse(att_file, as_attachment=True, filename=str(forced_name or att_file.name).split('/')[-1])
     response["Last-Modified"] = http_date(statobj.st_mtime)
+    return response
+
+
+#: How big a picture uploaded into Markdown may be.
+LARGEST_PICTURE = 10 * 1024 * 1024
+
+
+@require_POST
+@login_required
+def picture_upload(request):
+    """A picture dropped or pasted into a Markdown box, for LNL members only: shrunk to WebP with its metadata gone, and
+    kept as a ``Picture`` under a name nobody can guess. Answers as EasyMDE expects, with the address that goes in the
+    text. Anyone who has the address can see the picture, which is what lets it show in an email."""
+    from data.images import compress
+    from data.models import Picture
+    if not request.user.is_lnl:
+        return JsonResponse({'error': "Only LNL members can add pictures."}, status=403)
+    upload = request.FILES.get('image')
+    if not upload or upload.size > LARGEST_PICTURE:
+        return JsonResponse({'error': "Use a picture under 10 MB."}, status=400)
+    data = compress(upload.read(), (1600, 1600))
+    if data is None:
+        return JsonResponse({'error': "Use a JPEG, PNG, WebP or GIF picture."}, status=400)
+    picture = Picture.objects.create(file=ContentFile(data, name=get_random_string(32) + '.webp'),
+                                     uploaded_by=request.user)
+    return JsonResponse({'data': {'filePath': reverse('picture', args=[picture.name])}})
+
+
+def picture(request, name):
+    """A picture put in Markdown, sent from this site so Markdown shows it (``data/markdown.py``), whatever the store.
+    Open to anyone with its address, like a film poster, until its row is deleted in the admin."""
+    from data.models import Picture
+    stored = Picture.objects.filter(file=Picture.file.field.upload_to + name).first()
+    if stored is None:
+        raise Http404
+    try:
+        response = FileResponse(stored.file.open('rb'), content_type='image/webp')
+    except FileNotFoundError:
+        raise Http404 from None
+    response['Cache-Control'] = 'public, max-age=86400'  # a day, so a picture taken down soon stops showing
     return response
 
 
