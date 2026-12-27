@@ -125,7 +125,7 @@ These four take the year the money reached Workday, which can be the year after 
 - **Income by source** is everything that came in, from event bills, SGA and anywhere else.
 - **Payments by client type** splits what was paid for events between student organizations, departments and outside
   clients.
-- **Payments by service** shares each payment across what the event booked, by list price.
+- **Payments by service** shares each payment across the services the event booked, by what each cost.
 - **Payments by client** has the fifteen clients who paid the most. Events you can't see are left out of it, and the
   line under it says how many.
 

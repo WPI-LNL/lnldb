@@ -16,7 +16,7 @@ from django.utils.text import slugify
 from events.making import default_pricelist
 from events.models import Discount, Extra, Fee, Pricelist, Service
 from finance import activity
-from finance.models import ZERO, dollars
+from finance.models import ZERO, ClientType, dollars
 from finance.reports import Column, Report, Row, Section, Stat, percent, plural
 
 from .charts import COUNTED_NOTE, NO_CLIENT, Number, Select, client_group, find_visible
@@ -27,6 +27,7 @@ RENTAL_FEE, NO_PLACE = 'Rental fee', 'No place given'
 #: The bands *How far each event moves* puts the size of a change in: its lowest, in dollars, and its words.
 BANDS = ((250, 'by $250 or more'), (100, 'by $100 to $250'), (25, 'by $25 to $100'), (0, 'by less than $25'))
 NO_CHANGE = 'No change'
+CLIENT = 'Client'
 #: What an item in *Prices to look at* is called, by the first part of its key.
 SORTS = {'service': 'Service', 'extra': 'Extra', activity.DISCOUNT: 'Discount', activity.FEE: 'Fee'}
 NOTES = (
@@ -34,8 +35,7 @@ NOTES = (
     "frozen when it was quoted or billed. The new list takes their place.",
     "Only LNL's own part of a price is here: services and extras after discounts and fees, and the fee on sub-rentals. "
     "Sub-rentals and one-off charges cost the same on any list.",
-    "Change for clients is the change on the events SGA doesn't fund. An SGA-funded event pays nothing for LNL's work on any "
-    "list.",
+    "Change for clients leaves out SGA-funded events and LNL's own, which pay nothing for LNL's work on any list.",
     "The percent goes on every service's and extra's price. Discounts, fees and the rental fee are percents already, so "
     "they follow.",
     "Anything the list has no price for keeps the price it had.",
@@ -51,6 +51,13 @@ class Priced(NamedTuple):
     @property
     def change(self):
         return _part(self.then) - _part(self.now)
+
+    @property
+    def payer(self):
+        """Who the event is paid by. Only a client pays for LNL's work: SGA pays for sub-rentals and one-off charges."""
+        if self.now.is_sga_funded:
+            return 'SGA'
+        return 'Nobody' if self.now.client_type == ClientType.INTERNAL else CLIENT
 
 
 def _part(work):
@@ -91,7 +98,7 @@ def _columns(first, now, then):
     return [Column('name', first), Column('events', 'Events', Column.NUMBER), Column('now', now, Column.MONEY),
             Column('then', then, Column.MONEY), Column('change', 'Change', Column.MONEY, signed=True),
             Column('percent', 'Change in percent', Column.PERCENT),
-            Column('clients', 'Change for clients', Column.MONEY, signed=True, title="The change on events SGA doesn't fund")]
+            Column('clients', 'Change for clients', Column.MONEY, signed=True, title="The change on events a client pays for")]
 
 
 def _row(name, events, now, then, clients, **about):
@@ -110,7 +117,7 @@ def _by(priced, key):
 
 def _total(name, pairs):
     return _row(name, len(pairs), sum((_part(pair.now) for pair in pairs), ZERO), sum((_part(pair.then) for pair in pairs), ZERO),
-                sum((pair.change for pair in pairs if not pair.now.is_sga_funded), ZERO))
+                sum((pair.change for pair in pairs if pair.payer == CLIENT), ZERO))
 
 
 def _by_service(priced):
@@ -125,7 +132,7 @@ def _by_service(priced):
                 parts[RENTAL_FEE][side] += work.rental_fee
         for name, (now, then) in parts.items():
             events[name] += 1
-            for index, amount in enumerate((now, then, ZERO if pair.now.is_sga_funded else then - now)):
+            for index, amount in enumerate((now, then, then - now if pair.payer == CLIENT else ZERO)):
                 sums[name][index] += amount
     return [_row(name, events[name], *sums[name]) for name in sorted(sums, key=lambda name: (-sums[name][0], name))]
 
@@ -152,7 +159,7 @@ def _largest(priced, ask):
         rows.append(Row({'name': event.event_name, 'day': pair.now.day, 'now': now, 'then': then, 'change': pair.change,
                          'client': pair.now.client.name if pair.now.client is not None else NO_CLIENT,
                          'percent': percent(pair.change, now) if now else None,
-                         'funded': 'SGA' if pair.now.is_sga_funded else 'Client'},
+                         'funded': pair.payer},
                         url=reverse('events:detail', args=[event.pk]), event_id=event.pk))
     hidden = [pair for pair in moved if not ask.may_see(pair.now.event.pk)]
     if hidden:
@@ -222,7 +229,7 @@ def report(period, ask):
             *(('is', 'it is') if len(left) == 1 else ('are', 'they are'))))
     stats = [Stat('Events', len(priced), kind=Column.NUMBER), Stat('Now', now), Stat('On ' + name, then),
              Stat('Change', then - now, '%s%%' % percent(then - now, now) if now else ''),
-             Stat('Change for clients', every.cells['clients'], 'the change on events SGA doesn\'t fund')]
+             Stat('Change for clients', every.cells['clients'], 'the change on events a client pays for')]
     return Report('what-if', 'What if', covers, period.dates,
                   '%s-on-%s' % (period.file_part, slugify(name)), sections[0].columns, sections, stats, NOTES, warnings)
 

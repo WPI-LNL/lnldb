@@ -7,6 +7,7 @@ from django.test import SimpleTestCase, TestCase
 
 from events.tests.generators import (CategoryFactory, Event2019Factory, OrgFactory, ServiceFactory,
                                      ServiceInstanceFactory)
+from events.models import Pricelist, ServicePrice
 from finance.calculators import (SERIES_COLORS, cash_flow_by_month, client_type_breakdown,
                                  project_composition, revenue_by_client, revenue_rows, service_mix, spend_by_category)
 from finance.models import ClientType, ParsedTransaction, ProjectTag, WorkdayTransaction
@@ -161,6 +162,24 @@ class RevenueBreakdownTests(TestCase):
         # Show B: 600 all lighting.
         self.assertEqual(rows['Lighting']['amount'], Decimal('1200.00'))
         self.assertEqual(rows['Sound']['amount'], Decimal('200.00'))
+
+    def test_service_mix_goes_by_the_events_own_prices_not_the_base_price(self):
+        """ A service on a price list often has no base price, and a frozen price beats the list's. """
+        pricelist = Pricelist.objects.create(name='Example FY26')
+        event = Event2019Factory.create(event_name='On a list', billing_org=self.dept, pricelist=pricelist)
+        for name, cost in (('Rigging', '300.00'), ('Power', '100.00')):
+            service = ServiceFactory.create(category=CategoryFactory.create(name=name), base_cost=Decimal('0'))
+            ServicePrice.objects.create(service=service, pricelist=pricelist, cost=Decimal(cost))
+            line = ServiceInstanceFactory.create(event=event, service=service)
+        slice_(bank('R5', '400.00'), '400.00', linked_event=event)
+
+        def shared():
+            rows = {row['label']: row['amount'] for row in service_mix(fiscal_year=FY26)}
+            return rows['Rigging'], rows['Power']
+        self.assertEqual(shared(), (Decimal('300.00'), Decimal('100.00')))
+        line.frozen_unit_price = Decimal('500.00')
+        line.save()
+        self.assertEqual(shared(), (Decimal('150.00'), Decimal('250.00')))
 
     def test_service_mix_totals_match_linked_revenue(self):
         total = sum(r['amount'] for r in service_mix(fiscal_year=FY26))

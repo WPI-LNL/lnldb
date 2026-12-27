@@ -11,7 +11,7 @@ from dataclasses import replace
 from django.utils.functional import cached_property
 
 from events.models import BaseEvent
-from finance.activity import CLIENT_GROUPS
+from finance.activity import CLIENT_GROUPS, service_prices
 from finance.calculators import (NO_SERVICE, client_type_breakdown, revenue_by_client, revenue_by_source, revenue_rows,
                                  service_mix, spend_by_category)
 from finance.models import ZERO, ClientType, SpendingTarget, books_start_date, fiscal_year_for
@@ -106,9 +106,10 @@ def by_type(loaded, ask):
 
 def by_service(loaded, ask):
     """The same payments, shared out to the services each event booked."""
+    prices = service_prices({row['event'].pk for rows in loaded.paid.by_year.values() for row in rows})
     return _stacked(loaded, ask, 'paid-service', 'Service',
-                    {year: service_mix(rows=rows) for year, rows in loaded.paid.by_year.items()},
-                    "What clients paid for events, each payment shared across its event's services by list price.",
+                    {year: service_mix(rows=rows, prices=prices) for year, rows in loaded.paid.by_year.items()},
+                    "What clients paid for events, each payment shared across its event's services by what each cost.",
                     gray=NO_SERVICE)
 
 
