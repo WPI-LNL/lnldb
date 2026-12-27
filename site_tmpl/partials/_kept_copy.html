@@ -4,6 +4,7 @@
     <div>{{ copy.period }}</div>
 </div>
 <div class="alert alert-info">Saved {{ copy.kept_on|date }}{% if copy.kept_by %} by {{ copy.kept_by }}{% endif %}. These figures don't change. <a class="d-print-none" href="{{ copy.today_url }}">See the report with today's figures</a></div>
+{% if copy.notice %}<div class="alert alert-info">{{ copy.notice }}</div>{% endif %}
 {% for table in copy.tables %}
     <div class="card fin-report-section">
         {% if table.title %}<div class="card-header"><h2 class="card-title">{{ table.title }}</h2></div>{% endif %}

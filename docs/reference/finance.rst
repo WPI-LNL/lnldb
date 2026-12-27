@@ -3422,6 +3422,11 @@ Report                  Covers                  What it answers
 Income and spending     a fiscal year, or any   What came in, by client type and source,
                         dates                   and what went out, by spend category,
                                                 beside the same dates a year earlier
+Profit and loss         a fiscal year           What the club made or lost, with a bill in
+                                                the year of the bill and SGA's money in
+                                                the year it was spent
+Balance sheet           the end of a fiscal     Cash and what LNL is owed, less what goes
+                        year, or today          back to SGA
 Fund balances           a fiscal year           Each fund's opening, movements, closing
                                                 and encumbrances, account by account,
                                                 totaled to Workday's cash
@@ -3443,8 +3448,8 @@ Overrides               everything so far       Every check saved past, with its
 **A kept copy.** `Keep a copy` on a report saves its CSV as it stands
 (:class:`finance.models.KeptReport`), with who and when, and *Reports* lists the
 copies. Its page is drawn from that CSV (:func:`finance.kept.tables`), so it
-has the tables and not the headline figures or the warnings, its figures carry
-no dollar sign, and it doesn't mark what is Projection's, which the CSV doesn't
+has the tables and a report's notice (below), not the headline figures or the
+warnings, its figures carry no dollar sign, and it doesn't mark what is Projection's, which the CSV doesn't
 say. The address kept with it has the year and side in it even when the page
 took them from the session. Whoever may read the reports may open any copy: the
 tables are the same for every reader, and only the warnings name receipts'
@@ -3506,7 +3511,8 @@ the tables.
 *Section* column when a report has more than one table, so a whole report
 filters and pivots as one sheet. A report whose tables have columns of their own
 (the Budget Report Form, when a line has nothing spent on it) is written as a
-block for each table instead. Money is a plain number with a minus sign and
+block for each table instead, and so is a report with a notice, which is the
+file's first line. Money is a plain number with a minus sign and
 dates are ISO, so a column sums. The file starts with a byte-order mark, without
 which Excel reads it as Windows-1252 and an en dash arrives as three
 characters.
@@ -3514,6 +3520,50 @@ characters.
 **The ledger** downloads as well. ``?format=csv`` on the ledger gives every row
 its filters select (not only the page on screen) with every column but Services
 and the receipt, whether it is showing or not. The Reports tab links to it, below the reports.
+
+Profit and loss, and the balance sheet
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Two statements for the whole club (:func:`finance.reports.profit_and_loss` and
+:func:`finance.reports.balance_sheet`), both worked out by ``_WholeClub`` from
+one read of the books (:class:`finance.balances.Books`). An account's cash can't
+be told apart by side, so neither is narrowed by one.
+
+**Without depreciation.** Gear is a cost in the year it was bought, all of it,
+and what LNL's gear is worth isn't on the balance sheet. Both say so in a notice
+(``Report.notice``), which is at the top of the page, on the first line of the CSV and so
+in a kept copy (:func:`finance.kept.notice`). Unlike a note or a warning, a
+notice goes wherever the figures go. Depreciation waits for the inventory; see
+``docs/plans/pricing.md``.
+
+**What LNL has on a day** (``_WholeClub.has``) is
+
+* the cash in each account (``Books.cash_on``), ``?`` with no Workday balance;
+* what clients owe on bills (``Books.billed_unpaid``), from a bill's date until
+  its event is marked paid, *No bill needed* or closed;
+* what SGA owes: how far below zero the funds it pays back are
+  (``FundBehaviour.REIMBURSED``). Above zero, SGA paid back more than was spent,
+  and LNL owes it the difference;
+* less the budget money not spent (``FundBehaviour.RETURNS``), which goes back.
+  An overspent budget is LNL's own cost, so it is owed by nobody.
+
+A fund is added up over every account first: a purchase on a request can be paid
+from one account and paid back into another. *Owed to LNL* also lists bills
+marked paid for less than they asked, so it can show a little more.
+
+**Income** is *Income and spending*'s money in, plus the change in what clients
+and SGA owe, less the change in budget money not spent. **Costs** are its money
+out. What is still in the queue is a row of its own. That makes the profit the
+same figure as the change in what LNL has, by arithmetic, and each statement
+works out both and compares them. They differ only when a line is on no account
+LNLDB knows, which counts as money moved and not as cash, and then both warn
+with the two figures. With an account's cash not known there is nothing to
+compare, and the profit still stands: it needs no cash. A Workday balance the
+ledger disagrees with is a warning on both.
+
+A write-off or a budget overspend covered at year end is a
+:class:`~finance.models.FundTransfer`. The first makes SGA owe less, so it is a
+loss that year. The second changes nothing, as the overspend was a cost already.
 
 The Funding Request Report Form
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

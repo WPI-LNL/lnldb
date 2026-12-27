@@ -166,11 +166,12 @@ class Report:
     ``period`` is the words for what the report covers ("FY27 to date"), and
     ``dates`` the dates themselves; ``file_part`` is the same thing as it goes
     into a file name. ``warnings`` are things that make a figure incomplete;
-    ``notes`` say how the figures were reached.
+    ``notes`` say how the figures were reached. ``notice`` is what nobody may
+    read the figures without, so it goes in the download and a kept copy too.
     """
 
     def __init__(self, slug, title, period, dates, file_part, columns, sections, stats=(),
-                 notes=(), warnings=()):
+                 notes=(), warnings=(), notice=''):
         self.slug = slug
         self.title = title
         self.period = period
@@ -181,6 +182,7 @@ class Report:
         self.stats = list(stats)
         self.notes = list(notes)
         self.warnings = list(warnings)
+        self.notice = notice
         # What the template walks: each row beside its cells, column by column.
         for section in sections:
             section.columns = section.columns or columns
@@ -243,7 +245,8 @@ def as_csv(report):
     each line is from, so the whole thing still filters and pivots as one
     sheet. Tables with columns of their own cannot share a header, so each is
     written as a block instead: its title, its header and its rows, then a
-    blank line. It starts with a byte-order mark: without one Excel reads the
+    blank line. So is each table of a report with a notice, which goes first, on
+    a line of its own. It starts with a byte-order mark: without one Excel reads the
     file as Windows-1252 and an en dash in a name arrives as three characters.
     """
     out = io.StringIO()
@@ -256,8 +259,10 @@ def as_csv(report):
         return [[_csv_value(c, v) for c, v in zip(columns, row.values(columns))]
                 for row in rows]
 
-    if any((section.columns or report.columns) is not report.columns
-           for section in report.sections):
+    if report.notice or any((section.columns or report.columns) is not report.columns
+                            for section in report.sections):
+        if report.notice:
+            writer.writerows([[csv_cell(report.notice)], []])
         for section in report.sections:
             writer.writerow([csv_cell(section.title)])
             writer.writerow([c.label for c in (section.columns or report.columns)])
@@ -581,6 +586,40 @@ def _figures_section(title, lines, figures, total_label):
     return Section(title, rows, Row(total), empty="Nothing in this period.")
 
 
+def _compared_columns(period, earlier, full):
+    """ The columns of a report set beside the year before, as :func:`_compared_with` gives the stretches. """
+    columns = [Column('line', 'Line'), Column('current', period.label, Column.MONEY)]
+    if earlier is not None:
+        columns += [Column('earlier', earlier.label, Column.MONEY),
+                    Column('change', 'Change', Column.MONEY, signed=True,
+                           title="This period less the same dates a year earlier")]
+    if full is not None:
+        columns.append(Column('full', full.label, Column.MONEY))
+    return columns
+
+
+def _compared_words(cells, earlier):
+    """ The same figure a year earlier, as the line under a headline. """
+    return '%s for %s' % (_dollars(cells['earlier']), earlier.label) if earlier is not None else ''
+
+
+def _not_compared(skipped, start):
+    """ The note that a year is left out because it ended before the books start, as a list of one, or none. """
+    if not skipped:
+        return []
+    return ["Nothing is compared with %s: the ledger starts on %s, after it ended."
+            % (' or '.join(stretch.label for stretch in skipped), date_words(start))]
+
+
+def _part_before_the_books(stretches, start):
+    """ A warning for each of ``stretches`` that begins before the books do. """
+    if start is None:
+        return []
+    return ["The ledger starts on %s, so the %s column has nothing from before then."
+            % (date_words(start), stretch.label)
+            for stretch in stretches if stretch.is_bounded and stretch.first < start]
+
+
 def _unsettled_in_period(period, is_projection):
     """ The warning that lines from the period are still in the queue, as a list of one, or none. """
     count, left = _unfiled(period, is_projection)
@@ -613,14 +652,7 @@ def income_and_spending(period, is_projection=None, fund=None):
         if key == 'current':
             taken_back = taken
 
-    columns = [Column('line', 'Line'), Column('current', period.label, Column.MONEY)]
-    if earlier is not None:
-        columns += [Column('earlier', earlier.label, Column.MONEY),
-                    Column('change', 'Change', Column.MONEY, signed=True,
-                           title="This period less the same dates a year earlier")]
-    if full is not None:
-        columns.append(Column('full', full.label, Column.MONEY))
-
+    columns = _compared_columns(period, earlier, full)
     came_in = _figures_section('Money in', _income_lines(), money_in, 'Total money in')
     went_out = _figures_section('Money out', _spending_lines(), money_out, 'Total money out')
     net = {'line': 'Money in less money out'}
@@ -628,18 +660,12 @@ def income_and_spending(period, is_projection=None, fund=None):
         net[key] = came_in.total.cells[key] + went_out.total.cells[key]
     sections = [came_in, went_out, Section('Net', [], Row(net))]
 
-    def compared(cells):
-        """ The same figure a year earlier, as the line under a headline. """
-        if earlier is None:
-            return ''
-        return '%s for %s' % (_dollars(cells['earlier']), earlier.label)
-
     stats = [
-        Stat('Money in', came_in.total.cells['current'], compared(came_in.total.cells),
+        Stat('Money in', came_in.total.cells['current'], _compared_words(came_in.total.cells, earlier),
              tone='text-success'),
-        Stat('Money out', went_out.total.cells['current'], compared(went_out.total.cells),
+        Stat('Money out', went_out.total.cells['current'], _compared_words(went_out.total.cells, earlier),
              tone='text-danger'),
-        Stat('Net', net['current'], compared(net),
+        Stat('Net', net['current'], _compared_words(net, earlier),
              tone='text-success' if net['current'] >= 0 else 'text-danger'),
     ]
 
@@ -658,15 +684,9 @@ def income_and_spending(period, is_projection=None, fund=None):
         notes.append("Only money in %s." % fund.name)
     if _partition_words(is_projection):
         notes.append(_partition_words(is_projection))
-    if skipped:
-        notes.append("Nothing is compared with %s: the ledger starts on %s, after it ended."
-                     % (' or '.join(stretch.label for stretch in skipped), date_words(start)))
-
+    notes += _not_compared(skipped, start)
     warnings = _unsettled_in_period(period, is_projection)
-    if start is not None:
-        warnings += ["The ledger starts on %s, so the %s column has nothing from before then."
-                     % (date_words(start), stretch.label)
-                     for _, stretch in periods[1:] if stretch.is_bounded and stretch.first < start]
+    warnings += _part_before_the_books([stretch for _, stretch in periods[1:]], start)
 
     return Report('income-and-spending', 'Income and spending', period.label, period.dates,
                   period.file_part + (('-' + fund.slug) if fund is not None else ''),
@@ -753,6 +773,17 @@ def _account_checks(account):
         warnings.append("No Workday balance has been entered for %s, so its own fund's "
                         "opening and closing, and the account total, are unknown. Its "
                         "movements are still right." % account.code)
+    agree, differ = _workday_checks(account)
+    notes, warnings = notes + agree, warnings + differ
+    if account.out_of_balance:
+        warnings.append("%s's funds add up to %s less than its cash. That should never "
+                        "happen; report it." % (account.code, _dollars(account.out_of_balance)))
+    return notes, warnings
+
+
+def _workday_checks(account):
+    """ ``(notes, warnings)``: each Workday balance entered in the period, beside what the ledger makes it that day. """
+    notes, warnings = [], []
     for checkpoint in account.checkpoints:
         said, on = _dollars(checkpoint.checkpoint.balance), date_words(checkpoint.checkpoint.as_of)
         if checkpoint.difference:
@@ -762,10 +793,16 @@ def _account_checks(account):
                                _dollars(abs(checkpoint.difference))))
         else:
             notes.append("%s: Workday said %s on %s, and the ledger agrees." % (account.code, said, on))
-    if account.out_of_balance:
-        warnings.append("%s's funds add up to %s less than its cash. That should never "
-                        "happen; report it." % (account.code, _dollars(account.out_of_balance)))
     return notes, warnings
+
+
+def _unassigned_warning(count):
+    """ The warning that imported lines are on no account, as a list of one, or none. """
+    if not count:
+        return []
+    one = count == 1
+    return ["%s imported line%s carr%s no account code LNLDB knows, so %s left out."
+            % (count, '' if one else 's', 'ies' if one else 'y', 'it is' if one else 'they are')]
 
 
 def _fund_stats(year):
@@ -855,12 +892,7 @@ def fund_balances(fiscal_year, today=None):
                      % (date_words(year.books_start),
                         " The newest imported line is from %s." % date_words(year.latest_line_date)
                         if year.latest_line_date else ''))
-    if year.unassigned_lines:
-        warnings.append("%s imported line%s carr%s no account code LNLDB knows, so %s left "
-                        "out." % (year.unassigned_lines,
-                                  '' if year.unassigned_lines == 1 else 's',
-                                  'ies' if year.unassigned_lines == 1 else 'y',
-                                  'it is' if year.unassigned_lines == 1 else 'they are'))
+    warnings += _unassigned_warning(year.unassigned_lines)
 
     close = FiscalYearClose.objects.filter(fiscal_year=fiscal_year).first()
     if close is not None:
@@ -872,6 +904,227 @@ def fund_balances(fiscal_year, today=None):
 
     return Report('fund-balances', 'Fund balances', period.label, period.dates,
                   period.file_part, columns, sections, stats, notes, warnings)
+
+
+# ---------------------------------------------------------------------------
+# Profit and loss, and the balance sheet
+# ---------------------------------------------------------------------------
+
+#: What both open with. It stays until what LNL's gear is worth is on file (``docs/plans/pricing.md``).
+NO_DEPRECIATION = ("Without depreciation. Gear counts as a cost in the year it was bought, and what LNL's gear is "
+                   "worth isn't included.")
+
+#: What LNL is owed and what it owes, apart from cash: ``(key, on the balance sheet, on profit and loss)``. The last two
+#: are owed to SGA, so their figures are below zero. Profit and loss has one line for funding requests, whoever owes whom.
+OWED_LINES = (
+    ('clients', "Clients owe on bills", "Plus the change in what clients owe on bills"),
+    ('sga', "SGA owes on funding requests", "Plus the change in what SGA owes on funding requests"),
+    ('budget', "SGA budget not spent, which goes back", "Less the change in SGA budget not spent"),
+    ('overpaid', "Paid back by SGA beyond what was spent", ''),
+)
+
+
+def _added(amounts):
+    """ The sum, or ``None`` when one of them isn't known. """
+    amounts = list(amounts)
+    return None if None in amounts else sum(amounts, ZERO)
+
+
+def _less(amount, other):
+    """ ``amount`` less ``other``, or ``None`` when either isn't known. """
+    return None if amount is None or other is None else amount - other
+
+
+class _WholeClub:
+    """
+    What the two statements are both worked out from, for one fiscal year: the
+    books, read once, what moved over a stretch of days, and what LNL has at
+    the end of a day. Both sides of the partition together: an account's cash
+    can't be told apart by side.
+    """
+
+    def __init__(self, fiscal_year, today):
+        self.prices = activity.Prices()
+        self.books = balances.Books(self.prices)
+        self.year = balances.statement(fiscal_year, self.books, today)
+        self._on = {}
+
+    def has(self, day):
+        """
+        What LNL has at the end of ``day``, its gear apart: ``{account code:
+        cash}``, ``None`` where no Workday balance was entered, and an amount
+        for each key of :data:`OWED_LINES`, below zero for what LNL owes.
+
+        A fund counts once, whichever accounts its money moved through.
+        """
+        if day not in self._on:
+            codes = [account.code for account in self.year.accounts]
+            has = {code: self.books.cash_on(code, day) for code in codes}
+            has.update((key, ZERO) for key, _, _ in OWED_LINES)
+            has['clients'] = sum((bill.owed for bill in self.books.billed_unpaid(self.books.billing_account, day)), ZERO)
+            held = defaultdict(lambda: ZERO)
+            for code in codes:
+                for fund, amount in self.books.positions(code, day)[0].items():
+                    held[fund] += amount
+            for fund, amount in held.items():
+                behaviour = self.books.funds[fund].behaviour if fund in self.books.funds else None
+                if behaviour == FundBehaviour.REIMBURSED:
+                    has['sga' if amount < 0 else 'overpaid'] -= amount
+                elif behaviour == FundBehaviour.RETURNS and amount > 0:
+                    has['budget'] -= amount
+            self._on[day] = has
+        return self._on[day]
+
+    def ends(self, stretch):
+        """ What LNL has the night before ``stretch`` and at its end. The books start with what it had the night before. """
+        return self.has(max(stretch.first, self.books.start) - balances.ONE_DAY), self.has(stretch.last)
+
+    def moved(self, stretch):
+        """
+        ``(income, costs, not settled)`` over ``stretch``, each ``{line key:
+        amount}``. Money in and out is Income and spending's. The change in what
+        is owed makes a bill count in the year of the bill and SGA's money in
+        the year it was spent.
+        """
+        entries = _filed(stretch)
+        income, _ = _money_in(entries, self.prices)
+        before, after = self.ends(stretch)
+        income.update((key, after[key] - before[key]) for key, _, _ in OWED_LINES)
+        income['sga'] += income.pop('overpaid')
+        return income, _money_out(entries), {'queue': _unfiled(stretch)[1]}
+
+    def check(self, stretch, profit):
+        """ ``(notes, warnings)``: whether ``profit`` is how much what LNL has changed over ``stretch``. """
+        before, after = self.ends(stretch)
+        change = _less(_added(after.values()), _added(before.values()))
+        if change is None:
+            return ["Profit and loss can't be checked against the Balance sheet until every account has a Workday "
+                    "balance."], []
+        if profit != change:
+            return [], ["Profit and loss and the Balance sheet don't agree: the profit is %s, and what is left changed by "
+                        "%s. Look for lines on no account LNLDB knows." % (_dollars(profit), _dollars(change))]
+        return ["Profit and loss and the Balance sheet agree: the profit is the change in what is left."], []
+
+    def not_known(self):
+        """ The accounts whose cash isn't known, as a warning, or none. """
+        return ["No Workday balance has been entered for %s, so its cash isn't known, and neither is any total with it."
+                % account.code for account in self.year.accounts if not account.cash_known]
+
+
+def _before_the_books(slug, title, period):
+    """ Either statement for a year the books have nothing on. """
+    return Report(slug, title, period.label, period.dates, period.file_part, [], [], notice=NO_DEPRECIATION,
+                  warnings=["%s is before the books start, so there is nothing to report." % period.label])
+
+
+def profit_and_loss(fiscal_year, today=None):
+    """
+    What the whole club made or lost over a year, beside the year before:
+    income as it was earned, less every cost as it was spent. A year still
+    running is set beside the same dates, and the whole of the last one.
+    """
+    period = Period.for_fiscal_year(fiscal_year, today)
+    club = _WholeClub(fiscal_year, today or timezone.localdate())
+    start = club.books.start
+    if start is None or period.last < start:
+        return _before_the_books('profit-and-loss', 'Profit and loss', period)
+
+    earlier, full, skipped = _compared_with(period, start)
+    periods = {key: stretch for key, stretch in (('current', period), ('earlier', earlier), ('full', full))
+               if stretch is not None}
+    moved = {key: club.moved(stretch) for key, stretch in periods.items()}
+    income, costs, queue = ({key: parts[place] for key, parts in moved.items()} for place in range(3))
+
+    came_in = _figures_section('Income', _income_lines() + [(key, words) for key, _, words in OWED_LINES if words], income,
+                               'Total income')
+    went_out = _figures_section('Costs', _spending_lines(), costs, 'Total costs')
+    profit = _figures_section(
+        'Profit or loss', (('income', 'Income'), ('costs', 'Costs'), ('queue', 'Workday lines not settled yet')),
+        {key: {'income': came_in.total.cells[key], 'costs': went_out.total.cells[key], **queue[key]} for key in periods},
+        'Profit or loss')
+    made = profit.total.cells
+
+    stats = [Stat(label, cells['current'], _compared_words(cells, earlier), tone=tone) for label, cells, tone in (
+        ('Income', came_in.total.cells, 'text-success'), ('Costs', went_out.total.cells, 'text-danger'),
+        ('Profit' if made['current'] >= 0 else 'Loss', made, 'text-success' if made['current'] >= 0 else 'text-danger'))]
+
+    notes = ["The whole club, Event Production and Projection together.",
+             "Income is what came in, plus the change in what clients and SGA owe, less the change in budget money that "
+             "goes back to SGA. So a bill counts in the year of the bill, whenever it is paid, and SGA's money in the "
+             "year it was spent.",
+             "Costs are spending that has reached Workday, net of refunds. Encumbrances that have not been charged yet "
+             "are not counted."]
+    warnings = []
+    count, left = _unfiled(period)
+    if count:
+        warnings.append("%s from these dates %s not settled yet, %s net. The profit counts %s, on a row of %s own."
+                        % (plural(count, 'Workday line', 'Workday lines'), 'is' if count == 1 else 'are', _dollars(left),
+                           'it' if count == 1 else 'them', 'its' if count == 1 else 'their'))
+    for account in club.year.accounts:
+        warnings += _workday_checks(account)[1]
+    warnings += _unassigned_warning(club.books.unassigned_lines)
+    warnings += _part_before_the_books(list(periods.values())[1:], start)
+    agrees, differs = club.check(period, made['current'])
+    return Report('profit-and-loss', 'Profit and loss', period.label, period.dates, period.file_part,
+                  _compared_columns(period, earlier, full), [came_in, went_out, profit], stats,
+                  notes + agrees + _not_compared(skipped, start), warnings + differs, notice=NO_DEPRECIATION)
+
+
+def balance_sheet(fiscal_year, today=None):
+    """
+    What the whole club has on the last day of a year, or today while it runs,
+    beside the night before the year began: cash and what is owed to LNL, less
+    what goes back to SGA. The change is the year's profit.
+    """
+    club = _WholeClub(fiscal_year, today or timezone.localdate())
+    year = club.year
+    period = Period(year.first, year.last, fiscal_year, to_date=not year.year_over)
+    if club.books.start is None or year.before_books:
+        return _before_the_books('balance-sheet', 'Balance sheet', period)
+    before, after = club.ends(period)
+
+    def cells(words, keys):
+        """ A row's figures: these keys added up at each end, and the change. """
+        now, then = _added(after[key] for key in keys), _added(before[key] for key in keys)
+        return {'line': words, 'closing': known(now), 'opening': known(then), 'change': known(_less(now, then))}
+
+    cash = [account.code for account in year.accounts]
+    words = {**{code: '%s cash' % code for code in cash}, **{key: label for key, label, _ in OWED_LINES}}
+    has, owes = cash + ['clients', 'sga'], ['budget'] + ['overpaid'] * bool(before['overpaid'] or after['overpaid'])
+    left = cells('What LNL has, less what it owes', has + owes)
+    sections = [Section(title, [Row(cells(words[key], [key])) for key in keys], Row(cells(total, keys)))
+                for title, keys, total in (('What LNL has', has, 'Total LNL has'), ('What LNL owes', owes, 'Total LNL owes'))]
+    sections.append(Section('What is left', [], Row(left)))
+
+    on = date_words(year.last)
+    stats = [Stat('What is left', left['closing'], 'without its gear'),
+             Stat('Cash', known(_added(after[code] for code in cash)), 'on %s' % on),
+             Stat('Owed to LNL', after['clients'] + after['sga'], '%s from clients, %s from SGA'
+                  % (_dollars(after['clients']), _dollars(after['sga']))),
+             Stat('Owed to SGA', after['budget'] + after['overpaid'], '%s of its budget, %s paid back too much'
+                  % (_dollars(-after['budget']), _dollars(-after['overpaid'])))]
+
+    notes = ["The whole club, Event Production and Projection together.",
+             "Cash is an account's Workday balance and every line imported since, settled or not. Clients owe on each bill "
+             "from its date until it is paid. SGA owes what was charged to funding requests and not paid back, and "
+             "gets back whatever of its budget isn't spent.",
+             "Bills for events before the books start (%s) are left out." % date_words(club.books.start)]
+    warnings = club.not_known()
+    count, unsettled = _unfiled(Period(club.books.start, year.last))
+    if count:
+        warnings.append("%s not settled yet, %s net. The cash counts %s, but what SGA owes or gets back may change."
+                        % (plural(count, 'Workday line is', 'Workday lines are'), _dollars(unsettled),
+                           'it' if count == 1 else 'them'))
+    for account in year.accounts:
+        agree, differ = _workday_checks(account)
+        notes, warnings = notes + agree, warnings + differ
+    warnings += _unassigned_warning(club.books.unassigned_lines)
+    agrees, differs = club.check(period, sum((sum(part.values(), ZERO) for part in club.moved(period)), ZERO))
+    return Report('balance-sheet', 'Balance sheet', 'As of %s' % on, '', period.file_part,
+                  [Column('line', 'Line'), Column('closing', on, Column.MONEY),
+                   Column('opening', date_words(max(year.first, club.books.start) - balances.ONE_DAY), Column.MONEY),
+                   Column('change', 'Change', Column.MONEY, signed=True)],
+                  sections, stats, notes + agrees, warnings + differs, notice=NO_DEPRECIATION)
 
 
 # ---------------------------------------------------------------------------
@@ -1566,6 +1819,11 @@ REPORTS = OrderedDict((
     ('income-and-spending', ("Income and spending",
                              "What came in and what went out, beside the same dates a year "
                              "earlier.", 'range')),
+    ('profit-and-loss', ("Profit and loss",
+                         "What the club made or lost in a year, with bills and SGA's money in the year they belong to. "
+                         "Without depreciation.", 'year')),
+    ('balance-sheet', ("Balance sheet",
+                       "What the club has and owes at the end of a year or today. Without its gear.", 'year')),
     ('fund-balances', ("Fund balances",
                        "What each fund held, what moved, and what carries forward or goes back "
                        "to SGA.", 'year')),

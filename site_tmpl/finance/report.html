@@ -135,6 +135,7 @@
         <div class="alert alert-warning d-print-none">{{ period_error }} Showing the fiscal year instead.</div>
     {% endif %}
 
+    {% if report.notice %}<div class="alert alert-info">{{ report.notice }}</div>{% endif %}
     {% if report.warnings %}
         <div class="alert alert-warning">
             {% if report.warnings|length == 1 %}{{ report.warnings.0 }}{% else %}<ul class="fin-list-tight">

@@ -67,6 +67,9 @@ class KeptCopy(models.Model):
     def tables(self):
         return tables(self.figures)
 
+    def notice(self):
+        return notice(self.figures)
+
 
 def listed(copies, user):
     """The copies this person may read, each with where its page, its report as it is today and its Delete button lead
@@ -92,6 +95,12 @@ def tables(text):
     if header[0] == 'Section':
         return [_table(title, header[1:], [row[1:] for row in part]) for title, part in groupby(rows, key=lambda row: row[0])]
     return [_table('', header, rows)]
+
+
+def notice(text):
+    """What a copy's report opened with (``Report.notice``), which its CSV has on a line of its own first, or ''."""
+    rows = list(csv.reader(io.StringIO(text.lstrip('\ufeff'))))
+    return _words(rows[0][0]) if len(rows) > 1 and len(rows[0]) == 1 and not rows[1] else ''
 
 
 def _table(title, header, rows):

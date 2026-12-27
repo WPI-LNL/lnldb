@@ -24,6 +24,11 @@ Income and spending                     a fiscal year, or   What came in, by cli
                                         any dates           by spend category, beside the same dates a year earlier.
                                                             The starting point for a budget request. Can be narrowed
                                                             to one fund.
+Profit and loss                         a fiscal year       What the club made or lost, beside the year before. A bill
+                                                            counts in the year of the bill and SGA's money in the year
+                                                            it was spent, whenever either is paid. See below.
+Balance sheet                           a fiscal year's     What the club has: cash, what clients owe and what SGA
+                                        last day, or today  owes, less what goes back to SGA. See below.
 Fund balances                           a fiscal year       Each fund's opening balance, what moved, its closing
                                                             balance and its encumbrances, account by account, adding
                                                             up to Workday's cash. Also what bills not yet paid still
@@ -161,14 +166,40 @@ figures as they were that day, and `CSV` downloads the same figures. At the top 
 figures` opens the report itself. Everyone who can open finance's reports can open the copies. You can delete the ones
 you kept, and an Officer can delete any.
 
-A copy has the report's tables, not the headline figures, the warnings or a PDF for SGA.
+A copy has the report's tables, not the headline figures, the warnings or a PDF for SGA. A copy of *Profit and loss* or the
+*Balance sheet* also has the notice at its top.
+
+
+Profit and Loss, and the Balance Sheet
+--------------------------------------
+
+Both cover the whole club, Event Production and Projection together, and both are **without depreciation**: gear counts as a
+cost in the year it was bought, and what LNL's gear is worth isn't included. A year with a big purchase looks worse than it
+was, and the years after it look better. Both say so at the top, in the download and in a kept copy.
+
+*Profit and loss* isn't the same as *Income and spending*, which counts money on the day it moved:
+
+- **Event income** counts when the bill is dated, not when it is paid. The line *Plus the change in what clients owe on bills*
+  turns one into the other.
+- **Money from SGA** counts when it is spent. Spending on a funding request is income as soon as it is charged, because SGA
+  owes it. A budget is income only as it is used, because what is left goes back.
+- **Workday lines not settled yet** are a row of their own. Settle them and they join the lines above.
+
+*What is left* on the *Balance sheet* changes by exactly the year's profit. The bottom of both reports says whether they
+agree. If they don't, a warning gives both figures; look for imported lines on an account LNLDB doesn't know.
+
+- An account with no Workday balance shows **?**, and so does every total with it. Enter the balance on the *Balances* tab.
+- *Paid back by SGA beyond what was spent* usually means that SGA's payment is settled and the spending it paid for is still
+  in the queue, or was charged to another fund.
+- A payment SGA refused can be written off when you close the year (see :doc:`balances`). It counts as a loss in that year.
 
 
 Reading a Report
 ----------------
 
-- **Lines still in the queue aren't counted.** *Income and spending* says how many there are, and *Fund balances* how
-  much they come to. Settle them first for final figures.
+- **Lines still in the queue aren't in a category or a fund.** *Income and spending* leaves them out and says how many
+  there are, and *Fund balances* says how much they come to. *Profit and loss* and the *Balance sheet* count them, on a row
+  of their own and in the cash. Settle them first for final figures.
 - **Figures are always as they stand today,** except on a kept copy. A closed year's report shows today's figures. *Fund balances* lists at the
   top anything that has changed since the close.
 - **Costs SGA pays for aren't LNL's losses.** On the *Events* report, costs paid from a funding request or the SGA
@@ -183,4 +214,4 @@ Reading a Report
   Opening + Came in + Spent + Transfers is the Closing (*Now*, while the year is open), and that plus Encumbered is what is
   Available.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

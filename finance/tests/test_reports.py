@@ -756,6 +756,7 @@ class ReportPageTests(FinanceViewTestCase):
 
     def test_the_strip_holds_only_what_narrows_the_report(self):
         for slug, year, side in (('events', True, True), ('fund-balances', True, False),
+                                 ('profit-and-loss', True, False), ('balance-sheet', True, False),
                                  ('owed-to-lnl', False, True), ('overrides', False, False)):
             page = self.client.get(reverse('finance:report', args=[slug]), {'partition': 'projection'})
             for words, there in (('<span class="fin-topbar-label">Fiscal year</span>', year),
@@ -779,7 +780,7 @@ class ReportPageTests(FinanceViewTestCase):
         self.assertContains(response, 'format=csv')
 
     def test_every_report_draws(self):
-        for slug in ('income-and-spending', 'fund-balances', 'events', 'owed-to-lnl'):
+        for slug in ('income-and-spending', 'profit-and-loss', 'balance-sheet', 'fund-balances', 'events', 'owed-to-lnl'):
             response = self.client.get(reverse('finance:report', args=[slug]),
                                        {'fy': '2027', 'partition': 'all'})
             self.assertOk(response)
@@ -787,7 +788,7 @@ class ReportPageTests(FinanceViewTestCase):
             self.assertContains(response, 'fin-print-header')
 
     def test_every_report_downloads(self):
-        for slug in ('income-and-spending', 'fund-balances', 'events', 'owed-to-lnl'):
+        for slug in ('income-and-spending', 'profit-and-loss', 'balance-sheet', 'fund-balances', 'events', 'owed-to-lnl'):
             response = self.client.get(reverse('finance:report', args=[slug]),
                                        {'fy': '2027', 'format': 'csv'})
             self.assertEqual(response.status_code, 200)

@@ -26,6 +26,9 @@ from helpers.util import row_id
 
 #: Reports about what LNL did, which analytics has now. Their old addresses go there with everything they asked for.
 MOVED = ('work-split', 'activity')
+#: The reports made from a fiscal year and nothing else.
+BY_YEAR = {'profit-and-loss': reports.profit_and_loss, 'balance-sheet': reports.balance_sheet,
+           'fund-balances': reports.fund_balances}
 #: The partition as a report's printed header says it.
 PARTITION_WORDS = {True: 'Projection only', False: 'Event Production only'}
 
@@ -186,9 +189,9 @@ def _build(request, slug):
         built = reports.owed_to_lnl(projection, today)
     else:
         projection = None
-        if slug == 'fund-balances':
+        if slug in BY_YEAR:
             # A balance is always a balance on some day, so "All years" means now.
-            built = reports.fund_balances(state.fiscal_year or current_fiscal_year(), today)
+            built = BY_YEAR[slug](state.fiscal_year or current_fiscal_year(), today)
         elif slug == 'fr-report-form':
             built, extra = _fr_report_form(request, state, slug, title)
         elif slug == 'budget-report-form':
