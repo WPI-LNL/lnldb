@@ -641,6 +641,26 @@
         "spendcategory"
       ],
       [
+        "add_spendingtarget",
+        "finance",
+        "spendingtarget"
+      ],
+      [
+        "change_spendingtarget",
+        "finance",
+        "spendingtarget"
+      ],
+      [
+        "delete_spendingtarget",
+        "finance",
+        "spendingtarget"
+      ],
+      [
+        "view_spendingtarget",
+        "finance",
+        "spendingtarget"
+      ],
+      [
         "add_suggestionrule",
         "finance",
         "suggestionrule"

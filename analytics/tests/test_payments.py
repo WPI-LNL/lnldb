@@ -10,11 +10,11 @@ from data.tests.util import ViewTestCase
 from events.models import BaseEvent
 from events.tests.generators import BuildingFactory, LocationFactory
 from finance.calculators import revenue_by_source
-from finance.models import ParsedTransaction, RevenueSource, WorkdayTransaction
+from finance.models import ParsedTransaction, RevenueSource, SpendingTarget, WorkdayTransaction
 from finance.tests.test_activity import show, when
-from finance.tests.util import revenue_source
+from finance.tests.util import category, revenue_source
 
-KEYS = ['income', 'paid-type', 'paid-service', 'paid-client']
+KEYS = ['income', 'paid-type', 'paid-service', 'paid-client', 'target']
 
 
 def paid(amount, day, **fields):
@@ -61,8 +61,8 @@ class PaymentTests(PageShows, ViewTestCase):
                                                             'Departments and outside clients': [None, 300, 90]})
         self.assertEqual(self.figures(found['paid-service']), {'Lighting': [None, 0, 400], 'Sound': [None, 300, 390]})
         self.assertEqual(self.figures(found['income']), {'SGA Budget': [None, 0, 1000], 'Event billing': [None, 300, 790]})
-        for answer in found.values():
-            self.assertIn('The books start in FY26.', answer.covers)
+        for key in KEYS[:4]:
+            self.assertIn('The books start in FY26.', found[key].covers)
         self.assertEqual({row['label']: row['amount'] for row in revenue_by_source(2027)},
                          {name: figures[-1] for name, figures in self.figures(found['income']).items()})
 
@@ -97,6 +97,31 @@ class PaymentTests(PageShows, ViewTestCase):
         found = self.cards(projection='only')
         self.assertTrue(all(answer.is_empty for answer in found.values()))
         self.assertNotIn('only the partition switch', found['income'].covers)
+
+    def test_spending_is_beside_what_was_meant_to_be_spent(self):
+        def spent(amount, slug, day=datetime.date(2026, 8, 3), **fields):
+            paid('-' + amount, day, lnl_spend_category=category(slug), **fields)
+        spent('40.00', 'food')
+        spent('25.00', 'consumables', is_projection=True)
+        spent('999.00', 'food', datetime.date(2026, 2, 1))
+        answer = self.cards()['target']
+        self.assertEqual((answer.labels, self.figures(answer)), ([category('food').name, category('consumables').name], {'Spent': [40, 25]}))
+        self.assertIn('No target is typed in for FY27.', answer.covers)
+        SpendingTarget.objects.create(fiscal_year=2027, spend_category=category('consumables'), amount=Decimal('100.00'))
+        SpendingTarget.objects.create(fiscal_year=2027, spend_category=category('merch'), amount=Decimal('60.00'))
+        SpendingTarget.objects.create(fiscal_year=2026, spend_category=category('food'), amount=Decimal('5.00'))
+        answer = self.cards()['target']
+        self.assertEqual(answer.labels, [category(slug).name for slug in ('consumables', 'merch', 'food')])
+        self.assertEqual(self.figures(answer), {'Spent': [25, 0, 40], 'Target': [100, 60, None]})
+        self.assertContains(self.client.get(self.address), 'Spending against target, FY27 to date')
+        # Beside one side's spending, the whole club's target would mislead.
+        answer = self.cards(projection='only')['target']
+        self.assertEqual(self.figures(answer), {'Spent': [25]})
+        self.assertIn('Targets are for both sides together.', answer.covers)
+        # The year is the one the page ends at, and one from before the books start has nothing to say.
+        self.assertEqual(self.figures(self.cards(upto=2026)['target'])['Target'], [5])
+        SpendingTarget.objects.create(fiscal_year=2025, spend_category=category('food'), amount=Decimal('5.00'))
+        self.assertTrue(self.cards(upto=2025)['target'].is_empty)
 
     def test_it_asks_no_more_as_payments_are_added(self):
         def add(count):

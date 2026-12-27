@@ -37,7 +37,7 @@ from finance.locks import locks_books
 from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCategory, ColumnAlias, FinanceSettings,
                             FiscalYearClose, FRLineItem, FundingRequest, FundSource, FundTransfer, MultiBilling,
                             MultiBillingCharge, KeptReport, ParsedTransaction, PartitionCode, ProjectTag, RevenueSource,
-                            RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayFund,
+                            RuleOverride, ServiceColor, SpendCategory, SpendingTarget, SuggestionRule, WorkdayFund,
                             WorkdayTransaction, check_request_ids, fiscal_year_for)
 from helpers.admin import KeepsMixin, OneRowMixin, ReadOnlyAdmin, SuperuserRepairs, VersionAdmin, cannot_open
 
@@ -255,6 +255,17 @@ class WorkdayFundAdmin(SaysWhatMoves, VersionAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return (obj is None or not self.used(obj)) and super().has_delete_permission(request, obj)
+
+
+@admin.register(SpendingTarget)
+class SpendingTargetAdmin(VersionAdmin):
+    """ What exec means to spend on each category in a year. Analytics' *Money* tab sets spending beside it. """
+    list_display = ('fiscal_year', 'spend_category', 'amount', 'note')
+    list_display_links = ('fiscal_year', 'spend_category')
+    list_editable = ('amount', 'note')
+    list_filter = ('fiscal_year', 'spend_category')
+    list_select_related = ('spend_category',)
+    search_fields = ('spend_category__name', 'note')
 
 
 @admin.register(SuggestionRule)

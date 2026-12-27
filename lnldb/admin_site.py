@@ -83,6 +83,7 @@ SECTIONS = (
     ('Finance lists and settings', (
         'finance.FinanceSettings',
         'finance.SpendCategory',
+        'finance.SpendingTarget',
         'finance.FundSource',
         'finance.WorkdayFund',
         'finance.RevenueSource',

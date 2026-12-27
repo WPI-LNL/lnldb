@@ -57,7 +57,10 @@ LOADED = ['projects.csv', 'funding_requests.csv', 'budget_categories.csv', 'fund
           'workday_lines.csv', 'purchase_orders.csv', 'purchase_order_lines.csv', 'encumbrances.csv', 'entries.csv',
           'checkpoints.csv', 'year_closes.csv', 'transfers.csv', 'overrides.csv']
 REFERENCE = ['settings.csv', 'workday_funds.csv', 'accounts.csv', 'spend_categories.csv', 'funds.csv', 'revenue_sources.csv',
-             'service_colours.csv', 'column_aliases.csv', 'suggestion_rules.csv']
+             'service_colours.csv', 'column_aliases.csv', 'suggestion_rules.csv', 'spending_targets.csv']
+#: Reference data with no slug or code: the fields that say a row here is the one in the file.
+MATCHED = {'suggestion_rules.csv': ('match_field', 'match_mode', 'pattern', 'spend_category_id'),
+           'spending_targets.csv': ('fiscal_year', 'spend_category_id')}
 #: Read, so a file that has them is a whole file, and left alone unless ``Options.take_billing``.
 BILLING = ['bills.csv', 'multibills.csv', 'multibill_events.csv', 'multibill_charges.csv', 'bill_emails.csv',
            'bill_email_people.csv', 'bill_email_clients.csv', 'multibill_emails.csv', 'multibill_email_people.csv',
@@ -448,7 +451,10 @@ class Loader:
             settings.save()
             if not self.books.sheets['workday_funds.csv']:
                 self.mark_student_fund(_int(rows[0].get('student_org_workday_fund')))
-        for name in REFERENCE[1:-1]:
+        for name in REFERENCE[1:]:
+            if name in MATCHED:
+                self.load_matched(name)
+                continue
             sheet = fmt.BY_NAME[name]
             made = taken = 0
             for row in self.books.sheets[name]:
@@ -470,7 +476,6 @@ class Loader:
             self.report.counts[name] = made + taken
             if made:
                 self.report.notes.append("%s: %s made here, %s matched." % (name, made, taken))
-        self.load_rules()
 
     @staticmethod
     def mark_student_fund(number):
@@ -498,15 +503,13 @@ class Loader:
         self.fill(obj, sheet, row, skip=('category', 'id'))
         return obj
 
-    def load_rules(self):
-        """Suggestion rules, matched on what they match and the category they suggest."""
-        sheet = fmt.BY_NAME['suggestion_rules.csv']
+    def load_matched(self, name):
+        """Suggestion rules and spending targets: each written over the row here with the same ``MATCHED`` fields, or made."""
+        sheet = fmt.BY_NAME[name]
         for row in self.books.sheets[sheet.name]:
-            obj = finance.SuggestionRule()
+            obj = sheet.model()
             self.fill(obj, sheet, row, skip=('id',))
-            same = finance.SuggestionRule._base_manager.filter(
-                match_field=obj.match_field, match_mode=obj.match_mode, pattern=obj.pattern,
-                spend_category_id=obj.spend_category_id).first()
+            same = sheet.model._base_manager.filter(**{field: getattr(obj, field) for field in MATCHED[name]}).first()
             if same is not None:
                 obj.pk = same.pk
             obj.save()

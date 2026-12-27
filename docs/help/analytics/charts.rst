@@ -129,6 +129,13 @@ These four take the year the money reached Workday, which can be the year after 
 - **Payments by client** has the fifteen clients who paid the most. Events you can't see are left out of it, and the
   line under it says how many.
 
+The last one is about spending:
+
+- **Spending against target** has what was spent on each category this fiscal year, beside what exec meant to spend in the
+  whole year. It is a goal to look at and nothing more: it doesn't hold money back or stop anybody spending. An officer types
+  targets in the admin, under *Spending targets*: the fiscal year, the category and the amount. With no target for a year,
+  the chart shows only the spending.
+
 **To say what a charge was for:** the site works out what a charge was for from its name. When it can't tell, or one charge was
 several sorts of gear, a person has to say.
 

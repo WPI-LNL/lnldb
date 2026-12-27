@@ -963,6 +963,29 @@ class SpendCategory(Vocabulary):
 
 
 @reversion.register()
+class SpendingTarget(models.Model):
+    """
+    What exec means to spend on one category in one fiscal year, typed in the
+    admin. A goal to compare spending with, on analytics' *Money* tab: it
+    forecasts nothing, holds no money back and stops nobody spending.
+    """
+    fiscal_year = models.PositiveIntegerField(
+        default=current_fiscal_year, validators=[MinValueValidator(2000), MaxValueValidator(2100)],
+        help_text="Four digits, by the year it ends in: 2027 for FY27.")
+    spend_category = models.ForeignKey(SpendCategory, on_delete=models.PROTECT, related_name='targets')
+    amount = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('0.00'))])
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ('-fiscal_year', 'spend_category')
+        constraints = [models.UniqueConstraint(fields=['fiscal_year', 'spend_category'], name='one_target_a_year',
+                                               violation_error_message="That category has a target for that year already.")]
+
+    def __str__(self):
+        return "FY%02d %s: %s" % (self.fiscal_year % 100, self.spend_category, dollars(self.amount))
+
+
+@reversion.register()
 class FundSource(Vocabulary):
     """ Which fund paid for something. """
     description = models.TextField(blank=True)

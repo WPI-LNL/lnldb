@@ -552,12 +552,13 @@ class OfficerPermissionsTests(TestCase):
         officer = next(group for group in groups if group['fields']['name'] == 'Officer')
         finance = {row[0] for row in officer['fields']['permissions'] if row[1] == 'finance'}
         # These came later, with migrations of their own: 0017_officers_transfer_books, 0027_workday_funds,
-        # 0030_officer_kept_reports, and events 0104 for what the AVP held of bills.
+        # 0030_officer_kept_reports, 0032_officer_spending_targets, and events 0104 for what the AVP held of bills.
         avp = {'%s_%s' % (action, model) for action in ('add', 'change', 'delete', 'view')
                for model in ('billing', 'billingemail', 'multibilling', 'multibillingemail')}
         funds = importlib.import_module('finance.migrations.0027_workday_funds')
         later = {'transfer_books'} | {'%s_%s' % (action, model) for model, _, actions in funds.GRANTS for action in actions}
         later |= {'%s_keptreport' % action for action in ('change', 'delete', 'view')}
+        later |= {'%s_spendingtarget' % action for action in ('add', 'change', 'delete', 'view')}
         lists = importlib.import_module('data.migrations.0033_officers_edit_every_list')
         later |= {'%s_%s' % (action, model) for model, actions in lists.OFFICER['finance'].items() for action in actions}
         self.assertEqual(finance, {codename for codename, _ in self.migration.OFFICER_PERMISSIONS} | later | avp)

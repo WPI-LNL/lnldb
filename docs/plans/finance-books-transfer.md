@@ -59,6 +59,7 @@ lnl-books-2026-12-11.zip
   accounts.csv            partition codes
   column_aliases.csv
   suggestion_rules.csv
+  spending_targets.csv    added 2026-12-27; an older file without it still loads
   service_colours.csv
   projects.csv
   funding_requests.csv    funding requests and budgets

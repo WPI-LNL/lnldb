@@ -27,6 +27,9 @@ Finance configuration               The handful of settings below.
 Workday funds                       The Workday funds a client can pay from, and which mark a student organization
                                     (below).
 LNL spend categories                LNL's own spending categories.
+Spending targets                    What exec means to spend on each category in a year. *Spending against target* on
+                                    :doc:`Analytics' Money tab </help/analytics/charts>` shows spending beside it.
+                                    Nothing in finance goes by it.
 Spend category suggestion rules     Which Workday code or wording fills in which spend category.
 Fund sources                        The funds (Legacy, SGA Budget, SGA Funding Request, SGA Mandatory Transfer) and
                                     how each one behaves.
@@ -94,7 +97,7 @@ To **add** a category, click `Add` and give it a name and a chart color. To **re
 everything in it follows.
 
 To **retire** a category, untick `Is active`. It disappears from the dropdowns, but everything already in it
-keeps it. A category with money in it can't be deleted, so nothing is ever lost. A project tag is the same: tick
+keeps it. A category with money in it, or a spending target, can't be deleted, so nothing is ever lost. A project tag is the same: tick
 `Archived` when the project is over.
 
 One tick box changes how the app treats a category: **Use for costs billed to an event**: the category a cost is

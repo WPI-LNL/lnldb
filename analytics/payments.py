@@ -1,5 +1,5 @@
 """The Money tab's charts of the ledger, for people who can see the books (``BOOKS``): what came in each year by source,
-and what was paid for events by service, client type and client.
+what was paid for events by service, client type and client, and what was spent on each category beside its target.
 
 This is the only place analytics reads the ledger. It takes yearly totals from finance's own functions
 (``finance/calculators.py``) and never shows a line or an entry (docs/plans/analytics-before-snipe.md, S3). A payment
@@ -13,11 +13,11 @@ from django.utils.functional import cached_property
 from events.models import BaseEvent
 from finance.activity import CLIENT_GROUPS
 from finance.calculators import (NO_SERVICE, client_type_breakdown, revenue_by_client, revenue_by_source, revenue_rows,
-                                 service_mix)
-from finance.models import ClientType, books_start_date, fiscal_year_for
+                                 service_mix, spend_by_category)
+from finance.models import ZERO, ClientType, SpendingTarget, books_start_date, fiscal_year_for
 from finance.reports import plural, short_year
 
-from .charts import (COLORS, GRAY, HEAT, MONEY, OTHER, Answer, Chart, Series, day_of, is_narrowed, narrowing, picked,
+from .charts import (BARS, COLORS, GRAY, HEAT, MONEY, OTHER, Answer, Chart, Series, day_of, is_narrowed, narrowing, picked,
                      visible, with_other, year_labels, year_spans)
 from .clients import TOP_CLIENTS
 
@@ -25,6 +25,8 @@ from .clients import TOP_CLIENTS
 BOOKS = 'finance.view_subledger'
 #: Which side's entries the partition switch asks the ledger for.
 SIDES = {'show': None, 'hide': False, 'only': True}
+#: Said where the whole ledger is counted, not only events.
+ONLY_THE_SWITCH = ' Of the menus at the top, only the partition switch narrows it.'
 #: What the table says of a year from before the first line imported.
 NOT_STARTED = 'Before the books start'
 
@@ -88,7 +90,7 @@ def income(loaded, ask):
     """Everything that came in each year, by source, as the *Revenue by source* panel on finance's dashboard has it."""
     covers = 'What reached Workday each year and has been settled, less what SGA took back.'
     if is_narrowed(replace(ask, partition='show')):
-        covers += ' Of the menus at the top, only the partition switch narrows it.'
+        covers += ONLY_THE_SWITCH
     return _stacked(loaded, ask, 'income', 'Source', {year: revenue_by_source(year, SIDES[ask.partition]) for year in ask.years},
                     covers, empty='No income')
 
@@ -135,9 +137,34 @@ def by_client(loaded, ask):
                   whole=lambda year, _: whole.get(year), whole_words="that year's payments for events")
 
 
+def against_target(loaded, ask):
+    """What was spent on each category in the fiscal year that is on, beside the target typed in for it, if any."""
+    year, opened = ask.fiscal_year, loaded.paid.opened
+    covers = 'Spending settled to a category, net of refunds, beside what exec meant to spend in the whole year.'
+    spent, targets = {}, {}
+    if opened and year >= opened:
+        spent = {row['label']: row['amount'] for row in spend_by_category(year, SIDES[ask.partition])}
+        targets = {target.spend_category.name: target.amount
+                   for target in SpendingTarget.objects.filter(fiscal_year=year).select_related('spend_category')}
+        if not targets:
+            covers = 'Spending settled to a category, net of refunds. No target is typed in for %s.' % short_year(year)
+        elif ask.partition != 'show':
+            # A target is the whole club's, so beside one side's spending it would only mislead.
+            targets, covers = {}, 'Spending settled to a category, net of refunds. Targets are for both sides together.'
+    if is_narrowed(replace(ask, partition='show')):
+        covers += ONLY_THE_SWITCH
+    names = sorted({*spent, *targets}, key=lambda name: (-max(spent.get(name, ZERO), targets.get(name, ZERO)), name))
+    series = [Series('Spent', [spent.get(name, ZERO) for name in names], COLORS[0])]
+    if targets:
+        series.append(Series('Target', [targets.get(name) for name in names], GRAY))
+    return Answer(names, series, 'Spend category', unit=MONEY, shape=BARS, covers=covers, missing='No target',
+                  title='Spending against target, %s' % ask.this_year.label, empty='No spending')
+
+
 #: The charts, for the end of the Money tab. The years here are when money came in, so they don't link to events held then.
 CHARTS = tuple(Chart(key, title, answer, all_years=True, tall=tall, events=False, permission=BOOKS)
                for key, title, answer, tall in (
                    ('income', 'Income by source', income, False), ('paid-type', 'Payments by client type', by_type, False),
                    ('paid-service', 'Payments by service', by_service, True),
-                   ('paid-client', 'Payments by client', by_client, False)))
+                   ('paid-client', 'Payments by client', by_client, False))) + (
+    Chart('target', 'Spending against target', against_target, wide=True, events=False, permission=BOOKS),)

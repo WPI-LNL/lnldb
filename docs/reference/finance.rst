@@ -3669,6 +3669,10 @@ Table                Holds
 ===================  ==========================================================
 ``SpendCategory``    LNL's own expense categories, each with the color it is
                      drawn in on the dashboard
+``SpendingTarget``   What exec means to spend on one category in one fiscal
+                     year. Only analytics' *Money* tab reads it, to set
+                     spending beside it. It forecasts nothing, encumbers
+                     nothing and no check looks at it
 ``FundSource``       SGA Funding Request, SGA Budget, Legacy, SGA Mandatory
                      Transfer (whose lines its spending is charged to: a
                      funding request's, a budget's or none; which account

@@ -1,6 +1,6 @@
 # Analytics that doesn't wait for the inventory
 
-Status: approved 2026-12-27, being built. Progress is at the end.
+Status: approved and built 2026-12-27. The Treasurer has yet to look over the two statements. Progress is at the end.
 
 ## Goal
 
@@ -93,7 +93,7 @@ It is a goal somebody typed. It forecasts nothing, holds no money back and stops
 
 ## To settle first
 
-- Whether this goes in the coming deploy to `master` or right after it. Phases 1 to 4 change no table. Phase 5 adds one.
+- Whether this goes in the coming deploy to `master` or right after it. Phases 1 to 4 change no table. Phase 5 adds one, `finance_spendingtarget`.
 - Who types the spending target each year.
 - Whether a service with a price on the FY26 list and $0 on FY27 is meant to be free. Phase 2 would show it as a drop.
 
@@ -104,3 +104,4 @@ It is a goal somebody typed. It forecasts nothing, holds no money back and stops
 - 2026-12-27: phase 2 built (`analytics/what_if.py`). It compares LNL's own part of a price, service value and the rental fee, and leaves out sub-rentals and one-off charges, which would only make a change look smaller. What the list has no price for keeps the price it had and is listed. An event is priced on the other list by the code that priced it the first time, and tests hold it to the events app both ways.
 - 2026-12-27: phase 3 built (`analytics/payments.py`). Payments count in the year they reached Workday, not the event's, and a year from before the books start has no figure. *Payments by client type* uses finance's groups, so outside clients are with the departments. The dashboard's list of this year's new clients by name went with its panel: *New and returning clients* has the counts, and the *Clients* report has each client's events by year, which shows who started when. `ServiceColor` in finance has no reader now, and is kept until the maintainer says to drop it.
 - 2026-12-27: phase 4 built (`profit_and_loss` and `balance_sheet` in `finance/reports.py`), and waiting for the Treasurer to look both over. The notice is a new part of a report that goes in its download and its kept copies. A year's profit equals the change in what LNL has by arithmetic, so the two can only differ over lines on no account LNLDB knows, and missing lines show up as a Workday balance that disagrees instead. When SGA has paid back more than was spent, LNL owes the difference: on books with old spending still in the queue that can be a large figure until the spending is settled.
+- 2026-12-27: phase 5 built (finance 0031 and 0032, `against_target` in `analytics/payments.py`). A target is for the whole club, so the chart leaves it out when the page is narrowed to Projection or Event Production. The books file gained `spending_targets.csv`, matched by year and category on import; the format stays at version 1, since an older file without it still loads.

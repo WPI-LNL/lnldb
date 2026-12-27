@@ -123,6 +123,9 @@ SHEETS = [
         Col('spend_category', how='key', to='spend_categories.csv'), Col('confidence'), Col('priority'),
         Col('is_active'), Col('notes'),
     ], "The rules that suggest a spend category in the queue."),
+    Sheet('spending_targets.csv', finance.SpendingTarget, [
+        _id(), Col('fiscal_year'), Col('spend_category', how='key', to='spend_categories.csv'), Col('amount'), Col('note'),
+    ], "What exec meant to spend on each category in a year."),
     Sheet('projects.csv', finance.ProjectTag, [
         _id(), Col('name'), Col('parent', how='row', to='projects.csv'), Col('description'), Col('is_projection'),
         Col('archived'), Col('created_on'),

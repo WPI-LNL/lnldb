@@ -207,8 +207,8 @@ The Money tab
 -------------
 
 ``/db/analytics/money/``. The tiles and the first two charts are service value, with the rental fee or without, from
-prices and never bills. The next two are the charges that aren't in it. The last four are what came in, and only someone
-with ``finance.view_subledger`` has them.
+prices and never bills. The next two are the charges that aren't in it. The last five are what came in and what
+was spent, and only someone with ``finance.view_subledger`` has them.
 
 - **Four tiles:** what this fiscal year's work so far was worth, the part charged, the part not charged and LNL's own
   events, each with the same dates of last year under it.
@@ -227,7 +227,7 @@ with ``finance.view_subledger`` has them.
   the hiring it would replace, less its upkeep) and how many years it takes to pay off. The note under it says what hiring
   has no type: charges nobody has split or placed.
 
-The four charts of what came in are in ``analytics/payments.py``, the only module here that reads the ledger. Every figure
+The five charts of the ledger are in ``analytics/payments.py``, the only module here that reads the ledger. Every figure
 is one of finance's own functions' (``finance/calculators.py``), in the fiscal year the money reached Workday, which is
 often not the event's. A year from before the books start has no figure. They are marked with a ``permission``
 (``charts.Chart``), so for anybody else the page has no such chart and its CSV is a 404. The tab links to finance's
@@ -241,9 +241,13 @@ dashboard, and *Revenue by source* there links back.
 - **Payments by service** (``service_mix``). A payment is shared across the services its event booked, by list price.
 - **Payments by client** (``revenue_by_client``). A heatmap of the fifteen clients who paid the most, by who the bill was
   to. It counts only events the reader may see, and says how many it left out.
+- **Spending against target** (``spend_by_category``). Each category's spending in the one fiscal year that is on, beside
+  the target typed in for it (``finance.models.SpendingTarget``, in the admin). A category with no target has no gray bar,
+  and a year with none shows only the spending. A target is the whole club's, so it isn't drawn when the page is narrowed
+  to one side, and the line under the chart says so.
 
-The last three are what was paid for events, sub-rentals and one-off charges included, narrowed by every menu as the rest
-of the tab is. They are read once, when a chart first asks (``payments.Payments``).
+*Payments by client type*, *by service* and *by client* are what was paid for events, sub-rentals and one-off charges
+included, narrowed by every menu as the rest of the tab is. They are read once, when a chart first asks (``payments.Payments``).
 
 What charges are for
 --------------------

@@ -29,7 +29,7 @@ from finance.books import format as fmt
 from finance.books import load
 from finance.books.export import write_books
 from finance.models import (Billing, BooksTransfer, MultiBilling, MultiBillingCharge, ParsedTransaction, RuleOverride,
-                            SpendCategory, WorkdayTransaction)
+                            SpendCategory, SpendingTarget, WorkdayTransaction)
 from finance.tests.test_books_export import BooksFixture
 
 KEPT = os.path.join(os.path.dirname(__file__), 'books')
@@ -390,6 +390,18 @@ class FileTests(ImportFixture, TestCase):
         self.assertTrue(report.ok, report.as_json())
         self.assertNotEqual(SpendCategory.objects.get(slug='consumables').description, 'Changed here')
         self.assertTrue(SpendCategory.objects.filter(slug='new-one').exists())
+
+    def test_a_target_is_matched_by_its_year_and_category(self):
+        consumables = SpendCategory.objects.get(slug='consumables')
+        SpendingTarget.objects.create(fiscal_year=2027, spend_category=consumables, amount=Decimal('500.00'), note='Tape')
+        books = exported()
+        SpendingTarget.objects.update(amount=Decimal('1.00'))
+        SpendingTarget.objects.create(fiscal_year=2028, spend_category=consumables, amount=Decimal('7.00'))
+        self.new_store()
+        report, _ = load.load(books, load.Options())
+        self.assertTrue(report.ok, report.as_json())
+        self.assertEqual(list(SpendingTarget.objects.values_list('fiscal_year', 'amount', 'note')),
+                         [(2028, Decimal('7.00'), ''), (2027, Decimal('500.00'), 'Tape')])
 
     def test_a_row_whose_number_is_taken_gets_another(self):
         bill = Billing.objects.first()
