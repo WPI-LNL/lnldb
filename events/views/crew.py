@@ -200,7 +200,7 @@ def checkin(request):
     events = crew.events_for(request.user)
     if not events:
         return _notice(request, "Check in", "No events are open for check-in.", _next_check_in(request.user))
-    form = CrewCheckinForm(request.POST or None, events=events, title="Check in")
+    form = CrewCheckinForm(request.POST or None, events=events, title="Check in", picked=request.GET.get('event'))
     if request.method == 'POST' and form.is_valid():
         event = next(event for event in events if str(event.pk) == form.cleaned_data['event'])
         try:

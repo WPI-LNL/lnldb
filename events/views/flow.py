@@ -600,7 +600,19 @@ def _crew_tab(user, event):
     if is_event2019:
         context['checked_in'] = event.crew_attendance.filter(active=True).select_related('user')
         context['forgotten'] = crew.forgotten(event)
+        context['my_check_in'] = _my_check_in(user, event)
     return context
+
+
+def _my_check_in(user, event):
+    """The Crew tab's check-in bar, as Home's: 'out' while this person is checked in here, 'in' while they can check in
+    here now and aren't checked in anywhere. None otherwise."""
+    record = crew.current_check_in(user)
+    if record:
+        return 'out' if record.event_id == event.pk else None
+    if checkin_rules.open_events().filter(pk=event.pk).exists() and crew.may_check_in(user, event):
+        return 'in'
+    return None
 
 
 def _services_tab(user, event):

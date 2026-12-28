@@ -238,3 +238,39 @@ class HoursRowTests(ViewTestCase):
         row.refresh_from_db()
         self.assertEqual(row.hours, 7)
         self.assertEqual(Hours.objects.get(service=self.lighting).hours, 1)
+
+
+class CrewTabCheckInTests(ViewTestCase):
+    """The event's Crew tab offers Check in while its check-in is open, and Check out while you're checked in to it."""
+
+    def setUp(self):
+        super().setUp()
+        Group.objects.create(name="Active").user_set.add(self.user)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
+        start = timezone.now() - timedelta(hours=1)
+        self.event = Event2019Factory.create(datetime_start=start, datetime_end=start + timedelta(hours=3),
+                                             approved=True)
+        self.later = Event2019Factory.create(datetime_start=start + timedelta(days=2),
+                                             datetime_end=start + timedelta(days=2, hours=3), approved=True)
+        self.checkin = reverse('events:crew-checkin') + '?event=%s' % self.event.pk
+
+    def tab(self, event):
+        return self.client.get(reverse('events:detail', args=[event.pk]))
+
+    def test_check_in_while_it_is_open_and_the_page_has_the_event_picked(self):
+        self.assertContains(self.tab(self.event), self.checkin)
+        self.assertNotContains(self.tab(self.later), 'Check-in is open.')
+        other = Event2019Factory.create(datetime_start=self.event.datetime_start,
+                                        datetime_end=self.event.datetime_end, approved=True)
+        form = self.client.get(self.checkin).context['form']
+        self.assertEqual(form.fields['event'].initial, str(self.event.pk))
+        self.assertIn(str(other.pk), dict(form.fields['event'].choices))
+
+    def test_check_out_once_checked_in_here_and_nothing_once_checked_in_elsewhere(self):
+        record = CrewAttendanceRecord.objects.create(user=self.user, event=self.event, checkin=timezone.now())
+        page = self.tab(self.event)
+        self.assertContains(page, "You're checked in to this event.")
+        self.assertContains(page, reverse('events:crew-checkout'))
+        record.event = self.later
+        record.save()
+        self.assertNotContains(self.tab(self.event), 'Check-in is open.')

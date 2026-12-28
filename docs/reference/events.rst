@@ -428,7 +428,9 @@ again. A start before check-in opened moves up to it, and the next step says so 
 or leaving before coming, is refused at its own box, the second suggesting the next day when it is under a day early
 (past midnight). Leaving after check-in closed is allowed, since someone may check out days later, with a warning to
 check the time. With nothing open, *Check in* says which event opens next in the coming week, and when
-(``crew.coming_to_check_in``). So that crew can check in at setup, the Schedule tab reminds whoever may edit the times of
+(``crew.coming_to_check_in``). The event's Crew tab has the same bar as Home: *Check in* while this person can check in
+to it now and isn't checked in anywhere, opening the check-in page with it picked (``?event=``), and *Check out* while
+they're checked in to it (``flow._my_check_in``). So that crew can check in at setup, the Schedule tab reminds whoever may edit the times of
 an event to come that needs crew and has no part before its start, and saving crew whose call time is before check-in
 opens warns to add a Setup (``crew.called_early``). Afterwards a person can share their hours out again (``crew.share_out``), but the total is
 for a chief or an officer to correct.

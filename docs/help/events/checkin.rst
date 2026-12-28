@@ -57,8 +57,8 @@ time if you were given one, and the ones you signed up for.
 Check in
 --------
 
-On your phone, go to `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_, or use the button on Home while an event is on. Tap
-`Check in` and pick the event.
+On your phone, go to `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_, or use the button on Home or on the event's `Crew` tab
+while an event is on. Tap `Check in` and pick the event; from the event's own button it is already picked.
 
 Check-in opens when the event's first occurrence starts, which is setup if setup is on its schedule, and closes five hours
 after the last occurrence ends. You can be checked in to one event at a time. If nothing is open yet, `Check in` says

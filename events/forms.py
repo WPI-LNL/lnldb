@@ -2448,13 +2448,18 @@ class OfficeHoursForm(forms.ModelForm):
 
 class CrewCheckinForm(forms.Form):
     """Pick the event to check in to, or to open bulk check-in for (``title`` says which, and names the button), from
-    the events on now. With one, it is already picked."""
+    the events on now. With one, it is already picked, as is ``picked`` (an event's Check in button) when it is one of
+    them."""
 
-    def __init__(self, *args, events, title, **kwargs):
+    def __init__(self, *args, events, title, picked=None, **kwargs):
         super().__init__(*args, **kwargs)
         options = [(str(event.pk), event.event_name) for event in events]
+        if len(options) == 1:
+            picked = options[0][0]
+        elif picked not in dict(options):
+            picked = None
         self.fields['event'] = forms.ChoiceField(choices=options, label="Select event", widget=forms.RadioSelect,
-                                                 initial=options[0][0] if len(options) == 1 else None)
+                                                 initial=picked)
         self.helper = FormHelper()
         self.helper.form_class = "lnl-checkin-form"
         self.helper.form_method = "post"
