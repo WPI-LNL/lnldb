@@ -68,17 +68,6 @@ class OneEventsRows(GrowingPages):
                 Hours.objects.create(event=event, user=person(), category=self.sound, hours=2)
         self.assertQueriesHold(reverse('my:hours-list', args=[event.pk]), add)
 
-    def test_the_calendar_file_names_every_chief_and_department(self):
-        self.allow('view_events')
-        event = self.coming()
-
-        def add(count):
-            for _ in range(count):
-                LeadFactory.create(event=event, crew_chief=person(), departments=[self.sound])
-                event.org.add(org())
-        self.assertQueriesHold(reverse('events:ics', args=[event.pk]), add)
-        self.assertContains(self.client.get(reverse('events:ics', args=[event.pk])), '[Sound]')
-
     def test_the_page_that_makes_a_quote(self):
         self.allow('view_events', 'send_event_documents', 'view_event_billing')
         event = self.coming()

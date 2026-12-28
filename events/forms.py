@@ -1733,7 +1733,10 @@ class SignupForm(forms.ModelForm):
     leave_time = forms.TimeField(label="I have to leave at", required=False,
                                  widget=forms.TimeInput(attrs={'type': 'time', 'data-signup-for': 'early both'}))
 
-    field_order = ('occurrences', 'plan', 'arrive_time', 'leave_time', 'note')
+    calendar = forms.BooleanField(label="Add it to my calendar", required=False,
+                                  help_text="An invite by email, kept up to date if the event changes.")
+
+    field_order = ('occurrences', 'plan', 'arrive_time', 'leave_time', 'note', 'calendar')
 
     class Meta:
         model = CrewSignup

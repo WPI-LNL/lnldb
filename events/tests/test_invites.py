@@ -10,7 +10,7 @@ from accounts.models import UserPreferences
 from data.tests.util import ViewTestCase
 from events import invites
 from events.cal import generate_ics
-from events.models import BaseEvent, CrewInvite, EventOccurrence, EventRules
+from events.models import BaseEvent, CalendarFollow, CrewInvite, EventOccurrence, EventRules
 from events.states import State
 
 from .generators import Event2019Factory, UserFactory, crew_row
@@ -226,3 +226,61 @@ class GroupTests(TestCase):
         invites.send()
         self.assertEqual(sorted(m.subject for m in mail.outbox),
                          ['Calendar: Crew chief: Day 1', 'Calendar: Crew chief: Day 2', 'Calendar: Crew chief: Day 3'])
+
+
+class FollowTests(ViewTestCase):
+    """Add to my calendar, for anyone who can see an event, and the box on a stagehand sign-up."""
+
+    def setUp(self):
+        super().setUp()
+        from django.contrib.auth.models import Permission
+        type(self.user).objects.filter(pk=self.user.pk).update(is_superuser=False, email='member@example.com')
+        self.user.refresh_from_db()
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        CrewInvite.objects.create(person=UserFactory.create(), uid='old@lnldb', summary='Old', start=day(-30),
+                                  end=day(-30, 2), sent='')
+        self.event = Event2019Factory.create(event_name='Spring Show', datetime_start=day(10, 19),
+                                             datetime_end=day(10, 22), state=State.CONFIRMED, visibility='members')
+        EventOccurrence.objects.create(event=self.event, name='Prep', start=day(3, 18), end=day(3, 21),
+                                       display_on_cal=False)
+        self.url = reverse('events:follow', args=[self.event.pk])
+
+    def subjects(self):
+        mail.outbox = []
+        invites.send()
+        return [m.subject for m in mail.outbox]
+
+    def test_add_and_remove(self):
+        page = self.client.get(reverse('events:detail', args=[self.event.pk]))
+        self.assertContains(page, 'Add to my calendar')
+        self.client.post(self.url)
+        self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])), 'Remove from my calendar')
+        self.assertEqual(self.subjects(), ['Calendar: Spring Show'])  # not the crew-only prep
+        self.assertTrue(CrewInvite.objects.filter(uid__startswith='follow-%d-' % self.event.pk).exists())
+        self.client.post(self.url, {'remove': 1})
+        self.assertEqual(self.subjects(), ['Canceled: Spring Show'])
+
+    def test_only_while_they_can_see_it(self):
+        self.client.post(self.url)
+        self.subjects()
+        BaseEvent.objects.filter(pk=self.event.pk).update(visibility='officers', visibility_by_hand=True)
+        self.assertEqual(self.subjects(), ['Canceled: Spring Show'])
+        self.assertEqual(self.client.post(self.url).status_code, 403)
+
+    def test_crew_have_theirs_already(self):
+        crew_row(event=self.event, person=self.user, roles=['A1'])
+        self.assertNotContains(self.client.get(reverse('events:detail', args=[self.event.pk])), 'Add to my calendar')
+        CalendarFollow.objects.create(event=self.event, person=self.user)
+        self.assertEqual(self.subjects(), ['Calendar: A1: Spring Show'] * 2)  # crew get the prep evening too
+        self.assertFalse(CrewInvite.objects.filter(uid__startswith='follow-').exists())
+
+    def test_a_stagehand_sign_up_ticks_it_and_leaving_takes_it_out(self):
+        from unittest import mock
+        with mock.patch('events.crew.can_sign_up', return_value=True):
+            self.client.post(reverse('events:sign-up', args=[self.event.pk]), {'plan': 'whole', 'calendar': 'on'})
+            self.assertTrue(CalendarFollow.objects.filter(event=self.event, person=self.user).exists())
+            self.client.post(reverse('events:sign-up', args=[self.event.pk]), {'cancel': 1})
+        self.assertFalse(CalendarFollow.objects.exists())
+
+    def test_the_old_download_is_gone(self):
+        self.assertEqual(self.client.get('/db/events/%d/download/ics/' % self.event.pk).status_code, 404)

@@ -17,6 +17,9 @@ message. You can still just turn up.
 and you don't need to be a member yet. Your hours are recorded when you check out, so check out. If you forget, the site
 asks when you left.
 
+**Calendar invites.** Put on a crew, you get a calendar invite by email for when you're needed, updated if the event
+moves and canceled if it's off. Turn them off in `Preferences`. Anyone can click `Add to my calendar` on an event.
+
 **See where you're expected** under `Home` > `My calls`. LNL's events and meetings can go in your phone's calendar from
 `Events` > `Calendar` > `Subscribe`.
 

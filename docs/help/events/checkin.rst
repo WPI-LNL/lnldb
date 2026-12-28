@@ -44,7 +44,12 @@ Sign up as a stagehand
 Open an event and click `I'm coming` on its `Crew` tab. You can do this as soon as you can see the event, before it is
 confirmed. Pick the occurrences you'll be there for, such as setup or strike, and say how long you can stay: the whole time,
 late, leaving early, or both, with the time. Leave the crew chiefs a note if you need to. It only tells them who to
-expect, and you can change it any time; your hours still come from checking in and out.
+expect, and you can change it any time; your hours still come from checking in and out. Leave `Add it to my calendar`
+ticked to get a calendar invite by email once the event is confirmed, kept up to date if it moves. `I can't make it`
+takes it out again.
+
+Anyone who can see an event can click `Add to my calendar` at the top of its page for the same invite, and `Remove
+from my calendar` to take it out. If you're on the crew, your crew invites already put it in your calendar.
 
 `Home` > `My calls` lists where you're expected, once an event is confirmed: the ones you're crew on, with your call
 time if you were given one, and the ones you signed up for.

@@ -20,7 +20,7 @@ from events import checkin as checkin_rules
 from events import crew, groups
 from events.forms import (BulkCheckinForm, CheckoutHoursForm, CrewCheckinForm, CrewCheckoutForm, CrewFormSet,
                           PositionForm, SignupForm)
-from events.models import BaseEvent, CrewAttendanceRecord, CrewSignup, EventGroup, Position
+from events.models import BaseEvent, CalendarFollow, CrewAttendanceRecord, CrewSignup, EventGroup, Position
 from events.visibility import can_view
 from events.workflow import Refused
 from helpers.challenges import is_officer
@@ -117,16 +117,41 @@ def sign_up(request, id):
     mine = CrewSignup.objects.filter(event=event, person=request.user).first()
     if request.method == 'POST' and 'cancel' in request.POST:
         CrewSignup.objects.filter(event=event, person=request.user).delete()
+        CalendarFollow.objects.filter(event=event, person=request.user).delete()  # the job cancels the entries
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#crew')
-    form = SignupForm(request.POST or None, instance=mine or CrewSignup(event=event, person=request.user))
+    following = CalendarFollow.objects.filter(event=event, person=request.user)
+    form = SignupForm(request.POST or None, instance=mine or CrewSignup(event=event, person=request.user),
+                      initial={'calendar': following.exists() if mine else True})
     if request.method == 'POST' and form.is_valid():
         form.save()
+        if form.cleaned_data['calendar']:
+            CalendarFollow.objects.get_or_create(event=event, person=request.user)
+        else:
+            following.delete()
         messages.success(request, "See you there! The crew chiefs can see you're coming.")
         for moment in form.outside_the_event():
             what = "the occurrences you picked" if form.instance.occurrences.exists() else "the event (%s)" % event.datetime_nice
             messages.warning(request, "%s is outside %s. Check the time if that isn't what you meant." % (when(moment), what))
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#crew')
     return render(request, 'event_signup.html', {'event': event, 'form': form, 'mine': mine})
+
+
+@login_required
+@require_POST
+def follow(request, id):
+    """Add to my calendar, or Remove from my calendar with ``remove``: the invite job (``events/invites.py``) sends the
+    event's entries, or cancels them, on its next run."""
+    event = get_object_or_404(BaseEvent, pk=id)
+    if not can_view(request.user, event):
+        raise PermissionDenied
+    if 'remove' in request.POST:
+        CalendarFollow.objects.filter(event=event, person=request.user).delete()
+        messages.success(request, "Taken out of your calendar. The cancellation comes by email in a few minutes.")
+    else:
+        CalendarFollow.objects.get_or_create(event=event, person=request.user)
+        messages.success(request, "The invite comes by email in a few minutes%s, and stays up to date if the event "
+                                  "changes." % ('' if event.state == 'confirmed' else ', once the event is confirmed'))
+    return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
 
 
 @login_required

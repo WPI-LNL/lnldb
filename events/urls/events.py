@@ -176,7 +176,7 @@ urlpatterns = [
     re_path(r'^add-to-clients/(?P<id>[0-9]+)/$', mkedrm_views.add_to_clients, name="add-to-clients"),
     re_path(r'^enter-worktag/(?P<pk>[0-9]+)/$', flow_views.WorkdayEntry.as_view(), name="worktag-form"),
 
-    re_path(r'^(?P<pk>[0-9]+)/download/ics/$', flow_views.download_ics, name="ics"),
+    re_path(r'^(?P<id>[0-9]+)/calendar/$', crew_views.follow, name="follow"),
 
     re_path(r'^make/(?P<kind>estimate|quote)/(?P<id>[0-9]+)/$', document_views.make_document, name="make-document"),
     re_path(r'^groups/make/(?P<kind>estimate|quote)/(?P<id>[0-9]+)/$', document_views.make_document, {'group': True},

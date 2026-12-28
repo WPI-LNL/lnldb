@@ -35,6 +35,12 @@
             <a class="btn btn-outline-primary" href="{% url "events:edit" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
         {% endpermission %}
     {% endif %}
+    {% if in_calendar != 'crew' %}
+        <form method="post" action="{% url 'events:follow' event.pk %}" class="d-inline">{% csrf_token %}
+            {% if in_calendar %}<button type="submit" name="remove" value="1" class="btn btn-outline-secondary"><i class="bi bi-calendar-x" aria-hidden="true"></i> Remove from my calendar</button>
+            {% else %}<button type="submit" class="btn btn-outline-secondary"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Add to my calendar</button>{% endif %}
+        </form>
+    {% endif %}
     {% comment %}
         The links are events.views.flow._more_links and the steps events.views.steps.buttons. With neither there is no
         menu, and one link with no other buttons needs none.

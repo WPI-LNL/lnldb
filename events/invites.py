@@ -21,6 +21,10 @@ with the next ``SEQUENCE``, and one nobody should have any more a cancellation: 
 they left the crew, unticked *Events I'm on the crew of* or were deactivated, or a part went. Only confirmed events that
 need crew and aren't tests, and only entries that haven't ended. The first run ever records what everyone has and sends
 nothing, so the crews already on events when it starts aren't all emailed at once.
+
+Anyone who can see an event can ask for it in their calendar too (``CalendarFollow``, ``followed``): the event and its
+parts shown on calendars, kept right the same way, and canceled once they can't see it any more. Their crew entries
+take its place while they have any.
 """
 import datetime
 import hashlib
@@ -34,8 +38,9 @@ from django.utils import timezone
 from django.utils.formats import date_format
 
 from data.jobs import each
-from events.models import CrewInvite, EventKind, EventRules, Position, get_host
+from events.models import CalendarFollow, CrewInvite, EventKind, EventRules, Position, get_host
 from events.states import State
+from events.visibility import can_view
 from helpers.challenges import still_here
 
 HOUR = datetime.timedelta(hours=1)
@@ -65,6 +70,7 @@ class Entry:
     free: bool = False
     notes: list = field(default_factory=list)
     sequence: int = 0
+    kind: str = 'crew'
 
     @property
     def until(self):
@@ -115,7 +121,7 @@ class Entry:
 
     def cal_guid(self):
         """One a calendar keeps per person, event and day, so a later invite for the same day replaces it."""
-        return 'crew-%d-%d-%s@lnldb' % (self.event.pk, self.person.pk, self.day.strftime('%Y%m%d'))
+        return '%s-%d-%d-%s@lnldb' % (self.kind, self.event.pk, self.person.pk, self.day.strftime('%Y%m%d'))
 
 
 def _when(piece):
@@ -133,28 +139,11 @@ def entries(person, event, rows=None):
                 .prefetch_related('occurrences__location'))
     if not rows:
         return []
-    rules = EventRules.load()
     jobs = ', '.join(dict.fromkeys(row.job for row in rows))
-    title = '%s: %s' % (jobs, event.event_name)
     tied = {part.pk: part for row in rows for part in row.occurrences.all()}
-    parts = sorted(tied.values() if tied else event.occurrences.select_related('location'), key=lambda p: p.start)
-    pieces = [_piece(part.name, part.start, part.end, part.location or event.location, part) for part in parts]
-    found = []
-    if not tied:
-        window = _piece('The event', event.datetime_start, event.datetime_end, event.location)
-        if event.time_unknown:
-            found.append(Entry(event, person, title, timezone.localdate(event.datetime_start),
-                               timezone.localdate(event.datetime_end), [window], all_day=True,
-                               notes=["The times aren't set yet."]))
-        elif window.end - window.start >= rules.invite_long_hours * HOUR \
-                and not any(window.start <= part.start < window.end for part in parts):
-            note = "Not working time: the exact times come from the event's parts, once it has some."
-            first, last = timezone.localdate(window.start), timezone.localdate(window.end)
-            for day in dict.fromkeys((first, last)):
-                found.append(Entry(event, person, title, day, day, [window], all_day=True, free=True, notes=[note]))
-        else:
-            pieces.append(window)
-    found += _merged(event, person, title, sorted(pieces, key=lambda p: p.start), rules.invite_merge_hours * HOUR)
+    parts = tied.values() if tied else event.occurrences.select_related('location')
+    found = _built(person, event, '%s: %s' % (jobs, event.event_name), parts, whole=not tied, kind='crew',
+                   long_note="Not working time: the exact times come from the event's parts, once it has some.")
     called = min((row.call_time for row in rows if row.call_time), default=None)
     timed = [entry for entry in found if not entry.all_day]
     first = next((entry for entry in timed if entry.end > called), None) if called else None
@@ -164,6 +153,41 @@ def entries(person, event, rows=None):
     elif timed and not any(row.is_chief for row in rows):
         timed[0].notes.insert(0, 'Ask your crew chief when to arrive.')
     return sorted(found, key=lambda entry: (entry.day, entry.all_day is False))
+
+
+def followed(person, event):
+    """The calendar entries of someone who asked for the event in their calendar (``CalendarFollow``): the event and the
+    parts shown on calendars, not crew-only ones such as prep sessions, under the same rules, with no call time."""
+    parts = [part for part in event.occurrences.select_related('location') if part.display_on_cal]
+    return sorted(_built(person, event, event.event_name, parts, whole=True, kind='follow',
+                         long_note="The event runs from the first of these days to the last."),
+                  key=lambda entry: (entry.day, entry.all_day is False))
+
+
+def _built(person, event, title, parts, whole, kind, long_note):
+    """The entries from these parts, and from the event's own window when ``whole``, before any call time."""
+    rules = EventRules.load()
+    parts = sorted(parts, key=lambda part: part.start)
+    pieces = [_piece(part.name, part.start, part.end, part.location or event.location, part) for part in parts]
+    found = []
+    if whole:
+        window = _piece('The event', event.datetime_start, event.datetime_end, event.location)
+        if event.time_unknown:
+            found.append(Entry(event, person, title, timezone.localdate(event.datetime_start),
+                               timezone.localdate(event.datetime_end), [window], all_day=True,
+                               notes=["The times aren't set yet."]))
+        elif window.end - window.start >= rules.invite_long_hours * HOUR \
+                and not any(window.start <= part.start < window.end for part in parts):
+            first, last = timezone.localdate(window.start), timezone.localdate(window.end)
+            for day in dict.fromkeys((first, last)):
+                found.append(Entry(event, person, title, day, day, [window], all_day=True, free=True,
+                                   notes=[long_note]))
+        else:
+            pieces.append(window)
+    found += _merged(event, person, title, sorted(pieces, key=lambda p: p.start), rules.invite_merge_hours * HOUR)
+    for entry in found:
+        entry.kind = kind
+    return found
 
 
 def _piece(name, start, end, place, part=None):
@@ -230,8 +254,16 @@ def wanted(now):
         theirs[row.person, row.event].append(row)
     # shortcut: works out every upcoming crew's entries each run, a few queries an event; fine for a club's few dozen
     # upcoming events, keep a list of changed events if it ever runs slow.
-    return {entry.cal_guid(): entry for (person, event), held in theirs.items()
-            for entry in entries(person, event, held) if entry.until >= now}
+    found = [entry for (person, event), held in theirs.items() for entry in entries(person, event, held)]
+    follows = CalendarFollow.objects.filter(still_here('person__'), event__state=State.CONFIRMED) \
+        .exclude(event__kind__purpose=EventKind.Purpose.TEST).exclude(person__email='') \
+        .filter(Q(event__datetime_end__gte=now) | Q(event__occurrences__end__gte=now)).distinct() \
+        .select_related('person', 'event__location', 'event__lnl_contact')
+    for follow in follows:
+        # Their crew entries cover it; a follow comes back if they leave the crew. Seeing it is asked each time.
+        if (follow.person, follow.event) not in theirs and can_view(follow.person, follow.event):
+            found += followed(follow.person, follow.event)
+    return {entry.cal_guid(): entry for entry in found if entry.until >= now}
 
 
 def send(now=None):
@@ -275,9 +307,13 @@ def _email(person, item, word, cancel=False):
 
     method = 'CANCEL' if cancel else 'REQUEST'
     ics = generate_ics([item], [EventAttendee(item, person)], request=not cancel, cancel=cancel)
-    body = ("Your calendar entry for an event you're on the crew of%s. To stop these, untick Events I'm on the crew "
-            "of in your preferences at %s%s" % (', canceled' if cancel else '', get_host(),
-                                                 reverse('accounts:preferences')))
+    if item.cal_guid().startswith('follow-'):
+        body = ("Your calendar entry for an event you added to your calendar%s. To take it out, press Remove from my "
+                "calendar on its page: %s" % (', canceled' if cancel else '', item.cal_link()))
+    else:
+        body = ("Your calendar entry for an event you're on the crew of%s. To stop these, untick Events I'm on the "
+                "crew of in your preferences at %s%s" % (', canceled' if cancel else '', get_host(),
+                                                          reverse('accounts:preferences')))
     DefaultLNLEmailGenerator('%s: %s' % (word, item.cal_name()), to_emails=[person.email],
                              from_email=settings.EMAIL_FROM_NOREPLY, body=body,
                              attachments=[calendar_part(ics, method, 'invite.ics')]).send()

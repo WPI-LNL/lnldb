@@ -2359,6 +2359,17 @@ class CrewInvite(models.Model):
         return '%s for %s' % (self.summary, self.person)
 
 
+class CalendarFollow(models.Model):
+    """Someone who asked for an event in their calendar (*Add to my calendar*, or the box on a stagehand sign-up). The
+    invite job keeps it there while they can see it (``events/invites.py``). Leaving the sign-up removes it."""
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='calendar_follows')
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='followers')
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['person', 'event'], name='one_follow_per_person_and_event')]
+
+
 @reversion.register()
 class PositionArea(models.Model):
     """The department a crew row covers, and whether they are its lead: one per row (``Position``). Being lead only

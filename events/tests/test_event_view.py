@@ -758,21 +758,6 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("events:files", args=[self.e.pk]), valid_data),
                              reverse("events:detail", args=[self.e.pk]) + '#files')
 
-    def test_ics_download(self):
-        self.setup()
-        self.assertOk(self.client.get(reverse('events:ics', args=[self.e.pk])), 403)
-
-        # The same rule as the event page: view_events, and view_hidden_event as well for a hidden one
-        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
-        self.e.set_visibility('involved')
-        self.e.save()
-        self.assertOk(self.client.get(reverse('events:ics', args=[self.e.pk])), 403)
-        self.e.set_visibility('public')
-        self.e.save()
-
-        resp = self.client.get(reverse('events:ics', args=[self.e.pk]))
-        self.assertEqual(resp.get('Content-Disposition'), "attachment; filename=event.ics")
-
     def test_extras(self):
         self.setup()
 

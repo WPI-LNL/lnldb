@@ -266,6 +266,12 @@ against trainings. Code reads the tier and the department, never a role.
   ended. People who take Slack only still get them. Its first run ever records what everyone has and sends nothing.
   Meeting invites use the same organizer, ``SEQUENCE`` and cancellations (``cal.generate_ics``), as a test send to
   WPI's Outlook showed it needs.
+- *Add to my calendar*, a button on the event page for anyone who can see it (``views.crew.follow``,
+  ``CalendarFollow``), and a box on a stagehand's sign-up, ticked at first, ask the same job for the event in their
+  calendar: the event and its parts shown on calendars, not crew-only ones, kept right the same way, from the time it
+  is confirmed. *Remove from my calendar*, leaving the sign-up, or no longer being able to see the event cancels it.
+  Crew whose invites are on don't see the button: their crew entries already have it, and take the place of a follow
+  while they are on the crew.
 
 ``event.chiefs`` is the event's crew chiefs, and ``crew.chiefs_of(user)`` what someone is chief of. Old crew chiefs were
 moved over by events migration 0056 as chiefs of the category their note named, not ticked as lead. Migration 0061 split
@@ -974,7 +980,7 @@ list, calendar, feeds and API, and stays on members' pages and calendar, marked 
 ``visible_to(user, events)`` filters a list (only the Public ones for someone without ``events.view_events``),
 ``public(events)`` is what a page with no login may show, and
 ``can_view(user, event)`` is the rule for one event's page, and for anything that shows the same details, such as
-its calendar file and its workorder PDF (which also takes ``events.view_event_reports``;
+*Add to my calendar* and its workorder PDF (which also takes ``events.view_event_reports``;
 ``pdfs.views.check_can_view_workorder``). A permission to change events works on
 the ones the person can see, so a view that changes one asks both, and so do its bill, quotes and estimates. Changing a
 group or its crew, reviewing it, duplicating it or sending its documents takes seeing every event in it
@@ -1200,8 +1206,9 @@ gives the feed's address. The public event list has no *Subscribe*.
 Anything shown on a calendar has the ``cal_*`` methods (``cal_name``, ``cal_desc``, ``cal_start``, ``cal_end``,
 ``cal_location``, ``cal_link``, ``cal_guid``), and ``cal_kind``, which of ``cal.KINDS`` it is: an event, a part of one, a
 meeting, office hours or an academic date, which takes in calendar notes as well as WPI's terms and breaks (to a reader
-they are one thing, though notes are typed and terms are worked out). ``cal.generate_ics`` writes the invite in the email to someone put on
-a crew, meeting invites and notices, and the calendar file of one event or meeting.
+they are one thing, though notes are typed and terms are worked out). ``cal.generate_ics`` writes the crews' calendar invites
+(``events/invites.py``), meeting invites and notices, and a meeting's calendar file. An event has no calendar file of its
+own to download: *Add to my calendar* replaced it.
 
 The members have one calendar, the Calendar page. The menu of its *Events* chip is one list of tick boxes: the stages
 (``cal.STAGES``, the status colors, so the menu is the key and the page has no other), occurrences (the kind ``part``),

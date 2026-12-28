@@ -134,8 +134,6 @@ class TimeUnknownTests(ViewTestCase):
         feed = self.client.get(reverse('cal:feed'))
         self.assertContains(feed, 'DTSTART;VALUE=DATE:%d0405' % self.DAY.year)
         self.assertContains(feed, 'DTEND;VALUE=DATE:%d0406' % self.DAY.year)
-        self.assertContains(self.client.get(reverse('events:ics', args=[self.event.pk])),
-                            'DTSTART;VALUE=DATE:%d0405' % self.DAY.year)
         shown = json.loads(self.client.get(reverse('cal:api-public')).content)[0]
         self.assertEqual((shown['allDay'], shown['start'], shown['end']), (True, '%d-04-05' % self.DAY.year, '%d-04-06' % self.DAY.year))
 
