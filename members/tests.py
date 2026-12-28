@@ -124,7 +124,7 @@ class TrainingTests(ViewTestCase):
             with self.subTest(name=name):
                 self.assertQueriesHold(reverse(name), more)
 
-    def test_trainee_is_expired(self):
+    def test_the_expiry_day_itself_still_counts(self):
         # No expiry
         self.assertFalse(self.trainee.is_expired())
 
@@ -149,7 +149,7 @@ class TrainingTests(ViewTestCase):
         other.refresh_from_db()
         self.assertTrue(other.is_valid())
 
-    def test_trainee_is_valid(self):
+    def test_a_record_is_valid_until_it_expires_or_is_revoked(self):
         # Training should be valid if it hasn't been revoked and has not expired
         self.assertTrue(self.trainee.is_valid())
 
@@ -165,7 +165,7 @@ class TrainingTests(ViewTestCase):
 
         self.assertFalse(self.trainee.is_valid())
 
-    def test_trainee_was_valid_on(self):
+    def test_a_record_counted_from_its_session_until_it_expired_or_was_revoked(self):
         # Try date before training
         now = timezone.localdate()
         days_past_2 = now + timedelta(days=-2)
@@ -197,7 +197,6 @@ class TrainingTests(ViewTestCase):
         self.assertTrue(self.trainee.was_valid_on(date(2026, 12, 4)))
 
     def test_training_list(self):
-        # Create some extra data
         training_type2 = models.TrainingType.objects.create(name="Lift Training", description="Lifts!!!")
         training2 = models.Training.objects.create(
             training_type=training_type2, date=timezone.localdate() + timedelta(days=-1), trainer=self.user,
@@ -218,7 +217,6 @@ class TrainingTests(ViewTestCase):
         self.assertOk(self.client.post(reverse("members:training:list")), 405)
 
         # Active members by default; ?who=all for everyone. Each cell shows the person's own expiry.
-        from django.contrib.auth.models import Group
         self.trainee.expiration_date = timezone.localdate() + timedelta(days=200)
         self.trainee.save()
         url = reverse("members:training:list")
@@ -538,7 +536,6 @@ class TrainingTests(ViewTestCase):
         # The fixture a new install loads, and the migration for databases that have an Officer group already
         import importlib
         import json
-        from django.contrib.auth.models import Group
         migration = importlib.import_module('members.migrations.0008_officer_training_permissions')
         wanted = {codename for codename, _, _ in migration.OFFICER_PERMISSIONS}
         with open('fixtures/groups.json', encoding='utf-8') as fixture:
@@ -550,7 +547,7 @@ class TrainingTests(ViewTestCase):
         migration.grant_to_officers(apps, None)
         self.assertTrue(wanted <= set(group.permissions.values_list('codename', flat=True)))
 
-    def test_current_standing(self):
+    def test_the_record_that_counts_is_valid_then_never_expires_then_expires_last(self):
         # Which of a person's records of one type counts
         old_type = self.training_type
         def record(days_ago, expires_in=None, revoked=False):
@@ -588,10 +585,10 @@ class TrainingTests(ViewTestCase):
         self.client.logout()
         self.assertEqual(self.client.get(reverse("members:authorization")).status_code, 302)
 
-    def test_authorization_uses_type_flag(self):
+    def test_only_types_that_authorize_above_stage_list_people_for_cpd(self):
         # Only types flagged as authorizing above-stage access put people on the CPD page
-        self.assertOk(self.client.get(reverse("members:authorization")))
         resp = self.client.get(reverse("members:authorization"))
+        self.assertOk(resp)
         self.assertNotContains(resp, self.user2.email)
 
         self.training_type.authorizes_above_stage = True

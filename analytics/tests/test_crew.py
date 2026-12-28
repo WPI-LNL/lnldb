@@ -1,14 +1,18 @@
 """The Crew tab's charts, on invented events and people: hours, how they are shared, who stays, chiefs and reports."""
 from decimal import Decimal
 
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
 from analytics import crew
+from analytics.models import HourValue
 from analytics.tests.util import Shows
 from events.models import CCReport, CrewAttendanceRecord, Hours, Position
 from events.states import State
 from events.tests.generators import UserFactory
 from finance.tests.test_activity import show, when
+from projection.models import PitInstance, PITLevel, Projectionist
 
 
 class CrewTests(Shows, TestCase):
@@ -31,7 +35,6 @@ class CrewTests(Shows, TestCase):
         self.assertEqual(answer.series[-1].color, crew.GRAY)
 
     def test_what_the_hours_are_worth_goes_by_the_value_in_effect_that_day(self):
-        from analytics.models import HourValue
         answer = self.answer('crew-hours', per='year', picks={'crew': 'worth'})
         self.assertTrue(answer.is_empty)
         self.assertIn('No hourly value typed in yet', answer.empty)
@@ -44,7 +47,6 @@ class CrewTests(Shows, TestCase):
                                                 'General': [0, 0, Decimal('106.50')]})
 
     def test_projectionist_training_is_the_levels_passed_each_year_that_still_stand(self):
-        from projection.models import PITLevel, PitInstance, Projectionist
         first = PITLevel.objects.create(name_short='P1', name_long='Level One', ordering=1)
         second = PITLevel.objects.create(name_short='P2', name_long='Level Two', ordering=2)
         ada, ben = (Projectionist.objects.create(user=user) for user in (self.ada, self.ben))
@@ -117,8 +119,6 @@ class CrewTests(Shows, TestCase):
 
     def test_a_chart_reads_only_what_it_draws_and_the_page_reads_each_part_once(self):
         """One chart's file read everything the tab does: every row of hours on file for a list of trainings."""
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
 
         def asked(key):
             with CaptureQueriesContext(connection) as queries:

@@ -228,9 +228,9 @@ def buy_or_rent(loaded, ask):
         return money(sum((hired[name][year] for year in whole), ZERO) / len(whole))
     types = EquipmentType.objects.all()
     for equipment in types:
-        yearly = in_a_year(equipment.name)
         if equipment.purpose:
             continue  # several sorts in one charge, or one no rule places: nothing anybody could buy
+        yearly = in_a_year(equipment.name)
         if yearly > 0 or equipment.purchase_price is not None:
             rows.append(Buying.of(equipment, yearly))
     rows.sort(key=lambda row: (row.price is None, -row.yearly))

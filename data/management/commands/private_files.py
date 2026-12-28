@@ -58,7 +58,7 @@ class Command(BaseCommand):
         parser.add_argument('--dry-run', action='store_true', help='Say what would happen and change nothing.')
 
     def handle(self, *args, **options):
-        if not getattr(settings, 'MEDIA_ROOT', ''):
+        if not settings.MEDIA_ROOT:
             raise CommandError('Files are not on this server\'s disk, so there is nothing to move.')
         self.dry_run = options['dry_run']
         getattr(self, options['step'].replace('-', '_'))(options)

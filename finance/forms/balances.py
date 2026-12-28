@@ -6,11 +6,10 @@ import datetime
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
-from django.utils.formats import date_format
 
 from finance.checks import check_form
 from finance.forms.fields import finance_form_helper
-from finance.models import (ZERO, BalanceCheckpoint, FundSource, FundTransfer, PartitionCode, dollars,
+from finance.models import (ZERO, BalanceCheckpoint, FundSource, FundTransfer, PartitionCode, date_words, dollars,
                             fiscal_year_bounds, money)
 
 
@@ -76,7 +75,7 @@ class FundTransferForm(forms.ModelForm):
             raise ValidationError(
                 "The books start on %s, and nothing before that counts. To say what each "
                 "fund held on that day, use Opening balances instead."
-                % date_format(self.books_start, 'M j, Y'))
+                % date_words(self.books_start))
         return date
 
     def clean(self):
@@ -133,7 +132,7 @@ class OpeningBalancesForm(forms.Form):
         for account, own, funds, cash, existing in accounts:
             cash_name = 'cash_%s' % account.pk
             self.fields[cash_name] = _money_field(
-                "Workday balance at the end of %s" % date_format(night_before, 'M j, Y'),
+                "Workday balance at the end of %s" % date_words(night_before),
                 help_text='Leave blank if you only have a later balance: enter that as a Workday balance and this is '
                           'worked out from it.',
                 initial=cash)
@@ -187,7 +186,7 @@ class YearCloseForm(forms.Form):
             existing = next((row.checkpoint.balance for row in account.checkpoints
                              if row.checkpoint.as_of == year_end), None)
             self.fields[name] = _money_field(
-                "%s on %s" % (account.code, date_format(year_end, 'M j, Y')), initial=existing,
+                "%s on %s" % (account.code, date_words(year_end)), initial=existing,
                 help_text="Type Workday's balance here. Optional, but it's the only check that no line is missing.")
             self.workday_fields.append((account, name))
 

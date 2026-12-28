@@ -1,6 +1,7 @@
 """Meetings: the list, the meeting page, new and edit (with repeats), attendance, attachments, meeting notices and
 crew lists, and calendar invites to subscribers. ``docs/reference/meetings.rst`` explains the rules."""
 import datetime
+import json
 import logging
 from smtplib import SMTPDataError, SMTPRecipientsRefused
 
@@ -16,9 +17,10 @@ from django.db.models import DateTimeField, ExpressionWrapper, F, Prefetch, Q
 from django.db.models.aggregates import Count
 from django.views.decorators.http import require_POST
 from django.views.generic.edit import DeleteView
-from django.http import HttpResponseRedirect, HttpResponse
+from django.http import HttpResponseRedirect, HttpResponse, JsonResponse
 from django.http.response import Http404
 from django.shortcuts import get_object_or_404, render
+from django.template.loader import render_to_string
 from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -26,6 +28,7 @@ from django.conf import settings
 
 from helpers.challenges import Role, has_role, still_here, with_role
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
+from data.since_opened import mark
 from data.templatetags.lnldb_tags import day, what_to_fix
 from data.views import serve_file
 from emails.generators import DefaultLNLEmailGenerator
@@ -119,12 +122,9 @@ def viewattendance(request, mtg_id):
     """ A meeting's page: who came, its agenda and minutes, files, notices and the events around it """
     context = {}
     perms = ('meetings.view_mtg_attendance',)
-    try:
-        m = Meeting.objects.select_related('meeting_type', 'location').prefetch_related(
-            Prefetch('attendance', get_user_model().objects.order_by('first_name', 'last_name')
-                     .prefetch_related('groups'))).get(pk=mtg_id)
-    except Meeting.DoesNotExist:
-        raise Http404 from None
+    m = get_object_or_404(Meeting.objects.select_related('meeting_type', 'location').prefetch_related(
+        Prefetch('attendance', get_user_model().objects.order_by('first_name', 'last_name')
+                 .prefetch_related('groups'))), pk=mtg_id)
     if not (request.user.has_perms(perms) or
             request.user.has_perms(perms, m)):
         raise PermissionDenied
@@ -228,9 +228,6 @@ def notes(request, mtg_id):
     """The agenda and minutes as the meeting's page draws them, for its script to fetch again every few seconds while it
     is open, so the minutes the Secretary is typing show up (``static/js/meeting-notes.js``). Closed minutes only for those
     who may read them; the same people as the page."""
-    from django.http import JsonResponse
-    from django.template.loader import render_to_string
-
     meeting = get_object_or_404(Meeting, pk=mtg_id)
     if not (request.user.has_perm('meetings.view_mtg_attendance') or
             request.user.has_perm('meetings.view_mtg_attendance', meeting)):
@@ -257,10 +254,6 @@ def autosave(request, mtg_id):
     someone else's: the answer is the box's new mark, which the page puts in its hidden ``opened`` box
     (``data.since_opened``), so Save afterwards doesn't hold back over it either. ``tried`` is the last text the page sent,
     which counts as its own when the answer to that send was lost."""
-    import json
-    from django.http import JsonResponse
-    from data.since_opened import mark
-
     meeting = get_object_or_404(Meeting, pk=mtg_id)
     if not (request.user.has_perm('meetings.edit_mtg') or request.user.has_perm('meetings.edit_mtg', meeting)):
         raise PermissionDenied
@@ -436,7 +429,8 @@ class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteVie
         return super().form_valid(form)
 
 
-def _may_send_notices(request, meeting):
+def _check_may_send_notices(request, meeting):
+    """Refuse someone who may not send this meeting's notices."""
     perms = ('meetings.send_mtg_notice',)
     if not (request.user.has_perms(perms) or request.user.has_perms(perms, meeting)):
         raise PermissionDenied
@@ -464,7 +458,7 @@ def _send_now(request, notice, send, when):
 def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
     """Write a notice and send it now or schedule it; or, with ``notice_id``, change or send one still waiting."""
     meeting = get_object_or_404(Meeting, pk=mtg_id)
-    _may_send_notices(request, meeting)
+    _check_may_send_notices(request, meeting)
     notice = get_object_or_404(model, pk=notice_id, meeting=meeting, send_at__isnull=False) if notice_id else None
     changed_since = None
     if request.method == 'POST':
@@ -515,7 +509,7 @@ def mkccnotice(request, mtg_id, notice_id=None):
 def cancel_notice(request, mtg_id, kind, notice_id):
     """Cancel a scheduled meeting notice or crew list before it goes."""
     meeting = get_object_or_404(Meeting, pk=mtg_id)
-    _may_send_notices(request, meeting)
+    _check_may_send_notices(request, meeting)
     model = MeetingAnnounce if kind == 'notice' else CCNoticeSend
     notice = get_object_or_404(model, pk=notice_id, meeting=meeting, send_at__isnull=False)
     # Taken first, as its page takes it: one the job has just taken is on its way, and is not canceled.

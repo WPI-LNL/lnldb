@@ -202,8 +202,11 @@ def put_in(request, user):
         person=request.person, level=settings.level,
         defaults={'status': Access.ACTIVE, 'ends': request.ends})
     if not made:
-        still = access.held
-        access.ends = max(access.ends, request.ends) if still and access.ends else (None if still else request.ends)
+        # Held access with no end date keeps none
+        if not access.held:
+            access.ends = request.ends
+        elif access.ends:
+            access.ends = max(access.ends, request.ends)
         access.status = Access.ACTIVE
         access.save()
     if settings.reason:

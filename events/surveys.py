@@ -125,13 +125,19 @@ def ratings(events, questions=None, old=None):
     for event, question, score in (SurveyAnswer.objects.filter(response__event__in=ids, score__gte=0)
                                    .values_list('response__event', 'question', 'score')):
         found[event][by_id[question]].append(score)
-    rated = [question for question in questions if question.old_field and question.is_rating]
     for row in PostEventSurvey.objects.filter(event__in=ids) if old is None else old:
-        for question in rated:
+        for question, score in _old_scores(row, questions):
+            found[row.event_id][question].append(score)
+    return found
+
+
+def _old_scores(row, questions):
+    """``(question, score)`` for each rating an old ``PostEventSurvey`` row has, "Not applicable" left out."""
+    for question in questions:
+        if question.old_field and question.is_rating:
             score = getattr(row, question.old_field)
             if score is not None and score >= 0:
-                found[row.event_id][question].append(score)
-    return found
+                yield question, score
 
 
 def average(scores):
@@ -164,11 +170,8 @@ def _results(new, old):
         by_question[question_id].append(score)
     by_question = {question: by_question[question.pk] for question in questions if by_question[question.pk]}
     for row in old:
-        for question in questions:
-            if question.old_field and question.is_rating:
-                score = getattr(row, question.old_field)
-                if score is not None and score >= 0:
-                    by_question.setdefault(question, []).append(score)
+        for question, score in _old_scores(row, questions):
+            by_question.setdefault(question, []).append(score)
     return {
         'people': [row.person for row in (*old, *new)],
         'composites': composites(by_question),

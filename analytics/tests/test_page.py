@@ -10,12 +10,14 @@ from django.contrib.staticfiles import finders
 from django.urls import reverse
 from django.utils.html import escape
 
+from analytics import overview
 from analytics.charts import SERVICE_VALUE_NOTE
 from analytics.reports import activity_trends
 from analytics.tests.util import PageShows, new_client
 from data.tests.util import ViewTestCase
-from events.models import Category
+from events.models import Category, EventKind
 from events.tests.generators import OrgFactory
+from finance import activity
 from finance.tests.test_activity import TODAY, show, when
 
 
@@ -188,7 +190,6 @@ class PageTests(PageShows, ViewTestCase):
                          self.drawn())
 
     def test_more_filters_narrow_every_chart_by_what_only_code_can_say(self):
-        from events.models import EventKind
         def events(**params):
             answer = self.drawn(per='year', **params).get('over-time')  # a chart with nothing to draw isn't there
             return self.total(answer) if answer else 0
@@ -210,7 +211,6 @@ class PageTests(PageShows, ViewTestCase):
 
     def test_what_only_code_can_say_is_asked_of_no_event_older_than_the_page_reads(self):
         """Every event on file was read to narrow a page of three years, which was most of the page's time."""
-        from finance import activity
         self.book(show('Long Ago', when(2019, 9, 10), self.department), self.s2)
         read, real = [], activity.load_any
 
@@ -336,7 +336,6 @@ class PageTests(PageShows, ViewTestCase):
 
     def test_one_charts_csv_loads_the_older_years_only_for_the_chart_that_reads_them(self):
         self.book(show('Long Ago', when(2020, 9, 10), self.student), self.l2)
-        from analytics import overview
         loaded, real = [], overview.load
 
         def load(*args):

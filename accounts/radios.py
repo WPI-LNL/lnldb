@@ -118,7 +118,7 @@ def flagged():
     return set(last.missing.filter(holder__isnull=True, checkout=True)) if last else set()
 
 
-# --- Members' own radios (Phase 4, R15 and R16) -------------------------------------------------------------------
+# --- Members' own radios (R15 and R16) ---------------------------------------------------------------------------
 
 def _managers():
     return get_user_model().objects.filter(still_here(), with_role(Role.REPEATER_MANAGER)).distinct()

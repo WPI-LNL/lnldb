@@ -12,7 +12,6 @@
 //   with an error (meeting-ticked: the dates that were ticked then).
 //   The most dates it lists is the form's data-repeat-most (meetings.forms.REPEAT_LIMIT, less the first).
 // - On Edit, the tick box about emailing the types' lists shows only while the type is another one.
-// It waits for the whole page, as it did when it was written in the page.
 document.addEventListener('DOMContentLoaded', function () {
     'use strict';
     var form = document.querySelector('.lnl-meeting-form');

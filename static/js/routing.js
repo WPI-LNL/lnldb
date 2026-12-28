@@ -290,15 +290,13 @@
     /* A hand-edit of the category releases it from inheritance. Namespaced
        'change.fin-inherit' above is excluded so adopt() does not undo itself. */
     function watchManualEdits($any) {
-        var f = fields($any);
-        $.each([f.category], function (_, $target) {
-            if (!$target.length || $target.data('fin-watched')) { return; }
-            $target.data('fin-watched', true);
-            $target.on('change', function (event) {
-                if (event.namespace === 'fin-inherit') { return; }
-                // The attribute too, as for the fund below
-                $target.removeData('fin-inherited').removeAttr('data-fin-inherited');
-            });
+        var $target = fields($any).category;
+        if (!$target.length || $target.data('fin-watched')) { return; }
+        $target.data('fin-watched', true);
+        $target.on('change', function (event) {
+            if (event.namespace === 'fin-inherit') { return; }
+            // The attribute too, as for the fund below
+            $target.removeData('fin-inherited').removeAttr('data-fin-inherited');
         });
     }
 

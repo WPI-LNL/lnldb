@@ -126,7 +126,7 @@ class SearchEngineTests(ViewTestCase):
         found = self.keys('swing')['events']          # Swing is exact: Fling is not offered
         self.assertEqual(found, [other.pk])
 
-    def test_event_filters(self):
+    def test_events_filter_by_service_dates_and_place(self):
         params = {'service': 'Lighting'}
         self.assertEqual(self.keys('fling', 'events', params)['events'], [self.event.pk])
         self.assertEqual(self.keys('fling', 'events', {'service': 'Sound'}), {})
@@ -450,7 +450,7 @@ class SearchPageTests(ViewTestCase):
         self.assertContains(response, '">1,001</span>', count=3)    # and on the Everything and Clients scopes
         self.assertNotContains(response, '1001')
 
-    def test_nothing_found(self):
+    def test_a_search_that_finds_nothing_says_so(self):
         response = self.client.get(reverse('search'), {'q': 'qwzx'})
         self.assertContains(response, 'Nothing matches')
 
@@ -514,7 +514,7 @@ class QuickSearchTests(ViewTestCase):
         self.assertEqual(data['records'][0]['url'], reverse('meetings:detail', args=[m.pk]) + '#agenda')
         self.assertTrue(data['records'][0]['meta'].endswith('in agenda'))
 
-    def test_respects_permissions(self):
+    def test_quick_search_offers_no_event_without_view_events(self):
         Event2019Factory.create(event_name='Spring Fling')
         data = json.loads(self.client.get(reverse('search-quick'), {'q': 'fling'}).content)
         self.assertEqual(data['records'], [])

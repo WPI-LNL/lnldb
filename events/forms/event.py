@@ -661,9 +661,10 @@ class CopyForm(forms.Form):
             self.fields['visibility'].choices = [
                 (copying.USUAL, "The usual for %s: %s, once it's confirmed" % (
                     event.subtype or event.kind, Visibility(event.default_visibility).label.lower())), *Visibility.choices]
-            self.fields['visibility'].initial = copying.hidden_by_hand(event)
+            hidden = copying.hidden_by_hand(event)
+            self.fields['visibility'].initial = hidden
             self.fields['visibility'].help_text = (
-                "It starts hidden the way the original is. " if copying.hidden_by_hand(event) else "") + \
+                "It starts hidden the way the original is. " if hidden else "") + \
                 "Picking one sets it straight away, and confirming the copy doesn't change it."
         if event is None:
             for name in ('location', 'rescheduled', 'repeat', 'count'):

@@ -15,8 +15,8 @@ from analytics.charts import GRAY, PURPLE
 from analytics.overview import CHARTS
 from analytics.tests.util import Shows
 from events import terms
-from events.models import EventKind, Rental
-from events.tests.generators import OrgFactory
+from events.models import HAS_PROJECTION, BaseEvent, EventKind, Rental, Service, Term
+from events.tests.generators import CategoryFactory, OrgFactory
 from finance.activity import load_work
 from finance.tests.test_activity import TODAY, show, when
 
@@ -24,7 +24,6 @@ class EveryChartTests(Shows, TestCase):
     """What holds for any row of ``CHARTS``, so a new chart is checked without a test of its own."""
 
     def test_an_empty_database_draws_nothing_and_breaks_nothing(self):
-        from events.models import BaseEvent
         BaseEvent.objects.all().delete()
         for term in (None, terms.term_for(TODAY)):
             ask = self.ask(term=term)
@@ -158,8 +157,6 @@ class OverTimeTests(Shows, TestCase):
         self.assertEqual(sum(series.data[-1] for series in answer.series), 4 + sum(range(1, 8)))
 
     def test_an_event_under_two_services_added_up_as_other_is_one_event(self):
-        from events.models import Service
-        from events.tests.generators import CategoryFactory
         extra = [Service.objects.create(longname='Thing %d' % n, base_cost=10,
                                         category=CategoryFactory.create(name='Category %d' % n)) for n in range(5)]
         self.book(show('Everything', when(2026, 2, 11), self.student), *extra)  # C26, the third column
@@ -306,7 +303,6 @@ class LoadWithoutBillsTests(Shows, TestCase):
             valued[0].full_price
 
     def test_more_filters_narrow_the_shows(self):
-        from events.models import HAS_PROJECTION
         self.assertEqual([item.event.pk for item in load_work(today=TODAY, filters=(HAS_PROJECTION,))], [self.film.pk])
 
 
@@ -384,7 +380,6 @@ class LoadTests(Shows, TestCase):
             self.assertIsNotNone(overview.load(self.ask(years=years, count='dollars'))[0].lines)
 
     def test_an_old_term_loads_its_own_days_and_the_year_befores_and_nothing_between_those_and_the_years(self):
-        from events.models import Term
         for year in (2022, 2023):
             Term.objects.create(term='A', year=year, classes_start=datetime.date(year, 8, 24),
                                 classes_end=datetime.date(year, 10, 12))

@@ -504,7 +504,7 @@ something a class can say; the exceptions are a table column's width and what a 
   box around them. A choice of two or three is a ``btn-group`` of ``btn-outline-secondary`` links named by an
   ``lnl-filter-label``, the chosen one ``active`` with ``aria-current="true"``. Straight after the header, the header's line moves under the filters, so they are part of it;
   anywhere else they are a plain row.
-- **An event's schedule:** ``events.views.flow.schedule_by_day`` gives the event page its parts day by day (the list a
+- **An event's schedule:** ``events.views.event_page.schedule_by_day`` gives the event page its parts day by day (the list a
   phone and a printout show) and the blocks, days and hours of its hour-by-hour grid, which
   ``static/js/event-schedule.js`` draws with FullCalendar in the Schedule tab the first time it is shown. It fetches
   FullCalendar and ``lnl-calendar.js`` then too (their addresses are in the grid's ``data-lnl-scripts``), so the event

@@ -22,7 +22,6 @@ from . import api, views
 from .templatetags import slack
 
 
-
 SECRET = 'test-signing-secret'
 
 
@@ -37,7 +36,7 @@ def signed_post(client, payload, secret=SECRET, timestamp=None, **headers):
 
 @override_settings(SLACK_SIGNING_SECRET=SECRET)
 class SlackAPITests(ViewTestCase):
-    def test_event_url_verification(self):
+    def test_slacks_address_check_is_answered_and_a_get_refused(self):
         # Slack may conduct a URL verification handshake to validate our server's identity
         validation_info = {
             "type": "url_verification",
@@ -55,8 +54,7 @@ class SlackAPITests(ViewTestCase):
             {"challenge": "3wXyza4bCd5eFgHIJklM6789N0OP1qrsTUVWxYzaBC23dEFGHI4J"}
         )
 
-    def test_welcome_message(self):
-        # To test this for real, replace "id" with your user ID
+    def test_a_new_member_joining_is_answered(self):
         event_info = {
             "type": "event_callback",
             "event": {
@@ -216,7 +214,7 @@ class ProfileTests(ViewTestCase):
 
 
 class SlackTemplateTags(TestCase):
-    def test_slack_channel_tag(self):
+    def test_a_channel_name_becomes_a_link_and_nothing_else_does(self):
         test_with_channel = "You should totally go join #webdev on Slack!"
         test_without_channel = "Priority #1: Safety"
         self.assertEqual(
@@ -280,7 +278,7 @@ class SlackViews(ViewTestCase):
             api.slack_post('U1', text=name)
         self.assertEqual(post.call_args.kwargs['text'], shown)
 
-    def test_cc_add_message(self):
+    def test_a_crew_chief_is_told_the_call_time_with_both_buttons(self):
         expected = [
             {
                 "type": "section",
@@ -320,7 +318,7 @@ class SlackViews(ViewTestCase):
 
         self.assertEqual(expected, views.cc_add_notification(self.cci))
 
-    def test_cc_report_message(self):
+    def test_a_report_reminder_has_the_button_to_write_it(self):
         expected = [
             {
                 "type": "header",
@@ -362,7 +360,7 @@ class SlackViews(ViewTestCase):
 
         self.assertEqual(expected, views.cc_report_reminder(self.cci))
 
-    def test_event_edited_message(self):
+    def test_an_edit_message_names_the_editor_and_the_fields(self):
         expected = [
             {
                 "type": "section",

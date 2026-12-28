@@ -83,10 +83,9 @@ class OfficerViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
     """ Use this endpoint to get a list of the club's officers """
     serializer_class = OfficerSerializer
     authentication_classes = []
-    lookup_field = 'title'
 
     def list(self, request, *args, **kwargs):
-        # Read once: counting them first to find there are none was a second query.
+        # A list, so finding there are none asks the database nothing more.
         officers = list(self.get_queryset())
         if not officers:
             raise NotFound(detail='Not found', code=404)
@@ -218,9 +217,9 @@ class HourViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
             queryset = queryset.filter(location__name__icontains=location)
         if start is not None and end is not None:
             queryset = queryset.filter(hour_start__lte=end).filter(hour_end__gte=start)
-        if start is not None and end is None:
+        elif start is not None:
             queryset = queryset.filter(hour_start=start)
-        if end is not None and start is None:
+        elif end is not None:
             queryset = queryset.filter(hour_end=end)
         return queryset
 

@@ -27,7 +27,7 @@ def avp_permissions():
 
 
 class FixtureTestCase(TestCase):
-    def test_all(self):
+    def test_every_fixture_loads_and_officers_hold_what_the_avp_does(self):
         null = StringIO()
         for fixture_file in glob("fixtures/*.json"):
             management.call_command('loaddata', fixture_file, stdout=null)

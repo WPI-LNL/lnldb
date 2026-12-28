@@ -10,15 +10,9 @@
     if (!payload) { return; }
 
     /* Colors that follow the page's light or dark mode (lnl-theme.css's tokens). */
-    function token(name) { return window.lnlCssVar ? window.lnlCssVar(name) : ''; }
+    var token = window.lnlCssVar;
     var charts = [];
-
-    var data;
-    try {
-        data = JSON.parse(payload.textContent);
-    } catch (e) {
-        return;
-    }
+    var data = JSON.parse(payload.textContent);
 
     /* As the finance pages write a figure: $0 for nothing, and parentheses
        below zero. */
@@ -39,15 +33,10 @@
     }
 
     /* ---- Tooltips that are not trapped in the canvas -----------------------
-
-       Chart.js 2.x paints its tooltip onto the canvas, so it can never be
-       wider than the canvas it belongs to. The doughnut here is 150px wide
-       and its labels are things like "Supplies - Personal Protection
-       Equipment (PPE): $1,234.56 (12.3%)", so the text ran off the edge
-       and was clipped.
-
-       So it is one absolutely positioned element on <body> instead, sized by
-       its content and kept inside the viewport. */
+       Chart.js 2.x paints its tooltip onto the canvas, so a long label on the
+       narrow doughnut would be cut off at its edge. The tooltip is one
+       absolutely positioned element on <body> instead, sized by its content
+       and kept inside the viewport. */
 
     var tipEl = null;
 
@@ -207,7 +196,7 @@
                         ticks: {
                             beginAtZero: true,
                             fontSize: 11,
-                            callback: function (value) { return compact(value); }
+                            callback: compact
                         },
                         gridLines: { color: token('--lnl-border-soft') }
                     }]

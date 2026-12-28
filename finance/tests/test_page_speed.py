@@ -23,7 +23,7 @@ from django.urls import reverse
 
 from events.models import BaseEvent, EventArbitrary, Rental, Service, ServiceInstance
 from events.tests.generators import CategoryFactory, OrgFactory
-from events.views.flow import _books
+from events.views.event_page import _books
 from finance.billing import STAGES
 from finance import activity
 from finance.balances import Books

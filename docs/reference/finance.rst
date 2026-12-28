@@ -260,8 +260,15 @@ Where                                        What it holds
 :mod:`finance.importers`                     Reading a Workday export into bank lines, and telling a
                                              journal export from the purchase order report
 :mod:`finance.purchase_orders`               The purchase order report: what it would encumber or
-                                             change, and applying that; see *Encumbrances from purchase orders*
-:mod:`finance.suggestions`                   What the queue fills in, and what it only offers
+                                             change, and applying that; see *Encumbrances from purchase
+                                             orders*. A package split by subject (``reading``,
+                                             ``ledger``, ``proposals``, ``review``, ``applying``,
+                                             ``queue``); its ``__init__`` brings every name back
+:mod:`finance.suggestions`                   What the queue fills in, and what it only offers. A package
+                                             split by subject (``basics``, ``memo``, ``funding``,
+                                             ``budgets``, ``sga``, ``routing``, ``events``, ``refunds``,
+                                             ``candidates``, ``answer``, ``encumbrance_matches``); its
+                                             ``__init__`` brings every name back
 :mod:`finance.forms`                         Every form, and the rules that remove a field rather than
                                              validate it. A package split by subject (``fields``,
                                              ``uploads``, ``entries``, ``encumbrances``, ``splits``,
@@ -1025,7 +1032,7 @@ overnight should not import itself in the morning unseen. ``read_staged``
 refuses and deletes one that old when it is confirmed, and the next upload
 purges any left behind. A token is only ever the name of a file straight inside
 that folder: any other name is no staged upload, and is neither read nor
-deleted.
+deleted. ``importers.Staging`` does this.
 
 Two cases skip the question, because it would be asking twice: *Preview only*,
 which is already a request to look and not touch, and a file with no new lines,
@@ -1269,7 +1276,7 @@ on a field inside, since an invisible error is worse than the clutter the fold
 removes.
 
 Two smaller things follow the same logic. Every widget gets ``form-control`` from
-``BaseAllocationForm._style_widgets()``, because Django renders a bare
+``forms.fields.style_widgets()``, because Django renders a bare
 ``<select>``, crispy adds the class itself and django-ajax-selects does its own
 thing, so one row could look like three different form libraries depending on
 the page. And the import drop zone is collapsed behind a button: importing
@@ -4002,7 +4009,8 @@ with ``transfer_books``; or ``python manage.py finance_books check <file>``, the
 ``import <file>``, for a file too big for the web server to take. The upload
 waits in private storage (``finance/books_staged/``) and is deleted once
 imported. One left there for more than a day (``STAGING_HOURS``) can't be
-imported any more, and is deleted when the next file is uploaded.
+imported any more, and is deleted when the next file is uploaded. It is kept by
+the same ``importers.Staging`` as a Workday upload, with its own folder and wait.
 
 1. **The file is read and checked**: it must be a books file of a format this
    lnldb reads (an older one is upgraded first, a newer one refused), and a CSV

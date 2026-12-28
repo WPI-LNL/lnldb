@@ -17,13 +17,8 @@ document.addEventListener('DOMContentLoaded', function () {
         checkboxes.forEach(checkbox => {
             const isAllowed = allowedList.some(item => item.id === parseInt(checkbox.value, 10)) || (opening && checkbox.checked);
             const listItem = checkbox.closest('div');
-
-            if (!isAllowed)  {
-                checkbox.checked = false;
-                if (listItem) listItem.style.display = 'none';
-            } else {
-                if (listItem) listItem.style.display = '';
-            }
+            if (!isAllowed) checkbox.checked = false;
+            if (listItem) listItem.style.display = isAllowed ? '' : 'none';
         });
     }
     const failed = document.createElement('div');

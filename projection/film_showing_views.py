@@ -44,9 +44,11 @@ def film_showing_list(request, errors=None):
         found = found.filter(advertised=advertised == 'yes')
     rows = []
     if request.user.has_perm('projection.add_bulk_events'):
-        rows = [{'key': events[0].pk, 'events': events, 'error': (errors or {}).get(events[0].pk),
-                 'unlisted': film_showings.series_placeholder(events[0].event_name) is not None,
-                 'value': request.POST.get('title-%d' % events[0].pk, '')} for events in film_showings.placeholders(request.user)]
+        for events in film_showings.placeholders(request.user):
+            first = events[0]
+            rows.append({'key': first.pk, 'events': events, 'error': (errors or {}).get(first.pk),
+                         'unlisted': film_showings.series_placeholder(first.event_name) is not None,
+                         'value': request.POST.get('title-%d' % first.pk, '')})
     return render(request, 'film_showings/list.html', {
         'film_showings': Paginator(found, PER_PAGE).get_page(request.GET.get('page')), 'now': timezone.now(),
         'rows': rows, 'firsts': [row['events'][0] for row in rows], 'advertised': advertised, 'counts': counts})
@@ -61,11 +63,12 @@ def film_showing_detail(request, pk):
     # A reviewed night's status says where its bill is (BaseEvent.status): their bills in two queries, not two a night
     prefetch_related_objects([night.event for night in nights if night.event.state == State.REVIEWED],
                              'billings', 'multibillings')
-    seen = set(visible_to(request.user, BaseEvent.objects.filter(pk__in=[s.event_id for s in nights]))
+    seen = set(visible_to(request.user, BaseEvent.objects.filter(pk__in=[night.event_id for night in nights]))
                .values_list('pk', flat=True))
+    shown = [night for night in nights if night.event_id in seen]
     return render(request, 'film_showings/detail.html', {
-        'film_showing': film_showing, 'nights': [s for s in nights if s.event_id in seen],
-        'hidden': len(nights) - len(seen), 'events': [s.event for s in nights if s.event_id in seen]})
+        'film_showing': film_showing, 'nights': shown, 'hidden': len(nights) - len(seen),
+        'events': [night.event for night in shown]})
 
 
 def _day(text):
@@ -110,7 +113,6 @@ def film_showing_edit(request, pk):
     """Change a film showing. A new format is booked on its nights that can still change, and its nights are renamed if that
     was ticked."""
     film_showing = get_object_or_404(FilmShowing, pk=pk)
-    old = film_showing.format
     before = FilmShowing(title=film_showing.title, year=film_showing.year, presents=film_showing.presents,
                          format=film_showing.format)
     form = FilmShowingForm(request.POST or None, request.FILES or None, instance=film_showing).sent_by(request)
@@ -123,9 +125,9 @@ def film_showing_edit(request, pk):
             messages.warning(request, "Choose the poster again before you save.")
     elif form.is_valid():
         form.save()
-        if film_showing.format != old:  # the showings that can still change swap to the new format
-            film_showings.book_format(film_showing, [night.event for night in film_showings.nights_of(film_showing)], old=old,
-                                      editor=request.user)
+        if film_showing.format != before.format:  # the showings that can still change swap to the new format
+            film_showings.book_format(film_showing, [night.event for night in film_showings.nights_of(film_showing)],
+                                      old=before.format, editor=request.user)
         renamed = film_showings.rename_nights(film_showing, before) if form.cleaned_data.get('rename') else 0
         messages.success(request, "Film showing saved." + (" %d night%s renamed." % (renamed, '' if renamed == 1 else 's')
                                                    if renamed else ''))
@@ -169,8 +171,7 @@ def event_film_showing(request, pk):
     """Attach one event, of any kind, to a film, from the event's page: a film on the quad is attached where it is
     booked. An event that already shows a film moves to the one chosen."""
     event = get_object_or_404(visible_to(request.user, BaseEvent.objects.all()), pk=pk)
-    current = Night.objects.filter(event=event).select_related('film_showing').first()
-    current = current.film_showing_id if current else None
+    current = Night.objects.filter(event=event).values_list('film_showing_id', flat=True).first()
     form = EventFilmShowingForm(request.POST or None, initial={'film_showing': current}, user=request.user,
                                 event=event, every=bool(request.GET.get('every')), current=current)
     if request.method == 'POST' and form.is_valid():

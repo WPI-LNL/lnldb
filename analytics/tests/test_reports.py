@@ -8,16 +8,19 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth.models import Permission
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from openpyxl import load_workbook
 
 from analytics import reports
+from analytics.models import EquipmentType, HourValue, KeptReport
 from analytics.reports import REPORTS, activity_trends, work_split
 from analytics.tests.util import PageShows, new_client
 from data.tests.util import ViewTestCase
 from events import terms
-from events.models import BaseEvent, EventArbitrary, EventKind, Hours, Rental
+from events.models import BaseEvent, ClientCategory, Event2019, EventArbitrary, EventKind, Hours, Rental
 from events.tests.generators import OrgFactory, UserFactory
 from finance.models import Billing, MultiBilling, MultiBillingCharge
 from finance.reports import Period, as_csv
@@ -59,7 +62,6 @@ class WorkSplitTests(Catalog, TestCase):
     def test_charged_stands_beside_value_with_a_share_of_its_own(self):
         """Masque's show is SGA-funded here, so it is worth 700 and charged nothing. The department's is charged its
         300, with the 200 of truss hired in for it apart."""
-        from events.models import Event2019
         Event2019.objects.filter(event_name='Masque Show').update(is_sga_funded=True, uses_new_discounts=True)
         concert = Event2019.objects.get(event_name='Concert')
         Event2019.objects.filter(pk=concert.pk).update(uses_new_discounts=True)
@@ -78,7 +80,6 @@ class WorkSplitTests(Catalog, TestCase):
         self.assertLess(stats['Department and outside share'], 50)
 
     def test_outside_clients_stand_apart_once_there_are_any(self):
-        from events.models import ClientCategory
         theater = OrgFactory.create(name='Example Theater', category=ClientCategory.objects.get(counts_as='external'))
         self.book(show('Gala', when(2026, 3, 5), theater), self.s2)
         report = work_split(Period.for_fiscal_year(2026, TODAY), TODAY)
@@ -87,7 +88,6 @@ class WorkSplitTests(Catalog, TestCase):
         self.assertNotIn('Departments and outside clients', rows)
 
     def test_it_warns_until_a_client_counts_as_lnls_own(self):
-        from events.models import ClientCategory
         self.assertIn("counts as LNL's own", self.report.warnings[-1])
         OrgFactory.create(name='The Club', category=ClientCategory.objects.get(counts_as='internal'))
         report = work_split(Period.for_fiscal_year(2026, TODAY), TODAY)
@@ -389,7 +389,6 @@ class PageTests(PageShows, ViewTestCase):
         self.assertEqual(len(self.client.get(row.url).context['report'].sections[0].rows), row.cells['events'])
 
     def test_sga_funded_work_is_on_one_page(self):
-        from events.models import Event2019
         self.allow('view_analytics', 'view_hidden_event')
         self.assertEqual(self.get('sga', fy='2027').context['report'].sections[0].rows, [])
         Event2019.objects.filter(event_name__in=('Fall Show 2', 'Quiet Dinner')).update(
@@ -414,14 +413,12 @@ class PageTests(PageShows, ViewTestCase):
         self.assertEqual(names, [self.student.name, "Events you can't see"])
 
     def test_a_kept_event_activity_says_what_it_counts(self):
-        from analytics.models import KeptReport
         self.allow('view_analytics')
         for measure, words in (('events', 'How many'), ('value', 'Service value')):
             self.client.post(reverse('analytics:keep', args=['activity']) + '?measure=' + measure)
             self.assertTrue(KeptReport.objects.latest('pk').period.endswith(', ' + words))
 
     def test_a_report_can_be_kept_as_it_stands_and_only_read_by_whoever_saw_as_much(self):
-        from analytics.models import KeptReport
         address = reverse('analytics:keep', args=['events']) + '?fy=2027&type=student_org'
         self.assertEqual(self.client.post(address).status_code, 403)
         self.allow('view_analytics')
@@ -454,7 +451,6 @@ class PageTests(PageShows, ViewTestCase):
         self.assertEqual(self.client.get(reverse('analytics:kept', args=[copy.pk])).status_code, 200)
 
     def test_a_kept_copy_is_deleted_by_its_keeper_or_an_officer_who_can_read_it(self):
-        from analytics.models import KeptReport
 
         def made(keeper):
             return KeptReport.objects.create(slug='events', title='Events', period='FY27', filename='events-fy27.csv',
@@ -475,7 +471,6 @@ class PageTests(PageShows, ViewTestCase):
         self.assertFalse(KeptReport.objects.exists())
 
     def test_the_admin_shows_a_kept_copys_figures_to_whoever_may_read_it_on_the_site(self):
-        from analytics.models import KeptReport
         copy = KeptReport.objects.create(slug='events', title='Events', period='FY27', filename='events-fy27.csv',
                                          figures='Event,Service value\nInvented Gala,400.00\n', kept_by=self.user)
         page = reverse('admin:analytics_keptreport_change', args=[copy.pk])
@@ -496,7 +491,6 @@ class PageTests(PageShows, ViewTestCase):
         self.assertContains(self.client.get(page), 'Invented Gala')
 
     def test_the_admins_list_of_kept_copies_is_narrowed_by_what_it_shows(self):
-        from analytics.models import KeptReport
         KeptReport.objects.create(slug='events', title='Events', period='FY27', filename='events-fy27.csv',
                                   figures='Event,Service value\nInvented Gala,400.00\n', kept_by=self.user)
         self.user.is_staff = True
@@ -507,7 +501,6 @@ class PageTests(PageShows, ViewTestCase):
         self.assertEqual(self.client.get(copies, {'figures__contains': 'Gala'}).status_code, 400)
 
     def test_hired_gear_says_how_often_and_who_paid(self):
-        from events.models import Event2019
         self.allow('view_analytics')
         times = self.rows('charges', 'Times rented')
         self.assertEqual(times['Rigging, truss and drape'].cells['y2027'], 1)
@@ -556,7 +549,6 @@ class PageTests(PageShows, ViewTestCase):
         self.assertContains(self.get('clients'), 'data-lnl-find="#report-tables"')
 
     def test_the_crew_report_has_what_the_hours_are_worth_only_once_a_value_is_typed_in(self):
-        from analytics.models import HourValue
         self.allow('view_analytics')
         titles = [section.title for section in self.get('crew').context['report'].sections]
         self.assertNotIn('What the hours are worth', titles)
@@ -581,7 +573,7 @@ class PageTests(PageShows, ViewTestCase):
         Billing.objects.create(event=nobody, date_billed=datetime.date(2026, 9, 7), amount=Decimal('-5'))
         self.allow('view_events')
         for event in (self.film, nobody):
-            event.set_visibility('members') if hasattr(event, 'set_visibility') else None
+            event.set_visibility('members')
         response = self.get('checks')
         self.assertNotContains(response, 'Quiet Dinner')
         self.assertNotContains(response, 'A bill below zero')
@@ -592,7 +584,6 @@ class PageTests(PageShows, ViewTestCase):
             self.assertContains(response, words)
 
     def test_to_check_lists_what_only_a_person_can_put_right(self):
-        from analytics.models import EquipmentType
         self.allow('view_analytics', 'view_hidden_event')
         EventKind.objects.update(needs_crew=True)
 
@@ -612,8 +603,6 @@ class PageTests(PageShows, ViewTestCase):
     def test_event_activity_reads_no_bill_and_no_charge_but_the_gear_hired_in(self):
         """It loaded every event's bills, the events on its multi-bills, its one-off charges and its pull list, and read
         none of them."""
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
         self.allow('view_analytics')
         with CaptureQueriesContext(connection) as queries:
             report = self.get('activity', by='year', measure='value').context['report']

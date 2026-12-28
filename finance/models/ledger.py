@@ -16,7 +16,7 @@ from django.utils.text import get_valid_filename
 
 from data.storage import PrivateFieldFile, PrivateFileField
 from finance.checks import check, note_override
-from finance.models.basics import ZERO, dollars, fiscal_year_bounds, fiscal_year_for, money
+from finance.models.basics import ZERO, annotated_or, dollars, fiscal_year_bounds, fiscal_year_for, money
 from finance.models.funding import FRLineItem, FundingRequest
 from finance.models.projects import ProjectTag
 from finance.models.vocabularies import (
@@ -520,13 +520,8 @@ class ParsedTransaction(models.Model):
         """
         if self.amount is None or self.amount >= 0:
             return ZERO
-        annotated = getattr(self, '_credited', None)
-        if annotated is not None:
-            already = money(annotated)
-        elif self.pk:
-            already = money(self.refunds.aggregate(t=Sum('amount'))['t'])
-        else:
-            already = ZERO
+        already = money(annotated_or(self, '_credited', lambda:
+                self.refunds.aggregate(t=Sum('amount'))['t'] if self.pk else ZERO))
         return max(ZERO, -money(self.amount) - already)
 
     # -- classification -----------------------------------------------------

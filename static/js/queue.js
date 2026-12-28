@@ -9,13 +9,15 @@
        drop zone stays out of the way. Here the link opens it without loading the
        page again, which would lose what is typed in the rows. */
     var $panel = $('#fin-import-panel');
-    $('a.btn[href$="?import=1"]').filter(function () { return $panel.length; })
-        .attr({ 'aria-controls': 'fin-import-panel', 'aria-expanded': String(!$panel.hasClass('is-folded')) })
-        .on('click', function (event) {
-            if (event.ctrlKey || event.metaKey || event.shiftKey) { return; }
-            event.preventDefault();
-            $(this).attr('aria-expanded', String(!$panel.toggleClass('is-folded').hasClass('is-folded')));
-        });
+    if ($panel.length) {
+        $('a.btn[href$="?import=1"]')
+            .attr({ 'aria-controls': 'fin-import-panel', 'aria-expanded': String(!$panel.hasClass('is-folded')) })
+            .on('click', function (event) {
+                if (event.ctrlKey || event.metaKey || event.shiftKey) { return; }
+                event.preventDefault();
+                $(this).attr('aria-expanded', String(!$panel.toggleClass('is-folded').hasClass('is-folded')));
+            });
+    }
 
     /* ---- The per-row fold --------------------------------------------------
        Project, the event a cost was hired in for, the request SGA took money

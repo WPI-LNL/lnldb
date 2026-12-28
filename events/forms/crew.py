@@ -320,8 +320,9 @@ class PositionForm(forms.ModelForm):
         # A chief who has left the club since stays on the events they did
         if tier == Position.CHIEF and person is not None and {'person', 'tier'} & set(self.changed_data) \
                 and not may_be_chief(person):
-            if refused_chief(person):
-                self.add_error('person', refused_chief(person))
+            refused = refused_chief(person)
+            if refused:
+                self.add_error('person', refused)
             else:
                 self.needs_anyway = True
                 if CrewFormSet.ANYWAY not in self.data:

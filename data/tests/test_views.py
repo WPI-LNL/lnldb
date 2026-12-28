@@ -17,7 +17,7 @@ from finance import models as finance_models
 
 
 class DataViewsTestCase(ViewTestCase):
-    def test_maintenance(self):
+    def test_maintenance_page_opens(self):
         self.assertOk(self.client.get(reverse("maintenance")))
 
     def test_the_footer_names_the_version_only_to_someone_signed_in(self):
@@ -48,7 +48,7 @@ class DataViewsTestCase(ViewTestCase):
             # Nothing those files draw. A public page that gains one has to load them again (base.html).
             self.assertIsNone(re.search(r'lnl-picker|results_on_deck|type="(date|time|datetime-local)"|TOTAL_FORMS', page))
 
-    def test_search(self):
+    def test_search_finds_a_member_by_the_start_of_their_name(self):
         self.user.user_permissions.add(Permission.objects.get(codename='search'))
         self.assertOk(self.client.get(reverse("search")))
 

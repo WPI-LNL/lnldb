@@ -74,12 +74,18 @@ def paginate_helper(events, page, sort=None, count=DEFAULT_ENTRY_COUNT):
     return page
 
 
-def _remembered_projection(request, path=None, asked=None):
+def _side_to_bring_back(request, asked):
+    """The Projection choice someone made last time (``remember_projection``), when ``asked`` makes none, or None."""
+    remembered = request.COOKIES.get('projection')
+    return remembered if not asked.get('projection') and remembered in ('only', 'hide') else None
+
+
+def remembered_projection(request, path=None, asked=None):
     """The same address with the Projection choice someone made last time, or None to stay here. ``path`` and ``asked``
     stand for an address the browser hasn't been sent to yet (``old_list``)."""
     asked = request.GET if asked is None else asked
-    remembered = request.COOKIES.get('projection')
-    if not asked.get('projection') and remembered in ('only', 'hide'):
+    remembered = _side_to_bring_back(request, asked)
+    if remembered:
         return HttpResponseRedirect('%s?%s' % (path or request.path, urlencode(dict(asked.dict(), projection=remembered))))
     return None
 
@@ -91,8 +97,8 @@ def _calendar_address(request, key, keep):
     show = cal.show_for_list(request.user, key)
     if show and 'show' not in keep:
         keep['show'] = show
-    remembered = request.COOKIES.get('projection')
-    if not keep.get('projection') and remembered in ('only', 'hide'):
+    remembered = _side_to_bring_back(request, keep)
+    if remembered:
         keep['projection'] = remembered
     return reverse('events:calendar') + ('?' + keep.urlencode() if keep else '')
 
@@ -114,11 +120,11 @@ def _opening(request, asked):
         if asked.get('from') and 'date' not in keep:
             keep['date'] = asked['from']  # opens at the list's first day
         return key, which, HttpResponseRedirect(_calendar_address(request, key, keep))
-    return key, which, _remembered_projection(request, reverse('events:list'), asked)
+    return key, which, remembered_projection(request, reverse('events:list'), asked)
 
 
-def _remember_projection(request, response):
-    """Keep the Projection choice in this address in a cookie, for ``_remembered_projection`` to bring back next time."""
+def remember_projection(request, response):
+    """Keep the Projection choice in this address in a cookie, for ``remembered_projection`` to bring back next time."""
     chosen = request.GET.get('projection')
     if chosen in ('show', 'hide', 'only') and chosen != request.COOKIES.get('projection'):
         response.set_cookie('projection', chosen)
@@ -156,7 +162,7 @@ def event_list(request):
     page = paginate_helper(events, request.GET.get('page'), sort)
     if POSTED in which.columns:
         interest.mark_postings(request.user, page)
-    return _remember_projection(request, render(request, 'events.html', {
+    return remember_projection(request, render(request, 'events.html', {
         'filters_on': filters_on,
         # Whose name is a link to their profile
         'opens': crew.open_chiefs(request.user, page)
@@ -217,13 +223,13 @@ def calendar(request):
         keep = request.GET.copy()
         key = keep.pop('status')[-1]
         return HttpResponseRedirect(_calendar_address(request, key, keep))
-    away = _remembered_projection(request)
+    away = remembered_projection(request)
     if away:
         return away
     show = cal.chips(request, 'everything')
     side = {'hide': 'Event Production', 'only': 'Projection'}.get(request.GET.get('projection'))
     chief = any(chip.kind == cal.NEEDS_CHIEF and chip.ticked for chip in show)
-    return _remember_projection(request, render(request, 'calendar.html', {
+    return remember_projection(request, render(request, 'calendar.html', {
         'feed': request.build_absolute_uri(reverse('cal:feed')),
         # What the Events menu narrows the events to, on the chip itself, so it is never hidden in the menu
         # (lnl-calendar.js says it the same way as the menu changes)

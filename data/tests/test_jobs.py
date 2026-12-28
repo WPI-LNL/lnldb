@@ -144,7 +144,7 @@ class DueTests(TestCase):
         self.assertIn('no such thing', failed.message)
         self.assertEqual((fine.failed, fine.message), (False, 'Did one.'))
 
-    def test_quiet(self):
+    def test_quiet_since_says_when_the_command_last_ran_too_long_ago(self):
         now = at(2027, 1, 4, 9)
         self.assertEqual(jobs.quiet_since(now), 'never')
         jobs.run_due(now)
@@ -164,7 +164,7 @@ class CommandTests(ViewTestCase):
             self.assertIn(name, names)
         self.assertFalse(JobRun.objects.exists())
 
-    def test_runs(self):
+    def test_runs_what_is_due_and_one_job_by_name(self):
         self.call()
         self.assertTrue(JobRun.objects.get(name='mark-events-happened').finished)
         self.assertIsNone(JobRun.objects.get(name='billing-digest').finished)

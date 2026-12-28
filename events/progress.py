@@ -47,7 +47,7 @@ def tab_flags(event, now=None):
 
 def clients_next_step(event, now=None):
     """``next_step`` until the review, in words for its client: where it stands and what LNL needs from them, never what
-    officers still have to do. From the review on it goes by the bill (``views.flow._clients_step``)."""
+    officers still have to do. From the review on it goes by the bill (``views.event_page._clients_step``)."""
     now = now or timezone.now()
     if event.state in SETTLED or event.not_ours:
         return next_step(event, now)

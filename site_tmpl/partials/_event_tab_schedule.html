@@ -2,7 +2,7 @@
 {% load permissionif %}
 {% comment %}
     The event page's Schedule tab: its times and occurrences, the other places it uses and the rain plan. Drawn by
-    uglydetail.html (events.views.flow.viewevent). Needs `event` and `request`, and what _when_and_where
+    uglydetail.html (events.views.event_page.viewevent). Needs `event` and `request`, and what _when_and_where
     gathers.
 {% endcomment %}
 <div id="schedule" class="tab-pane">
@@ -24,7 +24,7 @@
         {% endif %}
     </table>
     {% comment %}
-        Hour by hour on a screen wide enough (event-schedule.js draws the grid from flow.schedule_by_day),
+        Hour by hour on a screen wide enough (event-schedule.js draws the grid from event_page.schedule_by_day),
         and day by day on a phone and on paper, where seven columns can't fit. The calendar's two scripts are named
         here and fetched by event-schedule.js only when the grid is first shown, so the other tabs and a phone
         never download them.

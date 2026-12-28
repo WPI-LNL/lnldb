@@ -54,7 +54,7 @@ def acquire_graph_access_token():
 def search_users(q):
     """Search WPI's directory (Microsoft Graph) by display name."""
     token = acquire_graph_access_token()
-    results = requests.get(
+    return requests.get(
         settings.GRAPH_API_ENDPOINT,
         headers={
             'Authorization': f'Bearer {token}',
@@ -66,7 +66,6 @@ def search_users(q):
         },
         timeout=10
     )
-    return results
 
 
 def _class_year(person):

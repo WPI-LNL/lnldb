@@ -23,7 +23,7 @@ import zoneinfo
 
 class APIViewTest(ViewTestCase):
 
-    def test_officer_endpoint(self):
+    def test_officers_filter_by_title_and_name_and_leave_out_deactivated_accounts(self):
         # Test that we get 404 when there are no officers
         self.assertOk(self.client.get("/api/v1/officers"), 404)
 
@@ -70,7 +70,7 @@ class APIViewTest(ViewTestCase):
         self.assertEqual(self.client.get("/api/v1/officers?title=president&options=class_year").content.decode('utf-8'),
                          '[{"title":"President","name":"Test User","class_year":2020}]')
 
-    def test_hour_viewset(self):
+    def test_office_hours_filter_by_officer_day_place_and_time(self):
         user2 = UserFactory.create(password="123")
         Officer.objects.create(user=self.user, title="President")
         Officer.objects.create(user=user2, title="Vice President")
@@ -154,14 +154,12 @@ class APIViewTest(ViewTestCase):
         found = self.client.get("/api/v1/office-hours").json()
         self.assertEqual([(hour['officer'], hour['day']) for hour in found], [("President", 2)])
 
-    def test_notification_viewset(self):
+    def test_notices_need_the_project_and_page_and_leave_out_expired_ones(self):
         # Test that we get 204 response when no notifications exist
         self.assertOk(self.client.get("/api/v1/notifications?project_id=LNL&page_id=/"), 204)
 
         expired = timezone.datetime.strptime("2020-01-01T00:00:00Z", "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
-        not_expired = timezone.now() + timezone.timedelta(days=15)
-        not_expired = timezone.datetime.strptime(not_expired.strftime("%Y-%m-%dT%H:%M:%SZ"), "%Y-%m-%dT%H:%M:%SZ")\
-            .replace(tzinfo=datetime.timezone.utc)
+        not_expired = (timezone.now() + timezone.timedelta(days=15)).replace(microsecond=0)
 
         # Class I notification (see docs)
         Notification.objects.create(title="Test Notification", message="Some test text", format="notification",
@@ -196,7 +194,7 @@ class APIViewTest(ViewTestCase):
                                          {"project_id": "LNL", "page_id": "/meetings/index.html",
                                           "directory": "/meetings"}).data, default_response)
 
-    def test_events_endpoint(self):
+    def test_events_filter_by_name_place_time_and_id(self):
         # Test that we get 204 response if no events can be found matching query
         self.assertOk(self.client.get("/api/v1/events"), 204)
 
@@ -204,10 +202,8 @@ class APIViewTest(ViewTestCase):
         location1 = Location.objects.create(name="CC Office", building=building)
         location2 = Location.objects.create(name="Dunkin Donuts", building=building)
         now = timezone.now().replace(microsecond=0)
-        time_past = timezone.now() + timezone.timedelta(hours=-1)
-        time_past = time_past.replace(microsecond=0)
-        time_future = timezone.now() + timezone.timedelta(hours=1)
-        time_future = time_future.replace(microsecond=0)
+        time_past = now - timezone.timedelta(hours=1)
+        time_future = now + timezone.timedelta(hours=1)
 
         Event2019Factory.create(event_name="Test Event", location=location1, datetime_start=now,
                                 datetime_end=time_future, description="An event", approved=True)
@@ -269,7 +265,7 @@ class APIViewTest(ViewTestCase):
         # Test getting an event by its ID
         self.assertEqual(self.client.get("/api/v1/events", {"id": "1"}).content.decode('utf-8'), name_response)
 
-    def test_sitemap_endpoint(self):
+    def test_the_sitemap_lists_only_redirects_marked_for_it(self):
         # Check that we get 204 if there are no redirects to return
         self.assertOk(self.client.get('/api/v1/sitemap'), 204)
 
@@ -291,7 +287,7 @@ class APIViewTest(ViewTestCase):
 
 
 class ShapeTests(ViewTestCase):
-    """What the website reads, pinned before the serializers and the events filter were rewritten: none of it may change."""
+    """What the website reads: none of it may change."""
 
     def test_a_notice_has_one_of_three_classes(self):
         from api.serializers import NotificationSerializer

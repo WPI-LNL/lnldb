@@ -82,12 +82,12 @@ def plist(request):
 def plist_detail(request):
     """ Grid view of projectionists and their completed PITs. A deactivated one is only in the plain list """
     users = Projectionist.objects.select_related('user').order_by(*BY_NAME)
-    now = users.filter(still_here('user__')).exclude(ALUMNI)
-    current = now.filter(pitinstances__valid=True).distinct().prefetch_related('pitinstances__pit_level')
+    staying = users.filter(still_here('user__')).exclude(ALUMNI)
+    current = staying.filter(pitinstances__valid=True).distinct().prefetch_related('pitinstances__pit_level')
     return render(request, 'projectionlist_detail.html', {
         'current_users': current,
         'opens': open_profiles(request.user, [projectionist.user for projectionist in current]),
-        'licensed_users': holding(now, PITLevel.Purpose.LICENSE),
+        'licensed_users': holding(staying, PITLevel.Purpose.LICENSE),
         'alumni_users': holding(users, PITLevel.Purpose.LICENSE).filter(ALUMNI),
         'levels': grid_levels(), 'h2': "Projectionists by PIT"})
 
@@ -285,10 +285,7 @@ class PITRequest(LoginRequiredMixin, HasPermMixin, FormView):
         return context
 
     def form_valid(self, form):
-        projectionist = Projectionist.objects.filter(user=self.request.user).first()
-        if projectionist is None:
-            projectionist = Projectionist.objects.create(user=self.request.user)
-        form.instance.projectionist = projectionist
+        form.instance.projectionist = Projectionist.objects.get_or_create(user=self.request.user)[0]
         form.save()
         send_request_notification(form)
         messages.success(self.request, 'Requested. The Head Projectionist will be in touch.')
@@ -405,15 +402,14 @@ def manage_pit_request(request, id):
             changed_since = form.put_back(sent)
         elif form.is_valid():
             form.save()
-            user = form.instance.projectionist.user.email
             pit = form.instance.level.name_long
             requested_date = when(form.instance.scheduled_for)
             message = ("Your PIT request is approved: %s on %s. To reschedule or cancel, use these links.\n\n"
                        "Reschedule: %s\nCancel: %s" % (
                            pit, requested_date, get_host() + reverse("projection:edit-request", args=[id]),
                            get_host() + reverse("projection:cancel-request", args=[id])))
-            email = DefaultLNLEmailGenerator(to_emails=user, subject="PIT scheduled", body=message,
-                                          reply_to=[ClubDetails.load().hp_email])
+            email = DefaultLNLEmailGenerator(to_emails=form.instance.projectionist.user.email, subject="PIT scheduled",
+                                             body=message, reply_to=[ClubDetails.load().hp_email])
             if form.changed_data and form.instance.approved is True and form.instance.projectionist.user.is_active:
                 later(email.send)
             return HttpResponseRedirect(reverse("projection:pit-schedule"))

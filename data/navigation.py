@@ -186,10 +186,10 @@ def _load_groups(user):
 # request to close, left to right, which is the officers' approval and billing
 # work; "All" is the archive and the lists that cut across stages. The names are
 # for this comment only: on the page a line divides the groups, with no heading.
-# Needs a chief sits with Coming up because looking
-# for an event to chief is a crew member's question, not a stage.
-# What each holds is in events/lists.py. Each asks for the permission its list does,
-# so nobody is shown a list that then refuses them.
+# Needs a chief sits with Coming up because looking for an event to chief is a
+# crew member's question, not a stage. What each holds is in events/lists.py.
+# Each asks for the permission its list does, so nobody is shown a list that
+# then refuses them.
 EVENT_VIEWS = [
     Link('Upcoming', 'events:list', 'events.view_events', query={'status': 'upcoming'}, group='soon'),
     Link('Needs a chief', 'events:list', 'events.view_events', query={'status': 'needs-chief'}, group='soon'),
@@ -419,8 +419,7 @@ class _Item:
 
 
 def _view_name(request):
-    match = getattr(request, 'resolver_match', None)
-    return match.view_name if match else None
+    return request.resolver_match.view_name if request.resolver_match else None
 
 
 def find_area(path, view_name=None):

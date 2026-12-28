@@ -25,7 +25,7 @@ from finance.checks import check_form, note_override
 from finance.forms.fields import (FRLineChoiceField, FundSourceSelect, FundingRequestChoiceField,
                                   LineRequestChoiceField, MultiBillChoiceField, ProjectTagChoiceField, QUICK_SELECTS,
                                   RefundTargetChoiceField, RevenueSourceSelect, cross_year_problem, finance_form_helper,
-                                  fr_request_mismatch, offer_fr_lines, open_fr_lines)
+                                  fr_request_mismatch, offer_fr_lines, open_fr_lines, style_widgets)
 from finance.models import (FundingRequest, FundSource, MultiBilling, ParsedTransaction, ProjectTag, RevenueSource,
                             SpendCategory, current_fiscal_year, dollars, event_passthrough_category, fiscal_year_for,
                             line_charge_problem, money, own_fund_for_account, refund_window, summed_money)
@@ -165,7 +165,7 @@ class BaseAllocationForm(forms.ModelForm):
             source.widget = RevenueSourceSelect()
             source.widget.choices = source.choices
 
-        self._style_widgets()
+        style_widgets(self)
         self._narrow_fr_lines()
         self._apply_direction_rules()
         self._seat_fr_pickers()
@@ -174,26 +174,6 @@ class BaseAllocationForm(forms.ModelForm):
         self._seed_description()
         # Last, so it only ever fills fields that survived the steps above.
         self._prefill_from_workday()
-
-    def _style_widgets(self):
-        """
-        Put ``form-control`` on every text-like widget, ``form-select`` on a select.
-
-        Django renders a bare ``<select>``, crispy adds the class itself, and
-        django-ajax-selects does its own thing, so without this the same field
-        would look different from page to page. A tick box gets ``form-check-input``, and
-        a file input is left alone: Bootstrap's ``form-control`` is wrong for both. A select needs Bootstrap 5's
-        ``form-select``, which draws its arrow; ``form-control`` hides it.
-        """
-        for field in self.fields.values():
-            widget = field.widget
-            if isinstance(widget, (forms.FileInput, forms.RadioSelect, forms.HiddenInput)):
-                continue
-            existing = widget.attrs.get('class', '')
-            wanted = ('form-check-input' if isinstance(widget, forms.CheckboxInput)
-                      else 'form-select' if isinstance(widget, forms.Select) else 'form-control')
-            if wanted not in existing.split():
-                widget.attrs['class'] = (existing + ' ' + wanted).strip()
 
     # -- fiscal year --------------------------------------------------------
     def _entry_fiscal_year(self):

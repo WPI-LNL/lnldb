@@ -38,7 +38,7 @@ from finance.locks import locks_books
 from finance.models import (FundSource, MultiBilling, ParsedTransaction, ProjectTag, SpendCategory,
                             TransactionStatus, money)
 from finance.reports import Period, csv_cell
-from finance.views.shared import EDIT_BOOKS, say_form_errors, say_refused
+from finance.views.shared import EDIT_BOOKS, counted, say_form_errors, say_refused
 from helpers.util import row_id
 
 #: The columns that start hidden, by their ``data-col`` in the template. The
@@ -409,7 +409,7 @@ def bulk_action(request):
             updated += 1
 
     if updated:
-        messages.success(request, "Updated %s entr%s." % (updated, 'y' if updated == 1 else 'ies'))
+        messages.success(request, "Updated %s." % counted(updated, 'entry', 'entries'))
     say_refused(request, refused, cause='change')
     return HttpResponseRedirect(redirect_to)
 
@@ -429,9 +429,9 @@ def _entries_to_change(request, entries, action, value):
         if alone:
             messages.warning(
                 request,
-                "%s refund%s skipped: a refund is charged where its purchase is. Change the "
+                "%s skipped: a refund is charged where its purchase is. Change the "
                 "purchase, and its refunds follow."
-                % (len(alone), ' was' if len(alone) == 1 else 's were'))
+                % counted(len(alone), 'refund was', 'refunds were'))
         entries = [e for e in entries if not e.refund_of_id]
 
     # Expense routing on a revenue row is refused by a database constraint, so
@@ -442,9 +442,9 @@ def _entries_to_change(request, entries, action, value):
         if wrong_direction:
             messages.warning(
                 request,
-                "%s revenue entr%s skipped: a spend category is expense routing and cannot "
+                "%s skipped: a spend category is expense routing and cannot "
                 "be used on money coming in."
-                % (len(wrong_direction), 'y was' if len(wrong_direction) == 1 else 'ies were'))
+                % counted(len(wrong_direction), 'revenue entry was', 'revenue entries were'))
             entries = [e for e in entries if not e.is_revenue]
 
     if action == 'fund_source':
@@ -455,9 +455,9 @@ def _entries_to_change(request, entries, action, value):
         if pinned:
             messages.warning(
                 request,
-                "%s entr%s skipped: they are charged to a funding request, or are SGA's "
+                "%s skipped: they are charged to a funding request, or are SGA's "
                 "payment for one, so the fund has to stay as it is."
-                % (len(pinned), 'y was' if len(pinned) == 1 else 'ies were'))
+                % counted(len(pinned), 'entry was', 'entries were'))
             entries = [e for e in entries
                        if not (e.fr_line_target_id or e.funding_request_id)]
 
@@ -471,7 +471,7 @@ def _entries_to_change(request, entries, action, value):
         if blocked:
             messages.warning(
                 request,
-                "%s entr%s left Pending: their Workday lines still have money left to settle."
-                % (len(blocked), 'y was' if len(blocked) == 1 else 'ies were'))
+                "%s left Pending: their Workday lines still have money left to settle."
+                % counted(len(blocked), 'entry was', 'entries were'))
         entries = allowed
     return entries

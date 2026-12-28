@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from events.models import BaseEvent, EventArbitrary, PullItem, Rental
 from events.states import WENT_AHEAD
+from finance.calculators import event_prices
 from finance.models import ZERO, MultiBilling, MultiBillingCharge, fiscal_year_for, money, started_between
 from finance.reports import plural
 
@@ -177,7 +178,6 @@ def _on_multibills(events):
 
 def bill_totals(bills):
     """What the events on each of these multi-bills come to, which a percentage on it is of. Priced all at once."""
-    from finance.calculators import event_prices
     on = list(MultiBilling.objects.filter(pk__in=bills).order_by().values_list('pk', 'events')) if bills else []
     prices, totals = event_prices({event for _, event in on if event is not None}), Counter()
     for bill, event in on:

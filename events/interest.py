@@ -329,11 +329,14 @@ def candidates(position, user):
         done = done.filter(areas__category=department)
     times = dict(done.order_by().values_list('person').annotate(Count('pk')))
     week_of, coming = weeks_of(people, {None: (position.event.datetime_start, {position.event_id})}, user)[None]
-    return [{
-        'interest': interest, 'person': interest.person,
-        'warning': (crew.refused_chief(interest.person) or NOT_A_CHIEF % interest.person)
-                   if position.is_chief and interest.person_id not in chiefs else '',
-        'refused': crew.refused_chief(interest.person) if position.is_chief and interest.person_id not in chiefs else '',
-        'times': times.get(interest.person_id, 0),
-        'trainings': valid_trainings(interest.person),
-        'week': week_of[interest.person_id], 'coming': coming[interest.person_id]} for interest in interests]
+    found = []
+    for interest in interests:
+        warned = position.is_chief and interest.person_id not in chiefs
+        refused = crew.refused_chief(interest.person) if warned else ''
+        found.append({
+            'interest': interest, 'person': interest.person,
+            'warning': (refused or NOT_A_CHIEF % interest.person) if warned else '', 'refused': refused,
+            'times': times.get(interest.person_id, 0),
+            'trainings': valid_trainings(interest.person),
+            'week': week_of[interest.person_id], 'coming': coming[interest.person_id]})
+    return found

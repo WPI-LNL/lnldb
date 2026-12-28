@@ -16,7 +16,7 @@
     if (typeof Chart === 'undefined') { return; }
     var drawn = [];
 
-    function token(name) { return window.lnlCssVar ? window.lnlCssVar(name) : ''; }
+    var token = window.lnlCssVar;
 
     /* As the site writes a figure: $0 for nothing, and parentheses below zero. */
     function money(value) {
@@ -378,7 +378,7 @@
     }
 
     /* Before the charts are made, so their tooltips get the page's font as well. */
-    if (window.lnlThemeCharts) { window.lnlThemeCharts(); }
+    window.lnlThemeCharts();
     drawAll(document.getElementById('analytics-charts'));
 
     /* ---- The page drawn again in place -----------------------------------

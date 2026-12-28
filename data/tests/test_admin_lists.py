@@ -33,7 +33,7 @@ class AdminListTests(ViewTestCase):
                 reverse('admin:%s_%s_changelist' % (model._meta.app_label, model._meta.model_name)),
                 lambda rows: [make(next(self.number)) for _ in range(rows)])
 
-    def test_events_lists(self):
+    def test_events_lists_ask_no_more_as_they_grow(self):
         noon, one = datetime.time(12), datetime.time(13)
         lighting = CategoryFactory.create(name='Lighting')
         self.holds(Hours, lambda n: Hours.objects.create(event=Event2019Factory.create(), user=UserFactory.create(), hours=1))
@@ -73,7 +73,7 @@ class AdminListTests(ViewTestCase):
             lambda rows: [Permission.objects.create(name='Extra', codename='extra_%d' % n, content_type=next(kinds))
                           for n in range(rows)])
 
-    def test_radio_lists(self):
+    def test_radio_lists_ask_no_more_as_they_grow(self):
         def radio(n):
             return Radio.objects.create(name='Radio %d' % n, owner=UserFactory.create(), holder=UserFactory.create())
         self.holds(Radio, radio)
@@ -81,7 +81,7 @@ class AdminListTests(ViewTestCase):
             self.holds(log, lambda n: log.objects.create(
                 kind=log.KINDS[0][0], radio=radio(n), by=UserFactory.create(), to=UserFactory.create()))
 
-    def test_card_and_key_lists(self):
+    def test_card_and_key_lists_ask_no_more_as_they_grow(self):
         def ring(n):
             return KeyRing.objects.create(label='Ring %d' % n, owner=UserFactory.create(), holder=UserFactory.create())
         self.holds(TempCard, lambda n: TempCard.objects.create(label='Card %d' % n, holder=UserFactory.create()))
@@ -89,7 +89,7 @@ class AdminListTests(ViewTestCase):
         self.holds(BoxEvent, lambda n: BoxEvent.objects.create(
             kind=BoxEvent.OUT, ring=ring(n), by=UserFactory.create(), to=UserFactory.create()))
 
-    def test_overrides_and_film_showings(self):
+    def test_overrides_and_film_showings_ask_no_more_as_they_grow(self):
         event = ContentType.objects.get(app_label='events', model='baseevent')
         self.holds(RuleOverride, lambda n: RuleOverride.objects.create(
             content_type=event, object_id=n, rule='a-rule', message='Said', reason='Because',

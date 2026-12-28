@@ -156,8 +156,7 @@ class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
         return {}
 
     def done(self, form_list, **kwargs):
-        form_data = [form.cleaned_data for form in form_list]
-        contact_info = form_data[1]
+        contact_info = form_list[1].cleaned_data
         for form in form_list:
             form.save()
         if any(contact_info[name] for name in ('address', 'line_2', 'city', 'state')):

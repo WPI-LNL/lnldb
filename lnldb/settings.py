@@ -523,10 +523,9 @@ PERMISSION_REPLACE_BUILTIN_IF = False
 def reverse_noexcept(url, args=None, kwargs=None):
     """``reverse``, or ``#`` for a link that doesn't resolve, so a bad @mention in Markdown doesn't break a page."""
     try:
-        url_out = reverse(url, args=args, kwargs=kwargs)
+        return reverse(url, args=args, kwargs=kwargs)
     except NoReverseMatch:
-        url_out = "#"
-    return url_out
+        return "#"
 
 
 # Markdown: @username and @<event id> become links.

@@ -23,6 +23,8 @@ from django.db.models import Count, Max, Prefetch, Q, Sum, prefetch_related_obje
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
+# activity imports this module too, so its names are read as activity.<name> when called, not copied here.
+from finance import activity
 from finance.models import (ZERO, Billing, ClientType, FundBehaviour, FundingRequest, MultiBilling,
                             ParsedTransaction, as_lists, books_start_date, client_of, client_type_for,
                             fiscal_year_bounds, held, local_day, money, no_bill_needed_for, request_charges,
@@ -277,11 +279,9 @@ def service_mix(fiscal_year=None, is_projection=None, rows=None, prices=None):
     ``prices`` is :func:`finance.activity.service_prices` of the rows' events,
     for a reader that shares out several years.
     """
-    from finance.activity import service_prices
-
     rows = revenue_rows(fiscal_year, is_projection) if rows is None else rows
     if prices is None:
-        prices = service_prices({row['event'].pk for row in rows if row['event'] is not None})
+        prices = activity.service_prices({row['event'].pk for row in rows if row['event'] is not None})
 
     totals = {}
     for row in rows:
@@ -413,17 +413,15 @@ def event_prices(event_ids, prices=None, loaded=()):
     dozen queries however many events there are. A price that cannot be worked
     out is $0, not a crash on a finance page.
     """
-    from finance.activity import Prices, event_price, priced_shows
-
-    prices = Prices() if prices is None else prices
+    prices = activity.Prices() if prices is None else prices
     wanted = set(event_ids) - set(prices)
     if not wanted:
         return prices
     book = prices.book
     loaded = [event for event in loaded if event.pk in wanted]
-    for event in chain(loaded, priced_shows(Q(pk__in=wanted - {event.pk for event in loaded}))):
+    for event in chain(loaded, activity.priced_shows(Q(pk__in=wanted - {event.pk for event in loaded}))):
         try:
-            prices[event.pk] = money(event_price(event, book))
+            prices[event.pk] = money(activity.event_price(event, book))
         except Exception:
             # Not a crash on a page about other events too, but $0 is also its share of a multi-bill's payment
             logger.exception("Event %s could not be priced, so it counts as $0", event.pk)
@@ -455,8 +453,6 @@ def split_by_price(multibilling, amount, prices=None):
     the way :func:`multibill_shares` shares out the bill. ``prices`` is an
     :func:`event_prices` dict to read the events' prices from and add to.
     """
-    from finance.activity import _allocate
-
     events = sorted(multibilling.events.all(), key=lambda e: e.pk)
     if not events:
         return {}
@@ -469,7 +465,7 @@ def split_by_price(multibilling, amount, prices=None):
     # The cents go by largest remainder, so a free event gets exactly nothing.
     sign = -1 if amount < 0 else 1
     return {event.pk: sign * share
-            for event, share in zip(events, _allocate(abs(amount), weights))}
+            for event, share in zip(events, activity._allocate(abs(amount), weights))}
 
 
 #: A payment linked to a multi-bill or to one event: what makes income event billing.
@@ -561,8 +557,6 @@ def event_billed(event, _cache=None):
     when it was never billed. See the section comment for why it is the most
     recent bill rather than the total of them.
     """
-    from finance.activity import Prices
-
     latest = latest_bill(event)
     if latest is None:
         return None, None
@@ -570,7 +564,7 @@ def event_billed(event, _cache=None):
         return money(latest.amount), 'bill'
     cache = {} if _cache is None else _cache
     if latest.pk not in cache:
-        cache[latest.pk] = multibill_shares(latest, cache.setdefault('prices', Prices()))
+        cache[latest.pk] = multibill_shares(latest, cache.setdefault('prices', activity.Prices()))
     return cache[latest.pk].get(event.pk, ZERO), 'multibill'
 
 
@@ -643,11 +637,9 @@ def multibill_owed(multibills, cache, day=None):
     them, each in proportion to what it is short. ``cache`` is
     :func:`event_billed`'s, and ``day`` counts only what had arrived by then.
     """
-    from finance.activity import Prices
-
     multibills = list(multibills)
     wanted = {bill.pk: bill for bill in multibills if ('owed', bill.pk) not in cache}
-    prices = cache.setdefault('prices', Prices())
+    prices = cache.setdefault('prices', activity.Prices())
     received = received_by_event({event.pk for bill in wanted.values() for event in bill.events.all()}, prices, day) \
         if wanted else {}
     for pk, bill in wanted.items():
@@ -682,12 +674,10 @@ def _share_of_bill_rentals(event, multibill, cache):
     shared out as the bill is: a whole run of shows can be billed for it
     once, rather than each show for its own.
     """
-    from finance.activity import Prices
-
     key = ('rentals', multibill.pk)
     if key not in cache:
         on_bill = multibill.rental_charges_total()
-        cache[key] = (split_by_price(multibill, on_bill, cache.setdefault('prices', Prices()))
+        cache[key] = (split_by_price(multibill, on_bill, cache.setdefault('prices', activity.Prices()))
                       if on_bill else {})
     return cache[key].get(event.pk, ZERO)
 
@@ -719,8 +709,6 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     event that ran before then has no payment in the ledger to find, so its
     bill marked paid is not flagged for lacking one.
     """
-    from finance.activity import CLIENT_GROUPS, _rental_fee
-
     received = money(sums.get('received'))
     costs = -money(sums.get('costs'))
     sga_funded = -money(sums.get('sga_costs'))
@@ -735,7 +723,7 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     rentals_billed = sum((money(r.totalcost) for r in rentals), ZERO)
     # Asked only of a show that hired something in: its price list, which has
     # the fee, is loaded only for those.
-    rental_fee = money(_rental_fee(event, rentals)) if rentals else ZERO
+    rental_fee = money(activity._rental_fee(event, rentals)) if rentals else ZERO
     bill = latest_bill(event)
     bill_rentals = _share_of_bill_rentals(event, bill, cache) if billed_source == 'multibill' else ZERO
     rentals_billed += bill_rentals
@@ -779,7 +767,7 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     return {
         'event': event,
         'client': org.retname if org else '',
-        'client_type': CLIENT_GROUPS[ClientType(kind)],  # the group in the reports' words
+        'client_type': activity.CLIENT_GROUPS[ClientType(kind)],  # the group in the reports' words
         'billed': billed,
         'billed_source': billed_source,
         'received': received,
@@ -836,9 +824,7 @@ def event_financials(event, is_projection=None, prices=None):
     the partition, as the filter bar does everywhere else. ``prices`` is a
     :class:`finance.activity.Prices` to share with the rest of the page.
     """
-    from finance.activity import Prices
-
-    prices = Prices() if prices is None else prices
+    prices = activity.Prices() if prices is None else prices
     entries = ParsedTransaction.objects.all()
     if is_projection is not None:
         entries = entries.filter(is_projection=is_projection)
@@ -969,9 +955,7 @@ def billing_totals(fiscal_year=None, is_projection=None, since=None, today=None,
     loading an event: ``billed``, ``owed``, ``unpaid`` (how many events are
     owed on) and ``oldest``, the most days one of them has been owed.
     """
-    from finance.activity import Prices
-
-    cache = {'prices': Prices() if prices is None else prices}
+    cache = {'prices': activity.Prices() if prices is None else prices}
     sums, event_ids = _sums_by_event(fiscal_year, is_projection, True, since, None, cache['prices'])
     billed = _billed_by_event(event_ids, sums, cache).values()
     unpaid = [(owed, bill) for _, owed, bill in billed if owed > 0]
@@ -1004,11 +988,9 @@ def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False,
     onto its bills from the bills themselves, not through the event.
     """
     from events.models import Event2019
-    from finance.activity import Prices
-
     # One price for each event, however many of the figures below share a
     # multi-bill out by them.
-    cache = {'prices': Prices() if prices is None else prices}
+    cache = {'prices': activity.Prices() if prices is None else prices}
     sums, event_ids = _sums_by_event(fiscal_year, is_projection, include_unlinked, since, between, cache['prices'])
     if flag is not None:
         event_ids = _flagged(event_ids, sums, flag, cache)

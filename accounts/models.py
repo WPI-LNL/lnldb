@@ -105,27 +105,13 @@ class User(AbstractUser):
         return (first + shown + last).strip()
 
     def has_perm(self, perm, obj=None):
-        """
-        Returns True if the user has the specified permission. This method
-        queries all available auth backends, but returns immediately if any
-        backend returns True. Thus, a user who has permission from a single
-        auth backend is assumed to have permission in general. If an object is
-        provided, permissions for this specific object are checked.
-
-        This differs from the default in that superusers, while still having
-        every permission, will be allowed after the logic has executed. This
-        helps with typos in permission strings. The logic only looks for
-        typos where permission names are checked (with DEBUG on), so
-        elsewhere a superuser is allowed without asking the backends, which
-        would load the whole permission table for an answer nobody reads.
-        """
+        """Django's check, but where permission names are checked (with DEBUG on) a superuser's checks still go to the
+        backends, so a typo in a permission name fails there. Elsewhere a superuser is allowed without asking, which would load
+        the whole permission table for an answer nobody reads."""
         if self.is_active and self.is_superuser and not settings.PERMISSION_CHECK_PERMISSION_PRESENCE:
             return True
         has_perm = _user_has_perm(self, perm, obj)
-        if self.is_active and self.is_superuser:
-            return True
-        else:
-            return has_perm
+        return (self.is_active and self.is_superuser) or has_perm
 
     def may_change_login(self, person):
         """Whether this user may change someone's email, which *Forgot password?* writes to: their own, or that of
@@ -171,8 +157,7 @@ class User(AbstractUser):
         # The first of these they are in, highest standing first
         standing = next((role.label for role in (Role.OFFICER, Role.ACTIVE, Role.ASSOCIATE, Role.AWAY, Role.INACTIVE)
                          if any_has_role(groups, role)), 'Unaffiliated')
-        out_str = ('Alum ' if any_has_role(groups, Role.ALUMNI) else '') + standing
-        return out_str
+        return ('Alum ' if any_has_role(groups, Role.ALUMNI) else '') + standing
 
     @property
     def all_orgs(self):
@@ -359,8 +344,6 @@ class RadioMove(Model):
 
 
 class GroupRoleManager(Manager):
-    """``GroupRole.objects``."""
-
     def get_by_natural_key(self, role, *group):
         """For loading fixtures: a role only one group has is moved to the fixture's group, not given to both."""
         return self.get(role=role) if role not in SHARED_ROLES else self.get(role=role, group__name=group[0])

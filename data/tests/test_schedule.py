@@ -1,5 +1,5 @@
 """
-The event page's Schedule tab (``events.views.flow.schedule_by_day``): its parts day by day, and what its hour-by-hour
+The event page's Schedule tab (``events.views.event_page.schedule_by_day``): its parts day by day, and what its hour-by-hour
 grid draws; and the times-of-a-day filter its list uses (``timerange`` in ``lnldb_tags``).
 """
 import datetime
@@ -12,7 +12,7 @@ from model_bakery import baker
 from data.templatetags.lnldb_tags import timerange
 from data.tests.util import ViewTestCase
 from events.tests.generators import Event2019Factory
-from events.views.flow import schedule_by_day
+from events.views.event_page import schedule_by_day
 
 
 def at(day, hour, minute=0):

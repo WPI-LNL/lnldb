@@ -87,7 +87,7 @@ def join(event, group, user, keep_place=False, take_crew=True):
             raise Refused(refusal)
         if group.location_id and not keep_place:
             event.location = group.location
-        event.lnl_own = group.lnl_own
+        share_payment(event, group)
         group.forget_review()
     elif event.closed:
         raise Refused("%s is closed. Reopen it first." % event.event_name)
@@ -95,8 +95,9 @@ def join(event, group, user, keep_place=False, take_crew=True):
         raise Refused("%s is on its group's bill." % event.event_name)
     elif event.group_id and event.group.one_survey and event.group.survey_sent:
         event.survey_sent = True  # its requester was asked with the group, so the survey job leaves it alone
+    if group is None:
+        event.billed_in_bulk = False
     event.group = group
-    event.billed_in_bulk = bool(group is not None and event.kind.billable and not group.lnl_own)
     event.save()
     if group is not None and take_crew:
         join_group(event)

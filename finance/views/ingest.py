@@ -21,7 +21,6 @@ from django.db import IntegrityError, transaction
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
-from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 
 from events.models import BaseEvent
@@ -43,13 +42,13 @@ from finance.importers import (PURCHASE_ORDERS, ImportError_, discard_staged, ex
 from finance.locks import lock_books, locks_books
 from finance.models import (ZERO, Billing, Encumbrance, FundingRequest, FundTransfer,
                             MultiBilling, ParsedTransaction, TransactionStatus, WorkdayTransaction,
-                            dollars, fiscal_year_for, money)
+                            date_words, dollars, fiscal_year_for, money)
 from finance.purchase_orders import (POLineIndex, apply_review, build_review, encumbrance_date,
                                      give_back_to_encumbrance, obligations_check, open_po_lines,
                                      po_line_description, read_purchase_orders, twin_encumbrance, workday_status)
 from finance.suggestions import (SUGGESTED_FIELDS, Candidates, active_suggestion_rules, encumbrance_match_options,
                                  open_encumbrances, suggest_all, suggest_description, suggest_refund_targets)
-from finance.views.shared import EDIT_BOOKS, SETTLE_BOOKS, name_a_few, say_form_errors, say_refused
+from finance.views.shared import EDIT_BOOKS, SETTLE_BOOKS, counted, name_a_few, say_form_errors, say_refused
 from helpers.util import row_id, row_ids
 
 #: Where a staged upload's details live between the two halves of an import.
@@ -260,7 +259,7 @@ def _report_import(request, result, dry_run=False):
             "No spend category rule covers %s. Add one under Spend category suggestion "
             "rules in the admin and those lines will fill themselves in: %s"
             % ("these Workday categories" if len(unmapped) > 1 else "this Workday category",
-               name_a_few(("%s (%s line%s)" % (name, count, '' if count == 1 else 's')
+               name_a_few(("%s (%s)" % (name, counted(count, 'line'))
                            for name, count in unmapped), PREVIEW_ROWS)))
 
     if result.unmapped_headers:
@@ -931,7 +930,7 @@ def encumbrance(request, pk=None):
         twin = twin_encumbrance(description, total) if form_ok and instance is None and total else None
         if twin is not None:
             tripped = trip('encumbered-twice', "%s is already encumbered for “%s”, logged %s." % (
-                dollars(-total), twin.description, date_format(twin.logged_on, 'M j, Y')), form.instance, twin.pk)
+                dollars(-total), twin.description, date_words(twin.logged_on)), form.instance, twin.pk)
             if tripped is not None:
                 tripped.about = twin
                 form.add_error(None, tripped)
@@ -1316,11 +1315,11 @@ def bulk_reconcile(request):
                 settled += 1
 
     if done and settled == done:
-        messages.success(request, "Settled %s line%s." % (done, '' if done == 1 else 's'))
+        messages.success(request, "Settled %s." % counted(done, 'line'))
     elif done:
         messages.success(
-            request, "Saved entries on %s line%s%s. The rest stay Pending until someone who can "
-                     "settle them does." % (done, '' if done == 1 else 's',
+            request, "Saved entries on %s%s. The rest stay Pending until someone who can "
+                     "settle them does." % (counted(done, 'line'),
                                             ", and settled %s" % settled if settled else ''))
     say_refused(request, refused, cause='settings')
     return _back_to_queue(request)
@@ -1338,18 +1337,18 @@ def _lines_to_settle(request, lines):
     if revenue:
         messages.warning(
             request,
-            "%s revenue line%s skipped: money coming in is linked to an event or a "
+            "%s skipped: money coming in is linked to an event or a "
             "revenue type, which is a different question from a fund. Settle %s on "
             "%s own row."
-            % (len(revenue), '' if len(revenue) == 1 else 's',
+            % (counted(len(revenue), 'revenue line'),
                'it' if len(revenue) == 1 else 'them',
                'its' if len(revenue) == 1 else 'their'))
         lines = [t for t in lines if t.net_amount <= 0]
 
     already = [t for t in lines if t.is_fully_allocated and t.slice_count]
     if already:
-        messages.info(request, "%s line%s left alone: nothing was left to settle."
-                      % (len(already), ' was' if len(already) == 1 else 's were'))
+        messages.info(request, "%s left alone: nothing was left to settle."
+                      % counted(len(already), 'line was', 'lines were'))
         lines = [t for t in lines if not (t.is_fully_allocated and t.slice_count)]
 
     # The double-count guard: bills on a PO line with money encumbered are
@@ -1450,8 +1449,8 @@ def bulk_match_encumbrance(request):
     revenue = [t for t in lines if t.net_amount > 0]
     if revenue:
         messages.warning(
-            request, "%s revenue line%s skipped: an encumbrance is for money going out."
-            % (len(revenue), '' if len(revenue) == 1 else 's'))
+            request, "%s skipped: an encumbrance is for money going out."
+            % counted(len(revenue), 'revenue line'))
     lines = [t for t in lines if t.net_amount < 0 and t.unallocated_amount]
 
     if not lines:
@@ -1497,8 +1496,8 @@ def bulk_match_encumbrance(request):
     if covered:
         total = abs(sum((money(d) for _, d in covered), ZERO))
         messages.success(
-            request, "Drew %s from the encumbrance across %s line%s%s. %s" % (
-                dollars(total), len(covered), '' if len(covered) == 1 else 's',
+            request, "Drew %s from the encumbrance across %s%s. %s" % (
+                dollars(total), counted(len(covered), 'line'),
                 " and settled %s" % settled if settled else '',
                 "The encumbrance is now closed." if exhausted else
                 "%s stays encumbered." % dollars(abs(money(encumbered_before)) - total)))
@@ -1535,8 +1534,8 @@ def _say_ran_short(request, entry, covered, stretched, untouched):
 
     if untouched:
         messages.warning(
-            request, "The encumbrance ran out before %s line%s: %s. Settle %s on %s own."
-            % (len(untouched), '' if len(untouched) == 1 else 's',
+            request, "The encumbrance ran out before %s: %s. Settle %s on %s own."
+            % (counted(len(untouched), 'line'),
                name_a_few(t.reference for t in untouched),
                'it' if len(untouched) == 1 else 'them',
                'its' if len(untouched) == 1 else 'their'))
@@ -1597,8 +1596,8 @@ def bulk_match_purchase_orders(request):
                 warnings.append(message)
 
     if matched:
-        messages.success(request, "Matched %s line%s to %s purchase order%s, %s in all%s." % (
-            matched, '' if matched == 1 else 's', 'its' if matched == 1 else 'their',
+        messages.success(request, "Matched %s to %s purchase order%s, %s in all%s." % (
+            counted(matched, 'line'), 'its' if matched == 1 else 'their',
             '' if matched == 1 else 's', dollars(total),
             ", and settled %s" % ('it' if settled == 1 == matched else settled) if settled else ''))
     for message in warnings:
@@ -1608,6 +1607,6 @@ def bulk_match_purchase_orders(request):
                          % (name_a_few(refused), 'it' if len(refused) == 1 else 'them',
                             'its' if len(refused) == 1 else 'their'))
     if gone:
-        messages.info(request, "%s listed line%s no longer matched exactly, so %s left alone."
-                      % (gone, '' if gone == 1 else 's', 'it was' if gone == 1 else 'they were'))
+        messages.info(request, "%s no longer matched exactly, so %s left alone."
+                      % (counted(gone, 'listed line'), 'it was' if gone == 1 else 'they were'))
     return _back_to_queue(request)

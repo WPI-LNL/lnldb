@@ -903,10 +903,9 @@ def run(user, q, scope='all', params=None):
     return sections
 
 
-def url(q, scope='all', **params):
+def url(q, scope='all'):
     """ The address of the results page for a search. """
     query = {'q': q}
     if scope != 'all':
         query['in'] = scope
-    query.update({k: v for k, v in params.items() if v})
     return reverse('search') + '?' + urlencode(query)

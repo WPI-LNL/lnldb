@@ -519,7 +519,6 @@ class BulkRequestTests(ViewTestCase):
 
 
 def local(*parts):
-    from django.utils import timezone
     return timezone.make_aware(datetime.datetime(*parts))
 
 

@@ -16,7 +16,8 @@ from django.db.models.functions import Coalesce
 from django.urls.base import reverse
 
 from finance.checks import check, trip
-from finance.models.basics import ZERO, books_start_date, current_fiscal_year, dollars, money, summed_money
+from finance.models.basics import (ZERO, annotated_or, books_start_date, clamped_percent, current_fiscal_year,
+                                   dollars, money, summed_money)
 from finance.models.projects import nested_option_label
 from finance.models.vocabularies import FundingKind, SpendCategory
 
@@ -452,10 +453,8 @@ class FundingRequest(models.Model):
         aggregate below cannot be prefetched away: the same trap
         :attr:`FRLineItem.spent` avoids.
         """
-        annotated = getattr(self, '_awarded_total', None)
-        if annotated is not None:
-            return money(annotated)
-        return money(self.line_items.aggregate(t=Sum('amount_awarded'))['t'])
+        return money(annotated_or(self, '_awarded_total', lambda:
+                self.line_items.aggregate(t=Sum('amount_awarded'))['t']))
 
     # -- requested and approved -------------------------------------------
     # A line's approved amount is blank while it is pending SGA approval,
@@ -468,33 +467,23 @@ class FundingRequest(models.Model):
     @property
     def total_requested(self):
         """ What LNL asked SGA for, across the lines that say. """
-        annotated = getattr(self, '_requested_total', None)
-        if annotated is not None:
-            return money(annotated)
-        return money(self.line_items.aggregate(t=Sum('amount_requested'))['t'])
+        return money(annotated_or(self, '_requested_total', lambda:
+                self.line_items.aggregate(t=Sum('amount_requested'))['t']))
 
     @property
     def line_count(self):
-        annotated = getattr(self, '_line_count', None)
-        if annotated is not None:
-            return annotated
-        return self.line_items.count()
+        return annotated_or(self, '_line_count', lambda: self.line_items.count())
 
     @property
     def waiting_count(self):
         """ How many lines are pending SGA approval: no approved amount. """
-        annotated = getattr(self, '_waiting_count', None)
-        if annotated is not None:
-            return annotated
-        return self.line_items.filter(amount_awarded__isnull=True).count()
+        return annotated_or(self, '_waiting_count', lambda: self.line_items.filter(amount_awarded__isnull=True).count())
 
     @property
     def requested_missing_count(self):
         """ How many lines have no requested amount. """
-        annotated = getattr(self, '_requested_missing', None)
-        if annotated is not None:
-            return annotated
-        return self.line_items.filter(amount_requested__isnull=True).count()
+        return annotated_or(self, '_requested_missing', lambda:
+                self.line_items.filter(amount_requested__isnull=True).count())
 
     @property
     def approved_known(self):
@@ -514,11 +503,8 @@ class FundingRequest(models.Model):
         Prefers the ``with_totals()`` annotation, as :attr:`total_awarded` does.
         """
         from finance.models.ledger import ParsedTransaction  # that module imports this one
-        annotated = getattr(self, '_spent_total', None)
-        if annotated is not None:
-            return -money(annotated)
-        return -money(ParsedTransaction.objects.filter(
-            fr_line_target__funding_request=self).aggregate(t=Sum('amount'))['t'])
+        return -money(annotated_or(self, '_spent_total', lambda: ParsedTransaction.objects.filter(
+                fr_line_target__funding_request=self).aggregate(t=Sum('amount'))['t']))
 
     @property
     def total_remaining(self):
@@ -539,10 +525,7 @@ class FundingRequest(models.Model):
         Clamped, so an overspend reads as a full bar; the overage itself is
         reported separately rather than as a percentage over 100.
         """
-        awarded = self.total_awarded
-        if not awarded:
-            return 0
-        return max(0, min(100, int(round(self.total_spent / awarded * 100))))
+        return clamped_percent(self.total_spent, self.total_awarded)
 
     @property
     def is_overspent(self):
@@ -565,12 +548,9 @@ class FundingRequest(models.Model):
         :attr:`total_spent` less what is only encumbered. Positive.
         """
         from finance.models.ledger import ParsedTransaction  # that module imports this one
-        annotated = getattr(self, '_charged_total', None)
-        if annotated is not None:
-            return -money(annotated)
-        return -money(ParsedTransaction.objects.filter(
-            fr_line_target__funding_request=self,
-            parent_transaction__isnull=False).aggregate(t=Sum('amount'))['t'])
+        return -money(annotated_or(self, '_charged_total', lambda: ParsedTransaction.objects.filter(
+                fr_line_target__funding_request=self,
+                parent_transaction__isnull=False).aggregate(t=Sum('amount'))['t']))
 
     @property
     def total_received(self):
@@ -581,10 +561,7 @@ class FundingRequest(models.Model):
         reclaims (a payment made twice, say) is a negative one, so the sum
         is the net.
         """
-        annotated = getattr(self, '_received_total', None)
-        if annotated is not None:
-            return money(annotated)
-        return money(self.sga_payments.aggregate(t=Sum('amount'))['t'])
+        return money(annotated_or(self, '_received_total', lambda: self.sga_payments.aggregate(t=Sum('amount'))['t']))
 
     @property
     def awaiting_sga(self):
@@ -605,10 +582,8 @@ class FundingRequest(models.Model):
     @property
     def total_deposited(self):
         """ What SGA has deposited for this budget. """
-        annotated = getattr(self, '_deposited_total', None)
-        if annotated is not None:
-            return money(annotated)
-        return money(self.sga_payments.filter(amount__gt=0).aggregate(t=Sum('amount'))['t'])
+        return money(annotated_or(self, '_deposited_total', lambda:
+                self.sga_payments.filter(amount__gt=0).aggregate(t=Sum('amount'))['t']))
 
     @property
     def total_returned(self):
@@ -869,10 +844,7 @@ class FRLineItem(models.Model):
         it: the allocation picker puts this figure on every option, which would
         otherwise be a query per line per form per row of the queue.
         """
-        annotated = getattr(self, '_allocated_total', None)
-        if annotated is not None:
-            return -money(annotated)
-        return -money(self.allocations.aggregate(t=Sum('amount'))['t'])
+        return -money(annotated_or(self, '_allocated_total', lambda: self.allocations.aggregate(t=Sum('amount'))['t']))
 
     @property
     def is_budget_line(self):
@@ -912,9 +884,7 @@ class FRLineItem(models.Model):
     @property
     def percent_spent(self):
         """ Spend on this line as a clamped 0-100 integer. """
-        if not self.amount_awarded:
-            return 0
-        return max(0, min(100, int(round(self.spent / self.amount_awarded * 100))))
+        return clamped_percent(self.spent, self.amount_awarded)
 
     @property
     def is_overspent(self):

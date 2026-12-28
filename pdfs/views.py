@@ -131,8 +131,6 @@ def get_quote_data(event, document=None, by=None):
     return event_data
 
 
-
-
 def check_can_view_bill(user, event):
     """Refuse (403) anyone who may not see this event, or its bill. Before approval that takes ``events.bill_event`` too."""
     if not user.has_perm('events.view_event_billing', event) or not can_view(user, event):

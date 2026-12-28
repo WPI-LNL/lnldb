@@ -141,7 +141,7 @@ class SplitLineForm(RowSinceOpened, BaseAllocationForm):
         # Shown unsigned, as it is typed: see clean_amount().
         if self.initial.get('amount') is not None:
             self.initial['amount'] = abs(Decimal(str(self.initial['amount'])))
-        # Appended, not assigned: _style_widgets() has already put
+        # Appended, not assigned: style_widgets() has already put
         # form-control here and replacing the attribute would strip it.
         amount = self.fields['amount'].widget
         amount.attrs['step'] = '0.01'

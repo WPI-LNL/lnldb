@@ -71,7 +71,7 @@ def films(request):
     now = timezone.now()
     page = Paginator(film_showings_on_show(now), PER_PAGE).get_page(request.GET.get('page'))
     entries = on_show(page, now)
-    soon = timezone.now() + timedelta(days=CHECK_IN_DAYS)
+    soon = now + timedelta(days=CHECK_IN_DAYS)
     for entry in entries:
         for night in entry.nights:
             night.check_in = night.mywpi_url if entry.heading == COMING_UP and night.event.datetime_start <= soon else ''

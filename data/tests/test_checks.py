@@ -75,7 +75,7 @@ class CheckMigrationTests(SimpleTestCase):
         self.assertNotEqual(check_migration.code_only(before),
                             check_migration.code_only(before.replace('return 1', 'return 2')))
 
-    def test_migration_names(self):
+    def test_migration_names_from_paths_and_short_names(self):
         self.assertEqual(check_migration.migration_name('finance/migrations/0001_initial.py'), 'finance.0001_initial')
         self.assertIsNone(check_migration.migration_name('finance/migrations/__init__.py'))
         self.assertEqual(check_migration.full_names(['a.0001'], ['a.0001_x', 'a.0002_y']), ['a.0001_x'])
@@ -86,7 +86,7 @@ class CheckMigrationTests(SimpleTestCase):
 class CheckPageTests(SimpleTestCase):
     """Reading a page's path however the shell passed it."""
 
-    def test_paths(self):
+    def test_a_page_path_is_read_however_the_shell_passed_it(self):
         for given in ('db/finance/?fy=26', '/db/finance/?fy=26', 'C:/Program Files/Git/db/finance/?fy=26',
                       'http://127.0.0.1:8000/db/finance/?fy=26'):
             self.assertEqual(check_page.clean_path(given), '/db/finance/?fy=26')

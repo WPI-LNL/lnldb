@@ -23,17 +23,18 @@ from django.utils.text import get_text_list
 
 from events import terms
 from events.models import BaseEvent, Event2019, Hours, Organization
-from events.states import WENT_AHEAD
-from events.states import UNDECIDED
+from events.states import UNDECIDED, WENT_AHEAD
 from events.visibility import visible_to
 from finance import activity
-from finance.models import ZERO, ClientType, dollars, fiscal_year_bounds, fiscal_year_for, started_between, workday_funds
+from finance.models import (ZERO, Billing, ClientType, dollars, fiscal_year_bounds, fiscal_year_for, started_between,
+                            workday_funds)
 from finance.reports import Column, Period, Report, Row, Section, Stat, parse_period, percent, plural, short_year
 
 from . import charges, crew, what_if
 from .charts import (CLIENT_GROUPS, COUNTED_NOTE, NO_CLIENT, ONLY_VISIBLE_NOTE, OUTSIDE, SERVICE_VALUE_NOTE, YEARS, Choice,
                      client_group, day_of, find_visible, narrowing, only_visible, own_client_warning, seen_by, span,
                      upto_select, year_labels)
+from .models import EquipmentType
 
 EVENTS_COUNTED_NOTE = ("Every approved event that ran, up to today; canceled and test events "
                        "are left out. The Event Production / Projection switch does not apply: "
@@ -589,12 +590,12 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None, user=N
         compared = None
     # By term, the events of the two years on days no term is typed in for get a
     # column of their own, so none goes missing.
-    span = None
+    both_years = None
     if by == 'term':
-        span = Period(fiscal_year_bounds(fiscal_year - 1)[0],
-                      min(fiscal_year_bounds(fiscal_year)[1], today))
+        both_years = Period(fiscal_year_bounds(fiscal_year - 1)[0],
+                            min(fiscal_year_bounds(fiscal_year)[1], today))
 
-    stretches = periods + [p for p in (compared, span) if p is not None]
+    stretches = periods + [p for p in (compared, both_years) if p is not None]
     # Nothing here reads a bill, and of a show's charges only the gear hired in for it.
     work = (activity.load_work(min(p.first for p in stretches), max(p.last for p in stretches), today, billed=False,
                                costs=False, related=(Prefetch('rentals', to_attr='priced_rentals'),))
@@ -603,8 +604,8 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None, user=N
     def during(stretch):
         return [item for item in work if stretch.first <= item.day <= stretch.last]
 
-    untermed = ([item for item in during(span) if terms.term_for(item.day) is None]
-                if span is not None else [])
+    untermed = ([item for item in during(both_years) if terms.term_for(item.day) is None]
+                if both_years is not None else [])
     before = during(compared) if compared is not None else None
     trends = _Trends([during(p) for p in periods] + ([untermed] if untermed else []),
                      latest=len(periods) - 1, compared=before, counting=counting, seen=seen_by(user, work))
@@ -873,7 +874,6 @@ def _who_paid(found, ask):
 def checks_report(ask):
     """Records that are probably wrong and bend a figure, each with a link to where it is put right. Up to an earlier year,
     only that year's and the ones before it, like every other report."""
-    from finance.models import Billing
     about = [Column('event', 'Event'), Column('day', 'Date', Column.DATE)]
     events = visible_to(ask.user, BaseEvent.objects.all())
     recent = events.filter(started_between(ask.first_day, ask.today if ask.past else None))
@@ -914,7 +914,6 @@ def _no_hours(events):
 
 def _no_price(user):
     """The equipment types with no purchase price, which Buy or rent can't say anything about."""
-    from .models import EquipmentType
     edits = user.is_staff and user.has_perm('analytics.change_equipmenttype')
     types = EquipmentType.objects.filter(purpose='', purchase_price__isnull=True)
     return Section('Equipment types with no purchase price', [

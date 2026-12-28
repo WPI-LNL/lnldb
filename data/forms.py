@@ -127,7 +127,7 @@ class FieldAccessForm(forms.ModelForm):
         self.user = request_user
         if self.user.is_superuser:
             return
-        instance = kwargs.get('instance', None)
+        instance = kwargs.get('instance')
         # Rules can be on the form or on the model.
         holders = [getattr(self, 'FieldAccess', None), getattr(self.Meta.model, 'FieldAccess', None)]
         levels = [getattr(holder, name) for holder in holders if holder for name in dir(holder) if not name.startswith('_')]
@@ -154,7 +154,7 @@ class FieldAccessForm(forms.ModelForm):
     def _clean_fields(self):
         for name, field in self.fields.items():
             # A read-only field is skipped: what the browser sent for it is ignored.
-            if getattr(field, 'disabled', False):
+            if field.disabled:
                 continue
 
             value = field.widget.value_from_datadict(self.data, self.files, self.add_prefix(name))

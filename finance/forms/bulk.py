@@ -2,12 +2,11 @@
 The bulk bars of the ledger and the queue, which change, settle or encumber the rows ticked.
 """
 from django import forms
-from django.utils.formats import date_format
 
 from finance.forms.entries import name_boxes
 from finance.forms.fields import (FRLineChoiceField, FundSourceSelect, LineRequestChoiceField, ProjectTagChoiceField,
-                                  fr_request_mismatch, offer_fr_lines, open_fr_lines)
-from finance.models import (DrawsOn, FundSource, ParsedTransaction, SpendCategory, TransactionStatus, dollars,
+                                  fr_request_mismatch, offer_fr_lines, open_fr_lines, style_widgets)
+from finance.models import (DrawsOn, FundSource, ParsedTransaction, SpendCategory, TransactionStatus, date_words, dollars,
                             line_charge_problem)
 from helpers.util import row_ids
 
@@ -61,35 +60,15 @@ class BulkSelectionForm(forms.Form):
         """
         super().__init__(*args, **kwargs)
         self.build_fields()
-        self._style_for_dark_bar()
+        # The bar these render into is dark and sets a light text color, so a bare <select> comes out
+        # white on white: form-control states both.
+        style_widgets(self)
 
     def build_fields(self):
         """
         Hook for filling in querysets and swapping widgets, before the bar's
         styling is put on them. No-op by default.
         """
-
-    def _style_for_dark_bar(self):
-        """
-        Put ``form-control`` (``form-select`` on a select, ``form-check-input`` on
-        a tick box) on every visible widget.
-
-        The bar these render into is dark and sets a light text color. A bare
-        ``<select>`` inherits that color while keeping the browser's own white
-        background, so it comes out white on white. ``form-control`` states
-        both. These are plain ``Form``\\ s, so they get none of
-        :meth:`BaseAllocationForm._style_widgets`.
-        """
-        for field in self.fields.values():
-            if isinstance(field.widget, forms.HiddenInput):
-                continue
-            existing = field.widget.attrs.get('class', '')
-            # Guarded so calling this twice cannot stack duplicate classes,
-            # the same way BaseAllocationForm._style_widgets guards.
-            wanted = ('form-check-input' if isinstance(field.widget, forms.CheckboxInput)
-                      else 'form-select' if isinstance(field.widget, forms.Select) else 'form-control')
-            if wanted not in existing.split():
-                field.widget.attrs['class'] = ('%s %s' % (existing, wanted)).strip()
 
     @property
     def selected_ids(self):
@@ -238,7 +217,7 @@ class OpenEncumbranceChoiceField(forms.ModelChoiceField):
         """ ``Spring gear order · Lights · $296.45 still encumbered · Aug 20, 2025``. """
         return "%s · %s still encumbered · %s" % (
             obj.encumbrance_label, dollars(abs(obj.amount)),
-            date_format(obj.effective_date, 'M j, Y'))
+            date_words(obj.effective_date))
 
 
 class BulkEncumbranceForm(BulkSelectionForm):

@@ -15,13 +15,13 @@ class AccessLevelAdmin(KeepsMixin, VersionAdmin):
     """LNL's access levels. One the temp ID settings name can't be deleted: the setting would empty itself."""
     list_display = ('short_name', 'name', 'order')
     instead = "Choose another in the temp ID settings first, if they name this one."
+    list_editable = ('order',)
+    search_fields = ('short_name', 'name')
 
     def kept(self, rows):
         settings = TempIDSettings.load()
         named = {settings.level, settings.office, *settings.covering.all()}
         return ['%s: the temp ID settings name it' % level for level in rows if level in named]
-    list_editable = ('order',)
-    search_fields = ('short_name', 'name')
 
 
 @admin.register(AccessReason)
@@ -30,14 +30,14 @@ class AccessReasonAdmin(KeepsMixin, VersionAdmin):
     the one the temp ID settings name."""
     list_display = ('name', 'ends', 'month', 'day', 'order')
     instead = AccessLevelAdmin.instead
+    list_editable = ('order',)
+    list_filter = ('ends',)
+    search_fields = ('name',)
 
     def kept(self, rows):
         return [*('%s: the temp ID settings name it' % reason for reason in rows if reason == TempIDSettings.load().reason),
                 *('%s: somebody\'s access is held for it' % reason
                   for reason in rows if Access.objects.filter(reasons=reason).exists())]
-    list_editable = ('order',)
-    list_filter = ('ends',)
-    search_fields = ('name',)
 
 
 @admin.register(Access)

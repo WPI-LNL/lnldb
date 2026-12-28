@@ -9,14 +9,14 @@ from django import forms
 from django.db.models import F, Prefetch, Q
 from django.forms.models import ModelChoiceIterator
 from django.forms.renderers import TemplatesSetting
-from django.utils.formats import date_format, localize
+from django.utils.formats import localize
 from django.utils.html import conditional_escape
 from django.utils.safestring import mark_safe
 from mptt.forms import TreeNodeChoiceField
 
 from data.templatetags.lnldb_tags import share_choices
 from events.models import BaseEvent
-from finance.models import FRLineItem, FundingRequest, MultiBilling, ParsedTransaction, ProjectTag, dollars
+from finance.models import FRLineItem, FundingRequest, MultiBilling, ParsedTransaction, ProjectTag, date_words, dollars
 
 
 def finance_form_helper(**attrs):
@@ -48,6 +48,27 @@ def finance_form_helper(**attrs):
     for name, value in attrs.items():
         setattr(helper, name, value)
     return helper
+
+
+def style_widgets(form):
+    """
+    Put ``form-control`` on every text-like widget of ``form``, ``form-select``
+    on a select and ``form-check-input`` on a tick box, so the same field looks
+    the same on every page. Django renders a bare ``<select>``, crispy adds the
+    class itself, and django-ajax-selects does its own thing. A select needs
+    Bootstrap 5's ``form-select``, which draws its arrow; ``form-control``
+    hides it. File inputs, radio buttons and hidden inputs are left alone.
+    Safe to call twice: a class already there is not added again.
+    """
+    for field in form.fields.values():
+        widget = field.widget
+        if isinstance(widget, (forms.FileInput, forms.RadioSelect, forms.HiddenInput)):
+            continue
+        existing = widget.attrs.get('class', '')
+        wanted = ('form-check-input' if isinstance(widget, forms.CheckboxInput)
+                  else 'form-select' if isinstance(widget, forms.Select) else 'form-control')
+        if wanted not in existing.split():
+            widget.attrs['class'] = (existing + ' ' + wanted).strip()
 
 
 def _drawn(value):
@@ -464,7 +485,7 @@ class MultiBillChoiceField(forms.ModelChoiceField):
 
     def label_from_instance(self, obj):
         """ "Fall films · Oct 3, 2026 · $1,200.00", and "paid" once it is. """
-        label = "%s · %s · %s" % (obj.display_name, date_format(obj.date_billed, 'M j, Y'),
+        label = "%s · %s · %s" % (obj.display_name, date_words(obj.date_billed),
                                   dollars(obj.amount))
         return label + " · paid" if obj.date_paid else label
 

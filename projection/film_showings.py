@@ -10,7 +10,8 @@ from django.utils import timezone
 
 from data.dates import day_end, midnight
 from events.edits import tell_of_charges
-from events.models import BaseEvent, EventGroup, Rental
+from events.models import BaseEvent, EventGroup, Rental, Service
+from events.states import SETTLED
 from events.visibility import visible_to
 from events.workflow import is_billed
 
@@ -79,7 +80,6 @@ _GAUGE = re.compile(r'(\d+)\s?mm', re.I)
 
 def formats():
     """What a film can be shown in: the Projection services still offered (16mm, 35mm, 70mm, Digital Projection)."""
-    from events.models import Service
     return Service.objects.filter(category__is_projection=True, enabled_event2019=True)
 
 
@@ -189,7 +189,6 @@ def placeholders(user, now=None):
     may see that a bulk batch named as placeholders (``Film TBD #1`` or ``CS Social Movie: TBD``) and that show no film,
     grouped by their group (a week). From ``PLACEHOLDER_DAYS`` ago on, so one forgotten on the day is still there, and
     none that is called off, closed or billed."""
-    from events.states import SETTLED
     since = (now or timezone.now()) - datetime.timedelta(days=PLACEHOLDER_DAYS)
     events = visible_to(user, BaseEvent.objects.filter(
         datetime_start__gte=since, event_name__icontains='TBD', night__isnull=True, costs_billed=False,
@@ -264,9 +263,9 @@ def rename_nights(film_showing, before):
         series = before.presents and event.group.name.startswith(before.presents + ': ')
         was = (series_name(before.presents, before.title)[:GROUP_NAME_MAX], before.title[:GROUP_NAME_MAX],
                old_title[:GROUP_NAME_MAX])
-        now = (series_name(film_showing.presents, film_showing.title) if series else film_showing.title)[:GROUP_NAME_MAX]
-        if event.group.name in was and event.group.name != now:
-            event.group.name = now
+        new = (series_name(film_showing.presents, film_showing.title) if series else film_showing.title)[:GROUP_NAME_MAX]
+        if event.group.name in was and event.group.name != new:
+            event.group.name = new
             event.group.save(update_fields=['name'])
     return n
 
@@ -386,6 +385,7 @@ def settle_number(film_showing):
     for night in nights:
         event = night.event
         name = first if len(nights) > 1 else alone
+        # Only one night takes #1: once one has it, the rest keep their names
         if event.event_name in (alone, first) and event.event_name != name \
                 and not _settled(event) \
                 and not (len(nights) > 1 and any(other.event.event_name == first for other in nights)):

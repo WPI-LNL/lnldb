@@ -99,7 +99,7 @@ class FormCancelTests(ViewTestCase):
     def test_editing_an_event_can_be_left(self):
         """ #329: a way back to the event without saving. """
         event = Event2019Factory.create(event_name='Gala')
-        perms(self.user, 'view_events', 'edit_event_text', 'edit_event_times', 'edit_event_text')
+        perms(self.user, 'view_events')
         perms(self.user, *[p.codename for p in Permission.objects.filter(content_type__app_label='events',
                                                                           codename__startswith='edit_event')])
         response = self.client.get(reverse('events:edit', args=[event.pk]))

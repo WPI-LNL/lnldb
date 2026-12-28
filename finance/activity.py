@@ -35,8 +35,12 @@ from django.utils import timezone
 from django.utils.functional import cached_property
 
 from events import terms
+from events.models import (BaseEvent, Category, Discount, DiscountPrice, Event, Event2019, EventDiscount, EventFee, Extra,
+                           ExtraInstance, ExtraPrice, Fee, FeePrice, Service, ServiceInstance, ServicePrice)
 from events.states import WENT_AHEAD
 
+# calculators imports this module too, so its names are read as calculators.<name> when called, not copied here.
+from finance import calculators
 from finance.models import (ZERO, ClientType, as_lists, client_of, client_type_answer, fiscal_year_for, money,
                             started_between)
 
@@ -71,8 +75,6 @@ class PriceBook:
     """ Every price-list price, discount and fee rate, loaded once. """
 
     def __init__(self):
-        from events.models import DiscountPrice, ExtraPrice, FeePrice, ServicePrice
-
         self.services = {(row.service_id, row.pricelist_id): row.cost
                          for row in ServicePrice.objects.all()}
         self.extras = {(row.extra_id, row.pricelist_id): row.cost
@@ -140,8 +142,6 @@ def _load_booked(new, old, adjusted):
     ``priced_fees``, each of ``(its pk, frozen percent, the pks of the
     categories it covers)``.
     """
-    from events.models import Discount, Event, EventDiscount, EventFee, Extra, ExtraInstance, Fee, Service, ServiceInstance
-
     kept = ('frozen_unit_price', 'frozen_category', 'frozen_category__purpose')
     _put_rows(new, 'priced_services', ServiceInstance.objects, 'service', *kept)
     _put_rows(new + old, 'priced_extras', ExtraInstance.objects, 'extra', 'quant', *kept)
@@ -193,8 +193,6 @@ def priced_shows(*filters, related=(), priced=True, costs=True, booked=False):
     reader that never asks for those figures. Each is several queries and most
     of the time a long list takes.
     """
-    from events.models import Event, Event2019
-
     new = Event2019.objects.filter(*filters).only(*EVENT_COLUMNS, *COLUMNS_2019)
     old = Event.objects.filter(*filters).select_related(None).only(*EVENT_COLUMNS, *LEVELS_2012)
     new_loads, old_loads = list(related), list(related)
@@ -298,8 +296,6 @@ def _lines_2019(event, book, applied=None):
     discount and fee came to is added to the list ``applied``, if there is
     one, as an :class:`Adjustment`.
     """
-    from events.models import Category
-
     pricelist = event.pricelist_id
     lines, applied = [], [] if applied is None else applied
     for service, cost, *frozen in event.priced_services:
@@ -386,8 +382,6 @@ def event_price(event, book):
     show's discount is not rounded. ``finance.tests.test_activity``
     holds it to the model.
     """
-    from events.models import Event, Event2019
-
     oneoffs = sum((fee.totalcost for fee in event.priced_arbitraryfees), ZERO)
     if isinstance(event, Event2019):
         services = sum((line.net for line in _lines_2019(event, book)), ZERO)
@@ -571,10 +565,6 @@ def load_work(first=None, last=None, today=None, billed=True, related=(), priced
     ``clients=False`` leaves out who the shows were for, for a reader that
     never asks: ``Work.client`` and ``client_type`` would each be a query.
     """
-    from events.models import BaseEvent, Event2019
-
-    from finance.calculators import event_billed, price_multibilled
-
     today = today or timezone.localdate()
     last = min(last, today) if last is not None else today
     if today == timezone.localdate():
@@ -591,7 +581,7 @@ def load_work(first=None, last=None, today=None, billed=True, related=(), priced
         _load_clients(shows)
     prices = Prices()
     if billed:
-        price_multibilled(shows, prices, loaded=shows)
+        calculators.price_multibilled(shows, prices, loaded=shows)
     cache = {'prices': prices}
 
     out = []
@@ -600,7 +590,7 @@ def load_work(first=None, last=None, today=None, billed=True, related=(), priced
         if priced:
             lines = (_lines_2019(event, prices.book, applied) if isinstance(event, Event2019)
                      else _lines_legacy(event, applied))
-        out.append(Work(event, lines, event_billed(event, cache)[0] if billed else None, applied))
+        out.append(Work(event, lines, calculators.event_billed(event, cache)[0] if billed else None, applied))
     out.sort(key=lambda work: (work.event.datetime_start, work.event.pk))
     return out
 
@@ -610,8 +600,6 @@ def service_prices(events):
     ``{event pk: {service category: what the event's services in it cost}}``, for the events with these pks: each at the
     price frozen on it, else its price list's, before discounts and fees. An event with no service has an empty one.
     """
-    from events.models import Event2019
-
     shows, book, out = priced_shows(Q(pk__in=events), costs=False), PriceBook(), {}
     for event in shows:
         costs = out[event.pk] = {}
@@ -643,8 +631,6 @@ def load_coming(states, today=None, related=(), priced=True, filters=()):
     a reader has to show them apart. Hired gear and one-off charges are left
     out, and nothing says what was billed.
     """
-    from events.models import Event2019
-
     today = today or timezone.localdate()
     starts = (Q(datetime_start__gt=timezone.now()) if today == timezone.localdate()
               else started_between(today + datetime.timedelta(days=1)))
@@ -718,15 +704,11 @@ def terms_in(fiscal_years):
 
 def category_names():
     """ The events app's service categories, in its own order (the one set in the admin). """
-    from events.models import Category
-
     return list(Category.objects.values_list('name', flat=True))
 
 
 def earliest_event_date():
     """ The day the first approved show ran, or ``None`` with none on file. """
-    from events.models import BaseEvent
-
     first = (BaseEvent.objects.filter(WENT_AHEAD, kind__counts_in_stats=True)
              .order_by('datetime_start').values_list('datetime_start', flat=True).first())
     return timezone.localtime(first).date() if first is not None else None

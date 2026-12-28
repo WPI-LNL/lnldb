@@ -35,7 +35,6 @@ from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
 from django.urls.base import reverse
 from django.utils import timezone
-from django.utils.formats import date_format
 from django.utils.text import capfirst, slugify
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, UpdateView
@@ -66,7 +65,7 @@ from finance.locks import lock_books, locks_books
 from finance.multibill_invoice import (get_multibill_data, invoice_total, multibill_invoice_name,
                                        multibill_invoice_pdf)
 from finance.models import (Billing, BillingEmail, MultiBilling, MultiBillingCharge, MultiBillingEmail,
-                            NoBillNeeded, books_start_date, dollars, money, no_bill_needed_for)
+                            NoBillNeeded, books_start_date, date_words, dollars, money, no_bill_needed_for)
 from finance.views.shared import ROWS_PAGE, counted
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
@@ -174,7 +173,7 @@ class BillingCreate(SaveAnywayMixin, EventBillMixin, BillingPageMixin, SetFormMs
         context = super().get_context_data(**kwargs)
         orgs = self.event.org.all()
         orgstrings = ", ".join(["%s's billing account was last verified: %s" % (
-            o.name, date_format(o.verifications.latest().date, 'M j, Y') if o.verifications.exists() else "Never")
+            o.name, date_words(o.verifications.latest().date) if o.verifications.exists() else "Never")
             for o in orgs])
         context['extra'] = orgstrings
         context['charge_warnings'] = charge_warnings([self.event])
@@ -248,7 +247,7 @@ def _refuse_paid(request, bill, done):
     """
     name = _bill_name(bill)
     messages.error(request, "%s was marked paid on %s, so it can't be %s. Mark it unpaid first."
-                   % (capfirst(name), date_format(bill.date_paid, 'M j, Y'), done))
+                   % (capfirst(name), date_words(bill.date_paid), done))
     return HttpResponseRedirect(_bill_url(bill))
 
 
@@ -473,7 +472,7 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
         values = {'client': bill.org or 'client', 'bill': bill.display_name,
                   'what': 'your event' if len(rows) == 1 else 'these %d events' % len(rows),
                   'total': dollars(invoice_total(bill, breakdown)),
-                  'events': ['%s (%s)' % (row['event'].event_name, date_format(timezone.localtime(row['event'].datetime_start), 'M j, Y'))
+                  'events': ['%s (%s)' % (row['event'].event_name, date_words(timezone.localtime(row['event'].datetime_start)))
                              for row in rows],
                   'itemized': "Each event's itemized invoice follows it in the same file." if bill.attach_event_invoices
                   else '', 'treasurer': self.request.user.get_full_name()}
@@ -591,7 +590,7 @@ def _record_workday(request, bill, form_class):
         return refused
     if bill.date_paid:
         messages.error(request, "This bill was paid on %s, so what it was charged to can no longer change. "
-                                "Mark it unpaid first." % date_format(bill.date_paid, 'M j, Y'))
+                                "Mark it unpaid first." % date_words(bill.date_paid))
         return HttpResponseRedirect(_bill_url(bill))
     item = BillItem(None, events, bill)
     name = item.name
@@ -891,7 +890,7 @@ def _refuse_change(request, bill):
         raise PermissionDenied
     if bill.date_paid:
         messages.error(request, "%s was marked paid on %s, so it can't be changed. Mark it unpaid first."
-                       % (bill.display_name, date_format(bill.date_paid, 'M j, Y')))
+                       % (bill.display_name, date_words(bill.date_paid)))
         return HttpResponseRedirect(reverse('finance:multibill-detail', args=(bill.pk,)))
     return None
 
@@ -1170,7 +1169,7 @@ def _mark_paid(request, bill):
     name = _bill_name(bill)
     if bill.date_paid:
         messages.info(request, "%s was already marked paid on %s."
-                      % (capfirst(name), date_format(bill.date_paid, 'M j, Y')))
+                      % (capfirst(name), date_words(bill.date_paid)))
         return HttpResponseRedirect(back)
     received, last_payment = bill_payments(bill)
     owed = money(bill.amount)
@@ -1185,7 +1184,7 @@ def _mark_paid(request, bill):
         bill.save(update_fields=['date_paid', 'paid_note'])
         _note_saved_past(request, record_overrides([bill], posted.reason_given, request.user,
                                                    rules=BillPaidForm.RULES))
-        messages.success(request, "Marked %s paid on %s." % (name, date_format(bill.date_paid, 'M j, Y')))
+        messages.success(request, "Marked %s paid on %s." % (name, date_words(bill.date_paid)))
         return HttpResponseRedirect(back_to(request, back))
     start = books_start_date()
     before_books = start is not None and any(
@@ -1214,7 +1213,7 @@ def _mark_sent(request, bill):
     name = _bill_name(bill)
     if bill.date_paid:
         messages.info(request, "%s was paid on %s, so it is past being sent."
-                      % (capfirst(name), date_format(bill.date_paid, 'M j, Y')))
+                      % (capfirst(name), date_words(bill.date_paid)))
         return HttpResponseRedirect(back)
     if request.method == 'POST' and 'unsend' in request.POST:
         set_revision_comment("Marked not sent", None)
@@ -1234,7 +1233,7 @@ def _mark_sent(request, bill):
         bill.save(update_fields=['sent_on', 'sent_note'])
         _note_saved_past(request, record_overrides([bill], posted.reason_given, request.user,
                                                    rules=BillSentForm.RULES))
-        messages.success(request, "Marked %s sent on %s." % (name, date_format(bill.sent_on, 'M j, Y')))
+        messages.success(request, "Marked %s sent on %s." % (name, date_words(bill.sent_on)))
         return HttpResponseRedirect(back_to(request, back))
     context = _billing_context(request, h2="Change sent date" if bill.sent_on else "Mark sent", bill=bill, form=form,
                                is_multibill=isinstance(bill, MultiBilling), **_way_back(request, bill, back))

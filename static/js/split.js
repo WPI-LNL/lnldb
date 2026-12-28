@@ -10,7 +10,7 @@
     var $save = $('#fin-split-save');
     var $hint = $('#fin-split-hint');
     /* Work in integer cents. Floating-point dollars would let 0.1 + 0.2 read as
-       unbalanced, which is exactly the bug this control exists to prevent. */
+       unbalanced. */
     function cents(value) {
         var n = parseFloat(value);
         if (isNaN(n)) { return 0; }

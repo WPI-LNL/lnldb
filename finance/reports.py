@@ -35,7 +35,6 @@ from collections import OrderedDict, defaultdict
 from django.db.models import Q, Sum, prefetch_related_objects
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.formats import date_format
 
 from events.models import BaseEvent
 from finance import activity, balances, brf, frrf
@@ -47,7 +46,7 @@ from finance.filters import PARTITION_EVENT, PARTITION_PROJECTION, FilterState, 
 from finance.models import (ZERO, Billing, ClientType, FiscalYearClose, FRLineItem, FundBehaviour, FundingRequest,
                             FundTransfer, MultiBilling, MultiBillingCharge, ParsedTransaction, RevenueSource,
                             RuleOverride, SpendCategory, WorkdayTransaction, books_start_date, client_type_for,
-                            current_fiscal_year, dollars, fiscal_year_bounds, money, source_given_back)
+                            current_fiscal_year, date_words, dollars, fiscal_year_bounds, money, source_given_back)
 
 
 # ---------------------------------------------------------------------------
@@ -285,11 +284,6 @@ def as_csv(report):
 def short_year(fiscal_year):
     """ ``2027`` as ``FY27``. """
     return 'FY%02d' % (fiscal_year % 100)
-
-
-def date_words(value):
-    """ A date as the app writes it everywhere else. """
-    return date_format(value, 'M j, Y')
 
 
 def _year_back(value):
@@ -1741,7 +1735,7 @@ def _override_record(override):
         return ("%s, a charge on %s" % (record.description, bill.display_name),
                 reverse('finance:multibill-detail', args=(bill.pk,)))
     if isinstance(record, FundTransfer):
-        return ("Transfer on %s, %s" % (date_format(record.date, 'M j, Y'), record),
+        return ("Transfer on %s, %s" % (date_words(record.date), record),
                 '%s?fy=%s' % (reverse('finance:balances'), record.fiscal_year))
     url = record.get_absolute_url() if hasattr(record, 'get_absolute_url') else None
     return str(record), url

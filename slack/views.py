@@ -58,15 +58,15 @@ def cc_add_notification(position):
     Slack blocks telling someone they are on an event's crew, as a crew chief or assigned crew. ``position`` is their
     crew row.
     """
+    event = position.event
     if position.is_chief:
-        text = "You've been added as a crew chief to the event *%s*." % typed(position.event.event_name)
+        text = "You've been added as a crew chief to the event *%s*." % typed(event.event_name)
     else:
-        text = "You've been added to the crew of the event *%s*: %s." % (typed(position.event.event_name), typed(position.job))
+        text = "You've been added to the crew of the event *%s*: %s." % (typed(event.event_name), typed(position.job))
     if position.call_time:
         from data.templatetags.lnldb_tags import short_when
         text += " Call time: *%s*." % short_when(position.call_time)
 
-    event = position.event
     # The calendar invite comes by email from the invite job (events/invites.py)
     buttons = [_button("Event details", reverse("events:detail", args=[event.pk]), "cc-add-%s" % event.pk, primary=True)]
     if position.is_chief:  # only crew chiefs write a report

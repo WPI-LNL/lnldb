@@ -31,7 +31,7 @@ from django.db.models import Min, Prefetch, Q
 from django.utils import timezone
 
 from events import terms
-from events.models import BaseEvent, Building, Event2019, projection_q
+from events.models import BaseEvent, Building, ClientCategory, Event2019, Organization, projection_q
 from events.visibility import visible_to
 from finance import activity
 from finance.models import ZERO, ClientType, fiscal_year_bounds, fiscal_year_for, started_between
@@ -771,7 +771,7 @@ def viewed(ask, chart, loaded):
     def listed():
         return [(words, [(name, ask.shows(key, name)) for name in names]) for words, names in answer.groups()]
     groups = listed()
-    if ask.picks.get(ONLY + key, NOTHING) != NOTHING and not any(on for _, names in groups for _, on in names):
+    if ask.picks.get(ONLY + key, NO_PART) != NO_PART and not any(on for _, names in groups for _, on in names):
         # What was left on belongs to another choice of the chart's own menus, such as another category's services.
         ask.picks = {name: value for name, value in ask.picks.items() if name != ONLY + key}
         answer = chart.answer(loaded, ask)
@@ -796,7 +796,6 @@ def none_seen(hidden):
 def own_client_warning():
     """What to say when no client is in a category that counts as LNL's own. The club's own client then counts as its
     fund says, and its events are a student organization's or a department's on every page. '' when one is."""
-    from events.models import ClientCategory, Organization
     if Organization.objects.filter(category__counts_as=ClientCategory.CountsAs.INTERNAL).exists():
         return ''
     return ("No client is in a category that counts as LNL's own, so events for the club's own client count as another "

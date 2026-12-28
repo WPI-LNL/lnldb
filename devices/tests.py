@@ -20,8 +20,7 @@ class LaptopTestCase(ViewTestCase):
         self.retired = models.Laptop.objects.create(name="Old Laptop", user_password="x", admin_password="y",
                                                     retired=True)
 
-    def test_laptops_list(self):
-        # Make sure the user has proper permissions
+    def test_the_list_needs_its_permission_and_leaves_out_retired_laptops(self):
         self.assertOk(self.client.get(reverse("laptops:list")), 403)
 
         permission = Permission.objects.get(codename="view_laptop")
@@ -32,7 +31,7 @@ class LaptopTestCase(ViewTestCase):
         self.assertContains(resp, "Test Laptop")
         self.assertNotContains(resp, "Old Laptop")
 
-    def test_laptop_history(self):
+    def test_the_log_needs_its_permission_and_says_which_password(self):
         url = reverse("laptops:history", args=[self.laptop.pk])
         self.assertOk(self.client.get(url), 403)
 
@@ -83,7 +82,7 @@ class LaptopTestCase(ViewTestCase):
         self.assertQueriesHold(reverse("laptops:list"), more)
         self.assertQueriesHold(reverse("laptops:history", args=[self.laptop.pk]), more)
 
-    def test_laptop_user_password(self):
+    def test_the_user_password_needs_its_permission_and_each_look_is_logged(self):
         url = reverse("laptops:user-password", args=[self.laptop.pk])
         self.assertOk(self.client.post(url), 403)
         self.assertFalse(models.LaptopPasswordRetrieval.objects.exists())
@@ -146,7 +145,7 @@ class LaptopTestCase(ViewTestCase):
         self.client.post(reverse('admin:devices_laptop_delete', args=[self.retired.pk]), {'post': 'yes'})
         self.assertEqual(list(models.Laptop.objects.all()), [self.laptop])
 
-    def test_laptop_admin_password(self):
+    def test_the_admin_password_needs_its_permission_and_is_logged_as_admin(self):
         url = reverse("laptops:admin-password", args=[self.laptop.pk])
         self.assertOk(self.client.post(url), 403)
 

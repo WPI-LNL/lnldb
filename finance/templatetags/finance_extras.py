@@ -26,7 +26,7 @@ from django.utils.safestring import mark_safe
 from django.utils.text import get_text_list
 
 from data.templatetags.lnldb_tags import or_dash
-from finance.models import dollars, fiscal_year_bounds, partition_codes
+from finance.models import clamped_percent, dollars, fiscal_year_bounds, partition_codes
 
 register = template.Library()
 
@@ -238,9 +238,7 @@ def percent_of(part, whole):
         part, whole = Decimal(part), Decimal(whole)
     except (InvalidOperation, TypeError, ValueError):
         return 0
-    if not whole:
-        return 0
-    return max(0, min(100, int(round(part / whole * 100))))
+    return clamped_percent(part, whole)
 
 
 def _count(number, one, many):

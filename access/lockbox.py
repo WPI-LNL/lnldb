@@ -52,7 +52,10 @@ def move(ring, kind, by, in_box, to=None, shown=None):
         in_box, missing = [], set()
     else:
         missing = missing_from(expected_in_box(ring), in_box, shown)
-    to = by if kind == BoxEvent.OUT else None if kind == BoxEvent.IN else to
+    if kind == BoxEvent.OUT:
+        to = by
+    elif kind == BoxEvent.IN:
+        to = None
     event = BoxEvent.objects.create(kind=kind, ring=ring, by=by, to=to)
     event.in_box.set(in_box)
     event.missing.set(missing)

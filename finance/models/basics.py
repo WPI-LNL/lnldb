@@ -15,6 +15,7 @@ from django.db import DatabaseError, models
 from django.db.models import Q, Sum, Value
 from django.db.models.functions import Coalesce, Round
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from data.dates import day_end, midnight
 
@@ -60,6 +61,11 @@ def money(value):
     return value.quantize(CENTS, rounding=ROUND_HALF_UP)
 
 
+def date_words(value):
+    """ A date as finance writes it in pages and messages: ``Sep 4, 2025``. """
+    return date_format(value, 'M j, Y')
+
+
 def dollars(value):
     """
     A figure as every finance page and message writes it: ``$1,234.56``,
@@ -88,6 +94,23 @@ def summed_money(column):
     """
     return Coalesce(Round(Sum(column), 2), Value(ZERO),
                     output_field=models.DecimalField(max_digits=12, decimal_places=2))
+
+
+def annotated_or(row, name, ask):
+    """
+    The figure a queryset annotated ``row`` with as ``name``, else ``ask()``.
+    A list annotates every row at once, because an aggregate can't be
+    prefetched; a row loaded on its own asks for its figure when it is read.
+    """
+    value = getattr(row, name, None)
+    return ask() if value is None else value
+
+
+def clamped_percent(part, whole):
+    """ ``part`` as a whole percentage of ``whole``, held to 0-100 for a bar, and 0 when ``whole`` is nothing. """
+    if not whole:
+        return 0
+    return max(0, min(100, int(round(part / whole * 100))))
 
 
 # ---------------------------------------------------------------------------

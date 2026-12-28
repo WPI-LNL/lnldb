@@ -7,7 +7,7 @@ from django.core.checks import Tags, Warning, register
 @register(Tags.security, deploy=True)
 def private_files_are_private(app_configs, **kwargs):
     """Warn when private uploads sit in the folder the web server hands out (``data/storage.py``)."""
-    if not getattr(settings, 'MEDIA_ROOT', ''):
+    if not settings.MEDIA_ROOT:
         return []  # on S3
     from data.storage import inside_public
     if inside_public(settings.PRIVATE_MEDIA_ROOT or settings.MEDIA_ROOT):

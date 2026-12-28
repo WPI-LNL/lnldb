@@ -29,16 +29,14 @@ from django.core.exceptions import FieldDoesNotExist
 from django.core.files.base import ContentFile
 from django.db import DataError, IntegrityError, transaction
 from django.db.models import ForeignKey, Sum
-from django.utils import timezone
-from django.utils.crypto import get_random_string
 
 from accounts.models import User
-from data.storage import private_storage
 from events.models import BaseEvent, Event2019, EventFee, Organization, StatusChange
 from finance import balances
 from finance import models as finance
 from finance.books import format as fmt
 from finance.books.upgrades import upgrade
+from finance.importers import Staging
 from finance.locks import lock_books
 from finance.management.commands.import_real_events import imported_as
 from finance.models import BooksTransfer, ReceiptFileField, fiscal_year_for, is_web_page
@@ -73,6 +71,8 @@ REPLACE_WORDS = 'replace the books'
 #: Where an upload waits between the check and the import, and for how long.
 STAGING_DIR = 'finance/books_staged'
 STAGING_HOURS = 24
+#: Any name under the folder that holds no ``..`` is one of ours.
+STAGED = Staging(STAGING_DIR, datetime.timedelta(hours=STAGING_HOURS), '.+', suffix='.zip')
 
 #: The most a books file is read: its sheets, manifest and totals together once unpacked, and any one stored file.
 #: Real books are a small part of this.
@@ -1046,50 +1046,18 @@ def _run(fileobj, options, keep=None):
 def stage(upload):
     """Keep an upload in private storage under an unguessable name, and return that name. Older ones are cleared."""
     purge_staged()
-    name = '%s/%s-%s.zip' % (STAGING_DIR, timezone.now().astimezone(datetime.timezone.utc).strftime('%Y%m%d%H%M%S'),
-                             get_random_string(24))
-    upload.seek(0)
-    return private_storage().save(name, ContentFile(upload.read()))
+    return STAGED.save(upload)
 
 
 def staged(token):
-    """The staged upload as a file, or None if it is not one of ours or has gone."""
-    if not token or not token.startswith(STAGING_DIR + '/') or '..' in token or not private_storage().exists(token):
-        return None
-    if _staged_too_long(token[len(STAGING_DIR) + 1:], timezone.now()):
-        # purge_staged runs only at the next upload, so one left longer was still read here.
-        discard(token)
-        return None
-    with private_storage().open(token, 'rb') as f:
-        return io.BytesIO(f.read())
+    """The staged upload as a file, or None if it is not one of ours, has gone or waited more than a day."""
+    return STAGED.read(token)
 
 
 def discard(token):
-    if token and token.startswith(STAGING_DIR + '/') and '..' not in token:
-        try:
-            private_storage().delete(token)
-        except (OSError, NotImplementedError):
-            pass
+    STAGED.discard(token)
 
 
 def purge_staged(now=None):
     """Delete uploads left more than a day."""
-    now = now or timezone.now()
-    try:
-        _dirs, files = private_storage().listdir(STAGING_DIR)
-    except (OSError, NotImplementedError):
-        return
-    for name in files:
-        if _staged_too_long(name, now):
-            discard('%s/%s' % (STAGING_DIR, name))
-
-
-def _staged_too_long(name, now):
-    """Whether a staged upload, by the time at the start of its name, has waited more than a day. Not one whose name
-    gives no time: that is not an upload of ours."""
-    try:
-        made = datetime.datetime.strptime(name[:14], '%Y%m%d%H%M%S').replace(tzinfo=datetime.timezone.utc)
-    except ValueError:
-        return False
-    return (now - made).total_seconds() > STAGING_HOURS * 3600
-
+    STAGED.purge(now)

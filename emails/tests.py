@@ -372,7 +372,6 @@ class EmailPreviewPageTests(ViewTestCase):
     """The preview is for officers, and sends nothing."""
 
     def test_officers_see_every_email(self):
-        from django.contrib.auth.models import Group
         self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
         response = self.client.get(reverse('emails:preview-list'))
         self.assertEqual(response.status_code, 200)
@@ -385,7 +384,6 @@ class EmailPreviewPageTests(ViewTestCase):
         self.assertEqual(mail.outbox, [])
 
     def test_a_slack_message_is_not_drawn_as_an_email(self):
-        from django.contrib.auth.models import Group
         self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
         page = self.client.get(reverse('emails:preview', args=['slack-welcome']))
         self.assertContains(page, 'Its words, as typed')
@@ -405,7 +403,6 @@ class LetterEditorTests(ViewTestCase):
 
     def setUp(self):
         super().setUp()
-        from django.contrib.auth.models import Group
         self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
         self.url = reverse('emails:letter-edit', args=['welcome'])
 
@@ -440,14 +437,12 @@ class LetterEditorTests(ViewTestCase):
                 self.assertOk(self.client.get(reverse('emails:' + name, args=[key])), 403)
 
     def test_the_list_shows_a_letters_saved_subject(self):
-        from emails.models import Letter
         Letter.objects.filter(key='welcome').update(subject='Hello {first_name}')
         response = self.client.get(reverse('emails:preview-list'))
         self.assertContains(response, 'Hello Jordan')
         self.assertContains(response, 'General meeting on %s' % previews.sample_values('meeting-notice')['date'])
 
     def test_a_wrong_placeholder_needs_save_anyway(self):
-        from emails.models import Letter
         self.may_edit()
         data = {'subject': 'Welcome!', 'body': 'Hi {firstname}', 'save': ''}
         response = self.client.post(self.url, data)
@@ -461,7 +456,6 @@ class LetterEditorTests(ViewTestCase):
         self.assertEqual(Letter.objects.get(key='welcome').body, 'Hi {firstname}')
 
     def test_two_people_with_a_letter_open_keep_what_each_changed(self):
-        from emails.models import Letter
         self.may_edit()
         opened = self.client.get(self.url).context['form'].opened_with
         body = Letter.objects.get(key='welcome').body
@@ -478,7 +472,6 @@ class LetterEditorTests(ViewTestCase):
         self.assertEqual((letter.subject, letter.body.endswith(' More.')), ('Mine', True))
 
     def test_a_test_goes_to_the_editor_and_saves_nothing(self):
-        from emails.models import Letter
         self.may_edit()
         self.user.email = 'secretary@example.com'
         self.user.save()
@@ -504,7 +497,6 @@ class LetterEditorTests(ViewTestCase):
         self.assertContains(page, 'Brand new words')
 
     def test_the_first_wording_can_be_put_back_after_one_change(self):
-        from emails.models import Letter
         self.may_edit()
         self.assertNotContains(self.client.get(self.url), 'value="first"')
         self.client.post(self.url, {'subject': 'Hey', 'body': 'Changed {first_name}\n{meetings}', 'save': ''})
@@ -514,7 +506,6 @@ class LetterEditorTests(ViewTestCase):
         self.assertEqual((letter.subject, letter.body), (kind.subject, kind.body))
 
     def test_a_letter_never_saved_has_nothing_to_put_back(self):
-        from emails.models import Letter
         self.may_edit()
         Letter.objects.filter(key='welcome').delete()
         self.assertEqual(self.client.post(self.url, {'put_back': 'first'}).status_code, 404)
@@ -541,7 +532,6 @@ class LetterEditorTests(ViewTestCase):
         self.assertIn('if (!html && mine === turn) shown = null;', script)
 
     def test_a_longer_history_takes_no_more_queries(self):
-        from django.db import connection
         from django.test.utils import CaptureQueriesContext
         self.may_edit()
 
@@ -559,7 +549,6 @@ class LetterEditorTests(ViewTestCase):
         self.assertEqual(count(), two)
 
     def test_the_list_reads_the_letters_once(self):
-        from django.db import connection
         from django.test.utils import CaptureQueriesContext
         with CaptureQueriesContext(connection) as queries:
             self.assertOk(self.client.get(reverse('emails:preview-list')))
@@ -573,7 +562,6 @@ class LetterEditorTests(ViewTestCase):
 
     def test_an_older_wording_can_be_put_back(self):
         import reversion
-        from emails.models import Letter
         from reversion.models import Version
         self.may_edit()
         letter = Letter.objects.get(key='welcome')
@@ -587,7 +575,6 @@ class LetterEditorTests(ViewTestCase):
         self.assertEqual(Letter.objects.get(key='welcome').body, 'First {first_name}\n{meetings}')
 
     def test_the_welcome_sent_uses_the_saved_words_and_falls_back_without_them(self):
-        from emails.models import Letter
         person = previews.Person(first_name='Sam', last_name='Diaz', nickname=None)
         Letter.objects.filter(key='welcome').update(subject='Hey {first_name}', body='Hello {first_name}!')
         letters.email('welcome', letters.welcome_values(person, []), ['sam@example.com']).send()
@@ -597,7 +584,6 @@ class LetterEditorTests(ViewTestCase):
         self.assertIn('Hello Sam!', mail.outbox[0].body)
 
     def test_a_new_meeting_notice_starts_from_its_letter(self):
-        from emails.models import Letter
         from meetings.forms import AnnounceSendForm
         from meetings.models import Meeting, MeetingType
         meeting = Meeting.objects.create(datetime=timezone.now() + timezone.timedelta(days=2),
@@ -609,12 +595,11 @@ class LetterEditorTests(ViewTestCase):
 
 
 class PartLettersTests(ViewTestCase):
-    """Phase 3: the crew chief's resources, the survey and the report reminder are parts of their emails, and the bills
+    """The crew chief's resources, the survey and the report reminder are parts of their emails, and the bills
     start from the Treasurer's letters."""
 
     def setUp(self):
         super().setUp()
-        from emails.models import Letter
         self.letter = Letter.objects
 
     def render(self, key):
@@ -645,7 +630,6 @@ class PartLettersTests(ViewTestCase):
         self.assertEqual(letters.fill(letters.words('survey')[0], {'event': 'Gala'}), 'Tell us about Gala')
 
     def test_a_part_has_no_subject_to_edit(self):
-        from django.contrib.auth.models import Group
         self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
         self.user.user_permissions.add(Permission.objects.get(codename='approve_event'))
         url = reverse('emails:letter-edit', args=['report-reminder'])

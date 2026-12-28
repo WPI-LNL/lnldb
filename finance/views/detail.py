@@ -24,7 +24,6 @@ from django.db.models import FileField, Q
 from django.http import FileResponse, Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
-from django.utils.formats import date_format
 from django.views.decorators.cache import never_cache
 from reversion.errors import RevertError
 from reversion.models import Version
@@ -38,7 +37,7 @@ from finance.encumbrances import credit_spent_since, guarding_match, withdraw_en
 from finance.forms import AllocationForm, SplitFormSet, rows_and_blank, unname_receipt
 from finance.locks import locks_books
 from finance.models import (ZERO, Encumbrance, MultiBilling, ParsedTransaction, TransactionStatus,
-                            WorkdayTransaction, dollars, money, own_fund_for_account)
+                            WorkdayTransaction, date_words, dollars, money, own_fund_for_account)
 from finance.purchase_orders import move_refunded_money
 from finance.views.shared import EDIT_BOOKS, name_a_few
 from helpers.util import row_id
@@ -415,7 +414,7 @@ def _lay_out_multibill(request, txn, multibill):
               else "%s of the %s events (the others come to $0)" % (len(shares), on_bill))
     messages.info(request, "Laid out across %s on %s, the multi-bill sent %s, "
                            "each by its share. Check the amounts, then save."
-                  % (across, multibill.display_name, date_format(multibill.date_billed, 'M j, Y')))
+                  % (across, multibill.display_name, date_words(multibill.date_billed)))
     return formset
 
 

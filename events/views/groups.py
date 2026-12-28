@@ -68,46 +68,58 @@ def program(request, id):
 
 @login_required
 def group(request, id):
-    """One group: what its events share, where each stands, and reviewing and billing them together."""
-    from finance.calculators import costs_of
+    """One group: what its events share, where each stands, and reviewing and billing them together. Each function
+    below gathers what one part of the page draws."""
     item = _open(request, EventGroup, id)
     events = groups.visible_events_of(request.user, item)
     prefetch_related_objects(events, Prefetch('occurrences', EventOccurrence.objects.select_related('location')))
     user = request.user
-    timeline = groups.history(item, events)
+    sees_all = groups.sees_all(user, item, events)
+    context = {
+        'group': item, 'events': events, 'summary': groups.summary(events), 'timeline': groups.history(item, events),
+        'schedule_days': groups.schedule(events), 'sensitive': user.has_perm('events.event_view_sensitive'),
+        'edits': user.has_perm('events.edit_event_groups') and not item.is_billed,
+        'copies': user.has_perm('events.edit_event_groups') and user.has_perm('events.add_raw_event') and events,
+        **_group_files(user, item, events), **_group_crew(user, item, sees_all),
+        **_group_billing(user, item, events, sees_all), **_group_survey(user, item)}
+    context['opens'] = open_profiles(user, [
+        *(each.person for each in (*context['positions'], *context['owing'])),
+        *(each.sent_by for each in context['documents']), *(row['by'] for row in context['timeline']),
+        *(each.uploaded_by for each in (*context['files'], *context['own_files']))])
+    return render(request, 'event_group.html', context)
+
+
+def _group_files(user, item, events):
+    """The group's own files and pull list, and its events' files and pull lists."""
     files, pull_lines = groups.resources(events)
     own_files = list(item.attachments.select_related('uploaded_by'))
     keeps_pull = groups.keeps_pull_list(user, item)
-    pull_places = crew.pull_list_by_place(item)
-    sees_money = user.has_perm('events.view_event_billing')
-    sees_all = groups.sees_all(user, item, events)
-    sent = documents.history(item) if sees_money else []
+    return {'own_files': own_files, 'files': files, 'file_count': len(own_files) + len(files), 'pull_lines': pull_lines,
+            'edits_files': groups.edits_files(user, item), 'pull_group': item,
+            'pull_places': crew.pull_list_by_place(item), 'can_pull': keeps_pull,
+            'pull_form': PullItemForm.for_adding(item) if keeps_pull else None}
+
+
+def _group_crew(user, item, sees_all):
+    """The group's own crew, its crew chief reports and who still owes one."""
     chief = reports.is_chief(user, item)
-    positions = item.positions.select_related('person').prefetch_related('areas__category')
-    owing = [duty for duty in reports.missing(over=False, event__group=item) if duty.group]
-    context = {}
-    if item.one_survey and surveys.may_see_group_results(user, item):
-        context = {'survey': surveys.group_results(item), 'group_survey_plan': surveys.group_plan(item)}
-    return render(request, 'event_group.html', {**context,
-        'opens': open_profiles(user, [each.person for each in (*positions, *owing)] + [each.sent_by for each in sent]
-                               + [row['by'] for row in timeline] + [each.uploaded_by for each in (*files, *own_files)]),
-        'sees_survey': bool(context),
-        'own_files': own_files, 'file_count': len(own_files) + len(files), 'edits_files': groups.edits_files(user, item), 'pull_group': item,
-        'pull_places': pull_places, 'can_pull': keeps_pull,
-        'pull_form': PullItemForm.for_adding(item) if keeps_pull else None,
-        'schedule_days': groups.schedule(events), 'timeline': timeline, 'files': files, 'pull_lines': pull_lines,
-        'sensitive': user.has_perm('events.event_view_sensitive'),
-        'group': item, 'events': events, 'summary': groups.summary(events),
-        'positions': positions,
+    return {
+        'positions': item.positions.select_related('person').prefetch_related('areas__category'),
         'assigns': user.has_perm('events.assign_positions') and sees_all,
-        'edits': user.has_perm('events.edit_event_groups') and not item.is_billed,
-        'copies': user.has_perm('events.edit_event_groups') and user.has_perm('events.add_raw_event') and events,
         'sees_reports': user.has_perm('events.view_event_reports'),
         'reports': item.ccreport_set.filter(draft=False).select_related('crew_chief') if sees_all else
             item.ccreport_set.filter(draft=False, crew_chief=user).select_related('crew_chief'),
-        'owing': owing,
+        'owing': [duty for duty in reports.missing(over=False, event__group=item) if duty.group],
         'my_report_url': reports.write_url(group=item) if chief else None,
-        'my_report_in': chief and item.ccreport_set.filter(crew_chief=user, draft=False).exists(),
+        'my_report_in': chief and item.ccreport_set.filter(crew_chief=user, draft=False).exists()}
+
+
+def _group_billing(user, item, events, sees_all):
+    """The quotes sent, what the events cost, and reviewing and billing them, for those who see billing."""
+    from finance.calculators import costs_of
+    sees_money = user.has_perm('events.view_event_billing')
+    sent = documents.history(item) if sees_money else []
+    return {
         'documents': sent,
         'stale_quote': documents.stale_quote(item, sent, events if sees_all else None) if sees_money else None,
         'sends': user.has_perm('events.send_event_documents') and sees_all and documents.can_quote(item, events),
@@ -116,7 +128,14 @@ def group(request, id):
         'can_review': user.has_perm('events.review_event') and not item.reviewed_on and events,
         'review_due': bool(events) and all(
             last_end(event) < timezone.now() or event.state in SETTLED for event in events),
-        'bill_url': groups.bill_address(item) if user.has_perm('events.bill_event') else None})
+        'bill_url': groups.bill_address(item) if user.has_perm('events.bill_event') else None}
+
+
+def _group_survey(user, item):
+    """The group's one survey and what it came to, for those who may see it."""
+    if item.one_survey and surveys.may_see_group_results(user, item):
+        return {'sees_survey': True, 'survey': surveys.group_results(item), 'group_survey_plan': surveys.group_plan(item)}
+    return {'sees_survey': False}
 
 
 def _edit(request, form, title, item, back, thing):

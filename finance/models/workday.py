@@ -14,6 +14,7 @@ from django.utils import timezone
 from finance.models.basics import (
     MEMO_SEPARATOR,
     ZERO,
+    annotated_or,
     dollars,
     fiscal_year_for,
     money,
@@ -395,10 +396,7 @@ class WorkdayTransaction(AccountLine, models.Model):
     @property
     def allocated_amount(self):
         """ How much of this line has been written up as ledger entries. """
-        cached = getattr(self, '_allocated', None)
-        if cached is not None:
-            return money(cached)
-        return money(self.slices.aggregate(t=Sum('amount'))['t'])
+        return money(annotated_or(self, '_allocated', lambda: self.slices.aggregate(t=Sum('amount'))['t']))
 
     @property
     def unallocated_amount(self):
@@ -413,18 +411,13 @@ class WorkdayTransaction(AccountLine, models.Model):
     @property
     def slice_count(self):
         """ How many ledger entries have been written against this line. """
-        cached = getattr(self, '_slice_count', None)
-        if cached is not None:
-            return cached
-        return self.slices.count()
+        return annotated_or(self, '_slice_count', lambda: self.slices.count())
 
     @property
     def pending_slice_count(self):
         """ How many of those entries are not settled yet. """
-        cached = getattr(self, '_pending_count', None)
-        if cached is not None:
-            return cached
-        return self.slices.exclude(status=TransactionStatus.SETTLED).count()
+        return annotated_or(self, '_pending_count', lambda:
+                self.slices.exclude(status=TransactionStatus.SETTLED).count())
 
     @property
     def is_reconciled(self):

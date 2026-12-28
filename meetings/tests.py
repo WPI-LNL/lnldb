@@ -24,28 +24,28 @@ class MeetingsModelTest(TestCase):
         self.meeting_type1 = models.MeetingType.objects.create(name='Exec')
         self.meeting = models.Meeting.objects.create(datetime=timezone.now(), meeting_type=self.meeting_type1)
 
-    def test_name(self):
+    def test_the_name_says_the_type_and_the_local_day(self):
         self.assertEqual(self.meeting.name, "Exec Meeting on %s" % timezone.localtime(timezone.now()).date())
 
-    def test_cal_name(self):
+    def test_the_calendar_title_names_the_type(self):
         self.assertEqual("LNL Meeting - %s" % self.meeting_type1.name, self.meeting.cal_name())
 
-    def test_cal_location(self):
+    def test_the_calendar_location_is_the_room_or_nothing(self):
         self.assertEqual("", self.meeting.cal_location())
         test_building = eventmodels.Building(name="Some Building", shortname="SB")
         test_location = eventmodels.Location(name="Test Location", building=test_building)
         self.meeting.location = test_location
         self.assertEqual(test_location.name, self.meeting.cal_location())
 
-    def test_cal_link(self):
+    def test_the_calendar_link_is_the_meetings_page(self):
         path = "http://lnl.wpi.edu" + reverse('meetings:detail', args=[self.meeting.pk])
         self.assertEqual(path, self.meeting.cal_link())
 
-    def test_cal_guid(self):
+    def test_the_calendar_id_is_made_from_the_meetings_pk(self):
         guid = "mtg" + str(self.meeting.id) + "@lnldb"
         self.assertEqual(guid, self.meeting.cal_guid())
 
-    def test_get_default_email(self):
+    def test_the_default_list_is_the_one_ticked_or_none(self):
         """The list ticked Default, or none; never a list made up by code."""
         self.assertIsNone(get_default_email())
         models.TargetEmailList.objects.create(name='Execs', email='execs@example.com')
@@ -62,7 +62,7 @@ class MeetingsModelTest(TestCase):
         self.assertEqual(search.search("Budget").count(), 1)
         self.assertEqual(search.search("Personnel").count(), 0)
 
-    def test_mtg_attachment_file_name(self):
+    def test_a_files_stored_name_is_random_under_its_meeting(self):
         f = "someFileName.png"
         # The stored name is random, so the address can't be guessed, and nothing of the uploaded name is kept
         url = mtg_attachment_file_name(self, f)
@@ -80,12 +80,11 @@ class MeetingsViewTest(ViewTestCase):
         self.attachment = models.MtgAttachment.objects.create(name="Attachment1", file=f, author=self.user,
                                                               meeting=self.meeting)
 
-    def test_download_att(self):
+    def test_a_file_downloads_with_view_mtg_and_a_closed_one_takes_view_mtg_closed(self):
         # By default, should not have permission to download attachments
         self.assertOk(self.client.get(reverse("meetings:att-dl", args=[self.meeting.pk, self.attachment.pk])), 403)
 
-        permission = Permission.objects.get(codename="view_mtg")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg"))
 
         self.assertOk(self.client.get(reverse("meetings:att-dl", args=[self.meeting.pk, self.attachment.pk])))
 
@@ -98,8 +97,7 @@ class MeetingsViewTest(ViewTestCase):
         # If file is protected, ensure user has permission
         self.assertOk(self.client.get(reverse("meetings:att-dl", args=[self.meeting.pk, self.attachment.pk])), 403)
 
-        permission = Permission.objects.get(codename="view_mtg_closed")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_closed"))
 
         self.assertOk(self.client.get(reverse("meetings:att-dl", args=[self.meeting.pk, self.attachment.pk])))
 
@@ -111,19 +109,17 @@ class MeetingsViewTest(ViewTestCase):
         models.MtgAttachment.objects.update(private=True)
         self.assertContains(self.client.get(page), tag, count=1)
 
-    def test_rm_att(self):
+    def test_removing_a_file_takes_a_post_and_edit_mtg_and_a_closed_one_view_mtg_closed(self):
         # By default, should not have permission to delete attachments
         self.assertOk(self.client.post(reverse("meetings:att-rm", args=[self.meeting.pk, self.attachment.pk])), 403)
         # Following a link never deletes
         self.assertEqual(self.client.get(
             reverse("meetings:att-rm", args=[self.meeting.pk, self.attachment.pk])).status_code, 405)
 
-        permission = Permission.objects.get(codename="edit_mtg")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="edit_mtg"))
 
         # The meeting's page, where it goes next, takes view_mtg_attendance
-        permission = Permission.objects.get(codename="view_mtg_attendance")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_attendance"))
 
         # A file of another meeting is refused
         self.assertOk(self.client.post(reverse("meetings:att-rm", args=[self.meeting2.pk, self.attachment.pk])), 403)
@@ -137,16 +133,14 @@ class MeetingsViewTest(ViewTestCase):
                              reverse("meetings:detail", args=[self.meeting.pk]))
         self.assertFalse(models.MtgAttachment.objects.filter(pk=self.attachment.pk).exists())
 
-    def test_modify_att(self):
+    def test_editing_a_file_takes_edit_mtg_and_once_closed_view_mtg_closed(self):
         # By default, should not have permission to modify attachments
         self.assertOk(self.client.get(reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk])), 403)
 
-        permission = Permission.objects.get(codename="edit_mtg")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="edit_mtg"))
 
         # The meeting's page, where it goes next, takes view_mtg_attendance
-        permission = Permission.objects.get(codename="view_mtg_attendance")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_attendance"))
 
         self.assertOk(self.client.get(reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk])))
 
@@ -265,12 +259,11 @@ class MeetingsViewTest(ViewTestCase):
         self.assertEqual([MeetingAdditionForm.base_fields[name].label for name in ('attachments', 'attachments_private')],
                          ["Open files", "Closed files"])
 
-    def test_viewattendance(self):
+    def test_the_meetings_page_takes_view_mtg_attendance_and_hides_closed_files(self):
         # By default, should not have permission to view attendance
         self.assertOk(self.client.get(reverse("meetings:detail", args=[self.meeting.pk])), 403)
 
-        permission = Permission.objects.get(codename="view_mtg_attendance")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_attendance"))
 
         page = reverse("meetings:detail", args=[self.meeting.pk])
         self.assertContains(self.client.get(page), "Attachment1")
@@ -292,18 +285,16 @@ class MeetingsViewTest(ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
         self.assertContains(self.client.get(page), crew)
 
-    def test_edit_attendance(self):
+    def test_editing_a_meeting_takes_edit_mtg_and_adds_a_file(self):
         office = LocationFactory(name="Office", setup_only=False, available_for_meetings=True)
 
         # By default, should not have permission to edit attendance
         self.assertOk(self.client.get(reverse("meetings:edit", args=[self.meeting.pk])), 403)
 
-        permission = Permission.objects.get(codename="edit_mtg")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="edit_mtg"))
 
         # The meeting's page, where it goes next, takes view_mtg_attendance
-        permission = Permission.objects.get(codename="view_mtg_attendance")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_attendance"))
 
         self.assertOk(self.client.get(reverse("meetings:edit", args=[self.meeting.pk])))
 
@@ -327,12 +318,11 @@ class MeetingsViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("meetings:edit", args=[self.meeting.pk]), valid_data),
                              reverse("meetings:detail", args=[self.meeting.pk]) + "#attendance")
 
-    def test_list_attendance(self):
+    def test_the_list_takes_list_mtgs(self):
         # User should not have permission by default
         self.assertOk(self.client.get(reverse("meetings:list")), 403)
 
-        permission = Permission.objects.get(codename="list_mtgs")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="list_mtgs"))
 
         self.assertOk(self.client.get(reverse("meetings:list")))
 
@@ -406,7 +396,7 @@ class MeetingsViewTest(ViewTestCase):
             with self.subTest(url=url):
                 self.assertQueriesHold(url, add)
 
-    def test_new_attendance(self):
+    def test_adding_a_meeting_takes_create_mtg(self):
         office = LocationFactory(name="Office", setup_only=False, available_for_meetings=True)
         UserFactory()
 
@@ -417,12 +407,10 @@ class MeetingsViewTest(ViewTestCase):
         # User should not have permission to create meetings by default
         self.assertOk(self.client.get(reverse("meetings:new")), 403)
 
-        permission = Permission.objects.get(codename="create_mtg")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="create_mtg"))
 
         # The meeting's page, where it goes next, takes view_mtg_attendance
-        permission = Permission.objects.get(codename="view_mtg_attendance")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_attendance"))
 
         self.assertOk(self.client.get(reverse("meetings:new")))
 
@@ -443,18 +431,16 @@ class MeetingsViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("meetings:new"), valid_data),
                              reverse("meetings:detail", args=[3]))
 
-    def test_mknotice(self):
+    def test_writing_a_notice_takes_send_mtg_notice(self):
         recipient = models.TargetEmailList.objects.create(name="Test", email="test@wpi.edu")
 
         # By default user should not have permission to send notice
         self.assertOk(self.client.get(reverse("meetings:email", args=[self.meeting.pk])), 403)
 
-        permission = Permission.objects.get(codename="send_mtg_notice")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="send_mtg_notice"))
 
         # The meeting's page, where it goes next, takes view_mtg_attendance
-        permission = Permission.objects.get(codename="view_mtg_attendance")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_attendance"))
 
         self.assertOk(self.client.get(reverse("meetings:email", args=[self.meeting.pk])))
 
@@ -469,18 +455,16 @@ class MeetingsViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("meetings:email", args=[self.meeting.pk]), valid_data),
                              reverse("meetings:detail", args=[self.meeting.pk]) + "#emails")
 
-    def test_mkcc_notice(self):
+    def test_writing_a_crew_list_takes_send_mtg_notice(self):
         recipient = models.TargetEmailList.objects.create(name="Test", email="test@wpi.edu")
 
         # By default, user should not have permission to send notice
         self.assertOk(self.client.get(reverse("meetings:cc-email", args=[self.meeting.pk])), 403)
 
-        permission = Permission.objects.get(codename="send_mtg_notice")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="send_mtg_notice"))
 
         # The meeting's page, where it goes next, takes view_mtg_attendance
-        permission = Permission.objects.get(codename="view_mtg_attendance")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg_attendance"))
 
         self.assertOk(self.client.get(reverse("meetings:cc-email", args=[self.meeting.pk])))
 
@@ -495,23 +479,21 @@ class MeetingsViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("meetings:cc-email", args=[self.meeting.pk]), valid_data),
                              reverse("meetings:detail", args=[self.meeting.pk]) + "#emails")
 
-    def test_download_invite(self):
+    def test_the_calendar_file_takes_view_mtg(self):
         # Only for those with view_mtg, which the meeting's files take too
         self.assertOk(self.client.get(reverse("meetings:invite", args=[self.meeting.pk])), 403)
         self.user.user_permissions.add(Permission.objects.get(codename="view_mtg"))
         resp = self.client.get(reverse("meetings:invite", args=[self.meeting.pk]))
         self.assertEqual(resp.get('Content-Disposition'), "attachment; filename=invite.ics")
 
-    def test_delete_event(self):
+    def test_deleting_a_meeting_takes_edit_mtg(self):
         # By default, user should not have permission to delete a meeting
         self.assertOk(self.client.get(reverse("meetings:delete", args=[self.meeting.pk])), 403)
 
-        permission = Permission.objects.get(codename="edit_mtg")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="edit_mtg"))
 
         # Will also need list_mtgs permission for redirect
-        permission = Permission.objects.get(codename="list_mtgs")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="list_mtgs"))
 
         self.assertOk(self.client.get(reverse("meetings:delete", args=[self.meeting.pk])))
 
@@ -890,8 +872,7 @@ class MeetingFormTest(ViewTestCase):
         self.assertContains(response, 'value="20:30"')
         self.assertNotContains(response, 'name="repeat"')
 
-    def test_active_members_count(self):
-        from django.contrib.auth.models import Group
+    def test_the_page_counts_the_active_members_who_came(self):
         active = Group.objects.get_or_create(name='Active')[0]
         m = models.Meeting.objects.create(meeting_type=self.gbm, datetime=timezone.now())
         a, b, c = UserFactory(password='x'), UserFactory(password='x'), UserFactory(password='x')
@@ -1160,7 +1141,7 @@ class MeetingEmailTest(ViewTestCase):
         self.assertTrue(models.Meeting.objects.filter(pk=self.meeting.pk).exists())
         self.assertEqual(self.mail.outbox, [])
 
-    def test_the_crew_list_email(self):
+    def test_the_crew_list_email_has_the_local_day_its_events_and_message(self):
         from emails.generators import generate_notice_cc_email
         # 9 PM here is already the next day in UTC, which is what is stored
         self.meeting.datetime = timezone.make_aware(datetime.datetime(2027, 1, 14, 21))
@@ -1178,10 +1159,9 @@ class MeetingEmailTest(ViewTestCase):
         self.assertIn('Bring gloves', email.body)
         self.assertNotIn(r'\t', email.body)
 
-    def test_notice_email_renders(self):
+    def test_the_notice_email_has_its_events_table_and_the_opt_out_link(self):
         """ #555: render the notice as it is sent, and check the parts people complained about. """
         from emails.generators import generate_notice_email
-        from events.tests.generators import Event2019Factory
         target = models.TargetEmailList.objects.create(name='All', email='lnl@wpi.edu')
         notice = models.MeetingAnnounce.objects.create(meeting=self.meeting, subject='GBM tonight', message='Come!',
                                                        email_to=target)
@@ -1560,7 +1540,7 @@ class NoticeEventNamesTest(ViewTestCase):
 class NoticeFormDefaultsTest(ViewTestCase):
     """A new notice starts on the default list, with the events from the meeting on ticked."""
 
-    def test_defaults(self):
+    def test_a_new_notice_starts_on_the_default_list_with_later_events_ticked(self):
         from meetings.forms import AnnounceCCSendForm, AnnounceSendForm
         meeting = models.Meeting.objects.create(datetime=timezone.now() + timezone.timedelta(days=1),
                                                 meeting_type=models.MeetingType.objects.create(name='GBM'))

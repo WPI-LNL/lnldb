@@ -27,11 +27,11 @@ def open_positions(request):
     """*Crew wanted*: the crew chief calls out now, then the rows posted on the confirmed events someone can see, which
     they ask for here, for Event Production, Projection or both (the partition switch, remembered as the event list
     remembers it)."""
-    from events.views.list import _remember_projection, _remembered_projection
-    away = _remembered_projection(request)
+    from events.views.list import remember_projection, remembered_projection
+    away = remembered_projection(request)
     if away:
         return away
-    return _remember_projection(request, render(request, 'open_positions.html', {
+    return remember_projection(request, render(request, 'open_positions.html', {
         'calls': calls.current(request.user), 'events': interest.openings(request.user, request.GET.get('projection')),
         'stagehands': interest.stagehands_wanted(request.user, request.GET.get('projection')),
         'sees': request.user.has_perm('events.see_crew_interest'), 'answers': crew.may_be_chief(request.user)}))

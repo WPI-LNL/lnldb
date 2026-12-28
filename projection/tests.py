@@ -1,6 +1,8 @@
 """Projectionists and their licenses, PIT requests, the bulk film form, the films list and the admin pages."""
 from django.core import mail
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from data.tests.util import ViewTestCase
 from django.contrib.auth.models import Group, Permission
@@ -17,8 +19,6 @@ import datetime
 from urllib.parse import urlencode
 
 
-# Disable annoying permission warnings
-
 
 class ProjectionistModelTests(TestCase):
     def setUp(self):
@@ -26,7 +26,7 @@ class ProjectionistModelTests(TestCase):
         self.projectionist = models.Projectionist(user=self.user)
         self.projectionist.save()
 
-    def test_expired(self):
+    def test_a_license_is_expired_only_after_its_last_day(self):
         today = timezone.localdate()
         yesterday = today + timezone.timedelta(days=-1)
         tomorrow = today + timezone.timedelta(days=1)
@@ -44,7 +44,7 @@ class ProjectionistModelTests(TestCase):
         self.projectionist.save()
         self.assertFalse(self.projectionist.expired)
 
-    def test_expiring(self):
+    def test_a_license_is_expiring_within_thirty_days_of_its_last(self):
         today = timezone.localdate()
         day_15 = today + timezone.timedelta(days=15)
         day_30 = today + timezone.timedelta(days=30)
@@ -65,18 +65,17 @@ class ProjectionistModelTests(TestCase):
 
 
 class ProjViewTest(ViewTestCase):
-    def test_plist(self):
-        # make sure normies can't see this
+    def test_the_simple_list_needs_view_pits(self):
+        # Refused without the permission
         self.assertOk(self.client.get(reverse("projection:list")), 403)
 
         permission = Permission.objects.get(codename='view_pits')
         self.user.user_permissions.add(permission)
 
-        # blank
+        # with nobody
         self.assertOk(self.client.get(reverse("projection:list")))
 
-        proj = models.Projectionist.objects.create(user=self.user)
-        proj.save()
+        models.Projectionist.objects.create(user=self.user)
 
         # with people
         self.assertOk(self.client.get(reverse("projection:list")))
@@ -92,8 +91,8 @@ class ProjViewTest(ViewTestCase):
         self.assertNotContains(page, 'table-danger')
         self.assertNotContains(page, 'Expired')
 
-    def test_plist_detail(self):
-        # make sure normies can't see this
+    def test_the_grid_needs_view_pits_and_marks_an_expired_license(self):
+        # Refused without the permission
         self.assertOk(self.client.get(reverse("projection:grid")), 403)
 
         permission = Permission.objects.get(codename='view_pits')
@@ -101,7 +100,6 @@ class ProjViewTest(ViewTestCase):
         self.assertOk(self.client.get(reverse("projection:grid")))  # blank
 
         proj = models.Projectionist.objects.create(user=self.user)
-        proj.save()
 
         # with people. An expired license is in words, not only the row's color
         self.assertNotContains(self.client.get(reverse("projection:grid")), 'Expired')
@@ -146,7 +144,7 @@ class ProjViewTest(ViewTestCase):
             self.assertEqual(len(someone.validlevels), 2)
         self.assertContains(self.client.get(reverse('projection:list')), 'PIT 2 (P2)', count=10)
 
-    def test_create(self):
+    def test_adding_a_projectionist_needs_edit_pits_and_goes_to_the_grid(self):
         valid_form_data = {
             'user_text': "",
             'user': self.user.pk,
@@ -163,10 +161,9 @@ class ProjViewTest(ViewTestCase):
             'submit': 'Save changes'
         }
 
-        # make sure normies can't see this
+        # Refused without the permission
         self.assertOk(self.client.get(reverse("projection:new")), 403)
 
-        # give ourselves permissions
         permission = Permission.objects.get(codename='edit_pits')
         self.user.user_permissions.add(permission)
 
@@ -187,15 +184,12 @@ class ProjViewTest(ViewTestCase):
         # check it was created
         self.assertTrue(models.Projectionist.objects.filter(user=self.user).exists())
 
-    def test_delete(self):
-        # make an object for us
+    def test_deleting_a_projectionist_needs_edit_pits_and_goes_to_the_grid(self):
         proj = models.Projectionist.objects.create(user=self.user)
-        proj.save()
 
-        # make sure normies can't see this
+        # Refused without the permission
         self.assertOk(self.client.get(reverse("projection:remove", args=[proj.pk])), 403)
 
-        # give ourselves permissions
         permission = Permission.objects.get(codename='edit_pits')
         self.user.user_permissions.add(permission)
 
@@ -232,10 +226,8 @@ class ProjViewTest(ViewTestCase):
                 self.assertOk(page)
                 self.assertNotContains(page, 'id_person_name_text')
 
-    def test_edit(self):
-        # make an object for us
+    def test_editing_a_license_needs_edit_pits_and_saves_it(self):
         proj = models.Projectionist.objects.create(user=self.user)
-        proj.save()
 
         valid_form_data = {
             'main-license_number': "12345",
@@ -265,10 +257,9 @@ class ProjViewTest(ViewTestCase):
             'submit': 'Save changes'
         }
 
-        # make sure normies can't see this
+        # Refused without the permission
         self.assertOk(self.client.get(reverse("projection:edit", args=[proj.pk])), 403)
 
-        # give ourselves permissions
         permission = Permission.objects.get(codename='edit_pits')
         self.user.user_permissions.add(permission)
         # needed for the page we redirect to
@@ -289,8 +280,8 @@ class ProjViewTest(ViewTestCase):
         # check it was changed
         self.assertEqual(models.Projectionist.objects.get(user=self.user).license_number, '12345')
 
-    def test_bulk_edit(self):
-        # make sure normies can't see this
+    def test_bulk_update_needs_edit_pits_and_records_the_pit(self):
+        # Refused without the permission
         self.assertOk(self.client.get(reverse("projection:bulk-edit")), 403)
 
         permission = Permission.objects.get(codename='edit_pits')
@@ -299,7 +290,6 @@ class ProjViewTest(ViewTestCase):
         self.assertOk(self.client.get(reverse("projection:bulk-edit")))
 
         level = models.PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=1)
-        level.save()
 
         cleaned_data = {
             'users': str(self.user.pk),
@@ -308,7 +298,6 @@ class ProjViewTest(ViewTestCase):
             'submit': 'Save Changes'
         }
 
-        # Test form
         form = forms.BulkUpdateForm(data=cleaned_data)
         self.assertTrue(form.is_valid())
 
@@ -322,8 +311,8 @@ class ProjViewTest(ViewTestCase):
         instances = models.PitInstance.objects.all()
         self.assertTrue(instances.filter(projectionist__user=self.user, pit_level=level).exists())
 
-    def test_bulk_projection(self):
-        # make sure normies can't see this
+    def test_bulk_films_make_a_weeks_events_and_confirm_them_only_when_asked_and_allowed(self):
+        # Refused without the permission
         self.assertOk(self.client.get(reverse("projection:add-films")), 403)
 
         permission = Permission.objects.get(codename='add_bulk_events')
@@ -338,12 +327,9 @@ class ProjViewTest(ViewTestCase):
             'submit': 'Save Changes'
         }
 
-        # Create test organization
         org = Organization.objects.create(name="LNL", email="test@test.com", phone="1234567890",
                                           user_in_charge=self.user)
-        org.save()
         org.associated_users.add(self.user)
-        org.save()
 
         projection = CategoryFactory(name="Projection", is_projection=True)
         screen = ServiceFactory(longname="Film Projection", category=projection)
@@ -636,9 +622,8 @@ class ProjViewTest(ViewTestCase):
         output = views.get_saturdays_for_range(datetime.date(2020, 1, 1), datetime.date(2020, 1, 11))
         self.assertEqual(output, [datetime.date(2020, 1, 4), datetime.date(2020, 1, 11)])
 
-    def test_pit_request(self):
+    def test_asking_for_a_pit_needs_view_pits_and_makes_them_a_projectionist(self):
         level = models.PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=1)
-        level.save()
 
         data = {
             "level": str(level.pk),
@@ -662,7 +647,7 @@ class ProjViewTest(ViewTestCase):
         # Test that new projectionist has been created
         self.assertTrue(models.Projectionist.objects.filter(user=self.user).exists())
 
-    def test_pit_schedule(self):
+    def test_the_pit_schedule_needs_edit_pits_and_says_when_it_is_empty(self):
         # Only those with editing permissions should have access
         self.assertOk(self.client.get(reverse("projection:pit-schedule")), 403)
 
@@ -692,15 +677,12 @@ class ProjViewTest(ViewTestCase):
             with self.subTest(name=name):
                 self.assertContains(self.client.get(reverse(name)), 'class="lnl-footer')
 
-    def test_pit_request_management(self):
+    def test_editing_and_approving_a_pit_request_need_their_permissions_and_email_links(self):
         proj = models.Projectionist.objects.create(user=self.user)
-        proj.save()
         date = timezone.now()
         level = models.PITLevel.objects.create(name_long="PIT 3", name_short="P3")
-        level.save()
         request = models.PitRequest.objects.create(projectionist=proj, level=level, requested_on=date,
                                                    scheduled_for=date)
-        request.save()
 
         # Only those with view permissions should have access to update a PIT request
         self.assertOk(self.client.get(reverse("projection:edit-request", args=[request.id])), 403)
@@ -835,11 +817,10 @@ class ProjViewTest(ViewTestCase):
         mine.refresh_from_db()
         self.assertEqual((mine.level, mine.approved), (last, True))
 
-    def test_cancel_pit_request(self):
+    def test_canceling_a_pit_request_goes_back_to_the_list_the_person_came_from(self):
         projectionist = models.Projectionist(user=self.user)
         projectionist.save()
         level = models.PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=1)
-        level.save()
         request = models.PitRequest(projectionist=projectionist, level=level)
         request.save()
         request2 = models.PitRequest(projectionist=projectionist, level=level)
@@ -908,11 +889,10 @@ class ProjViewTest(ViewTestCase):
                                  reverse('projection:pit-schedule'))
             self.assertEqual(list(models.PitInstance.objects.values_list('valid', flat=True)), [True] * rows)
 
-    def test_mark_pit_complete(self):
+    def test_completing_a_pit_needs_edit_pits_and_a_post_and_records_it(self):
         projectionist = models.Projectionist(user=self.user)
         projectionist.save()
         level = models.PITLevel.objects.create(name_short="P2", name_long="PIT2", ordering=1)
-        level.save()
         request = models.PitRequest(projectionist=projectionist, level=level, scheduled_for=timezone.now())
         request.save()
 
@@ -1052,8 +1032,6 @@ class AdminTests(ViewTestCase):
             self.assertQueriesHold(reverse('admin:projection_' + name), add)
 
     def test_a_film_showings_nights_are_named_from_one_query(self):
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
         type(self.user).objects.filter(pk=self.user.pk).update(is_superuser=True)
         film_showing = models.FilmShowing.objects.create(title='Jaws')
 

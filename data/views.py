@@ -231,8 +231,7 @@ def err405(request, *args, **kwargs):
 
 def err500(request, *args, **kwargs):
     """The site's 500 page."""
-    context = {}
-    return render(request, '500.html', context, status=500)
+    return render(request, '500.html', {}, status=500)
 
 
 def error_preview(request, code):

@@ -93,7 +93,7 @@ class Meeting(models.Model):
 
     def cal_end(self):
         """End time on calendars."""
-        return self.datetime + self.duration
+        return self.endtime
 
     def cal_link(self):
         """Link to the meeting's page."""

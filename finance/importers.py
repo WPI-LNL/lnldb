@@ -996,6 +996,100 @@ def import_workday_export(file_obj, user=None, filename='', dry_run=False):
 # Staging an upload between "here is a file" and "yes, import it"
 # ---------------------------------------------------------------------------
 
+class Staging:
+    """
+    Uploads held in private storage between a check page and its
+    confirmation, under unguessable names. The Workday import and the books
+    file each keep their own folder, wait and rule for which names are theirs.
+
+    A name is ``<folder>/<UTC time>-<random><suffix>``. It is the token handed
+    back on confirmation and nothing else: the uploader's own filename travels
+    in the session, and has no business deciding a path in the file store.
+    ``names`` is the pattern a token must match after ``<folder>/``, and a
+    token holding ``..`` is never one.
+    """
+
+    def __init__(self, folder, max_age, names, suffix=''):
+        self.folder = folder
+        self.max_age = max_age
+        self.names = names
+        self.suffix = suffix
+
+    def save(self, file_obj):
+        """ Keep the upload's bytes and return its token. """
+        file_obj.seek(0)
+        token = '%s-%s%s' % (timezone.now().strftime('%Y%m%d%H%M%S'), get_random_string(24), self.suffix)
+        saved = private_storage().save('%s/%s' % (self.folder, token), ContentFile(file_obj.read()))
+        file_obj.seek(0)
+        return saved
+
+    def is_ours(self, token):
+        """ Whether ``token`` names a file :meth:`save` could have made. """
+        return bool(token) and '..' not in str(token) \
+            and re.fullmatch(re.escape(self.folder) + '/' + self.names, str(token), re.S) is not None
+
+    def saved_at(self, path):
+        """
+        When an upload was kept, or ``None`` if that can't be told: the file
+        store's modified time, else the time :meth:`save` put at the start of
+        its name, for a store that doesn't keep one.
+        """
+        try:
+            modified = private_storage().get_modified_time(path)
+        except (OSError, NotImplementedError):
+            try:
+                modified = datetime.datetime.strptime(path.rsplit('/', 1)[-1][:14], '%Y%m%d%H%M%S')
+            except ValueError:
+                return None
+            return timezone.make_aware(modified, datetime.timezone.utc)
+        if timezone.is_naive(modified):
+            modified = timezone.make_aware(modified, timezone.get_default_timezone())
+        return modified
+
+    def read(self, token, now=None):
+        """
+        The kept bytes as a file object, or ``None`` if they are no longer
+        waiting: never kept, gone, or kept longer than ``max_age``. One that
+        has waited too long is deleted, as the next upload would.
+        """
+        if not self.is_ours(token) or not private_storage().exists(token):
+            return None
+        # A confirmation page left open overnight must not import in the morning:
+        # the check it showed may no longer be what the file does.
+        kept = self.saved_at(token)
+        if kept is None or (now or timezone.now()) - kept > self.max_age:
+            self.discard(token)
+            return None
+        with private_storage().open(token, 'rb') as handle:
+            return io.BytesIO(handle.read())
+
+    def discard(self, token):
+        """ Delete one kept upload. Safe to call twice. """
+        if not self.is_ours(token):
+            return
+        try:
+            private_storage().delete(token)
+        except (OSError, NotImplementedError):
+            pass
+
+    def purge(self, now=None):
+        """
+        Delete uploads nobody came back for. Called on the way into a new
+        upload rather than from a cron job: only an upload makes these, so the
+        only moment one can have gone stale is when the next one starts.
+        """
+        now = now or timezone.now()
+        try:
+            _dirs, files = private_storage().listdir(self.folder)
+        except (OSError, NotImplementedError):
+            return
+        for name in files:
+            path = '%s/%s' % (self.folder, name)
+            modified = self.saved_at(path)
+            if modified is not None and now - modified > self.max_age:
+                self.discard(path)
+
+
 #: Where a not-yet-confirmed upload waits. Under the private file store, so it
 #: works the same on S3 as on a local disk.
 STAGING_DIR = 'finance/staged_imports'
@@ -1003,6 +1097,9 @@ STAGING_DIR = 'finance/staged_imports'
 #: Anything left here longer than this was abandoned; the Treasurer closed
 #: the tab, or the preview said something they did not like.
 STAGING_MAX_AGE = datetime.timedelta(hours=6)
+
+#: Workday uploads: a token is only ever a file straight inside the folder.
+STAGED_IMPORTS = Staging(STAGING_DIR, STAGING_MAX_AGE, r'[\w.-]+')
 
 
 def stage_upload(file_obj):
@@ -1012,91 +1109,23 @@ def stage_upload(file_obj):
     The count in "you are about to add 200 lines" can only come from parsing
     the file, and the file is gone by the time the Treasurer answers: a browser
     will not re-submit an ``<input type=file>`` it never kept. So the bytes are
-    written to the file store under an unguessable name and the parse runs
-    twice; once to count, once to import.
+    kept and the parse runs twice; once to count, once to import.
 
     :returns: the storage token to hand back on confirmation.
     """
-    file_obj.seek(0)
-    # The stored name is the token and nothing else. The Treasurer's own
-    # filename travels in the session instead: it is theirs, it is displayed
-    # back to them, and it has no business deciding a path in the file store.
-    token = '%s-%s' % (timezone.now().strftime('%Y%m%d%H%M%S'), get_random_string(24))
-    saved = private_storage().save('%s/%s' % (STAGING_DIR, token), ContentFile(file_obj.read()))
-    file_obj.seek(0)
-    return saved
-
-
-def _is_staged_name(token):
-    """ Whether ``token`` is a name :func:`stage_upload` could have made: a file straight inside the staging folder. """
-    return bool(token) and re.fullmatch(re.escape(STAGING_DIR) + r'/[\w.-]+', str(token)) is not None \
-        and '..' not in str(token)
-
-
-def _staged_at(path):
-    """
-    When an upload was staged, or ``None`` if that can't be told: the file
-    store's modified time, else the time :func:`stage_upload` put at the start
-    of its name, for a store that doesn't keep one.
-    """
-    try:
-        modified = private_storage().get_modified_time(path)
-    except (OSError, NotImplementedError):
-        try:
-            modified = datetime.datetime.strptime(path.rsplit('/', 1)[-1][:14], '%Y%m%d%H%M%S')
-        except ValueError:
-            return None
-        return timezone.make_aware(modified, datetime.timezone.utc)
-    if timezone.is_naive(modified):
-        modified = timezone.make_aware(modified, timezone.get_default_timezone())
-    return modified
+    return STAGED_IMPORTS.save(file_obj)
 
 
 def read_staged(token, now=None):
-    """
-    The staged bytes as a file object, or ``None`` if they are no longer
-    waiting: never staged, gone, or staged longer than :data:`STAGING_MAX_AGE`
-    ago. One that has waited too long is deleted, as the next upload would.
-    """
-    if not _is_staged_name(token):
-        return None
-    if not private_storage().exists(token):
-        return None
-    # A confirmation page left open overnight must not import in the morning:
-    # the preview it showed may no longer be what the file adds.
-    staged = _staged_at(token)
-    if staged is None or (now or timezone.now()) - staged > STAGING_MAX_AGE:
-        discard_staged(token)
-        return None
-    with private_storage().open(token, 'rb') as handle:
-        return io.BytesIO(handle.read())
+    """ The staged bytes, or ``None`` once they are not waiting (see :meth:`Staging.read`). """
+    return STAGED_IMPORTS.read(token, now)
 
 
 def discard_staged(token):
     """ Delete one staged upload. Safe to call twice. """
-    if not _is_staged_name(token):
-        return
-    try:
-        private_storage().delete(token)
-    except (OSError, NotImplementedError):
-        pass
+    STAGED_IMPORTS.discard(token)
 
 
 def purge_stale_staged(now=None):
-    """
-    Delete staged uploads nobody came back for.
-
-    Called on the way into a new upload rather than from a cron job: the only
-    thing that creates these is an import, so the only moment one can have gone
-    stale is when the next one starts.
-    """
-    now = now or timezone.now()
-    try:
-        _dirs, files = private_storage().listdir(STAGING_DIR)
-    except (OSError, NotImplementedError):
-        return
-    for name in files:
-        path = '%s/%s' % (STAGING_DIR, name)
-        modified = _staged_at(path)
-        if modified is not None and now - modified > STAGING_MAX_AGE:
-            discard_staged(path)
+    """ Delete staged uploads older than :data:`STAGING_MAX_AGE`. """
+    STAGED_IMPORTS.purge(now)

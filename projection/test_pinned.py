@@ -1,7 +1,6 @@
-"""What the projection pages answer where their code was reshaped to read more easily: the PIT request forms, the
-license marks on the two lists of projectionists, the two steps of the bulk film form, the event an address names,
-and saving the titles of the weeks waiting for one.
-Every test here passed on the code as it was before, and has to keep passing."""
+"""Pins what the projection pages answer, so a change made only to read more easily can be checked against it: the
+PIT request forms, the license marks on the two lists of projectionists, the two steps of the bulk film form, the event
+an address names, and saving the titles of the weeks waiting for one."""
 import datetime
 from unittest import mock
 

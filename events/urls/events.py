@@ -7,7 +7,7 @@ from django.views.generic import RedirectView
 
 from ..lists import LISTS
 from ..views import (calls as call_views, copies as copy_views, crew as crew_views, decks as deck_views,
-                     documents as document_views, files as file_views, flow as flow_views, groups as group_views,
+                     documents as document_views, event_page as event_page_views, files as file_views, flow as flow_views, groups as group_views,
                      interest as interest_views, lines as line_views, list as list_views, mkedrm as mkedrm_views,
                      notes as note_views, reports as report_views, steps as step_views)
 from pdfs import views as pdf_views
@@ -65,7 +65,7 @@ urlpatterns = [
 
     # Actual event pages
 
-    re_path(r'^view/(?P<id>[0-9]+)/$', flow_views.viewevent, name="detail"),
+    re_path(r'^view/(?P<id>[0-9]+)/$', event_page_views.viewevent, name="detail"),
     re_path(r'^bills-pdf/(?P<ids>\d+(,\d+)*)?/?$', pdf_views.generate_event_bill_pdf_multi,
         name="bill-pdf-multi"),
     re_path(r'^quote/(?P<id>[0-9]+)/$', pdf_views.view_quote, name="view-quote"),

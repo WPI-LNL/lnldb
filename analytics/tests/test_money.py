@@ -6,7 +6,7 @@ from django.test import TestCase
 
 from analytics import money, overview
 from analytics.tests.util import Shows
-from events.models import Rental
+from events.models import BaseEvent, Rental
 from finance.tests.test_activity import show, when
 
 
@@ -18,7 +18,6 @@ class MoneyTests(Shows, TestCase):
                 for number in range(count)]
 
     def test_an_empty_database_draws_nothing_and_breaks_nothing(self):
-        from events.models import BaseEvent
         BaseEvent.objects.all().delete()
         for key in ('worth', 'typical'):
             answer = self.answer(key)

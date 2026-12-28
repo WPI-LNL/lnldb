@@ -6,8 +6,8 @@ from django.test import TestCase
 
 from analytics import money, services
 from analytics.tests.util import Shows
-from events.models import (Discount, DiscountPrice, EventDiscount, EventFee, Fee, FeePrice, Pricelist, Rental, Service,
-                           ServicePrice)
+from events.models import (BaseEvent, Category, Discount, DiscountPrice, EventDiscount, EventFee, Fee, FeePrice, Pricelist,
+                           Rental, Service, ServicePrice)
 from finance.tests.test_activity import show, when
 
 
@@ -103,7 +103,6 @@ class ServicesTests(Shows, TestCase):
         self.assertEqual([tile.sub.split()[0] for tile in tiles], ['2', '0', '$105.00', '$0'])
 
     def test_with_nothing_on_file_every_chart_is_empty(self):
-        from events.models import BaseEvent, Category
         BaseEvent.objects.all().delete()
         ServicePrice.objects.all().delete()
         Service.objects.all().delete()

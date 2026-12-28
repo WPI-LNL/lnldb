@@ -269,7 +269,7 @@ class ShellTests(TestCase):
                 continue
             seen.add(address)
             shell = _shell_for(self.admin, address)
-            todo += [link.url for link in shell['tabs'] + shell['views'] if not getattr(link, 'external', False)]
+            todo += [link.url for link in shell['tabs'] + shell['views'] if not link.external]
             if address == reverse('home'):
                 continue
             with self.subTest(page=address):

@@ -93,7 +93,7 @@ when, from, to, why). Each move has its own permission; ``workflow.MOVES`` is th
 the pages, and ``steps.buttons`` decides what the event page offers: the likely next step as a button, and the unusual
 ones (Reopen, Cancel, going back a step) under *More*, with 25Live, the picture for calls and slides,
 attaching it to a film showing or making one from it, and Duplicate. Someone *More*
-would hold nothing for is not shown it (``_more_links`` in ``views.flow`` and ``steps.buttons``). Warnings (no payer and no client, a missing report,
+would hold nothing for is not shown it (``_more_links`` in ``views.event_page`` and ``steps.buttons``). Warnings (no payer and no client, a missing report,
 an event that isn't over, a bill that isn't paid) never stop a move. Some ask for a reason. An empty payer means the
 first client pays, so confirming one with no payer asks for a reason only when it has no client either; with several
 clients it says which one will be billed, without asking. The log keeps the reason and what the person was warned about
@@ -199,7 +199,7 @@ tab it concerns: crew chiefs still needed on Crew before the event, reports stil
 that marks events Happened does.
 
 The event's client reads sentences of their own, at every status: ``progress.clients_next_step`` until the review, and
-then ``views/flow._clients_step``, with a button to the Workday form for whoever it is open to. Their page also leaves out
+then ``views/event_page._clients_step``, with a button to the Workday form for whoever it is open to. Their page also leaves out
 what officers and crew still have to do: the marks on the Crew and Reports tabs, a price that needs fixing, a quote to make
 again. On a rental, *N not back* stays, since they are who has the gear. A crew chief of the event who is also one of its
 client's people reads what crew do until the review, and the client's sentences after it. Officers, and anyone else who sees every event's
@@ -432,7 +432,7 @@ or leaving before coming, is refused at its own box, the second suggesting the n
 check the time. With nothing open, *Check in* says which event opens next in the coming week, and when
 (``crew.coming_to_check_in``). The event's Crew tab has the same bar as Home: *Check in* while this person can check in
 to it now and isn't checked in anywhere, opening the check-in page with it picked (``?event=``), and *Check out* while
-they're checked in to it (``flow._my_check_in``). So that crew can check in at setup, the Schedule tab reminds whoever may edit the times of
+they're checked in to it (``event_page._my_check_in``). So that crew can check in at setup, the Schedule tab reminds whoever may edit the times of
 an event to come that needs crew and has no part before its start, and saving crew whose call time is before check-in
 opens warns to add a Setup (``crew.called_early``). Afterwards a person can share their hours out again (``crew.share_out``), but the total is
 for a chief or an officer to correct.
@@ -1047,7 +1047,7 @@ Pages
      - ``views/list.py``
    * - ``/db/events/view/<id>/``
      - The event page (template ``uglydetail.html``, with a partial for each tab, ``partials/_event_tab_*.html``)
-     - ``flow.viewevent``
+     - ``event_page.viewevent``
    * - ``/db/events/view/<id>/counts-as/``
      - Counting one event as another category than its client's, from its Billing tab
      - ``flow.set_counts_as``
@@ -1461,6 +1461,10 @@ Views
     :undoc-members:
 
 .. automodule:: events.views.notes
+    :members:
+    :undoc-members:
+
+.. automodule:: events.views.event_page
     :members:
     :undoc-members:
 

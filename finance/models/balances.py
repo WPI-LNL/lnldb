@@ -9,9 +9,8 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
-from django.utils.formats import date_format
 
-from finance.models.basics import CENTS, dollars, fiscal_year_for
+from finance.models.basics import CENTS, date_words, dollars, fiscal_year_for
 from finance.models.vocabularies import FundSource, PartitionCode
 
 
@@ -78,7 +77,7 @@ class BalanceCheckpoint(models.Model):
         )
 
     def __str__(self):
-        return "%s on %s: %s" % (self.account.code, date_format(self.as_of, 'M j, Y'),
+        return "%s on %s: %s" % (self.account.code, date_words(self.as_of),
                                  dollars(self.balance))
 
 

@@ -13,18 +13,27 @@ from django.core import mail
 from django.core.exceptions import PermissionDenied
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
+from django.core.cache import cache
+from django.core.exceptions import ObjectDoesNotExist
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError, call_command
 from django.utils import timezone
 from django.utils.formats import date_format
 from io import StringIO
 
 from data.tests.util import ViewTestCase
+from events import crew, groups
 from events.tests.generators import (UserFactory, OrgFactory, EventFactory, Event2019Factory, LeadFactory,
-                                     ServiceFactory)
-from events.models import Category, EventKind, Service
+                                     LocationFactory, ServiceFactory, crew_row, term_around)
+from events.models import Category, EventGroup, EventKind, Hours, OfficeHour, Service
 from helpers import challenges
 from helpers.challenges import is_officer
+from meetings.models import Meeting, MeetingType
+from projection.models import PITLevel, PitInstance, Projectionist
 from . import forms, graph, ldap, models, lookups, onboarding, perms, radios
+from .mdc import shared_mdcs
+from .membership import missing_activation_categories
+from .test_directory import directory_person
 import csv, datetime, importlib, os
 from unittest import mock
 
@@ -372,8 +381,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertOk(self.client.get(reverse("accounts:detail", args=[self.user2.pk])))
 
     def test_more_events_worked_take_no_more_queries(self):
-        from events.models import Hours
-
         def worked(n):
             for _ in range(n):  # older hours name a service, and the profile shows its category
                 Hours.objects.create(event=Event2019Factory.create(), user=self.user, hours=1, service=ServiceFactory.create())
@@ -397,8 +404,6 @@ class AccountsTestCase(ViewTestCase):
                           if 'events_officehour' in sql])
 
     def test_a_profile_still_shows_an_officers_hours_and_a_members_stats(self):
-        from events.models import OfficeHour
-        from events.tests.generators import LocationFactory, term_around
         self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
         models.Officer.objects.create(title='Secretary', user=self.user)
         OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate(), test=self), day=2,
@@ -575,8 +580,6 @@ class AccountsTestCase(ViewTestCase):
             return self.client.post(url, data)
 
         # Checking the MDCs against the members' reads the members once, however many radios the table has
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
         with CaptureQueriesContext(connection) as asked:
             save(*({'name': 'Spare %d' % number, 'mdc': 'AB12', 'notes': ''} for number in range(4)))
         self.assertEqual(len([query for query in asked if '"mdc" IS NULL' in query['sql']]), 1)
@@ -859,7 +862,6 @@ class AccountsTestCase(ViewTestCase):
 
     def test_shared_mdcs_reads_names_and_ids_only(self):
         """Home asks this too, so it reads three columns of each person, never the whole account."""
-        from .mdc import shared_mdcs
         for last_name in ('Member', 'Other'):
             UserFactory.create(first_name="Sam", last_name=last_name, mdc="ab12")
         with CaptureQueriesContext(connection) as asked:
@@ -897,8 +899,6 @@ class AccountsTestCase(ViewTestCase):
     def test_secretary_lists_active_members_short_of_both_hours_and_meetings(self):
         """Up for deactivation: fewer than 4 hours rows and fewer than 4 General meetings in 8 weeks. Either one saves
         them, old ones don't count, and someone Away isn't listed."""
-        from events.models import Hours
-        from meetings.models import Meeting, MeetingType
 
         self.setup()
         self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
@@ -951,9 +951,6 @@ class AccountsTestCase(ViewTestCase):
 
     def test_secretary_activation_requirements(self):
         """Activation needs 5 different events, 3 meetings and PIT 1 or higher; without the PIT they wait on it"""
-        from events.models import Hours
-        from meetings.models import Meeting, MeetingType
-        from projection.models import PITLevel, PitInstance, Projectionist
 
         self.setup()
         self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
@@ -1025,7 +1022,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertContains(response, "missing: sound")
 
     def test_who_is_missing_a_category_takes_no_more_queries_with_more_categories_required(self):
-        from .membership import missing_activation_categories
         member = UserFactory.create()
         Category.objects.update(required_for_activation=False)
         Category.objects.create(name='Rigging', required_for_activation=True)
@@ -1043,8 +1039,6 @@ class AccountsTestCase(ViewTestCase):
     def test_who_the_secretary_is_told_to_deactivate_and_associate(self):
         """An Active member with neither 4 events' hours nor 4 general meetings in 8 weeks; and anyone in no group who
         came to something lately. Two of each are two of each, not four."""
-        from events.models import Hours
-        from meetings.models import Meeting, MeetingType
         self.setup()
         self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
         now = timezone.now()
@@ -1087,8 +1081,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertNotContains(page, 'Nobody is away.')
 
     def test_the_membership_settings_start_from_the_level_and_meeting_found_by_name(self):
-        from meetings.models import MeetingType
-        from projection.models import PITLevel
         make_the_row = importlib.import_module('accounts.migrations.0036_membership_settings_row').make_the_row
         models.MembershipSettings.objects.all().delete()
         make_the_row(apps, None)
@@ -1233,7 +1225,6 @@ class AccountsTestCase(ViewTestCase):
 
     def test_every_kind_of_meeting_stays_ticked_when_the_page_offers_no_kinds(self):
         """The page draws no "every kind" box then, so saving it must not read the missing box as unticked."""
-        from meetings.models import MeetingType
         MeetingType.objects.update(public_calendar=False)
         MeetingType.objects.create(name='Example Board', public_calendar=False)
         prefs = models.UserPreferences.objects.get_or_create(user=self.user)[0]
@@ -1301,7 +1292,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertNotContains(response, 'name="cc_report_email" id="id_cc_report_email" aria-label="Report reminders, by email" checked')
 
     def test_calendar_invites_follow_the_ticked_meetings(self):
-        from meetings.models import MeetingType
         self.setup()
         general = MeetingType.objects.get_or_create(name='General')[0]
         data = {'cc_report_email': 'on', 'event_edit_email': 'on', 'meeting_invite_subscriptions': [general.pk]}
@@ -1320,7 +1310,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual(prefs.meeting_invite_subscriptions.count(), 0)
 
     def test_every_kind_of_meeting_is_off_at_first_and_keeps_the_ticked_kinds(self):
-        from meetings.models import MeetingType
         self.setup()
         general = MeetingType.objects.get_or_create(name='General')[0]
         page = self.client.get(reverse("accounts:preferences"))
@@ -1347,14 +1336,12 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual(list(prefs.meeting_invite_subscriptions.all()), [general])
 
     def test_kinds_off_the_public_calendar_are_offered_only_to_those_who_see_meetings(self):
-        from meetings.models import MeetingType
         MeetingType.objects.create(name='Budget huddle', public_calendar=False)
         self.assertNotContains(self.client.get(reverse("accounts:preferences")), 'Budget huddle')
         self.user.user_permissions.add(Permission.objects.get(codename="view_mtg"))
         self.assertContains(self.client.get(reverse("accounts:preferences")), 'Budget huddle')
 
     def test_an_error_with_every_kind_ticked_keeps_the_saved_kinds(self):
-        from meetings.models import MeetingType
         self.setup()
         general = MeetingType.objects.get_or_create(name='General')[0]
         base = {'cc_report_email': 'on', 'event_edit_email': 'on'}
@@ -1612,7 +1599,6 @@ class DirectoryTests(test.TestCase):
 
     def setUp(self):
         # A search that found nobody is remembered, and every test here searches for the same words.
-        from django.core.cache import cache
         cache.clear()
         self.addCleanup(cache.clear)
 
@@ -1625,9 +1611,6 @@ class DirectoryTests(test.TestCase):
         return found
 
     def test_a_miss_is_remembered_but_a_failure_is_not(self):
-        from django.core.cache import cache
-        cache.clear()
-        self.addCleanup(cache.clear)
         with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
                 mock.patch('accounts.graph.requests.get', side_effect=OSError('unreachable')) as asked, \
                 self.assertLogs('accounts.graph', 'ERROR'):
@@ -1745,7 +1728,6 @@ class WpiIdTests(test.TestCase):
         self.assertIsNone(person.student_id)
 
     def test_a_new_account_is_looked_up_at_its_first_login(self):
-        from django.conf import settings
         self.assertEqual(settings.SAML2_AUTH['TRIGGER'], {'CREATE_USER': 'accounts.graph.fill_wpi_id'})
 
     def test_only_digits_are_an_id(self):
@@ -1754,16 +1736,10 @@ class WpiIdTests(test.TestCase):
                          [123456789, 12345678, None, None, None, None, None, None])  # a superscript or a tenth digit too
 
     def run_import(self, people, *flags):
-        from io import StringIO
-        from django.core.management import call_command
         out = StringIO()
         with mock.patch('accounts.graph.everyone', return_value=people):
             call_command('import_wpi_ids', *flags, stdout=out)
         return out.getvalue()
-
-    def person(self, login, surname, employee_id, mail=None, nickname=None):
-        return {'onPremisesSamAccountName': login, 'mailNickname': nickname or login, 'mail': mail or login + '@wpi.edu',
-                'givenName': 'Pat', 'surname': surname, 'employeeId': employee_id}
 
     def test_the_import_saves_only_plain_matches_and_only_when_asked(self):
         make = models.User.objects.create
@@ -1775,15 +1751,15 @@ class WpiIdTests(test.TestCase):
         reused = make(username='reused', email='reused@wpi.edu', last_name='Older')  # WPI gave the name to someone new
         crossed = make(username='crossed', email='someone@wpi.edu')  # its email is another person's
         nick = make(username='nick', email='nick-old@example.com')
-        people = [self.person('plain', 'example', '333333333'),
-                  self.person('pexample', 'Example', '444444444', mail='pat.example@wpi.edu'),
-                  self.person('own', 'Own', '555555555'),
-                  self.person('clash', 'Clash', '222222222'),
-                  self.person('reused', 'Newer', '666666666'),
-                  self.person('crossed', 'Crossed', '777777777'),
-                  self.person('someone', 'Someone', '888888888'),
-                  self.person('nlogin', 'Nick', '999999999', nickname='nick'),
-                  self.person('noid', 'None', 'n/a')]
+        people = [directory_person('plain', 'example', '333333333'),
+                  directory_person('pexample', 'Example', '444444444', mail='pat.example@wpi.edu'),
+                  directory_person('own', 'Own', '555555555'),
+                  directory_person('clash', 'Clash', '222222222'),
+                  directory_person('reused', 'Newer', '666666666'),
+                  directory_person('crossed', 'Crossed', '777777777'),
+                  directory_person('someone', 'Someone', '888888888'),
+                  directory_person('nlogin', 'Nick', '999999999', nickname='nick'),
+                  directory_person('noid', 'None', 'n/a')]
         said = self.run_import(people)
         self.assertIn('Would fill: plain -> plain@wpi.edu', said)
         self.assertIn('Would fill: oddname -> pat.example@wpi.edu', said)
@@ -1810,21 +1786,19 @@ class WpiIdTests(test.TestCase):
         make = models.User.objects.create
         first = make(username='pat', email='old@example.com')
         second = make(username='pat2', email='pat@wpi.edu')
-        said = self.run_import([self.person('pat', 'Example', '123456789')], '--save')
+        said = self.run_import([directory_person('pat', 'Example', '123456789')], '--save')
         self.assertEqual(said.count('reached by more than one account'), 2)
         for person in (first, second):
             person.refresh_from_db()
             self.assertIsNone(person.student_id)
 
     def test_a_directory_that_cant_be_read_changes_nothing(self):
-        from io import StringIO
-        from django.core.management import CommandError, call_command
         with mock.patch('accounts.graph.everyone', side_effect=OSError('down')), \
                 self.assertRaisesMessage(CommandError, 'could not be read'):
             call_command('import_wpi_ids', '--save', stdout=StringIO())
 
     def test_the_whole_directory_is_read_page_by_page(self):
-        pages = [self.answer(self.person('a', 'A', '1')), self.answer(self.person('b', 'B', '2'))]
+        pages = [self.answer(directory_person('a', 'A', '1')), self.answer(directory_person('b', 'B', '2'))]
         pages[0].json.return_value['@odata.nextLink'] = 'https://graph.example/users?page=2'
         with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
                 mock.patch('accounts.graph.requests.get', side_effect=pages) as asked, \
@@ -1836,22 +1810,18 @@ class WpiIdTests(test.TestCase):
 
 
 class OfficerImgTestCase(test.TestCase):
-    def setup(self):
+    def setUp(self):
         self.user = models.User.objects.create(username="tester")
         img = SimpleUploadedFile(name="test.jpg", content=b"file data", content_type="image/jpeg")
         self.img = models.ProfilePhoto.objects.create(officer=self.user, img=img)
         self.img.save()
 
     def test_officer_img_cleanup(self):
-        self.setup()
-
         models.ProfilePhoto.objects.get(officer=self.user).delete()
 
         self.assertFalse(os.path.exists(os.path.join(settings.MEDIA_ROOT, "officers", "tester.jpg")))
 
     def test_path_and_rename(self):
-        self.setup()
-
         self.assertEqual(models.path_and_rename(self.img, self.img.img.name), "officers/tester.jpg")
 
         os.remove(os.path.join(settings.MEDIA_ROOT, "officers", "tester.jpg"))
@@ -2129,7 +2099,6 @@ class AdminTestCase(ViewTestCase):
     def test_a_superuser_is_allowed_without_reading_every_permission(self):
         """Where permission names are not checked (production), nothing is read for a superuser. A deactivated one
         is asked about like anyone else, and where names are checked a typo still fails."""
-        from django.core.exceptions import ObjectDoesNotExist
         boss, gone = UserFactory.create(is_superuser=True), UserFactory.create(is_superuser=True, is_active=False)
         with self.settings(PERMISSION_CHECK_PERMISSION_PRESENCE=False):
             with self.assertNumQueries(0):
@@ -2297,9 +2266,6 @@ class NamePageTests(ViewTestCase):
         self.assertContains(self.client.get(url), 'Quiet Show')
 
     def test_an_event_whose_report_is_the_groups_names_the_group(self):
-        from events import crew, groups
-        from events.models import EventGroup
-        from events.tests.generators import crew_row
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_member', 'view_events')))
         member = UserFactory.create(password='x', is_superuser=False)
         member.groups.add(Group.objects.get_or_create(name='Active')[0])
@@ -2593,7 +2559,6 @@ class SharedPieceTests(ViewTestCase):
     position changing hands."""
 
     def test_a_profile_shows_ten_of_a_long_list_and_folds_the_rest(self):
-        from meetings.models import Meeting, MeetingType
         general = MeetingType.objects.create(name="General")
         for days in range(12):
             Meeting.objects.create(datetime=timezone.now() - timezone.timedelta(days=days + 1),

@@ -141,7 +141,7 @@ class PdfViewTest(TestCase):
             self.skipTest('WeasyPrint cannot draw on this machine; it needs pango, which CI installs.')
         self.drawing.stop()
 
-    def test_get_extras(self):
+    def test_quote_data_has_the_event_and_its_extras_by_category(self):
         event_data = {
             'event': self.e,
             'is_event2019': False,
@@ -193,7 +193,7 @@ class PdfViewTest(TestCase):
         self.assertIn('For:', render_to_string('pdf_templates/group-document.html', {
             'group': SimpleNamespace(payer='Example Club'), 'document': 'QUOTE', 'events': [event], 'total': 0}))
 
-    def test_pdf_bill(self):
+    def test_a_bill_is_a_quote_until_reviewed_then_an_invoice(self):
         response = self.client.get(reverse("events:bills:pdf", args=[self.e.pk]))
         self.assertEqual(response.status_code, 200)
         mark(self.e2, reviewed=True)
@@ -207,7 +207,7 @@ class PdfViewTest(TestCase):
         self.assertEqual(html_response.status_code, 200)
         self.assertContains(html_response, "QUOTE")
 
-    def test_new_pdf_bill(self):
+    def test_a_new_discount_bill_prints_every_line(self):
         self.draws()
         html_response = self.client.get(reverse("events:bills:pdf", args=[self.e5.pk]), {'raw': True})
         self.assertEqual(html_response.status_code, 200)
@@ -217,24 +217,22 @@ class PdfViewTest(TestCase):
 
         pdf = PdfReader(BytesIO(response.content))
         text = ''.join(page.extract_text() for page in pdf.pages)
-        self.assertTrue("QUOTE" in text)
-        self.assertTrue("New Discounts Test" in text)
-        self.assertTrue("First Lighting Service" in text)
-        self.assertTrue("Test Extra" in text)
-        self.assertTrue("Combo Discount" in text)
-        self.assertTrue("Test Fee" in text)
-        self.assertTrue("Sound Service" in text)
-        self.assertTrue("Test Sound Extra" in text)
-        self.assertTrue("Rigging Service" in text)
-        self.assertTrue("rental lights" in text)
-        self.assertTrue("LNL sub-rental fee" in text)
-        self.assertTrue("rental transportation" in text)
+        self.assertIn("QUOTE", text)
+        self.assertIn("New Discounts Test", text)
+        self.assertIn("First Lighting Service", text)
+        self.assertIn("Test Extra", text)
+        self.assertIn("Combo Discount", text)
+        self.assertIn("Test Fee", text)
+        self.assertIn("Sound Service", text)
+        self.assertIn("Test Sound Extra", text)
+        self.assertIn("Rigging Service", text)
+        self.assertIn("rental lights", text)
+        self.assertIn("LNL sub-rental fee", text)
+        self.assertIn("rental transportation", text)
 
-    def test_bill_pdf_standalone(self):
-        # Test that a file is successfully returned
+    def test_a_bill_is_drawn_without_a_request(self):
         self.assertIsNotNone(views.generate_event_bill_pdf_standalone(event=self.e4))
-
-        # test with the new template
+        # and with the 2025 template
         self.assertIsNotNone(views.generate_event_bill_pdf_standalone(event=self.e5))
 
     def test_an_old_invoice_made_without_a_request_has_the_sites_address(self):
@@ -243,7 +241,7 @@ class PdfViewTest(TestCase):
         self.assertIn('href="%s%s"' % (get_host(), reverse('events:worktag-form', args=[self.e4.pk])),
                       views._event_html(self.e4))
 
-    def test_bill_pdf_multi(self):
+    def test_several_bills_go_in_one_pdf_earliest_first(self):
         response = self.client.get(reverse('events:bill-pdf-multi', args=["%s,%s" % (self.e.pk, self.e2.pk)]))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(PdfReader(BytesIO(response.content)).pages), 2)
@@ -373,7 +371,7 @@ class PdfViewTest(TestCase):
         self.e4.save()
         self.assertNotIn((100, 200), sizes())
 
-    def test_estimate(self):
+    def test_only_a_quote_may_say_estimate(self):
         """ Before review the quote can say ESTIMATE in its corner instead. An invoice never does. """
         url = reverse("events:bills:pdf", args=[self.e.pk])
         for reviewed, asked, word in ((False, '', 'QUOTE'), (False, '&estimate=1', 'ESTIMATE'),
@@ -406,7 +404,6 @@ class QueryTests(ViewTestCase):
     def setUp(self):
         super().setUp()
         type(self.user).objects.filter(pk=self.user.pk).update(is_superuser=True)
-
 
     @override_settings(PERMISSION_CHECK_PERMISSION_PRESENCE=False)
     def test_bills_in_one_pdf(self):

@@ -25,7 +25,7 @@ from django_saml2_auth.views import signin as saml_login
 from data.backends import WAIT, count_try, too_many_tries
 from data.forms import DangerSubmit, DeclineSubmit, form_footer
 from data.models import ClubDetails
-from data.search import text_matches
+from data.search import People, text_matches
 from data.templatetags.lnldb_tags import form_sections, what_to_fix
 from emails import letters
 from events import office_hours, reports
@@ -259,7 +259,6 @@ class BaseUserList(mixins.HasPermMixin, generic.ListView):
         if not self.accounts_disabled_column:
             people = people.filter(challenges.still_here())
         if self.students_only():
-            from data.search import People
             people = people.filter(People.still_students())
         if self.paginate_by:
             people = text_matches(people, self.request.GET.get('q', '').split(), self.FIND_IN)
@@ -683,7 +682,7 @@ class PasswordSetView(mixins.LoginRequiredMixin, mixins.SetFormMsgMixin, generic
 @login_required
 def user_preferences(request):
     """ How LNLDB reaches this person (only they see it). Saving stays on the page. """
-    prefs, created = UserPreferences.objects.get_or_create(user=request.user)
+    prefs, _ = UserPreferences.objects.get_or_create(user=request.user)
     form = forms.UserPreferencesForm(request.POST or None, instance=prefs)
     if request.method == 'POST' and form.is_valid():
         form.save()

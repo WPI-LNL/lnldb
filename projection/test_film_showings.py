@@ -1,13 +1,16 @@
 """Film showings and their nights (docs/plans/films.md): reading old names, the pages and who may use them, attaching
 any kind of event, the poster upload, the public films page, and the bulk film form's film showings."""
 import io
+import json
 import shutil
 import datetime
 import tempfile
 from datetime import timedelta
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth.models import Permission
+from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
@@ -21,12 +24,13 @@ from data.images import compress
 from data.models import ClubDetails
 from data.templatetags.lnldb_tags import day
 from data.tests.util import ViewTestCase
-from events.models import BaseEvent, Category, EventKind, Organization, Service
+from events.models import BaseEvent, Category, EventKind, Organization, Service, Term
 from events.states import State
-from events.tests.generators import Event2019Factory
+from events.tests.generators import Event2019Factory, LocationFactory, OrgFactory, ServiceFactory
 from events.visibility import Visibility
 from finance.models import Billing
 from projection import film_showings, films
+from projection.forms import BulkCreateForm, DateEntryFormSetBase, FilmShowingForm, term_buttons
 from projection.models import POSTER_MAX_BYTES, FilmShowing, Night
 
 
@@ -83,7 +87,6 @@ class FilmPageTests(ViewTestCase):
 
     @classmethod
     def tearDownClass(cls):
-        from django.conf import settings
         shutil.rmtree(settings.MEDIA_ROOT, ignore_errors=True)
         super().tearDownClass()
 
@@ -108,7 +111,6 @@ class FilmPageTests(ViewTestCase):
         self.assertEqual(self.client.post(reverse('projection:film-showing-delete', args=[self.film_showing.pk])).status_code, 403)
 
     def test_officers_get_the_permissions_on_a_new_database(self):
-        import json
         officer = next(g for g in json.load(open('fixtures/groups.json')) if g['fields']['name'] == 'Officer')
         for codename in ('add_filmshowing', 'change_filmshowing', 'delete_filmshowing', 'view_filmshowing'):
             self.assertIn([codename, 'projection', 'filmshowing'], officer['fields']['permissions'])
@@ -468,7 +470,7 @@ class FilmsPageTests(TestCase):
         self.assertIn('alt="Poster for Next" fetchpriority="high" decoding="async">', page)
         self.assertEqual((page.count('fetchpriority'), page.count('loading="lazy"')), (1, 2))
 
-    def test_the_pager(self):
+    def test_more_films_than_a_page_holds_go_on_the_next_page(self):
         for i in range(films.PER_PAGE + 1):
             self.night(FilmShowing.objects.create(title='Film %02d' % i), i + 1)
         self.assertNotContains(self.client.get(reverse('films')), 'Film %02d' % films.PER_PAGE)
@@ -480,9 +482,11 @@ class BulkFilmTests(ViewTestCase):
     typed name, the events named and attached from it, placeholders for a title not known yet, name-only batches, and
     the film list's Waiting for a title section."""
 
+    def setUp(self):
+        super().setUp()
+        fmt('35mm')
+
     def week(self, name, day=datetime.date(2030, 1, 5), basics=None, **ticks):
-        from events.tests.generators import LocationFactory
-        from projection.forms import DateEntryFormSetBase
         form = DateEntryFormSetBase(data=dict({'date': day, 'name': name, 'saturday': True, 'sunday': True}, **ticks))
         self.assertTrue(form.is_valid(), form.errors)
         return form.save_objects(self.user, dict({'showing': 'lnl', 'contact': self.user,
@@ -497,7 +501,6 @@ class BulkFilmTests(ViewTestCase):
                           datetime.date(2030, 1, 6)])
         self.assertEqual({timezone.localtime(e.datetime_start).time() for e in (monday, wednesday, saturday, sunday)},
                          {timezone.localtime(saturday.datetime_start).time()})
-        from projection.forms import DateEntryFormSetBase
         self.assertTrue(all(DateEntryFormSetBase().fields[day].initial for day in ('friday', 'saturday', 'sunday')))
         self.assertFalse(DateEntryFormSetBase().fields['monday'].initial)
 
@@ -513,7 +516,7 @@ class BulkFilmTests(ViewTestCase):
         with self.assertRaisesMessage(ValidationError, "Type the film's title."):
             film_showings.new_run('#2')
 
-    def test_showing_names(self):
+    def test_a_nights_name_has_the_gauge_and_number_and_fits_an_event_name(self):
         self.assertEqual(film_showings.night_name(FilmShowing(title='Jaws', format=fmt('35mm')), 3), 'LNL Presents: Jaws in 35mm #3')
         self.assertEqual(film_showings.night_name(FilmShowing(title='Jaws', format=fmt('Digital Projection')), 2),
                          'LNL Presents: Jaws #2')  # digital isn't named
@@ -522,10 +525,6 @@ class BulkFilmTests(ViewTestCase):
         long_presents = film_showings.night_name(FilmShowing(title='Jaws', presents='x' * 128, format=fmt('35mm')), 12)
         self.assertEqual(len(long_presents), film_showings.EVENT_NAME_MAX)
         self.assertTrue(long_presents.endswith(' in 35mm #12'), long_presents)
-
-    def setUp(self):
-        super().setUp()
-        fmt('35mm')
 
     def test_a_films_format_is_booked_on_its_showings(self):
         made = self.week('Jaws (35mm)')
@@ -561,7 +560,6 @@ class BulkFilmTests(ViewTestCase):
         BaseEvent.objects.filter(pk=made[1].pk).update(event_name='Jaws, members only')
         self.client.post(reverse('projection:film-showing-edit', args=[film_showing.pk]), dict(details, title='Jaws 3'))  # unticked
         self.assertEqual(BaseEvent.objects.get(pk=made[1].pk).event_name, 'Jaws, members only')
-        from projection.forms import FilmShowingForm
         self.assertNotIn('rename', FilmShowingForm().fields)  # a new film has nothing to rename
 
     def test_a_format_no_longer_offered_stays_until_another_is_chosen(self):
@@ -586,7 +584,6 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual((event.event_name, event.group.name), ('CS Social Movie: Jaws 2 #1', 'CS Social Movie: Jaws 2'))
 
     def test_renaming_a_film_renames_the_rights_on_its_open_bills(self):
-        from events.tests.generators import OrgFactory, ServiceFactory
         made = self.week('Jawz (1975)', friday=True, basics={
             'showing': 'client', 'billing': OrgFactory(name='Film Club'), 'gets_rights': True, 'rights_cost': 100,
             'service': ServiceFactory()})
@@ -603,7 +600,6 @@ class BulkFilmTests(ViewTestCase):
 
     def test_a_year_typed_wrong_is_an_error_on_the_bulk_form(self):
         self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
-        from events.tests.generators import LocationFactory
         asked = {'listing': 'listed', 'showing': 'lnl', 'contact': self.user.pk, 'days': 'friday', 'time': '20:00',
                  'location': LocationFactory(show_in_wo_form=True).pk}
         for first, last, wrong in (('2027-01-08', '2207-02-07', ['date_second']),  # a row a week, so thousands of them
@@ -617,7 +613,6 @@ class BulkFilmTests(ViewTestCase):
         self.assertNotContains(self.client.get(reverse('projection:add-films')), "This step isn't done yet.")
 
     def test_the_place_starts_as_the_last_batchs(self):
-        from projection.forms import BulkCreateForm
         batch = self.week('Jaws')[0]
         film = EventKind.for_purpose(EventKind.Purpose.FILM)
         Event2019Factory(kind=film, datetime_start=batch.datetime_start + timedelta(days=9),
@@ -625,7 +620,6 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual(BulkCreateForm().fields['location'].initial, batch.location_id)
 
     def test_the_format_is_chosen_from_the_projection_services(self):
-        from projection.forms import FilmShowingForm
         fmt('35mm')
         Service.objects.create(longname='Flown Projector', category=fmt('35mm').category, base_cost=1,
                                enabled_event2019=False)
@@ -644,7 +638,6 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual({e.night.film_showing for e in later}, {FilmShowing.objects.order_by('-pk').first()})
 
     def test_a_week_without_a_title_is_an_error_only_when_typed(self):
-        from projection.forms import DateEntryFormSetBase
         self.assertIn('name', DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': '#2'}).errors)
         self.assertTrue(DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': ''}).is_valid())
 
@@ -758,7 +751,6 @@ class BulkFilmTests(ViewTestCase):
         self.assertContains(self.client.get(url), 'Jaws · ' + its_day)
 
     def test_the_treasurer_hears_when_a_film_changes_a_reviewed_events_services(self):
-        from django.core import mail
         film_showing = FilmShowing.objects.create(title='Jaws', format=fmt('35mm'))
         for codename in ('change_filmshowing', 'view_filmshowing'):
             self.user.user_permissions.add(Permission.objects.get(codename=codename, content_type__app_label='projection'))
@@ -784,7 +776,6 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual(len([m for m in mail.outbox if ClubDetails().treasurer_email in m.bcc]), 1)
 
     def test_the_bulk_page_shows_a_weeks_film_error(self):
-        from events.tests.generators import LocationFactory
         self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
         room = LocationFactory(name='Test Auditorium', show_in_wo_form=True)
         url = ('%s?showing=lnl&contact=%d&location=%d&date_first=2030-01-01&date_second=2030-01-07&days=saturday'
@@ -797,7 +788,6 @@ class BulkFilmTests(ViewTestCase):
         self.assertFalse(BaseEvent.objects.exists())
 
     def test_page_two_starts_with_step_ones_days(self):
-        from events.tests.generators import LocationFactory
         self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
         room = LocationFactory(name='Test Auditorium', show_in_wo_form=True)
         url = ('%s?showing=lnl&contact=%d&location=%d&date_first=2030-01-01&date_second=2030-01-07&days=tuesday'
@@ -806,8 +796,6 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual([name for name in form.fields if name in form.days and form.initial.get(name)], ['tuesday'])
 
     def test_not_on_the_films_page_needs_a_name_and_films_drop_one(self):
-        from events.tests.generators import LocationFactory
-        from projection.forms import BulkCreateForm
         details = {'contact': str(self.user.pk), 'location': str(LocationFactory().pk), 'date_first': '2030-01-01',
                    'date_second': '2030-01-14', 'days': ['tuesday'], 'time': '19:00', 'showing': 'lnl'}
         self.assertIn('series', BulkCreateForm(data=dict(details, listing='unlisted')).errors)
@@ -821,8 +809,6 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual(plain.is_valid() and plain.cleaned_data['listing'], 'listed')  # an older link makes films
 
     def test_lnls_own_drop_what_only_another_organization_needs(self):
-        from events.tests.generators import LocationFactory
-        from projection.forms import BulkCreateForm
         org = Organization.objects.create(name='Film Club', phone='1', user_in_charge=self.user)
         details = {'contact': str(self.user.pk), 'location': str(LocationFactory().pk), 'date_first': '2030-01-01',
                    'date_second': '2030-01-14', 'days': ['saturday'], 'time': '20:00', 'showing': 'lnl',
@@ -839,8 +825,6 @@ class BulkFilmTests(ViewTestCase):
         self.assertIsNone(client.cleaned_data['rights_cost'])
 
     def test_term_buttons_fill_the_days_of_classes(self):
-        from events.models import Term
-        from projection.forms import term_buttons
         today = datetime.date(2030, 11, 2)
         for term, year, start, end in (('A', 2030, (8, 22), (10, 11)), ('B', 2030, (10, 23), (12, 13)),
                                        ('C', 2031, (1, 14), (3, 4)), ('E1', 2031, (5, 20), (6, 26))):
@@ -854,7 +838,6 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual(term_buttons(datetime.date(2040, 1, 1)), '')
 
     def test_page_one_and_two_say_which_kind_of_batch(self):
-        from events.tests.generators import LocationFactory
         self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
         page = self.client.get(reverse('projection:add-films'))
         self.assertContains(page, 'Not on the films page<span class="form-text')
@@ -904,7 +887,6 @@ class BulkFilmTests(ViewTestCase):
 
     def test_a_title_too_long_to_save_is_an_error_on_the_week(self):
         """ SQLite saves it anyway. MySQL refuses, which was an error page. """
-        from projection.forms import DateEntryFormSetBase
         for name, said in (('x' * 200, 'Title: '), ('x' * 130 + ' presents: Jaws', 'Presents line: ')):
             form = DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': name, 'saturday': True})
             self.assertIn(said, str(form.errors.get('name')))
@@ -953,7 +935,6 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual(film_showings.next_number(film_showing), 3)
 
     def test_the_group_and_the_rights_take_the_title_too(self):
-        from events.tests.generators import OrgFactory, ServiceFactory
         client = {'showing': 'client', 'billing': OrgFactory(name='Film Club'), 'gets_rights': True, 'rights_cost': 100,
                   'service': ServiceFactory()}
         weeks = [self.week('', day=datetime.date(2030, 1, day), basics=client) for day in (5, 12)]
@@ -971,7 +952,6 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual([r.name for r in cs[0].rentals.all()], ['Showing rights: Up'])
 
     def test_a_week_made_when_films_were_movies_is_filled_in_too(self):
-        from events.tests.generators import OrgFactory, ServiceFactory
         client = {'showing': 'client', 'billing': OrgFactory(name='Film Club'), 'gets_rights': True, 'rights_cost': 100,
                   'service': ServiceFactory()}
         week = self.week('', basics=client)

@@ -1,6 +1,6 @@
 # Readability review
 
-Status: **phase 1 (events and finance) built 2026-12-28, and its questions answered the same day.** Phase 2 (the bigger fixes) and phase 3 (the other apps) are next. Asked for by the maintainer: review the code so it is readable by a person, since much of it was written by agents. Events and finance go first, as the biggest and most read.
+Status: **phases 1, 2 and 3 built 2026-12-28; phase 3's findings wait for the maintainer.** What is left of phase 2 is finance's and events' tests. Asked for by the maintainer: review the code so it is readable by a person, since much of it was written by agents. Events and finance go first, as the biggest and most read.
 
 ## What is looked for
 
@@ -19,8 +19,8 @@ Status: **phase 1 (events and finance) built 2026-12-28, and its questions answe
 ## Phases
 
 1. **Events and finance, code and tests.** Built.
-2. **The findings below** the maintainer picks.
-3. **The other apps**, the same way: accounts, analytics, meetings, access, data, emails, projection, the rest; then `static/js/`.
+2. **The bigger fixes** below. Built, but finance's and events' tests.
+3. **The other apps**, the same way: accounts, analytics, meetings, access, data, emails, projection, the rest; then `static/js/` and `tools/`. Built.
 
 ## Phase 1: what was fixed
 
@@ -54,13 +54,39 @@ Each would change behavior, needs a migration, or touches a rule.
 
 These are readability only, but move code between files or add a small helper.
 
-- **Files that still do several jobs:** `finance/suggestions.py` (about 2,700 lines), `finance/purchase_orders.py` (about 2,000), and `events/views/flow.py` (880, six jobs: the event page and its tabs could go to a module of their own).
-- **Near-copies to share:** the "hold an upload until it is confirmed" code in `finance/importers.py` and `finance/books/load.py` (they wait 6 and 24 hours); the 0 to 100 clamp three times in finance; about ten finance properties that repeat "use the annotation, else ask"; `_style_for_dark_bar` and `_style_widgets`; `survey` and `group_survey` in `events/views/my.py`; `join` and `share_payment` in `events/groups.py`; one message written twice in `finance/suggestions.py`.
-- **Hand-written forms of helpers that exist:** `date_format(x, 'M j, Y')` across finance's views (`finance.reports.date_words`), about 20 plurals built by hand (`counted`).
-- **Private names imported across modules:** `events/views/interest.py` and `list.py` (`_remember_projection`, `_remembered_projection`, `data.navigation._allowed`).
-- **Imports inside functions** in `finance/activity.py` and `finance/suggestions.py` that may not need to be there.
+- ~~**Files that still do several jobs:** `finance/suggestions.py` (about 2,700 lines), `finance/purchase_orders.py` (about 2,000), and `events/views/flow.py` (880, six jobs: the event page and its tabs could go to a module of their own).~~ Built 2026-12-28.
+- ~~**Near-copies to share:** the "hold an upload until it is confirmed" code in `finance/importers.py` and `finance/books/load.py` (they wait 6 and 24 hours); the 0 to 100 clamp three times in finance; about ten finance properties that repeat "use the annotation, else ask"; `_style_for_dark_bar` and `_style_widgets`; `survey` and `group_survey` in `events/views/my.py`; `join` and `share_payment` in `events/groups.py`; one message written twice in `finance/suggestions.py`.~~ Built 2026-12-28.
+- ~~**Hand-written forms of helpers that exist:** `date_format(x, 'M j, Y')` across finance's views (`finance.reports.date_words`), about 20 plurals built by hand (`counted`).~~ Built 2026-12-28.
+- ~~**Private names imported across modules:** `events/views/interest.py` and `list.py` (`_remember_projection`, `_remembered_projection`, `data.navigation._allowed`).~~ Built 2026-12-28.
+- ~~**Imports inside functions** in `finance/activity.py` and `finance/suggestions.py` that may not need to be there.~~ Built 2026-12-28.
 - **Tests:** shared builders that live in other test modules (`FinanceViewTestCase`, `CacheResetMixin`, the billing page's `bill` and `show`) belong in `finance/tests/util.py`; test modules named after a review sweep (`test_s6_*`, `test_structure`, `test_rules_structure`, `test_pages_pinned`) belong under their subjects; helpers redefined in each module (`bank()` six times, `_post` nine); about six pairs of duplicate tests that each keep one assertion of their own; `EventBasicViewTest.setup()` called by hand in 25 tests.
 - **Docstrings that argue rather than say the rule:** several in `finance/suggestions.py`, `finance/encumbrances.py` and finance's forms, and the module docstrings of `finance/views/ingest.py` and `dashboard.py`.
+
+## Phase 2: what was built
+
+- `finance/suggestions/` (11 modules) and `finance/purchase_orders/` (6), split by subject; every name, private ones too, still imports from the package.
+- The event page and its tabs moved to `events/views/event_page.py`; `flow.py` keeps hours, files, charges and the Workday form.
+- One `importers.Staging` for both held uploads, each keeping its wait and name check. One change: the books upload now reads its age from the file store first, as the Workday one always did; the time in the name is the same second for every file the site writes.
+- `clamped_percent`, `annotated_or`, `date_words` in `finance/models/basics.py`; `style_widgets` in `finance/forms/fields.py`; 15 plurals through `counted` where the words came out the same.
+- `finance/activity.py` and `calculators.py` import each other as modules at the top, so tests that patch `finance.activity` still work.
+- events: the two survey views share their checks; `join` calls `share_payment`; the projection cookie check is one helper, and its two names lost their underscore; `ratings` and `_results` share `_old_scores`; the group page builds its tabs in small helpers; three checks made twice in a row are made once.
+
+## Phase 3: what was fixed
+
+About 200 small fixes, the same kinds as phase 1, and about 80 tests renamed to say what they check. No dead code was found in accounts, analytics, meetings, access, data, lnldb, helpers or our JavaScript; the dead bits found were in emails (`build_html`), the API (`lookup_field`) and `data/search.py` (`url()`'s `**params`). One change was taken back: `Meeting.name` kept `astimezone`, since `localtime` refuses a time with no zone.
+
+## Open from phase 3: needs the maintainer
+
+Worst first in each area.
+
+- **Seen by people:** a Slack event-edited message says `*Client*: None` when there is no client (`slack/views.py`); the crew invites preference's help text ends "(events.invites)" (`accounts/models.py`, a migration to fix); `slack/views.py` writes `https://lnl.wpi.edu` in code.
+- **Against a rule:** `analytics/load_analytics_choices.py` finds charge kinds by name, not purpose.
+- **Unused:** `MeetingNoticeMail` (`emails/models.py`), which nothing writes; `slack_post`'s `thread`, `username` and `icon_url`, unless kept for the Slack work; `assertOk(binary=)` in `data/tests/util.py`; `field.value` set in `data/forms.py`, read by one test; the `/home/lnl/lnldb` path in `lnldb/wsgi.py`; `"STATIC_ROOT" in locals()` in the settings, always true.
+- **Could mislead:** the `sub` template filter adds when it can't subtract (`pdfs`); a test in `analytics/tests/test_reports.py` (~583) sets visibility it never saves; `queue.js` says "check the highlighted fields" when none are; `FieldAccessForm._clean_fields` copies a private Django method.
+- **Near-copies:** the JavaScript money helpers (six, slightly different), the time formatter (three), shift-click selection (two), `csrfToken` (two); in analytics the building placeholder (three), `'Rental fee'` (three), the hour rounding (three), two `OTHER`s that mean different things; meetings' three attachment views; `perms()`/`give()`/`grant()` test helpers in data, events and access; `members/admin._reads_why` and `Trainee.tells_why`; `UserLookup` and `MemberLookup`.
+- **Names:** projection's `DateEntryFormSetBase` is one form; meetings' `viewattendance` and the rest are the meeting pages; JavaScript mixes `var` and `const` with no rule.
+- **Tests:** duplicates or near-duplicates in accounts (three), analytics (four empty-database tests), meetings (two pairs), projection, slack, pdfs, data and the API; `AccountsTestCase.setup()` called by hand in 41 tests; long tests that check many things (projection's bulk films, members' training tests); two `SuggestedEndTests` classes in access; tests in the wrong app (`emails/test_typed_values.py`, emails' PIT tests).
+- **After the deploy:** watson in meetings and in `tools/` goes with the rest.
 
 ## Progress
 
@@ -69,3 +95,4 @@ These are readability only, but move code between files or add a small helper.
 - 2026-12-28: open items 3, 4 and 5 answered and built. Each migration checked forward and back on SQLite, a copy of real rows and MariaDB; the rows go in migrations of their own, before the tables.
 - 2026-12-28: open items 6, 8, 10, 11, 13 and 14 answered and built.
 - 2026-12-28: the rest of the open items answered: 2, 7, 9 and 12. Nothing in "Open: needs the maintainer" is left.
+- 2026-12-28: phase 2 built, but the tests; phase 3 built across every other app, `static/js/` and `tools/`. 5,805 tests pass.

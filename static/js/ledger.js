@@ -1,5 +1,4 @@
-/* Spreadsheet ledger: multi-select and the bulk action bar. Which columns show is the site's Columns menu (lnl.js).
-   jQuery and Bootstrap 5; written in ES5, like the rest of lnldb's scripts. */
+/* Spreadsheet ledger: multi-select and the bulk action bar. Which columns show is the site's Columns menu (lnl.js). */
 (function ($) {
     'use strict';
 

@@ -54,10 +54,9 @@ def generate_selfservice_notice_email(context):
 
 
 class DefaultLNLEmailGenerator:
-    """An LNL email: a text part and (unless ``build_html`` is off) an HTML part, both from
-    ``<template_basename>.txt`` and ``.html``. Attachments are dicts with ``name`` and ``file_handle`` (a PDF), or
-    ready-made MIME parts such as a calendar invite. With no ``to_emails`` it goes to the club. The subclasses below fill
-    in the template and context for one kind of email."""
+    """An LNL email: a text part and an HTML part, both from ``<template_basename>.txt`` and ``.html``. Attachments are
+    dicts with ``name`` and ``file_handle`` (a PDF), or ready-made MIME parts such as a calendar invite. With no
+    ``to_emails`` it goes to the club. The subclasses below fill in the template and context for one kind of email."""
 
     def __init__(self,
                  subject="LNL Notice",
@@ -68,7 +67,6 @@ class DefaultLNLEmailGenerator:
                  reply_to=None,
                  context=None,
                  template_basename="emails/email_generic",
-                 build_html=True,
                  body=None,
                  attachments=None):
         if to_emails is None:
@@ -84,10 +82,8 @@ class DefaultLNLEmailGenerator:
         if body:
             context['body'] = body
 
-        template_txt = "%s.txt" % template_basename
-        content_txt = render_text(template_txt, context)
-        self.email = EmailMultiAlternatives(subject, content_txt, from_email, to_emails, bcc=bcc, cc=cc,
-                                            reply_to=reply_to)
+        self.email = EmailMultiAlternatives(subject, render_text("%s.txt" % template_basename, context),
+                                            from_email, to_emails, bcc=bcc, cc=cc, reply_to=reply_to)
         for a in attachments:
             # A dict gives its file; a MIME part has no 'file_handle' header, so it gives None and is attached whole.
             if a['file_handle']:
@@ -95,10 +91,7 @@ class DefaultLNLEmailGenerator:
             else:
                 self.email.attach(a)
 
-        if build_html:
-            template_html = "%s.html" % template_basename
-            content_html = render_to_string(template_html, context)
-            self.email.attach_alternative(content_html, "text/html")
+        self.email.attach_alternative(render_to_string("%s.html" % template_basename, context), "text/html")
 
     def send(self):
         self.email.send()

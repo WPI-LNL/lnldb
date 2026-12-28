@@ -454,8 +454,8 @@ class FilmShowingForm(SinceOpened, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['format'].queryset = film_showings.formats().order_by('longname')
         # A format no longer offered can't be picked again, but it stays until another is
-        now = self.instance.format
-        self.retired = now if now is not None and now not in self.fields['format'].queryset else None
+        current = self.instance.format
+        self.retired = current if current is not None and current not in self.fields['format'].queryset else None
         self.fields['format'].empty_label = "%s (no longer offered)" % self.retired if self.retired else "Not chosen yet"
         shown = list(self.Meta.fields)
         if self.instance.pk and self.instance.nights.exists():
