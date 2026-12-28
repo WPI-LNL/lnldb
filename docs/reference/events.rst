@@ -1300,6 +1300,10 @@ Known oddities
 
 Models
 ------
+``events/models/`` is a package split by subject (``basics``, ``kinds``, ``event``, ``places``, ``calendars``,
+``services``, ``clients``, ``crew``, ``files``, ``surveys``, ``calls``). Its ``__init__`` brings every name back, so
+import from ``events.models``.
+
 .. automodule:: events.models
     :members:
     :undoc-members:
@@ -1507,6 +1511,9 @@ Permissions
 
 Forms
 -----
+``events/forms/`` is split the same way (``basics``, ``calendars``, ``clients``, ``steps``, ``event``, ``crew``,
+``services``, ``files``, ``surveys``, ``calls``), and ``events.forms`` brings every name back.
+
 .. automodule:: events.forms
     :members:
     :undoc-members:

@@ -88,7 +88,7 @@ A rewrite that keeps event primary keys and the reverse names above costs financ
 
 ### What is already easier
 
-The bill models no longer live in `events/models.py`, so an events rewrite does not have to carry them. Their tables keep their `events_*` names but belong to finance: a rewrite should leave those four tables (and `events_multibilling_events`) alone.
+The bill models no longer live in `events/models/`, so an events rewrite does not have to carry them. Their tables keep their `events_*` names but belong to finance: a rewrite should leave those four tables (and `events_multibilling_events`) alone.
 
 ### Checklist for doing it safely
 

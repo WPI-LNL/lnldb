@@ -19,7 +19,8 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
    * - ``events``
      - Events, clients (``Organization``), services and price lists, crew chiefs and calls for them, hours, check-in,
        crew chief reports, GBM slides, the post-event survey, calendars, and Home. The app most of the site depends
-       on. See :doc:`../reference/events`.
+       on. Its models and forms are packages split by subject; import from ``events.models`` and ``events.forms``.
+       See :doc:`../reference/events`.
    * - ``finance``
      - The Treasurer's books: bills and multi-bills, the Workday import queue, funds, SGA funding requests and
        budgets, encumbrances, balances and reports. See :doc:`../reference/finance` and ``finance/CLAUDE.md``.

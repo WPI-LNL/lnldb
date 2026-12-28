@@ -523,7 +523,7 @@ class HeadProjectionistSectionTests(TestCase):
                          [('Bare', ['poster', 'release year', 'runtime', 'rating']), ('A film to choose', ['title'])])
 
     def test_a_film_on_a_hidden_night_is_not_named(self):
-        from events.models import Visibility
+        from events.visibility import Visibility
         hidden = self._showing('Secret screening', 5)
         BaseEvent.objects.filter(night__film_showing=hidden).update(visibility=Visibility.OFFICERS)
         self.assertEqual(_section(self.hp, 'film-details').rows, [])
