@@ -967,7 +967,7 @@ class NoLeadJobTests(TestCase):
         mail.outbox = []
         self.assertEqual(jobs.no_lead(), '2 events missing a crew chief.')
         self.assertIn('Nobody yet', mail.outbox[0].body)
-        self.assertIn('(no crew chief)', mail.outbox[0].body)
+        self.assertIn('(no crew chief; not posted on Crew wanted)', mail.outbox[0].body)
         self.assertIn('Confirmed late', mail.outbox[0].body)
         for other in ('Staffed', 'Later', 'A rental'):
             self.assertNotIn(other, mail.outbox[0].body)
@@ -992,7 +992,7 @@ class NoLeadJobTests(TestCase):
         mail.outbox = []
         self.assertEqual(jobs.no_lead(), '1 event missing a crew chief.')
         self.assertIn('Spring Concert', mail.outbox[0].body)
-        self.assertIn('(no Sound chief)', mail.outbox[0].body)
+        self.assertIn('(no Sound chief; not posted on Crew wanted)', mail.outbox[0].body)
 
     def test_films_go_to_the_head_projectionist(self):
         start = timezone.now() + datetime.timedelta(days=2)

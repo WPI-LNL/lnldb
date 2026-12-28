@@ -1,6 +1,6 @@
 # Posting what is wanted on Crew wanted
 
-Status: Phase 1 built 2026-12-28; waiting for review.
+Status: Phases 1 and 2 built 2026-12-28; waiting for review.
 
 ## What was asked
 
@@ -56,3 +56,4 @@ Phase 1 alone leaves exec posting chiefs from the Crew tab until Phase 2, so the
 
 - 2026-12-28: Planned with the maintainer.
 - 2026-12-28: **Phase 1 built.** `interest.openings(user, projection)` lists only events with a crew row nobody is in, and reads only what that needs (the rows, who asked, the booked services for the line under the name). A posted chief row of an event in an open call still links to the call; an unposted gap in a call isn't listed, since the calls are at the top of the page anyway. Gone: the made-up chief lines, `events:ask-to-chief`, `interest.wants_chief`, `Opening.department` and `openings`' `rows_only`. `missing_chiefs`, `missing_chief` and `department_from` stay for Phase 2's Post button. Crew wanted has the partition switch, remembered in the same cookie as the event list, and Home's *Crew wanted* asks for Event Production's side. Until Phase 2, posting is leaving the person empty on Edit crew, which the help page says.
+- 2026-12-28: **Phase 2 built.** `interest.mark_postings(user, events)` gives each event a `Posting`: the departments still to post (`missing_chiefs`), the chief rows posted and how many asked, the call it is in, and whether the person may post (`events.assign_positions` on the event). `partials/_chief_posting.html` draws it, only for those who may post, on Home's *Needs a chief in the next three weeks*, *Missing a chief this week* and *Projectionists needed*, and in a *Crew wanted* column on the Needs a chief list (`lists.POSTED`). *Post* is `events:post-chief`, which checks `interest.may_post` (confirmed, not over, needs crew, in no open call, the department still without a chief row), makes the row in the event's history, and goes back through `own_page`. The daily email adds *not posted on Crew wanted*. The list asks no more with more rows (tested). An event in a call shows the call and no Post button, since the call takes its chief gaps. Found while building: an event with several departments missing gets a button each; a *Post all* could come later if that is too busy.

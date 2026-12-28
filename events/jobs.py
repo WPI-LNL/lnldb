@@ -16,7 +16,7 @@ from emails.generators import SurveyEmailGenerator
 from events import checkin, edits, office_hours as officehours, reports, surveys
 from events.crew import coming_chiefs, leave_unanswered
 from events.live25 import LookupFailed, find_event_id
-from events.models import BaseEvent, CrewAttendanceRecord, Event2019, EventGroup, EventRules, Hours, ReportReminder, get_host
+from events.models import BaseEvent, Category, CrewAttendanceRecord, Event2019, EventGroup, EventRules, Hours, ReportReminder, get_host
 from events.progress import plural, span
 from events.reminders import Unreachable, remind
 from events.states import OVER, State
@@ -166,8 +166,9 @@ def no_lead():
     all, a department they
     book that no chief covers, or one still wanted (``events.lists.needs_chief``). Films go to the Head
     Projectionist's list, the rest to the VP's. An event is listed each day until it has the
-    chiefs it needs."""
+    chiefs it needs, and one whose missing chief isn't posted on Crew wanted says so (``docs/plans/crew-posting.md``)."""
     from events.crew import CHIEFS_AND_SERVICES, chief_gaps
+    from events.interest import calls_for, missing_chiefs
     from events.lists import needs_chief
     now, ahead = timezone.now(), EventRules.load().missing_chief_days
     events = list(needs_chief(BaseEvent.objects.filter(
@@ -177,13 +178,17 @@ def no_lead():
     if not events:
         return ''
     projection = {event.pk for event in events if event.is_film}
+    categories, called = list(Category.objects.filter(is_projection=True)), calls_for(events)
+    unposted = {event.pk for event in events if event.pk not in called and missing_chiefs(event, categories)}
     for send, these in ((tell_exec_now, [event for event in events if event.pk not in projection]),
                         (tell_hp_now, [event for event in events if event.pk in projection])):
         if these:
             send(plural(len(these), 'event') + ' in the next %s missing a crew chief' % span(ahead),
                  'These events are %s%s away or less and are still missing a crew chief.\n\n' % (
                      'a ' if ahead in (1, 7) else '', span(ahead))
-                 + '\n'.join('%s (%s)' % (line_about(event), '; '.join(chief_gaps(event))) for event in these))
+                 + '\n'.join('%s (%s%s)' % (line_about(event), '; '.join(chief_gaps(event)),
+                                             '; not posted on Crew wanted' if event.pk in unposted else '')
+                              for event in these))
     return plural(len(events), 'event') + ' missing a crew chief.'
 
 

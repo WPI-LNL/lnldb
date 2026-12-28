@@ -502,7 +502,10 @@ def _for_members(user, now, allowed):
 def _for_running_events(user, now, allowed):
     """ What coming events still need: an answer, a chief, crew, door access, a payer. """
     if allowed('chief') and user.has_perm('events.can_chief_event') and user.has_perm('events.view_events'):
-        yield Section('chief', 'Needs a chief in the next three weeks', **_first(_needs_chief(user, now)),
+        from events.interest import mark_postings
+        first = _first(_needs_chief(user, now))
+        mark_postings(user, first['rows'])
+        yield Section('chief', 'Needs a chief in the next three weeks', **first,
                       more_url=events_url('needs-chief'), more_label='Every event that needs a chief',
                       empty='Every event in the next three weeks has its chiefs.')
     if allowed('approve') and user.has_perm('events.approve_event'):
@@ -511,7 +514,10 @@ def _for_running_events(user, now, allowed):
     if allowed('chief-week') and user.has_perm('events.view_events'):
         days = EventRules.load().missing_chief_days
         within = 'this week' if days == 7 else 'in the next %s' % span(days)
-        yield Section('chief-week', 'Missing a chief %s' % within, **_top(_missing_chief_soon(user, now, days)),
+        from events.interest import mark_postings
+        top = _top(_missing_chief_soon(user, now, days))
+        mark_postings(user, top['rows'])
+        yield Section('chief-week', 'Missing a chief %s' % within, **top,
                       more_url=events_url('needs-chief'), more_label='Every event that needs a chief',
                       empty='Every event %s has its chiefs.' % within)
     if allowed('crew') and user.has_perm('events.view_events'):
@@ -579,8 +585,11 @@ def _for_projection(user, now, allowed):
                               more_url=reverse('projection:film-showings'), more_label='Film showings')
     if user.has_perm('events.view_events'):
         if allowed('projectionists'):
+            from events.interest import mark_postings
+            top = _top(_projectionists_needed(user, now))
+            mark_postings(user, [row['event'] for row in top['rows']])
             yield Section('projectionists', 'Projectionists needed in the next three weeks',
-                          **_top(_projectionists_needed(user, now)), more_url=reverse('events:open-positions'),
+                          **top, more_url=reverse('events:open-positions'),
                           more_label='Crew wanted', empty='Every film in the next three weeks has its crew.')
         if allowed('film-week'):
             films = _first(_film_nights_this_week(user, now))

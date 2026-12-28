@@ -10,10 +10,11 @@ from django.views.decorators.http import require_POST
 from accounts.perms import open_profiles
 from events import interest
 from events.forms import ChooseForm
-from events.models import Position, PositionInterest
+from events.models import BaseEvent, Position, PositionInterest
 from events.tell import link_to, tell
 from events.visibility import can_view
 from helpers.revision import set_revision_comment
+from helpers.util import own_page
 
 
 @login_required
@@ -57,6 +58,25 @@ def ask(request, position_id):
         messages.success(request, "Thanks! Exec can see you're interested in %s for %s." % (
             interest.describe(position), event))
     return HttpResponseRedirect(reverse('events:open-positions') + '#event-%d' % event.pk)
+
+
+@login_required
+@require_POST
+def post_chief(request, event_id):
+    """Post a crew chief an event is missing on Crew wanted, for the ``department`` sent (``interest.may_post``), and go
+    back to the page it came from (``next``). Takes ``events.assign_positions`` on the event."""
+    event = get_object_or_404(BaseEvent, pk=event_id)
+    if not can_view(request.user, event) or not request.user.has_perm('events.assign_positions', event):
+        raise PermissionDenied
+    department = interest.department_from(request.POST.get('department'))
+    if interest.may_post(event, department):
+        set_revision_comment('Edited the crew: posted a crew chief', None)
+        position = interest.missing_chief(event, department)
+        event.save()  # saving the event gives the change a revision in its history
+        messages.success(request, "Posted %s for %s on Crew wanted." % (interest.describe(position), event))
+    else:
+        messages.error(request, "%s has no crew chief to post there: it has one, is in a call, or is over." % event)
+    return HttpResponseRedirect(own_page(request, request.POST.get('next'), event.get_absolute_url() + '#crew'))
 
 
 @login_required

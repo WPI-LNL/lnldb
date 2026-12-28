@@ -120,9 +120,49 @@ def is_open(position):
         and last_end(position.event) >= timezone.now()
 
 
+@dataclass
+class Posting:
+    """Whether an event's crew chief gaps are posted on Crew wanted (``docs/plans/crew-posting.md``, P3 and P4):
+    ``to_post``, the departments still to post (None for a chief of no department said); how many chief rows are
+    ``posted`` and how many ``asked`` for them; the ``call`` that asks for its chiefs instead; and whether this person
+    ``may_post``."""
+    to_post: list
+    posted: int = 0
+    asked: int = 0
+    call: object = None
+    may_post: bool = False
+
+
+#: What ``mark_postings`` reads of each event.
+POSTING = (*crew.CHIEFS_AND_SERVICES, 'positions__interests')
+
+
+def mark_postings(user, events):
+    """Give each event its ``posting``, for the lists exec posts chief gaps from: Home's and the Needs a chief list.
+    Asks the same few questions however many events there are."""
+    events = list(events)
+    prefetch_related_objects(events, *POSTING)
+    projection, called = list(Category.objects.filter(is_projection=True)), calls_for(events)
+    for event in events:
+        wanted = [position for position in event.positions.all() if position.is_chief and position.person_id is None]
+        call = called.get(event.pk)
+        event.posting = Posting(
+            to_post=[] if call else missing_chiefs(event, projection), posted=len(wanted),
+            asked=sum(len(position.interests.all()) for position in wanted), call=call,
+            may_post=user.has_perm('events.assign_positions', event))
+    return events
+
+
+def may_post(event, department=None):
+    """Whether a crew chief an event is missing can be posted, for ``department``: it is confirmed, not over, of a kind
+    that needs crew and in no open call, and the department has no chief row yet."""
+    return event.state == State.CONFIRMED and event.kind.needs_crew and last_end(event) >= timezone.now() \
+        and not calls_for([event]) and department in missing_chiefs(event)
+
+
 def missing_chief(event, department=None):
-    """The wanted crew chief row of an event that is missing one, made now so someone can ask for it. One made a moment
-    ago by someone else is used instead."""
+    """Post a crew chief an event is missing: its wanted row, made now. One made a moment ago by someone else is used
+    instead."""
     with transaction.atomic():
         BaseEvent.objects.non_polymorphic().select_for_update().get(pk=event.pk)
         wanted = event.positions.filter(tier=Position.CHIEF, person__isnull=True)

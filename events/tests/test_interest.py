@@ -176,6 +176,46 @@ class InterestTests(ViewTestCase):
         self.assertEqual(self.offered(), [('Gala', ['Crew chief, Lighting'])])
         self.assertEqual(interest.missing_chiefs(self.event), [sound])
 
+    def test_posting_a_missing_chief(self):
+        sound = Category.objects.create(name='Sound')
+        self.lead.delete()
+        ServiceInstanceFactory.create(event=self.event, service=ServiceFactory.create(category=sound))
+        url = reverse('events:post-chief', args=[self.event.pk])
+        self.assertEqual(self.client.post(url, {'department': sound.pk}).status_code, 403)  # takes assigning crew
+        event, = interest.mark_postings(self.user, [self.event])
+        self.assertEqual((event.posting.to_post, event.posting.posted, event.posting.may_post), ([sound], 0, False))
+        self.allow('assign_positions')
+        back = reverse('events:list') + '?status=needs-chief'
+        self.assertRedirects(self.client.post(url, {'department': sound.pk, 'next': back}), back,
+                             fetch_redirect_response=False)
+        self.assertEqual(self.offered(), [('Gala', ['Crew chief, Sound'])])
+        PositionInterest.objects.create(position=Position.objects.get(event=self.event), person=UserFactory.create())
+        fresh = type(self.user).objects.get(pk=self.user.pk)  # Django keeps the permissions it read first
+        event, = interest.mark_postings(fresh, [type(self.event).objects.get(pk=self.event.pk)])
+        posting = event.posting
+        self.assertEqual((posting.to_post, posting.posted, posting.asked, posting.may_post), ([], 1, 1, True))
+        page = self.client.post(url, {'department': sound.pk, 'next': 'https://example.com/'})  # posted already
+        self.assertRedirects(page, self.event.get_absolute_url() + '#crew', fetch_redirect_response=False)
+        self.assertEqual(Position.objects.filter(event=self.event).count(), 1)
+        over = self.show('Over', -5)
+        self.client.post(reverse('events:post-chief', args=[over.pk]))
+        self.assertFalse(over.positions.exists())
+
+    def test_the_needs_a_chief_list_posts_and_asks_no_more_as_it_grows(self):
+        sound = Category.objects.create(name='Sound')
+        self.allow('assign_positions')
+
+        def add(count):
+            for n in range(count):
+                event = self.show('Concert', 5)
+                ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=sound))
+                if n % 2:
+                    interest.missing_chief(event, sound)
+        page = reverse('events:list') + '?status=needs-chief'
+        self.assertQueriesHold(page, add)
+        self.assertContains(self.client.get(page), 'Not posted')
+        self.assertContains(self.client.get(page), 'Posted · 0 asked')
+
     def test_a_wanted_row_stays_until_the_strike_is_over(self):
         now = timezone.now()
         event = self.show('Strike to come', 0, datetime_start=now - DAY, datetime_end=now - DAY / 2)

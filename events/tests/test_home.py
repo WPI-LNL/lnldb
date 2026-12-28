@@ -355,6 +355,18 @@ class PresidentAndVPSectionTests(TestCase):
         self.assertTrue(section.rows[0].gaps)
         self.assertIn('Later', [e.event_name for e in _section(self.vp, 'chief').rows])
 
+    def test_a_chief_gap_says_whether_it_is_posted_to_whoever_may_post_it(self):
+        self._event('Soon', 2)
+        row, = _section(self.vp, 'chief-week').rows
+        self.assertEqual((len(row.posting.to_post), row.posting.may_post), (1, False))
+        poster = _member('view_events', 'can_chief_event', 'assign_positions')
+        row, = _section(poster, 'chief-week').rows
+        self.assertTrue(row.posting.may_post)
+        from events.interest import missing_chief
+        missing_chief(row, row.posting.to_post[0])
+        row, = _section(poster, 'chief-week').rows
+        self.assertEqual((row.posting.to_post, row.posting.posted), ([], 1))
+
     def test_crew_wanted_lists_wanted_rows_not_missing_chiefs(self):
         wanted = self._event('Wanted', 4)
         crew_row(event=wanted, departments=[Category.objects.create(name='Sound')])

@@ -268,7 +268,13 @@ top (``calls.current``: published and open ones, with for exec drafts and closed
 and the number of answers; members see whether they answered), with *All calls* and *New call* for exec in the tab
 row. Below them it lists only what someone posted (``docs/plans/crew-posting.md``): the crew rows with nobody in
 them on confirmed events, until the last part of the event is over. An event missing a chief isn't listed until
-someone posts the chief's row; the *Needs a chief* list is where gaps are found. Only kinds that need crew count, and
+someone posts the chief's row. Gaps are posted from where they are found: the *Needs a chief* list's *Crew wanted*
+column, Home's *Needs a chief in the next three weeks* and *Missing a chief this week*, and the Head Projectionist's
+*Projectionists needed*. Each gap says *Not posted*, with a *Post* button for each department still without a chief
+row, or *Posted* with how many asked, or the call it is in (``interest.mark_postings``), only to whoever may assign
+the event's crew. *Post* (``events:post-chief``, ``events.assign_positions`` on the event) makes the wanted chief row
+(``interest.missing_chief``) if ``interest.may_post`` allows it, and goes back to the page. The daily
+*missing a crew chief* email says *not posted on Crew wanted* beside a gap nobody posted. Only kinds that need crew count, and
 only events the reader can see. The partition switch picks Event Production, Projection or both, remembered as the
 event list remembers it. An event in a published or open crew chief call (below) offers *Crew chief* as a link to the
 call instead of its posted chief rows, and asking for one sends them there; once the call closes, they are asked for

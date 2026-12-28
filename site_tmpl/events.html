@@ -162,6 +162,8 @@
                                     {% endpermission %}
                                 {% endif %}
                             </td>
+                        {% elif field.name == 'posting' %}
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}">{% include 'partials/_chief_posting.html' %}</td>
                         {% elif field.name == 'submitted_on' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="submitted_on">{{ event.submitted_on|or_dash }}</td>
                         {% else %}

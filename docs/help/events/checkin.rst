@@ -20,7 +20,8 @@ Ask to be a chief or assigned crew
 or "A2 (Sound)". The switch at the top shows Event Production, Projection or both. Click `I'm interested`, add a note
 for exec if it helps, and click `Ask for it`. You hear if you get it. Only exec and AVPs see who asked.
 
-To post a position, edit the event's crew and add a row with the person left empty.
+Exec post a missing crew chief with *Post* beside it on the *Needs a chief* list or on Home, which say *Not posted*
+until they do. To post any other position, edit the event's crew and add a row with the person left empty.
 
 At the start of a term, or for a big event, the VP asks who wants to be crew chief with a call instead. The calls that
 are out are at the top of `Crew wanted`, and Home tells you when one is open. While an event is in a call, its crew

@@ -120,6 +120,7 @@ urlpatterns = [
     re_path(r'^calendar/notes/(?P<id>[0-9]+)/$', note_views.edit_note, name="calendar-note"),
     re_path(r'^crew-wanted/$', interest_views.open_positions, name="open-positions"),
     re_path(r'^crew-wanted/(?P<position_id>[0-9]+)/ask/$', interest_views.ask, name="ask-for-position"),
+    re_path(r'^crew-wanted/post/(?P<event_id>[0-9]+)/$', interest_views.post_chief, name="post-chief"),
     re_path(r'^crew-wanted/(?P<position_id>[0-9]+)/$', interest_views.choose, name="position-candidates"),
     re_path(r'^calls/$', call_views.call_list, name="calls"),
     re_path(r'^calls/new/$', call_views.call_edit, name="call-new"),
