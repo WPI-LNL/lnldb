@@ -576,7 +576,7 @@ class ProgramForm(forms.ModelForm):
 
     class Meta:
         model = Program
-        fields = ('name', 'lnl_contact', 'default_payer', 'funding_request', 'notes')
+        fields = ('name', 'lnl_contact', 'default_payer', 'notes')
         widgets = {'notes': forms.Textarea(attrs={'rows': 3})}
 
     def __init__(self, *args, **kwargs):

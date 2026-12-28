@@ -582,7 +582,7 @@ class GroupAdmin(PicksMixin, VersionAdmin):
 
 
 class ProgramAdmin(GroupAdmin):
-    list_display = ('name', 'lnl_contact', 'default_payer', 'funding_request', 'event_count', 'created_on')
+    list_display = ('name', 'lnl_contact', 'default_payer', 'event_count', 'created_on')
     list_select_related = ('lnl_contact', 'default_payer')
     autocomplete_fields = ('lnl_contact', 'default_payer')
     raw_id_fields = ('lnl_contact',)

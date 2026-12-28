@@ -16,7 +16,6 @@
 {% block page %}
     <table class="lnl-facts-table table lnl-form-page">
         <tr><th scope="row">LNL contact</th><td>{% person_link program.lnl_contact %}</td></tr>
-        {% if program.funding_request %}<tr><th scope="row">Funding request</th><td>{{ program.funding_request }}</td></tr>{% endif %}
         {% if edits and program.notes %}<tr><th scope="row">Notes</th><td>{{ program.notes|markdown }}</td></tr>{% endif %}
     </table>
     {% for group, shown, where in groups %}

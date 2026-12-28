@@ -335,7 +335,6 @@ class Program(models.Model):
                                     verbose_name="LNL contact", related_name='programs')
     default_payer = models.ForeignKey('Organization', on_delete=models.PROTECT, null=True, blank=True,
                                       related_name='+', help_text='Filled in on new events under it.')
-    funding_request = models.CharField(max_length=64, blank=True, help_text="The SGA request that pays for it, if any.")
     notes = models.TextField(blank=True)
     created_on = models.DateTimeField(auto_now_add=True)
 
