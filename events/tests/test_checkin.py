@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import checkin
-from events.models import Category, CrewAttendanceRecord, EventKind, Hours, ServiceInstance
+from events.models import Category, CrewAttendanceRecord, EventKind, EventOccurrence, Hours, ServiceInstance
 
 from .generators import LeadFactory, Event2019Factory, ServiceFactory
 
@@ -91,6 +91,30 @@ class CheckoutTests(ViewTestCase):
         self.record.refresh_from_db()
         self.assertEqual(self.record.checkin, self.start)
 
+    def test_time_before_check_in_opened_is_said_to_be_left_out(self):
+        EventOccurrence.objects.create(event=self.event, name='Setup', start=self.start - timedelta(hours=1),
+                                       end=self.start)
+        page = self.client.post(self.url, self.times(self.start - timedelta(hours=3), self.start + timedelta(hours=2)),
+                                follow=True)
+        self.assertContains(page, 'when its Setup starts, so your time counts from then')
+        self.assertContains(page, '3 hours')  # from the setup, not from what was put
+
+    def test_impossible_times_say_which_box_and_why(self):
+        def errors(came, left):
+            form = self.client.post(self.url, self.times(came, left)).context['form']
+            return {name: ' '.join(words) for name, words in form.errors.items()}
+        soon = timezone.localtime() + timedelta(hours=2)
+        self.assertIn('in the future', errors(soon, soon)['checkin'])
+        late = self.start.replace(hour=23)
+        self.assertIn('past midnight', errors(late, late + timedelta(hours=2) - timedelta(days=1))['checkout'])
+        self.assertIn('Check both dates', errors(self.start, self.start - timedelta(days=3))['checkout'])
+
+    def test_leaving_after_check_in_closed_asks_them_to_check(self):
+        type(self.event).objects.filter(pk=self.event.pk).update(datetime_end=self.start + timedelta(hours=2))
+        page = self.client.post(self.url, self.times(self.start, self.start + timedelta(hours=12)), follow=True)
+        self.assertContains(page, 'Check-in closed')
+        self.assertContains(page, '12 hours')  # a warning, not a refusal: they may really have stayed
+
     def test_my_calls_names_the_event_under_the_title_and_not_in_the_button(self):
         page = self.client.get(reverse("my:calls"))
         self.assertContains(page, "You're checked in to")
@@ -114,7 +138,7 @@ class CheckoutTests(ViewTestCase):
 
     def test_work_over_before_check_in_opened_is_refused(self):
         page = self.client.post(self.url, self.times(self.start - timedelta(hours=3), self.start - timedelta(hours=2)))
-        self.assertContains(page, 'ask an officer to add it to the schedule')
+        self.assertContains(page, 'before check-in opened')
         self.record.refresh_from_db()
         self.assertIsNone(self.record.checkout)
         # Straight out again the minute it opened is no work at all

@@ -24,6 +24,20 @@ def opens_at(event):
     return min([event.datetime_start, *(part.start for part in event.occurrences.all())])
 
 
+def opened_by(event):
+    """The occurrence check-in opens with, such as its setup, or None when the event's own start comes first."""
+    first = min(event.occurrences.all(), key=lambda part: part.start, default=None)
+    return first if first is not None and first.start < event.datetime_start else None
+
+
+def next_open(events, now=None):
+    """Of these events, the one whose check-in opens soonest after now, with when, or (None, None)."""
+    now = now or timezone.now()
+    found = [(opens_at(event), event) for event in events]
+    found = [(at, event) for at, event in found if at > now]
+    return min(found, key=lambda pair: pair[0], default=(None, None))[::-1]
+
+
 def last_end(event):
     """The latest end among the event and its occurrences."""
     return max([event.datetime_end, *(part.end for part in event.occurrences.all())])

@@ -220,7 +220,7 @@ class CheckOutStepsTests(Pinned):
         self.assertEqual(self.client.get(self.url).context['msg'], 'Check out')
         # Before check-in opened, all of it: refused. Some of it: counted from when it opened.
         early = self.client.post(self.url, self.times(now - 6 * HOUR, now - 5 * HOUR))
-        self.assertContains(early, 'Check-in opened at')
+        self.assertContains(early, 'before check-in opened')
         self.assertRedirects(self.client.post(self.url, self.times(now - 6 * HOUR, now - HOUR)), self.url)
         step_two = self.client.get(self.url)
         self.assertFalse(step_two.context['form'].is_bound)  # opened, not sent: nothing to complain about yet

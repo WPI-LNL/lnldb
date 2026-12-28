@@ -18,7 +18,7 @@ from data.models import ClubDetails
 from data.tests.util import ViewTestCase
 from events import (checkin, crew, edits, groups, home, interest, jobs, reminders, reports, surveys, tell,
                     workflow)
-from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, EventGroup, EventKind,
+from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, EventGroup, EventKind, EventOccurrence,
                            Hours, Position)
 from events.states import State
 from events.lists import needs_chief
@@ -644,6 +644,19 @@ class CheckInTests(Categories, ViewTestCase):
         self.assertRedirects(self.check_in(), reverse('events:crew-tracker'))
         self.assertContains(self.client.get(reverse('events:crew-tracker')), "You're checked in to")
 
+    def test_nothing_open_says_when_the_next_opens(self):
+        BaseEvent.objects.filter(pk=self.event.pk).update(datetime_start=timezone.now() + 3 * HOUR,
+                                                          datetime_end=timezone.now() + 6 * HOUR)
+        EventOccurrence.objects.create(event=self.event, name='Load in', start=timezone.now() + HOUR,
+                                       end=timezone.now() + 3 * HOUR)
+        page = self.client.get(self.checkin)
+        self.assertContains(page, 'No events are open for check-in')
+        self.assertContains(page, 'when its Load in starts')
+        BaseEvent.objects.filter(pk=self.event.pk).update(datetime_start=timezone.now() + 30 * 24 * HOUR,
+                                                          datetime_end=timezone.now() + 31 * 24 * HOUR)
+        EventOccurrence.objects.all().delete()
+        self.assertContains(self.client.get(self.checkin), 'Nothing you can check in to starts in the next week')
+
     def test_checking_out_before_checking_in(self):
         self.assertRedirects(self.client.get(self.checkout), reverse('events:crew-tracker'))
         self.assertContains(self.client.get(reverse('events:crew-tracker')), "You aren't checked in to anything")
@@ -703,7 +716,7 @@ class CheckInTests(Categories, ViewTestCase):
         self.check_in()
         later = timezone.localtime() + HOUR
         earlier = later - 5 * HOUR
-        for came, left, words in ((earlier, later, 'in the future'), (earlier + HOUR, earlier, 'left before you came')):
+        for came, left, words in ((earlier, later, 'in the future'), (earlier + HOUR, earlier, "That&#x27;s before you came")):
             self.assertContains(self.client.post(self.checkout, {
                 'checkin_0': came.date(), 'checkin_1': came.time(), 'checkout_0': left.date(),
                 'checkout_1': left.time()}), words)

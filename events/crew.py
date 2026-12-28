@@ -25,7 +25,7 @@ from accounts.perms import open_profiles
 from events import checkin
 from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, Event, Event2019, Hours, Position,
                            PositionArea, ServiceInstance, get_host, has_row, rows_of)
-from events.states import REVIEWABLE, SETTLED, TO_COME
+from events.states import REVIEWABLE, SETTLED, TO_COME, UNDER_WAY
 from events.tell import tell, ways
 from events.visibility import Visibility, can_view
 from events.workflow import Refused
@@ -388,6 +388,17 @@ def may_check_in(user, event):
 def events_for(user, now=None):
     """The events this person can check in to now."""
     return [event for event in checkin.open_events(now).order_by('datetime_start') if may_check_in(user, event)]
+
+
+def coming_to_check_in(user, now=None):
+    """The events this person could check in to whose check-in opens in the coming week, for saying when the next
+    opens."""
+    now = now or timezone.now()
+    soon = now + datetime.timedelta(days=7)
+    found = Event2019.objects.filter(UNDER_WAY, kind__checkin_allowed=True).filter(
+        Q(datetime_start__gt=now, datetime_start__lte=soon) | Q(occurrences__start__gt=now, occurrences__start__lte=soon)
+    ).distinct().prefetch_related('occurrences')
+    return [event for event in found if may_check_in(user, event)]
 
 
 def current_check_in(user):

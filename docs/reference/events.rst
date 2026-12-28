@@ -423,8 +423,12 @@ offer the same. It writes one ``Hours`` row per person, event and category. Some
 filled in. More than a day (``crew.LONG_STAY``) at one event needs a tick to say it is right. An ID card swiped at the
 door can't ask, so it files to that category, or to General, and more than a day files nothing: the person is asked, as
 below. The times from the first step are forgotten after half an hour, so a check-out someone walked away from starts
-again. A start before check-in opened moves up to it, and work that was over by then is refused: an officer adds its
-part to the schedule first. Afterwards a person can share their hours out again (``crew.share_out``), but the total is
+again. A start before check-in opened moves up to it, and the next step says so and names the part it opened with
+(``checkin.opened_by``); work that was over by then is refused, and a crew chief adds those hours. A time in the future,
+or leaving before coming, is refused at its own box, the second suggesting the next day when it is under a day early
+(past midnight). Leaving after check-in closed is allowed, since someone may check out days later, with a warning to
+check the time. With nothing open, *Check in* says which event opens next in the coming week, and when
+(``crew.coming_to_check_in``). Afterwards a person can share their hours out again (``crew.share_out``), but the total is
 for a chief or an officer to correct.
 
 **Forgetting to check out** stops nothing. Once check-in closes, a scheduled job closes the check-in and asks the

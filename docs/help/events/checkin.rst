@@ -61,7 +61,8 @@ On your phone, go to `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_, or use the 
 `Check in` and pick the event.
 
 Check-in opens when the event's first occurrence starts, which is setup if setup is on its schedule, and closes five hours
-after the last occurrence ends. You can be checked in to one event at a time.
+after the last occurrence ends. You can be checked in to one event at a time. If nothing is open yet, `Check in` says
+which event opens next, and when.
 
 Check out
 ---------
@@ -70,7 +71,9 @@ Check out
 2. Split your hours between what you helped with, such as lighting and sound. Use `General` for anything else. If you
    were crew for one department, your hours are already filled in.
 
-If you worked before check-in opened, such as an early load-in that isn't on the schedule, ask an officer to add it. Time
+If you worked before check-in opened, such as an early load-in that isn't on the schedule, your time counts from when
+check-in opened, and the page says so. Ask a crew chief to add the rest. If you stayed past midnight, put the next day
+as the day you left. Time
 is rounded down to the quarter hour. If it comes to more than a day, you are asked to tick that it's right.
 
 If you put the hours under the wrong thing, go to `Home` > `My events`, find the event under `Hours you worked` and

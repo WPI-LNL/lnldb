@@ -198,7 +198,7 @@ def checkin(request):
         return HttpResponseRedirect(reverse("events:crew-tracker"))  # it names the event, and has Check out
     events = crew.events_for(request.user)
     if not events:
-        return _notice(request, "Check in", "No events are open for check-in.")
+        return _notice(request, "Check in", "No events are open for check-in.", _next_check_in(request.user))
     form = CrewCheckinForm(request.POST or None, events=events, title="Check in")
     if request.method == 'POST' and form.is_valid():
         event = next(event for event in events if str(event.pk) == form.cleaned_data['event'])
@@ -212,20 +212,49 @@ def checkin(request):
     return _step(request, form, "Check in")
 
 
+def _opens_words(event):
+    """When check-in opens for an event, and with what: "Sun, Jun 9 · 1:00 PM, when its Setup starts"."""
+    part = checkin_rules.opened_by(event)
+    return when(checkin_rules.opens_at(event)) + (", when its %s starts" % part.name if part else "")
+
+
+def _next_check_in(user):
+    """Where someone with nothing open to check in to can, next, in the coming week: a sentence, or ''."""
+    event, _ = checkin_rules.next_open(crew.coming_to_check_in(user))
+    if event is None:
+        return ("Check-in opens when an event starts, or its first part, such as its setup. Nothing you can check in "
+                "to starts in the next week.")
+    return "The next you can check in to is %s. Check-in opens %s." % (event, _opens_words(event))
+
+
 def _keep_times(request, record, key, page):
     """The answer to step one of checking out: keep when they came and left in the session for step two, or say what is
     wrong with the times. Time before check-in opened isn't counted."""
     form = CrewCheckoutForm(request.POST)
     if not form.is_valid():
         return page(form)
-    opens = checkin_rules.opens_at(record.event)
-    if form.cleaned_data['checkin'] < opens and form.cleaned_data['checkout'] <= opens:
-        form.add_error('checkout', "Check-in opened at %s. For work before that, ask an officer to add it to the "
-                                   "schedule." % when(opens))
+    opens, closes = checkin_rules.opens_at(record.event), checkin_rules.closes_at(record.event)
+    came, left = form.cleaned_data['checkin'], form.cleaned_data['checkout']
+    if came < opens and left <= opens:
+        form.add_error('checkout', "That's before check-in opened, %s. Time before then isn't counted: for work "
+                                   "before it, ask a crew chief to add your hours." % _opens_words(record.event))
         return page(form)
-    came = max(form.cleaned_data['checkin'], opens)
+    if left > closes:  # someone checking out days later says when they left, which is what this asks them to check
+        messages.warning(request, "You put that you left %s. Check-in closed %s, %s after the event ended. If that's "
+                                  "not when you left, change the times." % (
+                                      when(left), when(closes), _hours_words(checkin_rules.grace())))
+    if came < opens:
+        messages.warning(request, "Check-in opened %s, so your time counts from then, not from when you put. For "
+                                  "work before that, ask a crew chief to add your hours." % _opens_words(record.event))
+    came = max(came, opens)
     request.session[key] = [moment.isoformat() for moment in (came, form.cleaned_data['checkout'], timezone.now())]
     return HttpResponseRedirect(request.path)
+
+
+def _hours_words(span):
+    """A span of whole hours as people say it: "1 hour", "5 hours"."""
+    hours = int(span.total_seconds() // 3600)
+    return '%d hour%s' % (hours, '' if hours == 1 else 's')
 
 
 def _hours_form(request, record, came, left):

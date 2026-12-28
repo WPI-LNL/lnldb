@@ -2482,10 +2482,15 @@ class CrewCheckoutForm(forms.Form):
     def clean(self):
         cleaned_data = super().clean()
         came, left = cleaned_data.get('checkin'), cleaned_data.get('checkout')
-        if left and left > timezone.now():
-            raise ValidationError("That's in the future. Put when you left, or now.")
-        if came and left and left < came:
-            raise ValidationError("You can't have left before you came.")
+        now = timezone.now()
+        if came and came > now:
+            self.add_error('checkin', "That's in the future. Put when you came.")
+        if left and left > now:
+            self.add_error('checkout', "That's in the future. Put when you left, or now.")
+        if came and left and left < came and not self.errors:
+            self.add_error('checkout', "That's before you came. If you stayed past midnight, Left is on the next day."
+                           if left + datetime.timedelta(days=1) > came else
+                           "That's before you came. Check both dates.")
         return cleaned_data
 
 
