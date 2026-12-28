@@ -82,7 +82,8 @@ None of this needs code first, so it can start now.
 - [ ] **Compare the server's `lnldb/settings.py` with the one in the repository** (2026-12-26). Migration `data/0032` copies the club's addresses from it into *Club details*. If anyone has changed one on the server (`EMAIL_TARGET_T` and the like), keep that file's addresses in place until the migration has run, then check *Club details* in the admin. Nobody is sure whether any was changed. If that file sets `CACHES`, add the `tries` and `slides` caches from the repository's to it.
 - [ ] **The static website:** its `claudes-plan` branch is ready to merge, and it has the pages the old addresses and the letters lead to (`docs/develop/deploy.rst`, "Before the day"), `/pricing/` first. It goes live with the deploy.
 - [ ] **On the server:** `SENTRY_DSN` and `SLACK_SIGNING_SECRET` are in `.env`, `SECRET_KEY` is one the site will start with ("Settings a server must have"), and the account cron runs as can write to `runtime/` or `JOBS_LOCK_DIR` is set.
-- [ ] The security steps in `deploy-private.md`.
+- [ ] **Fix Sentry** (2026-12-28): it hasn't reported anything for a while. Find out why (the project, its key, `SENTRY_DSN`), and decide what a report may carry before turning it back on.
+- [ ] The security steps in `deploy-private.md`, which git ignores: the maintainer and the other developer each have a copy.
 - [ ] Pick a quiet day and tell people. Migrating alone took four to seven minutes on a laptop, and the site is closed for it.
 
 ## 7. The day
