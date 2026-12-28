@@ -281,16 +281,13 @@ class ShellTests(TestCase):
         self.assertGreater(len(seen), 40)
 
     def test_a_pages_buttons_are_drawn_once(self):
-        """ In the tab row on a tab's page, in the header on any other and on the board, which has no bars. """
+        """ In the tab row on a tab's page, in the header on any other. """
         self.client.force_login(self.admin)
         page = self.client.get(reverse('my:calls')).content.decode()
         self.assertIn('Check in', page.split('class="lnl-tab-actions')[1].split('</header>')[0])
         page = self.client.get(reverse('finance:multibill-list')).content.decode()
         self.assertNotIn('class="lnl-tab-actions', page)
         self.assertIn('class="btn', page.split('class="lnl-page-actions')[1].split('</div>')[0])
-        page = self.client.get(reverse('events:open-positions-board')).content.decode()
-        self.assertNotIn('lnl-areabar', page)
-        self.assertEqual(page.count('id="board-full"'), 1)
 
     def test_finances_year_and_side_sit_over_the_title(self):
         self.client.force_login(self.admin)

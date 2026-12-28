@@ -9,9 +9,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data.tests.util import ViewTestCase
-from ..models import (Category, CrewAttendanceRecord, CrewNote, CrewSignup, Document, EventArbitrary, EventAttachment,
+from ..models import (Category, CrewAttendanceRecord, CrewCall, CrewNote, CrewSignup, Document, EventArbitrary, EventAttachment,
                       EventGroup, EventKind, Hours, Location, Pricelist, Program, PullItem,
                       SurveyAnswer, SurveyQuestion, SurveyResponse)
+from .. import calls
 from ..states import State
 from .generators import (Event2019Factory, EventFactory, LeadFactory, OrgFactory, ServiceFactory,
                          ServiceInstanceFactory, UserFactory, crew_row)
@@ -183,7 +184,7 @@ class ListsOfEvents(GrowingPages):
             with self.subTest(name):
                 self.assertQueriesHold(reverse(name), add)
 
-    def test_the_board_of_open_positions(self):
+    def test_crew_wanted(self):
         self.allow('view_events')
 
         def add(count):
@@ -191,7 +192,9 @@ class ListsOfEvents(GrowingPages):
                 event = self.coming(kind=EventKind.for_purpose(EventKind.Purpose.DEFAULT))
                 self.book(event)
                 crew_row(event=event, departments=[self.sound])
-        self.assertQueriesHold(reverse('events:open-positions-board'), add)
+                call = calls.start(self.user, CrewCall(title='A call', status=CrewCall.OPEN))
+                calls.add(call, event=self.coming(kind=event.kind))
+        self.assertQueriesHold(reverse('events:open-positions'), add)
 
     def test_the_public_list(self):
         self.client.logout()

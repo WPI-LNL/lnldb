@@ -1,4 +1,4 @@
-"""Open positions: what is offered, asking for one, and exec choosing."""
+"""Crew wanted: what is offered, asking for one, and exec choosing."""
 import datetime
 
 from django.contrib.auth.models import Group, Permission
@@ -47,8 +47,34 @@ class InterestTests(ViewTestCase):
         self.show('Rental', 5, kind=EventKind.objects.get(name='Rental'))
         self.assertEqual(self.offered(), [('Nobody yet', ['Crew chief']), ('Gala', ['Crew chief', 'A1'])])
 
+    def test_an_event_in_a_call_asks_for_its_chiefs_there(self):
+        from events import calls
+        from events.models import CrewCall
+        crew_row(event=self.event, roles=['A1'])
+        call = calls.start(UserFactory.create(), CrewCall(title='C term'))
+        calls.add(call, event=self.event)
+        self.assertEqual(self.offered(), [('Gala', ['Crew chief', 'A1'])])  # a draft changes nothing
+        calls.move(call, CrewCall.PUBLISHED)
+        openings = interest.openings(self.user)[0]['openings']
+        self.assertEqual([(o.job, o.call) for o in openings], [('Crew chief', call), ('A1', None)])
+        # In two calls, the one that closes by a time comes before one closed by hand
+        sooner = calls.start(UserFactory.create(), CrewCall(title='One-off', closes=timezone.now() + datetime.timedelta(days=1)))
+        calls.add(sooner, event=self.event)
+        calls.move(sooner, CrewCall.PUBLISHED)
+        self.assertEqual(interest.calls_for([self.event]), {self.event.pk: sooner})
+        sooner.delete()
+        self.assertContains(self.client.get(self.page), 'Answer in C term')
+        # Asking here sends them to the call
+        response = self.client.post(reverse('events:ask-for-position', args=[self.lead.pk]))
+        self.assertRedirects(response, reverse('events:call-answer', args=[call.pk]), fetch_redirect_response=False)
+        self.assertFalse(PositionInterest.objects.exists())
+        # Once it closes, they are asked for here again
+        calls.move(call, CrewCall.OPEN)
+        calls.move(call, CrewCall.CLOSED)
+        self.assertEqual(self.offered(), [('Gala', ['Crew chief', 'A1'])])
+
     def test_only_members_ask(self):
-        """ A client can open their own event, but not Open positions, so they can't ask for a place on its crew. """
+        """ A client can open their own event, but not Crew wanted, so they can't ask for a place on its crew. """
         client = UserFactory.create(is_superuser=False)
         mine = self.show('My show', 5, contact=client)
         self.client.force_login(client)
@@ -186,15 +212,6 @@ class InterestTests(ViewTestCase):
         url = reverse('events:position-candidates', args=[self.lead.pk])
         self.assertNotContains(self.client.get(url), '>Assign</button>')
         self.assertEqual(self.client.post(url, {'person': self.user.pk}).status_code, 403)
-
-    def test_the_board_names_nobody(self):
-        PositionInterest.objects.create(position=self.lead, person=UserFactory.create(first_name='Wanda'))
-        page = self.client.get(reverse('events:open-positions-board'))
-        self.assertContains(page, 'Gala')
-        self.assertNotContains(page, 'Wanda')
-        self.assertNotContains(page, 'lnl-row-projection')
-        self.show('A film', 5, kind=EventKind.for_purpose(EventKind.Purpose.FILM))
-        self.assertContains(self.client.get(reverse('events:open-positions-board')), 'lnl-row-projection', 1)
 
     def test_nobody_can_make_a_position_on_an_event_that_wants_none(self):
         rental = EventKind.objects.get(name='Rental')

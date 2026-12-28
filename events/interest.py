@@ -4,19 +4,22 @@ A wanted row is a crew chief or assigned crew row with nobody in it yet. An even
 has none or a department it books has none (``events.crew.uncovered``), is offered as one too, for that department;
 the row is made when the first person says they are interested. Who is interested is for exec and AVPs
 (``events.see_crew_interest``). Everyone else sees only their own.
+
+An event in a published or open crew chief call (``events/calls.py``) is asked about its crew chiefs there, not here
+(``docs/plans/cc-interest.md``, C32): it offers a link to the call in their place, until the call closes.
 """
 import datetime
 from collections import defaultdict
 from dataclasses import dataclass
 
 from django.db import transaction
-from django.db.models import Count, Q, prefetch_related_objects
+from django.db.models import Count, F, Q, prefetch_related_objects
 from django.utils import timezone
 
 from events import crew
 from events.checkin import last_end
 from events.crew import NOT_A_CHIEF
-from events.models import BaseEvent, Category, CrewSignup, Position
+from events.models import BaseEvent, Category, CallOption, CrewCall, CrewSignup, Position
 from events.states import AGREED, OFF, State
 from events.visibility import visible_to
 from helpers.util import row_id
@@ -32,6 +35,7 @@ class Opening:
     mine: object = None
     interested: int = 0
     department: object = None
+    call: object = None
 
 
 def describe(position):
@@ -42,6 +46,25 @@ def describe(position):
     if position.role:
         return '%s (%s)' % (position.role, departments) if departments else position.role
     return 'Assigned crew%s' % (', %s' % departments if departments else '')
+
+
+#: The statuses of a call that asks about its events' crew chiefs in place of Crew wanted.
+CALLING = (CrewCall.PUBLISHED, CrewCall.OPEN)
+
+
+def calls_for(events):
+    """The published or open call each of these events is in, itself or through its group, by event key. An event in
+    several has the one that closes first."""
+    events = list(events)
+    groups = {event.group_id for event in events if event.group_id}
+    options = CallOption.objects.filter(Q(event__in=events) | Q(group__in=groups), call__status__in=CALLING)
+    by_event, by_group = {}, {}
+    for option in options.select_related('call').order_by(F('call__closes').asc(nulls_last=True), 'call_id'):
+        if option.call.state in CALLING:
+            (by_event.setdefault(option.event_id, option.call) if option.event_id
+             else by_group.setdefault(option.group_id, option.call))
+    return {event.pk: by_event.get(event.pk) or by_group.get(event.group_id) for event in events
+            if by_event.get(event.pk) or by_group.get(event.group_id)}
 
 
 def missing_chiefs(event, projection=None):
@@ -68,7 +91,7 @@ def missing_chiefs(event, projection=None):
 def openings(user, rows_only=False):
     """What is wanted on the confirmed events this person can see, soonest first, as dictionaries of the ``event`` and
     its ``openings``. ``rows_only`` leaves out the crew chiefs an event is missing and has no row for, and with them
-    what only those and the Open positions page read (what is booked, and the parts of the event), for a list of the
+    what only those and the Crew wanted page read (what is booked, and the parts of the event), for a list of the
     wanted rows alone."""
     now = timezone.now()
     read = ('positions__interests', 'positions__areas__category') if rows_only else (
@@ -77,13 +100,19 @@ def openings(user, rows_only=False):
         Q(datetime_end__gte=now) | Q(occurrences__end__gte=now), state=State.CONFIRMED, kind__needs_crew=True)).distinct()
         .select_related('location', 'kind').prefetch_related(*read)
         .order_by('datetime_start'))
-    found, projection = [], Category.objects.filter(is_projection=True)
+    found, projection, called = [], Category.objects.filter(is_projection=True), calls_for(events)
     for event in events:
-        rows = [] if rows_only else [
-            Opening(event, 'Crew chief%s' % (', %s' % department if department else ''), department=department)
-            for department in missing_chiefs(event, projection)]
+        call = called.get(event.pk)
+        if rows_only:
+            rows = []
+        elif call:
+            rows = [Opening(event, 'Crew chief', call=call)] if (missing_chiefs(event, projection) or any(
+                position.is_chief and position.person_id is None for position in event.positions.all())) else []
+        else:
+            rows = [Opening(event, 'Crew chief%s' % (', %s' % department if department else ''), department=department)
+                    for department in missing_chiefs(event, projection)]
         for position in event.positions.all():
-            if position.person_id is None:
+            if position.person_id is None and not (call and position.is_chief):
                 interests = list(position.interests.all())
                 rows.append(Opening(event, describe(position), position, interested=len(interests), mine=next(
                     (interest for interest in interests if interest.person_id == user.pk), None)))
@@ -152,16 +181,62 @@ def assign(position, person):
     return theirs
 
 
+def _monday(when):
+    """The start of the week, in local time, that ``when`` is in."""
+    start = timezone.localtime(when)
+    return (start - datetime.timedelta(days=start.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def weeks_of(people, spans, user):
+    """What else these people are on the crew of, and signed up to come to, in the week of each span, of the events
+    ``user`` can see. ``spans`` maps a key to when the job starts and the events to leave out (the job's own). Gives each
+    key ``(week, coming)``, both lists by person key. Two queries however many people and spans."""
+    weeks = {key: (_monday(start), set(leave)) for key, (start, leave) in spans.items()}
+    if not weeks or not people:
+        return {key: (defaultdict(list), defaultdict(list)) for key in spans}
+    # Up to the next Monday and not into it: an event whose times aren't known starts at midnight
+    near = {'event__datetime_start__gte': min(monday for monday, _ in weeks.values()),
+            'event__datetime_start__lt': max(monday for monday, _ in weeks.values()) + datetime.timedelta(days=7)}
+    others = list(visible_to(user, Position.objects.filter(person__in=people, event__isnull=False, **near).exclude(
+        event__state__in=OFF), 'event__').select_related('event').order_by('event__datetime_start', 'pk'))
+    signups = list(visible_to(user, CrewSignup.objects.filter(person__in=people, **near).exclude(
+        event__state__in=OFF), 'event__').select_related('event'))
+    # A sign-up to an event they are on the crew of says nothing more
+    on_crew = {(other.person_id, other.event_id) for other in others}
+    found = {}
+    for key, (monday, leave) in weeks.items():
+        end, week, coming = monday + datetime.timedelta(days=7), defaultdict(list), defaultdict(list)
+        for other in others:
+            if monday <= other.event.datetime_start < end and other.event_id not in leave:
+                week[other.person_id].append(other)
+        for signup in signups:
+            if monday <= signup.event.datetime_start < end and signup.event_id not in leave \
+                    and (signup.person_id, signup.event_id) not in on_crew:
+                coming[signup.person_id].append(signup)
+        found[key] = (week, coming)
+    return found
+
+
+def times_chief(people, departments):
+    """How many events now over each person was crew chief of, in each of these departments, by (person key,
+    department key)."""
+    done = Position.objects.filter(person__in=people, tier=Position.CHIEF, event__state__in=AGREED,
+                                   event__datetime_end__lt=timezone.now(), areas__category__in=departments)
+    return {(person, department): n for person, department, n in
+            done.order_by().values_list('person', 'areas__category').annotate(Count('pk', distinct=True))}
+
+
+def valid_trainings(person):
+    """The names of a person's trainings that are valid, A to Z. Prefetch ``trainings__training__training_type``."""
+    return sorted({str(record.training.training_type) for record in person.trainings.all() if record.is_valid()})
+
+
 def candidates(position, user):
     """Everyone who asked for a wanted row, first come first, each with what helps to choose: ``warning``, for a
     chief's row and someone who isn't usually a chief, or "", ``times`` they have done the same job, ``trainings`` that
     are valid, ``week``, what else they are on the crew of that week, and ``coming``, what else they signed up for then.
     Those last two are only of the events ``user``, who is choosing, can see. Each of these is asked once for
     everyone who asked, so the page costs the same however many did."""
-    start = timezone.localtime(position.event.datetime_start)
-    monday = (start - datetime.timedelta(days=start.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
-    # Up to next Monday and not into it: an event whose times aren't known starts at midnight
-    week = {'event__datetime_start__gte': monday, 'event__datetime_start__lt': monday + datetime.timedelta(days=7)}
     department = position.department
     interests = list(position.interests.select_related('person'))
     people = [interest.person for interest in interests]
@@ -172,23 +247,10 @@ def candidates(position, user):
     if department is not None:
         done = done.filter(areas__category=department)
     times = dict(done.order_by().values_list('person').annotate(Count('pk')))
-    others = Position.objects.filter(person__in=people, event__isnull=False, **week).exclude(
-        event=position.event_id).exclude(event__state__in=OFF)
-    week_of, coming = defaultdict(list), defaultdict(list)
-    for other in visible_to(user, others, 'event__').select_related('event').order_by('event__datetime_start', 'pk'):
-        week_of[other.person_id].append(other)
-    signups = list(visible_to(user, CrewSignup.objects.filter(person__in=people, **week).exclude(
-        event=position.event_id).exclude(event__state__in=OFF), 'event__').select_related('event'))
-    # A sign-up to an event they are on the crew of says nothing more
-    on_crew = set(Position.objects.filter(person__in=people, event__in={signup.event_id for signup in signups})
-                  .values_list('person', 'event')) if signups else set()
-    for signup in signups:
-        if (signup.person_id, signup.event_id) not in on_crew:
-            coming[signup.person_id].append(signup)
+    week_of, coming = weeks_of(people, {None: (position.event.datetime_start, {position.event_id})}, user)[None]
     return [{
         'interest': interest, 'person': interest.person,
         'warning': NOT_A_CHIEF % interest.person if position.is_chief and interest.person_id not in chiefs else '',
         'times': times.get(interest.person_id, 0),
-        'trainings': sorted({str(record.training.training_type) for record in interest.person.trainings.all()
-                             if record.is_valid()}),
+        'trainings': valid_trainings(interest.person),
         'week': week_of[interest.person_id], 'coming': coming[interest.person_id]} for interest in interests]

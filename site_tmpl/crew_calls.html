@@ -1,12 +1,13 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
 {% comment %}
-    Calls for crew chief interest: every one for exec, the published and open ones for members
+    Calls for crew chief interest: every one for exec, the published and open ones for members, and the closed ones for an AVP
     (events.views.calls.call_list).
 {% endcomment %}
 
-{% block title %}Crew chief calls | Lens and Lights at WPI{% endblock %}
-{% block page_title %}Crew chief calls{% endblock %}
+{% block title %}All crew chief calls | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'events:open-positions' %}">&larr; Crew wanted</a>{% endblock %}
+{% block page_title %}All crew chief calls{% endblock %}
 {% block page_sub %}<span class="d-none d-print-inline">{{ calls|length }} call{{ calls|length|pluralize }}</span>{% endblock %}
 
 {% block page %}

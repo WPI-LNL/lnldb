@@ -5,7 +5,7 @@
 {% endcomment %}
 
 {% block title %}{{ job }} | {{ event }} | Lens and Lights at WPI{% endblock %}
-{% block page_back %}<a class="lnl-page-back" href="{% url 'events:open-positions' %}">&larr; Open positions</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'events:open-positions' %}">&larr; Crew wanted</a>{% endblock %}
 {% block page_title %}{{ job }}: who's interested{% endblock %}
 {% block page_sub %}<a href="{% url 'events:detail' event.pk %}">{{ event }}</a> · {{ event.datetime_nice }}{% endblock %}
 

@@ -1,5 +1,5 @@
-"""Open positions: members asking for a wanted crew row, exec choosing, and the full-screen board for general body
-meetings. The rules are in ``events/interest.py``."""
+"""Crew wanted: the crew chief calls out now, members asking for a wanted crew row, and exec choosing. The rules are in
+``events/interest.py``."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
@@ -9,7 +9,7 @@ from django.urls.base import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.perms import open_profiles
-from events import interest
+from events import calls, crew, interest
 from events.forms import ChooseForm
 from events.models import BaseEvent, Position, PositionInterest
 from events.tell import link_to, tell
@@ -20,16 +20,11 @@ from helpers.revision import set_revision_comment
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 def open_positions(request):
-    """Everything wanted on the confirmed events someone can see. They ask for it here."""
+    """*Crew wanted*: the crew chief calls out now, then everything else wanted on the confirmed events someone can see,
+    which they ask for here."""
     return render(request, 'open_positions.html', {
-        'events': interest.openings(request.user), 'sees': request.user.has_perm('events.see_crew_interest')})
-
-
-@login_required
-@permission_required('events.view_events', raise_exception=True)
-def board(request):
-    """The same list full screen, for a general body meeting. It names nobody."""
-    return render(request, 'open_positions_board.html', {'events': interest.openings(request.user)})
+        'calls': calls.current(request.user), 'events': interest.openings(request.user),
+        'sees': request.user.has_perm('events.see_crew_interest'), 'answers': crew.may_be_chief(request.user)})
 
 
 @login_required
@@ -49,6 +44,10 @@ def ask(request, position_id=None, event_id=None):
         PositionInterest.objects.filter(position=position, person=request.user).delete()
         messages.info(request, "Taken back.")
         return HttpResponseRedirect(reverse('events:open-positions') + '#event-%d' % event.pk)
+    call = interest.calls_for([event]).get(event.pk)
+    if call and (position is None or position.is_chief):
+        messages.error(request, "Crew chiefs for %s are asked in %s. Answer there." % (event, call))
+        return HttpResponseRedirect(reverse('events:call-answer', args=[call.pk]))
     if position is None:
         department = interest.department_from(request.POST.get('department'))
         # Someone may have asked a moment ago, which made the row

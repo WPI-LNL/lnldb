@@ -1230,7 +1230,6 @@ nav.lnl-pager .pagination { --bs-pagination-font-size: var(--lnl-fs-caption); ma
    and it stays when the first columns are hidden. The maintainer chose this bar over a tinted row; a design checker
    that objects to side bars is wrong about this one. */
 .lnl-row-projection { position: relative; }
-.lnl-board .lnl-row-projection { padding-left: .75rem; }  /* the open positions board, which has no padding of its own */
 .lnl-row-projection:not(tr)::before,
 tr.lnl-row-projection > *::after {
     content: "";
@@ -2093,7 +2092,7 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
     .lnl-facts-table > tbody > tr > td.lnl-num:not(:last-child) { width: 3.5rem; }
 }
 
-/* Open positions: one line per wanted job, its note box folded under "I'm interested", where the one blue button is. */
+/* Crew wanted: one line per wanted job, its note box folded under "I'm interested", where the one blue button is. */
 .lnl-openings { margin: 0; padding: 0 var(--bs-card-spacer-x); list-style: none; }
 .lnl-opening { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .6rem 0; }
 .lnl-opening + .lnl-opening { border-top: var(--bs-border-width) solid var(--bs-border-color); }

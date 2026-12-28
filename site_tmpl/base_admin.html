@@ -14,7 +14,6 @@
     page_head_class  a class for the header, for the rare page that needs one
     area_bar         what narrows the area's lists and reports, joined to its tab row (finance's year and side). Empty on
                      a form or a record it doesn't narrow
-    bars             the navbar and the tab row, which only the full-screen board of open positions empties
     page             everything under the header
 
     A page that a tab or a view opens has no header on screen. The lit tab says its title, which is only read aloud and
@@ -26,7 +25,7 @@
 
 {% block nav %}
     {% page_buttons %}{% for act in shell.page_actions %}<a class="btn {% if forloop.first and not shell.actions %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ act.url }}"><i class="bi bi-{{ act.icon }}" aria-hidden="true"></i> {{ act.label }}</a>{% endfor %}{% block page_actions %}{% endblock %}{% endpage_buttons %}
-    {% block bars %}{% include 'admin.nav.html' %}{% endblock %}
+    {% include 'admin.nav.html' %}
     {% block area_bar %}{% endblock %}
 {% endblock %}
 

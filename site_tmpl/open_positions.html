@@ -1,14 +1,36 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags projection_marks %}
 {% comment %}
-    What is wanted on confirmed events, crew chiefs and assigned crew, where members say they want it (events/views/interest.py).
+    Crew wanted: the crew chief calls out now (events.calls.current), then what else is wanted on confirmed events,
+    crew chiefs and assigned crew, where members say they want it (events/views/interest.py).
 {% endcomment %}
 
-{% block title %}Open positions | Lens and Lights at WPI{% endblock %}
-{% block page_title %}Open positions{% endblock %}
-{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'events:open-positions-board' %}"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> Full screen</a>{% endblock %}
+{% block title %}Crew wanted | Lens and Lights at WPI{% endblock %}
+{% block page_title %}Crew wanted{% endblock %}
 
 {% block page %}
+    {% if calls %}
+        <section class="lnl-section">
+            <h2 class="lnl-section-title">Crew chief calls <span class="lnl-count">{{ calls|length }}</span></h2>
+            <div class="lnl-table-wrap">
+                <table class="table table-hover lnl-table lnl-stack-table">
+                    <thead><tr><th scope="col">Call</th><th scope="col">Status</th><th scope="col">Closes</th>{% if sees %}<th scope="col" class="lnl-num">Answers</th>{% else %}<th scope="col">You</th>{% endif %}</tr></thead>
+                    <tbody>
+                        {% for call in calls %}
+                            <tr>
+                                <td data-col="title"><a href="{{ call.get_absolute_url }}">{{ call.title }}</a></td>
+                                <td data-label="Status">{% include 'partials/_call_status.html' %}</td>
+                                <td data-label="Closes">{{ call.closes|when|default:"By hand" }}</td>
+                                {% if sees %}<td class="lnl-num" data-label="Answers"><a href="{% url 'events:call-answers' call.pk %}">{{ call.answered }}</a></td>
+                                {% else %}<td data-label="You">{% if call.mine %}<span class="lnl-tag lnl-tag-ok">Answered</span>{% elif call.state != 'open' %}Opens soon{% elif answers %}Not answered yet{% endif %}</td>{% endif %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <h2 class="lnl-section-title">Everything else wanted</h2>
+    {% endif %}
     {% projection_rows events as films %}
     {% for item in events %}{% with event=item.event %}
         <section class="card mb-3 lnl-form-page {{ event|projection_class:films }}" id="event-{{ event.pk }}">
@@ -23,6 +45,9 @@
                             {% if opening.mine %}<span class="lnl-tag lnl-tag-ok">You asked for this</span>{% endif %}
                             {% if sees and opening.interested %}<a href="{% url 'events:position-candidates' opening.position.pk %}">{{ opening.interested }} interested</a>{% endif %}
                         </div>
+                        {% if opening.call %}
+                        <a class="btn btn-outline-secondary" href="{% url 'events:call-answer' opening.call.pk %}">Answer in {{ opening.call.title }}</a>
+                        {% else %}
                         <details class="lnl-opening-ask">
                             <summary class="btn btn-outline-secondary">{% if opening.mine %}Change note{% else %}I'm interested{% endif %}</summary>
                             <form method="post" action="{% if opening.position %}{% url 'events:ask-for-position' opening.position.pk %}{% else %}{% url 'events:ask-to-chief' event.pk %}{% endif %}">
@@ -36,6 +61,7 @@
                                 </div>
                             </form>
                         </details>
+                        {% endif %}
                     </li>
                 {% endfor %}
             </ul>

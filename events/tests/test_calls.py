@@ -397,6 +397,22 @@ class ChoosingTests(ViewTestCase):
         self.user = type(self.user).objects.get(pk=self.user.pk)
         self.assertOk(self.client.get(self.page), 403)
 
+    def test_it_shows_what_helps_to_choose(self):
+        past, same_week = self.show('Last year', days=-300), self.show('Same week', days=11)
+        crew_row(event=past, person=self.member, tier=Position.CHIEF, departments=[self.sound])
+        crew_row(event=same_week, person=self.member, roles=['A2'], departments=[self.sound])
+        response = self.client.get(self.page)
+        self.assertContains(response, 'Crew chief of Sound 1 time before')
+        self.assertContains(response, 'That week: A2, Same week')
+        self.assertContains(response, 'No valid trainings')
+
+        def add(n):
+            for i in range(n):
+                person = UserFactory.create()
+                person.groups.add(Group.objects.get(name='Active'))
+                self.answer(person, self.choice)
+        self.assertQueriesHold(self.page, add)
+
     def test_making_someone_chief_tells_nobody_unless_asked(self):
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(self.page, {'choice': self.choice.pk, 'person': self.member.pk})
@@ -442,10 +458,34 @@ class ChoosingTests(ViewTestCase):
             self.assertTrue(day.positions.filter(person=self.member, tier=Position.CHIEF).exists())
         self.assertEqual(calls.holders(choice), [self.member])
 
+    def test_crew_wanted_lists_the_calls_out(self):
+        draft = calls.start(self.user, CrewCall(title='Next term'))
+        calls.move(self.call, CrewCall.PUBLISHED)
+        page = reverse('events:open-positions')
+        self.assertEqual(calls.current(self.user), [self.call])
+        self.user.user_permissions.add(Permission.objects.get(codename='make_crew_calls'))
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+        self.assertCountEqual(calls.current(self.user), [draft, self.call])  # exec sees the draft too
+        member = UserFactory.create(is_superuser=False)
+        member.user_permissions.add(Permission.objects.get(codename='view_events'))
+        self.client.force_login(member)
+        response = self.client.get(page)
+        self.assertContains(response, 'C term')
+        self.assertNotContains(response, 'Next term')
+        self.assertContains(response, 'Opens soon')
+        self.assertNotContains(response, 'All calls')
+
+    def test_someone_who_only_reads_the_answers_finds_a_closed_calls(self):
+        for status in (CrewCall.PUBLISHED, CrewCall.OPEN, CrewCall.CLOSED):
+            calls.move(self.call, status)
+        self.assertEqual(calls.current(self.user), [])
+        self.assertContains(self.client.get(reverse('events:open-positions')), 'All calls')
+        self.assertContains(self.client.get(reverse('events:calls')), self.page)
+
     def test_home_counts_the_answers_for_exec(self):
         calls.move(self.call, CrewCall.PUBLISHED)
         calls.move(self.call, CrewCall.OPEN)
         page = self.client.get(reverse('home'))
-        self.assertContains(page, 'Crew chief calls open')  # the VP's section, beside Crew wanted
+        self.assertContains(page, 'answers so far')  # in Crew wanted, the VP's section
         self.assertContains(page, reverse('events:call-answers', args=[self.call.pk]))
-        self.assertNotContains(page, 'answers so far')
+        self.assertNotContains(page, 'Crew chief calls open<')

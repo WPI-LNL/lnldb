@@ -5,12 +5,12 @@ about a call.
 Making and changing calls takes ``events.make_crew_calls`` (the Officer group). Members (``events.view_events``) read
 a call once it is published, and those who may be a crew chief (``crew.may_be_chief``) answer it while it is open. A
 card whose event members can't see is left off their view. Seeing the answers takes ``events.see_crew_interest``, as
-Open positions does.
+Crew wanted does.
 """
 from itertools import groupby
 
 from django.db import transaction
-from django.db.models import Count, Max, Min, Q
+from django.db.models import Count, Max, Min, Q, prefetch_related_objects
 from django.utils import formats, timezone
 
 from events import crew, interest
@@ -267,6 +267,27 @@ def readable_calls(user):
     return [call for call in found if call.state in READABLE]
 
 
+def current(user):
+    """The calls at the top of *Crew wanted*, newest first: those published or open, and for exec, drafts and closed
+    ones with an event still to come, to choose from. Each has ``answered``, the number of answers, and ``mine``,
+    whether this person has answered."""
+    found = CrewCall.objects.annotate(answered=Count('answers'))
+    choosing = ()
+    if user.has_perm(MAKES):
+        now = timezone.now()
+        choosing = set(CallOption.objects.filter(
+            Q(event__datetime_end__gte=now) | Q(group__events__datetime_end__gte=now)).values_list('call', flat=True))
+    elif user.has_perm('events.view_events'):
+        found = found.exclude(status__in=(CrewCall.DRAFT, CrewCall.CLOSED))
+    else:
+        return []
+    mine = set(CallAnswer.objects.filter(person=user).values_list('call', flat=True))
+    shown = [call for call in found if call.state in READABLE + (CrewCall.DRAFT,) or call.pk in choosing]
+    for call in shown:
+        call.mine = call.pk in mine
+    return shown
+
+
 def waiting(user):
     """The open calls someone may answer and hasn't, for Home."""
     if not user.has_perm('events.view_events') or not crew.may_be_chief(user):
@@ -337,6 +358,25 @@ def results(call):
             for choice in card.choices.all():
                 by_choice.setdefault(choice.pk, []).append((answer, card))
     return answers, by_choice
+
+
+def helps_to_choose(cards, answers, user):
+    """What helps exec choose a crew chief, as on Crew wanted (C35), as a function of a person, a card and one of its
+    choices: ``times`` they were crew chief of its department, ``trainings`` that are valid, and ``week`` and
+    ``coming``, what else they are on or signed up for that week, of the events ``user`` can see. ``cards`` are
+    ``card``'s. A few queries however many cards and answers."""
+    people = [answer.person for answer in answers]
+    prefetch_related_objects(people, 'trainings__training__training_type')
+    weeks = interest.weeks_of(people, {card['option'].pk: (card['starts'], {event.pk for event in card['events']})
+                                       for card in cards if card['starts']}, user)
+    times = interest.times_chief(people, {choice.department_id for card in cards for choice in card['choices']})
+    trainings = {person.pk: interest.valid_trainings(person) for person in people}
+
+    def helps(person, card, choice):
+        week, coming = weeks.get(card['option'].pk, ({}, {}))
+        return {'times': times.get((person.pk, choice.department_id), 0), 'trainings': trainings[person.pk],
+                'week': week.get(person.pk, []), 'coming': coming.get(person.pk, [])}
+    return helps
 
 
 def answer_counts(user):

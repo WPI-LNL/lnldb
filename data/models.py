@@ -175,7 +175,6 @@ HOME_SECTIONS = (
     ('requests', 'Your upcoming requests (clients)', 'main', 60),
     ('chief-week', 'Missing a chief this week (the VP)', 'main', 42),
     ('crew', 'Crew wanted (the VP)', 'main', 44),
-    ('calls', 'Crew chief calls open (the VP)', 'main', 45),
     ('access', 'Card access to do (the President)', 'side', 30),
     ('payers', 'No payer yet (the Treasurer)', 'main', 46),
     ('unpaid', 'Unpaid bills (the Treasurer)', 'main', 48),

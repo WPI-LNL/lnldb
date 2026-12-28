@@ -264,17 +264,22 @@ crew, stored as ``assigned``.
 anyone who walked up and checked in, each with whether they are here, came (and their hours), or didn't check in once
 check-in has closed. It is worked out from the check-ins and hours, never stored, and nobody marks a no-show.
 
-**Open positions** (``events/interest.py``) lists the wanted rows on confirmed events, and a chief an event is missing,
-for each department it books that no chief covers and no chief is wanted for already, until the last part of the event
-is over. An event with no chief that books nothing is offered one too (Projection's, for a film). Only kinds that need
-crew count, and only events the reader can see. Asking for a missing chief makes the wanted row. Members ask with a note, and see only their own asking. People
-with ``events.see_crew_interest`` (exec and AVPs) see who asked, how often each has done the job, what else they are on
-that week and their valid trainings, and give it to one of them, which takes ``events.assign_positions``. Someone who
-isn't usually a crew chief is marked, and giving them a chief's row takes ticking *Assign them anyway*.
-Someone already in the same department of the event's
-crew keeps their row, which becomes a chief's if the wanted row is one, and takes its role if theirs has none and its lead tick; someone in
-another department gets it as a second row. Either way they are told. Filling a row, from here or anywhere else, closes
-the asking. The board is the same list full screen for a general body meeting, and names nobody.
+**Crew wanted** (``events/interest.py``, at ``/db/events/crew-wanted/``) shows the crew chief calls out now at the top
+(``calls.current``: published and open ones, with for exec drafts and closed calls with an event still to come; exec and
+AVPs see the number of answers, members whether they answered). *All calls*, for exec and AVPs, and *Add call*, for
+exec, are in the tab row. Below them it lists the wanted rows on confirmed events, and a chief an event is missing, for
+each department it books that no chief covers and no chief is wanted for already, until the last part of the event is
+over. An event with no chief that books nothing is offered one too (Projection's, for a film). Only kinds that need crew
+count, and only events the reader can see. Asking for a missing chief makes the wanted row. An event in a published or
+open crew chief call (below) offers *Crew chief* as a link to the call instead of its chief rows, and asking for one
+sends them there; once the call closes, its missing chiefs are offered here again (``interest.calls_for``). Exec can
+still give a chief's row to someone who asked before the call. Members ask with a note, and see only their own asking.
+People with ``events.see_crew_interest`` (exec and AVPs) see who asked, how often each has done the job, what else they
+are on that week and their valid trainings, and give it to one of them, which takes ``events.assign_positions``. Someone
+who isn't usually a crew chief is marked, and giving them a chief's row takes ticking *Assign them anyway*. Someone
+already in the same department of the event's crew keeps their row, which becomes a chief's if the wanted row is one,
+and takes its role if theirs has none and its lead tick; someone in another department gets it as a second row. Either
+way they are told. Filling a row, from here or anywhere else, closes the asking.
 
 Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week (*Event rules*) that need a chief, saying
 which departments ("no Sound chief"): films to the Head Projectionist's list, the rest to the VP list. An event is
@@ -309,9 +314,11 @@ call closes, and a card added since is marked *Added since you answered*. Home s
 and hasn't (``calls.waiting``). Exec opens the same page from *As members see it*.
 
 Exec and AVPs (``events.see_crew_interest``) read the answers from the call's *Answers* page: for each card and each
-thing to tick, who ticked it, how many things each ticked in the whole call and their replies to that card's questions;
-then each person's whole answer. The list shows AVPs the closed calls too, with a link to their answers. Home's *Crew
-chief calls open* section, in the Vice President's block, counts the answers to each open call. *Make crew chief*
+thing to tick, who ticked it, how many things each ticked in the whole call and their replies to that card's questions,
+with what helps to choose, as on Crew wanted (``calls.helps_to_choose``): how many times each was crew chief of that
+department on an event now over, their valid trainings, and what else they are on or coming to that week; then each
+person's whole answer. *All calls* shows AVPs the closed calls too, with a link to their answers. Home's *Crew wanted*
+section, in the Vice President's block, counts the answers to each open call above its rows. *Make crew chief*
 (``calls.give``, which takes ``events.assign_positions``, on the event for an event) makes one of those who ticked it
 crew chief of that department with its role: it fills a wanted chief row in the department if there is one, and someone
 already in the department keeps their row, made chief (``interest.assign``). On a group it goes on the group's crew,
@@ -791,7 +798,7 @@ admin. Code reads a kind's boxes, never its name:
    * - ``billable``
      - Finance's Billing page and figures, the $0 review, and closing by itself
    * - ``needs_crew``
-     - *Needs a chief* (the list, Home, the event page, Open positions and the daily email), the warnings for no LNL
+     - *Needs a chief* (the list, Home, the event page, Crew wanted and the daily email), the warnings for no LNL
        contact at Confirm and no hours at Review, and the reminder about hours, with Home's list of hours a chief
        still owes. Analytics' figures on crew chiefs too
    * - ``client_facing``
@@ -947,8 +954,8 @@ Pages
    * - ``/db/events/duplicate/<id>/``, ``/db/events/groups/duplicate/<id>/``
      - Duplicating an event or a group
      - ``views/copies.py``
-   * - ``/db/events/open-positions/``
-     - What crew is still needed, who wants it, and the board for meetings
+   * - ``/db/events/crew-wanted/``
+     - Crew wanted: the crew chief calls out now, what else is still needed, and who wants it
      - ``views/interest.py``
    * - ``/db/events/crewchief/<id>/``, ``/db/events/crew/...``, ``/db/events/signup/<id>/``,
        ``/db/events/checkin/<id>/fix/`` and ``remove/``, ``/db/events/groups/<id>/positions/``, ``/my/calls/``
@@ -1252,8 +1259,8 @@ Calendar entries
 .. automodule:: events.entries
     :members:
 
-Open positions
---------------
+Crew wanted
+-----------
 .. automodule:: events.interest
     :members:
 

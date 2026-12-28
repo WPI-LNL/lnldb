@@ -13,7 +13,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - `groups.py`: programs and groups, what a group's events share, and reviewing one. `views/groups.py`: their pages. `places.py`: calling the rain plan.
 - `making.py`: what every new event starts with. `tell.py`: sending a message by email or Slack, as the person prefers.
 - `clients.py`: who to ask about adding to a client, and the warnings a client's category and fund give.
-- `interest.py`: wanted crew rows and who wants them. `views/interest.py`: Open positions.
+- `interest.py`: wanted crew rows and who wants them. `views/interest.py`: Crew wanted, with the crew chief calls out now at its top.
 - `calls.py`: calls for crew chief interest, exec's cards of events and groups (`docs/plans/cc-interest.md`). `views/calls.py`: their pages. Duplicate doesn't copy an event's place in a call.
 - `decks.py`: the GBM slide decks, each slide read from its event every time (`docs/plans/gbm-slides.md`); `slides.py` draws them. `views/decks.py`: their pages, and the event's or group's picture, which cards and slides share and Duplicate copies.
 - `crew.py`: the crew, stagehand sign-ups, who came, check-in and hours. `views/crew.py`: their pages. `checkin.py`: when check-in is open.

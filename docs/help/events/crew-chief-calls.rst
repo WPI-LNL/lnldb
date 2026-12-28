@@ -10,13 +10,15 @@ Ask who wants to be crew chief
 A **call** asks members which events they would chief: a term's events, or just one. The site tells nobody about it, so
 announce it yourself.
 
-1. Go to `Events` > `Crew chief calls` and click `Add call`. Leave `Closes` empty to close it by hand.
+1. Go to `Events` > `Crew wanted` and click `Add call`. Leave `Closes` empty to close it by hand.
 2. Click `Add events` and tick them. Films aren't listed, and an event in a group comes with its group.
 3. Click `Edit card` on each event. Under `What members tick`, each line is one department. To split one, add it twice
    with a role on each, such as FOH and Monitors. The pitch says what is special about it. Pick the services and picture
    to show, and change the questions about that event.
 4. `As members see it` shows the page they get.
 5. Click `Publish` when members can read it, then `Open for answers` when they can answer. `Close` stops the answers.
+
+Once a call is published, `Crew wanted` sends people to it for its events' crew chiefs, until it closes.
 
 An event members can't see yet is left off their page until they can. The card warns you.
 
@@ -26,8 +28,9 @@ answered about it.
 Choose the crew chiefs
 ----------------------
 
-Click `Answers` on the call. For each department you see who ticked it, how many they ticked in all, and what they
-wrote. Pick one and click `Make crew chief`. For a group, they go on every event in it. Nobody is told unless you tick
+Click the number of answers beside the call on `Crew wanted`. A call whose events are over is under `All calls`. For each
+department you see who ticked it, how many they ticked in all, what they wrote, how often they've been its crew chief,
+their trainings, and what else they're on that week. Pick one and click `Make crew chief`. For a group, they go on every event in it. Nobody is told unless you tick
 `Tell them now`, and the workorder isn't sent later either.
 
 Make the slides for a meeting
