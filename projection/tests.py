@@ -1,6 +1,5 @@
 """Projectionists and their licenses, PIT requests, the bulk film form, the films list and the admin pages."""
 from django.core import mail
-from django.http import HttpResponse
 from django.test import TestCase
 from django.urls import reverse
 from data.tests.util import ViewTestCase
@@ -16,7 +15,6 @@ from django.utils import timezone
 from . import models, forms, views
 import datetime
 import logging
-from unittest import mock
 
 
 # Disable annoying permission warnings
@@ -144,34 +142,9 @@ class ProjViewTest(ViewTestCase):
         someone = models.Projectionist.objects.first()
         self.assertEqual((someone.level.pit_level, sorted(someone.validlevels)), (levels[1], ['P1', 'P2']))
         someone = models.Projectionist.objects.first()
-        with self.assertNumQueries(1):  # where nothing was prefetched, such as the PDF, not one a level either
+        with self.assertNumQueries(1):  # where nothing was prefetched, not one a level either
             self.assertEqual(len(someone.validlevels), 2)
         self.assertContains(self.client.get(reverse('projection:list')), 'PIT 2 (P2)', count=10)
-
-    def test_pdf(self):
-        # make sure normies can't see this
-        self.assertOk(self.client.get(reverse("projection:pdf")), 403)
-
-        permission = Permission.objects.get(codename='view_pits')
-        self.user.user_permissions.add(permission)
-
-        # blank
-        self.assertOk(self.client.get(reverse("projection:pdf")+"?raw=true"))
-        self.assertOk(self.client.get(reverse("projection:pdf")), binary=True)
-
-        proj = models.Projectionist.objects.create(user=self.user)
-        proj.save()
-
-        # with people
-        self.assertNotContains(self.client.get(reverse("projection:pdf")+"?raw=true"), 'license expired')
-        self.assertOk(self.client.get(reverse("projection:pdf")), binary=True)
-
-        # An expired license is in words: paper has no red row
-        level = models.PITLevel.objects.create(name_long="PIT 1", name_short="P1")
-        models.PitInstance.objects.create(projectionist=proj, pit_level=level, created_on=timezone.now())
-        proj.license_expiry = timezone.localdate()
-        proj.save()
-        self.assertContains(self.client.get(reverse("projection:pdf")+"?raw=true"), '(license expired)')
 
     def test_create(self):
         valid_form_data = {
@@ -858,16 +831,12 @@ class ProjViewTest(ViewTestCase):
         for person, valid in ((twice, True), (twice, True), (revoked, False)):
             models.PitInstance.objects.create(projectionist=person, pit_level=level, valid=valid,
                                               created_on=timezone.localdate())
-        with mock.patch('pdfs.views.generate_pdf', side_effect=lambda data, *args: HttpResponse()) as drawn:
-            self.client.get(reverse('projection:pdf'))
-        self.assertEqual(list(drawn.call_args.args[0]['licensed_users']), [twice])
-        self.assertEqual(list(drawn.call_args.args[0]['unlicensed_users']), [revoked])
+        self.assertEqual(list(self.client.get(reverse('projection:grid')).context['licensed_users']), [twice])
         alumni = Group.objects.get_or_create(name='Alumni')[0]
         alumni.user_set.add(twice.user, revoked.user)
-        with mock.patch('pdfs.views.generate_pdf', side_effect=lambda data, *args: HttpResponse()) as drawn:
-            self.client.get(reverse('projection:pdf'))
-        self.assertEqual(list(drawn.call_args.args[0]['alumni_users']), [twice])
-        self.assertContains(self.client.get(reverse('projection:grid')), 'Alumni projectionists')
+        grid = self.client.get(reverse('projection:grid'))
+        self.assertEqual(list(grid.context['alumni_users']), [twice])
+        self.assertContains(grid, 'Alumni projectionists')
         alumni.user_set.clear()
         self.assertEqual(list(self.client.get(reverse('projection:grid')).context['licensed_users']), [twice])
         # Bulk entry gives it back on the row they have, and makes no second one

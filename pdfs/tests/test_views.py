@@ -4,8 +4,7 @@ import datetime
 import decimal
 
 from django.conf import settings
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group, Permission
+from django.contrib.auth.models import Permission
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.urls import reverse
@@ -23,7 +22,6 @@ from data.tests.util import ViewTestCase
 from events.tests.generators import mark, EventFactory, Event2019Factory, OrgFactory, UserFactory, ServiceFactory
 from events.models import ExtraInstance, Extra, get_host, Category, Organization, Lighting, ServiceInstance, \
     Pricelist, Discount, Document, Event2019, EventRules, Fee, DiscountPrice, FeePrice, Rental, Quote
-from projection.models import PITLevel, PitInstance, Projectionist
 from .. import views
 
 
@@ -481,32 +479,6 @@ class QueryTests(ViewTestCase):
         super().setUp()
         type(self.user).objects.filter(pk=self.user.pk).update(is_superuser=True)
 
-    def test_the_projectionist_list(self):
-        level = PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)
-        licensed = PITLevel.objects.create(name_short='L', name_long='License', ordering=9, purpose='license')
-
-        def add(n):
-            for number in range(n):
-                person = Projectionist.objects.create(user=UserFactory.create())
-                PitInstance.objects.create(projectionist=person, pit_level=level, created_on=timezone.now().date())
-                if number % 2:
-                    PitInstance.objects.create(projectionist=person, pit_level=licensed,
-                                               created_on=timezone.now().date())
-        self.assertQueriesHold(reverse('projection:pdf') + '?raw=1', add)
-        # A name and "(license expired)" fit on one line: the names' column is wider than a level's.
-        self.assertContains(self.client.get(reverse('projection:pdf') + '?raw=1'), '<th width="28%" align="left"> Name </th>')
-
-    def test_an_alum_is_listed_with_nothing_said_of_a_lapsed_license(self):
-        lapsed = timezone.localdate() - timezone.timedelta(days=30)
-        for last_name in ('Current', 'Retired'):
-            Projectionist.objects.create(user=UserFactory.create(first_name='Pat', last_name=last_name),
-                                         license_expiry=lapsed)
-        Group.objects.get_or_create(name='Alumni')[0].user_set.add(get_user_model().objects.get(last_name='Retired'))
-        page = self.client.get(reverse('projection:pdf') + '?raw=1')
-        self.assertContains(page, 'Pat Current (license expired)')
-        self.assertContains(page, 'Pat Retired')
-        self.assertNotContains(page, 'Pat Retired (license')
-
     def test_workorders_in_one_pdf(self):
         """Each with a service, a crew chief in a department, a pull list line and a client."""
         from events.models import Position, PositionArea, PullItem
@@ -530,26 +502,6 @@ class QueryTests(ViewTestCase):
         ids = [workorder() for _ in range(5)]
         count(ids[:2])  # the first look fills Django's own caches
         self.assertEqual(count(ids), count(ids[:2]))
-
-    def test_the_projectionist_list_leaves_out_a_deactivated_account(self):
-        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
-        level = PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)
-        for name, active in (('Here', True), ('Gone', False)):
-            person = Projectionist.objects.create(user=UserFactory.create(password='x', first_name=name, last_name='Person', is_active=active))
-            PitInstance.objects.create(projectionist=person, pit_level=level, created_on=timezone.now().date())
-        page = self.client.get(reverse('projection:pdf') + '?raw=1')
-        self.assertContains(page, 'Here Person')
-        self.assertNotContains(page, 'Gone Person')
-
-    def test_the_projectionist_list_is_in_the_order_of_the_pages(self):
-        """ By last name, then first, as Projectionists lists them: it was in the order the rows were made. """
-        level = PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)
-        for first, last in (('Pat', 'Zimmer'), ('Sam', 'Abbott'), ('Alex', 'Zimmer'), ('Lee', 'Moreno')):
-            person = Projectionist.objects.create(user=UserFactory.create(first_name=first, last_name=last))
-            PitInstance.objects.create(projectionist=person, pit_level=level, created_on=timezone.now().date())
-        page = self.client.get(reverse('projection:pdf') + '?raw=1').content.decode()
-        found = sorted(('Sam Abbott', 'Lee Moreno', 'Alex Zimmer', 'Pat Zimmer'), key=page.index)
-        self.assertEqual(found, ['Sam Abbott', 'Lee Moreno', 'Alex Zimmer', 'Pat Zimmer'])
 
     @override_settings(PERMISSION_CHECK_PERMISSION_PRESENCE=False)
     def test_bills_in_one_pdf(self):

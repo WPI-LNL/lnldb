@@ -2,7 +2,6 @@
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from pdfs import views as pdf_views
 
 from . import film_showing_views, views
 
@@ -25,7 +24,6 @@ urlpatterns = [
 
     path('projectionists/', views.plist_detail, name="grid"),
     path('projectionists/simple/', views.plist, name="list"),
-    path('projectionists/pdf/', pdf_views.generate_projection_pdf, name="pdf"),
     path('projectionists/new/', views.ProjectionCreate.as_view(), name="new"),
     path('projectionists/bulk-update/', views.BulkUpdateView.as_view(), name="bulk-edit"),
     path('projectionists/<int:id>/edit/', views.projection_update, name="edit"),
@@ -45,7 +43,6 @@ urlpatterns = [
     path('mk/', RedirectView.as_view(pattern_name='projection:new', permanent=True, query_string=True)),
     path('bulk/', RedirectView.as_view(pattern_name='projection:bulk-edit', permanent=True, query_string=True)),
     path('bulkevents/', RedirectView.as_view(pattern_name='projection:add-films', permanent=True, query_string=True)),
-    path('list/detail/pdf/', RedirectView.as_view(pattern_name='projection:pdf', permanent=True, query_string=True)),
     path('update/<int:id>/', RedirectView.as_view(pattern_name='projection:edit', permanent=True, query_string=True)),
     path('rm/<int:pk>/', RedirectView.as_view(pattern_name='projection:remove', permanent=True, query_string=True)),
     # The Reschedule link in PIT request emails already sent
