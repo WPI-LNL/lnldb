@@ -10,7 +10,7 @@ Open positions does.
 from itertools import groupby
 
 from django.db import transaction
-from django.db.models import Count, Max, Min, Q
+from django.db.models import Count, Max, Min, Q, prefetch_related_objects
 from django.utils import formats, timezone
 
 from events import crew, interest
@@ -266,7 +266,7 @@ def results(call):
     their replies to its questions); and ``by_choice``,
     each choice's answers, first come first."""
     answers = list(call.answers.select_related('person').prefetch_related(
-        'replies__question', 'options__choices', 'options__option'))
+        'replies__question', 'options__choices__department', 'options__option'))
     by_choice = {}
     for answer in answers:
         answer.cards = list(answer.options.all())
@@ -281,6 +281,28 @@ def results(call):
             for choice in card.choices.all():
                 by_choice.setdefault(choice.pk, []).append((answer, card))
     return answers, by_choice
+
+
+def helps_to_choose(cards, answers, user):
+    """What helps exec choose a crew chief, as on Open positions (C35): for each person and card, ``times`` they were
+    crew chief of each department on the card, ``trainings`` that are valid, and ``week`` and ``coming``, what else they
+    are on or signed up for that week, of the events ``user`` can see. ``cards`` are ``card``'s. By (person key, option
+    key). A few queries however many cards and answers."""
+    people = [answer.person for answer in answers]
+    prefetch_related_objects(people, 'trainings__training__training_type')
+    spans = {card['option'].pk: (card['starts'], {event.pk for event in card['events']}) for card in cards
+             if card['starts']}
+    weeks = interest.weeks_of(people, spans, user)
+    times = interest.times_chief(people, {choice.department_id for card in cards for choice in card['choices']})
+    found = {}
+    for person in people:
+        trainings = interest.valid_trainings(person)
+        for card in cards:
+            week, coming = weeks.get(card['option'].pk, ({}, {}))
+            found[person.pk, card['option'].pk] = {
+                'times': {choice.pk: times.get((person.pk, choice.department_id), 0) for choice in card['choices']},
+                'trainings': trainings, 'week': week.get(person.pk, []), 'coming': coming.get(person.pk, [])}
+    return found
 
 
 def answer_counts(user):

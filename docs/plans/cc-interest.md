@@ -1,6 +1,6 @@
 # Crew chief interest
 
-Asked 2026-12-21. Status: **Phases 1 to 4 built and merged into `claudes-plan` 2026-12-27. Phases 5 and 6 planned.**
+Asked 2026-12-21. Status: **Phases 1 to 4 built and merged into `claudes-plan` 2026-12-27. Phase 5 built, waiting for review. Phase 6 planned.**
 
 ## Goal
 
@@ -114,3 +114,4 @@ The slides (Phase 4, C28) were replaced by the GBM slide decks (`gbm-slides.md`)
 - 2026-12-25: **Phase 4 committed** (e352310e). The standard questions moved onto each card, folded until it is ticked (C29): `CallQuestion.per_event` (migration 0100, checked on SQLite, a copy and MariaDB), `calls.add` copies them, and the members' page folds them with a few lines of script. Tests updated.
 - 2026-12-25: The card's text box removed (C30, migration 0101, checked on SQLite, a copy and MariaDB). 0100 was already applied on the developer's database, so it was left as it was and the removal is its own migration. Add events tags each event with its status and whether members can see it, and each group with how many of its events are confirmed. A card lists each department's services under its tick box and pitch, on the page and the slides, with departments that have nothing to tick above them; a card with nothing to tick asks nothing.
 - 2026-12-27: Phases 5 and 6 planned with the maintainer (C32 to C35): calls take the crew chief gaps, and one *Crew wanted* tab and Home section.
+- 2026-12-27: **Phase 5 built.** `interest.calls_for` finds the published or open call an event is in, itself or through its group; `interest.openings` gives such an event one *Crew chief* opening linked to the call in place of its missing chiefs and wanted chief rows, and asking for one redirects to the call. Exec can still give a chief row to someone who asked before, from Open positions. The answers page shows `calls.helps_to_choose`: times as chief of the choice's department, valid trainings and that week, from `interest.weeks_of`, `times_chief` and `valid_trainings`, which Open positions' `candidates` now shares. Found while building: the answers page's *By person* section asked for each ticked choice's department one person at a time; it is prefetched now. The page still asks more as cards are added, as before. Tests in `test_interest` and `ChoosingTests`.

@@ -191,8 +191,8 @@ def answer(request, id):
 @login_required
 @permission_required('events.see_crew_interest', raise_exception=True)
 def answers(request, id):
-    """Who answered a call: for each card and each thing to tick, who ticked it, with what they wrote, and giving it
-    to one of them; then each person's whole answer."""
+    """Who answered a call: for each card and each thing to tick, who ticked it, with what they wrote and what helps to
+    choose (``calls.helps_to_choose``), and giving it to one of them; then each person's whole answer."""
     item = get_object_or_404(CrewCall, pk=id)
     people, by_choice = calls.results(item)
     if request.method == 'POST':
@@ -217,11 +217,15 @@ def answers(request, id):
             except calls.Refused as refusal:
                 messages.error(request, str(refusal))
         return HttpResponseRedirect(reverse('events:call-answers', args=[item.pk]) + '#option-%d' % choice.option_id)
-    cards = []
-    for option in item.options.select_related('event__location', 'group__location').prefetch_related('event__org'):
-        card = calls.card(option)
-        card['picks'] = [(choice, by_choice.get(choice.pk, []), calls.holders(choice)) for choice in card['choices']]
+    cards = [calls.card(option) for option in
+             item.options.select_related('event__location', 'group__location').prefetch_related('event__org')]
+    helps = calls.helps_to_choose(cards, people, request.user)
+    for card in cards:
+        option = card['option']
+        card['picks'] = [(choice, [(answer, ticked, dict(helps[answer.person.pk, option.pk],
+                                                         times=helps[answer.person.pk, option.pk]['times'][choice.pk]))
+                                   for answer, ticked in by_choice.get(choice.pk, [])], calls.holders(choice))
+                         for choice in card['choices']]
         card['gives'] = request.user.has_perm('events.assign_positions', option.event) if option.event_id \
             else request.user.has_perm('events.assign_positions')
-        cards.append(card)
     return render(request, 'crew_call_answers.html', {'call': item, 'cards': cards, 'people': people})

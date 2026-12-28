@@ -21,7 +21,7 @@
             <section class="{{ event|projection_class:films }}">
                 <h2>{{ event.event_name }}{{ event|projection_word:films }}</h2>
                 <p class="text-body-secondary">{{ event.datetime_nice }}&nbsp;· {{ event.location }}</p>
-                <ul>{% for opening in item.openings %}<li>{{ opening.job }}</li>{% endfor %}</ul>
+                <ul>{% for opening in item.openings %}<li>{{ opening.job }}{% if opening.call %} <span class="text-body-secondary">· in {{ opening.call.title }}</span>{% endif %}</li>{% endfor %}</ul>
             </section>
         {% endwith %}{% empty %}<p class="lnl-empty-state">Nothing is open.</p>{% endfor %}
     </div>

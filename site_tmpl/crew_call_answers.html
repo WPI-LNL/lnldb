@@ -25,8 +25,11 @@
                             {% if now %}<p class="small text-success-emphasis mb-2">Crew chief now: {% for person in now %}{{ person }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
                             {% if picked %}
                                 <ul class="list-unstyled mb-2">
-                                    {% for answer, card in picked %}
-                                        <li><a href="#person-{{ answer.person.pk }}">{{ answer.person }}</a> <span class="text-body-secondary">· ticked {{ answer.ticks }} in all</span>{% for reply in card.extra %}{% if reply.text %}<div class="text-body-secondary">{{ reply.question.text }} <span class="text-body">{{ reply.text|linebreaksbr }}</span></div>{% endif %}{% endfor %}</li>
+                                    {% for answer, card, help in picked %}
+                                        <li class="mb-2"><a href="#person-{{ answer.person.pk }}">{{ answer.person }}</a> <span class="text-body-secondary">· ticked {{ answer.ticks }} in all</span>
+                                            <div class="small text-body-secondary">Crew chief of {{ choice.department }} {{ help.times }} time{{ help.times|pluralize }} before · {% if help.trainings %}{{ help.trainings|join:", " }}{% else %}No valid trainings{% endif %}</div>
+                                            {% if help.week or help.coming %}<div class="small text-body-secondary">That week: {% for other in help.week %}{{ other.job }}, {{ other.event }}{% if not forloop.last or help.coming %}; {% endif %}{% endfor %}{% for signup in help.coming %}coming to {{ signup.event }}{% if not forloop.last %}; {% endif %}{% endfor %}</div>{% endif %}
+                                            {% for reply in card.extra %}{% if reply.text %}<div class="text-body-secondary">{{ reply.question.text }} <span class="text-body">{{ reply.text|linebreaksbr }}</span></div>{% endif %}{% endfor %}</li>
                                     {% endfor %}
                                 </ul>
                                 {% if c.gives %}
@@ -35,7 +38,7 @@
                                         <input type="hidden" name="choice" value="{{ choice.pk }}">
                                         <label class="visually-hidden" for="give-{{ choice.pk }}">Who is crew chief, {{ choice }}</label>
                                         <select class="form-select w-auto" name="person" id="give-{{ choice.pk }}">
-                                            {% for answer, card in picked %}<option value="{{ answer.person.pk }}">{{ answer.person }}</option>{% endfor %}
+                                            {% for answer, card, help in picked %}<option value="{{ answer.person.pk }}">{{ answer.person }}</option>{% endfor %}
                                         </select>
                                         <div class="form-check m-0"><input class="form-check-input" type="checkbox" name="tell" value="1" id="tell-{{ choice.pk }}"><label class="form-check-label" for="tell-{{ choice.pk }}">Tell them now</label></div>
                                         <button class="btn btn-outline-primary" type="submit">Make crew chief</button>

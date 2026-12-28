@@ -47,6 +47,26 @@ class InterestTests(ViewTestCase):
         self.show('Rental', 5, kind=EventKind.objects.get(name='Rental'))
         self.assertEqual(self.offered(), [('Nobody yet', ['Crew chief']), ('Gala', ['Crew chief', 'A1'])])
 
+    def test_an_event_in_a_call_asks_for_its_chiefs_there(self):
+        from events import calls
+        from events.models import CrewCall
+        crew_row(event=self.event, roles=['A1'])
+        call = calls.start(UserFactory.create(), CrewCall(title='C term'))
+        calls.add(call, event=self.event)
+        self.assertEqual(self.offered(), [('Gala', ['Crew chief', 'A1'])])  # a draft changes nothing
+        calls.move(call, CrewCall.PUBLISHED)
+        openings = interest.openings(self.user)[0]['openings']
+        self.assertEqual([(o.job, o.call) for o in openings], [('Crew chief', call), ('A1', None)])
+        self.assertContains(self.client.get(self.page), 'Answer in C term')
+        # Asking here sends them to the call
+        response = self.client.post(reverse('events:ask-for-position', args=[self.lead.pk]))
+        self.assertRedirects(response, reverse('events:call-answer', args=[call.pk]), fetch_redirect_response=False)
+        self.assertFalse(PositionInterest.objects.exists())
+        # Once it closes, they are asked for here again
+        calls.move(call, CrewCall.OPEN)
+        calls.move(call, CrewCall.CLOSED)
+        self.assertEqual(self.offered(), [('Gala', ['Crew chief', 'A1'])])
+
     def test_only_members_ask(self):
         """ A client can open their own event, but not Open positions, so they can't ask for a place on its crew. """
         client = UserFactory.create(is_superuser=False)

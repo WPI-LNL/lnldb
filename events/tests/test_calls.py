@@ -354,6 +354,22 @@ class ChoosingTests(ViewTestCase):
         self.user = type(self.user).objects.get(pk=self.user.pk)
         self.assertOk(self.client.get(self.page), 403)
 
+    def test_it_shows_what_helps_to_choose(self):
+        past, same_week = self.show('Last year', days=-300), self.show('Same week', days=11)
+        crew_row(event=past, person=self.member, tier=Position.CHIEF, departments=[self.sound])
+        crew_row(event=same_week, person=self.member, roles=['A2'], departments=[self.sound])
+        response = self.client.get(self.page)
+        self.assertContains(response, 'Crew chief of Sound 1 time before')
+        self.assertContains(response, 'That week: A2, Same week')
+        self.assertContains(response, 'No valid trainings')
+
+        def add(n):
+            for i in range(n):
+                person = UserFactory.create()
+                person.groups.add(Group.objects.get(name='Active'))
+                self.answer(person, self.choice)
+        self.assertQueriesHold(self.page, add)
+
     def test_making_someone_chief_tells_nobody_unless_asked(self):
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(self.page, {'choice': self.choice.pk, 'person': self.member.pk})

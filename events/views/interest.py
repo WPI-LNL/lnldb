@@ -49,6 +49,10 @@ def ask(request, position_id=None, event_id=None):
         PositionInterest.objects.filter(position=position, person=request.user).delete()
         messages.info(request, "Taken back.")
         return HttpResponseRedirect(reverse('events:open-positions') + '#event-%d' % event.pk)
+    call = interest.calls_for([event]).get(event.pk)
+    if call and (position is None or position.is_chief):
+        messages.error(request, "Crew chiefs for %s are asked in %s. Answer there." % (event, call))
+        return HttpResponseRedirect(reverse('events:call-answer', args=[call.pk]))
     if position is None:
         department = interest.department_from(request.POST.get('department'))
         # Someone may have asked a moment ago, which made the row

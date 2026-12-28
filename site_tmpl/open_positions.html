@@ -23,6 +23,9 @@
                             {% if opening.mine %}<span class="lnl-tag lnl-tag-ok">You asked for this</span>{% endif %}
                             {% if sees and opening.interested %}<a href="{% url 'events:position-candidates' opening.position.pk %}">{{ opening.interested }} interested</a>{% endif %}
                         </div>
+                        {% if opening.call %}
+                        <a class="btn btn-outline-secondary" href="{% url 'events:call-answer' opening.call.pk %}">Answer in {{ opening.call.title }}</a>
+                        {% else %}
                         <details class="lnl-opening-ask">
                             <summary class="btn btn-outline-secondary">{% if opening.mine %}Change note{% else %}I'm interested{% endif %}</summary>
                             <form method="post" action="{% if opening.position %}{% url 'events:ask-for-position' opening.position.pk %}{% else %}{% url 'events:ask-to-chief' event.pk %}{% endif %}">
@@ -36,6 +39,7 @@
                                 </div>
                             </form>
                         </details>
+                        {% endif %}
                     </li>
                 {% endfor %}
             </ul>

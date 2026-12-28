@@ -266,7 +266,10 @@ check-in has closed. It is worked out from the check-ins and hours, never stored
 **Open positions** (``events/interest.py``) lists the wanted rows on confirmed events, and a chief an event is missing,
 for each department it books that no chief covers and no chief is wanted for already, until the last part of the event
 is over. An event with no chief that books nothing is offered one too (Projection's, for a film). Only kinds that need
-crew count, and only events the reader can see. Asking for a missing chief makes the wanted row. Members ask with a note, and see only their own asking. People
+crew count, and only events the reader can see. Asking for a missing chief makes the wanted row. An event in a
+published or open crew chief call (below) offers *Crew chief* as a link to the call instead of its chief rows, and
+asking for one sends them there; once the call closes, its missing chiefs are offered here again
+(``interest.calls_for``). Exec can still give a chief's row to someone who asked before the call. Members ask with a note, and see only their own asking. People
 with ``events.see_crew_interest`` (exec and AVPs) see who asked, how often each has done the job, what else they are on
 that week and their valid trainings, and give it to one of them, which takes ``events.assign_positions``. Someone who
 isn't usually a crew chief is marked, and giving them a chief's row takes ticking *Assign them anyway*.
@@ -306,7 +309,9 @@ card added since is marked *Added since you answered*. Home shows each open call
 (``calls.waiting``). Exec opens the same page from *As members see it*.
 
 Exec and AVPs (``events.see_crew_interest``) read the answers from the call's *Answers* page: for each card and each
-thing to tick, who ticked it, how many things each ticked in the whole call and their replies to that card's questions; then each person's
+thing to tick, who ticked it, how many things each ticked in the whole call and their replies to that card's questions,
+with what helps to choose, as on Open positions (``calls.helps_to_choose``): how many times each was crew chief of that
+department on an event now over, their valid trainings, and what else they are on or coming to that week; then each person's
 whole answer. Home's *Crew chief calls open* section, in the Vice President's block, counts the answers to each
 open call. *Make crew chief* (``calls.give``, which takes
 ``events.assign_positions``, on the event for an event) makes one of those who ticked it crew chief of that department
