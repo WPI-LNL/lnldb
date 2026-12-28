@@ -66,11 +66,12 @@ def warn_after_moving(request, meetings):
     new one."""
     for warning in already_out(request.user, meetings, 'It has the old day, time or place.', 'Write a new one'):
         messages.warning(request, warning)
-    for notice in MeetingAnnounce.objects.filter(meeting__in=meetings, send_at__isnull=False).select_related('meeting'):
+    for notice in MeetingAnnounce.objects.filter(
+            meeting__in=meetings, send_at__isnull=False).select_related('meeting__meeting_type'):
         messages.warning(request, format_html(
-            'A notice for {} is still scheduled, written for the old day and time. '
-            '<a href="{}">Check its words and when it goes</a>.', notice.meeting.name,
-            reverse('meetings:email-edit', args=[notice.meeting_id, notice.pk])))
+            'The notice for the {} meeting on {} is still scheduled, written for the old day and time. '
+            '<a href="{}">Check its words and when it goes</a>.', notice.meeting.meeting_type,
+            day(notice.meeting.datetime), reverse('meetings:email-edit', args=[notice.meeting_id, notice.pk])))
 
 
 def notice_needed(meeting_type):

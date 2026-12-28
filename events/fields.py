@@ -16,7 +16,8 @@ def keep_fund(form):
     """Offer the Workday funds in use, and the one the record already has, so a retired one isn't lost at the next save."""
     from finance.models import workday_fund_choices
     if 'workday_fund' in form.fields:
-        form.fields['workday_fund'].choices = [('', '---------'), *workday_fund_choices(form.instance.workday_fund)]
+        field = form.fields['workday_fund']
+        field.choices = [('', "Choose a fund" if field.required else "No fund"), *workday_fund_choices(form.instance.workday_fund)]
 
 
 # Based on http://djangosnippets.org/snippets/2622/, changed in two places: the iterator is

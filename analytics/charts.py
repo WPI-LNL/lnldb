@@ -758,13 +758,23 @@ def with_other(ranked, most=MOST):
     return [*ranked, OTHER] if len(ranked) > most else list(ranked)
 
 
-def viewed(ask, key, answer):
-    """An answer as its reader asked to see it: without the parts they took off, and in percents if they chose that.
-    Returns the answer, the groups its Show menu lists as ``(what they are, [(name, whether it is on)])``, and whether
-    it can be in percents. The table and the CSV are drawn from the same answer, so they change with the chart."""
+def viewed(ask, chart, loaded):
+    """A chart's answer as its reader asked to see it: without the parts they took off, and in percents if they chose
+    that. Returns the answer, the groups its Show menu lists as ``(what they are, [(name, whether it is on)])``, and
+    whether it can be in percents. The table and the CSV are drawn from the same answer, so they change with the chart."""
+    key = chart.key
+    answer = chart.answer(loaded, ask)
     if answer.is_empty and not any(ask.picks.get(name + key) for name in (HIDE, ONLY)):
         return answer, [], False
-    groups = [(words, [(name, ask.shows(key, name)) for name in names]) for words, names in answer.groups()]
+
+    def listed():
+        return [(words, [(name, ask.shows(key, name)) for name in names]) for words, names in answer.groups()]
+    groups = listed()
+    if ask.picks.get(ONLY + key, NOTHING) != NOTHING and not any(on for _, names in groups for _, on in names):
+        # What was left on belongs to another choice of the chart's own menus, such as another category's services.
+        ask.picks = {name: value for name, value in ask.picks.items() if name != ONLY + key}
+        answer = chart.answer(loaded, ask)
+        groups = listed()
     can_share = answer.can_share
     hidden = [name for _, names in groups for name, on in names if not on]
     if hidden:

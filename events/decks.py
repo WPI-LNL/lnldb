@@ -10,12 +10,13 @@ import hashlib
 import json
 
 from django.db import transaction
+from django.db.models import Count
 from django.utils import formats, timezone
 
 from events import calls, crew
 from events.models import (BaseEvent, CallChoice, CallOption, Category, CrewCall, DeckSlide, EventGroup, Position,
                            ServiceInstance)
-from events.states import NOT_OFF, OFF, State
+from events.states import AGREED, NOT_OFF, OFF
 from events.visibility import LISTED
 
 MAKES = 'events.make_slide_decks'
@@ -28,10 +29,11 @@ def can_read(user, deck):
 
 
 def readable_decks(user):
-    """The decks someone finds in the list, newest first: every one for exec, the shared ones for members."""
+    """The decks someone finds in the list, newest first: every one for exec, each with how many ``pictures`` (slides) it
+    has, and the shared ones for members."""
     from events.models import SlideDeck
     if user.has_perm(MAKES):
-        return SlideDeck.objects.all()
+        return SlideDeck.objects.annotate(pictures=Count('slides'))
     if not user.has_perm('events.view_events'):
         return SlideDeck.objects.none()
     return SlideDeck.objects.filter(shared=True)
@@ -185,7 +187,7 @@ def slide(row):
         'title': row.title or str(item),
         'when': row.when or (_span_days(first, last) if first else ''),
         'where': row.where or ' · '.join([str(place)] * bool(place) + clients),
-        'confirmed': bool(events) and all(each.state == State.CONFIRMED for each in events),
+        'confirmed': bool(events) and all(each.state in AGREED for each in events),
         'off': not events or all(each.state in OFF for each in events),
         'parts': calls.parts_of(item) if row.list_parts else [],
         'line': row.line,
@@ -199,8 +201,8 @@ def slide(row):
 def _span_days(first, last):
     """When an event or group is: the start's day and time, and the last day when it runs past the first."""
     starts, ends = timezone.localtime(first), timezone.localtime(last)
-    text = formats.date_format(starts, 'D M j, g:i A')
-    return text + ' to ' + formats.date_format(ends, 'D M j') if ends.date() != starts.date() else text
+    text = formats.date_format(starts, 'D, M j, g:i A')
+    return text + ' to ' + formats.date_format(ends, 'D, M j') if ends.date() != starts.date() else text
 
 
 def _departments(row, item, events):

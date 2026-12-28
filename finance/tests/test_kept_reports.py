@@ -35,6 +35,10 @@ class TableTests(SimpleTestCase):
         self.assertEqual([(table.title, len(table.header)) for table in kept.tables(as_csv(self.report(sections)))],
                          [('In', 3), ('Out', 3), ('Other', 1)])
 
+    def test_sections_with_nothing_in_them_leave_one_empty_table(self):
+        table, = kept.tables(as_csv(self.report([Section('One', []), Section('Two', [])])))
+        self.assertEqual((table.title, len(table.header), table.rows), ('', 3, []))
+
     def test_an_empty_file_has_no_tables(self):
         self.assertEqual(kept.tables(''), [])
 

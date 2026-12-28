@@ -290,9 +290,9 @@ migration 0098, edited by officers and the AVP since 0114): each is asked about 
 call, or asked once, and copied into each new call. Changing them never changes a call already made. A call moves from draft
 to published, open and closed (``calls.MOVES``); an open call past its closing time counts as closed, and reopening it
 clears that time. Only a draft can be deleted. A card warns exec when members can't see its event yet (it stays off
-their view of the call), when it isn't confirmed, and when it has nothing to tick. The picture is the event's or the
+their view of the call), when it isn't confirmed or is called off, and when it has nothing to tick. The picture is the event's or the
 group's (``Event2019.picture``, ``EventGroup.picture``; migration 0103 moved the cards' pictures there), set from the
-card or from the event's *More* menu and the group's page by whoever makes calls or decks, copied by Duplicate, and
+card or from the event's or the group's *More* menu by whoever makes calls or decks, copied by Duplicate, and
 kept as a private file under ``eventuploads/pictures/``. The site sends nothing about a call.
 
 Members (``events.view_events``) find published and open calls in the same list and read them; a card whose event, or
@@ -307,7 +307,7 @@ card added since is marked *Added since you answered*. Home shows each open call
 
 Exec and AVPs (``events.see_crew_interest``) read the answers from the call's *Answers* page: for each card and each
 thing to tick, who ticked it, how many things each ticked in the whole call and their replies to that card's questions; then each person's
-whole answer. Home's *Crew chief calls open* section, in the Vice President's block, counts the answers to each
+whole answer. The list shows AVPs the closed calls too, with a link to their answers. Home's *Crew chief calls open* section, in the Vice President's block, counts the answers to each
 open call. *Make crew chief* (``calls.give``, which takes
 ``events.assign_positions``, on the event for an event) makes one of those who ticked it crew chief of that department
 with its role: it fills a wanted chief row in the department if there is one, and someone already in the department
@@ -338,7 +338,8 @@ the event said under it when it was written (``override_basis``, from ``decks.pl
 the deck page says so (``decks.hidden_changes``), until the override is rewritten, cleared, or kept with *Keep my
 overrides as they are*.
 
-Slides (``events/slides.py``) are 1920 by 1080 pictures drawn with Pillow and its own font; a slide too full for its
+Slides (``events/slides.py``) are 1920 by 1080 pictures drawn with Pillow in the Helvetica Neue kept in ``static/fonts``
+(Pillow's own font has no accents or dashes); a slide too full for its
 normal sizes is drawn with smaller type, step by step, down to 70%, and only then stops at the bottom. The deck page
 shows them one under another and full screen one to a screen. Exec downloads a zip of numbered PNGs to paste into the
 meeting's PowerPoint. Members see a deck once it is shared, without the slides of events they can't see.

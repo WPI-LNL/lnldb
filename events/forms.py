@@ -35,8 +35,8 @@ from data.forms import (DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
 from data.since_opened import SinceOpened, mark
 from data.templatetags.lnldb_tags import format_range
 from events.fields import GroupedModelChoiceField, WorkdayFundField, keep_fund
-from events.models import (BaseEvent, CalendarNote, CallChoice, CallOption, CallQuestion, Category, CCReport, ClientCategory, CrewNote, CrewSignup,
-                           Discount, Event, Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
+from events.models import (DAYS_OF_WEEK, BaseEvent, CalendarNote, CallChoice, CallOption, CallQuestion, Category, CCReport,
+                           ClientCategory, CrewNote, CrewSignup, Discount, Event, Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
                            EventSubtype, Extra, ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour,
                            Organization, OrganizationTransfer, OrgBillingVerificationEvent, Position,
                            Program, PullItem, Rental, Service, ServiceAnswer, ServiceInstance, StatusChange,
@@ -178,6 +178,8 @@ class IOrgForm(FieldAccessForm):
         )
         super().__init__(request_user, *args, **kwargs)
         keep_fund(self)
+        if 'category' in self.fields:
+            self.fields['category'].empty_label = "No category"
         # The box prints each person's groups, which is a query a person unless they are fetched together.
         prefetch_related_objects(list(self.initial.get('associated_users') or []), 'groups')
         if read_only == 'r':
@@ -1291,6 +1293,7 @@ class OrgXFerForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         self.fields['new_user_in_charge'].queryset = org.associated_users.exclude(id=org.user_in_charge_id)
+        self.fields['new_user_in_charge'].empty_label = "Choose a person"
         self.fields['new_user_in_charge'].label = "New owner"
         self.fields['new_user_in_charge'].help_text = (
             "Someone already among its people. A link that finishes the transfer is emailed to the current owner "
@@ -1441,8 +1444,9 @@ class MKHoursForm(forms.ModelForm):
 
     user = AutoCompleteSelectField('Users', required=True, label="Member")
     hours = forms.DecimalField(min_value=decimal.Decimal("0.00"))
-    category = ModelChoiceField(queryset=Category.objects.all(), required=False)
-    service = ModelChoiceField(queryset=Service.objects.all(), required=False)  # narrowed to the event's in __init__
+    category = ModelChoiceField(queryset=Category.objects.all(), required=False, empty_label="General")
+    # narrowed to the event's in __init__
+    service = ModelChoiceField(queryset=Service.objects.all(), required=False, empty_label="No service")
 
 
 class HoursFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
@@ -2348,6 +2352,8 @@ class OfficeHoursForm(forms.ModelForm):
         )
         super().__init__(*args, **kwargs)
         keep_place(self, Q(setup_only=True))
+        self.fields['location'].empty_label = "Choose a location"
+        self.fields['day'].choices = [('', "Choose a day"), *DAYS_OF_WEEK]
 
     def clean(self):
         cleaned = super().clean()
@@ -2495,7 +2501,7 @@ class CrewCallForm(forms.ModelForm):
         model = CrewCall
         fields = ('title', 'intro', 'closes')
         widgets = {'intro': EasyMDEEditor()}
-        help_texts = {'intro': "Shown above the events, for members. Markdown. A picture shows only from this site."}
+        help_texts = {'intro': "Shown above the events, for members. Markdown. A picture from another site doesn't show."}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -2554,7 +2560,8 @@ class CallQuestionForm(forms.ModelForm):
     class Meta:
         model = CallQuestion
         fields = ('text', 'kind', 'choices', 'required')
-        widgets = {'choices': forms.Textarea(attrs={'rows': 2})}
+        # A question is often a sentence or two, which one line of a table's column would cut off
+        widgets = {'text': forms.Textarea(attrs={'rows': 2}), 'choices': forms.Textarea(attrs={'rows': 2})}
 
     def clean(self):
         cleaned = super().clean()

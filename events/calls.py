@@ -17,7 +17,7 @@ from events import crew, interest
 from events.crew import NOT_A_CHIEF
 from events.models import (HAS_PROJECTION, BaseEvent, CallAnswer, CallChoice, CallOption, CallQuestion, CrewCall,
                            EventGroup, Position, Service)
-from events.states import NOT_OFF, State
+from events.states import AGREED, NOT_OFF, OFF, State
 from events.visibility import LISTED
 
 MAKES = 'events.make_crew_calls'
@@ -125,7 +125,9 @@ def warnings(option):
     elif not members_see(option):
         found.append("Members can't see %s yet, so it is left off their view of the call." % (
             'this event' if option.event_id else "this group's events"))
-    if any(each.state != State.CONFIRMED for each in events):
+    if events and all(each.state in OFF for each in events):
+        found.append("Called off. Its card says so; remove it if it shouldn't be shown.")
+    elif any(each.state not in AGREED for each in events):
         found.append("Not confirmed yet.")
     if not option.choices.exists():
         found.append("Nothing to tick: it books no services yet. Add a department.")
@@ -135,9 +137,9 @@ def warnings(option):
 def span(starts, ends):
     """A day and time, and when it ends: the time alone on the same day, else the day."""
     starts, ends = timezone.localtime(starts), timezone.localtime(ends)
-    text = formats.date_format(starts, 'D M j, g:i A')
+    text = formats.date_format(starts, 'D, M j, g:i A')
     if ends.date() != starts.date():
-        return text + ' to ' + formats.date_format(ends, 'D M j')
+        return text + ' to ' + formats.date_format(ends, 'D, M j')
     return text + ' to ' + formats.date_format(ends, 'g:i A') if ends > starts else text
 
 
@@ -162,9 +164,8 @@ def picture_of(item):
 
 def card(option):
     """What an option's card shows: ``option``, ``item`` (its event or group), ``events``, ``starts`` and ``ends``,
-    ``place``, ``clients``, ``confirmed``, ``choices``, ``services``, ``departments``, ``parts`` (``parts_of``),
-    ``picture`` (the event's or group's) and ``warnings``. Each choice
-    carries ``booked``, its department's services, given only to the first choice of a split department;
+    ``place``, ``clients``, ``confirmed``, ``off`` (called off), ``choices``, ``services``, ``departments``, ``parts``
+    (``parts_of``), ``picture`` (the event's or group's) and ``warnings``. Each choice carries ``booked``, its department's services, given only to the first choice of a split department;
     ``departments`` holds the rest, as (department, services), for departments with nothing to tick."""
     events = events_of(option)
     item = events[0] if option.event_id else option.group
@@ -180,7 +181,8 @@ def card(option):
         'starts': min((event.datetime_start for event in events), default=None),
         'ends': max((event.datetime_end for event in events), default=None),
         'place': (option.event.location if option.event_id else option.group.location) or None,
-        'clients': clients, 'confirmed': bool(events) and all(event.state == State.CONFIRMED for event in events),
+        'clients': clients, 'confirmed': bool(events) and all(event.state in AGREED for event in events),
+        'off': not events or all(event.state in OFF for event in events),
         'choices': choices, 'services': services, 'departments': list(by_department.items()),
         'parts': parts_of(item), 'picture': picture_of(item), 'warnings': warnings(option)}
 
@@ -201,12 +203,17 @@ def shown(options):
 
 
 def readable_calls(user):
-    """The calls someone finds in the list: every call for exec, otherwise those published or open, newest first."""
+    """The calls someone finds in the list, newest first, each with how many ``cards`` it has and how many ``answered``:
+    every call for exec, otherwise those published or open, and the closed ones too for someone who reads the answers."""
+    found = CrewCall.objects.annotate(cards=Count('options', distinct=True), answered=Count('answers', distinct=True))
     if user.has_perm(MAKES):
-        return CrewCall.objects.all()
+        return found
     if not user.has_perm('events.view_events'):
         return []
-    return [call for call in CrewCall.objects.exclude(status=CrewCall.DRAFT) if call.state in READABLE]
+    found = found.exclude(status=CrewCall.DRAFT)
+    if user.has_perm('events.see_crew_interest'):
+        return found
+    return [call for call in found if call.state in READABLE]
 
 
 def waiting(user):

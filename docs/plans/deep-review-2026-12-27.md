@@ -1,0 +1,48 @@
+# Deep review, fifth pass (2026-12-27)
+
+Status: **under way.** Asked for by the maintainer: everything added since the fourth pass (`deep-review-2026-12-24-2.md`), which ended at 6c4f0dde. On `deep-review-2026-12-27`, off `claudes-plan` at 4560ef0b (the same as GitHub's when it began). Older code was read for context and fixed only where the new code broke it or shares its fault.
+
+Security findings are in `deep-review-2026-12-27-private.md`, which git does not track.
+
+## How it is run
+
+Six readers, one for each part of the code, in every sweep: crew chief calls, slides and pictures; events; finance; analytics, emails and PDFs; people, meetings and projection; and what every page shares, the Django admin included. Each reads all of its part's new code, proves what it finds and fixes it.
+
+## Progress
+
+- Baseline (d9434e8b): 5,660 tests, with only the three that always fail on Windows (two need WeasyPrint, one is about path separators). `flake8 --select F,E722` and `makemigrations --check` clean.
+- Sweep 1, UI: done. 5,669 tests, the same three failing. No migration.
+
+## Fixed
+
+### Sweep 1: UI
+
+**Crew chief calls and slides**
+
+- *Rename* on a deck opened with the next GBM's title, or empty, so a save could rename it by accident.
+- Slides drew a box for every accent and dash. They use the font already in `static/fonts`.
+- Cards said *Not confirmed yet* of canceled, finished and reviewed events. They say *Canceled* or nothing.
+- AVPs, who may read a call's answers, find closed calls in the list with a link to them.
+- A draft or closed call seen as members see it says what state it is in, not that only active members can answer.
+- Arrow keys, Space and Page Down turn full screen slides. Upload errors show under a Markdown box, not in the browser's popup.
+- Lists stack on a phone, a call's picture no longer fills the card, and the add lists say when they stop.
+- Slides write dates as the rest of the site does, so every slide downloaded before this is tagged as changed once.
+
+**Events**
+
+- A client's event list says *time TBD* for an unknown end, not 11:59 PM.
+- A refused Confirm or Edit is headed by the event as saved, not by what was typed.
+- A term import with a badly written year says how to write it, where it crashed.
+- Empty choices say *No fund*, *Choose a day* and the like in place of dashes.
+
+**Finance and analytics**
+
+- The balance sheet's *What is left* has its column names, and a kept copy of an empty report is no longer a blank page.
+- *Record ISD* fits its table on a 1280px window.
+- Changing a chart's own category no longer leaves it empty, and a kept copy's label says what was asked of the report.
+- A picture in an email fits its window. Outlook on Windows may still stretch it.
+
+**People, meetings and the admin**
+
+- Empty MDC and projectionist lists say so, and somebody whose repeater access was revoked is told, not offered *Add radio*.
+- An admin add form starts in its first box, where the focus was on Save.

@@ -385,6 +385,8 @@ class EventGroup(models.Model):
     def get_absolute_url(self):
         return reverse('events:group', args=[self.pk])
 
+    file_name = 'Picture'  # what a form calls the kept picture, whose stored name is random
+
     def private_file_url(self):
         return reverse('events:group-picture', args=[self.pk])
 
@@ -1144,6 +1146,8 @@ class Event2019(BaseEvent):
                       "and one-off charges.")
     picture = PrivateFileField(upload_to=picture_name, blank=True,
                                help_text="Shown on its crew chief call card and its GBM slide. Duplicate copies it.")
+
+    file_name = 'Picture'  # what a form calls the kept picture, whose stored name is random
 
     def private_file_url(self):
         return reverse('events:picture', args=[self.pk])
@@ -3114,6 +3118,8 @@ class DeckSlide(models.Model):
 
     def __str__(self):
         return str(self.event or self.group or 'A deleted event')
+
+    file_name = 'Picture'  # what a form calls the kept picture, whose stored name is random
 
     def private_file_url(self):
         return reverse('events:deck-slide-picture', args=[self.pk])

@@ -15,8 +15,8 @@ it is. The front page starts with *Shortcuts* to what is changed most (``OFTEN``
 (``ON_THE_SITE``: emails, bills, charges and so on), and its search narrows the lists by name or section. A list shows only
 to whoever may open it. *View on site* stays on the site the admin is on, whatever *Sites* says.
 
-The admin looks like the rest of the site, under an amber strip that says it is the admin. ``site_tmpl/admin/base_site.html``
-has the site's bar, the strip and the colors (Django's own variables, given LNL's values), and ``static/css/admin.css`` the
+The admin looks like the rest of the site. Its bar has an amber *Admin* tag and a warning in place of the site's areas.
+``site_tmpl/admin/base_site.html`` has the bar and the colors (Django's own variables, given LNL's values), and ``static/css/admin.css`` the
 shapes. Light or dark is the site's own choice, both ways. ``site_tmpl/admin/pagination.html`` puts the site's pager
 (``{% admin_pager %}``) under every list. There are no other admin templates here, and neither is a copy of Django's. ``helpers/admin.py`` holds what the lists share:
 

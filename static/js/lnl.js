@@ -481,6 +481,21 @@
         ['aria-describedby', 'aria-invalid'].forEach(function (name) {
             if (area.hasAttribute(name)) { cm.getInputField().setAttribute(name, area.getAttribute(name)); }
         });
+        // Why a picture wasn't uploaded, said under the box like any other error. EasyMDE would open the browser's popup.
+        area.EasyMDE.options.errorCallback = function (words) {
+            var box = cm.getWrapperElement().closest('.EasyMDEContainer'), said = box.querySelector('.invalid-feedback');
+            if (!said) {
+                said = document.createElement('div');
+                said.className = 'invalid-feedback d-block';
+                said.setAttribute('role', 'alert');
+                box.appendChild(said);
+            }
+            said.textContent = words;
+        };
+        cm.on('change', function () {  // what they do next answers it
+            var said = cm.getWrapperElement().closest('.EasyMDEContainer').querySelector('.invalid-feedback');
+            if (said) { said.remove(); }
+        });
     }
     /* For LNL members (base.html marks the page), the picture button, dragging and pasting upload a picture
        (data.views.picture_upload) before easymde.init.js reads the options. A formset row added later has none. */

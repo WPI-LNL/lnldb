@@ -83,10 +83,11 @@ def _edit(request, event):
     form = form_class(data=request.POST, request_user=request.user, instance=event).sent_by(request)
     if all(field.disabled for field in form.fields.values()):
         raise PermissionDenied  # they may only read it, so there is nothing to save and nobody to tell
+    # The page's header is the event as saved: checking the form puts what was typed on the other one
     if not form.is_valid():
-        return _page(request, form, event)
+        return _page(request, form, BaseEvent.objects.get(pk=event.pk))
     if form.held_back():
-        event = BaseEvent.objects.get(pk=event.pk)  # as saved: checking the form put what was typed on the other one
+        event = BaseEvent.objects.get(pk=event.pk)
         again = form_class(request_user=request.user, instance=event)
         return _page(request, again, event, changed_since=again.put_back(form))
     set_revision_comment('Edited', form)

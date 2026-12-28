@@ -1,4 +1,5 @@
 {% extends 'base_admin.html' %}
+{% load lnldb_tags %}
 {% comment %}
     The GBM slide decks: every one for exec, the shared ones for members (events.views.decks.deck_list).
 {% endcomment %}
@@ -10,15 +11,15 @@
 {% block page %}
     {% if decks %}
         <div class="lnl-table-wrap">
-            <table class="table table-hover lnl-table">
-                <thead><tr><th scope="col">Deck</th>{% if makes %}<th scope="col">Status</th>{% endif %}<th scope="col" class="lnl-num">Slides</th><th scope="col">Updated</th></tr></thead>
+            <table class="table table-hover lnl-table lnl-stack-table">
+                <thead><tr><th scope="col">Deck</th>{% if makes %}<th scope="col">Status</th><th scope="col" class="lnl-num">Slides</th>{% endif %}<th scope="col">Updated</th></tr></thead>
                 <tbody>
                     {% for deck in decks %}
                         <tr>
-                            <td><a href="{{ deck.get_absolute_url }}">{{ deck.title }}</a></td>
-                            {% if makes %}<td>{% if deck.shared %}<span class="lnl-tag lnl-tag-ok">Shared</span>{% else %}<span class="lnl-tag">Draft</span>{% endif %}</td>{% endif %}
-                            <td class="lnl-num">{{ deck.slides.count }}</td>
-                            <td>{{ deck.changed_on|date:"D M j" }}</td>
+                            <td data-col="title"><a href="{{ deck.get_absolute_url }}">{{ deck.title }}</a></td>
+                            {% if makes %}<td data-label="Status">{% if deck.shared %}<span class="lnl-tag lnl-tag-ok">Shared</span>{% else %}<span class="lnl-tag">Draft</span>{% endif %}</td>
+                            <td class="lnl-num" data-label="Slides">{{ deck.pictures }}</td>{% endif %}
+                            <td data-label="Updated">{{ deck.changed_on|day }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>

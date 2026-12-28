@@ -62,10 +62,10 @@
         return Math.max.apply(null, answer.series.map(function (series) { return Math.max.apply(null, series.data); }));
     }
 
-    /* How strong a heatmap's cell is, from 0 for nothing to 5 for the most there is. */
+    /* How strong a heatmap's cell is, from 0 for nothing (or less, a year of refunds) to 5 for the most there is. */
     function strength(answer, value) {
         if (answer.most === undefined) { answer.most = mostIn(answer); }
-        return value ? Math.ceil(value / answer.most * (answer.shades.length - 1)) : 0;
+        return value > 0 ? Math.ceil(value / answer.most * (answer.shades.length - 1)) : 0;
     }
 
     function paintCells(dataset, series, answer) {

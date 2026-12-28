@@ -11,6 +11,7 @@
                data-lnl-find="#projectionist-table" data-lnl-find-none="#projectionist-none" autocomplete="off">
     </div>
 </div>
+{% if current_users %}
 <div class="lnl-table-wrap">
 <table class="table table-sm table-hover align-middle lnl-table lnl-pin-first" id="projectionist-table">
     <thead><tr> 
@@ -49,6 +50,9 @@
 </table>
 </div>
 <p class="lnl-empty-state" id="projectionist-none" hidden>No matches.</p>
+{% else %}
+<p class="lnl-empty-state">Nobody here has passed a PIT yet.</p>
+{% endif %}
 
 {% if alumni_users %}
 <section class="lnl-section">

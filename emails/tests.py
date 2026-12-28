@@ -287,6 +287,8 @@ class LetterTests(TestCase):
         self.assertIn('href="mailto:lnl-s@wpi.edu"', html)
         self.assertEqual(letters.to_text('**Slack**: [us](https://x.test/) and [https://y.test](https://y.test)'),
                          'Slack: us (https://x.test/) and https://y.test')
+        self.assertEqual(letters.to_text('![Map](https://x.test/a.webp) ![](https://x.test/b.webp)'),
+                         'Map (https://x.test/a.webp) https://x.test/b.webp')
 
     def test_the_text_part_keeps_an_address_with_double_underscores(self):
         for address in ('https://x.test/d/1a__b__c/edit', 'https://x.test/d/__b__/edit', 'https://x.test/open?id=__b__'):

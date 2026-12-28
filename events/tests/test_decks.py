@@ -62,6 +62,9 @@ class DeckTests(DeckCase):
         made = SlideDeck.objects.exclude(pk=self.deck.pk).get(title='GBM Jan 28')
         self.assertRedirects(response, reverse('events:deck-add', args=[made.pk]))
 
+    def test_renaming_a_deck_starts_from_its_title(self):
+        self.assertContains(self.client.get(reverse('events:deck-edit', args=[self.deck.pk])), 'value="GBM Jan 28"')
+
     def test_slides_go_in_by_date_and_move(self):
         later, sooner, middle = self.show('Later', days=20), self.show('Sooner', days=10), self.show('Middle', days=15)
         decks.add(self.deck, event=later)
@@ -158,6 +161,12 @@ class DeckTests(DeckCase):
         self.assertTrue(slides._layout(shown, None, 1)[1])
         self.assertFalse(slides._layout(shown, None, slides.SCALES[-1])[1])
         self.assertEqual(Image.open(io.BytesIO(slides.draw(shown))).size, (1920, 1080))
+
+    def test_the_slides_font_has_accents_and_dashes(self):
+        font = slides._font(40)
+        missing = bytes(font.getmask('\u4e2d'))  # the box it draws for a letter it doesn't have
+        for letter in 'éüñøß’“–—•×½€£':
+            self.assertNotEqual(bytes(font.getmask(letter)), missing, ascii(letter))
 
     def test_a_service_under_its_heading_leaves_off_the_department(self):
         self.assertEqual(slides._under('Lighting Level 2', 'Lighting'), 'Level 2')

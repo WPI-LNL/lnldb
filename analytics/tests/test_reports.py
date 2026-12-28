@@ -414,6 +414,7 @@ class PageTests(PageShows, ViewTestCase):
         copy = KeptReport.objects.get()
         self.assertEqual((copy.slug, copy.title, copy.kept_by, copy.address, copy.note),
                          ('events', 'Events', self.user, 'fy=2027&type=student_org', 'For the budget hearing'))
+        self.assertTrue(copy.period.endswith(', Student organizations'), copy.period)  # two copies of a report are told apart
         self.assertIn('Fall Show 2', copy.figures)
         self.assertNotIn('Club Picnic', copy.figures)
         # A later change to an event doesn't reach the copy.

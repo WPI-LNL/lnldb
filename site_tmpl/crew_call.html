@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load markdown_deux_tags %}
+{% load markdown_deux_tags lnldb_tags %}
 {% comment %}
     One call for crew chiefs as exec sees it: its cards, its questions and its next move (events.views.calls.call).
 {% endcomment %}
@@ -7,7 +7,7 @@
 {% block title %}{{ call.title }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'events:calls' %}">&larr; Crew chief calls</a>{% endblock %}
 {% block page_title %}{{ call.title }}{% endblock %}
-{% block page_sub %}{% include 'partials/_call_status.html' %}{% if call.closes %} · closes {{ call.closes }}{% endif %} · {{ cards|length }} event{{ cards|length|pluralize }} · {{ answers }} answer{{ answers|pluralize }}{% endblock %}
+{% block page_sub %}{% include 'partials/_call_status.html' %}{% if call.closes %} · closes {{ call.closes|when }}{% endif %} · {{ cards|length }} event{{ cards|length|pluralize }} · {{ answers }} answer{{ answers|pluralize }}{% endblock %}
 {% block page_actions %}
     {% for to, label in moves %}
         <form method="post" action="{% url 'events:call-move' call.pk to %}" class="d-inline">
@@ -23,7 +23,7 @@
         </form>
     {% endif %}
     {% if call.state == 'draft' %}
-        <form method="post" action="{% url 'events:call-delete' call.pk %}" class="d-inline" data-confirm="Delete this call?">
+        <form method="post" action="{% url 'events:call-delete' call.pk %}" class="d-inline" data-confirm="Delete this call?" data-confirm-danger>
             {% csrf_token %}<button class="btn btn-link text-danger" type="submit">Delete</button>
         </form>
     {% endif %}

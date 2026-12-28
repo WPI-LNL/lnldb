@@ -132,7 +132,7 @@ def _from_columns(rows):
         if term not in dict(Term.LETTERS):
             raise CannotRead("Row %d: the term is one of %s." % (number, ', '.join(dict(Term.LETTERS))))
         try:
-            read.append(Row(term, int(row['year']), *(datetime.date.fromisoformat(str(row[name]).strip())
+            read.append(Row(term, int(str(row['year'])), *(datetime.date.fromisoformat(str(row[name]).strip())
                                                     for name in COLUMNS[2:])))
         except ValueError:
             raise CannotRead("Row %d: write the year as 2027 and dates as 2027-01-13." % number)

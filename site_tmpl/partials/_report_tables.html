@@ -5,7 +5,7 @@
         <div class="card-header"><h2 class="card-title">{{ section.title }}</h2></div>
         <div class="lnl-table-wrap">
             <table class="table table-hover lnl-table fin-report-table{% if not section.columns.0.is_numeric %} lnl-pin-first{% endif %}">
-                {% if section.rows %}
+                {% if section.rows or section.total_cells %}
                 <thead>
                     <tr>
                         {% for column in section.columns %}

@@ -130,6 +130,14 @@ class TimeUnknownTests(ViewTestCase):
             self.assertContains(page, 'time TBD', msg_prefix=url)
             self.assertNotContains(page, '11:59', msg_prefix=url)
 
+    def test_the_clients_page_shows_the_date_only(self):
+        client = OrgFactory.create(name='Drama Club')
+        self.event.org.add(client)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_org', 'list_org_events')))
+        page = self.client.get(reverse('orgs:detail', args=[client.pk]))
+        self.assertContains(page, 'time TBD')
+        self.assertNotContains(page, '11:59')
+
     def test_calendars_make_it_all_day(self):
         feed = self.client.get(reverse('cal:feed'))
         self.assertContains(feed, 'DTSTART;VALUE=DATE:%d0405' % self.DAY.year)
@@ -468,6 +476,15 @@ class FarDayTests(ViewTestCase):
         event = Event2019Factory.create(state=State.REQUESTED, datetime_start=timezone.now(), datetime_end=timezone.now())
         self.ask(reverse('events:approve', args=[event.pk]), self.boxes(self.day(1000), note='By email'),
                  lambda: BaseEvent.objects.get(pk=event.pk).state == State.CONFIRMED)
+
+    def test_a_refused_page_is_headed_by_the_event_as_saved(self):
+        event = Event2019Factory.create(event_name='Winter Gala', state=State.REQUESTED,
+                                        datetime_start=timezone.now(), datetime_end=timezone.now())
+        far = self.boxes(self.day(1000), note='By email')
+        page = html.fromstring(self.client.post(reverse('events:approve', args=[event.pk]), far).content)
+        self.assertNotIn(str(self.day(1000).year), page.find_class('lnl-page-sub')[0].text_content())
+        page = html.fromstring(self.client.post(reverse('events:edit', args=[event.pk]), far).content)
+        self.assertIn('Winter Gala', page.find_class('lnl-page-back')[0].text_content())
 
     def test_a_copy(self):
         event = Event2019Factory.create(datetime_start=timezone.now(), datetime_end=timezone.now())

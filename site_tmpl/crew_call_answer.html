@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load markdown_deux_tags %}
+{% load markdown_deux_tags lnldb_tags %}
 {% load crispy_forms_filters %}
 {% comment %}
     A call for crew chiefs as members see it, and their answer while it is open (events.views.calls.answer).
@@ -8,17 +8,19 @@
 {% block title %}{{ call.title }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% if makes %}{{ call.get_absolute_url }}{% else %}{% url 'events:calls' %}{% endif %}">&larr; {% if makes %}{{ call.title }}{% else %}Crew chief calls{% endif %}</a>{% endblock %}
 {% block page_title %}{{ call.title }}{% endblock %}
-{% block page_sub %}{% include 'partials/_call_status.html' %}{% if call.closes %} · answers close {{ call.closes }}{% endif %}{% endblock %}
+{% block page_sub %}{% include 'partials/_call_status.html' %}{% if call.closes %} · answers close {{ call.closes|when }}{% endif %}{% endblock %}
+
+{% block page_actions %}{% if perms.events.see_crew_interest and not makes %}<a class="btn btn-outline-secondary" href="{% url 'events:call-answers' call.pk %}">Answers</a>{% endif %}{% endblock %}
 
 {% block page %}
-    {% if makes %}<p class="form-text">This is what members see{% if left_off %}. {{ left_off }} event{{ left_off|pluralize }} {{ left_off|pluralize:"is,are" }} left off, since members can&rsquo;t see {{ left_off|pluralize:"it,them" }} yet{% endif %}.</p>{% endif %}
+    {% if makes %}<p class="form-text">{% if call.state == 'published' or call.state == 'open' %}This is what members see{% elif call.state == 'draft' %}This is what members see once it is published{% else %}This is what members saw. It is closed, so they can&rsquo;t open it now{% endif %}{% if left_off %}. {{ left_off }} event{{ left_off|pluralize }} {{ left_off|pluralize:"is,are" }} left off, since members can&rsquo;t see {{ left_off|pluralize:"it,them" }} yet{% endif %}.</p>{% endif %}
     {% if call.intro %}<div class="text-break">{{ call.intro|markdown }}</div>{% endif %}
     {% if call.state == 'published' %}
-        <p class="lnl-empty">Answers open soon. Read through the events and think about which you would chief.</p>
-    {% elif not answers %}
-        <p class="lnl-empty">Only active members, alumni and officers can be crew chief, so only they answer.</p>
+        <p class="text-body-secondary">Answers open soon. Read through the events and think about which you would chief.</p>
+    {% elif call.state == 'open' and not answers %}
+        <p class="text-body-secondary">Only active members, alumni and officers can be crew chief, so only they answer.</p>
     {% elif mine %}
-        <p class="form-text">You answered on {{ mine.changed_on|date:"M j" }}. Change anything until the call closes.</p>
+        <p class="form-text">You answered on {{ mine.changed_on|day }}. Change anything until the call closes.</p>
     {% endif %}
 
     <form method="post" class="lnl-form-page">

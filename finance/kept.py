@@ -92,9 +92,10 @@ def tables(text):
     if not rows:
         return []
     header, rows = rows[0], rows[1:]
-    if header[0] == 'Section':
+    if header[0] == 'Section' and rows:
         return [_table(title, header[1:], [row[1:] for row in part]) for title, part in groupby(rows, key=lambda row: row[0])]
-    return [_table('', header, rows)]
+    # A report whose sections were all empty still shows its columns, and that there was nothing in it.
+    return [_table('', header[header[0] == 'Section':], rows)]
 
 
 def notice(text):

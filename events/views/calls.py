@@ -13,19 +13,23 @@ from django.views.decorators.http import require_POST
 from events import calls
 from events.forms import CallAnswerForm, CallChoiceFormSet, CallOptionForm, CallQuestionFormSet, CrewCallForm, OptionQuestionFormSet
 from events.models import CallAnswer, CallChoice, CallOption, CrewCall
-from events.states import State
+from events.states import AGREED
 from events.visibility import LISTED
 from helpers.revision import set_revision_comment
 
 MAKES = calls.MAKES
+#: How many events the page to add them lists, the soonest first. The rest are found by name.
+MOST_LISTED = 60
 
 
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 def call_list(request):
-    """Every call for exec; the published and open ones for members. Newest first."""
+    """Every call for exec; the published and open ones for members, and the closed ones too for an AVP, who reads their
+    answers. Newest first."""
     return render(request, 'crew_calls.html', {'calls': calls.readable_calls(request.user),
-                                               'makes': request.user.has_perm(MAKES)})
+                                               'makes': request.user.has_perm(MAKES),
+                                               'sees_answers': request.user.has_perm('events.see_crew_interest')})
 
 
 @login_required
@@ -38,7 +42,7 @@ def call_edit(request, id=None):
         call = form.save() if call else calls.start(request.user, form.save(commit=False))
         return HttpResponseRedirect(call.get_absolute_url())
     return render(request, 'event_group_form.html', {
-        'form': form, 'title': 'Edit %s' % call if call else 'New call for crew chiefs',
+        'form': form, 'title': 'Edit call' if call else 'Add call', 'item': call,
         'back_url': call.get_absolute_url() if call else reverse('events:calls')})
 
 
@@ -91,7 +95,8 @@ def call_add(request, id):
             messages.warning(request, "Members can't see %s yet, so %s left off their view of the call until they can."
                              % (', '.join(hidden), 'it is' if len(hidden) == 1 else 'they are'))
         return HttpResponseRedirect(item.get_absolute_url())
-    return render(request, 'crew_call_add.html', {'call': item, 'events': events[:60], 'groups': group_choices,
+    return render(request, 'crew_call_add.html', {'call': item, 'events': events[:MOST_LISTED], 'groups': group_choices,
+                                                  'more': events.count() > MOST_LISTED,
                                                   'asked': asked, 'listed': LISTED})
 
 
@@ -212,7 +217,7 @@ def answers(request, id):
                 calls.give(choice, person, tell=bool(request.POST.get('tell')))
                 messages.success(request, "%s is crew chief, %s, for %s.%s" % (
                     person, choice, choice.option, '' if request.POST.get('tell') else " Nobody has been told."))
-                if any(each.state != State.CONFIRMED for each in calls.events_of(choice.option)):
+                if any(each.state not in AGREED for each in calls.events_of(choice.option)):
                     messages.warning(request, "%s isn't confirmed yet." % choice.option)
             except calls.Refused as refusal:
                 messages.error(request, str(refusal))

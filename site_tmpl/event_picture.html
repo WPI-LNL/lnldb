@@ -5,18 +5,17 @@
     (events.views.decks.picture_edit).
 {% endcomment %}
 
-{% block title %}Picture | {{ item }} | Lens and Lights at WPI{% endblock %}
+{% block title %}Picture for calls and slides | {{ item }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{{ item.get_absolute_url }}">&larr; {{ item }}</a>{% endblock %}
-{% block page_title %}Picture{% endblock %}
+{% block page_title %}Picture for calls and slides{% endblock %}
 
 {% block page %}
-    <p class="text-body-secondary">Shown on its crew chief call cards and its GBM slides.</p>
     {% if item.picture %}<img class="lnl-call-picture mb-3" src="{{ item.picture.url }}" alt="The picture now">{% endif %}
     <form method="post" enctype="multipart/form-data" class="lnl-form-page">
         {% csrf_token %}
         {{ form.picture|as_crispy_field }}
         <div class="mb-3">
-            <button class="btn btn-primary" type="submit">Save</button>
+            <button class="btn btn-primary" type="submit">Save changes</button>
             <a class="btn btn-outline-secondary" href="{{ item.get_absolute_url }}">Cancel</a>
         </div>
     </form>

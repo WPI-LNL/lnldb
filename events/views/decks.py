@@ -21,6 +21,8 @@ from events.models import BaseEvent, CrewCall, DeckSlide, Event2019, EventGroup,
 from events.visibility import LISTED, can_view
 
 MAKES = decks.MAKES
+#: How many events the page to add them lists, the soonest first. The rest are found by name.
+MOST_LISTED = 80
 
 
 @login_required
@@ -36,7 +38,8 @@ def deck_list(request):
 def deck_edit(request, id=None):
     """Make a deck, its title starting as the next GBM's date, or change its title."""
     deck = get_object_or_404(SlideDeck, pk=id) if id else None
-    form = SlideDeckForm(request.POST or None, instance=deck, initial={'title': decks.next_gbm_title()})
+    form = SlideDeckForm(request.POST or None, instance=deck,
+                         initial=None if deck else {'title': decks.next_gbm_title()})
     if request.method == 'POST' and form.is_valid():
         made = form.save(commit=False)
         if deck is None:
@@ -45,7 +48,7 @@ def deck_edit(request, id=None):
         return HttpResponseRedirect(reverse('events:deck-add', args=[made.pk]) if deck is None
                                     else made.get_absolute_url())
     return render(request, 'event_group_form.html', {
-        'form': form, 'title': 'Edit %s' % deck if deck else 'New GBM slide deck',
+        'form': form, 'title': 'Rename deck' if deck else 'Add deck', 'item': deck,
         'back_url': deck.get_absolute_url() if deck else reverse('events:decks')})
 
 
@@ -106,7 +109,8 @@ def deck_add(request, id):
         return HttpResponseRedirect(item.get_absolute_url())
     taken = item.slides.values_list('event', 'group')
     return render(request, 'slide_deck_add.html', {
-        'deck': item, 'events': events.select_related('location', 'group')[:80], 'groups': group_choices, 'query': query,
+        'deck': item, 'events': events.select_related('location', 'group')[:MOST_LISTED], 'groups': group_choices,
+        'query': query, 'more': events.count() > MOST_LISTED,
         'taken_events': {event for event, _ in taken if event}, 'taken_groups': {group for _, group in taken if group},
         'listed': LISTED})
 

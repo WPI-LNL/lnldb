@@ -11,6 +11,7 @@
                data-lnl-find="#projectionist-table" data-lnl-find-none="#projectionist-none" autocomplete="off">
     </div>
 </div>
+{% if users %}
 <div class="lnl-table-wrap lnl-form-page">
 <table class="table table-sm table-hover align-middle lnl-table" id="projectionist-table">
     <thead><tr> 
@@ -41,5 +42,8 @@
 </table>
 </div>
 <p class="lnl-empty-state" id="projectionist-none" hidden>No matches.</p>
+{% else %}
+<p class="lnl-empty-state">No projectionists yet.</p>
+{% endif %}
 
 {% endblock %}

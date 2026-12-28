@@ -50,7 +50,7 @@ div.breadcrumbs { padding: .5rem 1.5rem; border-bottom: 1px solid var(--hairline
     border-color: var(--body-quiet-color); background-color: var(--gray-button-hover);
 }
 .button.default, input[type=submit].default, .submit-row input.default, .login .submit-row input, .object-tools a.addlink:link, .object-tools a.addlink:visited {
-    border-color: var(--default-button-bg); background-color: var(--default-button-bg); color: var(--button-fg);
+    border-color: var(--default-button-bg); text-transform: none; background-color: var(--default-button-bg); color: var(--button-fg);
 }
 :is(.button, input[type=submit]).default:is(:hover, :focus), .login .submit-row input:is(:hover, :focus), .object-tools a.addlink:is(:hover, :focus) {
     border-color: var(--default-button-hover-bg); background-color: var(--default-button-hover-bg);
@@ -75,6 +75,7 @@ textarea, select, .vTextField, #nav-filter, #toolbar #searchbar, #changelist .ac
 input:not([type]), input:is([type=text], [type=password], [type=email], [type=url], [type=number], [type=tel], [type=search]),
 #toolbar #searchbar, #changelist .actions select { height: 1.875rem; }
 :is(input, textarea, select):focus, #toolbar #searchbar:focus, #changelist .actions select:focus { border-color: var(--link-fg); }
+.select2-container--admin-autocomplete :is(.select2-selection--single, .select2-selection--multiple) { border-color: var(--box-border); border-radius: 3px; }
 #toolbar { padding: 0; border: 0; background: none; }
 #toolbar #searchbar { width: 20rem; }
 .vIntegerField { width: 8em; }  /* a WPI ID is nine digits */
@@ -101,7 +102,7 @@ thead th, .inline-group thead th { border-bottom: 2px solid var(--border-color);
 #result_list tbody tr:not(.selected, :has(.action-select:checked)):hover { background: var(--selected-bg); }
 img[src*="icon-no"] { filter: grayscale(1); opacity: .6; }  /* a plain No is not a mistake */
 /* Prices are named by their own columns. */
-.inline-group .untitled tr.has_original td { padding-top: 8px; }
+.inline-group .untitled tr.has_original td { padding-top: 8px; vertical-align: middle; }
 .untitled td.original p { display: none; }
 .inline-group .tabular td.original p { font-size: .6875rem; }
 

@@ -804,6 +804,9 @@ class AccountsTestCase(ViewTestCase):
         self.client.force_login(self.user)
         told = "Your repeater access was revoked. Ask the Repeater Manager."
         self.assertContains(self.client.get(reverse("accounts:radio-checkout")), told)
+        page = self.client.get(reverse("accounts:radio-mine"))
+        self.assertContains(page, told)
+        self.assertNotContains(page, reverse("accounts:radio-mine-add"))
         for url, data in ((reverse("accounts:radio-agreement"), {'answer': 'agreed'}),
                           (reverse("accounts:radio-move", args=[shop.pk, 'out']), {}),
                           (reverse("accounts:radio-mine-add"), {'manufacturer': 'Motorola', 'radio_model': 'XPR 7550',

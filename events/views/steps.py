@@ -192,7 +192,9 @@ def approval(request, id):
         trouble = [part for part in form_sections(form) if part['errors']]
         if step_form.errors:
             trouble.append({'key': 'confirm', 'title': "Confirm", 'errors': len(step_form.errors)})
-        context.update(trouble=trouble, to_fix=sum(part['errors'] for part in trouble))
+        # The page's header is the event as saved: checking the form put what was typed on this one
+        context.update(event=BaseEvent.objects.get(pk=event.pk), trouble=trouble,
+                       to_fix=sum(part['errors'] for part in trouble))
     else:
         _warn_about_client(request, event)
         cautions = workflow.warnings_for(event, State.CONFIRMED)

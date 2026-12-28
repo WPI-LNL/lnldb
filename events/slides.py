@@ -1,24 +1,29 @@
 """The GBM slides: one picture per slide of a deck, 1920 by 1080, to show full screen and to paste into the meeting's
-PowerPoint (``docs/plans/gbm-slides.md``). Drawn with Pillow and its own font, so it needs nothing more on a server or a
-laptop. Everything on a slide comes from ``events.decks.slide``, read from the event each time.
+PowerPoint (``docs/plans/gbm-slides.md``). Drawn with Pillow and a font kept in the repository, so it needs nothing more
+on a server or a laptop. Everything on a slide comes from ``events.decks.slide``, read from the event each time.
 """
+import functools
 import io
 import zipfile
+from pathlib import Path
 
 from django.utils.text import slugify
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 WIDTH, HEIGHT = 1920, 1080
+FONT = Path(__file__).resolve().parent.parent / 'static' / 'fonts' / 'HelveticaNeue.ttf'
 MARGIN = 96
 PHOTO = 760  # the picture's width, at the right
 #: LNL's yellow on the navbar's near-black (DESIGN.md)
-BLACK, YELLOW, WHITE, GRAY = '#1c1c1c', '#ffe303', '#ffffff', '#b8b8b8'
+BLACK, YELLOW, WHITE, GRAY = '#1c1c1c', '#fff204', '#ffffff', '#b8b8b8'
 #: How small a too-full slide's type may get, as a share of its normal size: still read across a room.
 SCALES = (1, 0.9, 0.8, 0.7, 0.6)
 
 
+@functools.lru_cache
 def _font(size):
-    return ImageFont.load_default(size=size)
+    # Not Pillow's own font, which has no accented letters or dashes and draws a box for each.
+    return ImageFont.truetype(FONT, size)
 
 
 def _wrap(draw, text, font, width):

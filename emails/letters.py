@@ -258,7 +258,7 @@ def problems(key, subject, body):
 _LIST = 'margin:0 0 16px; padding-left:22px;'
 _HEADING = 'margin:28px 0 8px; font-size:16px; line-height:1.3; font-weight:bold; color:#1a1a1a;'
 _STYLES = {'p': 'margin:0 0 16px;', 'ul': _LIST, 'ol': _LIST, 'h1': _HEADING, 'h2': _HEADING, 'h3': _HEADING,
-           'a': 'color:#0b57d0;'}
+           'a': 'color:#0b57d0;', 'img': 'max-width:100%; height:auto;'}
 
 
 def _with_the_site(text):
@@ -276,11 +276,11 @@ def to_html(text):
 
 
 def to_text(text):
-    """Markdown to an email's plain-text part: links written out, no stars or hashes."""
+    """Markdown to an email's plain-text part: links and pictures written out, no stars or hashes."""
     def link(match):
         label, url = match.group(1), match.group(2)
         return url if label in url else '%s (%s)' % (label, url)
-    text = re.sub(r'\[([^\]]+)\]\(([^)\s]+)\)', link, _with_the_site(text))
+    text = re.sub(r'!?\[([^\]]*)\]\(([^)\s]+)\)', link, _with_the_site(text))
     text = re.sub(r'\*\*(.+?)\*\*', r'\1', text)
     # A web address keeps its underscores
     text = re.sub(r'(https?://\S+)|(?<!\w)__(.+?)__(?!\w)', lambda match: match.group(1) or match.group(2), text)

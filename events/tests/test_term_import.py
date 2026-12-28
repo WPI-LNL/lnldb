@@ -101,6 +101,7 @@ class ReadTermsTests(SimpleTestCase):
                 ('[3]', 'Row 1 needs'), ('BEGIN:VCALENDAR\nnonsense', "iCal file can't"),
                 (json.dumps([dict(term='F', year=2027, classes_start='x', classes_end='y')]), 'the term is one of'),
                 (json.dumps([dict(term='A', year=2027, classes_start='Aug 3', classes_end='y')]), '2027-01-13'),
+                (json.dumps([dict(term='A', year=[2027], classes_start='2027-08-24', classes_end='2027-10-09')]), 'year as 2027'),
                 (PAGE.replace('Last Day of B-Term', ''), "last day isn't there"),
                 (PAGE.replace('13\t', '32\t'), "isn't a date")):
             with self.subTest(text[:40]), self.assertRaisesMessage(CannotRead, why):

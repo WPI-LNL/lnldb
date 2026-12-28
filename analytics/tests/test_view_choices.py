@@ -105,6 +105,13 @@ class PageTests(PageShows, ViewTestCase):
         self.assertContains(response, 'Nothing is ticked under Show.')
         self.assertContains(response, 'data-lnl-show="services"')
 
+    def test_a_part_left_on_of_another_choice_leaves_nothing_off(self):
+        def drawn(**params):
+            return [series.label for series in self.card('charts', 'over-time', **params)[0]['answer'].drawn]
+        left_on = {'only-over-time': 'Lighting'}
+        self.assertEqual(drawn(split='service', **left_on), ['Lighting'])
+        self.assertEqual(drawn(split='kind', **left_on), drawn(split='kind'))
+
     def test_a_chart_in_percents_says_what_of_and_its_file_does_too(self):
         card, _ = self.card('timing', 'notice', **{'as-notice': 'percent'})
         self.assertEqual({round(sum(series.data[index] for series in card['answer'].drawn))

@@ -6,12 +6,15 @@
 {% endcomment %}
 {% block title %}My radios | Lens and Lights at WPI{% endblock %}
 {% block page_title %}My radios{% endblock %}
-{% block page_actions %}
+{% block page_actions %}{% if request.user.repeater_agreement != request.user.REVOKED %}
     <a class="btn btn-primary" href="{% url 'accounts:radio-mine-add' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add radio</a>
-{% endblock %}
+{% endif %}{% endblock %}
 
 {% block page %}
-{% if request.user.mdc %}<p class="text-body-secondary">Each sends your MDC, {{ request.user.mdc }}.</p>{% endif %}
+{% if request.user.repeater_agreement == request.user.REVOKED %}
+    <div class="alert alert-warning" role="alert">Your repeater access was revoked. Ask the Repeater Manager.</div>
+{% endif %}
+{% if radios and request.user.mdc %}<p class="text-body-secondary">Each sends your MDC, {{ request.user.mdc }}.</p>{% endif %}
 {% if radios %}
 <div class="lnl-table-wrap">
 <table class="table align-middle lnl-table lnl-stack-table lnl-stack-side-actions">
@@ -43,7 +46,7 @@
 </table>
 </div>
 {% else %}
-    <p class="lnl-empty-state">You haven't added a radio. Add one so the Repeater Manager can approve it for LNL's repeater.</p>
+    <p class="lnl-empty-state">You haven't added a radio.{% if request.user.repeater_agreement != request.user.REVOKED %} Add one so the Repeater Manager can approve it for LNL's repeater.{% endif %}</p>
 {% endif %}
 
 {% if log %}

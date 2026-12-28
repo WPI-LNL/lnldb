@@ -116,7 +116,7 @@
                         {% permission user has 'events.view_events' of e %}
                     <tr class="event-status-{{ e.status|slugify }} {{ e|projection_class:films }}">
                         <td data-col="event_name"><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>{% if e.kind.stands_out %} <span class="lnl-tag">{{ e.kind }}</span>{% endif %}{{ e|projection_word:films }}</td>
-                        <td class="text-nowrap" data-label="Ends">{{ e.datetime_end|when }}</td>
+                        <td class="text-nowrap" data-label="Ends">{% if e.time_unknown %}{{ e.datetime_nice }}{% else %}{{ e.datetime_end|when }}{% endif %}</td>
                         <td data-label="Location">{{ e.location }}</td>
                         <td data-label="Services">{{ e.service_categories|or_dash }}</td>
                         <td data-label="Status">{{ e|off_mark }}{{ e.status }}</td>

@@ -11,7 +11,7 @@
     {% if edits %}
         <a class="btn btn-outline-primary" href="{% url 'events:group-edit' group.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
     {% endif %}
-    {% if edits or copies %}
+    {% if edits or copies or perms.events.make_slide_decks or perms.events.make_crew_calls %}
     <div class="dropdown">
         <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
         <ul class="dropdown-menu dropdown-menu-end">
@@ -19,12 +19,10 @@
                 <li><a class="dropdown-item" href="{% url 'events:new' %}?group={{ group.pk }}"><i class="bi bi-plus-lg me-2" aria-hidden="true"></i>Add event</a></li>
                 <li><a class="dropdown-item" href="{% url 'events:group-add' group.pk %}"><i class="bi bi-collection me-2" aria-hidden="true"></i>Add existing events</a></li>
             {% endif %}
+            {% if perms.events.make_slide_decks or perms.events.make_crew_calls %}<li><a class="dropdown-item" href="{% url 'events:group-picture-edit' group.pk %}"><i class="bi bi-image me-2" aria-hidden="true"></i>Picture for calls and slides</a></li>{% endif %}
             {% if copies %}<li><a class="dropdown-item" href="{% url 'events:group-duplicate' group.pk %}"><i class="bi bi-copy me-2" aria-hidden="true"></i>Duplicate</a></li>{% endif %}
         </ul>
     </div>
-    {% endif %}
-    {% if perms.events.make_slide_decks or perms.events.make_crew_calls %}
-        <a class="btn btn-outline-secondary" href="{% url 'events:group-picture-edit' group.pk %}">Picture</a>
     {% endif %}
 {% endblock %}
 

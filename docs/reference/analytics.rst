@@ -118,7 +118,8 @@ Every chart's card has the same two controls, where they make sense, and no char
   parts off. They are the series of a stack or of lines and the rows of bars and ranges, or the groups an ``Answer``
   names in ``parts``. A chart that names only its biggest groups asks ``ask.shows`` or ``charts.picked`` first, so with
   one taken off the next biggest is named, and the rest are still added up as *Other*. A color stays with its group. A
-  chart of fewer than three parts has no menu.
+  chart of fewer than three parts has no menu. When the names left on are all of another choice, such as the services
+  of the category picked before, everything shows.
 - **As** (``?as-<chart>=percent``) turns the figures into percents of a whole. A stack's whole is what its bar still
   shows. Any other chart has the switch only if its ``Answer`` says what the ``whole`` is, and that doesn't change with
   what is taken off: overlapping groups, such as services, are each a percent of the events held.

@@ -280,6 +280,14 @@ class AnswerTests(ViewTestCase):
         self.assertFalse(CallAnswer.objects.exists())
         self.assertRedirects(self.post(**{'q%d' % self.night.pk: [], 'o%d' % self.option.pk: []}), self.page)
 
+    def test_exec_isnt_told_who_may_answer_a_call_that_isnt_open(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='make_crew_calls'))
+        self.user.groups.clear()
+        self.assertNotContains(self.client.get(self.page), 'only they answer')
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        self.assertContains(self.client.get(self.page), 'only they answer')
+
     def test_only_those_who_may_be_chief_answer(self):
         self.user.groups.clear()
         calls.move(self.call, CrewCall.PUBLISHED)
@@ -345,6 +353,20 @@ class ChoosingTests(ViewTestCase):
         OptionAnswer.objects.create(answer=answer, option=choice.option).choices.add(choice)
         if reply:  # to the card's first question
             CallReply.objects.create(answer=answer, question=choice.option.questions.first(), text=reply)
+
+    def test_someone_who_reads_answers_finds_them_once_the_call_closes(self):
+        for status in (CrewCall.PUBLISHED, CrewCall.OPEN, CrewCall.CLOSED):
+            calls.move(self.call, status)
+        self.assertContains(self.client.get(reverse('events:calls')), self.page)
+        # Its page is for members while it is out and for those who make calls, so the way back is the list
+        self.assertNotContains(self.client.get(self.page), 'href="%s"' % self.call.get_absolute_url())
+
+    def test_a_card_says_when_its_event_is_called_off_and_not_once_it_has_happened(self):
+        for state, said in ((State.CANCELLED, 'Canceled'), (State.ACCEPTED, 'Not confirmed yet'), (State.REVIEWED, None)):
+            Event2019.objects.filter(pk=self.event.pk).update(state=state)
+            response = self.client.get(self.page)
+            for words in ('Canceled', 'Not confirmed yet'):
+                (self.assertContains if words == said else self.assertNotContains)(response, words)
 
     def test_the_page_and_who_sees_it(self):
         response = self.client.get(self.page)

@@ -42,6 +42,7 @@
                 <button class="btn btn-outline-secondary" type="submit">Show</button>
             </form>
         </div>
+        {% if users or radios %}
         <div class="lnl-table-wrap">
             <table class="table table-sm table-hover align-middle lnl-table" id="mdc-table">
                 <thead><tr><th scope="col">Name</th><th scope="col">Radio name</th><th scope="col" class="lnl-num">MDC</th></tr></thead>
@@ -64,6 +65,9 @@
             </table>
         </div>
         <p class="lnl-empty-state" id="mdc-none" hidden>No matches.</p>
+        {% else %}
+        <p class="lnl-empty-state">Nobody here has an MDC.</p>
+        {% endif %}
     </div>
     {% permission request.user has 'accounts.edit_mdc' %}
         <div class="col-lg-5">

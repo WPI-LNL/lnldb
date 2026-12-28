@@ -159,7 +159,7 @@ def _share_switch(key, answer, ask, params):
 def _card(kept, chart, loaded, ask, milestones, params):
     """A chart as the template draws it. ``names`` is the choices its own menus make, which its form doesn't carry along.
     ``rows`` is its table, each label with where it leads, and ``links`` those addresses if there are any."""
-    answer, groups, can_share = charts.viewed(ask, chart.key, chart.answer(loaded, ask))
+    answer, groups, can_share = charts.viewed(ask, chart, loaded)
     answer.mark(milestones)
     offered = chart.selects(ask) if chart.selects else []
     selects = [each for each in offered if isinstance(each, Select)]
@@ -199,7 +199,7 @@ def page(request, key):
         ask.years = (ask.fiscal_year,)
     loaded = tab.load(ask)
     if asked is not None:
-        return _csv(asked, charts.viewed(ask, asked.key, asked.answer(loaded, ask))[0])
+        return _csv(asked, charts.viewed(ask, asked, loaded)[0])
 
     milestones = list(Milestone.objects.all())
     listed = _listed(ask, [*top, *more])

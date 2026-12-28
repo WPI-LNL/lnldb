@@ -27,7 +27,7 @@
             {% formset_table questions add_label="Add a question" text="Question" kind="Answer" choices="Tick boxes, one per line" required="Required" %}
         </section>
         <div class="mb-3">
-            <button class="btn btn-primary" type="submit">Save</button>
+            <button class="btn btn-primary" type="submit">Save changes</button>
             <a class="btn btn-outline-secondary" href="{{ call.get_absolute_url }}#option-{{ option.pk }}">Cancel</a>
         </div>
     </form>

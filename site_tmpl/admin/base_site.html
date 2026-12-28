@@ -91,6 +91,13 @@
 {# "Go to page" under a list: the pager is inside the list's own form, so its box sends this one. #}
 {% if cl %}<form id="admin-pager-jump" method="get"></form>{% endif %}
 <script>
+    // Django puts the focus on a new form's first control, which is the Save over it: move it to the first box.
+    addEventListener('load', function () {
+        if (!document.activeElement.closest('.change-form .submit-row')) { return; }
+        var boxes = document.querySelectorAll('.change-form fieldset :is(input:not([type="hidden"]), select, textarea)');
+        var first = Array.from(boxes).find(function (box) { return box.offsetParent && !box.disabled; });
+        if (first) { first.focus(); }
+    });
     // The side menu stays where it was scrolled to on the next page. It moves only to show the open list.
     (function () {
         var menu = document.getElementById('nav-sidebar');

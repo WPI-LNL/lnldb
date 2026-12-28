@@ -1,4 +1,5 @@
 {% extends 'base_admin.html' %}
+{% load lnldb_tags %}
 {% comment %}
     Calls for crew chief interest: every one for exec, the published and open ones for members
     (events.views.calls.call_list).
@@ -11,15 +12,16 @@
 {% block page %}
     {% if calls %}
         <div class="lnl-table-wrap">
-            <table class="table table-hover lnl-table">
-                <thead><tr><th scope="col">Call</th><th scope="col">Status</th><th scope="col" class="lnl-num">Events</th><th scope="col">Closes</th></tr></thead>
+            <table class="table table-hover lnl-table lnl-stack-table">
+                <thead><tr><th scope="col">Call</th><th scope="col">Status</th>{% if makes %}<th scope="col" class="lnl-num">Events</th>{% endif %}<th scope="col">Closes</th>{% if sees_answers %}<th scope="col">Answers</th>{% endif %}</tr></thead>
                 <tbody>
                     {% for call in calls %}
                         <tr>
-                            <td><a href="{{ call.get_absolute_url }}">{{ call.title }}</a></td>
-                            <td>{% include 'partials/_call_status.html' %}</td>
-                            <td class="lnl-num">{{ call.options.count }}</td>
-                            <td>{{ call.closes|default:"By hand" }}</td>
+                            <td data-col="title">{% if makes or call.state != 'closed' %}<a href="{{ call.get_absolute_url }}">{{ call.title }}</a>{% else %}{{ call.title }}{% endif %}</td>
+                            <td data-label="Status">{% include 'partials/_call_status.html' %}</td>
+                            {% if makes %}<td class="lnl-num" data-label="Events">{{ call.cards }}</td>{% endif %}
+                            <td data-label="Closes">{% if call.closes %}{{ call.closes|when }}{% else %}By hand{% endif %}</td>
+                            {% if sees_answers %}<td data-label="Answers"><a href="{% url 'events:call-answers' call.pk %}">{{ call.answered }} answer{{ call.answered|pluralize }}</a></td>{% endif %}
                         </tr>
                     {% endfor %}
                 </tbody>

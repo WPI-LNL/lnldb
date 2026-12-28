@@ -70,10 +70,15 @@ def _opened(request, slug):
 @require_POST
 def keep(request, slug):
     """Keep the report at this address as it stands now. Its choices are in the address, as they are on its page."""
-    _, built, _ = _opened(request, slug)
+    listed, built, narrow = _opened(request, slug)
     report = built.report
-    KeptReport.keep(request, report, report.dates or report.period, request.GET.urlencode())
-    messages.success(request, 'Kept a copy of %s, %s. It is under Kept copies.' % (report.title, report.period))
+    # What it was narrowed to and priced on: nothing in the figures says, and two copies would read the same.
+    said = [report.period, report.dates if report.dates != report.period else '']
+    if listed.narrowed:
+        said += [dict(select.options)[select.chosen] for select in narrow if select.chosen != select.options[0][0]]
+        said.append({'hide': 'Event Production', 'only': 'Projection'}.get(request.GET.get('projection')))
+    copy = KeptReport.keep(request, report, ', '.join(filter(None, said)), request.GET.urlencode())
+    messages.success(request, 'Kept a copy of %s, %s. It is under Kept copies.' % (copy.title, copy.period))
     return redirect('analytics:reports')
 
 

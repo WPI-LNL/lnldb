@@ -1,0 +1,2 @@
+{# Whether a card's event is called off or not confirmed yet, as a tag: c (events.calls.card). #}
+{% if c.off %} <span class="lnl-tag lnl-tag-danger">Canceled</span>{% elif not c.confirmed %} <span class="lnl-tag lnl-tag-warn">Not confirmed yet</span>{% endif %}

@@ -8,7 +8,7 @@
 {% block title %}{{ slide }} | {{ deck.title }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{{ deck.get_absolute_url }}#slide-{{ slide.pk }}">&larr; {{ deck.title }}</a>{% endblock %}
 {% block page_title %}{{ slide }}{% endblock %}
-{% block page_sub %}Its slide in the deck · <a href="{{ item.get_absolute_url }}">Open the {% if slide.group_id %}group{% else %}event{% endif %}</a>{% endblock %}
+{% block page_sub %}<a href="{{ item.get_absolute_url }}">Open the {% if slide.group_id %}group{% else %}event{% endif %}</a>{% endblock %}
 
 {% block page %}
     <img class="lnl-slide lnl-slide-preview mb-3" src="{% url 'events:deck-slide-png' slide.pk %}" alt="{{ slide }} as it is drawn now" width="1920" height="1080">
@@ -33,7 +33,7 @@
             {% if form.departments %}{{ form.hidden_departments|as_crispy_field }}{% endif %}
         </section>
         <div class="mb-3">
-            <button class="btn btn-primary" type="submit">Save</button>
+            <button class="btn btn-primary" type="submit">Save changes</button>
             <a class="btn btn-outline-secondary" href="{{ deck.get_absolute_url }}#slide-{{ slide.pk }}">Cancel</a>
         </div>
     </form>

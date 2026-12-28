@@ -57,7 +57,7 @@ class WorkdayFundTests(ViewTestCase):
         self.assertEqual(list(WorkdayFund.objects.filter(is_student_org=True).values_list('number', flat=True)), [810])
         org = OrgFactory.create()
         for form in self.forms(org, Event2019Factory.create(billing_org=org)):
-            self.assertEqual(list(form.fields['workday_fund'].choices), [('', '---------'), *BEFORE])
+            self.assertEqual(list(form.fields['workday_fund'].choices)[1:], BEFORE)
 
     def test_a_retired_fund_stays_on_the_record_that_has_it_and_goes_from_the_others(self):
         change(220, is_active=False)

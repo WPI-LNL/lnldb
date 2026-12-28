@@ -476,7 +476,7 @@ def change_kind(kind):
             event.follow_kind(was)
             event.save()
             modeladmin.log_change(request, event, action.short_description)
-        messages.success(request, "%d events are now %s." % (len(queryset), kind))
+        messages.success(request, "%d event%s now %s." % (len(queryset), " is" if len(queryset) == 1 else "s are", kind))
     action.short_description = "Change kind to %s" % kind
     action.__name__ = 'change_kind_%d' % kind.pk
     return action

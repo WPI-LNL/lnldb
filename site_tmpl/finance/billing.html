@@ -475,6 +475,8 @@
                                         The money is in, whatever stage the bill was left at.
                                     {% endcomment %}
                                     <a href="{{ item.paid_url }}?next={{ here|urlencode }}" class="btn btn-primary" title="The payments received for it cover it">Mark paid…</a>
+                                    {# On a line of its own there, or Record ISD runs off the table on a laptop. #}
+                                    {% if stage == 'create-isd' %}<br class="d-none d-md-inline">{% endif %}
                                 {% endif %}
                                 {% if stage == 'waiting-on-client' %}
                                     <a href="{{ item.worktag_url }}?next={{ here|urlencode }}" class="btn btn-outline-secondary" title="The client sent the worktag by email, or you are going ahead without it">Enter worktag</a>
