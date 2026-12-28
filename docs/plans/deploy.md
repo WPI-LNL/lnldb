@@ -86,7 +86,7 @@ None of this needs code first, so it can start now.
 - [ ] Pick a quiet day and tell people. Migrating alone took four to seven minutes on a laptop, and the site is closed for it.
 
 ## 7. The day
-Follow "The first release of finance and the events overhaul" in `docs/develop/deploy.rst`, then "Checks after a release". They have the backup, the private files, the commands to run once (`load_terms`, `import_wpi_ids`, `close_finished_events`, `projection_cleanup` and `load_analytics_choices`), and the scheduled jobs' line, last. Besides those:
+Follow "The first release of finance and the events overhaul" in `docs/develop/deploy.rst`, then "Checks after a release". They have the backup, the private files, the commands to run once (`load_terms`, `import_wpi_ids`, `close_finished_events`, `clear_old_call_times`, `projection_cleanup` and `load_analytics_choices`), and the scheduled jobs' line, last. Besides those:
 - [ ] Merge `claudes-plan` into `master`.
 - [ ] After the migrations, run `python manage.py buildwatson meetings.Meeting` once.
 - [ ] Compare finance's report totals with the rehearsal's.
@@ -118,7 +118,7 @@ Follow "The first release of finance and the events overhaul" in `docs/develop/d
 - [ ] Delete the old remote branches and close the stale pull requests (Dependabot, pyup, the old feature branches), and deal with the Dependabot alerts.
 - [ ] Dead code: delete the empty `spotify` and `pages` apps once production has migrated (`dead-code-cleanup.md`, phases 3 and 7).
 - [ ] Settle where branches come from after the deploy. It isn't decided.
-- [ ] Delete the commands that ran once and their tests: `close_finished_events` (`events-overhaul.md`, M12) and `projection_cleanup`.
+- [ ] Delete the commands that ran once and their tests: `close_finished_events` (`events-overhaul.md`, M12), `clear_old_call_times` (`crew-invites.md`, Phase 1) and `projection_cleanup`.
 
 ## Long-term projects, after the deploy
 Slack integration (including the old TODO to add new active members to the active channel, `accounts/views.py`), Snipe-IT integration, prices, wear and depreciation worked out from the gear in it (`pricing.md`, which lists everything that waits), SharePoint integration, the event intake forms, quoting on the web, moving to PostgreSQL, moving to RHEL 9 with a newer Python and WeasyPrint (and the rest of the PDFs onto WeasyPrint), LNLDB as the sign-in for Snipe-IT, the wiki and Vaultwarden, email alias management, an MCP server for LNLDB, and TF tickets. Event series (`event-series.md`) stays parked.

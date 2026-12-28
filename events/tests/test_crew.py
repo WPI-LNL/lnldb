@@ -19,7 +19,7 @@ from data.tests.util import ViewTestCase
 from events import (checkin, crew, edits, groups, home, interest, jobs, reminders, reports, surveys, tell,
                     workflow)
 from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, EventGroup, EventKind,
-                           Hours)
+                           Hours, Position)
 from events.states import State
 from events.lists import needs_chief
 from events.notices import tell_crew
@@ -1119,3 +1119,36 @@ class NoLeadJobQueryTests(Categories, TestCase):
         two = asked()
         add(3)
         self.assertEqual(asked(), two)
+
+
+class OldCallTimeTests(TestCase):
+    """The one-time clean-up of the call times migration 0046 copied from the old required setup box."""
+
+    def test_clears_only_rows_still_to_come_and_tells_nobody(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from reversion.models import Version
+        now, day = timezone.now(), datetime.timedelta(days=1)
+        person, called = UserFactory.create(), now + 3 * day
+        past = Event2019Factory.create(datetime_start=now - 2 * day, datetime_end=now - day)
+        coming = Event2019Factory.create(datetime_start=now + 2 * day, datetime_end=now + 3 * day)
+        group = EventGroup.objects.create(name='Spring Weekend', payer=OrgFactory.create())
+        later = Event2019Factory.create(datetime_start=now + 5 * day, datetime_end=now + 6 * day)
+        groups.join(later, group, person)
+        done = EventGroup.objects.create(name='Fall Weekend', payer=OrgFactory.create())
+        groups.join(Event2019Factory.create(datetime_start=now - 9 * day, datetime_end=now - 8 * day), done, person)
+        kept = [crew_row(event=past, person=person, call_time=called), crew_row(group=done, call_time=called),
+                crew_row(event=coming, person=person)]
+        cleared = [crew_row(event=coming, tier='chief', person=person, call_time=called),
+                   crew_row(group=group, call_time=called)]
+        mail.outbox = []
+        out = StringIO()
+        call_command('clear_old_call_times', '--dry-run', stdout=out)
+        self.assertEqual((out.getvalue().strip(), Position.objects.filter(call_time__isnull=False).count()),
+                         ('Would clear 2 call times.', 4))
+        call_command('clear_old_call_times', stdout=out)
+        self.assertIn('Cleared 2 call times.', out.getvalue())
+        self.assertEqual([Position.objects.get(pk=row.pk).call_time for row in cleared], [None, None])
+        self.assertEqual([Position.objects.get(pk=row.pk).call_time for row in kept], [called, called, None])
+        self.assertEqual(Version.objects.get_for_object(cleared[0]).first().revision.comment, 'Cleared an old call time')
+        self.assertEqual(mail.outbox, [])

@@ -1,6 +1,6 @@
 # Calendar invites for crew
 
-Asked 2026-12-18. Status: **questions answered 2026-12-28, Phase 1 next.** Nothing built.
+Asked 2026-12-18. Status: **Phase 1 built 2026-12-28; Phase 2 next.**
 
 ## Goal
 
@@ -150,4 +150,5 @@ Last review, 2026-12-28:
 
 - 2026-12-18: plan drafted after a read-only look at the local data. Waiting for answers.
 - 2026-12-18: *Add to my calendar* for anyone added (Q8, phase 5).
-- 2026-12-28: questions answered and the plan reviewed once more (Decisions). Groups can have crew now, with one report for the group.
+- 2026-12-28: questions answered and the plan reviewed once more (Decisions).
+- 2026-12-28: Phase 1 built. `python manage.py clear_old_call_times` (`--dry-run` first) clears call times on crew rows of events not yet started and of groups with an event still to come, saving each with a history entry and telling nobody. It is a step in `docs/develop/deploy.rst`, and is deleted with the other one-time commands after the deploy (`deploy.md`). Test: `events.tests.test_crew.OldCallTimeTests`. Groups can have crew now, with one report for the group.

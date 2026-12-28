@@ -462,6 +462,7 @@ On the day:
        python manage.py load_terms
        python manage.py import_wpi_ids                          # lists only; --save writes
        python manage.py close_finished_events --dry-run
+       python manage.py clear_old_call_times --dry-run          # then without --dry-run
        python manage.py projection_cleanup list events.csv      # then "move events.csv"
        python manage.py load_analytics_choices <file> --dry-run
 
