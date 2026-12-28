@@ -232,8 +232,12 @@ TYPED_AS_IT_GOES = ('agenda', 'minutes', 'minutes_private')
 def autosave(request, mtg_id):
     """Save one of the agenda and minutes boxes of an open Edit page, a few seconds after the last key, so the Secretary
     can take minutes here during the meeting. Refused, saving nothing, when someone else changed that box since the page
-    was opened or last saved it. It leaves no history: pressing Save does, as it would without this. What the page saved
-    is remembered as its own (``data.since_opened``), so Save doesn't hold back over it."""
+    was opened or last saved it. It leaves no history: pressing Save does, as it would without this.
+
+    The page remembers what it saved, not the session, so two pages open at once don't take each other's saves for
+    someone else's: the answer is the box's new mark, which the page puts in its hidden ``opened`` box
+    (``data.since_opened``), so Save afterwards doesn't hold back over it either. ``tried`` is the last text the page sent,
+    which counts as its own when the answer to that send was lost."""
     import json
     from django.http import JsonResponse
     from data.since_opened import mark
@@ -249,20 +253,17 @@ def autosave(request, mtg_id):
         opened = json.loads(request.POST.get('opened') or '{}')
     except ValueError:
         opened = {}
-    page = opened.get('page') if isinstance(opened, dict) else None
-    if not page:
+    if not isinstance(opened, dict) or name not in opened:
         return JsonResponse({'error': "This page can't save as you type. Press Save."}, status=400)
-    last, mine = request.session.get('saved_from', (None, {}))
-    mine = mine if last == page else {}
+    tried = request.POST.get('tried')
     with transaction.atomic():
         now = mark(Meeting.objects.select_for_update().values_list(name, flat=True).get(pk=meeting.pk))
-        if now not in (opened.get(name), mine.get(name)):
+        if now != opened[name] and (tried is None or now != mark(tried)):
             return JsonResponse({'error': "Someone else changed %s since you opened this page, so what you type here "
                                           "isn't saved. Copy it, then open the page again." % form[name].label.lower()},
                                 status=409)
         Meeting.objects.filter(pk=meeting.pk).update(**{name: text})  # update(): a version every few seconds is no history
-    request.session['saved_from'] = [page, {**mine, name: mark(text)}]
-    return JsonResponse({'saved': True})
+    return JsonResponse({'saved': True, 'mark': mark(text)})
 
 
 @login_required

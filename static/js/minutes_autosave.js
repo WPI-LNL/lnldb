@@ -1,7 +1,8 @@
 /* Saves the agenda and minutes boxes of Edit meeting as they are typed, three seconds after the last key
    (meetings.views.autosave), so the Secretary can take minutes here during the meeting rather than in another program.
    Only on Edit: the form says where to send them (data-autosave-url). A line under each box says whether it is saved.
-   The server refuses a box someone else changed since the page was opened, and then nothing more is sent for it.
+   The server refuses a box someone else changed since the page was opened, and then nothing more is sent for it. What
+   the page saved goes into its hidden "opened" box, so it is never taken for someone else's change, in another tab too.
    Leaving the page with a box not saved yet asks first. */
 (function () {
     'use strict';
@@ -11,14 +12,25 @@
         var form = document.querySelector('form[data-autosave-url]');
         if (!form) { return; }
         var url = form.getAttribute('data-autosave-url');
+        var opened = form.querySelector('input[name="opened"]');
+        if (!opened) { return; }
         var boxes = [], leaving = false;
+
+        /* The page's own record of what each box held (data/since_opened.py): once a box is saved here, what it holds
+           is this page's, so a later save, here or with Save changes, isn't taken for someone else's change. */
+        function remember(name, mark) {
+            var marks = JSON.parse(opened.value || '{}');
+            marks[name] = mark;
+            opened.value = JSON.stringify(marks);
+        }
 
         function at(when) {
             return new Date(when).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
         }
 
         function watch(area) {
-            var box = {area: area, name: area.name, saved: area.value, timer: null, stopped: false, sending: false};
+            var box = {area: area, name: area.name, saved: area.value, tried: null, timer: null, stopped: false,
+                       sending: false};
             var said = document.createElement('p');
             said.className = 'lnl-autosave-status text-body-secondary small mt-1';
             said.setAttribute('role', 'status');
@@ -37,9 +49,11 @@
                 box.sending = true;
                 var data = new FormData();
                 data.append('csrfmiddlewaretoken', form.querySelector('[name="csrfmiddlewaretoken"]').value);
-                data.append('opened', (form.querySelector('[name="opened"]') || {}).value || '');
+                data.append('opened', opened.value);
                 data.append('field', box.name);
                 data.append('text', now);
+                if (box.tried !== null) { data.append('tried', box.tried); }  // its answer may have been lost
+                box.tried = now;
                 fetch(url, {
                     method: 'POST', body: data, credentials: 'same-origin',
                     signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined
@@ -47,6 +61,8 @@
                     return answer.json().catch(function () { return {}; }).then(function (body) {
                         if (answer.ok && body.saved) {
                             box.saved = now;
+                            box.tried = null;
+                            remember(box.name, body.mark);
                             said.textContent = 'Saved at ' + at(Date.now()) + '.';
                         } else if (body.error) {
                             if (answer.status === 409) { box.stopped = true; }

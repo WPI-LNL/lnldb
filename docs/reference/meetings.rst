@@ -44,8 +44,9 @@ How it works
   three seconds after the last key (``views.autosave``, ``static/js/minutes_autosave.js``, ``forms.MinutesEditor``),
   with a line under the box saying when, so the Secretary can type them during the meeting. Members see what is saved
   as it is saved. A box someone else changed since the page was opened is refused and the line says so; the rest of the
-  page still saves with *Save changes*, which doesn't count what the page saved itself as someone else's change
-  (``data.since_opened``). Saving as you type leaves no history; *Save changes* adds it. Closed minutes save this way
+  page still saves with *Save changes*, which doesn't count what the page saved itself as someone else's change: each
+  save hands back the box's new mark, which the page keeps in its hidden ``opened`` box (``data.since_opened``), so two
+  pages open at once in one browser don't mistake each other's saves. Saving as you type leaves no history; *Save changes* adds it. Closed minutes save this way
   only for those who may read them. Add meeting has no saving as you type, since there is no meeting yet.
 - **A file's own page** (``forms.MtgAttachmentEditForm``) renames it, replaces it, and opens or closes it.
   It names the file as it was uploaded, as a link to its download page, never by where it is stored, and an empty file
