@@ -121,7 +121,6 @@ urlpatterns = [
     re_path(r'^crew-wanted/$', interest_views.open_positions, name="open-positions"),
     re_path(r'^crew-wanted/(?P<position_id>[0-9]+)/ask/$', interest_views.ask, name="ask-for-position"),
     re_path(r'^crew-wanted/(?P<position_id>[0-9]+)/$', interest_views.choose, name="position-candidates"),
-    re_path(r'^crew-wanted/chief/(?P<event_id>[0-9]+)/$', interest_views.ask, name="ask-to-chief"),
     re_path(r'^calls/$', call_views.call_list, name="calls"),
     re_path(r'^calls/new/$', call_views.call_edit, name="call-new"),
     re_path(r'^calls/(?P<id>[0-9]+)/$', call_views.call, name="call"),

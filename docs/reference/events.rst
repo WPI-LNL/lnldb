@@ -266,13 +266,13 @@ check-in has closed. It is worked out from the check-ins and hours, never stored
 **Crew wanted** (``events/interest.py``, at ``/db/events/crew-wanted/``, the tab once called Open positions, with no redirect from its old address) shows the crew chief calls out now at the
 top (``calls.current``: published and open ones, with for exec drafts and closed calls with an event still to come,
 and the number of answers; members see whether they answered), with *All calls* and *New call* for exec in the tab
-row. Below them it lists the wanted rows on confirmed events, and a chief an event is missing,
-for each department it books that no chief covers and no chief is wanted for already, until the last part of the event
-is over. An event with no chief that books nothing is offered one too (Projection's, for a film). Only kinds that need
-crew count, and only events the reader can see. Asking for a missing chief makes the wanted row. An event in a
-published or open crew chief call (below) offers *Crew chief* as a link to the call instead of its chief rows, and
-asking for one sends them there; once the call closes, its missing chiefs are offered here again
-(``interest.calls_for``). Exec can still give a chief's row to someone who asked before the call. Members ask with a note, and see only their own asking. People
+row. Below them it lists only what someone posted (``docs/plans/crew-posting.md``): the crew rows with nobody in
+them on confirmed events, until the last part of the event is over. An event missing a chief isn't listed until
+someone posts the chief's row; the *Needs a chief* list is where gaps are found. Only kinds that need crew count, and
+only events the reader can see. The partition switch picks Event Production, Projection or both, remembered as the
+event list remembers it. An event in a published or open crew chief call (below) offers *Crew chief* as a link to the
+call instead of its posted chief rows, and asking for one sends them there; once the call closes, they are asked for
+here again (``interest.calls_for``). Exec can still give a chief's row to someone who asked before the call. Members ask with a note, and see only their own asking. People
 with ``events.see_crew_interest`` (exec and AVPs) see who asked, how often each has done the job, what else they are on
 that week and their valid trainings, and give it to one of them, which takes ``events.assign_positions``. Someone who
 isn't usually a crew chief is marked, and giving them a chief's row takes ticking *Assign them anyway*.
@@ -1297,8 +1297,8 @@ Calendar entries
 .. automodule:: events.entries
     :members:
 
-Open positions
---------------
+Crew wanted
+-----------
 .. automodule:: events.interest
     :members:
 

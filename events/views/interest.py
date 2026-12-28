@@ -10,7 +10,7 @@ from django.views.decorators.http import require_POST
 from accounts.perms import open_profiles
 from events import interest
 from events.forms import ChooseForm
-from events.models import BaseEvent, Position, PositionInterest
+from events.models import Position, PositionInterest
 from events.tell import link_to, tell
 from events.visibility import can_view
 from helpers.revision import set_revision_comment
@@ -19,25 +19,26 @@ from helpers.revision import set_revision_comment
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 def open_positions(request):
-    """*Crew wanted*: the crew chief calls out now, then everything else wanted on the confirmed events someone can see,
-    which they ask for here."""
+    """*Crew wanted*: the crew chief calls out now, then the rows posted on the confirmed events someone can see, which
+    they ask for here, for Event Production, Projection or both (the partition switch, remembered as the event list
+    remembers it)."""
     from events import calls
-    return render(request, 'open_positions.html', {
-        'calls': calls.current(request.user), 'events': interest.openings(request.user),
-        'sees': request.user.has_perm('events.see_crew_interest')})
+    from events.views.list import _remember_projection, _remembered_projection
+    away = _remembered_projection(request)
+    if away:
+        return away
+    return _remember_projection(request, render(request, 'open_positions.html', {
+        'calls': calls.current(request.user), 'events': interest.openings(request.user, request.GET.get('projection')),
+        'sees': request.user.has_perm('events.see_crew_interest')}))
 
 
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 @require_POST
-def ask(request, position_id=None, event_id=None):
-    """Say you are interested in a wanted row, change your note, or take it back (``withdraw``). ``event_id`` asks to be
-    crew chief of an event that is missing one, for the ``department`` posted."""
-    if position_id is not None:
-        position = get_object_or_404(Position, pk=position_id, event__isnull=False)
-        event = position.event
-    else:
-        position, event = None, get_object_or_404(BaseEvent, pk=event_id)
+def ask(request, position_id):
+    """Say you are interested in a wanted row, change your note, or take it back (``withdraw``)."""
+    position = get_object_or_404(Position, pk=position_id, event__isnull=False)
+    event = position.event
     if not can_view(request.user, event):
         raise PermissionDenied
     if 'withdraw' in request.POST:
@@ -45,18 +46,9 @@ def ask(request, position_id=None, event_id=None):
         messages.info(request, "Taken back.")
         return HttpResponseRedirect(reverse('events:open-positions') + '#event-%d' % event.pk)
     call = interest.calls_for([event]).get(event.pk)
-    if call and (position is None or position.is_chief):
+    if call and position.is_chief:
         messages.error(request, "Crew chiefs for %s are asked in %s. Answer there." % (event, call))
         return HttpResponseRedirect(reverse('events:call-answer', args=[call.pk]))
-    if position is None:
-        department = interest.department_from(request.POST.get('department'))
-        # Someone may have asked a moment ago, which made the row
-        wanted = event.positions.filter(tier=Position.CHIEF, person__isnull=True)
-        position = (wanted.filter(areas__category=department) if department else wanted).first()
-        if position is None and not interest.wants_chief(event, department):
-            messages.error(request, "%s isn't looking for a crew chief." % event)
-            return HttpResponseRedirect(reverse('events:open-positions'))
-        position = position or interest.missing_chief(event, department)
     if not interest.is_open(position):
         messages.error(request, "That position has just been filled.")
     else:

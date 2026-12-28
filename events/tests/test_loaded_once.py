@@ -182,22 +182,16 @@ class LoadedOnce(GrowingPages):
         self.coming(group=group)
         self.assertFalse(groups.sees_all(self.user, group, events))
 
-    def test_homes_wanted_crew_are_the_open_positions_less_the_missing_chiefs(self):
+    def test_crew_wanted_lists_only_posted_rows(self):
         self.allow('view_events')
         for _ in range(2):
             event = self.coming(kind=EventKind.for_purpose(EventKind.Purpose.DEFAULT))
             self.book(event)  # Sound is booked and has no chief, which only the whole list says
             crew_row(event=event, departments=[self.sound])
 
-        def wanted(found):
-            return [(each['event'], [(o.position, o.job, o.interested) for o in each['openings'] if o.position])
-                    for each in found]
-        everything, rows = interest.openings(self.user), interest.openings(self.user, rows_only=True)
-        self.assertEqual(wanted(rows), wanted(everything))
-        self.assertTrue(all(o.position for each in rows for o in each['openings']))
-        self.assertTrue(any(o.position is None for each in everything for o in each['openings']))
-        self.assertLess(asked(lambda: interest.openings(self.user, rows_only=True)),
-                        asked(lambda: interest.openings(self.user)))
+        found = interest.openings(self.user)
+        self.assertEqual(len(found), 2)
+        self.assertTrue(all(o.position for each in found for o in each['openings']))  # no line for the missing chief
 
     def test_a_calendars_page_works_out_its_choices_once(self):
         self.allow('view_events', 'list_mtgs')

@@ -1,6 +1,6 @@
 # Posting what is wanted on Crew wanted
 
-Status: Planned 2026-12-28; nothing built. Waiting for the maintainer to read it.
+Status: Phase 1 built 2026-12-28; waiting for review.
 
 ## What was asked
 
@@ -55,3 +55,4 @@ Phase 1 alone leaves exec posting chiefs from the Crew tab until Phase 2, so the
 ## Progress
 
 - 2026-12-28: Planned with the maintainer.
+- 2026-12-28: **Phase 1 built.** `interest.openings(user, projection)` lists only events with a crew row nobody is in, and reads only what that needs (the rows, who asked, the booked services for the line under the name). A posted chief row of an event in an open call still links to the call; an unposted gap in a call isn't listed, since the calls are at the top of the page anyway. Gone: the made-up chief lines, `events:ask-to-chief`, `interest.wants_chief`, `Opening.department` and `openings`' `rows_only`. `missing_chiefs`, `missing_chief` and `department_from` stay for Phase 2's Post button. Crew wanted has the partition switch, remembered in the same cookie as the event list, and Home's *Crew wanted* asks for Event Production's side. Until Phase 2, posting is leaving the person empty on Edit crew, which the help page says.

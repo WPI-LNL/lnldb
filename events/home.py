@@ -159,13 +159,12 @@ def _missing_chief_soon(user, now, days):
 
 
 def _crew_wanted(user):
-    """ The VP's crew gaps: Event Production's events with wanted crew rows nobody fills yet (the Crew wanted page,
-    less missing chiefs, which have their own section). """
+    """ The VP's crew gaps: Event Production's events with wanted crew rows nobody fills yet (the Crew wanted page). """
     from events import interest
     rows = []
-    for each in interest.openings(user, rows_only=True):
+    for each in interest.openings(user, 'hide'):
         wanted = [opening for opening in each['openings'] if opening.position is not None]
-        if wanted and each['event'].kind.purpose != EventKind.Purpose.FILM:
+        if wanted:
             rows.append({'event': each['event'], 'jobs': [o.job for o in wanted],
                          'asked': sum(o.interested for o in wanted)})
     return rows

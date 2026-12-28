@@ -1,8 +1,9 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags projection_marks %}
 {% comment %}
-    Crew wanted: the crew chief calls out now (events.calls.current), then what else is wanted on confirmed events,
-    crew chiefs and assigned crew, where members say they want it (events/views/interest.py).
+    Crew wanted: the crew chief calls out now (events.calls.current), then the crew rows posted on confirmed events,
+    crew chiefs and assigned crew, where members say they want it (events/views/interest.py), for one side of the
+    partition or both.
 {% endcomment %}
 
 {% block title %}Crew wanted | Lens and Lights at WPI{% endblock %}
@@ -31,6 +32,7 @@
         </section>
         <h2 class="lnl-section-title">Everything else wanted</h2>
     {% endif %}
+    <div class="lnl-filters d-print-none"><div class="lnl-filter">{% include 'partials/_projection_filter.html' %}</div></div>
     {% projection_rows events as films %}
     {% for item in events %}{% with event=item.event %}
         <section class="card mb-3 lnl-form-page {{ event|projection_class:films }}" id="event-{{ event.pk }}">
@@ -50,9 +52,8 @@
                         {% else %}
                         <details class="lnl-opening-ask">
                             <summary class="btn btn-outline-secondary">{% if opening.mine %}Change note{% else %}I'm interested{% endif %}</summary>
-                            <form method="post" action="{% if opening.position %}{% url 'events:ask-for-position' opening.position.pk %}{% else %}{% url 'events:ask-to-chief' event.pk %}{% endif %}">
+                            <form method="post" action="{% url 'events:ask-for-position' opening.position.pk %}">
                                 {% csrf_token %}
-                                {% if opening.department %}<input type="hidden" name="department" value="{{ opening.department.pk }}">{% endif %}
                                 <label class="form-label" for="note-{{ event.pk }}-{{ forloop.counter }}">Note for exec, if you like</label>
                                 <div class="d-flex flex-wrap gap-2">
                                     <input class="form-control" id="note-{{ event.pk }}-{{ forloop.counter }}" name="note" maxlength="255" value="{{ opening.mine.note }}">
@@ -67,6 +68,6 @@
             </ul>
         </section>
     {% endwith %}{% empty %}
-        <p class="lnl-empty-state">Nothing open. Every confirmed event is crewed.</p>
+        <p class="lnl-empty-state">Nothing posted{% if request.GET.projection == 'hide' %} for Event Production{% elif request.GET.projection == 'only' %} for Projection{% endif %}. A crew chief posts a position by leaving its person empty on the event's crew.</p>
     {% endfor %}
 {% endblock %}
