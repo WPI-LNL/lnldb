@@ -308,7 +308,7 @@ A person's WPI ID (``User.student_id``) is how a card swipe at check-in finds th
   The account's username is the person's ``onPremisesSamAccountName``, as a login's is, so their first login finds the
   account the picker made (ignoring case) instead of making a second; someone without one can't log in through WPI and
   isn't offered. An account that already had the username is left alone, since it may be someone else's.
-  When two people found have the same name, each shows with their username. The picker asks the directory only when nobody here matches, three letters or more were typed and the request is
+  When two people found have the same name, each shows with their username. The name put in the box while the arrow keys move through the list is plain text (``get_result``), so a nickname's quotes show as quotes. The picker asks the directory only when nobody here matches, three letters or more were typed and the request is
   the box's own (jQuery's ``X-Requested-With`` header; the address opened any other way searches accounts only), and a search
   that found nobody is remembered for five minutes, because the page waits while the directory answers.
 - **Once, for accounts made before:** ``python manage.py import_wpi_ids``, run on the server, which has the Graph

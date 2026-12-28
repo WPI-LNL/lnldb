@@ -121,6 +121,11 @@ class UserLookup(LookupChannel):
         prefetch_related_objects(people, 'groups')  # each one picked is shown with their groups
         return people
 
+    def get_result(self, obj):
+        """What the box shows while the arrow keys are on a name: plain text, which the picker puts in as text, so a
+        nickname's quotes aren't shown as &quot;."""
+        return shown_name(obj)
+
     def format_match(self, obj):
         return self.format_item_display(obj)
 
@@ -180,6 +185,11 @@ class MemberLookup(LookupChannel):
         active = Group.objects.filter(user=OuterRef('pk'), roles__role=Role.ACTIVE)
         return tell_apart(text_matches(people, terms, NAME_FIELDS).annotate(is_prioritized=Exists(active)).order_by(
             '-is_prioritized', 'last_name', 'first_name', 'class_year')[:LIMIT])
+
+    def get_result(self, obj):
+        """What the box shows while the arrow keys are on a name: plain text, which the picker puts in as text, so a
+        nickname's quotes aren't shown as &quot;."""
+        return shown_name(obj)
 
     def format_match(self, obj):
         return self.format_item_display(obj)

@@ -85,6 +85,16 @@ class SameNameTests(ViewTestCase):
                 self.assertIn('<strong>Pat Example [pexample2]</strong>', page)
                 self.assertIn('<strong>Pat Other</strong>', page)  # nobody else has this name
 
+    def test_the_box_gets_a_nickname_as_plain_text(self):
+        self.active.user_set.add(User.objects.create(username='pexample', first_name='Pat', nickname='Patch',
+                                                     last_name='Example'))
+        for channel in ('Users', 'Attendees', 'Members'):
+            with self.subTest(channel=channel):
+                row, = [row for row in self.client.get('/db/lookups/ajax_lookup/' + channel, {'term': 'pat'}).json()
+                        if 'Example' in row['value']]
+                self.assertEqual(row['value'], 'Pat "Patch" Example')  # put in the box with .val(), as text
+                self.assertIn('&quot;Patch&quot;', row['match'])  # the menu row is HTML, so stays escaped
+
     def test_a_name_is_escaped_with_its_username(self):
         for username in ('one', 'two'):
             User.objects.create(username=username, first_name='<b>Pat', last_name='Example')
