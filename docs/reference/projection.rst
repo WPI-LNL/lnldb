@@ -56,7 +56,9 @@ How it works
   or a format), makes placeholders, ``Film TBD #1`` and so on (``Film TBD`` alone), with no film. With a name for the
   showings (*CS Social Movie*) each run is a film showing too (``film_showings.run_for``), not advertised and with the
   name as its presents line: its events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is
-  known (F32). Each week's showings go in a group under the program, if one is given, and are confirmed if asked and
+  known (F32). The program is picked from a dropdown, as on the event and group forms, so a mistyped name can't start a
+  second one; *A new program…* in it opens a box for a new one's name, made when the showings are. Each week's showings
+  go in a group under the program, if one is given, and are confirmed if asked and
   allowed. LNL's own bill nobody. A week with a film books its format (below), and step one's service is booked on
   another organization's on top, unless it is the same. Another organization's are billed to it in bulk at the default
   price list, with the showing rights, if LNL gets them, as a rental without LNL's fee on each week's first showing. The

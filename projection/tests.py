@@ -10,13 +10,14 @@ from events.tests.generators import (CategoryFactory, LeadFactory, Event2019Fact
                                      ServiceFactory, ServiceInstanceFactory, UserFactory)
 from events import pricing
 from events.crew import categories_on
-from events.models import (Organization, Event2019, EventKind, Pricelist, Projection, ServicePrice, get_host,
+from events.models import (Organization, Program, Event2019, EventKind, Pricelist, Projection, ServicePrice, get_host,
                            events_with_projection)
 from django.utils import timezone
 from . import models, forms, views
 import datetime
 import logging
 from unittest import mock
+from urllib.parse import urlencode
 
 
 # Disable annoying permission warnings
@@ -573,6 +574,27 @@ class ProjViewTest(ViewTestCase):
         self.client.post(reverse('projection:add-films') + query, data)
         self.assertEqual(sorted(Event2019.objects.values_list('event_name', flat=True)),
                          ['LNL Presents: Dune #1', 'LNL Presents: Dune #2', 'LNL Presents: Dune #3'])
+
+    def test_the_program_is_picked_from_a_list_or_made_on_purpose(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
+        fall = Program.objects.create(name='B29 Films')
+        details = {'showing': 'lnl', 'contact': self.user.pk, 'location': LocationFactory().pk, 'days': 'saturday',
+                   'date_first': '2030-01-05', 'date_second': '2030-01-05', 'time': '20:00'}
+        week = {'form-TOTAL_FORMS': 1, 'form-INITIAL_FORMS': 1, 'form-0-date': '2030-01-05', 'form-0-name': 'Dune',
+                'form-0-saturday': 'on'}
+
+        def add(**chosen):
+            url = '%s?%s' % (reverse('projection:add-films'), urlencode(dict(details, **chosen)))
+            self.assertRedirects(self.client.post(url, week), reverse('projection:add-films') + '?made=1')
+            return Event2019.objects.latest('pk').program
+
+        self.assertEqual(add(program=fall.pk, new_program='Typed, then not wanted'), fall)
+        self.assertIsNone(add())
+        self.assertEqual(add(program='new', new_program='b29 films'), fall)  # already there
+        self.assertEqual(add(program='new', new_program='C30 Films').name, 'C30 Films')
+        self.assertEqual(Program.objects.count(), 2)
+        self.assertIn('new_program', forms.BulkCreateForm(data=dict(details, program='new')).errors)
+        self.assertIn('program', forms.BulkCreateForm(data=dict(details, program='B29 Flims')).errors)
 
     def test_films_for_a_client_follow_the_price_list_and_carry_the_rights(self):
         service = ServiceFactory(category=CategoryFactory(name="Projection", is_projection=True), base_cost=50)

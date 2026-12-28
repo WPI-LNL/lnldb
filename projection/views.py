@@ -212,9 +212,11 @@ def bulk_projection(request):
     filled = formset(request.POST or None, initial=weeks)
     if filled.is_valid():  # never before it is sent
         basics, out, program = basicinfoform.cleaned_data, [], None
-        if basics.get('program'):
-            program = Program.objects.filter(name=basics['program']).first() \
-                or Program.objects.create(name=basics['program'])
+        if basics['new_program']:
+            program = Program.objects.filter(name__iexact=basics['new_program']).first() \
+                or Program.objects.create(name=basics['new_program'])
+        elif basics['program']:
+            program = Program.objects.get(pk=basics['program'])
         for form in filled:
             if form not in filled.deleted_forms:
                 out.extend(form.save_objects(request.user, basics, ip=request.META['REMOTE_ADDR'], program=program))

@@ -20,6 +20,7 @@
     {% permission request.user has 'events.bill_event' %}
         {% billing_next_step event %}
     {% endpermission %}
+    <section class="lnl-section lnl-form-page">
     <div class="lnl-section-head">
         <h2 class="lnl-section-title">Price breakdown</h2>
         {% if not event.closed %}
@@ -69,6 +70,7 @@
         <a class="btn btn-outline-secondary" href="{% url 'events:reprice' event.id %}">Reprice</a>
     {% endpermission %}{% endif %}
     </div>
+    </section>
     {% if documents %}
         <div class="lnl-section-head" id="documents"><h2 class="lnl-section-title">Quotes and estimates</h2></div>
     {% include 'partials/_documents.html' with about=event sends=sends_documents %}

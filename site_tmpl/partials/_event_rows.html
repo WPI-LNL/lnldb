@@ -7,13 +7,13 @@
 <p class="lnl-empty lnl-section">No events yet.</p>
 {% else %}
 <div class="lnl-table-wrap lnl-section">
-    <table class="table table-hover lnl-table lnl-stack-table event-list">
+    <table class="table table-hover lnl-table lnl-stack-table event-list lnl-event-rows">
         <thead><tr>
             <th scope="col">Event</th>
             <th scope="col">When</th>
             <th scope="col">Location</th>
             <th scope="col">Status</th>
-            {% if leave %}<th scope="col"><span class="visually-hidden">Actions</span></th>{% endif %}
+            {% if leave %}<th scope="col" class="lnl-x-col"><span class="visually-hidden">Remove</span></th>{% endif %}
         </tr></thead>
         <tbody>
         {% projection_rows events as films %}
@@ -24,9 +24,9 @@
                 <td data-col="location" data-label="Location">{{ event.location }}</td>
                 <td data-col="state" data-label="Status">{{ event|off_mark }}{{ event.status }}</td>
                 {% if leave %}
-                    <td class="text-end" data-col="actions">
-                        <form method="post" action="{% url 'events:group-leave' event.pk %}">{% csrf_token %}
-                            <button class="btn btn-link text-danger px-0" type="submit" data-confirm-danger data-confirm="Take {{ event.event_name }} out of the group? It keeps its payer and location.">Take out</button></form>
+                    <td class="lnl-row-remove" data-col="tick">
+                        <form class="lnl-form-inline" method="post" action="{% url 'events:group-leave' event.pk %}">{% csrf_token %}
+                            <button class="btn btn-link text-danger lnl-x" type="submit" title="Take {{ event.event_name }} out of the group" aria-label="Take {{ event.event_name }} out of the group" data-confirm-danger data-confirm="Take {{ event.event_name }} out of the group? It keeps its payer and location.">&times;</button></form>
                     </td>
                 {% endif %}
             </tr>

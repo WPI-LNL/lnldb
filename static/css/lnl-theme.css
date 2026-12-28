@@ -1260,6 +1260,8 @@ tr.lnl-row-projection > *::after {
 /* A page that is one form: kept to a readable width, so a label and its box stay
    close together instead of a screen apart. */
 .lnl-form-page { max-width: 64rem; }
+/* A heading's buttons end where a table kept to that width does, not at the far side of the screen. */
+.lnl-section-head:has(+ .lnl-form-page) { max-width: 64rem; }
 
 /* The browser draws date pickers and scrollbars itself; tell it which mode we are in. */
 [data-bs-theme="dark"] { color-scheme: dark; }
@@ -1593,6 +1595,14 @@ span.flatpickr-weekday {
 /* Each category's extras table lines its price and how-many columns up with the others. */
 .lnl-extras-table { table-layout: fixed; }
 .lnl-extras-table .lnl-num { width: 7.5rem; }
+/* A program's page has a table for each group, so their columns take set widths and line up down the page. */
+@media print, screen and (min-width: 768px) {
+    .lnl-event-rows { table-layout: fixed; }
+    .lnl-event-rows th:nth-child(2) { width: 22rem; }
+    .lnl-event-rows th:nth-child(3) { width: 22%; }
+    .lnl-event-rows th:nth-child(4) { width: 8rem; }
+    .lnl-event-rows.event-list td[data-col="datetime_start"] { white-space: normal; }  /* one over several days is wider than its column */
+}
 @media (max-width: 575.98px) {
     .lnl-extras-table .lnl-num { width: 5rem; white-space: normal; }
     .lnl-extras-table .lnl-qty { width: 100%; }

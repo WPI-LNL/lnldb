@@ -681,7 +681,8 @@ Confirm step and a 2012 event's edit form, which add an event's services after t
 (the event page), the list at the left for editing one.
 
 ``lnl-form-page`` around a page that is one form keeps it to 64rem, so it stays readable. ``form_crispy.html`` and
-``mycrispy.html`` have it already. A form with its parts listed at the left takes ``lnl-form-with-nav`` instead, and a
+``mycrispy.html`` have it already. A section's heading straight before one stops at the same width, so its buttons end
+where the table does; with anything between them, put ``lnl-form-page`` around the whole section. A form with its parts listed at the left takes ``lnl-form-with-nav`` instead, and a
 table of lines takes the full width.
 
 A form sent back includes ``partials/_form_refused.html`` at its top, the red summary; the comment in it says what to pass.
