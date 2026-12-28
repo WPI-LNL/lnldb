@@ -464,6 +464,23 @@ class LetterEditorTests(ViewTestCase):
         self.client.post(self.url, dict(data, anyway='on'))
         self.assertEqual(Letter.objects.get(key='welcome').body, 'Hi {firstname}')
 
+    def test_two_people_with_a_letter_open_keep_what_each_changed(self):
+        from emails.models import Letter
+        self.may_edit()
+        opened = self.client.get(self.url).context['form'].opened_with
+        body = Letter.objects.get(key='welcome').body
+        Letter.objects.filter(key='welcome').update(subject='Theirs')
+        page = self.client.post(self.url, {'subject': 'Mine', 'body': body, 'opened': opened, 'save': ''})
+        self.assertContains(page, 'Theirs', status_code=409)
+        self.assertContains(page, 'value="Mine"', status_code=409)
+        self.assertEqual(Letter.objects.get(key='welcome').subject, 'Theirs')
+        self.client.post(self.url, {'subject': 'Mine', 'body': body, 'opened': page.context['form'].opened_with, 'save': ''})
+        self.assertEqual(Letter.objects.get(key='welcome').subject, 'Mine')
+        # Another box than the one changed since: both are kept
+        self.client.post(self.url, {'subject': 'Welcome to LNL!', 'body': body + ' More.', 'opened': opened, 'save': ''})
+        letter = Letter.objects.get(key='welcome')
+        self.assertEqual((letter.subject, letter.body.endswith(' More.')), ('Mine', True))
+
     def test_a_test_goes_to_the_editor_and_saves_nothing(self):
         from emails.models import Letter
         self.may_edit()

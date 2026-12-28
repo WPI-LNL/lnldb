@@ -241,8 +241,8 @@ def as_csv(report):
     """
     The report's tables as CSV text, one header row and one line per row.
 
-    A report with more than one table gets a first column naming the table
-    each line is from, so the whole thing still filters and pivots as one
+    A report with more than one table, or one with a title, gets a first column
+    naming the table each line is from, so the whole thing still filters and pivots as one
     sheet. Tables with columns of their own cannot share a header, so each is
     written as a block instead: its title, its header and its rows, then a
     blank line. So is each table of a report with a notice, which goes first, on
@@ -270,11 +270,11 @@ def as_csv(report):
             writer.writerow([])
         return out.getvalue()
 
-    several = len(report.sections) > 1
-    writer.writerow((['Section'] if several else []) + [c.label for c in report.columns])
+    named = len(report.sections) > 1 or any(section.title for section in report.sections)
+    writer.writerow((['Section'] if named else []) + [c.label for c in report.columns])
     for section in report.sections:
         for cells in lines(section):
-            writer.writerow(([csv_cell(section.title)] if several else []) + cells)
+            writer.writerow(([csv_cell(section.title)] if named else []) + cells)
     return out.getvalue()
 
 

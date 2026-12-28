@@ -10,12 +10,13 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from events import calls
+from events import calls, crew
 from events.forms import (CallAnswerForm, CallChoiceFormSet, CallOptionForm, CallQuestionFormSet, CrewCallForm,
                           OptionQuestionFormSet)
 from events.models import CallAnswer, CallChoice, CallOption, CrewCall
-from events.states import AGREED
+from events.states import AGREED, OFF
 from events.visibility import LISTED
+from helpers.challenges import still_here
 from helpers.revision import set_revision_comment
 
 MAKES = calls.MAKES
@@ -56,7 +57,23 @@ def call(request, id):
         return HttpResponseRedirect(reverse('events:call-answer', args=[item.pk]))
     return render(request, 'crew_call.html', {
         'call': item, 'cards': [calls.card(option) for option in calls.load(item.options.all())],
-        'moves': calls.MOVES[item.state], 'questions': item.questions.all(), 'answers': item.answers.count()})
+        'moves': calls.MOVES[item.state], 'questions': item.questions.all(),
+        'answers': item.answers.filter(still_here('person__')).count()})
+
+
+def _losing(request, *formsets):
+    """What members answered to the lines a save removes, for the page to ask about first: a sentence for each line, and
+    their keys, which its button sends back. Nothing once that button was pressed for the same lines. A deactivated
+    person's answer counts here, since it would be deleted too."""
+    found = {}
+    for line in (form.instance for formset in formsets for form in formset.deleted_forms if form.instance.pk):
+        ticks = isinstance(line, CallChoice)
+        count = line.answers.count() if ticks else line.replies.exclude(text='').count()
+        if count:
+            found['%s%d' % ('c' if ticks else 'q', line.pk)] = '%s: %d %s' % (
+                line, count, 'ticked it' if ticks else 'answered it')
+    keys = ' '.join(sorted(found))
+    return {} if keys == request.POST.get('losing', '') else {'losing': list(found.values()), 'losing_keys': keys}
 
 
 @login_required
@@ -65,10 +82,13 @@ def call_questions(request, id):
     """The questions asked once in a call. Each event's own are on its card."""
     item = get_object_or_404(CrewCall, pk=id)
     formset = CallQuestionFormSet(request.POST or None, instance=item)
+    losing = {}
     if request.method == 'POST' and formset.is_valid():
-        formset.save()
-        return HttpResponseRedirect(item.get_absolute_url())
-    return render(request, 'crew_call_questions.html', {'call': item, 'formset': formset})
+        losing = _losing(request, formset)
+        if not losing:
+            formset.save()
+            return HttpResponseRedirect(item.get_absolute_url())
+    return render(request, 'crew_call_questions.html', {'call': item, 'formset': formset, **losing})
 
 
 @login_required
@@ -110,14 +130,18 @@ def option_edit(request, id):
     form = CallOptionForm(data, files, instance=option, events=calls.events_in(item), item=item)
     choices = CallChoiceFormSet(data, instance=option, prefix='choices')
     questions = OptionQuestionFormSet(data, instance=option, prefix='questions')
-    if request.method == 'POST' and form.is_valid() and choices.is_valid() and questions.is_valid():
-        with transaction.atomic():
-            form.save()
-            choices.save()
-            questions.save()
-        return HttpResponseRedirect(option.call.get_absolute_url() + '#option-%d' % option.pk)
+    losing = {}
+    # Each checked whatever the others say, so a page sent back shows all there is to fix
+    if request.method == 'POST' and all([form.is_valid(), choices.is_valid(), questions.is_valid()]):
+        losing = _losing(request, choices, questions)
+        if not losing:
+            with transaction.atomic():
+                form.save()
+                choices.save()
+                questions.save()
+            return HttpResponseRedirect(option.call.get_absolute_url() + '#option-%d' % option.pk)
     return render(request, 'crew_call_option.html', {'option': option, 'call': option.call, 'form': form,
-                                                     'choices': choices, 'questions': questions})
+                                                     'choices': choices, 'questions': questions, **losing})
 
 
 @login_required
@@ -162,8 +186,14 @@ def call_delete(request, id):
 @login_required
 def answer(request, id):
     """A call as members see it: the cards they can see, and, while it is open, their answer, which they change until
-    it closes. Exec sees the same page, to check it."""
+    it closes. Exec sees the same page, to check it. An answer sent after it closed isn't kept, and the page shows what
+    was typed."""
     item = get_object_or_404(CrewCall, pk=id)
+    if request.method == 'POST' and item.state == CrewCall.CLOSED and request.user.has_perm('events.view_events') \
+            and crew.may_be_chief(request.user):
+        sent = CallAnswerForm(request.POST, call=item,
+                              options=calls.shown(calls.load(item.options.prefetch_related('questions'))))
+        return render(request, 'crew_call_late.html', {'call': item, 'typed': sent.typed()}, status=409)
     if not calls.can_read(request.user, item):
         raise Http404  # a draft, or one closed, is not for members
     options = calls.shown(calls.load(item.options.prefetch_related('questions')))
@@ -225,7 +255,10 @@ def answers(request, id):
                 calls.give(choice, person, tell=bool(request.POST.get('tell')))
                 messages.success(request, "%s is crew chief, %s, for %s.%s" % (
                     person, choice, choice.option, '' if request.POST.get('tell') else " Nobody has been told."))
-                if any(each.state not in AGREED for each in calls.events_of(choice.option)):
+                states = {each.state for each in calls.events_of(choice.option)}
+                if states <= set(OFF):
+                    messages.warning(request, "%s is canceled." % choice.option)
+                elif not states <= set(AGREED):
                     messages.warning(request, "%s isn't confirmed yet." % choice.option)
             except calls.Refused as refusal:
                 messages.error(request, str(refusal))

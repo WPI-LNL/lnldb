@@ -1,7 +1,9 @@
 """The PDF pages: workorders, bills, quotes and credits, alone and several in one file, who may open them, which
 files a page may pull in, and how many queries they take."""
+import contextlib
 import datetime
 import decimal
+import tempfile
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -68,6 +70,11 @@ class LinkTests(TestCase):
             event = Event2019Factory.create(event_name='Show', description='![logo](%s)' % description)
             pdf = PdfReader(BytesIO(views.generate_pdfs_standalone([event.pk])))
             self.assertEqual(sum(len(page.images) for page in pdf.pages), pictures, description)
+
+    def test_a_picture_is_drawn_wherever_the_site_was_started_from(self):
+        with tempfile.TemporaryDirectory() as elsewhere, contextlib.chdir(elsewhere):
+            pdf = PdfReader(views._xhtml2pdf('<p><img src="/static/img/pdf-lnl-logo.png"></p>'))
+        self.assertEqual(sum(len(page.images) for page in pdf.pages), 1)
 
 
 class PdfViewTest(TestCase):

@@ -5,6 +5,7 @@ import os
 from ajax_select import registry
 from ajax_select.views import ajax_lookup
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.http import FileResponse, Http404, HttpResponseNotModified, JsonResponse
 from django.shortcuts import render
@@ -175,16 +176,21 @@ def picture_upload(request):
     """A picture dropped or pasted into a Markdown box, for LNL members only: shrunk to WebP with its metadata gone, and
     kept as a ``Picture`` under a name nobody can guess. Answers as EasyMDE expects, with the address that goes in the
     text. Anyone who has the address can see the picture, which is what lets it show in an email."""
-    from data.images import compress
+    from data.images import NOT_A_PICTURE, check_picture, compress
     from data.models import Picture
     if not request.user.is_lnl:
         return JsonResponse({'error': "Only LNL members can add pictures."}, status=403)
     upload = request.FILES.get('image')
     if not upload or upload.size > LARGEST_PICTURE:
         return JsonResponse({'error': "Use a picture under 10 MB."}, status=400)
-    data = compress(upload.read(), (1600, 1600))
+    data = upload.read()
+    try:
+        check_picture(data)
+    except ValidationError as refusal:
+        return JsonResponse({'error': refusal.message}, status=400)
+    data = compress(data, (1600, 1600))
     if data is None:
-        return JsonResponse({'error': "Use a JPEG, PNG, WebP or GIF picture."}, status=400)
+        return JsonResponse({'error': NOT_A_PICTURE}, status=400)
     picture = Picture.objects.create(file=ContentFile(data, name=get_random_string(32) + '.webp'),
                                      uploaded_by=request.user)
     return JsonResponse({'data': {'filePath': reverse('picture', args=[picture.name])}})

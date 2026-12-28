@@ -31,11 +31,20 @@ def _font(size):
 
 
 def _wrap(draw, text, font, width):
-    """``text`` in lines no wider than ``width``. A word longer than a line stands alone."""
+    """``text`` in lines no wider than ``width``. A word longer than a line is cut to fit."""
+    def pieces(word):
+        while len(word) > 1 and draw.textlength(word, font=font) > width:
+            end = 1
+            while draw.textlength(word[:end + 1], font=font) <= width:
+                end += 1
+            yield word[:end]
+            word = word[end:]
+        yield word
+
     lines = []
     for paragraph in str(text).splitlines() or ['']:
         line = ''
-        for word in paragraph.split():
+        for word in (piece for word in paragraph.split() for piece in pieces(word)):
             trial = ('%s %s' % (line, word)).strip()
             if line and draw.textlength(trial, font=font) > width:
                 lines.append(line)

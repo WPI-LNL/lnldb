@@ -18,12 +18,13 @@ announce it yourself.
 4. `As members see it` shows the page they get.
 5. Click `Publish` when members can read it, then `Open for answers` when they can answer. `Close` stops the answers.
 
-Once a call is published, `Crew wanted` sends people to it for its events' crew chiefs, until it closes.
+Once a call is published, `Crew wanted` sends people to it for the departments they can tick, until it closes. If someone
+asked for one there before, you still see it beside the event.
 
 An event members can't see yet is left off their page until they can, and so is that part of a group. The card warns you.
 
 You can add an event while the call is open. Removing one, or a department or question on it, also deletes what members
-answered about it.
+answered about it. For a department or a question, the page says how many answered and asks again.
 
 Choose the crew chiefs
 ----------------------

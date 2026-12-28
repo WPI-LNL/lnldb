@@ -1,6 +1,7 @@
 """Pictures put in Markdown: who may upload one, what is kept, and that Markdown shows it."""
 import datetime
 from io import BytesIO
+from unittest import mock
 
 from django.contrib.auth.models import Group
 from django.core.files.base import ContentFile
@@ -30,6 +31,8 @@ class PictureTests(ViewTestCase):
         self.assertEqual(self.upload(a_picture()).status_code, 403)
         self.user.groups.add(Group.objects.get_or_create(name='Active')[0])
         self.assertEqual(self.upload(SimpleUploadedFile('a.png', b'not a picture')).status_code, 400)
+        with mock.patch('data.images.MOST_PIXELS', 100):
+            self.assertIn('too many pixels', self.upload(a_picture()).json()['error'])
         address = self.upload(a_picture()).json()['data']['filePath']
         self.assertRegex(address, r'^/db/pictures/[A-Za-z0-9]{32}\.webp$')
         # Anyone with the address sees it, and Markdown shows it as a picture

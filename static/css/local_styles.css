@@ -92,7 +92,7 @@ body>.djhj>.djhj-notification {
     max-width: 100%;
     height: auto;
     min-height: 50px;
-    margin: 0 25px 25px 0;
+    margin: 0;
     border-radius: 0;
     border-bottom: 2px solid var(--lnl-hijack-edge);
     background-color: var(--lnl-hijack);
@@ -106,6 +106,10 @@ body>.djhj>.djhj-notification {
 }
 
 body>.djhj>.djhj-notification>.djhj-actions { display: block; }
+
+/* Save stays above it, until it is hidden. The bar is taller on a phone, where its words wrap. */
+body:has(>.djhj:not([style*="none"])) .lnl-form-actions-sticky { bottom: 92px; }
+@media screen and (max-width: 767.98px) { body:has(>.djhj:not([style*="none"])) .lnl-form-actions-sticky { bottom: 116px; } }
 
 body>.djhj>.djhj-notification>.djhj-actions>.djhj-button {
     display: inline-block;

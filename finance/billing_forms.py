@@ -471,7 +471,7 @@ WORKTAG_FORMAT = re.compile(r'[0-9]+-[A-Z][A-Z]')
 
 def _fund_choices(*kept):
     """ The funds the client's own worktag form offers, after a blank, and those already on the bill or its event. """
-    return [('', '---------'), *workday_fund_choices(*kept)]
+    return [('', "Choose a fund"), *workday_fund_choices(*kept)]
 
 
 class BillWorktagForm(forms.Form):

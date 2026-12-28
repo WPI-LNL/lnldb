@@ -12,9 +12,11 @@
     <p class="text-body-secondary">Asked once in this call, of everyone who answers. The standard questions asked about each event are on each card.</p>
     <form method="post">
         {% csrf_token %}
+        {% include 'partials/_call_losing.html' %}
         {% formset_table formset add_label="Add a question" text="Question" kind="Answer" choices="Tick boxes, one per line" required="Required" %}
         <div class="mt-3">
             <button class="btn btn-primary" type="submit">Save changes</button>
+            {% if losing %}<button class="btn btn-danger" type="submit" name="losing" value="{{ losing_keys }}">Save and delete those answers</button>{% endif %}
             <a class="btn btn-outline-secondary" href="{{ call.get_absolute_url }}">Cancel</a>
         </div>
     </form>

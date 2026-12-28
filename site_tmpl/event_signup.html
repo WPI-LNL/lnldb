@@ -2,9 +2,9 @@
 {% load crispy_forms_tags static %}
 
 {% block title %}I'm coming | {{ event }} | Lens and Lights at WPI{% endblock %}
-{% block page_back %}{% include 'partials/_back_to_event.html' with back_tab='crew' %}{% endblock %}
+{% block page_back %}{% if opens %}{% include 'partials/_back_to_event.html' with back_tab='crew' %}{% else %}<a class="lnl-page-back" href="{{ back_url }}">&larr; My calls</a>{% endif %}{% endblock %}
 {% block page_title %}I'm coming{% endblock %}
-{% block page_sub %}<span class="d-none d-print-inline">{{ event }} · </span>{{ event.datetime_nice }}&nbsp;· {{ event.location }}{% endblock %}
+{% block page_sub %}<span{% if opens %} class="d-none d-print-inline"{% endif %}>{{ event }} · </span>{{ event.datetime_nice }}&nbsp;· {{ event.location }}{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-form-page">
@@ -14,7 +14,7 @@
         {% crispy form %}
         <div class="lnl-form-actions">
             <button type="submit" class="btn btn-primary">{% if mine %}Save changes{% else %}I'm coming{% endif %}</button>
-            <a class="btn btn-outline-secondary" href="{% url 'events:detail' event.pk %}#crew">Cancel</a>
+            <a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>
             {% if mine %}<button type="submit" name="cancel" value="1" class="btn btn-outline-danger" formnovalidate>I can't make it</button>{% endif %}
         </div>
     </form>

@@ -282,7 +282,8 @@ somebody set: a pull list's lines and LNL's fee on a multi-bill's gear aren't on
 is listed without its name. The page takes ``analytics.edit_analytics``. Parts that don't add up save
 only with a reason, and the parts saved take the place of any there were. *Let the rules decide* takes back what a
 person said, parts and all. A split charge whose price changes later is back on the list. A copied event keeps what a
-person said about its charges (``events.copying.charge_copied``).
+person said about its charges (``events.copying.charge_copied``). If somebody else changed the same box since the page was
+opened, the first save says what it is now and the next one goes through (``data/since_opened.py``).
 
 The Crew tab
 ------------

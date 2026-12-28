@@ -1,0 +1,10 @@
+{% comment %}
+    Asks before a save deletes what members answered to the lines it removes (events.views.calls._losing). The button
+    that goes ahead is at the bottom, beside Save changes: Enter in a box presses a form's first button.
+{% endcomment %}
+{% if losing %}
+    <div class="alert alert-warning" role="alert">
+        <strong>Not saved yet. Members answered these, and removing them deletes that.</strong> To go ahead, press the red button at the bottom.
+        <ul class="mb-0">{% for line in losing %}<li>{{ line }}</li>{% endfor %}</ul>
+    </div>
+{% endif %}

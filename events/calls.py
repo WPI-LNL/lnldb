@@ -20,8 +20,11 @@ from events.models import (HAS_PROJECTION, BaseEvent, CallAnswer, CallChoice, Ca
                            EventGroup, Position, Service)
 from events.states import AGREED, NOT_OFF, OFF, State
 from events.visibility import LISTED
+from helpers.challenges import still_here
 
 MAKES = 'events.make_crew_calls'
+#: The answers of a call that count: not a deactivated person's, though they are kept.
+HERE = still_here('answers__person__')
 #: The statuses in which members can read a call.
 READABLE = (CrewCall.PUBLISHED, CrewCall.OPEN)
 
@@ -293,7 +296,8 @@ def shown(options):
 def readable_calls(user):
     """The calls someone finds in the list, newest first, each with how many ``cards`` it has and how many ``answered``:
     every call for exec, otherwise those published or open, and the closed ones too for someone who reads the answers."""
-    found = CrewCall.objects.annotate(cards=Count('options', distinct=True), answered=Count('answers', distinct=True))
+    found = CrewCall.objects.annotate(cards=Count('options', distinct=True), answered=Count(
+        'answers', filter=HERE, distinct=True))
     if user.has_perm(MAKES):
         return found
     if not user.has_perm('events.view_events'):
@@ -308,7 +312,7 @@ def current(user):
     """The calls at the top of *Crew wanted*, newest first: those published or open, and for exec, drafts and closed
     ones with an event still to come, to choose from. Each has ``answered``, the number of answers, and ``mine``,
     whether this person has answered."""
-    found = CrewCall.objects.annotate(answered=Count('answers'))
+    found = CrewCall.objects.annotate(answered=Count('answers', filter=HERE))
     choosing = ()
     if user.has_perm(MAKES):
         now = timezone.now()
@@ -335,8 +339,9 @@ def waiting(user):
 
 
 def holders(choice):
-    """Who is crew chief of a choice's department now, on its event or its group's crew."""
-    return [row.person for row in item_of(choice.option).positions.all() if row.is_chief and row.person_id
+    """Who is crew chief of a choice's department now, on its event or its group's crew. A deactivated one isn't."""
+    return [row.person for row in item_of(choice.option).positions.all()
+            if row.is_chief and row.person_id and row.person.is_active
             and any(area.category_id == choice.department_id for area in row.areas.all())]
 
 
@@ -379,7 +384,7 @@ def results(call, options):
     they ticked in all), ``about``, their replies to the call's questions, and ``cards`` (what they ``ticked`` on each,
     with ``extra``, their replies to its questions); and ``by_choice``,
     each choice's answers, first come first."""
-    answers = list(call.answers.select_related('person').prefetch_related(
+    answers = list(call.answers.filter(still_here('person__')).select_related('person').prefetch_related(
         'replies__question', 'options__choices__department', 'options__option__event', 'options__option__group'))
     offered = {option.pk: {choice.pk for choice in choices_of(option)} for option in options}
     by_choice = {}
@@ -423,5 +428,5 @@ def answer_counts(user):
     """The open calls with how many have answered, for Home, to those who see the answers."""
     if not user.has_perm('events.see_crew_interest'):
         return []
-    found = CrewCall.objects.filter(status=CrewCall.OPEN).annotate(answered=Count('answers'))
+    found = CrewCall.objects.filter(status=CrewCall.OPEN).annotate(answered=Count('answers', filter=HERE))
     return [(call, call.answered) for call in found if call.state == CrewCall.OPEN]

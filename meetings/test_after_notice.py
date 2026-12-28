@@ -110,6 +110,20 @@ class ChangedTypeTests(MeetingCase):
         self.save(meeting_type=self.other.pk)
         self.assertEqual((self.sent(), Meeting.objects.get().meeting_type), ({}, self.other))
 
+    def test_moved_too_and_unticked_only_those_who_had_the_old_types_invite_hear(self):
+        sixth = (timezone.localdate() + datetime.timedelta(days=6)).isoformat()
+        self.save(meeting_type=self.other.pk, date=sixth)
+        self.assertEqual({name: subject.split(':')[0] for name, subject in self.sent().items()},
+                         {'old': 'Updated', 'both': 'Updated'})
+        # To a type off the public calendar, those who may not see meetings are only told theirs is off
+        mail.outbox = []
+        Meeting.objects.update(meeting_type=self.general)
+        get_user_model().objects.exclude(pk=self.user.pk).update(is_superuser=False)
+        MeetingType.objects.filter(pk=self.other.pk).update(public_calendar=False)
+        self.save(meeting_type=self.other.pk, date=(timezone.localdate() + datetime.timedelta(days=7)).isoformat())
+        self.assertEqual({name: subject.split(' Meeting')[0] for name, subject in self.sent().items()},
+                         {'old': 'Canceled: Example General', 'both': 'Canceled: Example General'})
+
     def test_ticked_it_invites_updates_and_cancels_each_person_once(self):
         self.save(meeting_type=self.other.pk, tell_types='on', date=(timezone.localdate() + datetime.timedelta(days=6)).isoformat())
         self.assertEqual(len(mail.outbox), 3)

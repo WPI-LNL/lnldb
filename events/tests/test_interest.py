@@ -49,27 +49,46 @@ class InterestTests(ViewTestCase):
 
     def test_an_event_in_a_call_asks_for_its_chiefs_there(self):
         from events import calls
-        from events.models import CrewCall
+        from events.models import CallChoice, CrewCall
+        sound, lighting = [Category.objects.create(name=name) for name in ('Example one', 'Example two')]
         crew_row(event=self.event, roles=['A1'])
         call = calls.start(UserFactory.create(), CrewCall(title='C term'))
-        calls.add(call, event=self.event)
+        CallChoice.objects.create(option=calls.add(call, event=self.event), department=sound)
         self.assertEqual(self.offered(), [('Gala', ['Crew chief', 'A1'])])  # a draft changes nothing
         calls.move(call, CrewCall.PUBLISHED)
         openings = interest.openings(self.user)[0]['openings']
         self.assertEqual([(o.job, o.call) for o in openings], [('Crew chief', call), ('A1', None)])
         # In two calls, the one that closes by a time comes before one closed by hand
         sooner = calls.start(UserFactory.create(), CrewCall(title='One-off', closes=timezone.now() + datetime.timedelta(days=1)))
-        calls.add(sooner, event=self.event)
+        CallChoice.objects.create(option=calls.add(sooner, event=self.event), department=sound)
         calls.move(sooner, CrewCall.PUBLISHED)
-        self.assertEqual(interest.calls_for([self.event]), {self.event.pk: sooner})
+        self.assertEqual(interest.calls_for([self.event]), {self.event.pk: {sound.pk: sooner}})
         sooner.delete()
-        self.assertContains(self.client.get(self.page), 'Answer in C term')
+        # The button says answer only when the call is open and this person may
+        self.assertContains(self.client.get(self.page), 'Asked in C term, which opens soon')
+        calls.move(call, CrewCall.OPEN)
+        self.assertContains(self.client.get(self.page), '>Asked in C term<')
+        Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)
+        self.assertContains(self.client.get(self.page), '>Answer in C term<')
+        # Exec still finds who asked here before the call, but nobody whose account is deactivated
+        PositionInterest.objects.create(position=self.lead, person=UserFactory.create())
+        PositionInterest.objects.create(position=self.lead, person=UserFactory.create(is_active=False))
+        self.assertNotContains(self.client.get(self.page), 'asked here before')
+        self.allow('see_crew_interest')
+        self.assertContains(self.client.get(self.page), '1 asked here before (Crew chief)')
+        self.assertEqual(len(interest.candidates(self.lead, self.user)), 1)
+        PositionInterest.objects.all().delete()
+        # A department the card has nothing to tick for is still asked for here, and on Home
+        wanted = crew_row(event=self.event, tier='chief', departments=[lighting])
+        self.assertEqual(self.offered(), [('Gala', ['Crew chief', 'Crew chief, Example two', 'A1'])])
+        self.assertEqual([o.job for o in interest.openings(self.user, rows_only=True)[0]['openings']],
+                         ['Crew chief, Example two', 'A1'])
+        wanted.delete()
         # Asking here sends them to the call
         response = self.client.post(reverse('events:ask-for-position', args=[self.lead.pk]))
         self.assertRedirects(response, reverse('events:call-answer', args=[call.pk]), fetch_redirect_response=False)
         self.assertFalse(PositionInterest.objects.exists())
         # Once it closes, they are asked for here again
-        calls.move(call, CrewCall.OPEN)
         calls.move(call, CrewCall.CLOSED)
         self.assertEqual(self.offered(), [('Gala', ['Crew chief', 'A1'])])
 

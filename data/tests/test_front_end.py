@@ -737,7 +737,7 @@ class ShellTests(TestCase):
         sheet = css('lnl-theme.css')
         touch = sheet.index('@media (pointer: coarse) {\n    .btn, .btn-lg')
         for rule in ('.lnl-stack-table > tbody > tr > td[data-col="tick"] input[type="checkbox"] { width: 2.75rem; height: 2.75rem; }',
-                     '.page-link { min-width: 2.75rem; text-align: center; }',
+                     '.page-link { min-width: 2.75rem; min-height: 2.75rem; }',
                      '.alert li:has(> a:not(.btn)) { padding: .45rem 0; }'):
             self.assertIn(rule, sheet[touch:])
             self.assertNotIn(rule, sheet[:touch])

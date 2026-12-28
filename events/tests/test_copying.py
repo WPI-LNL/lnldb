@@ -1,6 +1,7 @@
 """Copying events and groups: what comes along, where it lands, series, and rescheduling a canceled event."""
 import datetime
 import zoneinfo
+from unittest import mock
 
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
@@ -37,6 +38,8 @@ class CopyTests(ViewTestCase):
         self.chief = UserFactory.create(email='cc@example.com', is_superuser=False)
         Group.objects.create(name='Active').user_set.add(self.chief)
         self.place, self.rain = LocationFactory.create(show_in_wo_form=True), LocationFactory.create()
+        # The days here are fixed, and a day far from today is asked about once more
+        self.enterContext(mock.patch('events.forms._far_off', return_value=None))
         self.event = self.show(datetime.datetime(2026, 10, 9, 19, 0, tzinfo=EASTERN))
         mail.outbox = []
 

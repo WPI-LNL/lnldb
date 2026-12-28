@@ -1133,6 +1133,8 @@ nav.lnl-pager {
     width: 100%;
 }
 nav.lnl-pager .pagination { --bs-pagination-font-size: var(--lnl-fs-caption); margin: 0; flex-wrap: wrap; }
+/* Every box is one size, as tall as the Go button: an arrow is an icon, which is taller than a number. */
+.page-link { display: flex; align-items: center; justify-content: center; min-width: 2.125rem; min-height: 2.125rem; font-variant-numeric: tabular-nums; }
 .lnl-pager-jump { display: flex; align-items: center; gap: .4rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); }
 .lnl-pager-jump label { display: flex; align-items: center; gap: .4rem; margin: 0; }
 .lnl-pager-jump input[type=number] { width: 5rem; }
@@ -2558,7 +2560,7 @@ button.lnl-pull-tick { cursor: pointer; }
     .lnl-scroll-tabs { --bs-nav-link-padding-y: .85rem; scrollbar-width: none; }  /* its own "thin" comes after the rule that hides the bar on touch */
     .lnl-views, .lnl-scopes, .nav-pills { --bs-nav-link-padding-y: .7rem; }
     .pagination { --bs-pagination-padding-y: .65rem; --bs-pagination-padding-x: .9rem; }
-    .page-link { min-width: 2.75rem; text-align: center; }  /* a one-figure page number is as wide as the rest */
+    .page-link { min-width: 2.75rem; min-height: 2.75rem; }  /* a one-figure page number is as wide as the rest */
 
     .lnl-navbar .navbar-nav .nav-link, .lnl-navbar :is(.lnl-theme-switch, .lnl-account) .btn { padding-top: .857rem; padding-bottom: .857rem; }
     /* The button that opens every menu on a phone, and the way home beside it: 44px. */

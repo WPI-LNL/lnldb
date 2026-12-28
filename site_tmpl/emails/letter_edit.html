@@ -11,7 +11,8 @@
 <p class="text-body-secondary">{{ kind.note }}</p>
 <div class="row g-4 lnl-section">
     <div class="col-lg-6">
-        <form method="post" id="letter-form" data-draft="{% url 'emails:letter-draft' kind.key %}"{% if form.is_bound %} data-typed{% endif %}>{% csrf_token %}
+        <form method="post" id="letter-form" data-draft="{% url 'emails:letter-draft' kind.key %}"{% if form.is_bound or changed_since %} data-typed{% endif %}>{% csrf_token %}
+            {% include 'partials/_since_opened.html' %}
             {{ form|as_crispy_errors }}
             {% if form.subject %}{{ form.subject|as_crispy_field }}{% endif %}
             {{ form.body|as_crispy_field }}

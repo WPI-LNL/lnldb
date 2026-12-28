@@ -23,7 +23,7 @@ class TableTests(SimpleTestCase):
 
     def test_one_table(self):
         table, = kept.tables(as_csv(self.report([Section('All', self.rows(Decimal('-1234.50'), Decimal('0'), None))])))
-        self.assertEqual((table.title, table.header), ('', [('Name', False), ('Amount', True), ('Day', False)]))
+        self.assertEqual((table.title, table.header), ('All', [('Name', False), ('Amount', True), ('Day', False)]))
         self.assertEqual([[words for words, _ in row] for row in table.rows],
                          [['=Gala', '(1,234.50)', '2026-09-01'], ['=Gala', '0.00', '2026-09-01'], ['=Gala', '', '2026-09-01']])
 

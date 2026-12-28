@@ -6,21 +6,26 @@ here is invented.
 """
 import datetime
 from decimal import Decimal
+from unittest import mock
 
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from events.models import ClientCategory
+from events.models import BaseEvent, ClientCategory
+from events.states import State
 from finance import balances
-from finance.calculators import cash_flow_by_month, revenue_by_source
-from finance.models import (FundingKind, FundingRequest, MultiBilling, ParsedTransaction, changes_client_type,
+from finance.calculators import cash_flow_by_month, event_pnl_rows, revenue_by_source
+from finance.kept import tables
+from finance.models import (FundingKind, FundingRequest, FundTransfer, MultiBilling, ParsedTransaction, changes_client_type,
                             current_fiscal_year, deposit_source, fiscal_year_bounds)
-from finance.reports import Period, fund_balances, income_and_spending, owed_to_lnl
+from finance.reports import (Period, as_csv, balance_sheet, event_report, fund_balances, income_and_spending, owed_to_lnl,
+                             profit_and_loss)
 from finance.tests import test_reports as fixtures
-from finance.tests.test_balances import checkpoint, filed, line
+from finance.tests.test_balances import account, checkpoint, filed, line, row_for
 from finance.tests.test_revenue_sources import CacheResetMixin
 from finance.tests.test_views import FinanceViewTestCase
+from finance.tests.util import category, fund, revenue_source
 
 TODAY = datetime.date(2026, 10, 1)
 
@@ -157,3 +162,162 @@ class FundOnFileTests(CacheResetMixin, TestCase):
         self.assertTrue(changes_client_type(org, 110))
         org.category = ClientCategory.objects.create(name='Says so', counts_as=ClientCategory.CountsAs.STUDENT_ORG)
         self.assertFalse(changes_client_type(org, 110))
+
+
+class TwoYearsByHandTests(CacheResetMixin, FinanceViewTestCase):
+    """
+    One of everything around a year's end, added up by hand. The account holds $5,000 on June 30, 2026. Then:
+
+    =======  ========  ==============================================================
+    Sep 21    -400.00  a hire for the Gala, from Legacy
+    Sep 25   1,000.00  the Gala's bill, paid whole
+    Oct 1      -90.00  split: $60 from Legacy, $30 from the SGA budget
+    Oct 2      -40.00  settled and then undone, so in the queue
+    Jun 1                $25 moved from Legacy to the SGA budget
+    Jun 20     100.00  part of a $300.01 multi-bill for two films
+    Jun 30      50.00  a donation on the year's last day
+    Jul 1       70.00  a donation on the next year's first day
+    Jul 3      100.00  a refund of the hire
+    Jul 5      200.01  the rest of the multi-bill
+    =======  ========  ==============================================================
+    """
+    TODAY = datetime.date(2027, 9, 1)
+
+    def setUp(self):
+        self.enterContext(mock.patch('django.utils.timezone.now', lambda: fixtures.when(2027, 9, 1)))
+        super().setUp()
+        self.grant('view_subledger', 'edit_subledger', 'settle_subledger', 'bill_event', 'view_event_billing',
+                   'view_events', 'close_event')
+        checkpoint('226-AG', datetime.date(2026, 6, 30), '5000.00')
+        gala = fixtures.show('Gala', fixtures.when(2026, 9, 20), fixtures.client('Admissions'))
+        fixtures.bill(gala, '1000.00', datetime.date(2026, 9, 22))
+        gala.billings.update(date_paid=datetime.date(2026, 9, 25))
+        hire = fixtures.cost('400.00', datetime.date(2026, 9, 21), 'legacy', 'event_subrental', linked_event=gala)
+        fixtures.income(gala, '1000.00', datetime.date(2026, 9, 25))
+        split = line(datetime.date(2026, 10, 1), '-90.00', 'Tape')
+        filed(split, 'legacy', '-60.00', lnl_spend_category=category('consumables'))
+        filed(split, 'sga_budget', '-30.00', lnl_spend_category=category('consumables'))
+        self.batteries = line(datetime.date(2026, 10, 2), '-40.00', 'Batteries')
+        filed(self.batteries, 'legacy', lnl_spend_category=category('consumables'))
+        self.undo(self.batteries)
+        FundTransfer.objects.create(account=account('226-AG'), date=datetime.date(2027, 6, 1), amount=Decimal('25.00'),
+                                    from_fund=fund('legacy'), to_fund=fund('sga_budget'), description='Tape')
+        board = fixtures.client('Film Board')
+        films = [fixtures.show(name, fixtures.when(2027, 5, day), board)
+                 for name, day in (('Film One', 1), ('Film Two', 2))]
+        self.shared = MultiBilling.objects.create(name='Films', amount=Decimal('300.01'), org=board,
+                                                  date_billed=datetime.date(2027, 6, 2),
+                                                  sent_on=datetime.date(2027, 6, 3),
+                                                  date_paid=datetime.date(2027, 7, 5))
+        self.shared.events.set(films)
+        BaseEvent.objects.update(state=State.REVIEWED)
+        filed(line(datetime.date(2027, 6, 20), '100.00', 'Films'), 'legacy', linked_multibill=self.shared)
+        self.rest = line(datetime.date(2027, 7, 5), '200.01', 'Films')
+        filed(self.rest, 'legacy', linked_multibill=self.shared)
+        for day, amount in ((datetime.date(2027, 6, 30), '50.00'), (datetime.date(2027, 7, 1), '70.00')):
+            filed(line(day, amount, 'Gift'), 'legacy', non_event_revenue_type=revenue_source('donations'))
+        filed(line(datetime.date(2027, 7, 3), '100.00', 'Refund'), 'legacy', linked_event=gala, refund_of=hire,
+              lnl_spend_category=category('event_subrental'))
+
+    def undo(self, txn):
+        """ Take a settled line back as the page does. """
+        response = self.client.post(reverse('finance:unreconcile', args=(txn.pk,)))
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(txn.slices.exists())
+
+    def billing(self, stage, year=2027):
+        """ ``({what is billed: (amount, received, still owed)}, {stage: how many})`` on the Billing page. """
+        context = self.client.get(reverse('finance:billing'), {'stage': stage, 'fy': year}).context
+        return ({item.name: (item.amount, item.received, item.owed) for item in context['rows']},
+                {tab['stage']: tab['count'] for tab in context['tabs'] if tab['count']})
+
+    def dashboard(self, year):
+        return self.client.get(reverse('finance:dashboard'), {'fy': year, 'partition': 'all'}).context
+
+    def test_the_dashboard_says_the_same(self):
+        for year, came, went, net, billed, hired, waiting in (
+                (2027, '1150.00', '490.00', '660.00', '1100.00', '400.00', (1, Decimal('40.00'))),
+                (2028, '270.01', '-100.00', '370.01', '200.01', '-100.00', (0, Decimal('0.00')))):
+            with self.subTest(year):
+                shown = self.dashboard(year)
+                self.assertEqual((shown['total_revenue'], shown['total_expense'], shown['net_position']),
+                                 (Decimal(came), Decimal(went), Decimal(net)))
+                self.assertEqual(sum(row['amount'] for row in shown['revenue_sources']), Decimal(came))
+                # A category that got back more than it spent has no slice of the chart.
+                self.assertEqual(shown['category_total'], max(Decimal(went), 0))
+                chart = shown['chart_data']['cash_flow']
+                self.assertAlmostEqual(sum(chart['revenue']) - sum(chart['expense']), float(net))
+                self.assertEqual((shown['billing_kept']['gross'], shown['billing_kept']['passthrough']),
+                                 (Decimal(billed), Decimal(hired)))
+                self.assertEqual((shown['unreconciled_count'], shown['unreconciled_total']), waiting)
+                self.assertEqual((shown['owed_by_clients'], shown['event_losses']), (0, []))
+                self.assertEqual(shown['funds_now'].account('226-AG').closing_cash, Decimal('5990.01'))
+
+    def test_undoing_a_payment_puts_the_bill_back_on_every_page(self):
+        """ $300.01 less the $200.01 leaves $100.00 received, so the bill stops being paid. """
+        paid = {'Gala': (Decimal('1000.00'), Decimal('1000.00'), 0),
+                'Films': (Decimal('300.01'), Decimal('300.01'), 0)}
+        self.assertEqual(self.billing('paid'), (paid, {'paid': 2}))
+        self.undo(self.rest)
+        self.shared.refresh_from_db()
+        self.assertIsNone(self.shared.date_paid)
+        counts = {'paid': 1, 'waiting-on-client': 1}
+        self.assertEqual(self.billing('paid'), ({'Gala': paid['Gala']}, counts))
+        self.assertEqual(self.billing('waiting-on-client'), (
+            {'Films': (Decimal('300.01'), Decimal('100.00'), Decimal('200.01'))}, counts))
+        page = self.client.get(reverse('finance:multibill-detail', args=(self.shared.pk,))).context
+        self.assertEqual((page['received'], page['saved_total']), (Decimal('100.00'), Decimal('300.01')))
+        shown = self.dashboard(2028)
+        self.assertEqual((shown['owed_by_clients'], shown['total_revenue']), (Decimal('200.01'), Decimal('70.00')))
+        self.assertEqual((shown['unreconciled_count'], shown['unreconciled_total']), (1, Decimal('200.01')))
+        # The money is still in the bank, only in no fund.
+        self.assertEqual(shown['funds_now'].account('226-AG').closing_cash, Decimal('5990.01'))
+        self.assertEqual(shown['funds_now'].account('226-AG').unfiled_closing, Decimal('160.01'))
+
+    def test_the_funds_add_up_to_the_cash(self):
+        """ The hire waits for the Gala's payment, so Legacy pays it as a transfer, with the $25. """
+        for year, legacy, cash, owed in (
+                (2027, ('5000.00', '1150.00', '60.00', '-425.00', '5665.00'), '5620.00', '200.01'),
+                (2028, ('5665.00', '270.01', '-100.00', '0.00', '6035.01'), '5990.01', '0.00')):
+            with self.subTest(year):
+                statement = balances.statement(year, today=self.TODAY)
+                row = row_for(statement, '226-AG', 'legacy')
+                self.assertEqual((row.opening, row.received, row.spent, row.transferred, row.closing),
+                                 tuple(map(Decimal, legacy)))
+                self.assertEqual(row_for(statement, '226-AG', 'sga_budget').closing, Decimal('-5.00'))
+                held = statement.account('226-AG')
+                self.assertEqual((held.closing_cash, held.unfiled_closing, held.out_of_balance),
+                                 (Decimal(cash), Decimal('-40.00'), Decimal('0.00')))
+                self.assertEqual(sum(bill.owed for bill in held.unpaid_bills), Decimal(owed))
+
+    def test_income_and_spending_agrees_on_the_page_in_the_file_and_in_a_kept_copy(self):
+        for year, came, went, net in ((2027, '1,150.00', '(490.00)', '660.00'), (2028, '270.01', '100.00', '370.01')):
+            with self.subTest(year):
+                report = income_and_spending(Period.for_fiscal_year(year, self.TODAY))
+                kept = tables(as_csv(report))
+                self.assertEqual([table.rows[-1][1][0] for table in kept], [came, went, net])
+                self.assertEqual([part.total.cells['current'] for part in report.sections],
+                                 [Decimal(words.strip('()').replace(',', '')) * (-1 if '(' in words else 1)
+                                  for words in (came, went, net)])
+
+    def test_the_statements_count_the_multi_bill_in_the_year_of_the_bill(self):
+        checkpoint('315-AG', datetime.date(2026, 6, 30), '0.00')
+        for year, income, costs, profit, left in ((2027, '1350.01', '-490.00', '820.01', '5820.01'),
+                                                  (2028, '70.00', '100.00', '170.00', '5990.01')):
+            with self.subTest(year):
+                made = profit_and_loss(year, self.TODAY)
+                self.assertEqual([part.total.cells['current'] for part in made.sections],
+                                 [Decimal(income), Decimal(costs), Decimal(profit)])
+                last = balance_sheet(year, self.TODAY).sections[-1].total.cells
+                self.assertEqual((last['closing'], last['change']), (Decimal(left), Decimal(profit)))
+
+    def test_an_event_has_all_its_money_whichever_year_it_moved_in(self):
+        rows = {row['event'].event_name: row for row in event_pnl_rows(2027, include_unlinked=True)}
+        gala = rows.pop('Gala')
+        self.assertEqual((gala['received'], gala['costs'], gala['margin']), (Decimal('1000'), Decimal('300'), Decimal('700')))
+        for key in ('billed', 'received'):
+            self.assertEqual(sum(row[key] for row in rows.values()), Decimal('300.01'))
+        self.assertEqual(sum(row['owed'] for row in rows.values()), 0)
+        report = event_report(Period.for_fiscal_year(2027, self.TODAY), today=self.TODAY)
+        self.assertEqual(sum(part.total.cells['received'] for part in report.sections), Decimal('1300.01'))
+        self.assertEqual(owed_to_lnl(today=self.TODAY).sections[1].rows, [])

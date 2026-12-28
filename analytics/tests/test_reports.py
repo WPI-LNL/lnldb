@@ -292,7 +292,9 @@ class PageTests(PageShows, ViewTestCase):
 
     def test_choices_asked_for_wrongly_fall_back(self):
         self.allow('view_analytics')
-        self.assertContains(self.get('activity', fy='1900', by='decade', measure='vibes'), 'Term over term')
+        page = self.get('activity', fy='1900', by='decade', measure='vibes')
+        self.assertContains(page, 'Term over term')
+        self.assertContains(page, 'is not a choice here', 3)
         self.assertContains(self.get('work-split', **{'from': '2026-09-01', 'to': 'soon'}), 'Showing the fiscal year instead')
         self.get('clients', years='99')
 
@@ -721,6 +723,13 @@ class WorkbookTests(PageShows, ViewTestCase):
         self.assertEqual([cell.value for cell in book['Summary'][1]], ['Events', 'FY25', 'FY26', 'FY27 to date'])
         for title in ('Summary', 'Buy or rent', 'Events'):
             self.assertTrue(book[title].sheet_properties.pageSetUpPr.fitToPage)
+
+    def test_a_sign_in_a_clients_name_is_not_a_wildcard_to_its_lookup(self):
+        lookups = [cell.value for cell in self.download()['Events']['F'] if str(cell.value).startswith('=')]
+        self.assertTrue(lookups)
+        for lookup in lookups:
+            for swap in ('"~","~~"', '"*","~*"', '"?","~?"'):
+                self.assertIn(swap, lookup)
 
     def test_what_people_type_is_never_a_formula(self):
         odd = show('=HYPERLINK("http://example.com")', when(2026, 9, 3), OrgFactory.create(name='=1+1', workday_fund=810))

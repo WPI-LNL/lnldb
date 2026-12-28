@@ -230,7 +230,7 @@ def _departments(row, item, events):
             continue
         for index, position in enumerate(by_department.get(department) or [None]):
             role = position.role if position else ''
-            wanted = position is None or position.person is None
+            wanted = position is None or position.person is None or not position.person.is_active
             pitch = ''
             if wanted:
                 match = [choice for choice in pitches if choice.department_id == department.pk]

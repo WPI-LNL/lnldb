@@ -5,7 +5,7 @@ import datetime
 from ajax_select.fields import AutoCompleteSelectMultipleField
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Button, Layout, Submit
+from crispy_forms.layout import HTML, Button, Layout, Submit
 from django import forms
 from django.core.files.uploadedfile import UploadedFile
 from django.db.models import OuterRef, Q, Subquery
@@ -15,7 +15,7 @@ from multiupload.fields import MultiFileField
 from easymde.widgets import EasyMDEEditor
 
 from data.forms import FieldAccessForm, FieldAccessLevel, SecondarySubmit, SplitDateTimeField
-from data.since_opened import SinceOpened
+from data.since_opened import LineSinceOpened, SinceOpened
 from data.templatetags.lnldb_tags import day
 from emails import letters
 from events.models import Event2019, Location
@@ -243,14 +243,16 @@ class MeetingAdditionForm(SinceOpened, FieldAccessForm):
         return meeting
 
 
-class MtgAttachmentEditForm(forms.ModelForm):
+class MtgAttachmentEditForm(SinceOpened, forms.ModelForm):
     """Rename, replace, open or close one attachment, with a Delete link. The file it has is named as it was uploaded
     and opens from its download page, never by where it is stored. An empty box keeps it."""
+    KEEP_OTHERS = True  # a rename from an older page mustn't open a file that was closed since
 
     def __init__(self, *args, **kwargs):
-        self.helper = FormHelper()
-        self.helper.add_input(Submit('submit', 'Save changes'))
         super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.layout = Layout(HTML("{% include 'partials/_since_opened.html' %}"), *self.Meta.fields)
+        self.helper.add_input(Submit('submit', 'Save changes'))
         # Sends this form to the delete page instead of saving it. The file goes with it, so it asks first.
         delete = Button('delete', 'Delete', css_class='btn-link text-danger', formnovalidate='formnovalidate',
                         formaction=reverse('meetings:att-rm', args=(self.instance.meeting_id, self.instance.pk)),
@@ -273,10 +275,11 @@ class MtgAttachmentEditForm(forms.ModelForm):
         help_texts = {'private': "Only those who may read closed minutes can open it."}
 
 
-class _SentNowOrLater(forms.ModelForm):
+class _SentNowOrLater(SinceOpened, forms.ModelForm):
     """What both notices share: the events offered, and *Send now* or *Schedule* for a time (E15 in
     ``docs/plans/emails.md``). A new one's time is ``notices.default_send_at``. ``before_meeting`` says whether it has to
-    go before the meeting starts."""
+    go before the meeting starts. Saving a waiting one stops for anything changed since its page was opened, since it may
+    send what is on the page."""
     days_after = None
     before_meeting = True
     send_at = SplitDateTimeField(required=False, label="Send at", help_text="Only used by the Schedule button.")
@@ -308,7 +311,9 @@ class _SentNowOrLater(forms.ModelForm):
             self.fields['subject'].initial = letters.fill_subject(subject, values)[:128]
             self.fields['message'].initial = letters.fill(body, values)
         self.helper = FormHelper()
-        self.helper.layout = Layout(*self.Meta.fields, 'send_at', FormActions(
+        self.helper.layout = Layout(
+            *([HTML("{% include 'partials/_since_opened.html' %}")] if self.instance.pk else []),
+            *self.Meta.fields, 'send_at', FormActions(
             Submit('save', 'Send now'),
             SecondarySubmit('schedule', 'Schedule')))
 
@@ -381,7 +386,7 @@ class AnnounceCCSendForm(_SentNowOrLater):
         return cleaned
 
 
-class TermMeetingForm(forms.ModelForm):
+class TermMeetingForm(LineSinceOpened, forms.ModelForm):
     """One weekly meeting of a term: which type, its day and times, and its room once booked. The rooms offered are those
     marked available for meetings."""
 

@@ -9,7 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from accounts.models import User
 from data.tests.util import ViewTestCase
@@ -140,6 +140,21 @@ class DeckTests(DeckCase):
         self.assertEqual(Image.open(io.BytesIO(response.content)).size, (1920, 1080))
         self.assertOk(self.client.get(reverse('events:deck-slide-image', args=[hidden.pk])), 404)
         self.assertOk(self.client.get(reverse('events:deck-zip', args=[self.deck.pk])), 403)
+
+    def test_a_deactivated_chief_leaves_the_slide_wanting_one(self):
+        event = self.show('Concert', services=[self.sound])
+        sam = person('Sam', 'Tran')
+        crew_row(event=event, tier=Position.CHIEF, departments=[self.sound], person=sam)
+        slide = decks.add(self.deck, event=event)
+        self.assertEqual(decks.slide(slide)['departments'][0]['chief'], 'Sam Tran')
+        User.objects.filter(pk=sam.pk).update(is_active=False)
+        self.assertTrue(decks.slide(DeckSlide.objects.get(pk=slide.pk))['wanted'])
+
+    def test_a_long_word_is_cut_to_fit(self):
+        draw, font = ImageDraw.Draw(Image.new('RGB', (10, 10))), slides._font(30)
+        lines = slides._wrap(draw, 'See %s now' % ('x' * 200), font, 400)
+        self.assertEqual(''.join(lines).replace(' ', ''), 'See%snow' % ('x' * 200))
+        self.assertLessEqual(max(draw.textlength(line, font=font) for line in lines), 400)
 
     def test_a_groups_slide_has_only_the_events_members_can_see(self):
         group = EventGroup.objects.create(name='Fest')
@@ -276,9 +291,11 @@ class KeepingItRightTests(DeckCase):
         concert = self.show('Concert', days=10, services=[self.sound])
         decks.add(self.deck, event=concert)
         decks.add(self.deck, event=self.show('Gala', days=12))
+        # One left off for members keeps its number on the page, so the files skip it
+        decks.add(self.deck, event=self.show('Hidden', days=9, visibility='officers'))
         page = self.deck.get_absolute_url()
         self.assertNotContains(self.client.get(page), 'since the download')
-        self.assertEqual(len(self.download()), 2)
+        self.assertEqual([name[:3] for name in self.download()], ['02-', '03-'])
         self.assertNotContains(self.client.get(page), 'since the download')
         Event2019.objects.filter(pk=concert.pk).update(datetime_start=concert.datetime_start + DAY / 24)
         crew_row(event=concert, tier=Position.CHIEF, departments=[self.sound], person=person('Sam', 'Tran'))
@@ -288,7 +305,7 @@ class KeepingItRightTests(DeckCase):
         self.assertContains(response, 'New since the download')
         self.assertContains(response, 'Download changed slides only (2)')
         names = self.download(changed=True)
-        self.assertEqual([name[:3] for name in names], ['01-', '03-'])  # their places in the deck
+        self.assertEqual([name[:3] for name in names], ['02-', '04-'])  # their places in the deck
         self.assertNotContains(self.client.get(page), 'since the download')
 
     def test_an_override_hiding_a_change_is_tagged_until_checked(self):

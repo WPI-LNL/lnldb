@@ -11,6 +11,7 @@ from django.utils.html import escape
 
 from data.tests.util import ViewTestCase
 from events import calls
+from events.forms import CallAnswerForm
 from events.models import (CallAnswer, CallChoice, CallReply, CallOption, CallQuestion, CrewCall, Event2019,
                            EventGroup, EventKind, EventOccurrence, OptionAnswer, Position)
 from events.states import State
@@ -208,6 +209,53 @@ class CallTests(ViewTestCase):
         response = self.client.post(reverse('events:call-questions', args=[self.call.pk]), data)
         self.assertContains(response, 'List what can be ticked')
 
+    def lines(self, option, *removed):
+        """What a card's page sends back untouched, with some lines removed."""
+        page = self.client.get(reverse('events:call-option', args=[option.pk])).context
+        data = {'order': option.order, 'opened': page['form'].opened_with}
+        for name in ('choices', 'questions'):
+            formset = page[name]
+            data.update({'%s-TOTAL_FORMS' % name: len(formset), '%s-INITIAL_FORMS' % name: len(formset)})
+            for form in formset:
+                data.update({form.add_prefix(box): form[box].value() or '' for box in form.fields if box != 'required'})
+                data[form.add_prefix('opened')] = form.opened_with
+                if form.instance in removed:
+                    data[form.add_prefix('DELETE')] = 'on'
+        return data
+
+    def test_removing_what_members_answered_asks_first(self):
+        option = calls.add(self.call, event=self.show('Concert', services=[self.sound, self.lights]))
+        sound, lighting = option.choices.all()
+        question = option.questions.first()
+        answer = CallAnswer.objects.create(call=self.call, person=self.user)
+        OptionAnswer.objects.create(answer=answer, option=option).choices.add(sound)
+        CallReply.objects.create(answer=answer, question=question, text='Yes')
+        page = reverse('events:call-option', args=[option.pk])
+        self.assertRedirects(self.client.post(page, self.lines(option, lighting)), self.call.get_absolute_url() +
+                             '#option-%d' % option.pk)  # nobody ticked it
+        data = self.lines(option, sound, question)
+        response = self.client.post(page, data)
+        self.assertContains(response, 'Sound: 1 ticked it')
+        self.assertContains(response, escape('%s: 1 answered it' % question))
+        self.assertTrue(option.choices.exists())
+        self.client.post(page, {**data, 'losing': response.context['losing_keys']})
+        self.assertFalse(option.choices.exists())
+        self.assertFalse(CallReply.objects.exists())
+
+    def test_two_people_changing_a_card(self):
+        option = calls.add(self.call, event=self.show('Concert', services=[self.sound]))
+        page, choice = reverse('events:call-option', args=[option.pk]), option.choices.get()
+        opened = self.lines(option)
+        option.choices.update(pitch='Theirs')
+        self.client.post(page, {**opened, 'order': 7})
+        choice.refresh_from_db()
+        option.refresh_from_db()
+        self.assertEqual((choice.pitch, option.order), ('Theirs', 7))  # a box untouched here keeps theirs
+        response = self.client.post(page, {**opened, 'order': 7, 'choices-0-pitch': 'Mine'})
+        self.assertContains(response, 'It is now: Theirs')
+        choice.refresh_from_db()
+        self.assertEqual(choice.pitch, 'Theirs')
+
     def test_removing_a_card(self):
         option = calls.add(self.call, event=self.show('Concert', services=[self.sound]))
         self.client.post(reverse('events:call-option-remove', args=[option.pk]))
@@ -223,6 +271,7 @@ class AnswerTests(ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
         self.user.groups.add(Group.objects.get_or_create(name='Active')[0])
         self.sound = CategoryFactory.create(name='Sound', order=1)
+        self.lights = CategoryFactory.create(name='Lighting', order=2)
         exec_ = UserFactory.create()
         self.call = calls.start(exec_, CrewCall(title='C term'))
         # A departments question on the card, which the seeded one no longer is (C31), to answer below
@@ -313,7 +362,7 @@ class AnswerTests(ViewTestCase):
 
     def test_a_groups_card_has_only_the_events_members_can_see(self):
         self.user.user_permissions.add(Permission.objects.get(codename='see_crew_interest'))
-        lights = CategoryFactory.create(name='Lighting', order=2)
+        lights = self.lights
         group = EventGroup.objects.create(name='Example weekend', picture=SimpleUploadedFile('stage.gif', GIF, 'image/gif'))
         start = timezone.now() + 10 * DAY
         days = [Event2019Factory.create(
@@ -354,6 +403,31 @@ class AnswerTests(ViewTestCase):
         Event2019.objects.filter(pk=days[0].pk).update(visibility='officers')
         self.assertNotContains(self.client.get(answers), 'Example weekend')
         self.assertOk(self.client.get(group.picture.url), 403)
+
+    def test_a_tick_on_something_left_off_stays(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        self.post()
+        form = CallAnswerForm({'o%d' % self.option.pk: [self.foh.pk], 'q%d' % self.night.pk: ['Fri'],
+                               'q%d' % self.services.pk: ['Sound']}, call=self.call,
+                              options=[self.option], answer=CallAnswer.objects.get())
+        self.option.left_out = {self.lights.pk}, set()
+        self.monitors.department = self.lights
+        self.monitors.save()
+        self.assertTrue(form.is_valid())
+        form.save(self.user)
+        self.assertCountEqual(OptionAnswer.objects.get().choices.all(), [self.foh, self.monitors])
+
+    def test_an_answer_sent_once_it_closed_shows_what_was_typed(self):
+        self.assertOk(self.client.post(self.page), 404)  # a draft
+        for status in (CrewCall.PUBLISHED, CrewCall.OPEN, CrewCall.CLOSED):
+            calls.move(self.call, status)
+        response = self.post(**{'q%d' % self.call.questions.first().pk: 'Two shows'} if self.call.questions.exists() else {})
+        self.assertContains(response, 'has closed', status_code=409)
+        self.assertContains(response, 'Sound (FOH), Sound (Monitors)', status_code=409)
+        self.assertContains(response, '<dd>Sat</dd>', html=True, status_code=409)
+        self.assertFalse(CallAnswer.objects.exists())
+        self.assertOk(self.client.get(self.page), 404)
 
     def test_a_card_added_after_answering_is_marked(self):
         calls.move(self.call, CrewCall.PUBLISHED)
@@ -502,6 +576,19 @@ class ChoosingTests(ViewTestCase):
         for day in days:
             self.assertTrue(day.positions.filter(person=self.member, tier=Position.CHIEF).exists())
         self.assertEqual(calls.holders(choice), [self.member])
+
+    def test_a_deactivated_person_counts_nowhere(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        calls.give(self.choice, self.member)
+        self.assertEqual([calls.holders(self.choice), [call.answered for call in calls.current(self.user)]],
+                         [[self.member], [1]])
+        type(self.member).objects.filter(pk=self.member.pk).update(is_active=False)
+        choice = CallChoice.objects.get(pk=self.choice.pk)
+        self.assertEqual([calls.holders(choice), [call.answered for call in calls.current(self.user)]], [[], [0]])
+        self.assertEqual([[count for _, count in calls.answer_counts(self.user)],
+                          [call.answered for call in calls.readable_calls(self.user)]], [[0], [0]])
+        self.assertContains(self.client.get(self.page), 'Nobody has answered yet')
 
     def test_crew_wanted_lists_the_calls_out(self):
         draft = calls.start(self.user, CrewCall(title='Next term'))

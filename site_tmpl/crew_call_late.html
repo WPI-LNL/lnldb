@@ -1,0 +1,21 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    An answer to a call for crew chiefs that was sent after the call closed, so it wasn't kept: what they typed, to copy
+    (events.views.calls.answer).
+{% endcomment %}
+
+{% block title %}{{ call.title }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'events:open-positions' %}">&larr; Crew wanted</a>{% endblock %}
+{% block page_title %}{{ call.title }}{% endblock %}
+
+{% block page %}
+    <div class="alert alert-warning" role="alert"><strong>The call has closed, so this wasn&rsquo;t saved.</strong> If you still want to be a crew chief, send exec what you wrote.</div>
+    {% for card, lines in typed %}
+        <section class="lnl-section">
+            <h2 class="lnl-section-title">{{ card|default:"About you" }}</h2>
+            <dl class="lnl-call-choices">
+                {% for label, text in lines %}<dt>{{ label }}</dt><dd>{{ text|linebreaksbr }}</dd>{% endfor %}
+            </dl>
+        </section>
+    {% endfor %}
+{% endblock %}

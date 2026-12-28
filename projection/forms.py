@@ -9,13 +9,13 @@ from crispy_forms.layout import HTML, Field, Layout, Submit
 from django import forms
 from django.forms.models import inlineformset_factory
 from django.db import transaction
-from django.db.models import Count, F, Min, Prefetch, Q
+from django.db.models import Count, F, Max, Min, Prefetch, Q
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from data.forms import LinesInlineFormSet, Section, SplitDateTimeField, form_footer
-from data.since_opened import SinceOpened
+from data.since_opened import LineSinceOpened, SinceOpened
 from data.templatetags.lnldb_tags import day
 from events.fields import GroupedModelChoiceField
 from events.making import prepare, settle
@@ -28,7 +28,7 @@ from projection import film_showings
 from projection.models import FilmShowing, PitInstance, PITLevel, Projectionist, PitRequest, Night
 
 
-class ProjectionistUpdateForm(forms.ModelForm):
+class ProjectionistUpdateForm(LineSinceOpened, forms.ModelForm):
     """A projectionist's license number and expiry."""
 
     def __init__(self, *args, **kwargs):
@@ -67,7 +67,7 @@ class ProjectionistForm(forms.ModelForm):
         fields = ('user', 'license_number', 'license_expiry')
 
 
-class InstanceForm(forms.ModelForm):
+class InstanceForm(LineSinceOpened, forms.ModelForm):
     """One PIT in a projectionist's PIT formset: level, date, valid."""
 
     created_on = forms.DateField()  # the site's date box (helpers/widgets.py), with its calendar
@@ -425,8 +425,9 @@ class PITRequestAdminForm(PITRequestForm):
         fields = ('level', 'scheduled_for', 'approved')
 
 
-class FilmShowingForm(forms.ModelForm):
+class FilmShowingForm(SinceOpened, forms.ModelForm):
     """A film's details, poster and whether it is advertised (``docs/plans/films.md``)."""
+    KEEP_OTHERS = True
 
     class Meta:
         model = FilmShowing
@@ -451,7 +452,9 @@ class FilmShowingForm(forms.ModelForm):
         else:
             del self.fields['rename']
         self.helper = FormHelper()
-        self.helper.layout = Layout(*shown, form_footer("Save changes" if self.instance.pk else "Add film showing"))
+        self.helper.layout = Layout(
+            *([HTML("{% include 'partials/_since_opened.html' %}")] if self.instance.pk else []),
+            *shown, form_footer("Save changes" if self.instance.pk else "Add film showing"))
 
     def save(self, commit=True):
         if self.instance.format is None:
@@ -478,27 +481,30 @@ class FilmShowingChoiceField(forms.ModelChoiceField):
 
 
 class EventFilmShowingForm(forms.Form):
-    """The film an event shows, chosen on the event's page: those with a night near it or none yet, soonest first, or
-    with ``every``, all of them, newest first. The one it shows now is always offered. Only the nights ``user`` may see
-    count as near it, set the order and give their day."""
+    """The film an event shows, chosen on the event's page: those with a night near it or none yet, the one whose next
+    night comes soonest first, or with ``every``, all of them, newest first. The one it shows now is always offered.
+    Only the nights ``user`` may see count as near it, set the order and give their day."""
     film_showing = FilmShowingChoiceField(queryset=FilmShowing.objects.none())
 
     def __init__(self, *args, user, event=None, every=False, current=None, **kwargs):
         super().__init__(*args, **kwargs)
         seen = visible_to(user, Night.objects.all(), 'event__')
         shown = FilmShowing.objects.annotate(
-            first=Min('nights__event__datetime_start', filter=Q(nights__in=seen)), count=Count('nights', distinct=True)
+            next=Min('nights__event__datetime_start', filter=Q(
+                nights__in=seen, nights__event__datetime_start__gte=timezone.now())),
+            last=Max('nights__event__datetime_start', filter=Q(nights__in=seen)), count=Count('nights', distinct=True)
         ).prefetch_related(Prefetch('nights', queryset=seen.select_related('event').order_by('event__datetime_start')))
         field = self.fields['film_showing']
         if every:
-            field.queryset = shown.order_by(F('first').desc(nulls_first=True), 'title')
-            field.help_text = format_html('Every film showing, newest first. <a href="?">Only those near this event</a>')
+            field.queryset = shown.order_by(F('last').desc(nulls_first=True), 'title')
+            field.help_text = mark_safe('Every film showing, newest first. <a href="?">Only those near this event</a>')
         else:
             near = (event.datetime_start - datetime.timedelta(days=NEAR_DAYS),
                     event.datetime_start + datetime.timedelta(days=NEAR_DAYS))
             field.queryset = shown.filter(Q(nights__isnull=True)
                                           | Q(nights__in=seen, nights__event__datetime_start__range=near)
-                                          | Q(pk=current)).distinct().order_by(F('first').asc(nulls_last=True), 'title')
+                                          | Q(pk=current)).distinct().order_by(
+                F('next').asc(nulls_last=True), F('last').desc(nulls_last=True), 'title')
             field.help_text = format_html(
                 'Those with a night within {} days of this event, or none yet. <a href="?every=1">Show every film '
                 'showing</a>', NEAR_DAYS)

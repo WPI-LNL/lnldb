@@ -74,13 +74,14 @@ class DateBoxTests(TestCase):
         self.assertTrue(forms.OfficeHoursForm(dict(slot, hour_end='23:59')).is_valid())
 
     def test_an_event_ends_after_it_starts(self):
-        event = Event2019Factory.create(datetime_start=local(2026, 5, 1, 19), datetime_end=local(2026, 5, 1, 23))
+        year = timezone.localdate().year  # a day more than a year back is asked about
+        event = Event2019Factory.create(datetime_start=local(year, 5, 1, 19), datetime_end=local(year, 5, 1, 23))
 
         def ends(day, time):
-            return forms.EventApprovalForm(dict(datetime_start_0='2026-05-01', datetime_start_1='19:00',
-                                                datetime_end_0=day, datetime_end_1=time), instance=event).errors
-        self.assertIn('It ends before it starts', str(ends('2026-05-01', '01:00')['datetime_end']))
-        self.assertNotIn('datetime_end', ends('2026-05-02', '01:00'))
+            return forms.EventApprovalForm(dict(datetime_start_0='%d-05-01' % year, datetime_start_1='19:00',
+                                                datetime_end_0='%d-%s' % (year, day), datetime_end_1=time), instance=event).errors
+        self.assertIn('It ends before it starts', str(ends('05-01', '01:00')['datetime_end']))
+        self.assertNotIn('datetime_end', ends('05-02', '01:00'))
 
 
 class RetiredPlaceTests(TestCase):

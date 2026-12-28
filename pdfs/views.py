@@ -10,6 +10,7 @@ import decimal
 import mimetypes
 import os
 from io import BytesIO
+from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required, permission_required
@@ -23,6 +24,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from xhtml2pdf import pisa
+from xhtml2pdf.config.resources import ResourceAccessPolicy
 from weasyprint import HTML, CSS
 try:
     from weasyprint.text.fonts import FontConfiguration
@@ -84,7 +86,10 @@ def url_fetcher(url):
 def _xhtml2pdf(html):
     """HTML drawn as a PDF with xhtml2pdf, in a ``BytesIO``."""
     pdf_file = BytesIO()
-    pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback)
+    # Named, because by default it reads only files under the folder the site was started from, and a picture is left out
+    static = ResourceAccessPolicy(allow_remote=False, base_dir=Path(settings.STATIC_ROOT),
+                                  extra_roots=tuple(map(Path, settings.STATICFILES_DIRS)))
+    pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback, resource_policy=static)
     return pdf_file
 
 

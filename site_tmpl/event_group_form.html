@@ -9,6 +9,7 @@
     <form method="post" class="lnl-form-page">
         {% csrf_token %}
         {% include 'partials/_form_refused.html' with what=thing own_errors=True %}
+        {% if item and form.opened_with %}{% include 'partials/_since_opened.html' %}{% endif %}
         {% crispy form %}
         <div class="lnl-form-actions">
             <button type="submit" class="btn btn-primary">{% if item %}Save changes{% else %}{{ title }}{% endif %}</button>

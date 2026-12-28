@@ -43,6 +43,7 @@ How it works
   ``static/js/letter-editor.js``), *Send me a test* to your own address (not for Slack's message), and the
   history with *Put this one back*.
   Placeholders a letter doesn't have, or ones it should have and lacks, stop the save until *Save anyway* is ticked.
+  A save is held back when somebody else changed the same box since the page was opened (``data/since_opened.py``).
   The admin lists the letters too (``emails.view_letter``), to read only, each leading to that page.
   Help: :doc:`/help/accounts/edit-emails`.
 

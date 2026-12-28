@@ -16,14 +16,18 @@ A form takes it up in three places:
       elif form.is_valid():
           form.save()
 
+A table of lines, or a page of several forms, uses ``LineSinceOpened`` instead, which needs nothing in the view.
+
 ``events.views.reports`` and ``events.views.mkedrm`` are examples."""
 import datetime
 import hashlib
 import json
+from decimal import Decimal
 
 from ajax_select import registry
 from django import forms
 from django.core.exceptions import ValidationError
+from django.core.files import File
 from django.db.models import Model
 from django.utils.crypto import get_random_string
 from django.utils.functional import cached_property
@@ -35,8 +39,12 @@ def mark(value):
     """A short mark of what a box holds, the same whether it was read from the database or sent back by the browser."""
     if isinstance(value, datetime.datetime):
         value = value.astimezone(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M')
+    elif isinstance(value, Decimal):
+        value = format(value.normalize(), 'f')  # 10 and 10.00 are one amount
     elif isinstance(value, Model):
         value = value.pk
+    elif isinstance(value, File):
+        value = value.name  # reading through one would open it, and it may be gone
     elif value is not None and not isinstance(value, str) and hasattr(value, '__iter__'):
         value = sorted(str(getattr(each, 'pk', each)) for each in value)
     text = '' if value is None else str(value).replace('\r\n', '\n').strip()
@@ -173,3 +181,30 @@ class SinceOpened:
         elif isinstance(field, forms.BooleanField):
             value = "ticked" if value else "not ticked"
         return str(self[name].label), when(value)
+
+
+class LineSinceOpened(SinceOpened):
+    """``SinceOpened`` for a page of several forms, such as a table of lines: each carries its own marks, and one that
+    would write over what someone else saved in the same box says so at the box. Saving again keeps this person's. The
+    template gives each saved one a hidden box named ``<prefix>-opened`` (``opened`` without a prefix) holding
+    ``opened_with``, as ``partials/_formset_row.html`` does."""
+    KEEP_OTHERS = True
+
+    @property
+    def _marks(self):
+        # Not an upload: an empty box keeps the file there is, and a page sent back can't hold the one that was chosen
+        return {name: now for name, now in super()._marks.items() if not isinstance(self.fields[name], forms.FileField)}
+
+    @cached_property
+    def opened_with(self):
+        return self.data.get(self.add_prefix('opened'), '') if self.is_bound else json.dumps(self._marks)
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.instance.pk and self._opened and self.held_back():
+            for name in self.overtaken:
+                self.add_error(name, "Changed while you had the page open. It is now: %s. Save again to keep yours."
+                               % (self.saved_as(name)[1] or "empty"))
+                self._opened[name] = self._marks[name]
+            self.opened_with = json.dumps(self._opened)
+        return cleaned

@@ -540,6 +540,21 @@ class PositionPageTests(Categories, ViewTestCase):
         BaseEvent.objects.filter(pk=self.event.pk).update(state=State.CANCELLED)
         self.assertEqual(self.client.get(url).status_code, 403)
 
+    def test_someone_who_isnt_a_member_isnt_sent_to_a_page_that_refuses_them(self):
+        event = reverse('events:detail', args=[self.event.pk])
+        url = reverse('events:sign-up', args=[self.event.pk])
+        self.assertRedirects(self.client.post(url, {'plan': 'whole'}), event + '#crew')
+        self.client.force_login(person())
+        self.assertEqual(self.client.get(event).status_code, 403)
+        self.assertNotContains(self.client.get(url), event)
+        for data in ({'plan': 'whole'}, {'cancel': '1'}, {'plan': 'whole'}):
+            self.assertRedirects(self.client.post(url, data), reverse('my:calls'))
+        self.client.post(reverse('events:crew-checkin'), {'event': self.event.pk})
+        for name in ('my:calls', 'events:crew-tracker'):
+            page = self.client.get(reverse(name))
+            self.assertContains(page, "checked in to Spring Gala")
+            self.assertNotContains(page, event)
+
     def evening(self, start_hour, hours):
         """A members' event starting at ``start_hour`` local time tomorrow, ``hours`` long."""
         day = timezone.localdate() + datetime.timedelta(days=1)

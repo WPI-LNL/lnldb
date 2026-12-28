@@ -16,7 +16,7 @@
 {% endblock %}
 
 {% block page %}
-    {% if checked_in.event %}<p>You're checked in to <a href="{% url 'events:detail' checked_in.event_id %}">{{ checked_in.event }}</a>.</p>{% endif %}
+    {% if checked_in.event %}<p>You're checked in to {% if event_opens %}<a href="{% url 'events:detail' checked_in.event_id %}">{{ checked_in.event }}</a>{% else %}{{ checked_in.event }}{% endif %}.</p>{% endif %}
     {% for record in unfinished %}
         <div class="alert alert-warning" role="alert">
             You checked in to {{ record.event }} on {{ record.checkin }} and never checked out.
@@ -26,7 +26,7 @@
     {% projection_rows calls as films %}
     {% for call in calls %}
         <div class="card mb-3 lnl-form-page {{ call|projection_class:films }}">
-            <div class="card-header"><h2 class="card-title"><a href="{% url 'events:detail' call.event.pk %}">{{ call.event.event_name }}</a>{{ call|projection_word:films }}</h2></div>
+            <div class="card-header"><h2 class="card-title">{% if call.opens %}<a href="{% url 'events:detail' call.event.pk %}">{{ call.event.event_name }}</a>{% else %}{{ call.event.event_name }}{% endif %}{{ call|projection_word:films }}</h2></div>
             <div class="card-body">
                 <p class="mb-1"><strong>{{ call.job }}</strong>{% if call.note %} · {{ call.note }}{% endif %}</p>
                 <p class="mb-1">{% if call.called %}Be there at{% else %}From{% endif %} {% if call.event.time_unknown and not call.called %}{{ call.event.datetime_nice }}{% else %}{{ call.start|when }}{% endif %}, {{ call.event.location }}{% if call.leaves_early %} · leaving at {{ call.end|time:"TIME_FORMAT" }}{% endif %}</p>

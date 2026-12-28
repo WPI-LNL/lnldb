@@ -60,7 +60,7 @@ def not_agreed():
 
 def revoked():
     """Everyone whose repeater access the Repeater Manager revoked."""
-    return get_user_model().objects.filter(repeater_agreement=get_user_model().REVOKED)
+    return get_user_model().objects.filter(still_here(), repeater_agreement=get_user_model().REVOKED)
 
 
 def shared_mdcs():

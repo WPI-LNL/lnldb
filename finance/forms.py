@@ -15,7 +15,6 @@ the wrong option obviously wrong: the year a funding request belongs to,
 how much of a line is left, which purchase a refund is against.
 """
 import datetime
-import json
 from decimal import Decimal, InvalidOperation
 
 from ajax_select.fields import AutoCompleteSelectField
@@ -36,7 +35,7 @@ from django.utils.safestring import mark_safe
 from mptt.forms import TreeNodeChoiceField
 
 from data.forms import DynamicFieldContainer, LinesInlineFormSet
-from data.since_opened import SinceOpened, mark
+from data.since_opened import LineSinceOpened, SinceOpened, mark
 from data.templatetags.lnldb_tags import share_choices
 from events.models import BaseEvent
 from finance.checks import check_form, note_override
@@ -1435,27 +1434,8 @@ class KeepsOthers(SinceOpened):
         return changed
 
 
-class RowSinceOpened(KeepsOthers):
-    """
-    :class:`KeepsOthers` for a page of several forms, such as
-    a table of lines: each carries its own marks, and one that would write over
-    what someone else saved in the same box says so at the box. Saving again
-    keeps this person's.
-    """
-
-    @cached_property
-    def opened_with(self):
-        return self.data.get(self.add_prefix('opened'), '') if self.is_bound else json.dumps(self._marks)
-
-    def clean(self):
-        cleaned = super().clean()
-        if self.instance.pk and self._opened and self.held_back():
-            for name in self.overtaken:
-                self.add_error(name, "Changed while you had the page open. It is now: %s. Save again to keep yours."
-                               % (self.saved_as(name)[1] or "empty"))
-                self._opened[name] = self._marks[name]
-            self.opened_with = json.dumps(self._opened)
-        return cleaned
+class RowSinceOpened(LineSinceOpened, KeepsOthers):
+    """ :class:`KeepsOthers` for a page of several forms, such as a table of lines, which says so at the box. """
 
 
 class FoldedBoxes(LayoutObject):

@@ -39,7 +39,8 @@ deleting a meeting that is already over sends nothing.
 #. Click `Save changes`. If you changed the date, the times or the room, everyone who gets invites for that kind of
    meeting gets an updated one. If you changed the type,
    tick `Email about the new type` to send an invite to those who get the new type's and a cancellation to those who only
-   got the old one's. Left alone, nobody is told.
+   got the old one's. Left alone, nobody is told, unless the meeting also moved: then
+   those who had the old type's invite get the update.
    If a notice for the meeting already went out, the page offers to write a new one.
    If someone else saved the same box while you had the page open, yours isn't saved yet: check it and save again.
 

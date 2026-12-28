@@ -129,6 +129,6 @@ def report(request, slug):
         'narrow': narrow, 'narrow_names': [select.name for select in narrow],
         'own_names': [select.name for select in built.selects] + ['from', 'to'],
         'kept': [(name, value) for name, value in request.GET.items() if value and name != 'format'] if narrow else [],
-        'mistyped': not_choices(request.GET, narrow),
+        'mistyped': not_choices(request.GET, {select.name: select for select in [*built.selects, *narrow]}.values()),
         'printed_on': timezone.localtime(), 'range_from': request.GET.get('from', ''),
         'range_to': request.GET.get('to', '')})

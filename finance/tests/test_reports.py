@@ -524,6 +524,10 @@ class ReportCellTests(TestCase):
             self.assertIn('>—</span>', self.cell(value))
         self.assertIn('lnl-na', self.cell(None, kind=Column.PERCENT))
 
+    def test_a_count_has_its_thousands_apart(self):
+        self.assertEqual(self.cell(1234, kind=Column.NUMBER), '1,234')
+        self.assertEqual(self.cell(Decimal('1234.5'), kind=Column.NUMBER, signed=True), '+1,234.5')
+
     def test_words_are_escaped(self):
         self.assertEqual(self.cell('Lights & <b>sound</b>', kind=Column.TEXT),
                          'Lights &amp; &lt;b&gt;sound&lt;/b&gt;')
@@ -721,7 +725,7 @@ class CSVTests(TestCase):
         return list(csv.reader(io.StringIO(text[1:])))
 
     def test_figures_a_spreadsheet_can_sum(self):
-        report = self.build([Section('Only', [
+        report = self.build([Section('', [
             Row({'name': 'Console', 'when': datetime.date(2026, 9, 1),
                  'amount': Decimal('-1234.5')}),
             Row({'name': 'Gap'}),
@@ -739,6 +743,10 @@ class CSVTests(TestCase):
         rows = self.read(report)
         self.assertEqual(rows[0], ['Section', 'Name', 'When', 'Amount'])
         self.assertEqual([row[0] for row in rows[1:]], ['In', 'Out'])
+
+    def test_one_table_with_a_title_says_it_too(self):
+        self.assertEqual(self.read(self.build([Section('Rentals', [Row({'name': 'A'})])])),
+                         [['Section', 'Name', 'When', 'Amount'], ['Rentals', 'A', '', '']])
 
     def test_the_file_is_named_for_the_report_and_the_period(self):
         self.assertEqual(self.build([]).filename, 'lnl-test-fy27.csv')

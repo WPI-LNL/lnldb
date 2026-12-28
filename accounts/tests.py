@@ -796,6 +796,8 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual((self.user.repeater_agreement, self.user.repeater_ok), ('revoked', False))
         page = self.client.get(reverse("accounts:mdc"))
         self.assertEqual(list(page.context['revoked']), [self.user])
+        type(self.user).objects.create(username='gone', repeater_agreement='revoked', is_active=False)
+        self.assertEqual(list(self.client.get(reverse('accounts:mdc')).context['revoked']), [self.user])
         self.assertNotIn(self.user, page.context['not_agreed'])
         page = self.client.post(reverse("accounts:radio-decide", args=[asked.pk, 'approve']), {'note': ''}, follow=True)
         self.assertContains(page, "repeater access is revoked")

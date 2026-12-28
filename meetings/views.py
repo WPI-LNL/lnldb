@@ -96,15 +96,22 @@ def modify_att(request, mtg_id, att_id):
     if att.private and not request.user.has_perm('meetings.view_mtg_closed', mtg):
         raise PermissionDenied
 
+    changed_since = None
     if request.method == 'POST':
-        form = MtgAttachmentEditForm(instance=att, data=request.POST, files=request.FILES)
-        if form.is_valid():
+        form = MtgAttachmentEditForm(instance=att, data=request.POST, files=request.FILES).sent_by(request)
+        if form.is_valid() and form.held_back():
+            sent, form = form, MtgAttachmentEditForm(instance=MtgAttachment.objects.get(pk=att.pk))
+            changed_since = form.put_back(sent)
+            if request.FILES:
+                messages.warning(request, "The file isn't replaced yet. Choose it again before you save.")
+        elif form.is_valid():
             form.save()
             url = reverse('meetings:detail', args=(mtg_id,)) + "#attachments"
             return HttpResponseRedirect(url)
     else:
         form = MtgAttachmentEditForm(instance=att)
-    return render(request, 'form_crispy.html', {'form': form, 'msg': "Edit file", **_back_to(mtg)})
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "Edit file", 'changed_since': changed_since,
+                                                **_back_to(mtg)}, status=409 if changed_since else 200)
 
 
 @login_required
@@ -193,13 +200,15 @@ def editattendance(request, mtg_id):
                 MtgAttachment.objects.create(file=each, name=each.name, author=request.user, meeting=m, private=True)
             was = Meeting.objects.select_related('meeting_type', 'location').get(pk=m.pk)
             m = form.save()
-            retyped = 'meeting_type' in form.changed_data and form.cleaned_data.get('tell_types')
-            if retyped and _send_retyped(was, m):
-                messages.warning(request, "The meeting is saved, but some of the emails about its new type could not "
-                                          "be sent.")
+            retyped = 'meeting_type' in form.changed_data
             # Attendees' calendars need to know when the meeting moved, in time or place, unless it was and is over.
-            elif not retyped and set(form.changed_data) & {'location', 'date', 'start', 'end'} and \
-                    not (was_over and m.endtime < timezone.now()) and send_invites([m], is_update=True):
+            moved = set(form.changed_data) & {'location', 'date', 'start', 'end'} and \
+                not (was_over and m.endtime < timezone.now())
+            if retyped and form.cleaned_data.get('tell_types'):
+                if _send_retyped(was, m):
+                    messages.warning(request, "The meeting is saved, but some of the emails about its new type could not "
+                                              "be sent.")
+            elif moved and (_send_retyped(was, m, invite=False) if retyped else send_invites([m], is_update=True)):
                 messages.warning(request, "The meeting is saved, but the updated calendar invites could not be sent.")
             if set(form.changed_data) & {'location', 'date', 'start'}:
                 notices.warn_after_moving(request, [m])
@@ -395,9 +404,13 @@ def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
     meeting = get_object_or_404(Meeting, pk=mtg_id)
     _may_send_notices(request, meeting)
     notice = get_object_or_404(model, pk=notice_id, meeting=meeting, send_at__isnull=False) if notice_id else None
+    changed_since = None
     if request.method == 'POST':
-        form = form_class(meeting, request.POST, instance=notice)
-        if form.is_valid():
+        form = form_class(meeting, request.POST, instance=notice).sent_by(request)
+        if form.is_valid() and notice and form.held_back():
+            sent, form = form, form_class(meeting, instance=get_object_or_404(model, pk=notice.pk, send_at__isnull=False))
+            changed_since = form.put_back(sent)
+        elif form.is_valid():
             # A waiting notice is taken here, as the job takes one, and kept until this request ends: whichever of the
             # two comes second finds it gone, so it goes once.
             if notice and not model.objects.filter(pk=notice.pk, send_at__isnull=False).update(send_at=F('send_at')):
@@ -416,8 +429,9 @@ def _notice_page(request, mtg_id, notice_id, model, form_class, send, title):
             return HttpResponseRedirect(reverse('meetings:detail', args=(meeting.id,)) + "#emails")
     else:
         form = form_class(meeting, instance=notice)
-    return render(request, 'form_crispy.html', dict(_back_to(meeting), form=form,
-                                                    msg=('Edit ' if notice else 'Write ') + title))
+    return render(request, 'form_crispy.html', dict(
+        _back_to(meeting), form=form, msg=('Edit ' if notice else 'Write ') + title, changed_since=changed_since),
+        status=409 if changed_since else 200)
 
 
 @login_required
@@ -463,11 +477,14 @@ def download_invite(request, mtg_id):
     return response
 
 
-def _send_retyped(was, meeting):
+def _send_retyped(was, meeting, invite=True):
     """Tell both types' subscribers that a meeting changed type: an invite to those who only get the new type's, an
     update to those who get both, and a cancellation, by its old name, to those who only got the old one's. ``was`` is
-    the meeting before the change. Returns whether anything could not be sent."""
-    old, new = invite_subscribers(was), invite_subscribers(meeting)
+    the meeting before the change. Without ``invite``, for one that also moved, only those who had the old type's hear: an
+    update, or a cancellation for whoever may not be told of the new type. Returns whether anything could not be sent."""
+    old = invite_subscribers(was)
+    new = invite_subscribers(meeting) if invite else [
+        row for row in old if row[1] or meeting.meeting_type.public_calendar]
     had, has = {user.pk for user, _ in old}, {user.pk for user, _ in new}
     sends = ((meeting, {}, [row for row in new if row[0].pk not in had]),
              (meeting, {'is_update': True}, [row for row in new if row[0].pk in had]),

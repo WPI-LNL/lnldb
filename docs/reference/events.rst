@@ -223,6 +223,7 @@ Crew
 - **Stagehands** have no row. They sign up (``CrewSignup``), saying which occurrences they're coming to, or just turn up.
   Signing up opens as soon as they can see the event, before it is confirmed, and closes once it is over or called off
   (``crew.can_sign_up``), on a kind that allows check-in (``EventKind.checkin_allowed``). It replaces reacting to the call for crew in Slack's #work-announcements.
+  A public event takes anyone who can sign in. Someone who can't open its page goes back to My calls.
 - A stagehand also says how long they can stay: the whole time, late, leaving early, or both. They pick a time of day,
   and ``crew.on_the_day`` puts it on whichever day of the occurrences they ticked, or of the event, is nearest them, so 12:30 AM on a show that runs
   past midnight is the next morning. A time outside those, or the event, warns after saving, and is kept. The times show on the
@@ -272,8 +273,11 @@ each department it books that no chief covers and no chief is wanted for already
 over. An event with no chief that books nothing is offered one too (Projection's, for a film). Only kinds that need crew
 count, and only events the reader can see. Asking for a missing chief makes the wanted row. An event in a published or
 open crew chief call (below) offers *Crew chief* as a link to the call instead of its chief rows, and asking for one
-sends them there; once the call closes, its missing chiefs are offered here again (``interest.calls_for``). Exec can
-still give a chief's row to someone who asked before the call. Members ask with a note, and see only their own asking.
+sends them there. The link says *Answer in* the call only while it is open and to someone who may answer. That goes for
+the departments the call's card has something to tick for; any other is still offered here. Once the call closes, its
+missing chiefs are offered here again (``interest.calls_for``). Exec still finds who asked for a chief's row before the
+call, by the link, and can give it to them. A deactivated person's asking doesn't count. Home's *Crew wanted* rows leave
+out the same rows. Members ask with a note, and see only their own asking.
 People with ``events.see_crew_interest`` (exec and AVPs) see who asked, how often each has done the job, what else they
 are on that week and their valid trainings, and give it to one of them, which takes ``events.assign_positions``. Someone
 who isn't usually a crew chief is marked, and giving them a chief's row takes ticking *Assign them anyway*. Someone
@@ -298,7 +302,9 @@ onto every card put in a call, or asked once, and copied into each new call. Cha
 made. A call moves from draft to published, open and closed (``calls.MOVES``); an open call past its closing time counts
 as closed, and reopening it clears that time. Only a draft can be deleted. A card warns exec when members can't see its
 event yet (it stays off their view of the call), when it isn't confirmed or is called off, and when it has nothing to
-tick. The picture is the event's or the group's (``Event2019.picture``, ``EventGroup.picture``; migration 0103 moved the
+tick. Removing a department or a question that members answered says how many did and takes a second click, since their
+answers go with it. The call's, a card's, its lines' and a slide's boxes keep what someone else saved while the page was
+open (``data.since_opened.LineSinceOpened``). The picture is the event's or the group's (``Event2019.picture``, ``EventGroup.picture``; migration 0103 moved the
 cards' pictures there), set from the card or from the event's or the group's *More* menu by whoever makes calls or
 decks, copied by Duplicate, and kept as a private file under ``eventuploads/pictures/``, shrunk to fit 1600x1600 and
 saved as WebP (``data.images.PrivatePictureField``). The site sends nothing about a call.
@@ -312,7 +318,8 @@ and, for each card, what they ticked (``OptionAnswer``, none for a card left unt
 until something on it is ticked, and a card with nothing to tick asks nothing. Its required questions are required only
 of someone who ticks something on it. A card lists each department's services under its tick box (once, under the first,
 for a split department), and those of a department with nothing to tick above them. They change their answer until the
-call closes, and a card added since is marked *Added since you answered*. Home shows each open call someone may answer
+call closes, and a card added since is marked *Added since you answered*. An answer sent just after it closed isn't
+kept, and the page shows what they typed, to copy. A tick on a department left off since they answered stays. Home shows each open call someone may answer
 and hasn't (``calls.waiting``). Exec opens the same page from *As members see it*.
 
 Exec and AVPs (``events.see_crew_interest``) read the answers from the call's *Answers* page: for each card and each
@@ -324,7 +331,7 @@ section, in the Vice President's block, counts the answers to each open call abo
 (``calls.give``, which takes ``events.assign_positions``, on the event for an event) makes one of those who ticked it
 crew chief of that department with its role: it fills a wanted chief row in the department if there is one, and someone
 already in the department keeps their row, made chief (``interest.assign``). On a group it goes on the group's crew,
-which copies to each of its events, so it takes seeing them all. Someone who can't be a crew chief is refused, and an event that isn't confirmed
+which copies to each of its events, so it takes seeing them all. A deactivated person's answer is kept but not shown or counted. Someone who can't be a crew chief is refused, and an event that isn't confirmed
 warns. Nobody is told unless *Tell them now* is ticked, which sends the usual crew notice; exec tells people.
 
 **GBM slides** (``events/decks.py``, ``docs/plans/gbm-slides.md``) are decks for each general body meeting, under
@@ -336,7 +343,7 @@ overrides (``DeckSlide``); everything else is read from the event every time a s
 name, when, where and for whom, *Not confirmed yet*, the event's calendar parts or the group's events when *List its
 parts* is ticked, and each department it books or has a crew chief in, under one heading in yellow: its services
 (without the department's name again: *Level 2*, not *Lighting Level 2*), then a line per chief row with the chief's
-name or *Crew chief wanted*, and the role after it when there is one (a split department has one row per role). A line
+name or *Crew chief wanted* (also when the chief's account is deactivated), and the role after it when there is one (a split department has one row per role). A line
 still wanting a chief takes the pitch of the event's newest card in a call that was published. A chief is named by first
 and last name, never a nickname. Overrides replace the name, when, where, a department's chief line or the picture, or
 hide the picture, the pitches, the services or a department, until cleared. A canceled event's slide says *Canceled*.
@@ -346,7 +353,8 @@ its group, and of a slide that doesn't fit even at the smallest type (``slides.f
 
 Since the slides are pasted into PowerPoint, each download notes what its slides said (``DeckSlide.downloaded``, a
 ``decks.fingerprint``), and the deck page tags each slide members see that has changed since, or was added since, with
-*Download changed slides only* getting just those, numbered by their places in the deck. Each override also notes what
+*Download changed slides only* getting just those. The files are numbered as on the deck page, so one left off for
+members leaves a gap. Each override also notes what
 the event said under it when it was written (``override_basis``, from ``decks.plain``); when the event changes under it,
 the deck page says so (``decks.hidden_changes``), until the override is rewritten, cleared, or kept with *Keep my
 overrides as they are*.
@@ -489,6 +497,8 @@ Four fixed levels, the upper two optional: Program, Group, Event, Occurrence.
 - A **Group** (``EventGroup``) is events that share a payer, and usually a place, rig and crew: one weekend's shows, with
   their setup and strike as Internal events inside it. It has exactly one payer (none when it is LNL's own) and no charges of its own; a shared cost
   goes on one of its events.
+  Two people can have a program's or a group's form open: a save stops only over a box both changed
+  (``data.since_opened.LineSinceOpened``).
 - An **Event** is what is quoted, staffed, checked in to and reported on.
 - An **Occurrence** is a part of an event (setup, sound check, strike) with its own time, and its own place if it is
   elsewhere.

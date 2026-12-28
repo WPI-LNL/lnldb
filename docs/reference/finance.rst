@@ -3515,8 +3515,8 @@ it, with every figure that has changed since the year was closed listed above
 the tables.
 
 **The CSV** is one header row and one line per table row, with a first
-*Section* column when a report has more than one table, so a whole report
-filters and pivots as one sheet. A report whose tables have columns of their own
+*Section* column when a report has more than one table or its one table has a
+title (a request with one line), so a whole report filters and pivots as one sheet. A report whose tables have columns of their own
 (the Budget Report Form, when a line has nothing spent on it) is written as a
 block for each table instead, and so is a report with a notice, which is the
 file's first line. Money is a plain number with a minus sign and

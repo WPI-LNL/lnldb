@@ -33,7 +33,7 @@ from accounts.lookups import load_picked
 from data.forms import (DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, LinesInlineFormSet,
                         SavedLinesFirst, Section, SplitDateTimeField, form_footer)
 from data.images import a_picture_we_keep
-from data.since_opened import SinceOpened, mark
+from data.since_opened import LineSinceOpened, SinceOpened, mark
 from data.templatetags.lnldb_tags import format_range
 from events import calls
 from events.fields import GroupedModelChoiceField, WorkdayFundField, keep_fund
@@ -573,7 +573,7 @@ class CalendarNoteForm(forms.ModelForm):
         return cleaned
 
 
-class ProgramForm(forms.ModelForm):
+class ProgramForm(LineSinceOpened, forms.ModelForm):
     """A program: its name, who answers for it, and what pays for it."""
     lnl_contact = AutoCompleteSelectField('Members', required=False, label="LNL contact")
     default_payer = AutoCompleteSelectField('Orgs', required=False, label="Usual payer", show_help_text=False,
@@ -591,7 +591,7 @@ class ProgramForm(forms.ModelForm):
         self.helper.include_media = False
 
 
-class EventGroupForm(forms.ModelForm):
+class EventGroupForm(LineSinceOpened, forms.ModelForm):
     """A group: its one payer, and the place its events share."""
     payer = AutoCompleteSelectField('Orgs', required=False, show_help_text=False,
                                     help_text="Pays for every event in the group. A show with another payer goes in "
@@ -2498,7 +2498,7 @@ class BulkCheckinForm(forms.Form):
         super().__init__(*args, **kwargs)
 
 
-class CrewCallForm(forms.ModelForm):
+class CrewCallForm(LineSinceOpened, forms.ModelForm):
     """A call for crew chief interest: its title, introduction and closing time."""
     closes = forms.SplitDateTimeField(required=False, label="Closes",
                                       help_text="Answers stop at this time. Leave it empty to close it by hand.")
@@ -2516,7 +2516,7 @@ class CrewCallForm(forms.ModelForm):
         self.helper.include_media = False
 
 
-class CallOptionForm(forms.ModelForm):
+class CallOptionForm(LineSinceOpened, forms.ModelForm):
     """An event's or group's card in a call: where it comes, the services it shows, and the picture of its event or
     group (``item``), which its GBM slide shows too. Only services its events book are offered."""
     picture = forms.ImageField(required=False, help_text="The event's picture, or the group's. Its GBM slide shows it "
@@ -2558,7 +2558,7 @@ class CallOptionForm(forms.ModelForm):
         return option
 
 
-class CallChoiceForm(forms.ModelForm):
+class CallChoiceForm(LineSinceOpened, forms.ModelForm):
     """One thing members tick on a card: a department, with a role when it is split, and its pitch."""
 
     class Meta:
@@ -2567,7 +2567,7 @@ class CallChoiceForm(forms.ModelForm):
         widgets = {'pitch': forms.Textarea(attrs={'rows': 2})}
 
 
-class CallQuestionForm(forms.ModelForm):
+class CallQuestionForm(LineSinceOpened, forms.ModelForm):
     """A question in a call, or on one card. Tick boxes need their list."""
 
     class Meta:
@@ -2603,7 +2603,7 @@ def _question_field(question, required):
 
 class CallAnswerForm(forms.Form):
     """A member's answer to a call: the call's questions, then for each card what they would chief and its own
-    questions. A card's required questions are required only of someone who ticks something on it."""
+    questions. ``options`` are the cards they see (``calls.shown``). A card's required questions are required only of someone who ticks something on it."""
 
     def __init__(self, *args, call, options, answer=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -2637,6 +2637,21 @@ class CallAnswerForm(forms.Form):
         """The bound boxes of one card's questions."""
         return [self['q%d' % question.pk] for question in option.questions.all()]
 
+    def typed(self):
+        """What was sent, in words, as (card or None for the call's own, [(question, answer)]), for an answer that came too
+        late to keep."""
+        def said(name):
+            value, field = self[name].value(), self.fields[name]
+            if isinstance(field, forms.MultipleChoiceField):
+                labels = {str(key): label for key, label in field.choices}
+                value = ', '.join(labels[each] for each in value or [] if each in labels)
+            return field.label, (value or '').strip()
+        found = [(None, [said('q%d' % question.pk) for question in self.call.questions.all()])]
+        found += [(option, [said('o%d' % option.pk)] + [said('q%d' % question.pk) for question in option.questions.all()])
+                  for option in self.options]
+        found = [(card, [(label, text) for label, text in lines if text]) for card, lines in found]
+        return [(card, lines) for card, lines in found if lines]
+
     def about_you(self):
         return [self['q%d' % question.pk] for question in self.call.questions.all()]
 
@@ -2651,7 +2666,7 @@ class CallAnswerForm(forms.Form):
 
     def save(self, person):
         """Keep the answer: one per person and call, with a reply to every question and what they ticked on each card.
-        A card with nothing ticked has none."""
+        A card with nothing ticked has none. A tick on something the card doesn't offer now (``calls.shown``) stays."""
         from events.models import CallAnswer, CallReply, OptionAnswer
         with transaction.atomic():
             answer, _ = CallAnswer.objects.get_or_create(call=self.call, person=person)
@@ -2665,7 +2680,9 @@ class CallAnswerForm(forms.Form):
                 if said.get(question.pk) != text:
                     CallReply.objects.update_or_create(answer=answer, question=question, defaults={'text': text})
             for option in self.options:
-                ticked = self.cleaned_data.get('o%d' % option.pk)
+                offered = [choice.pk for choice in calls.choices_of(option)]
+                kept = option.choices.filter(answers__answer=answer).exclude(pk__in=offered)
+                ticked = {*self.cleaned_data.get('o%d' % option.pk, []), *kept.values_list('pk', flat=True)}
                 if not ticked:
                     OptionAnswer.objects.filter(answer=answer, option=option).delete()
                     continue
@@ -2674,7 +2691,7 @@ class CallAnswerForm(forms.Form):
         return answer
 
 
-class SlideDeckForm(forms.ModelForm):
+class SlideDeckForm(LineSinceOpened, forms.ModelForm):
     """A GBM slide deck's title."""
 
     class Meta:
@@ -2688,7 +2705,7 @@ class SlideDeckForm(forms.ModelForm):
         self.helper.include_media = False
 
 
-class DeckSlideForm(forms.ModelForm):
+class DeckSlideForm(LineSinceOpened, forms.ModelForm):
     """One slide of a deck: the VP's line, listing its parts, and the overrides, each replacing what the event says
     until cleared. ``departments`` are those the slide can show (``decks.departments_of``), each with a box for its
     chief line written by hand. ``parts`` says whether there is anything to list."""

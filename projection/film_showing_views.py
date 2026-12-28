@@ -113,8 +113,15 @@ def film_showing_edit(request, pk):
     old = film_showing.format
     before = FilmShowing(title=film_showing.title, year=film_showing.year, presents=film_showing.presents,
                          format=film_showing.format)
-    form = FilmShowingForm(request.POST or None, request.FILES or None, instance=film_showing)
-    if request.method == 'POST' and form.is_valid():
+    form = FilmShowingForm(request.POST or None, request.FILES or None, instance=film_showing).sent_by(request)
+    changed_since = None
+    if form.is_valid() and form.held_back():
+        film_showing = FilmShowing.objects.get(pk=pk)  # as saved, without what was typed
+        sent, form = form, FilmShowingForm(instance=film_showing)
+        changed_since = form.put_back(sent)
+        if request.FILES:
+            messages.warning(request, "Choose the poster again before you save.")
+    elif form.is_valid():
         form.save()
         if film_showing.format != old:  # the showings that can still change swap to the new format
             film_showings.book_format(film_showing, [night.event for night in film_showings.nights_of(film_showing)], old=old,
@@ -124,7 +131,8 @@ def film_showing_edit(request, pk):
                                                    if renamed else ''))
         return HttpResponseRedirect(film_showing.get_absolute_url())
     return render(request, 'form_crispy.html', {'form': form, 'msg': "Edit film showing",
-                                                'back_url': film_showing.get_absolute_url()})
+                                                'back_url': film_showing.get_absolute_url(),
+                                                'changed_since': changed_since}, status=409 if changed_since else 200)
 
 
 @login_required

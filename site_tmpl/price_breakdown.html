@@ -93,7 +93,7 @@
             </tr>
         {% endfor %}
 
-        {% if not event.kind.priced_by_gear %}{# a rental of LNL's gear has no services #}
+        {% if event.lnl_services_subtotal or not event.kind.priced_by_gear %}{# a rental of LNL's gear has none, unless it was another kind before #}
         <tr class="lnl-price-sub">
             <td>LNL services subtotal</td>
             <td class="lnl-num">${{ event.lnl_services_subtotal|floatformat:2|intcomma }}</td>
@@ -167,7 +167,7 @@
             <td class="lnl-num">${{ event.cost_total_pre_sga|floatformat:2|intcomma }}</td>
         </tr>
 
-        {% if not event.kind.priced_by_gear %}
+        {% if event.lnl_services_subtotal or not event.kind.priced_by_gear %}
         <tr>
             <td>SGA-funded LNL services</td>
             <td class="lnl-num text-danger">-${{ event.lnl_services_subtotal|floatformat:2|intcomma }}</td>

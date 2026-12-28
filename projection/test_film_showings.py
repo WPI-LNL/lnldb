@@ -217,6 +217,21 @@ class FilmPageTests(ViewTestCase):
         self.assertTrue(FilmShowing.objects.get(pk=self.film_showing.pk).poster.name.startswith('films/'))
         self.assertContains(self.client.get(self.film_showing.get_absolute_url()), 'Poster for Die Hard')
 
+    def test_two_people_editing_a_film_showing_keep_each_others_changes(self):
+        self.grant('change_filmshowing', 'view_filmshowing')
+        url = reverse('projection:film-showing-edit', args=[self.film_showing.pk])
+        opened = self.client.get(url).context['form'].opened_with
+        FilmShowing.objects.filter(pk=self.film_showing.pk).update(blurb='A cop, a tower.', poster='films/theirs.webp')
+        data = {'title': 'Die Hard', 'presents': 'LNL Presents', 'opened': opened}
+        self.assertEqual(self.client.post(url, dict(data, rating='R')).status_code, 302)
+        saved = FilmShowing.objects.get(pk=self.film_showing.pk)
+        self.assertEqual((saved.blurb, saved.poster.name, saved.rating), ('A cop, a tower.', 'films/theirs.webp', 'R'))
+        page = self.client.post(url, dict(data, blurb='Mine.', rating='R', poster=self.poster()))
+        self.assertContains(page, 'Not saved yet.', status_code=409)
+        self.assertContains(page, 'Choose the poster again', status_code=409)
+        saved.refresh_from_db()
+        self.assertEqual((saved.blurb, saved.poster.name), ('A cop, a tower.', 'films/theirs.webp'))
+
     def test_the_poster_must_be_a_kind_of_picture_the_site_keeps(self):
         self.grant('change_filmshowing', 'view_filmshowing')
         url = reverse('projection:film-showing-edit', args=[self.film_showing.pk])
@@ -684,6 +699,24 @@ class BulkFilmTests(ViewTestCase):
                 Night.objects.create(film_showing=FilmShowing.objects.create(title='Alien'), event=Event2019Factory(
                     datetime_start=start, datetime_end=start + datetime.timedelta(hours=2)))
         self.assertQueriesHold(url, add)
+
+    def test_the_event_page_puts_first_the_film_with_the_next_night(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='change_filmshowing'),
+                                       Permission.objects.get(codename='view_events'))
+        now = timezone.now()
+
+        def night(film_showing, days):
+            when = now + datetime.timedelta(days=days)
+            return Night.objects.create(film_showing=film_showing, event=Event2019Factory(
+                visibility=Visibility.PUBLIC, datetime_start=when, datetime_end=when + datetime.timedelta(hours=2))).event
+        over, running, soon, new = (FilmShowing.objects.create(title=title) for title in ('Over', 'Running', 'Soon', 'New'))
+        for film_showing, days in ((over, -9), (running, -20), (running, 12), (soon, 5)):
+            night(film_showing, days)
+        quad = night(FilmShowing.objects.create(title='Quad'), 3)
+        quad.night.delete()
+        page = self.client.get(reverse('projection:event-film-showing', args=[quad.pk]))
+        offered = list(page.context['form'].fields['film_showing'].queryset.exclude(title='Quad'))
+        self.assertEqual(offered, [soon, running, over, new])
 
     def test_the_event_page_gives_only_the_days_of_nights_they_may_see(self):
         self.user.user_permissions.add(Permission.objects.get(codename='change_filmshowing'),

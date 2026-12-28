@@ -374,8 +374,9 @@ def pit_request_update(request, id):
             if pit_request.approved and form.changed_data and not request.user.has_perm('projection.edit_pits'):
                 form.instance.approved = False
                 messages.info(request, 'Changed. The Head Projectionist will approve it again.')
-            form.save()
-            send_request_notification(form, True)
+            if form.changed_data:
+                form.save()
+                send_request_notification(form, True)
             return HttpResponseRedirect(back['back_url'])
     else:
         form = PITRequestForm(instance=pit_request, prefix="main")
@@ -388,8 +389,8 @@ def pit_request_update(request, id):
 @login_required
 @permission_required('projection.edit_pits', raise_exception=True)
 def manage_pit_request(request, id):
-    """ Edit or approve a PIT request, for whoever manages PITs (never the trainee). Saved approved, it emails the
-    trainee the day and time with links to reschedule or cancel """
+    """ Edit or approve a PIT request, for whoever manages PITs (never the trainee). Saved approved, with
+    anything changed, it emails the trainee the day and time with links to reschedule or cancel """
     pit_request = get_object_or_404(PitRequest, pk=id)
     # Named by the button that opens it, and read before the form puts what was sent on the request
     title = "Edit PIT request" if pit_request.approved else "Review PIT request"
@@ -411,7 +412,7 @@ def manage_pit_request(request, id):
                            get_host() + reverse("projection:cancel-request", args=[id])))
             email = DefaultLNLEmailGenerator(to_emails=user, subject="PIT scheduled", body=message,
                                           reply_to=[ClubDetails.load().hp_email])
-            if form.instance.approved is True and form.instance.projectionist.user.is_active:
+            if form.changed_data and form.instance.approved is True and form.instance.projectionist.user.is_active:
                 later(email.send)
             return HttpResponseRedirect(reverse("projection:pit-schedule"))
     else:

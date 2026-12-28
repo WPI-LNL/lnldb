@@ -196,6 +196,25 @@ class MeetingsViewTest(ViewTestCase):
         self.attachment.refresh_from_db()
         self.assertEqual((self.attachment.name, bool(self.attachment.file)), ("Renamed", True))
 
+    def test_a_file_closed_meanwhile_stays_closed_when_it_is_renamed(self):
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=("edit_mtg", "view_mtg_attendance", "view_mtg_closed")))
+        url = reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk])
+        opened = self.client.get(url).context['form'].opened_with
+        models.MtgAttachment.objects.filter(pk=self.attachment.pk).update(private=True)
+        self.assertEqual(self.client.post(url, {"name": "Renamed", "opened": opened}).status_code, 302)
+        self.attachment.refresh_from_db()
+        self.assertEqual((self.attachment.name, self.attachment.private), ("Renamed", True))
+        # Both named it: the second is asked first, and a file they chose has to be chosen again
+        opened = self.client.get(url).context['form'].opened_with
+        models.MtgAttachment.objects.filter(pk=self.attachment.pk).update(name="Theirs")
+        page = self.client.post(url, {"name": "Mine", "private": "on", "opened": opened,
+                                      "file": SimpleUploadedFile("new.pdf", b"new")})
+        self.assertContains(page, "Not saved yet.", status_code=409)
+        self.assertContains(page, "Choose it again", status_code=409)
+        self.attachment.refresh_from_db()
+        self.assertEqual(self.attachment.name, "Theirs")
+
     def test_a_replacement_file_can_be_as_large_as_a_new_one_and_no_larger(self):
         from unittest import mock
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("edit_mtg", "view_mtg_attendance")))
@@ -1178,6 +1197,18 @@ class ScheduledNoticeTest(ViewTestCase):
         self.assertIn('72 hours', mail.outbox[0].body)
         self.assertFalse(notices.is_late(self.meeting, self.meeting.datetime - timezone.timedelta(hours=73)))
         self.assertContains(self.post(when=self.meeting.datetime - timezone.timedelta(hours=71)), '72 hours')
+
+    def test_a_notice_someone_else_reworded_is_not_sent_from_an_older_page(self):
+        self.post()
+        notice = models.MeetingAnnounce.objects.get()
+        opened = self.client.get(reverse('meetings:email-edit', args=[self.meeting.pk, notice.pk])).context['form'].opened_with
+        models.MeetingAnnounce.objects.update(message='The room changed.')
+        page = self.post('save', notice=notice, opened=opened)
+        self.assertContains(page, 'Not saved yet.', status_code=409)
+        notice.refresh_from_db()
+        self.assertEqual((notice.message, notice.send_at is None, mail.outbox), ('The room changed.', False, []))
+        self.post('save', notice=notice, opened=page.context['form'].opened_with)
+        self.assertEqual(len(mail.outbox), 1)
 
     def test_a_scheduled_notice_waits_then_goes_once(self):
         self.post()

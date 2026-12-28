@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
 from data.forms import LinesInlineFormSet
+from data.since_opened import LineSinceOpened
 from events.models import Rental
 from finance.models import ZERO, dollars, money
 
@@ -26,7 +27,7 @@ PAGE = 50
 SHOW = Choice('show', 'Show', (('unsure', 'Not placed or mixed'), ('all', 'Every charge'), ('person', 'Set by somebody')))
 
 
-class ChoiceForm(forms.ModelForm):
+class ChoiceForm(LineSinceOpened, forms.ModelForm):
     """What one charge was for."""
 
     class Meta:

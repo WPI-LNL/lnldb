@@ -8,6 +8,7 @@
 
 {% block page %}
     <form method="post" action="" class="lnl-form-page">
+        <input type="hidden" name="{{ form.prefix }}-opened" value="{{ form.opened_with }}">
         {% crispy form %}
         <h2 class="lnl-section-title">PITs</h2>
         {% if formset %}{% formset_table formset add_label="Add a PIT" pit_level="PIT level" created_on="Date passed" valid="Valid" %}{% endif %}

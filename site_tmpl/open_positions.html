@@ -44,9 +44,10 @@
                             <span><strong>{{ opening.job }}</strong>{% if opening.position.call_time %}<span class="text-body-secondary">&nbsp;· <span class="text-nowrap">call {{ opening.position.call_time|when }}</span></span>{% endif %}</span>
                             {% if opening.mine %}<span class="lnl-tag lnl-tag-ok">You asked for this</span>{% endif %}
                             {% if sees and opening.interested %}<a href="{% url 'events:position-candidates' opening.position.pk %}">{{ opening.interested }} interested</a>{% endif %}
+                            {% if sees %}{% for each in opening.asked %}<a href="{% url 'events:position-candidates' each.position.pk %}">{{ each.interested }} asked here before ({{ each.job }})</a>{% endfor %}{% endif %}
                         </div>
                         {% if opening.call %}
-                        <a class="btn btn-outline-secondary" href="{% url 'events:call-answer' opening.call.pk %}">Answer in {{ opening.call.title }}</a>
+                        <a class="btn btn-outline-secondary" href="{% url 'events:call-answer' opening.call.pk %}">{% if opening.call.state != 'open' %}Asked in {{ opening.call.title }}, which opens soon{% elif answers %}Answer in {{ opening.call.title }}{% else %}Asked in {{ opening.call.title }}{% endif %}</a>
                         {% else %}
                         <details class="lnl-opening-ask">
                             <summary class="btn btn-outline-secondary">{% if opening.mine %}Change note{% else %}I'm interested{% endif %}</summary>

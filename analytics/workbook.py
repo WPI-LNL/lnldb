@@ -194,7 +194,9 @@ def _events_sheet(book, work, clients, ask):
         seen, group = ask.may_see(item.event.pk), charts.client_group(item)
         name = item.client.name if item.client is not None else charts.NO_CLIENT
         if seen and item.client is not None and clients[item.client.pk][1] == group:
-            group = Formula("=INDEX('Clients'!$B$2:$B$%d,MATCH($E%d,'Clients'!$A$2:$A$%d,0))" % (last, number, last))
+            # MATCH reads ~, * and ? in a name as wildcards unless each has a ~ before it
+            exact = 'SUBSTITUTE(SUBSTITUTE(SUBSTITUTE($E%d,"~","~~"),"*","~*"),"?","~?")' % number
+            group = Formula("=INDEX('Clients'!$B$2:$B$%d,MATCH(%s,'Clients'!$A$2:$A$%d,0))" % (last, exact, last))
         rows.append([short_year(fiscal_year_for(item.day)), item.event.pk, item.event.event_name if seen else HIDDEN,
                      item.day, name if seen else '', group, 'Yes' if item.is_sga_funded else 'No', item.value,
                      item.rental_fee, item.full_price, item.charged, *_about(item, hours, term_of(item.day))])

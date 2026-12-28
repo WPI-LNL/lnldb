@@ -6,29 +6,32 @@ the row is made when the first person says they are interested. Who is intereste
 (``events.see_crew_interest``). Everyone else sees only their own.
 
 An event in a published or open crew chief call (``events/calls.py``) is asked about its crew chiefs there, not here
-(``docs/plans/cc-interest.md``, C32): it offers a link to the call in their place, until the call closes.
+(``docs/plans/cc-interest.md``, C32): it offers a link to the call in their place, until the call closes. A department
+the call's card has nothing to tick for is still asked for here.
 """
 import datetime
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from django.db import transaction
-from django.db.models import Count, F, Q, prefetch_related_objects
+from django.db.models import Count, F, Prefetch, Q, prefetch_related_objects
 from django.utils import timezone
 
 from events import crew
 from events.checkin import last_end
 from events.crew import NOT_A_CHIEF
-from events.models import BaseEvent, Category, CallOption, CrewCall, CrewSignup, Position
+from events.models import BaseEvent, CallChoice, Category, CrewCall, CrewSignup, Position, PositionInterest
 from events.states import AGREED, OFF, State
 from events.visibility import visible_to
+from helpers.challenges import still_here
 from helpers.util import row_id
 
 
 @dataclass
 class Opening:
     """One wanted crew row, or a crew chief an event is missing, which has no ``position`` yet. ``department`` is the
-    missing chief's department, when there is one to say."""
+    missing chief's department, when there is one to say. One that a call asks for has the ``call`` in place of its rows,
+    and those people asked for before it in ``asked``."""
     event: object
     job: str
     position: object = None
@@ -36,6 +39,7 @@ class Opening:
     interested: int = 0
     department: object = None
     call: object = None
+    asked: list = field(default_factory=list)
 
 
 def describe(position):
@@ -53,18 +57,29 @@ CALLING = (CrewCall.PUBLISHED, CrewCall.OPEN)
 
 
 def calls_for(events):
-    """The published or open call each of these events is in, itself or through its group, by event key. An event in
-    several has the one that closes first."""
+    """The published or open calls that ask for these events' crew chiefs, by event key: for each department members can
+    tick, by its key, the call its event or its group is in. An event in several has the one that closes first, and its
+    own before its group's."""
     events = list(events)
     groups = {event.group_id for event in events if event.group_id}
-    options = CallOption.objects.filter(Q(event__in=events) | Q(group__in=groups), call__status__in=CALLING)
-    by_event, by_group = {}, {}
-    for option in options.select_related('call').order_by(F('call__closes').asc(nulls_last=True), 'call_id'):
+    choices = CallChoice.objects.filter(Q(option__event__in=events) | Q(option__group__in=groups),
+                                        option__call__status__in=CALLING)
+    by_event, by_group = defaultdict(dict), defaultdict(dict)
+    for choice in choices.select_related('option__call').order_by(
+            F('option__call__closes').asc(nulls_last=True), 'option__call_id'):
+        option = choice.option
         if option.call.state in CALLING:
-            (by_event.setdefault(option.event_id, option.call) if option.event_id
-             else by_group.setdefault(option.group_id, option.call))
-    return {event.pk: by_event.get(event.pk) or by_group.get(event.group_id) for event in events
-            if by_event.get(event.pk) or by_group.get(event.group_id)}
+            asks = by_event[option.event_id] if option.event_id else by_group[option.group_id]
+            asks.setdefault(choice.department_id, option.call)
+    return {event.pk: {**by_event.get(event.pk, {}), **{
+        department: call for department, call in by_group.get(event.group_id, {}).items()
+        if department not in by_event.get(event.pk, {})}} for event in events}
+
+
+def call_asking(asks, departments):
+    """The call that asks for a crew chief of one of these departments (keys), or of any when there is none to say, or
+    None. ``asks`` is an event's from ``calls_for``."""
+    return next((asks[each] for each in departments or asks if each in asks), None)
 
 
 def missing_chiefs(event, projection=None):
@@ -94,28 +109,39 @@ def openings(user, rows_only=False):
     what only those and the Crew wanted page read (what is booked, and the parts of the event), for a list of the
     wanted rows alone."""
     now = timezone.now()
-    read = ('positions__interests', 'positions__areas__category') if rows_only else (
-        'occurrences', 'positions__occurrences', 'positions__interests', *crew.CHIEFS_AND_SERVICES)
+    read = ('positions__areas__category',) if rows_only else (
+        'occurrences', 'positions__occurrences', *crew.CHIEFS_AND_SERVICES)
+    asking = Prefetch('positions__interests', PositionInterest.objects.filter(still_here('person__')))
     events = list(visible_to(user, BaseEvent.objects.filter(
         Q(datetime_end__gte=now) | Q(occurrences__end__gte=now), state=State.CONFIRMED, kind__needs_crew=True)).distinct()
-        .select_related('location', 'kind').prefetch_related(*read)
+        .select_related('location', 'kind').prefetch_related(asking, *read)
         .order_by('datetime_start'))
     found, projection, called = [], Category.objects.filter(is_projection=True), calls_for(events)
     for event in events:
-        call = called.get(event.pk)
-        if rows_only:
-            rows = []
-        elif call:
-            rows = [Opening(event, 'Crew chief', call=call)] if (missing_chiefs(event, projection) or any(
-                position.is_chief and position.person_id is None for position in event.positions.all())) else []
-        else:
-            rows = [Opening(event, 'Crew chief%s' % (', %s' % department if department else ''), department=department)
-                    for department in missing_chiefs(event, projection)]
+        asks, links, rows = called[event.pk], {}, []
+
+        def link(call):
+            return links.setdefault(call.pk, Opening(event, 'Crew chief', call=call))
+        for department in () if rows_only else missing_chiefs(event, projection):
+            call = call_asking(asks, [department.pk] if department else [])
+            if call:
+                link(call)
+            else:
+                rows.append(Opening(event, 'Crew chief%s' % (', %s' % department if department else ''),
+                                    department=department))
         for position in event.positions.all():
-            if position.person_id is None and not (call and position.is_chief):
-                interests = list(position.interests.all())
-                rows.append(Opening(event, describe(position), position, interested=len(interests), mine=next(
-                    (interest for interest in interests if interest.person_id == user.pk), None)))
+            if position.person_id is not None:
+                continue
+            interests = list(position.interests.all())
+            opening = Opening(event, describe(position), position, interested=len(interests), mine=next(
+                (interest for interest in interests if interest.person_id == user.pk), None))
+            call = position.is_chief and call_asking(asks, [area.category_id for area in position.areas.all()])
+            if call:
+                link(call).asked += [opening] if interests else []
+            else:
+                rows.append(opening)
+        if not rows_only:
+            rows = [*links.values(), *rows]
         if rows:
             found.append({'event': event, 'openings': rows})
     return found
@@ -238,7 +264,7 @@ def candidates(position, user):
     Those last two are only of the events ``user``, who is choosing, can see. Each of these is asked once for
     everyone who asked, so the page costs the same however many did."""
     department = position.department
-    interests = list(position.interests.select_related('person'))
+    interests = list(position.interests.filter(still_here('person__')).select_related('person'))
     people = [interest.person for interest in interests]
     prefetch_related_objects(people, 'trainings__training__training_type')
     chiefs = crew.who_may_be_chief(person.pk for person in people) if position.is_chief else set()

@@ -23,7 +23,8 @@ class RentalTests(ViewTestCase):
     def setUp(self):
         super().setUp()
         self.kind = EventKind.objects.get(name='Rental')
-        start = timezone.make_aware(datetime.datetime(2026, 3, 2, 9))
+        # This year's: a day more than a year back is asked about (forms.ask_about_far_days)
+        start = timezone.make_aware(datetime.datetime(timezone.localdate().year, 3, 2, 9))
         self.event = Event2019Factory.create(event_name='Formal', kind=self.kind, state=State.CONFIRMED,
                                              uses_new_discounts=True, datetime_start=start,
                                              datetime_end=start + datetime.timedelta(days=9))
@@ -128,8 +129,8 @@ class RentalTests(ViewTestCase):
         Event2019.objects.filter(pk=self.event.pk).update(contact=self.user)
         url = reverse('events:edit', args=[self.event.pk])
         data = {'event_name': 'Formal', 'location': self.event.location_id, 'reference_code': '',
-                'datetime_start_0': '2026-03-02', 'datetime_start_1': '09:00',
-                'datetime_end_0': '2026-03-03', 'datetime_end_1': '09:00'}
+                'datetime_start_0': '%d-03-02' % timezone.localdate().year, 'datetime_start_1': '09:00',
+                'datetime_end_0': '%d-03-03' % timezone.localdate().year, 'datetime_end_1': '09:00'}
 
         def moved():
             self.assertEqual(self.client.post(url, data).status_code, 302)

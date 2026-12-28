@@ -134,12 +134,12 @@ def deck_delete(request, id):
 @login_required
 @permission_required(MAKES, raise_exception=True)
 def deck_zip(request, id):
-    """The slides members see, as pictures in a zip file to paste into the meeting's PowerPoint, numbered by their
-    place in the deck. With ``?changed=1``, only those changed or new since the last download. Each download notes what
+    """The slides members see, as pictures in a zip file to paste into the meeting's PowerPoint, numbered as on the
+    deck's page, which counts those left off too. With ``?changed=1``, only those changed or new since the last download. Each download notes what
     its slides said, for the next comparison."""
     item = get_object_or_404(SlideDeck, pk=id)
     numbered = [(number, slide, decks.slide(slide)) for number, slide in enumerate(
-        [slide for slide in decks.shown(request.user, item) if decks.members_see(decks.item_of(slide))], start=1)]
+        decks.shown(request.user, item), start=1) if decks.members_see(decks.item_of(slide))]
     if request.GET.get('changed'):
         numbered = [each for each in numbered if decks.download_mark(item, each[1], each[2])]
     response = HttpResponse(drawing.deck([(number, drawn) for number, _, drawn in numbered]),

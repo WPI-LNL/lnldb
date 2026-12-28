@@ -100,8 +100,10 @@ def group(request, id):
 
 def _edit(request, form, title, item, back, thing):
     """The one page both forms use. ``thing`` names what is being saved, for the red summary."""
+    if item and request.method == 'POST':
+        item = type(item).objects.get(pk=item.pk)  # as saved, without what was typed
     return render(request, 'event_group_form.html', {
-        'form': form, 'title': title, 'item': item, 'thing': thing,
+        'form': form, 'title': title, 'item': item, 'thing': thing, 'back_label': item,
         'back_url': reverse(back, args=[item.pk]) if item else reverse('events:programs')})
 
 

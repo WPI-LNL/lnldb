@@ -32,7 +32,9 @@ How it works
   zone it would have to describe. A meeting that is already over sends nothing when it is added, corrected
   or deleted. Saving a new date, time or room sends an update.
   A new type tells nobody unless *Email about the new type* is ticked (``_send_retyped``): then those who only get the new
-  type's invites get one, those who only got the old type's get a cancellation, and those who get both an update. ``DeleteMeeting.form_valid`` sends the cancellation, so a
+  type's invites get one, those who only got the old type's get a cancellation, and those who get both an update.
+  A meeting that also moved, with the box left unticked, sends its update to those who had the old type's invites, whose
+  calendars hold the old time, and nothing to the new type's. ``DeleteMeeting.form_valid`` sends the cancellation, so a
   meeting is deleted only by posting that form.
   Calendar files carry a link back to the page (``events.cal.generate_ics``, shared with events).
 - **Closed minutes and closed files** need ``meetings.view_mtg_closed`` everywhere: on the meeting's page and its

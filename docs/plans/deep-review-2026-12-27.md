@@ -17,6 +17,8 @@ Six readers, one for each part of the code, in every sweep: crew chief calls, sl
 - Sweep 4, documentation: done. 5,679 tests, the same three failing. The docs build with no warnings. No migration.
 - `claudes-plan` merged in again after sweep 4: Phases 5 and 6 of crew chief calls. Six files conflicted; both sides are kept.
 - Sweep 5, security and permissions: done. 5,690 tests, the same three failing. No migration. Details are in the private file.
+- `claudes-plan` merged in after sweep 5: physical temp IDs.
+- Sweep 6, everything else: done. 5,721 tests on SQLite, the same three failing. On MariaDB 10.5 the new migrations go forward, back and forward on an empty database and on a copy of production, and the whole suite found no fault in the site: what fails there are tests that expect row number 1, SQLite's quotes or names longer than their column.
 
 ## Fixed
 
@@ -109,3 +111,14 @@ Every new or changed route was asked as each kind of person, from signed out to 
 - **Finance and analytics** show a link only to someone who can open it.
 - **Two answers at once,** on who gets a crew spot or on recording an accepted quote, no longer both go through.
 - **Admin:** the clients list and access requests follow the pattern of the other lists.
+
+### Sweep 6: Everything else
+
+- **Lost edits:** letters, charges, programs, groups, calls, slides, film showings, meeting files, notices, projectionists and weekly meetings keep what someone else saved meanwhile, and stop only over a box both changed.
+- **Emails:** a meeting retyped and moved with the box unticked now tells those who had its old invite. An unchanged PIT request emails nobody.
+- **Calls:** a call takes over only the departments its card asks for, an answer sent after closing is shown back instead of lost, removing something with answers asks first, and deactivated people no longer count.
+- **Money:** two invented fiscal years worked out by hand agree on every report compared, the dashboard and Billing. A one-table CSV keeps its table's name, counts have thousands separators, and the price breakdown of a gear rental with services SGA covers adds up.
+- **Events:** someone who isn't a member and signs up for a public event lands on *My calls*, not on a page that refuses them.
+- **PDFs and the workbook:** pictures are found wherever the site was started from, and a client's name with `~`, `*` or `?` finds its own type.
+- **Page numbers under a list** are boxes of one height, on the site and in the admin.
+- **Tests** that would have begun to fail during 2027 no longer depend on today's date.

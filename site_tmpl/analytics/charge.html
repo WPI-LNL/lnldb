@@ -10,6 +10,7 @@
 <div class="lnl-form-page">
 <form method="post">
     {% csrf_token %}
+    <input type="hidden" name="opened" value="{{ form.opened_with }}">
     {{ form.non_field_errors }}
     <div class="row">
         <div class="col-md-6">{{ form.kind|as_crispy_field }}</div>

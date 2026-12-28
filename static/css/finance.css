@@ -1227,3 +1227,9 @@ input.hidden-file-input { display: none; }
     .fin-fr-count, .fin-fr-meta a, .fin-legend-row a, .fin-rank-head a, .lnl-stat-value a { padding-top: .75rem; padding-bottom: .75rem; }
     .fin-legend-row:has(a) { min-height: 2.75rem; }
 }
+
+/* Nothing here moves or fades for someone whose device asks for less motion. */
+@media (prefers-reduced-motion: reduce) {
+    .fin-fr-caret, .fin-line-caret, .fin-bulk-bar, .fin-dropzone, .fin-queue-row, .fin-queue-done > .fin-queue-head,
+    .fin-queue-done > .fin-queue-body > form, .fin-inherited-flash select, .fin-chart-tip { transition: none !important; }
+}

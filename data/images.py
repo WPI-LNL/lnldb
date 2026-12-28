@@ -20,6 +20,7 @@ FORMATS = ('JPEG', 'PNG', 'WEBP', 'GIF')
 #: it takes four bytes of the server's memory for each. A phone's 50 or 64 megapixel photo is under this (the largest
 #: are 8192 by 6144 and 9248 by 6936).
 MOST_PIXELS = 65_000_000
+NOT_A_PICTURE = "Use a JPEG, PNG, WebP or GIF picture."
 TOO_MANY_PIXELS = "That picture has too many pixels. Use one under %d megapixels." % (MOST_PIXELS // 1_000_000)
 
 
@@ -59,20 +60,26 @@ def compress(data, max_size):
     return out.getvalue()
 
 
+def check_picture(data):
+    """Refuse a picture that is not one of ``FORMATS``, or has more than ``MOST_PIXELS``, saying which."""
+    try:
+        image = _opened(data)
+    except (UnidentifiedImageError, OSError):
+        raise ValidationError(NOT_A_PICTURE)
+    if image is None:
+        raise ValidationError(TOO_MANY_PIXELS)
+    image.close()
+
+
 def a_picture_we_keep(upload):
     """Refuse a new upload that is not one of ``FORMATS``, or has more than ``MOST_PIXELS``. A file already stored is
     not read again."""
     if upload and not upload._committed:
         upload.open('rb')
         try:
-            image = _opened(upload.read())
-        except (UnidentifiedImageError, OSError):
-            raise ValidationError("Use a JPEG, PNG, WebP or GIF picture.")
+            check_picture(upload.read())
         finally:
             upload.seek(0)
-        if image is None:
-            raise ValidationError(TOO_MANY_PIXELS)
-        image.close()
 
 
 def compressed(model_instance, field, max_size):

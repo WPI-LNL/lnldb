@@ -101,8 +101,8 @@ How it works
   one or taking a night off it leaves the events alone. The Officer group has all four (migration 0009, renamed by
   0015, and ``fixtures/groups.json``); give them to another group, such as AHP, in the admin.
 - **An event's page** has *Attach to a film showing* in its *More* menu (``film_showing_views.event_film_showing``,
-  ``change_filmshowing``), a list of the film showings with a night within 60 days of the event or none yet, soonest
-  first, each with the days of its nights (``forms.EventFilmShowingForm``), and a link to every film showing, newest
+  ``change_filmshowing``), a list of the film showings with a night within 60 days of the event or none yet, the one
+  whose next night comes soonest first, each with the days of its nights (``forms.EventFilmShowingForm``), and a link to every film showing, newest
   first. The one it shows now is always listed. Only nights the viewer may see give their
   day or count as near. It is for an event of any kind, such as a quad film, attached where
   it is booked; a night has *Change* beside its film showing. ``film_showings.attach`` renames an event still named

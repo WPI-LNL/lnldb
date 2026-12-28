@@ -114,10 +114,12 @@ def sign_up(request, id):
     event = get_object_or_404(BaseEvent, pk=id)
     if not crew.can_sign_up(request.user, event):
         raise PermissionDenied
+    # A public event takes anyone who can sign in, and its page only those who may open it
+    back = reverse('events:detail', args=[event.pk]) + '#crew' if can_view(request.user, event) else reverse('my:calls')
     mine = CrewSignup.objects.filter(event=event, person=request.user).first()
     if request.method == 'POST' and 'cancel' in request.POST:
         CrewSignup.objects.filter(event=event, person=request.user).delete()
-        return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#crew')
+        return HttpResponseRedirect(back)
     form = SignupForm(request.POST or None, instance=mine or CrewSignup(event=event, person=request.user))
     if request.method == 'POST' and form.is_valid():
         form.save()
@@ -125,8 +127,9 @@ def sign_up(request, id):
         for moment in form.outside_the_event():
             what = "the occurrences you picked" if form.instance.occurrences.exists() else "the event (%s)" % event.datetime_nice
             messages.warning(request, "%s is outside %s. Check the time if that isn't what you meant." % (when(moment), what))
-        return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#crew')
-    return render(request, 'event_signup.html', {'event': event, 'form': form, 'mine': mine})
+        return HttpResponseRedirect(back)
+    return render(request, 'event_signup.html', {
+        'event': event, 'form': form, 'mine': mine, 'back_url': back, 'opens': can_view(request.user, event)})
 
 
 @login_required
@@ -136,11 +139,18 @@ def my_calls(request):
         .select_related('event')
     calls = crew.calls_of(request.user, timezone.now() - timedelta(hours=12))
     prefetch_related_objects([call.event for call in calls], 'kind')
+    member = request.user.has_perm('events.view_events')
     for call in calls:  # one stays listed for a while after it ends, when it can't be changed any more
         call.can_change = call.signed_up and crew.can_sign_up(request.user, call.event)
-    return render(request, 'mycalls.html', {'calls': calls,
-                                            'unfinished': unfinished,
-                                            'checked_in': crew.current_check_in(request.user)})
+        # Asked once for them all: a public event takes sign-ups from people who can't open its page
+        call.opens = not call.signed_up or member
+    return render(request, 'mycalls.html', {'calls': calls, 'unfinished': unfinished, **_checked_in(request.user)})
+
+
+def _checked_in(user):
+    """Their open check-in, and whether they may open its event's page: anyone can check in to a public event."""
+    record = crew.current_check_in(user)
+    return {'checked_in': record, 'event_opens': bool(record and record.event) and can_view(user, record.event)}
 
 
 # --- Checking in and out --------------------------------------------------------------------------------------------
@@ -149,7 +159,7 @@ def my_calls(request):
 @require_GET
 def crew_tracker(request):
     """ The check-in menu: in, out, and the ID card page for checking in many people. """
-    return render(request, 'crew_checkin.html', {'record': crew.current_check_in(request.user)})
+    return render(request, 'crew_checkin.html', _checked_in(request.user))
 
 
 @login_required

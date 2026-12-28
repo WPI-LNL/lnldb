@@ -168,7 +168,7 @@ def report_cell(context, value, column):
         return money(value, column.signed)
     if column.kind == 'date':
         return date_filter(value, 'M j, Y')
-    text = render_value_in_context(value, context)
+    text = render_value_in_context(intcomma(value) if column.kind == 'number' else value, context)
     if column.kind == 'percent':
         return format_html('{}%', text)
     return format_html('+{}', text) if column.signed and value > 0 else text

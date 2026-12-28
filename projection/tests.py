@@ -765,7 +765,8 @@ class ProjViewTest(ViewTestCase):
 
         # On success, all redirects should go to the pit schedule
         with self.captureOnCommitCallbacks(execute=True):
-            self.assertRedirects(self.client.post(reverse("projection:edit-request", args=[request.pk]), valid_data),
+            self.assertRedirects(self.client.post(reverse("projection:edit-request", args=[request.pk]),
+                                                  {**valid_data, 'main-scheduled_for_1': '12:34'}),
                                  reverse("projection:pit-schedule"))
             self.assertRedirects(self.client.post(reverse("projection:manage-request", args=[request.pk]), valid_data),
                                  reverse("projection:pit-schedule"))
@@ -792,6 +793,26 @@ class ProjViewTest(ViewTestCase):
         self.assertFalse(mine.approved)
         self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
         self.assertOk(self.client.get(reverse('projection:edit-request', args=[theirs.pk])))
+
+    def test_a_pit_taken_away_meanwhile_stays_away_when_the_license_is_saved(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('edit_pits', 'view_pits')))
+        person = models.Projectionist.objects.create(user=self.user, license_number='1')
+        level = models.PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=1)
+        pit = models.PitInstance.objects.create(projectionist=person, pit_level=level, created_on='2026-01-05')
+        url = reverse('projection:edit', args=[person.pk])
+        page = self.client.get(url)
+        form, row = page.context['form'], page.context['formset'].forms[0]
+        self.assertContains(page, 'name="main-opened"')
+        self.assertContains(page, 'name="nested-0-opened"')
+        models.PitInstance.objects.filter(pk=pit.pk).update(valid=False)
+        data = {'main-license_number': '2', 'main-license_expiry': '', 'main-opened': form.opened_with,
+                'nested-TOTAL_FORMS': 1, 'nested-INITIAL_FORMS': 1, 'nested-MIN_NUM_FORMS': 0, 'nested-MAX_NUM_FORMS': 1000,
+                'nested-0-id': pit.pk, 'nested-0-projectionist': person.pk, 'nested-0-pit_level': level.pk,
+                'nested-0-created_on': '2026-01-05', 'nested-0-valid': 'on', 'nested-0-opened': row.opened_with}
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        person.refresh_from_db()
+        pit.refresh_from_db()
+        self.assertEqual((person.license_number, pit.valid), ('2', False))
 
     def test_an_approved_request_changed_by_its_person_waits_for_approval_again(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))

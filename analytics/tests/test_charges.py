@@ -303,6 +303,17 @@ class SortingTests(Charges, PageShows, ViewTestCase):
         self.assertRedirects(self.client.post(self.address, data), reverse('analytics:charges'))
         self.assertEqual([(part.pk, part.amount) for part in ChargeChoice.objects.get().splits.all()], [(first.pk, 100)])
 
+    def test_what_somebody_else_said_since_the_page_was_opened_is_shown_first(self):
+        self.allow('edit_analytics')
+        opened = self.client.get(self.address).context['form'].opened_with
+        rights = ChargeKind.objects.get(name='Film rights')
+        ChargeChoice.objects.create(oneoff=self.odd, kind=rights)
+        page = self.client.post(self.address, self.data(opened=opened))
+        self.assertContains(page, 'It is now: Film rights')
+        self.assertEqual(ChargeChoice.objects.get().kind, rights)
+        self.client.post(self.address, self.data(opened=page.context['form'].opened_with))
+        self.assertEqual(ChargeChoice.objects.get().kind, self.hired)
+
     def test_another_charges_parts_cant_be_changed_from_this_one(self):
         self.allow('edit_analytics')
         other = ChargeChoice.objects.create(oneoff=self.charge('Another oddity', '50'), kind=self.hired,

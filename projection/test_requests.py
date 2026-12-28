@@ -60,6 +60,17 @@ class OwnRequestsTests(ViewTestCase):
         self.assertEqual(message.to, ['sam@example.com'])
         self.assertIn('canceled your PIT request: PIT Example.', message.body)
 
+    def test_saving_a_request_as_it_was_emails_nobody(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
+        day = timezone.now().replace(second=0, microsecond=0) + datetime.timedelta(days=5)
+        asked = self.ask(UserFactory.create(email='sam@example.com'), scheduled_for=day, approved=True)
+        for name in ('edit-request', 'manage-request'):
+            url = reverse('projection:' + name, args=[asked.pk])
+            page = filled(self.client.get(url))
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertRedirects(self.client.post(url, page), reverse('projection:pit-schedule'))
+            self.assertEqual(mail.outbox, [])
+
     def test_an_old_page_does_not_approve_what_the_trainee_changed_since(self):
         self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
         day = timezone.now().replace(second=0, microsecond=0) + datetime.timedelta(days=5)

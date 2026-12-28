@@ -130,8 +130,9 @@ Edit profile asks for a first name from whoever may change it; an account with n
 title saved for someone outside the Officer group is kept, with a warning that they have no officer permissions.
 
 **Two people on one record:** Edit profile, Edit meeting, a training session, one person's training, someone's card
-access and the *Edit radios* table carry marks of what each box held (``data/since_opened.py``). A box this person didn't
-touch keeps what someone else saved meanwhile, and only a box both changed stops the save, once. The radio table does it
+access, a film showing, a meeting's file, a projectionist's license and PITs, a term's weekly meetings and the *Edit
+radios* table carry marks of what each box held (``data/since_opened.py``). A box this
+person didn't touch keeps what someone else saved meanwhile, and only a box both changed stops the save, once. The radio table does it
 row by row, with the message on the box (``forms.RadioForm``).
 
 Group roles

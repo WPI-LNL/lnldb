@@ -44,12 +44,14 @@ def ask(request, position_id=None, event_id=None):
         PositionInterest.objects.filter(position=position, person=request.user).delete()
         messages.info(request, "Taken back.")
         return HttpResponseRedirect(reverse('events:open-positions') + '#event-%d' % event.pk)
-    call = interest.calls_for([event]).get(event.pk)
+    department = interest.department_from(request.POST.get('department')) if position is None else None
+    departments = [area.category_id for area in position.areas.all()] if position else [department.pk] if department else []
+    call = interest.call_asking(interest.calls_for([event])[event.pk], departments)
     if call and (position is None or position.is_chief):
-        messages.error(request, "Crew chiefs for %s are asked in %s. Answer there." % (event, call))
+        messages.error(request, "Crew chiefs for %s are asked in %s. %s" % (
+            event, call, "Answer there." if call.state == call.OPEN else "It opens for answers soon."))
         return HttpResponseRedirect(reverse('events:call-answer', args=[call.pk]))
     if position is None:
-        department = interest.department_from(request.POST.get('department'))
         # Someone may have asked a moment ago, which made the row
         wanted = event.positions.filter(tier=Position.CHIEF, person__isnull=True)
         position = (wanted.filter(areas__category=department) if department else wanted).first()

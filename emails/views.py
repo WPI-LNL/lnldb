@@ -18,6 +18,7 @@ from easymde.widgets import EasyMDEEditor
 from reversion.models import Version
 from django.views.generic.detail import DetailView
 
+from data.since_opened import SinceOpened
 from events.cal import generate_ics
 from events.models import get_host
 from helpers.challenges import is_officer_or_superuser
@@ -133,9 +134,11 @@ def _saved(key):
     return letters.words(key) if key in letters.KINDS else None
 
 
-class LetterForm(forms.Form):
+class LetterForm(SinceOpened, forms.Form):
     """A letter's words. Placeholders it doesn't offer, or one it should have and lacks, stop the save until *Save
     anyway* is ticked (hard to get wrong, never impossible)."""
+    KEEP_OTHERS = True
+
     subject = forms.CharField(max_length=200)
     body = forms.CharField(widget=EasyMDEEditor(), help_text="Markdown. A placeholder that fills a list goes on a line of "
                                                              "its own. A new line shows as one.")
@@ -222,12 +225,17 @@ def letter_edit(request, key):
     if request.method == 'POST' and 'put_back' in request.POST:
         _put_back(request, kind, letter, history)
         return HttpResponseRedirect(here)
+    subject, body = letters.words_of(kind, letter)
+    saved, changed_since = {'subject': subject, 'body': body}, None
     if request.method == 'POST':
-        form = LetterForm(kind, request.POST)
+        form = LetterForm(kind, request.POST, initial=saved).sent_by(request)
         if form.is_valid():
             words = form.cleaned_data.get('subject', ''), form.cleaned_data['body']
             if 'test' in request.POST:
                 _send_test(request, key, words)
+            elif form.held_back():
+                sent, form = form, LetterForm(kind, initial=saved)
+                changed_since = form.put_back(sent)
             else:
                 letter = letter or Letter(key=key)
                 letter.subject, letter.body, letter.changed_by = words + (request.user,)
@@ -235,12 +243,11 @@ def letter_edit(request, key):
                 messages.success(request, "Saved. Everything sent from now on uses it.")
                 return HttpResponseRedirect(here)
     else:
-        subject, body = letters.words_of(kind, letter)
-        form = LetterForm(kind, initial={'subject': subject, 'body': body})
+        form = LetterForm(kind, initial=saved)
     return render(request, 'emails/letter_edit.html', {
         'kind': kind, 'form': form, 'history': history, 'letter': letter,
-        'placeholders': sorted(kind.placeholders.items()),
-        'show_anyway': bool(getattr(form, 'warnings', None)) and form.is_bound})
+        'placeholders': sorted(kind.placeholders.items()), 'changed_since': changed_since,
+        'show_anyway': bool(getattr(form, 'warnings', None)) and form.is_bound}, status=409 if changed_since else 200)
 
 
 @login_required

@@ -252,6 +252,37 @@ class GroupPageTests(ViewTestCase):
         self.client.post(reverse('events:group-edit', args=[group.pk]), {'name': 'Quad', 'payer': other.pk})
         self.assertEqual(group.events.get().billing_org, other)
 
+    def test_a_refused_edit_still_names_what_is_saved(self):
+        self.allow('edit_event_groups')
+        for name, item in (('group-edit', self.group), ('program-edit', self.program)):
+            page = self.client.post(reverse('events:' + name, args=[item.pk]), {
+                'name': 'Typed name', 'payer': '', 'program': '9999', 'default_payer': '9999'})
+            self.assertContains(page, '&larr; %s</a>' % item)
+            self.assertContains(page, 'Typed name', count=1)  # in its box only
+
+    def test_a_save_keeps_what_someone_else_changed_meanwhile(self):
+        self.allow('edit_event_groups')
+        url = reverse('events:group-edit', args=[self.group.pk])
+        old, new = LocationFactory.create(name='Alden'), LocationFactory.create(name='Harrington')
+        EventGroup.objects.filter(pk=self.group.pk).update(location=old, notes='First')
+        groups.join(show(location=new), self.group, self.user)
+        opened = self.client.get(url).context['form'].opened_with
+        EventGroup.objects.filter(pk=self.group.pk).update(location=new, notes='Second')
+        data = {'name': 'Renamed', 'program': self.program.pk, 'payer': self.org.pk, 'location': old.pk, 'notes': 'First',
+                'move_events': 'on', 'opened': opened}
+        page = self.client.post(url, dict(data, notes='Mine'))  # both changed the notes
+        self.assertContains(page, 'Changed while you had the page open. It is now: Second.')
+        self.client.post(url, data)
+        self.group.refresh_from_db()
+        self.assertEqual((self.group.name, self.group.location, self.group.notes), ('Renamed', new, 'Second'))
+        self.assertEqual(self.group.events.get().location, new)
+        url = reverse('events:program-edit', args=[self.program.pk])
+        opened = self.client.get(url).context['form'].opened_with
+        Program.objects.filter(pk=self.program.pk).update(notes='Second')
+        self.client.post(url, {'name': 'Renamed', 'notes': '', 'opened': opened})
+        self.program.refresh_from_db()
+        self.assertEqual((self.program.name, self.program.notes), ('Renamed', 'Second'))
+
     def test_moving_a_group_tells_the_vps_list_at_once(self):
         self.allow('edit_event_groups')
         groups.join(show(), self.group, self.user)

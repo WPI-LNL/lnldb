@@ -13,9 +13,9 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import documents, groups, pricing, workflow
-from events.models import (BaseEvent, Category, Discount, DiscountPrice, Document, Event2019, EventGroup, Extra, ExtraInstance,
-                           ExtraPrice, Fee, FeePrice, Pricelist, Rental, Service, ServiceInstance, ServicePrice, ServicePrompt,
-                           StatusChange)
+from events.models import (BaseEvent, Category, Discount, DiscountPrice, Document, Event2019, EventGroup, EventKind, Extra,
+                           ExtraInstance, ExtraPrice, Fee, FeePrice, Pricelist, Rental, Service, ServiceInstance, ServicePrice,
+                           ServicePrompt, StatusChange)
 from events.states import State
 from finance.calculators import event_prices
 from finance.models import Billing, MultiBilling, ParsedTransaction, TransactionStatus
@@ -225,6 +225,13 @@ class BreakdownTests(Priced, TestCase):
         Pricelist.objects.update(rental_fee_percentage=0)
         page = self.rows(self.event)
         self.assertEqual((page.count('Lift'), page.count('sub-rental fee')), (1, 0))
+
+    def test_services_left_on_a_gear_rental_are_taken_off_for_sga(self):
+        gear = EventKind.objects.create(name='Gear out', priced_by_gear=True)
+        page = self.rows(self.booked(kind=gear, is_sga_funded=True))
+        self.assertInHTML('<td class="lnl-num text-danger">-$148.00</td>', page)  # 170 - 34 + 12
+        self.assertNotIn('LNL services', self.rows(Event2019Factory.create(
+            kind=gear, is_sga_funded=True, pricelist=self.list, uses_new_discounts=True)))
 
     def test_extras_are_listed_once_with_no_services_too(self):
         only = Event2019Factory.create(pricelist=self.list, uses_new_discounts=True)

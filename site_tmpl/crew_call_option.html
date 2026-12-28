@@ -12,6 +12,8 @@
 {% block page %}
     <form method="post" enctype="multipart/form-data" class="lnl-form-page">
         {% csrf_token %}
+        {% include 'partials/_since_opened.html' %}
+        {% include 'partials/_call_losing.html' %}
         <section class="lnl-section">
             <h2 class="lnl-section-title">What members tick</h2>
             <p class="form-text">Each is crew chief of a department. Give one a role to split it, such as Sound with FOH and Sound with Monitors. The pitch says what is special about it here.</p>
@@ -28,6 +30,7 @@
         </section>
         <div class="mb-3">
             <button class="btn btn-primary" type="submit">Save changes</button>
+            {% if losing %}<button class="btn btn-danger" type="submit" name="losing" value="{{ losing_keys }}">Save and delete those answers</button>{% endif %}
             <a class="btn btn-outline-secondary" href="{{ call.get_absolute_url }}#option-{{ option.pk }}">Cancel</a>
         </div>
     </form>

@@ -9,11 +9,11 @@
 {% block title %}Check in or out | My calls | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% back_to_tab %}{% endblock %}
 {% block page_title %}Check in or out{% endblock %}
-{% block page_sub %}{% if record.event %}You're checked in to <a href="{% url 'events:detail' record.event_id %}">{{ record.event }}</a>, since {{ record.checkin|when }}.{% elif record %}You're checked in to an event that no longer exists. Check out to clear it.{% else %}You aren't checked in to anything.{% endif %}{% endblock %}
+{% block page_sub %}{% if checked_in.event %}You're checked in to {% if event_opens %}<a href="{% url 'events:detail' checked_in.event_id %}">{{ checked_in.event }}</a>{% else %}{{ checked_in.event }}{% endif %}, since {{ checked_in.checkin|when }}.{% elif checked_in %}You're checked in to an event that no longer exists. Check out to clear it.{% else %}You aren't checked in to anything.{% endif %}{% endblock %}
 
 {% block page %}
     <div class="lnl-checkin-form lnl-checkin-menu">
-        {% if record %}
+        {% if checked_in %}
             <a class="btn btn-primary w-100" href="{% url 'events:crew-checkout' %}">Check out</a>
         {% else %}
             <a class="btn btn-primary w-100" href="{% url 'events:crew-checkin' %}">Check in</a>
