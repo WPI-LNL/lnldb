@@ -54,30 +54,15 @@ def join_channel(channel):
     return _call('conversations_join', channel=channel)
 
 
-def upload(attachment, filename, title=None, message=None, channels=None):
-    """
-    Upload a file to Slack. ``attachment`` is its path, ``filename`` its name with extension (such as example.pdf),
-    ``title`` what Slack shows, ``message`` the text introducing it, and ``channels`` a comma-separated list of channel
-    names or IDs (such as C1234567890). Returns Slack's response.
-    """
-    shared = {'channels': channels, 'initial_comment': message} if channels else {}
-    return _call('files_upload', timeout=600, file=attachment, filename=filename, title=title, **shared)
-
-
-def slack_post(channel, thread=None, text=None, content=None, username=None, icon_url=None, attachment=None):
+def slack_post(channel, thread=None, text=None, content=None, username=None, icon_url=None):
     """
     Post a message on Slack. ``channel`` is the conversation's ID, ``thread`` the timestamp of a message to reply to,
     ``text`` the message as plain words, shown as they are typed, and ``content`` a list of blocks
     (https://api.slack.com/block-kit), for anything with links or formatting. Give ``text`` even with ``content``, as a
-    fallback. ``username`` and ``icon_url``
-    set the name and picture the bot posts as. ``attachment`` is a file, such as ``{'name': 'Example File', 'filepath':
-    '/media/slack/example.pdf'}``. Returns Slack's response.
+    fallback. ``username`` and ``icon_url`` set the name and picture the bot posts as. Returns Slack's response.
     """
     if text:
         text = typed(text)
-    if attachment:
-        filename = attachment['filepath'].split('/')[-1]
-        return upload(attachment['filepath'], filename, attachment['name'], text, channel)
     if not content and not text:
         return {'ok': False, 'error': 'no_text'}
     sender = {'username': username, 'icon_url': icon_url} if username else {}

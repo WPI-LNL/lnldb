@@ -37,7 +37,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 - [ ] **A last look at the pages and the permissions,** only for what is new since the last ones.
 - [ ] **The Treasurer looks over** *Profit and loss* and *Balance sheet* (`analytics-before-snipe.md`), and says whether services at $0 on the FY27 list are meant to be free.
 - [ ] **Review the plans under *Waiting for review*** in `README.md`, or say they are done.
-- [ ] **Answer what holds the deploy up** under *For the other developer* in `maintainer-answers.md`: CI on MariaDB (5) and development data (9). Slack's new upload method (3) matters only once Slack ends the old one: check the date. The others can wait.
+- [ ] **Answer what holds the deploy up** under *For the other developer* in `maintainer-answers.md`: CI on MariaDB (5) and development data (9). Slack's upload method (3) is settled: the unused upload code was removed. The others can wait.
 - [ ] **Open these in a browser** (`maintainer-answers.md`): multi-bill charges, *Keys* and *Radio checkout*, *Billing*, and the meeting form.
 
 ## 2. Run the checks that have never run
