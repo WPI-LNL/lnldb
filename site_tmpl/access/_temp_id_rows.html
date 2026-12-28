@@ -7,7 +7,7 @@
     <tbody>
     {% for each in rows %}
         <tr>
-            <td data-col="title"><a href="{{ each.get_absolute_url }}">{{ each.person }}</a>{% if each.physical %} <span class="lnl-tag">Physical card</span>{% endif %}</td>
+            <td data-col="title"><a href="{{ each.get_absolute_url }}">{{ each.person }}</a>{% if each.physical %} <span class="lnl-tag">Physical temp ID</span>{% endif %}</td>
             <td data-label="Dates">{{ each.starts|when }} – {{ each.ends|when }}</td>
             <td data-label="Events">{% for event in each.events.all %}{{ event.event_name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="lnl-na">&mdash;</span>{% endfor %}</td>
             <td data-label="Status">{% include 'access/_temp_id_status.html' with made=each %}</td>

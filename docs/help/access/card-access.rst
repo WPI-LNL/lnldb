@@ -63,18 +63,18 @@ neither the access nor a temp ID, with **Ask for them**. Whoever puts them in se
 updates the person's card
 access to match.
 
-Physical temp cards
--------------------
+Physical temp IDs
+-----------------
 
-Physical cards are for alumni without WPI IDs, and an alum's request always gets one, unless they are also an active
+Physical temp IDs are for alumni without WPI IDs, and an alum's request always gets one, unless they are also an active
 member or officer. Once it's approved,
-the exec member who approved it hands you a card from storage and clicks **Hand over a card**. If the officers have set a reminder, you're
+the exec member who approved it hands you a card from storage and clicks **Hand over a physical temp ID**. If the officers have set a reminder, you're
 reminded to give it back some days after your dates end.
 
-Officers keep track of the cards under **People**, **Access**, **Temp cards**: click **Mark returned** when one comes
+Officers keep track of the cards under **People**, **Access**, **Physical temp IDs**: click **Mark returned** when one comes
 back, **Mark lost** if it's gone (then email campus card access to have it deactivated), and **Mark found** if it
 turns up (then ask them to turn it back on). The message gives the card's number to put in the email. New cards are
-added in the admin, under **Temp cards**, with the 5-digit number on the card.
+added in the admin, under **Physical temp IDs**, with the 5-digit number on the card.
 
 Key rings in the lockbox
 ------------------------

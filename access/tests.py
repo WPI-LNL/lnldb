@@ -769,7 +769,7 @@ class ReminderTests(ViewTestCase):
         self.assertFalse(reminders.covered(self.chief, days, settings))
         self.assertEqual([m.to for m in self.make_chief()], [['cam@example.com']])
         self.assertEqual([position.person for position, _ in reminders.uncovered()], [self.chief])
-        # A physical card has no access row, so handing one over still covers
+        # A physical temp ID has no access row, so handing one over still covers
         TempIDRequest.objects.create(person=self.chief, asked_by=self.chief, starts=self.day, ends=self.day,
                                      status=TempIDRequest.DONE, physical=True)
         self.assertTrue(reminders.covered(self.chief, days, settings))
@@ -847,7 +847,7 @@ class ReminderTests(ViewTestCase):
 
 
 class TempCardTests(ViewTestCase):
-    """Physical temp cards: asked for (always, for alumni), handed over by the approver, marked returned, lost or found,
+    """Physical temp IDs: asked for (always, for alumni), handed over by the approver, marked returned, lost or found,
     and their holders reminded."""
 
     def setUp(self):
@@ -883,7 +883,7 @@ class TempCardTests(ViewTestCase):
 
     def test_handing_over_finishes_it_and_logs_the_card(self):
         made = self.approved()
-        self.assertContains(self.client.get(made.get_absolute_url()), 'Hand over a card')
+        self.assertContains(self.client.get(made.get_absolute_url()), 'Hand over a physical temp ID')
         self.client.post(reverse('access:temp-id-hand-over', args=[made.pk]), {'card': self.card.pk})
         made.refresh_from_db()
         self.card.refresh_from_db()
@@ -899,7 +899,7 @@ class TempCardTests(ViewTestCase):
         tempids.hand_over(self.approved(), self.card, self.user)
 
         def change(what):
-            return self.client.post(reverse('access:temp-card-change', args=[self.card.pk, what]), follow=True)
+            return self.client.post(reverse('access:physical-temp-id-change', args=[self.card.pk, what]), follow=True)
         self.assertContains(change('found'), "can&#x27;t be marked found")
         self.assertContains(change('lost'), 'deactivated')
         self.card.refresh_from_db()
@@ -908,7 +908,7 @@ class TempCardTests(ViewTestCase):
         self.card.refresh_from_db()
         self.assertEqual(self.card.state, TempCard.STORED)
         self.assertEqual([entry.state for entry in self.card.log.all()], ['stored', 'lost', 'out'])
-        self.assertContains(self.client.get(reverse('access:temp-cards')), 'Card 1')
+        self.assertContains(self.client.get(reverse('access:physical-temp-ids')), 'Card 1')
 
     def test_more_cards_out_ask_the_database_no_more(self):
         loans = []
@@ -919,18 +919,18 @@ class TempCardTests(ViewTestCase):
                 self.approved(status=TempIDRequest.DONE, card=card, put_in_on=local(2020, 4, 1, 12))  # an older loan
                 loans.append(self.approved())
                 tempids.hand_over(loans[-1], card, self.user)
-        self.assertQueriesHold(reverse('access:temp-cards'), add)
-        page = self.client.get(reverse('access:temp-cards'))
+        self.assertQueriesHold(reverse('access:physical-temp-ids'), add)
+        page = self.client.get(reverse('access:physical-temp-ids'))
         self.assertEqual([loan for _, loan in page.context['cards']], [None] + loans)  # Card 1 is stored
 
     def test_what_is_hard_to_take_back_asks_first(self):
         made = self.approved(asked_by=self.user)
         self.assertContains(self.client.get(made.get_absolute_url()), 'data-confirm="Withdraw this request?"')
-        self.assertContains(self.client.get(reverse('access:temp-cards')), 'data-confirm="Mark Card 1 lost?"')
+        self.assertContains(self.client.get(reverse('access:physical-temp-ids')), 'data-confirm="Mark Card 1 lost?"')
 
     def test_a_lost_card_with_no_date_says_only_that(self):
         TempCard.objects.filter(pk=self.card.pk).update(state=TempCard.LOST, since=None)
-        self.assertNotContains(self.client.get(reverse('access:temp-cards')), 'since')
+        self.assertNotContains(self.client.get(reverse('access:physical-temp-ids')), 'since')
 
     def test_only_those_who_act_are_told_temp_ids_are_not_set_up(self):
         TempIDSettings.objects.update(level=None)
@@ -940,8 +940,8 @@ class TempCardTests(ViewTestCase):
 
     def test_cards_need_the_permission(self):
         self.user.user_permissions.clear()
-        self.assertOk(self.client.get(reverse('access:temp-cards')), 403)
-        self.assertOk(self.client.post(reverse('access:temp-card-change', args=[self.card.pk, 'lost'])), 403)
+        self.assertOk(self.client.get(reverse('access:physical-temp-ids')), 403)
+        self.assertOk(self.client.post(reverse('access:physical-temp-id-change', args=[self.card.pk, 'lost'])), 403)
 
     def test_the_card_number_and_wpi_id_are_checked_and_shown_only_to_officers(self):
         with self.assertRaises(ValidationError):
@@ -951,7 +951,7 @@ class TempCardTests(ViewTestCase):
         self.card.number, self.card.wpi_id = '01234', '098765432'
         self.card.full_clean()
         self.card.save()
-        self.assertContains(self.client.get(reverse('access:temp-cards')), 'WPI ID 098765432')
+        self.assertContains(self.client.get(reverse('access:physical-temp-ids')), 'WPI ID 098765432')
         made = self.approved()
         tempids.hand_over(made, self.card, self.user)
         self.client.force_login(self.alum)
@@ -960,19 +960,19 @@ class TempCardTests(ViewTestCase):
         self.assertNotContains(page, '01234')
         self.assertNotContains(page, '098765432')
         self.client.force_login(self.user)
-        response = self.client.post(reverse('access:temp-card-change', args=[self.card.pk, 'lost']), follow=True)
+        response = self.client.post(reverse('access:physical-temp-id-change', args=[self.card.pk, 'lost']), follow=True)
         self.assertContains(response, 'card number 01234, WPI ID 098765432')
 
     def test_holders_are_reminded_after_the_end_and_again(self):
         from unittest import mock
-        from access.jobs import remind_temp_cards
+        from access.jobs import remind_physical_temp_ids
         tempids.hand_over(self.approved(), self.card, self.user)
         mail.outbox.clear()
 
         def run(day):
             with mock.patch('access.jobs.timezone.localdate', return_value=day), \
                     self.captureOnCommitCallbacks(execute=True):
-                return remind_temp_cards()
+                return remind_physical_temp_ids()
         self.assertEqual(run(datetime.date(2030, 4, 16)), '')
         self.assertEqual(run(datetime.date(2030, 4, 17)), '1 reminder sent.')
         self.assertEqual(run(datetime.date(2030, 4, 18)), '')
@@ -983,15 +983,15 @@ class TempCardTests(ViewTestCase):
 
     def test_a_reminder_that_cant_be_sent_goes_the_next_day(self):
         from unittest import mock
-        from access.jobs import remind_temp_cards
+        from access.jobs import remind_physical_temp_ids
         from data.jobs import SomeFailed
         tempids.hand_over(self.approved(), self.card, self.user)
         mail.outbox.clear()
         with mock.patch('access.jobs.timezone.localdate', return_value=datetime.date(2030, 4, 17)), \
                 mock.patch('events.tell._email', side_effect=OSError), self.assertRaises(SomeFailed):
-            remind_temp_cards()
+            remind_physical_temp_ids()
         with mock.patch('access.jobs.timezone.localdate', return_value=datetime.date(2030, 4, 18)):
-            self.assertEqual(remind_temp_cards(), '1 reminder sent.')
+            self.assertEqual(remind_physical_temp_ids(), '1 reminder sent.')
         self.assertEqual(len(mail.outbox), 1)
 
     def test_officers_get_the_card_permissions(self):

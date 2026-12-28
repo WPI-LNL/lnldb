@@ -400,7 +400,7 @@ TRAINING_AHEAD = datetime.timedelta(days=30)
 
 
 def _temp_ids_to_put_in():
-    """ The Advisor's queue: approved temp IDs (not physical cards) waiting to be put into WPI's system. """
+    """ The Advisor's queue: approved temp IDs (not physical temp IDs) waiting to be put into WPI's system. """
     from access.models import TempIDRequest
     return [{'day': each.starts, 'title': str(each.person), 'url': each.get_absolute_url(),
              'meta': 'Until %s' % day(each.ends)}

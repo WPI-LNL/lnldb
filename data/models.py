@@ -263,7 +263,7 @@ class ClubDetails(SettingsRow):
     email = models.EmailField(default='lnl@wpi.edu', verbose_name='Club',
                               help_text="On bills, quotes and workorders, and the Contact us link of every email.")
     president_email = models.EmailField(default='lnl-p@wpi.edu', verbose_name='President',
-                                        help_text='Told about keys and temp cards.')
+                                        help_text='Told about keys and physical temp IDs.')
     vp_email = models.EmailField(default='lnl-vp@wpi.edu', verbose_name='Vice President',
                                  help_text='Who quotes and emails say to write to about an event.')
     vp_list_email = models.EmailField(default='gr-lnl-vp-db@wpi.edu', verbose_name="Vice President's list",

@@ -1,7 +1,7 @@
 """
 Temp IDs: someone's WPI ID added to the loaner level for some dates, usually to crew chief events. A member asks,
 exec approve or decline, and whoever puts it into WPI's system marks it done, which makes or extends their access on
-the level; or, for a physical card, the approver hands one over (``hand_over``). Who is told of what is set by
+the level; or, for a physical temp ID, the approver hands one over (``hand_over``). Who is told of what is set by
 position in ``TempIDSettings``.
 
 Dates are only suggested, never limited, since a person reads every request (``docs/plans/access.md``, A7).
@@ -24,7 +24,7 @@ def may_ask(user):
 
 
 def needs_card(person):
-    """Alumni have no working WPI ID, so theirs is always a physical card (A14)."""
+    """Alumni have no working WPI ID, so theirs is always a physical temp ID (A14)."""
     return has_role(person, Role.ALUMNI) and not has_role(person, Role.ACTIVE, Role.OFFICER)
 
 
@@ -157,7 +157,7 @@ def asked(request):
 
 @transaction.atomic
 def approve(request, user):
-    """Approve a request, and tell the person and, unless it is a physical card, whoever puts temp IDs in. Returns who
+    """Approve a request, and tell the person and, unless it is a physical temp ID, whoever puts temp IDs in. Returns who
     was told to put it in or hand it over: nobody while the positions are empty, None when it was approved already."""
     if not _take(request, (TempIDRequest.ASKED,), TempIDRequest.APPROVED):
         return None
@@ -165,8 +165,8 @@ def approve(request, user):
     request.save()
     if request.physical:
         # The approver hands the card over (A9), so no one else is told.
-        tell([request.person], 'Your temp card was approved',
-             'Your physical temp card for %s to %s was approved. %s will hand it to you.\n%s' % (
+        tell([request.person], 'Your physical temp ID was approved',
+             'Your physical temp ID for %s to %s was approved. %s will hand it to you.\n%s' % (
                  request.starts, request.ends, user, link_to(request)))
         return [user]
     told = _holders(TempIDSettings.load().told_to_put_in.all())
@@ -218,7 +218,7 @@ def put_in(request, user):
 
 @transaction.atomic
 def hand_over(request, card, user):
-    """Give the person a stored physical card for an approved request, which finishes it."""
+    """Give the person a stored physical temp ID for an approved request, which finishes it."""
     if not _take(request, (TempIDRequest.APPROVED,), TempIDRequest.DONE):
         raise ValueError('%s already has a card for this request.' % request.person)
     card = TempCard.objects.select_for_update().get(pk=card.pk)
@@ -229,8 +229,8 @@ def hand_over(request, card, user):
     TempCardLog.objects.create(card=card, by=user, state=card.state, holder=card.holder)
     request.status, request.put_in_by, request.put_in_on, request.card = TempIDRequest.DONE, user, timezone.now(), card
     request.save()
-    tell([request.person], 'Your temp card',
-         'You have temp card %s for %s to %s. Give it back to an officer once you are done.\n%s' % (
+    tell([request.person], 'Your physical temp ID',
+         'You have physical temp ID %s for %s to %s. Give it back to an officer once you are done.\n%s' % (
              card, request.starts, request.ends, link_to(request)))
 
 

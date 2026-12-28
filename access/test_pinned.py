@@ -38,8 +38,8 @@ class JobReportTests(ViewTestCase):
             TempIDRequest.objects.create(person=self.user, asked_by=self.user, starts=datetime.date(2030, 4, 3),
                                          ends=datetime.date(2030, 4, 14), status=TempIDRequest.DONE, physical=True,
                                          card=card)
-        self.assertEqual(self.run_job(jobs.remind_temp_cards, datetime.date(2030, 4, 17)), '3 reminders sent.')
-        self.assertEqual(self.run_job(jobs.remind_temp_cards, datetime.date(2030, 4, 18)), '')
+        self.assertEqual(self.run_job(jobs.remind_physical_temp_ids, datetime.date(2030, 4, 17)), '3 reminders sent.')
+        self.assertEqual(self.run_job(jobs.remind_physical_temp_ids, datetime.date(2030, 4, 18)), '')
 
 
 class WrongPlaceTests(ViewTestCase):

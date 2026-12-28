@@ -1,15 +1,15 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
 {% comment %}
-    The physical temp cards (access.views.temp_cards): where each is, who has it and until when, and its log, with
+    The physical temp IDs (access.views.physical_temp_ids): where each is, who has it and until when, and its log, with
     Mark returned, lost and found for officers. Cards are added in the admin. The page is for officers only, so it shows
     each card's number and WPI ID.
 {% endcomment %}
-{% block title %}Temp cards | Lens and Lights at WPI{% endblock %}
-{% block page_title %}Temp cards{% endblock %}
+{% block title %}Physical temp IDs | Lens and Lights at WPI{% endblock %}
+{% block page_title %}Physical temp IDs{% endblock %}
 
 {% block page %}
-<p class="text-body-secondary">Physical cards, for alumni without WPI IDs.</p>
+<p class="text-body-secondary">For alumni without WPI IDs.</p>
 {% if cards %}
 <div class="lnl-table-wrap">
 <table class="table align-middle lnl-table lnl-stack-table">
@@ -31,12 +31,12 @@
             {% if may_change %}
             <td class="text-end text-nowrap" data-col="actions">
                 {% if card.state == 'out' %}
-                    <form method="post" action="{% url 'access:temp-card-change' card.pk 'returned' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Mark returned</button></form>
+                    <form method="post" action="{% url 'access:physical-temp-id-change' card.pk 'returned' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Mark returned</button></form>
                 {% endif %}
                 {% if card.state != 'lost' %}
-                    <form method="post" action="{% url 'access:temp-card-change' card.pk 'lost' %}" class="d-inline" data-confirm="Mark {{ card.label }} lost?" data-confirm-button="Mark lost">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Mark lost</button></form>
+                    <form method="post" action="{% url 'access:physical-temp-id-change' card.pk 'lost' %}" class="d-inline" data-confirm="Mark {{ card.label }} lost?" data-confirm-button="Mark lost">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Mark lost</button></form>
                 {% else %}
-                    <form method="post" action="{% url 'access:temp-card-change' card.pk 'found' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Mark found</button></form>
+                    <form method="post" action="{% url 'access:physical-temp-id-change' card.pk 'found' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Mark found</button></form>
                 {% endif %}
             </td>
             {% endif %}

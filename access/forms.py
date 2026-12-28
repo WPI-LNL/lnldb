@@ -266,7 +266,7 @@ class DeclineForm(forms.Form):
 
 
 class HandOverForm(forms.Form):
-    """Which stored physical card is handed over."""
+    """Which stored physical temp ID is handed over."""
     card = forms.ModelChoiceField(TempCard.objects.filter(state=TempCard.STORED), empty_label=None,
                                   help_text="Only stored cards are offered.")
 

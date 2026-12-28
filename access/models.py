@@ -1,6 +1,6 @@
 """
 Card access: WPI's access levels for LNL and who holds each level, why and until when; the bulk requests to the Student
-Activities Office; temp ID requests and their settings; physical temp cards; and the key rings in the lockbox. Card
+Activities Office; temp ID requests and their settings; physical temp IDs; and the key rings in the lockbox. Card
 readers and what is on each ring are kept in the wiki, not here.
 
 Nothing here is seeded: levels, reasons, cards and rings are entered in the admin, so no WPI detail is in the
@@ -244,7 +244,7 @@ delete_files_with_rows(AccessRequest, 'file')
 class TempIDSettings(models.Model):
     """How temp IDs work, set in the admin: the level and reason a temp ID is, the officer positions told of
     requests, the levels that mean a crew chief needs no reminder, how far around the events the suggested dates
-    reach, and when to remind about physical cards. Positions
+    reach, and when to remind about physical temp IDs. Positions
     rather than people, so it follows elections, and an interim officer standing in for a position is told in its place
     (``Officer.acting``). One row (``load``)."""
     level = models.ForeignKey(AccessLevel, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
@@ -272,8 +272,8 @@ class TempIDSettings(models.Model):
         default=2, verbose_name="Days after the last event",
         help_text="The suggested end of a temp ID is this many days after the last day of its events.")
     card_reminder_days = models.PositiveSmallIntegerField(
-        null=True, blank=True, verbose_name="Remind about cards after (days)",
-        help_text="Whoever has a physical temp card is reminded this many days after their request's end date, and "
+        null=True, blank=True, verbose_name="Remind about physical temp IDs after (days)",
+        help_text="Whoever has a physical temp ID is reminded this many days after their request's end date, and "
                   "again every this many days until it's back. Blank for never.")
 
     class Meta:
@@ -306,7 +306,7 @@ class TempIDRequest(models.Model):
     ends = models.DateField()
     events = models.ManyToManyField('events.BaseEvent', blank=True, related_name='+')
     why = models.TextField(blank=True)
-    physical = models.BooleanField(default=False, verbose_name="I need a physical card",
+    physical = models.BooleanField(default=False, verbose_name="I need a physical temp ID",
                                    help_text="For alumni without WPI IDs only.")
     status = models.CharField(max_length=10, choices=STATUSES, default=ASKED)
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
@@ -319,7 +319,7 @@ class TempIDRequest(models.Model):
     access = models.ForeignKey(Access, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
                                help_text="The access it made or extended.")
     card = models.ForeignKey('TempCard', on_delete=models.PROTECT, null=True, blank=True, related_name='loans',
-                             help_text="The physical card handed over for it.")
+                             help_text="The physical temp ID handed over for it.")
 
     class Meta:
         ordering = ('-asked_on',)
@@ -334,7 +334,7 @@ class TempIDRequest(models.Model):
 
     @property
     def stage(self):
-        """The status in words, which for a physical card says handing over rather than putting in, and then whether it
+        """The status in words, which for a physical temp ID says handing over rather than putting in, and then whether it
         came back."""
         if self.physical and self.status == self.APPROVED:
             return "Approved, to hand over"
@@ -358,7 +358,7 @@ class TempIDRequest(models.Model):
 
 
 class TempCard(models.Model):
-    """A physical temp card LNL keeps: stored, out with someone (for the request it was handed over for) or lost. Each
+    """A physical temp ID LNL keeps: stored, out with someone (for the request it was handed over for) or lost. Each
     change is logged (``TempCardLog``)."""
     STORED, OUT, LOST = 'stored', 'out', 'lost'
     STATES = ((STORED, "Stored"), (OUT, "Out"), (LOST, "Lost"))
@@ -379,7 +379,7 @@ class TempCard(models.Model):
 
     class Meta:
         ordering = ('label',)
-        verbose_name = 'temp card'
+        verbose_name = 'physical temp ID'
 
     def __str__(self):
         return self.label
@@ -391,7 +391,7 @@ class TempCard(models.Model):
 
 
 class TempCardLog(models.Model):
-    """One change to a temp card: it went out, came back, was lost or was found."""
+    """One change to a physical temp ID: it went out, came back, was lost or was found."""
     card = models.ForeignKey(TempCard, on_delete=models.CASCADE, related_name='log')
     on = models.DateTimeField(auto_now_add=True)
     by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
