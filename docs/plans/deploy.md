@@ -43,7 +43,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 ## 2. Run the checks that have never run
 - [ ] **CI on this branch:** open the pull request into `master` as a draft, so every push is tested on Linux, on Python 3.12 and 3.14. Waits until the features are frozen (maintainer, 2026-12-28).
 - [ ] **CI on MariaDB 10.5** (decided 2026-12-17), beside SQLite, in `.github/workflows/django-ci.yml`. Not set up.
-- [ ] **Look at two bills drawn by the real WeasyPrint:** one that is SGA-funded, and one from 2025 with a discount. Their rows changed, and the 2025 invoice's font waits for this. CI runs WeasyPrint and keeps no picture, so use the test server or add one to the run.
+- [x] **Look at two bills drawn by the real WeasyPrint:** one that is SGA-funded, and one from 2025 with a discount. Drawn on a Mac with WeasyPrint 52.5 from a copy of the database and looked over by the maintainer 2026-12-28: the rows, totals, font and page break are right.
 
 ## 3. Settle the data and the migrations
 After the code has stopped changing, in this order.

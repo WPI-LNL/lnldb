@@ -196,6 +196,7 @@ All of it is built on `admin-panel` (`admin.md`, A7 to A9).
 - **The fifth deep review's questions** are answered in `deep-review-2026-12-27.md`.
 - **The deploy:** HSTS and an Apache limit on login attempts a week after the deploy. The reprice email says why. A laptop password page opened as an address goes back to the list. `/api/v1/events` gives at most 200.
 - **MCP** waits until after the deploy.
+- **SGA-funded bills** charge sub-rentals and transportation in full, as they do now: SGA covers LNL's own work and the sub-rental fee, and LNL doesn't pay for what it hires in.
 
 ## For the other developer
 
