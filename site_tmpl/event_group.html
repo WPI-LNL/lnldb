@@ -29,55 +29,16 @@
 {% endblock %}
 
 {% block page %}
-    {% if sees_money or edits or group.location %}
-    <table class="lnl-facts-table table lnl-form-page">
-        {% if sees_money or edits %}
-            <tr><th scope="row">Payer</th><td>{% if group.lnl_own %}Nobody: LNL's own events{% else %}{{ group.payer.retname|or_dash }}{% endif %}</td></tr>
-        {% endif %}
-        {% if edits or group.location %}<tr><th scope="row">Location</th><td>{{ group.location|or_dash }}</td></tr>{% endif %}
-        {% if sees_money %}
-            <tr><th scope="row">Comes to</th><td>{{ total|money }}</td></tr>
-            <tr><th scope="row">Reviewed for billing</th><td>{% if group.reviewed_on %}{{ group.reviewed_on }} by {% person_link group.reviewed_by %}{% else %}Not yet{% endif %}</td></tr>
-        {% endif %}
-        {% if edits and group.notes %}<tr><th scope="row">Notes</th><td>{{ group.notes|markdown }}</td></tr>{% endif %}
-    </table>
-    {% endif %}
-    {% if positions or assigns %}
-    <div class="lnl-section-head">
-        <h2 class="lnl-section-title">Crew for every event</h2>
-        {% if assigns %}<a class="btn btn-outline-primary" href="{% url 'events:group-positions' group.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit crew</a>{% endif %}
+    <ul class="nav nav-tabs lnl-scroll-tabs">
+        <li class="nav-item"><a class="nav-link active" href="#home" data-bs-toggle="tab">Detail</a></li>
+        {% if positions or assigns %}<li class="nav-item"><a class="nav-link" href="#crew" data-bs-toggle="tab">Crew{% if positions %} <span class="lnl-count">{{ positions|length }}</span>{% endif %}</a></li>{% endif %}
+        {% if sends or documents or costs %}<li class="nav-item"><a class="nav-link" href="#billing" data-bs-toggle="tab">Billing</a></li>{% endif %}
+        {% if sees_reports or my_report_url %}<li class="nav-item"><a class="nav-link" href="#reports" data-bs-toggle="tab">Reports{% if sees_reports and reports %} <span class="lnl-count">{{ reports|length }}</span>{% endif %}</a></li>{% endif %}
+    </ul>
+    <div class="tab-content">
+        {% include 'partials/_group_tab_detail.html' %}
+        {% if positions or assigns %}{% include 'partials/_group_tab_crew.html' %}{% endif %}
+        {% if sends or documents or costs %}{% include 'partials/_group_tab_billing.html' %}{% endif %}
+        {% if sees_reports or my_report_url %}{% include 'partials/_group_tab_reports.html' %}{% endif %}
     </div>
-    {% if positions %}<ul class="list-unstyled">
-        {% for position in positions %}<li>{{ position.job }}{% if position.departments %} <span class="text-body-secondary">{{ position.departments }}</span>{% endif %}: {% if position.person %}{% person_link position.person opens=opens %}{% else %}wanted{% endif %}</li>
-        {% endfor %}
-    </ul>{% else %}<p class="lnl-empty">Nobody yet.</p>{% endif %}
-    {% endif %}
-    <div class="lnl-section-head"><h2 class="lnl-section-title">Events</h2></div>
-    {% include 'partials/_event_rows.html' with events=events leave=edits csrf_token=csrf_token only %}
-    {% if sends or documents %}
-        <div class="lnl-section-head" id="documents">
-            <h2 class="lnl-section-title">Quotes, estimates and bills for the whole group</h2>
-            {% if sends %}
-                <form method="post" class="d-flex flex-wrap gap-2">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-primary" formaction="{% url 'events:group-make-document' 'quote' group.pk %}">Make a quote</button>
-                    <button type="submit" class="btn btn-outline-secondary" formaction="{% url 'events:group-make-document' 'estimate' group.pk %}">Make an estimate</button>
-                    <a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="{% url 'events:group-preview-document' 'quote' group.pk %}">Preview <span class="visually-hidden">(opens in a new tab)</span></a>
-                </form>
-            {% endif %}
-        </div>
-        {% if stale_quote %}<p class="mb-3 lnl-next-step lnl-status-attention"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>The price has changed since quote {{ stale_quote.0.version }} ({{ stale_quote.0.total|money }}, now {{ stale_quote.1|money }}).{% if sends %} Make a new quote so the client sees it.{% endif %}</span></p>{% endif %}
-        {% if documents %}{% include 'partials/_documents.html' with about=group %}{% else %}<p class="lnl-empty mb-3">None made yet.</p>{% endif %}
-    {% endif %}
-    {% include 'partials/_event_costs.html' %}
-    {% if sees_reports or my_report_url %}
-        <div class="lnl-section-head" id="reports">
-            <h2 class="lnl-section-title">Reports on the whole group</h2>
-            {% if my_report_url %}<a class="btn btn-outline-primary" href="{{ my_report_url }}"><i class="bi bi-pencil" aria-hidden="true"></i> {% if my_report_in %}Edit your report{% else %}Write report{% endif %}</a>{% endif %}
-        </div>
-        {% if sees_reports %}
-            {% include 'partials/_reports.html' with reports=reports event=None %}
-            {% if owing %}<p>Still owed by {% for duty in owing %}{% person_link duty.person opens=opens %}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
-        {% endif %}
-    {% endif %}
 {% endblock %}

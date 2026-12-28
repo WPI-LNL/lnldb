@@ -1,5 +1,6 @@
 """Programs and Groups: what a group's events share, who sees them, and reviewing and billing them together."""
 import datetime
+import re
 from unittest import mock
 
 from django.contrib.auth.models import Permission
@@ -223,6 +224,14 @@ class GroupPageTests(ViewTestCase):
             self.assertContains(self.client.get(page), 'Open Session')
             self.assertNotContains(self.client.get(page), 'Secret Session')
         self.assertContains(self.client.get(reverse('events:programs')), 'NSO')
+
+    def test_its_tabs_are_only_those_the_reader_has(self):
+        url = reverse('events:group', args=[self.group.pk])
+        self.put(show('Open Session'))
+        self.assertEqual(re.findall(r'data-bs-toggle="tab">(\w+)', self.client.get(url).content.decode()), ['Detail'])
+        self.allow('assign_positions', 'view_event_reports', 'send_event_documents', 'view_event_billing')
+        self.assertEqual(re.findall(r'data-bs-toggle="tab">(\w+)', self.client.get(url).content.decode()),
+                         ['Detail', 'Crew', 'Billing', 'Reports'])
 
     def test_a_client_sees_their_own_groups(self):
         self.user.user_permissions.clear()

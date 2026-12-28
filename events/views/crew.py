@@ -100,7 +100,7 @@ def group_positions(request, id):
             crew.drop_group_position(position, old_person=before.get(position.pk))
         for sentence in crew.double_leads(list(group.positions.all())):
             messages.warning(request, sentence)
-        return HttpResponseRedirect(reverse('events:group', args=[group.pk]))
+        return HttpResponseRedirect(reverse('events:group', args=[group.pk]) + '#crew')
     return render(request, 'formset_crispy_positions.html', {
         'formset': formset, 'event': group, 'group': group, 'msg': "Edit crew"})
 

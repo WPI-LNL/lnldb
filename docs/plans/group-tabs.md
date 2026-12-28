@@ -1,6 +1,6 @@
 # A group's page in tabs, with its schedule, files, history and one survey
 
-Status: planned 2026-12-28, nothing built. Nothing open.
+Status: Phase 1 built 2026-12-28, waiting for review. Nothing open.
 
 ## What was asked
 
@@ -43,4 +43,4 @@ The maintainer (2026-12-28): a group's page should have the event page's Resourc
 
 ## Progress
 
-Nothing built yet.
+- 2026-12-28: **Phase 1 built.** The group page is in tabs, Detail, Crew, Billing and Reports, one partial each (`partials/_group_tab_*.html`), with the event page's tab row and its memory of the open tab. Billing shows for whoever may make a quote or sees documents or costs; Crew for whoever may assign crew or when there is crew; Reports as before. Making a document, accepting a quote and saving the group's crew go back to their tab. The `#documents` anchor is gone, replaced by `#billing`, as on an event.

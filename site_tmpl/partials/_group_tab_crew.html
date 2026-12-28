@@ -1,0 +1,14 @@
+{% load lnldb_tags markdown_deux_tags finance_extras %}
+{% comment %}
+    A group's Crew tab. Drawn by event_group.html (events.views.groups.group). Needs `group`, `positions`, `assigns` and `opens`.
+{% endcomment %}
+<div id="crew" class="tab-pane">
+    <div class="lnl-section-head">
+        <h2 class="lnl-section-title">Crew for every event</h2>
+        {% if assigns %}<a class="btn btn-outline-primary" href="{% url 'events:group-positions' group.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit crew</a>{% endif %}
+    </div>
+    {% if positions %}<ul class="list-unstyled">
+        {% for position in positions %}<li>{{ position.job }}{% if position.departments %} <span class="text-body-secondary">{{ position.departments }}</span>{% endif %}: {% if position.person %}{% person_link position.person opens=opens %}{% else %}wanted{% endif %}</li>
+        {% endfor %}
+    </ul>{% else %}<p class="lnl-empty">Nobody yet.</p>{% endif %}
+</div>

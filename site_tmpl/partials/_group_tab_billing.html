@@ -1,0 +1,22 @@
+{% load lnldb_tags markdown_deux_tags finance_extras %}
+{% comment %}
+    A group's Billing tab. Drawn by event_group.html (events.views.groups.group). Needs `group`, `sends`, `documents`, `stale_quote` and `costs`.
+{% endcomment %}
+<div id="billing" class="tab-pane">
+    {% if sends or documents %}
+        <div class="lnl-section-head">
+            <h2 class="lnl-section-title">Quotes, estimates and bills for the whole group</h2>
+            {% if sends %}
+                <form method="post" class="d-flex flex-wrap gap-2">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary" formaction="{% url 'events:group-make-document' 'quote' group.pk %}">Make a quote</button>
+                    <button type="submit" class="btn btn-outline-secondary" formaction="{% url 'events:group-make-document' 'estimate' group.pk %}">Make an estimate</button>
+                    <a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="{% url 'events:group-preview-document' 'quote' group.pk %}">Preview <span class="visually-hidden">(opens in a new tab)</span></a>
+                </form>
+            {% endif %}
+        </div>
+        {% if stale_quote %}<p class="mb-3 lnl-next-step lnl-status-attention"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>The price has changed since quote {{ stale_quote.0.version }} ({{ stale_quote.0.total|money }}, now {{ stale_quote.1|money }}).{% if sends %} Make a new quote so the client sees it.{% endif %}</span></p>{% endif %}
+        {% if documents %}{% include 'partials/_documents.html' with about=group %}{% else %}<p class="lnl-empty mb-3">None made yet.</p>{% endif %}
+    {% endif %}
+    {% include 'partials/_event_costs.html' %}
+</div>

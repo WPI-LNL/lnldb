@@ -494,7 +494,10 @@ keeps the payer it had when the group's changes, and takes the group's when it i
 (``groups.share_payment``). When a group moves, an event at its rain place goes back to the group's new place once the
 plan is called off. When a group's crew chief changes, so do the copies on its events that aren't closed or called off; where the new one is in that department
 already, the old one's row goes. Neither level has a status; their pages say where their events stand. A page shows only
-the events its reader can see. It opens for whoever can see one of them, or has ``events.edit_event_groups``.
+the events its reader can see. It opens for whoever can see one of them, or has ``events.edit_event_groups``. It is in
+tabs drawn like an event page's, one partial each (``partials/_group_tab_*.html``): *Detail* (what the events share and
+the events), *Crew* (the crew for every event), *Billing* (quotes, estimates, bills and costs from finance) and
+*Reports*. A tab with nothing for its reader is left out (``docs/plans/group-tabs.md``).
 
 With ``events.edit_event_groups``, *Take out* on a program's page takes a group, with its events, or an event outside a
 group out of the program (``groups.leave_program``); an event in a group goes with its group. *Delete* at the foot of the
