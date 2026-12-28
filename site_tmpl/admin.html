@@ -46,7 +46,7 @@
                         <p class="lnl-checkin-text">You're checked in to <a href="{% url 'events:detail' c.checked_in.pk %}">{{ c.checked_in.event_name }}</a>.</p>
                         <a class="btn btn-primary" href="{% url 'events:crew-checkout' %}">Check out</a>
                     {% else %}
-                        <p class="lnl-checkin-text">On now: {% for event in c.events %}<a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+                        <p class="lnl-checkin-text">Check-in is open: {% for event in c.events %}<a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
                         <a class="btn btn-primary" href="{% url 'events:crew-checkin' %}">Check in</a>
                     {% endif %}
                 </div>
