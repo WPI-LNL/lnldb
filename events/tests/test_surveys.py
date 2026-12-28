@@ -343,6 +343,13 @@ class GroupSurveyTests(ViewTestCase):
         join(Event2019.objects.get(pk=self.first.pk), None, self.user)
         self.assertFalse(surveys.due().exists())
 
+    def test_adding_an_event_after_the_survey_went_warns(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('edit_event_groups', 'view_events')))
+        EventGroup.objects.filter(pk=self.group.pk).update(survey_sent=True)
+        late = past_event(days=1, event_name='Late Night')
+        page = self.client.post(reverse('events:group-add', args=[self.group.pk]), {'events': [late.pk]}, follow=True)
+        self.assertContains(page, 'survey went out already')
+
     def test_the_page_names_only_the_events_they_can_see(self):
         from events.visibility import can_view
         page = self.client.get(reverse('my:group-survey', args=[self.group.pk]))

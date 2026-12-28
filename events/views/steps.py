@@ -23,7 +23,7 @@ from events import clients, moving, pricing, workflow
 from events.checkin import last_end
 from events.forms import CancelForm, EventApprovalForm, EventReviewForm, ReopenForm, StepForm
 from events.models import BaseEvent, Event2019, StatusChange
-from events.reports import WHO_OWES, with_departments
+from events.reports import WHO_OWES, readable, with_departments
 from events.states import NOT_OFF, REVIEWABLE, SETTLED, UNDECIDED, State
 from events.visibility import can_view, is_hidden
 from helpers.revision import set_revision_comment
@@ -302,7 +302,7 @@ def review(request, id):
         return _detail(event, '#billing')
     return render(request, 'event_review.html', {
         'h2': "Bill cancellation costs" if cancelled else "Review for billing", 'event': event,
-        'reports': with_departments(event.submitted_reports),
+        'reports': with_departments(readable(request.user, event.submitted_reports)),
         'formset': form, 'cautions': cautions, 'free': free and not event.group_id, 'cancelled': cancelled,
         'changed_since': changed_since}, status=409 if changed_since else 200)
 

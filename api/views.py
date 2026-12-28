@@ -289,8 +289,12 @@ class NotificationViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
         return queryset.filter(expires__gt=timezone.now())
 
 
+#: The most events one answer holds, the first by id: narrow by name, place or time for the rest.
+MOST_EVENTS = 200
+
+
 class EventViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
-    """ Use this endpoint to retrieve event objects """
+    """ Use this endpoint to retrieve event objects. One answer holds at most 200, the first by id. """
     serializer_class = EventSerializer
     authentication_classes = []
 
@@ -319,14 +323,15 @@ class EventViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
                  "datetime_start": "2021-01-01T04:00:00-0500", "datetime_end": "2021-01-01T06:00:00-0500",
                  "time_unknown": False},
                 description='If both "start" and "end" are provided, every event that overlaps with that time span is '
-                            'returned. With no filter at all, only events that are not over yet are.',
+                            'returned. With no filter at all, only events that are not over yet are. At most 200 come back, '
+                            'the first by id.',
                 response_only=True
             )
         ]
     )
     def list(self, request):
         try:
-            events = list(self.get_queryset())
+            events = list(self.get_queryset()[:MOST_EVENTS])
         except (ValidationError, ValueError, OverflowError):  # OverflowError: an id too large for the database
             content = {'400': 'Bad request. Please ensure that the id is a number and that start and end are valid times.'}
             return Response(content, status=status.HTTP_400_BAD_REQUEST)

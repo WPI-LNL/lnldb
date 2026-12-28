@@ -20,7 +20,6 @@ from events.models import BaseEvent, CallOption, Category, CrewCall, DeckSlide, 
 from events.states import OFF
 
 MAKES = 'events.make_slide_decks'
-GENERAL_MEETING = 'General'  # the meeting type of the GBM
 
 
 def can_read(user, deck):
@@ -41,7 +40,7 @@ def readable_decks(user):
 def next_gbm_title():
     """A new deck's title: the next GBM's date, such as GBM Jan 28, or nothing when none is on the calendar."""
     from meetings.models import Meeting
-    meeting = Meeting.objects.filter(meeting_type__name=GENERAL_MEETING, datetime__gte=timezone.now()) \
+    meeting = Meeting.objects.filter(meeting_type__is_gbm=True, datetime__gte=timezone.now()) \
         .order_by('datetime').first()
     return 'GBM %s' % formats.date_format(timezone.localtime(meeting.datetime), 'M j') if meeting else ''
 
@@ -82,7 +81,7 @@ def members_see(item):
 def shown(user, deck):
     """The slides someone sees, in order: all of them for exec, and for members those whose event they can see."""
     slides = load(deck.slides.filter(Q(event__isnull=False) | Q(group__isnull=False)))
-    if user.has_perm(MAKES):
+    if user.has_perm(MAKES) and calls.sees_all(user):
         return slides
     return [slide for slide in slides if members_see(item_of(slide))]
 

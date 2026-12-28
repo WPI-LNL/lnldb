@@ -21,7 +21,7 @@ from data.templatetags.lnldb_tags import what_to_fix
 from events import clients
 from events.edits import tell_of_edit
 from events.forms import AddToClientsForm, InternalEventForm, InternalEventForm2019
-from events.groups import join
+from events.groups import join, survey_gone
 from events.making import default_pricelist, prepare, settle
 from events.models import BaseEvent, Discount, Event2019, EventGroup, EventKind, Fee, Pricelist, Program
 from events.moving import Before, moved
@@ -98,6 +98,8 @@ def _edit(request, event):
     if 'group' in form.changed_data:
         # Someone who moved it in the same go meant the place they chose
         join(event, event.group, request.user, keep_place='location' in form.changed_data)
+        if survey_gone(event.group):
+            messages.warning(request, survey_gone(event.group))
     sync_lnl_own(event, request.user)
     told = set() if was_test else tell_of_edit(event, request.user, form.changed_data, had_projection,
                                                changed_labels(form), before.sentence(event))

@@ -275,8 +275,8 @@ class OneISDOnTwoBillsTests(SaveAnywayMixin, FinanceViewTestCase):
         self.grant('bill_event', 'view_events', 'view_subledger', 'edit_subledger')
         self.gala = show('Gala')
         self.gala_bill = bill(self.gala, '250.00', emailed_days_ago=4)
-        soccomm = OrgFactory.create(name='SocComm')
-        self.films = multibill([show('Film', soccomm)], soccomm, emailed_days_ago=1)
+        filmclub = OrgFactory.create(name='FilmClub')
+        self.films = multibill([show('Film', filmclub)], filmclub, emailed_days_ago=1)
         self.client.post(reverse('finance:bill-isd', args=[self.gala.pk, self.gala_bill.pk]),
                          self.isd_data('250.00'))
 
@@ -386,8 +386,8 @@ class MultiBillChecksTests(SaveAnywayMixin, FinanceViewTestCase):
         self.assertOk(self.client.get(reverse('finance:report', args=['overrides'])))
 
     def test_billing_different_clients_together_is_recorded(self):
-        soccomm = OrgFactory.create(name='SocComm')
-        films = [priced_event('Film 1', '10.00', org=soccomm), priced_event('Film 2', '10.00', org=self.lnl)]
+        filmclub = OrgFactory.create(name='FilmClub')
+        films = [priced_event('Film 1', '10.00', org=filmclub), priced_event('Film 2', '10.00', org=self.lnl)]
         data = {'events': [film.pk for film in films], 'name': 'Mixed films', 'date_billed': TODAY.isoformat(),
                 'confirm_mixed_clients': 'on'}
         response = self.client.post(reverse('finance:multibill-new'), data)

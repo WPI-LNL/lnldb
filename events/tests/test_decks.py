@@ -37,7 +37,8 @@ class DeckCase(ViewTestCase):
     def setUp(self):
         super().setUp()
         self.user.user_permissions.add(*Permission.objects.filter(
-            codename__in=('make_slide_decks', 'make_crew_calls', 'view_events')))
+            codename__in=('make_slide_decks', 'make_crew_calls', 'view_events',
+                                                                         'view_hidden_event')))
         self.sound = CategoryFactory.create(name='Sound', order=1)
         self.lights = CategoryFactory.create(name='Lighting', order=2)
         self.deck = SlideDeck.objects.create(title='GBM Jan 28', made_by=self.user)
@@ -56,6 +57,7 @@ class DeckCase(ViewTestCase):
 class DeckTests(DeckCase):
     def test_a_new_deck_is_titled_for_the_next_gbm(self):
         general = MeetingType.objects.get_or_create(name='General')[0]
+        MeetingType.objects.filter(pk=general.pk).update(name='General Body', is_gbm=True)  # found by the box, not the name
         Meeting.objects.create(meeting_type=general, datetime=timezone.now() - 3 * DAY)
         Meeting.objects.create(meeting_type=general, datetime=timezone.make_aware(datetime.datetime(2099, 1, 28, 17)))
         self.assertEqual(decks.next_gbm_title(), 'GBM Jan 28')

@@ -141,7 +141,7 @@ class GatherTests(FormMixin, CacheResetMixin, TestCase):
         self.buy(self.posters, '120.00', 10, memo='Posters, posters, (F.27.16)')
         purchase = gather(self.fr).purchases[0]
         self.assertEqual(purchase.amount, Decimal('120.00'))
-        self.assertEqual(purchase.payee, 'Amazon Capital Services, Inc.')
+        self.assertEqual(purchase.payee, 'Example Supplies, Inc.')
         self.assertEqual(purchase.description, 'Posters, posters, (F.27.16)')
         self.assertEqual(purchase.workday, '26080001-SIN--120.00')
         self.assertEqual(purchase.date, datetime.date(2026, 9, 10))

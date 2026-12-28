@@ -17,7 +17,8 @@ How it works
   with a box to find a person. Active members and officers may see both passwords (``fixtures/groups.json``, and
   migration ``devices`` 0015 for an Active group already there).
 - Pressing a password button is what is logged (``LaptopPasswordRetrieval``), with who, when and which password. The
-  buttons post, and a password page answers nothing else, so only a press on the list makes a line in the log. The
+  buttons post, and a password page opened any other way (such as coming back from signing in) goes back to the
+  list, so only a press on the list shows a password and makes a line in the log. The
   browser is told to keep no copy of the page, so going back to it is another look, and logged again.
 
 Models

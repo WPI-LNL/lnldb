@@ -299,11 +299,12 @@ the event's crew. *Post* (``events:post-chief``, ``events.assign_positions`` on 
 *missing a crew chief* email says *not posted on Crew wanted* beside a gap nobody posted. From the event's Crew tab,
 whoever may assign its crew (officers and its own crew chiefs) can *Post a position* (``events:post-position``,
 ``forms.PostPositionForm``): crew chief or crew, a department, a role, a call time and how many, made as that many
-rows with nobody in them, for a confirmed event still to come. *Post for stagehands* (``events:post-stagehands``)
-ticks ``BaseEvent.wants_stagehands``, with ``stagehands_wanted`` for how many if given. Posting for stagehands is
+rows with nobody in them, for a confirmed event still to come. *Post for stagehands* (``events:post-stagehands``),
+also only for a confirmed event (one posted already can be taken down), ticks ``BaseEvent.wants_stagehands``, with ``stagehands_wanted`` for how many if given. Posting for stagehands is
 never needed, since anyone can sign up on any event (``crew.can_sign_up``); it only lists the event under
 *Stagehands wanted* at the bottom of Crew wanted (``interest.stagehands_wanted``), with how many signed up and the
-*I'm coming* button, until the event is over or that many have signed up. Duplicate copies the post only when it
+*I'm coming* button, until the event is over or that many have signed up (deactivated accounts don't count), and only
+while its kind takes sign-ups. Duplicate copies the post only when it
 copies the crew. Only kinds that need crew count, and
 only events the reader can see. The partition switch picks Event Production, Projection or both, remembered as the
 event list remembers it. An event in a published or open crew chief call (below) offers *Crew chief* as a link to the
@@ -361,7 +362,9 @@ Exec and AVPs (``events.see_crew_interest``) read the answers from the call's *A
 thing to tick, who ticked it, how many things each ticked in the whole call and their replies to that card's questions,
 with what helps to choose, as on Crew wanted (``calls.helps_to_choose``): how many times each was crew chief of that
 department on an event now over, their valid trainings, and what else they are on or coming to that week; then each
-person's whole answer. Someone who can't see every event finds there only the cards members see. *All calls* shows AVPs the closed calls too, with a link to their answers. Home's *Crew wanted*
+person's whole answer. Someone who can't see every event (no ``view_hidden_event``) finds there, on the call's own
+page and a deck's, only the cards and slides members see, and can add only events they can see and groups whose events
+they all can (``calls.sees_all``, ``calls.theirs``). A card whose events were all called off takes no new ticks. *All calls* shows AVPs the closed calls too, with a link to their answers. Home's *Crew wanted*
 section, in the Vice President's block, counts the answers to each open call above its rows. *Make crew chief*
 (``calls.give``, which takes ``events.assign_positions``, on the event for an event) makes one of those who ticked it
 crew chief of that department with its role: it fills the wanted chief row with that role, or with none, if there is one, and someone
@@ -372,7 +375,7 @@ also to someone already on the crew; exec tells people.
 
 **GBM slides** (``events/decks.py``, ``docs/plans/gbm-slides.md``) are decks for each general body meeting, under
 Events, *Slides*. Exec (``events.make_slide_decks``, the Officer group) makes a deck, its title starting as the next
-GBM's date (a meeting of type General), adds events still to come that need crew, single events of a group or the group,
+GBM's date (a meeting of the type ticked *The GBM* in the admin, meetings 0015), adds events still to come that need crew, single events of a group or the group,
 and orders them: each goes in by date among the slides there, then the up and down buttons move it. *Make slides* on a
 call starts a deck with the call's events that members see. A deck keeps only which events, their order, the VP's line on each and the
 overrides (``DeckSlide``); everything else is read from the event every time a slide is drawn (``decks.slide``): the
@@ -437,7 +440,8 @@ Each crew chief on an event whose kind asks for reports owes one of their own, h
 who was put on a whole group, and is still chief there, owes one for the group instead, also if they are down for another
 department of one of its events, due once its last event is over. ``reports.duties`` works out who owes
 what, for Home, a person's profile, the reminders and the Hall of Shame; ``BaseEvent.crew_needing_reports`` is the same
-for one event.
+for one event. A group's report is read only by its author and those who can see every event in the group, on the
+group's page and on each event's (``reports.readable``), since it can be about any of them.
 
 Every report is written and changed on one page (``cc_report.html``, ``forms.ReportForm``), an event's or a whole
 group's. Your own report saves itself as a draft while you write it (``static/js/report_autosave.js``). Only its author
@@ -466,7 +470,7 @@ else's name. Each report has one Edit beside it.
 Anyone who was on the crew can leave a note for next time. It is never owed.
 
 A scheduled job reminds whoever owes a report, or whose event has no hours, the day after the event and then weekly for
-three weeks (*Event rules*; ``jobs.report_reminders``, sent by ``events/reminders.py``), by email, Slack or both as their preferences say. Officers can send one by hand. The page then says how many went, and how many could not be sent, so one chief who can't be reached doesn't stop the rest. A reminder that can't go any way its person asked for (no email address, or Slack alone and not on Slack) counts as not sent (``reminders.Unreachable``): the page says so, and the job leaves it out of its count, goes on, and tries again on its next run.
+three weeks (*Event rules*; ``jobs.report_reminders``, sent by ``events/reminders.py``), by email, Slack or both as their preferences say. Officers can send one by hand. The page then says how many went, and how many could not be sent, so one chief who can't be reached doesn't stop the rest. Someone who chose Slack alone and isn't on Slack is emailed instead, as for any other message. A reminder that can't go at all (no email address, and not on Slack) counts as not sent (``reminders.Unreachable``): the page says so, and the job leaves it out of its count, goes on, and tries again on its next run.
 
 The **Hall of Shame** (``accounts.views.shame``) lists active members by how many of their reports are missing, the most first, and then by
 the share. It counts events that are over, leaves out canceled ones, and counts a group once.
@@ -1150,7 +1154,8 @@ up, and otherwise *Will not be sent*, with the reason when it is only that the r
 with a link to the event's Survey tab. The Surveys page's response rate is out of the past year's events whose requester is asked (``surveys.asked``: the box on, a requester with an email address, not canceled with its costs billed), plus any other that was answered anyway. A page that comes back because a question was missed keeps the ratings already
 picked.
 
-A group with *One survey for the whole group* (``EventGroup.one_survey``, on by default) has one survey instead of one for
+A group with *One survey for the whole group* (``EventGroup.one_survey``, on for a new group; groups made before
+events 0118 were left off by 0125) has one survey instead of one for
 each of its events. The job leaves its events out of ``surveys.due`` and sends the group's once every event is over or
 called off and the last ended within the send window (``surveys.group_due``), to each different requester the events
 would have asked, but not one already sent a survey about one of them (``surveys.group_recipients``). Its link is
@@ -1160,7 +1165,8 @@ long as an event's would be. It asks every question any of its events would ask.
 rate counts a group once too. The group page has a Survey tab for those who may see the answers (an officer with the
 permission or a crew chief on its crew), and an event's Survey row says *Asked with its group*. Ticking the box after
 some events were surveyed warns that they keep theirs. Once the group's survey has gone, unticking it warns and its
-events are not sent one of their own.
+events are not sent one of their own. An event added after it went out is warned of, since nobody is asked about it
+(``groups.survey_gone``), and one taken out then is marked as surveyed, so its requester isn't asked twice.
 
 The questions are rows (``SurveyQuestion``), edited in the admin. A question can be for events with one kind of service
 only, or skipped for a client who pays nothing. A rating counts towards the one of the dashboard's four scores its *Area* names, or towards none. Once a

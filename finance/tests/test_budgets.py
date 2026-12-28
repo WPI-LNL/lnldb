@@ -712,7 +712,7 @@ def day():
     return fiscal_year_bounds(year())[0] + datetime.timedelta(days=75)
 
 
-def workday(memo, amount, date=None, supplier='Amazon Capital Services, Inc.', journal=False,
+def workday(memo, amount, date=None, supplier='Example Supplies, Inc.', journal=False,
             **worktags):
     """
     A Workday line: a supplier invoice, or with ``journal`` SGA's journal

@@ -53,6 +53,18 @@ class AtOnceTests(TestCase):
         self.assertEqual(self.told(edits.tell_of_files, self.event, self.editor), ['chief@example.com'])
 
 
+    def test_a_chief_on_slack_alone_whom_slack_cant_find_is_emailed(self):
+        from accounts.models import UserPreferences
+        chief = UserFactory.create(email='chief@example.com')
+        crew_row(event=self.event, tier='chief', person=chief)
+        UserPreferences.objects.update_or_create(user=chief, defaults={
+            'event_edited_field_subscriptions': ['location'], 'event_edited_notification_methods': 'slack'})
+        with mock.patch('events.edits.slack', return_value=False):
+            self.assertIn('chief@example.com', self.edit('location'))
+        with mock.patch('events.edits.slack', return_value=True):
+            self.assertNotIn('chief@example.com', self.edit('location'))
+
+
 class SummaryTests(TestCase):
     def setUp(self):
         self.editor = UserFactory.create(first_name='Riley', last_name='Moss')

@@ -138,8 +138,8 @@ class EventReportWordingTests(TestCase):
     def setUp(self):
         line(datetime.date(2025, 7, 2), '-1.00', 'Opens the books')
         films = EventKind.for_purpose(EventKind.Purpose.FILM)
-        soccomm = fixtures.client('SocComm')
-        self.films = [fixtures.show('Film %s' % number, fixtures.when(2026, 9, 10 + number), soccomm)
+        filmclub = fixtures.client('FilmClub')
+        self.films = [fixtures.show('Film %s' % number, fixtures.when(2026, 9, 10 + number), filmclub)
                       for number in (1, 2)]
         for film in self.films:
             film.kind = films

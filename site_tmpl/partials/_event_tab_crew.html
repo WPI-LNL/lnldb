@@ -21,10 +21,10 @@
     {% if stagehand_rows or can_sign_up or event.wants_stagehands %}
         <div class="lnl-section-head">
             <h2 class="lnl-section-title">Stagehands <span class="lnl-count">{{ stagehand_rows|length }}</span>{% if event.wants_stagehands %} <a class="lnl-tag lnl-tag-ok" href="{% url 'events:open-positions' %}">Posted{% if event.stagehands_wanted %} · {{ event.stagehands_wanted }} wanted{% endif %}</a>{% endif %}</h2>
-            {% if not event.closed and event.kind.checkin_allowed %}
+            {% if not event.closed and event.kind.checkin_allowed %}{% if event.state == 'confirmed' or event.wants_stagehands %}
                 {% permission request.user has 'events.assign_positions' of event %}
                     <a class="btn btn-outline-secondary" href="{% url 'events:post-stagehands' event.id %}">{% if event.wants_stagehands %}Change post{% else %}Post for stagehands{% endif %}</a>
-                {% endpermission %}
+                {% endpermission %}{% endif %}
             {% endif %}
             {% if can_sign_up %}<a class="btn {% if signed_up %}btn-outline-secondary{% else %}btn-primary{% endif %}" href="{% url 'events:sign-up' event.id %}">{% if signed_up %}You're coming{% else %}I'm coming{% endif %}</a>{% endif %}
         </div>

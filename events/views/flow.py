@@ -639,7 +639,7 @@ def _reports_tab(user, event):
     """The crew chief reports and crew notes, with one button for reports: a chief's own until it is in, then the Edit
     beside it is the way back. Officers add anyone's, their own included, on the same page. A report on the whole group
     has no Edit here, so the button stays."""
-    context = {'reports': reports.with_departments(event.submitted_reports), 'can_note': reports.may_note(user, event),
+    context = {'reports': reports.with_departments(reports.readable(user, event.submitted_reports)), 'can_note': reports.may_note(user, event),
                'my_note': next((note for note in event.crew_notes.all() if note.author_id == user.pk), None)}
     own_in = any(report.crew_chief_id == user.pk and not report.draft for report in event.ccreport_set.all())
     if reports.is_chief(user, event) and not own_in:

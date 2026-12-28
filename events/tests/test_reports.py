@@ -1,5 +1,6 @@
 """Crew chief reports: who owes one, drafts, reports for a whole group, crew notes, reminders and the Hall of Shame."""
 import datetime
+from unittest import mock
 
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
@@ -112,6 +113,16 @@ class GroupReportTests(TestCase):
         CCReport.objects.create(group=self.group, crew_chief=self.chief, report=WORDS)
         self.assertEqual(self.missing(), [])
         self.assertEqual(self.shows[0].submitted_reports.count(), 1)  # read on each event too
+
+    def test_a_groups_report_is_read_only_by_its_author_or_who_sees_all_its_events(self):
+        report = CCReport.objects.create(group=self.group, crew_chief=self.chief, report=WORDS)
+        reader = UserFactory.create(is_superuser=False)
+        found = list(self.shows[0].submitted_reports)
+        with mock.patch('events.groups.sees_all', return_value=False):
+            self.assertEqual(reports.readable(reader, found), [])
+            self.assertEqual(reports.readable(self.chief, found), [report])
+        with mock.patch('events.groups.sees_all', return_value=True):
+            self.assertEqual(reports.readable(reader, found), [report])
 
     def test_someone_else_on_one_show_writes_there(self):
         copy = self.shows[1].positions.get()

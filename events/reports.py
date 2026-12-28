@@ -154,6 +154,17 @@ def mine(user, event=None, group=None):
         or CCReport(event=event, group=group, crew_chief=user, draft=True)
 
 
+def readable(user, found):
+    """Of some handed-in reports, those this person may read: a group's only by its author or someone who sees every
+    event in the group, since its text can be about any of them."""
+    from events.groups import sees_all
+    whole = {}
+    for report in found:
+        if report.group_id and report.crew_chief_id != user.pk and report.group_id not in whole:
+            whole[report.group_id] = sees_all(user, report.group)
+    return [report for report in found if not report.group_id or report.crew_chief_id == user.pk or whole[report.group_id]]
+
+
 def with_departments(found):
     """These reports as a list, each knowing what its author was crew chief of (``CCReport.departments``), asked of the
     database once for all of them and not once for each."""

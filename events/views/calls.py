@@ -58,8 +58,10 @@ def call(request, id):
     item = get_object_or_404(CrewCall, pk=id)
     if not request.user.has_perm(MAKES):
         return HttpResponseRedirect(reverse('events:call-answer', args=[item.pk]))
+    options = calls.load(item.options.all())
     return render(request, 'crew_call.html', {
-        'call': item, 'cards': [calls.card(option) for option in calls.load(item.options.all())],
+        'call': item, 'cards': [calls.card(option) for option in
+                                (options if calls.sees_all(request.user) else calls.shown(options))],
         'moves': calls.MOVES[item.state], 'questions': item.questions.all(),
         'answers': item.answers.filter(still_here('person__')).count()})
 
@@ -107,8 +109,8 @@ def call_add(request, id):
     """Put events and groups in a call. Events in a group are offered as their group."""
     item = get_object_or_404(CrewCall, pk=id)
     asked = request.GET.get('q', '').strip()
-    events = calls.upcoming_events().exclude(call_options__call=item).select_related('location')
-    group_choices = calls.upcoming_groups().exclude(call_options__call=item)
+    events, group_choices = calls.theirs(request.user, calls.upcoming_events().exclude(call_options__call=item)
+                                         .select_related('location'), calls.upcoming_groups().exclude(call_options__call=item))
     if asked:
         events, group_choices = events.filter(event_name__icontains=asked), group_choices.filter(name__icontains=asked)
     if request.method == 'POST':

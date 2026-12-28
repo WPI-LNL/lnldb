@@ -96,8 +96,15 @@ class ReminderWithNoWayToGoTests(TestCase):
     def wants(self, ways):
         UserPreferences.objects.update_or_create(user=self.chief, defaults={'cc_report_reminders': ways})
 
-    def test_slack_alone_and_not_on_slack_is_not_called_sent(self):
+    def test_slack_alone_and_not_on_slack_is_emailed(self):
         self.wants('slack')
+        self.assertTrue(reminders.remind(self.chief, event=self.event))
+        self.assertEqual([m.to for m in mail.outbox], [['cc@example.com']])
+
+    def test_slack_alone_not_on_slack_and_no_email_is_not_called_sent(self):
+        self.wants('slack')
+        type(self.chief).objects.filter(pk=self.chief.pk).update(email='')
+        self.chief.refresh_from_db()
         with self.assertRaises(reminders.Unreachable):
             reminders.remind(self.chief, event=self.event)
         self.assertEqual((ReportReminder.objects.count(), mail.outbox), (0, []))

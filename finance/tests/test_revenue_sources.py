@@ -62,7 +62,7 @@ def supplier_line(memo, amount, date=datetime.date(2026, 8, 22), **worktags):
     return WorkdayTransaction.objects.create(
         operational_transaction='Supplier Invoice: 26080001-SIN-%s' % amount,
         accounting_date=date, net_amount=Decimal(amount), memo=memo,
-        supplier='Amazon Capital Services, Inc.', worktags_json=tags)
+        supplier='Example Supplies, Inc.', worktags_json=tags)
 
 
 def isd_line(memo, amount, date=datetime.date(2026, 5, 15)):

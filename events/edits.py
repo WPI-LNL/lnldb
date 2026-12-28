@@ -47,6 +47,12 @@ def tell_of_edit(event, editor, changed, had_projection, labels, moved=''):
     leads = {lead.person for lead in coming_chiefs(event)} - {editor}
     prefs = preferences_of(leads)  # one read, however many chiefs there are
     told = set()
+
+    def on_slack(lead, emailed):
+        # Slack alone, and Slack can't find them: the email the others get, as for any other message
+        if not slack(lead, "%s was just edited" % event.event_name, content=blocks()) and not emailed and lead.email:
+            EventEmailGenerator(event=event, subject=subject, body=body, to_emails=[lead.email]).send()
+
     for lead in leads:
         methods = following(lead, editor, changed, prefs[lead])
         if lead.email and 'email' in methods:
@@ -54,8 +60,7 @@ def tell_of_edit(event, editor, changed, had_projection, labels, moved=''):
             told.add(lead)
         if 'slack' in methods:
             told.add(lead)
-            later(lambda lead=lead: slack(lead, "%s was just edited" % event.event_name,
-                                          content=blocks()))
+            later(lambda lead=lead, emailed=lead.email and 'email' in methods: on_slack(lead, emailed))
     subject, when = "Event edited", ""
     if event.reviewed:
         subject, when = "Reviewed event edited", " after the event was reviewed for billing"

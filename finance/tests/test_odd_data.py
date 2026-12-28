@@ -113,7 +113,7 @@ class OddWorld:
         self.odd_isd_bill = bill(self.odd_isd, '80.00', paid_days_ago=-1)
         Billing.objects.filter(pk=self.odd_isd_bill.pk).update(isd_number='ISD-7', isd_amount=Decimal('80.00'),
                                                                isd_entered_on=days_ago(2))
-        lnl, soccomm = OrgFactory.create(name='LNL'), OrgFactory.create(name='SocComm')
+        lnl, filmclub = OrgFactory.create(name='LNL'), OrgFactory.create(name='FilmClub')
         # Closed from the Billing page with nothing received for it, on a worktag nobody confirmed.
         self.unpaid = show('Closed unpaid')
         self.unpaid_bill = bill(self.unpaid, '90.00', paid_days_ago=2)
@@ -121,7 +121,7 @@ class OddWorld:
         overridden(self.unpaid_bill, 'worktag-unconfirmed')
         overridden(self.unpaid_bill, 'closed-money-owed')
         type(self.unpaid).objects.filter(pk=self.unpaid.pk).update(state='closed')
-        self.films = multibill([show('Film 1', soccomm), show('Film 2', lnl)], soccomm, emailed_days_ago=1)
+        self.films = multibill([show('Film 1', filmclub), show('Film 2', lnl)], filmclub, emailed_days_ago=1)
         self.films.isd_number, self.films.isd_amount = '26110001-ISD', Decimal('300.00')
         self.films.save()
         self.below_zero = priced_multibill(priced_event('Make good', '100.00', org=lnl), org=lnl,

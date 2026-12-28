@@ -260,6 +260,9 @@ class MeetingType(models.Model):
         null=True, blank=True, validators=[MinValueValidator(1)], verbose_name="Hours of notice",
         help_text="How long before each of its meetings the bylaws ask for a notice. The Secretary is reminded a day "
                   "before that. Blank for none.")
+    is_gbm = models.BooleanField(
+        default=False, verbose_name="The GBM",
+        help_text="The general body meeting: a new GBM slide deck is named after the next one. Tick only one type.")
 
     class Meta:
         ordering = ['public_order', 'name']

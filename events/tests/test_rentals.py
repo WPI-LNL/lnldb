@@ -203,6 +203,7 @@ class RentalTests(ViewTestCase):
         mark(self.event, approved=True, reviewed=True)
         self.event.save()
         self.assertEqual(self.told('events:reprice', {'reason': 'Kept longer'}), [('Reviewed event edited', True)])
+        self.assertIn('Kept longer', mail.outbox[0].body)  # why, as typed on the form
 
     def test_a_rental_has_no_crew_reports_resources_or_survey_tabs(self):
         self.allow('view_events', 'adjust_event_charges', 'view_event_reports', 'view_posteventsurveyresults')

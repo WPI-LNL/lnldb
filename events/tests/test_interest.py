@@ -267,6 +267,10 @@ class InterestTests(ViewTestCase):
         url = reverse('events:post-stagehands', args=[self.event.pk])
         self.assertEqual(self.client.post(url, {'wants_stagehands': 'on'}).status_code, 403)
         self.allow('assign_positions')
+        type(self.event).objects.filter(pk=self.event.pk).update(state=State.ACCEPTED)
+        self.client.post(url, {'wants_stagehands': 'on'})
+        self.assertFalse(type(self.event).objects.get(pk=self.event.pk).wants_stagehands)  # only once confirmed
+        type(self.event).objects.filter(pk=self.event.pk).update(state=State.CONFIRMED)
         self.assertFalse(interest.stagehands_wanted(self.user))  # nothing posted, and sign-ups are open anyway
         self.assertContains(self.client.post(url, {'wants_stagehands': 'on', 'stagehands_wanted': 0}),
                             'Leave it empty for any number')

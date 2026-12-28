@@ -19,7 +19,7 @@ from events.crew import NOT_A_CHIEF
 from events.models import (HAS_PROJECTION, BaseEvent, CallAnswer, CallChoice, CallOption, CallQuestion, CrewCall,
                            EventGroup, Position, Service)
 from events.states import AGREED, NOT_OFF, OFF, State
-from events.visibility import LISTED
+from events.visibility import LISTED, visible_to
 from helpers.challenges import still_here
 
 MAKES = 'events.make_crew_calls'
@@ -140,6 +140,11 @@ def events_in(item):
 def events_of(option):
     """The events an option is about, as ``events_in`` gives them."""
     return events_in(item_of(option))
+
+
+def is_off(option):
+    """Whether everything an option is about was called off, as its card's ``off`` says."""
+    return all(event.state in OFF for event in events_of(option))
 
 
 def listed(events):
@@ -271,8 +276,18 @@ def may_answer(user, call):
 
 
 def sees_all(user):
-    """Whether someone sees every event in a call: whoever makes calls, and whoever sees every event."""
-    return user.has_perm(MAKES) or user.has_perm('events.view_hidden_event')
+    """Whether someone sees every event in a call or deck: only whoever sees every event. Someone who makes calls or
+    decks without that works with what members see."""
+    return user.has_perm('events.view_hidden_event')
+
+
+def theirs(user, events, group_choices):
+    """Of the events and groups a call or a deck can take, those this person may see: for a group, every one of its
+    events."""
+    if sees_all(user):
+        return events, group_choices
+    hidden = BaseEvent.objects.exclude(pk__in=visible_to(user, BaseEvent.objects.all())).filter(group__isnull=False)
+    return visible_to(user, events), group_choices.exclude(pk__in=hidden.values('group'))
 
 
 def shown(options):

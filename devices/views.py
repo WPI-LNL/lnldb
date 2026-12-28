@@ -2,10 +2,10 @@
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET
 
 from accounts.perms import open_profiles
 from data.search import text_matches
@@ -38,7 +38,10 @@ def laptop_history(request, id):
 
 def _password(request, id, which, title):
     """The page showing one of a laptop's passwords, ``which`` being ``user`` or ``admin``, and a log entry of who
-    looked."""
+    looked. Only a POST shows one: opening the address (such as coming back from signing in) goes back to the list,
+    shows nothing and logs nothing."""
+    if request.method != 'POST':
+        return redirect('laptops:list')
     laptop = get_object_or_404(Laptop, retired=False, pk=id)
     if not request.user.has_perm('devices.retrieve_%s_password' % which, laptop):
         raise PermissionDenied
@@ -49,7 +52,6 @@ def _password(request, id, which, title):
 
 @never_cache
 @login_required
-@require_POST
 def laptop_user_password(request, id):
     """Show a laptop's regular password, and log who looked. Asked for with the list's button (a POST), since it writes
     the log."""
@@ -58,7 +60,6 @@ def laptop_user_password(request, id):
 
 @never_cache
 @login_required
-@require_POST
 def laptop_admin_password(request, id):
     """Show a laptop's administrator password, and log who looked. A POST, as the regular one is."""
     return _password(request, id, 'admin', 'Admin password for {}')

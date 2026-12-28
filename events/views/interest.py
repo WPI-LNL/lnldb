@@ -120,6 +120,9 @@ def post_stagehands(request, event_id):
     if event.closed or not event.kind.checkin_allowed:
         messages.error(request, "%s takes no stagehands." % event if not event.closed else "%s is closed." % event)
         return HttpResponseRedirect(event.get_absolute_url() + '#crew')
+    if event.state != State.CONFIRMED and not event.wants_stagehands:  # one posted already can still be taken down
+        messages.error(request, "Only a confirmed event can post for stagehands, like its crew positions.")
+        return HttpResponseRedirect(event.get_absolute_url() + '#crew')
     # Unticking the box can send nothing else, which is still a form
     form = PostStagehandsForm(request.POST if request.method == 'POST' else None, instance=event)
     if request.method == 'POST' and form.is_valid():

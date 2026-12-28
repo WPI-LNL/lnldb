@@ -66,6 +66,13 @@ def why_not_join(event, group):
     return None
 
 
+def survey_gone(group):
+    """A warning for an event joining a group whose one survey has gone out: nobody is asked about it then. Or None."""
+    if group is not None and group.one_survey and group.survey_sent:
+        return "%s's survey went out already, so nobody is asked about what joins it now." % group
+    return None
+
+
 def join(event, group, user, keep_place=False, take_crew=True):
     """Put an event in a Group, or take it out (``group`` None). Joining copies what the Group's events share: its payer,
     positions and place, or not its place with ``keep_place``, for an event that was given one on purpose, nor its

@@ -1,4 +1,6 @@
 """The public API: what each endpoint answers and leaves out, with no login."""
+from unittest import mock
+
 from data.tests.util import ViewTestCase
 from django.db import connection
 from django.test.client import RequestFactory
@@ -382,6 +384,13 @@ class AskingWronglyTests(ViewTestCase):
         one = count()
         Event2019Factory.create_batch(3, event_name='Show', state='confirmed')
         self.assertEqual(count(), one)
+
+    def test_one_answer_holds_at_most_the_first_events(self):
+        from api import views
+        Event2019Factory.create_batch(3, event_name='Show', state='confirmed')
+        with mock.patch.object(views, 'MOST_EVENTS', 2):
+            answer = self.client.get('/api/v1/events', {'name': 'Show'}, follow=True)
+        self.assertEqual(len(answer.json()), 2)
 
 
 class UnchangedAnswerTests(ViewTestCase):

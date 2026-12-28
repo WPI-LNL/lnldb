@@ -145,7 +145,7 @@ def reprice(request, id):
         set_revision_comment('Repriced from the price list. %s' % form.cleaned_data['reason'], None)
         pricing.reprice(event)
         event.save()  # saving the event gives the change a revision in its history
-        tell_of_charges(event, request.user, 'Prices (priced from the price list again)')
+        tell_of_charges(event, request.user, 'Prices (priced from the price list again: %s)' % form.cleaned_data['reason'])
         messages.success(request, "Priced from %s again. A new quote or bill fixes the prices." % (
             event.pricelist or 'the base prices'))
         return HttpResponseRedirect(back)

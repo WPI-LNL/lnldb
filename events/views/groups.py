@@ -103,7 +103,8 @@ def group(request, id):
         'edits': user.has_perm('events.edit_event_groups') and not item.is_billed,
         'copies': user.has_perm('events.edit_event_groups') and user.has_perm('events.add_raw_event') and events,
         'sees_reports': user.has_perm('events.view_event_reports'),
-        'reports': item.ccreport_set.filter(draft=False).select_related('crew_chief'),
+        'reports': item.ccreport_set.filter(draft=False).select_related('crew_chief') if sees_all else
+            item.ccreport_set.filter(draft=False, crew_chief=user).select_related('crew_chief'),
         'owing': owing,
         'my_report_url': reports.write_url(group=item) if chief else None,
         'my_report_in': chief and item.ccreport_set.filter(crew_chief=user, draft=False).exists(),
@@ -212,6 +213,8 @@ def add_to_group(request, id):
             messages.info(request, "Added %d event%s." % (added, '' if added == 1 else 's'))
             if had_review:
                 messages.warning(request, "The group had been reviewed. Review it again, with what was added.")
+            if groups.survey_gone(item):
+                messages.warning(request, groups.survey_gone(item))
         return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
     return render(request, 'event_group_add.html', {'group': item, 'events': found[:MOST], 'asked': asked,
                                                     'cut_off': len(found) > MOST})

@@ -623,7 +623,7 @@ class MultiBillTotalTests(TestCase):
     """ What a multi-bill comes to: its events, then its own charges, each priced as on one event. """
 
     def setUp(self):
-        self.org = OrgFactory(name='Social Committee', shortname='SocComm')
+        self.org = OrgFactory(name='Film Society', shortname='FilmClub')
         self.first = priced_event('Film One', '600.05', org=self.org)
         self.second = priced_event('Film Two', '400.00', org=self.org)
         self.bill = multibill(self.first, self.second, org=self.org)
@@ -666,7 +666,7 @@ class MultiBillTotalTests(TestCase):
         self.assertEqual(MultiBilling.objects.get(pk=self.bill.pk).amount, Decimal('1000.05'))
 
     def test_its_name_or_what_it_covers(self):
-        self.assertEqual(self.bill.display_name, '2 events for SocComm')
+        self.assertEqual(self.bill.display_name, '2 events for FilmClub')
         self.bill.name = 'Fall films'
         self.assertEqual(self.bill.display_name, 'Fall films')
 
@@ -675,7 +675,7 @@ class MultiBillFormTests(TestCase):
     """ Which events a multi-bill may cover, who it is billed to, and its charges. """
 
     def setUp(self):
-        self.socomm = OrgFactory(name='Social Committee', shortname='SocComm')
+        self.filmclub = OrgFactory(name='Film Society', shortname='FilmClub')
         self.lnl = OrgFactory(name='Lens and Lights', shortname='LNL')
 
     def form(self, events, bill=None, **data):
@@ -688,7 +688,7 @@ class MultiBillFormTests(TestCase):
         taken = priced_event('Taken', '10.00')
         own_bill = priced_event('Own bill', '10.00')
         Billing.objects.create(event=own_bill, date_billed=datetime.date(2026, 3, 1), amount=Decimal('10.00'))
-        other = multibill(taken, org=self.socomm)
+        other = multibill(taken, org=self.filmclub)
         self.assertEqual(list(billable_events()), [free])
         # Its own events stay on offer while it is edited
         self.assertEqual(set(billable_events(other)), {free, taken})
@@ -701,22 +701,22 @@ class MultiBillFormTests(TestCase):
 
     def test_different_clients_need_saying_so(self):
         films = [priced_event('Film %s' % n, '10.00', org=org)
-                 for n, org in enumerate((self.socomm, self.lnl, self.socomm))]
+                 for n, org in enumerate((self.filmclub, self.lnl, self.filmclub))]
         form = self.form(films)
         self.assertFalse(form.is_valid())
         self.assertIn('confirm_mixed_clients', form.errors)
-        self.assertIn('SocComm (2 events), LNL (1 event)', form.fields['confirm_mixed_clients'].label)
+        self.assertIn('FilmClub (2 events), LNL (1 event)', form.fields['confirm_mixed_clients'].label)
         # Confirmed, with nobody chosen, it goes to the client most of them are for
         form = self.form(films, confirm_mixed_clients='on')
         self.assertTrue(form.is_valid(), form.errors)
         bill = form.save()
-        self.assertEqual(bill.org, self.socomm)
+        self.assertEqual(bill.org, self.filmclub)
         self.assertEqual(bill.amount, Decimal('30.00'))
 
     def test_a_bill_already_for_different_clients_starts_confirmed(self):
         """ They were confirmed when it was made; editing it should not ask again before it is saved. """
-        bill = multibill(priced_event('A', '10.00', org=self.socomm), priced_event('B', '10.00', org=self.lnl),
-                         org=self.socomm)
+        bill = multibill(priced_event('A', '10.00', org=self.filmclub), priced_event('B', '10.00', org=self.lnl),
+                         org=self.filmclub)
         form = MultiBillForm(instance=bill)
         self.assertIn('confirm_mixed_clients', form.helper.layout.fields)
         self.assertTrue(form.fields['confirm_mixed_clients'].initial)
@@ -786,7 +786,7 @@ class MultiBillPageTests(ViewTestCase):
     def setUp(self):
         super().setUp()
         self.user.user_permissions.add(Permission.objects.get(codename='bill_event'))
-        self.org = OrgFactory(name='Social Committee', shortname='SocComm')
+        self.org = OrgFactory(name='Film Society', shortname='FilmClub')
         self.first = priced_event('Film One', '500.00', org=self.org)
         self.second = priced_event('Film Two', '500.00', org=self.org)
         self.bill = multibill(self.first, self.second, org=self.org, name='Fall films')
@@ -912,10 +912,10 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
         super().setUp()
         self.user.user_permissions.add(Permission.objects.get(codename='bill_event'),
                                        Permission.objects.get(codename='view_event_billing'))
-        self.socomm = OrgFactory(name='Social Committee', shortname='SocComm')
-        self.first = priced_event('Film One', '500.00', org=self.socomm)
-        self.second = priced_event('Film Two', '300.00', org=self.socomm)
-        self.bill = multibill(self.first, self.second, org=self.socomm, name='Fall films',
+        self.filmclub = OrgFactory(name='Film Society', shortname='FilmClub')
+        self.first = priced_event('Film One', '500.00', org=self.filmclub)
+        self.second = priced_event('Film Two', '300.00', org=self.filmclub)
+        self.bill = multibill(self.first, self.second, org=self.filmclub, name='Fall films',
                               description='The fall film series.')
 
     def html(self):
@@ -970,7 +970,7 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
 
     def test_sga_funded_events_are_marked(self):
         self.assertNotContains(self.html(), 'SGA-funded')
-        self.bill.events.add(priced_event('Activities Fair', '40.00', org=self.socomm, is_sga_funded=True))
+        self.bill.events.add(priced_event('Activities Fair', '40.00', org=self.filmclub, is_sga_funded=True))
         response = self.html()
         self.assertContains(response, '<span class="sga-funded">SGA-funded</span>')
         self.assertContains(response, 'charged only for sub-rentals and additional fees')
@@ -995,7 +995,7 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
     def test_the_file_is_named_after_the_bill(self):
         self.assertEqual(self.pdf()['Content-Disposition'], 'inline; filename="fall-films-bill.pdf"')
         self.bill.name = ''
-        self.assertEqual(multibill_invoice.multibill_invoice_name(self.bill), '2-events-for-soccomm-bill.pdf')
+        self.assertEqual(multibill_invoice.multibill_invoice_name(self.bill), '2-events-for-filmclub-bill.pdf')
 
     def test_the_choice_is_made_when_creating_or_changing_the_bill(self):
         form = MultiBillForm({'events': [str(self.first.pk), str(self.second.pk)], 'date_billed': '2026-03-01',
@@ -1012,7 +1012,7 @@ class MultiBillInvoiceWeasyPrintTests(ViewTestCase):
 
     def test_it_draws(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_event_billing'))
-        org = OrgFactory(name='Social Committee', shortname='SocComm')
+        org = OrgFactory(name='Film Society', shortname='FilmClub')
         bill = multibill(priced_event('Film One', '500.00', org=org),
                          priced_event('Film Two', '300.00', org=org, uses_new_discounts=True),
                          org=org, name='Fall films', attach_event_invoices=True)
@@ -1028,7 +1028,7 @@ class MultiBillElsewhereInFinanceTests(TestCase):
     """ What the rest of finance makes of a multi-bill's charges and its client. """
 
     def setUp(self):
-        self.socomm = OrgFactory(name='Social Committee', shortname='SocComm')
+        self.filmclub = OrgFactory(name='Film Society', shortname='FilmClub')
         self.lnl = OrgFactory(name='Lens and Lights', shortname='LNL')
 
     def test_a_hire_billed_on_the_multibill_counts_for_each_show(self):
@@ -1037,9 +1037,9 @@ class MultiBillElsewhereInFinanceTests(TestCase):
         for each of two equally priced shows. The first show's hire cost
         $1,200, more than its share; the second's $1,000, less.
         """
-        first = priced_event('Film One', '500.00', org=self.socomm)
-        second = priced_event('Film Two', '500.00', org=self.socomm)
-        bill = multibill(first, second, org=self.socomm)
+        first = priced_event('Film One', '500.00', org=self.filmclub)
+        second = priced_event('Film Two', '500.00', org=self.filmclub)
+        bill = multibill(first, second, org=self.filmclub)
         charge(bill, MultiBillingCharge.RENTAL, 'Projector', unit_price=Decimal('2000.00'),
                rental_fee_percent=Decimal('15'))
         bill.recalculate()
@@ -1052,10 +1052,10 @@ class MultiBillElsewhereInFinanceTests(TestCase):
 
     def test_revenue_is_credited_to_who_the_bill_went_to(self):
         """ Two films booked under different clients, billed to one of them. """
-        first = priced_event('Film One', '500.00', org=self.socomm)
+        first = priced_event('Film One', '500.00', org=self.filmclub)
         second = priced_event('Film Two', '500.00', org=self.lnl)
-        multibill(first, second, org=self.socomm)
+        multibill(first, second, org=self.filmclub)
         event_income(first, '500.00')
         event_income(second, '500.00')
         clients = {row['label']: row['amount'] for row in revenue_by_client()}
-        self.assertEqual(clients, {self.socomm.name: Decimal('1000.00')})
+        self.assertEqual(clients, {self.filmclub.name: Decimal('1000.00')})

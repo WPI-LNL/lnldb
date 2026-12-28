@@ -19,8 +19,9 @@ from django.views.decorators.http import require_POST
 from data.views import serve_file
 from events import calls, decks, groups, slides as drawing
 from events.forms import DeckSlideForm, SlideDeckForm
-from events.models import BaseEvent, CrewCall, DeckSlide, Event2019, EventGroup, SlideDeck
+from events.models import CrewCall, DeckSlide, Event2019, EventGroup, SlideDeck
 from events.visibility import LISTED, can_view
+from helpers.util import row_ids
 
 MAKES = decks.MAKES
 #: How many events the page to add them lists, the soonest first. The rest are found by name.
@@ -86,15 +87,15 @@ def deck(request, id):
 def deck_add(request, id):
     """Put events and groups in a deck: anything still to come, single events of a group too."""
     item = get_object_or_404(SlideDeck, pk=id)
-    events, group_choices = decks.to_come()
+    events, group_choices = calls.theirs(request.user, *decks.to_come())
     asked = request.GET.get('q', '').strip()
     if asked:
         events, group_choices = events.filter(event_name__icontains=asked), group_choices.filter(name__icontains=asked)
     if request.method == 'POST':
         added = 0
-        for event in BaseEvent.objects.filter(pk__in=request.POST.getlist('events')):
+        for event in events.filter(pk__in=row_ids(request.POST.getlist('events'))):
             added += bool(decks.add(item, event=event))
-        for group in EventGroup.objects.filter(pk__in=request.POST.getlist('groups')):
+        for group in group_choices.filter(pk__in=row_ids(request.POST.getlist('groups'))):
             added += bool(decks.add(item, group=group))
         if added:
             item.save()  # its changed date

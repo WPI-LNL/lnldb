@@ -33,7 +33,7 @@ class AnnounceSendAdmin(OldRecordAdmin):
 class MeetingTypeAdmin(KeepsMixin, VersionAdmin):
     """Kinds of meeting. One with a public name is shown on the club's website and in the welcome email; one on the
     public calendar has its meetings there."""
-    list_display = ('name', 'public_name', 'public_order', 'public_calendar', 'notice_hours', 'archived')
+    list_display = ('name', 'public_name', 'public_order', 'public_calendar', 'notice_hours', 'is_gbm', 'archived')
     list_editable = ('public_order', 'public_calendar', 'notice_hours', 'archived')
     instead = "Tick Archived instead, and it is no longer offered. If the membership settings name it, choose another " \
               "there first."

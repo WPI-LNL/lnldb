@@ -109,7 +109,7 @@ class LaptopTestCase(ViewTestCase):
         for name in ('user-password', 'admin-password'):
             url = reverse('laptops:' + name, args=[self.laptop.pk])
             self.assertContains(page, '<form method="post" action="%s"' % url)
-            self.assertOk(self.client.get(url), 405)
+            self.assertRedirects(self.client.get(url), reverse('laptops:list'))  # back to the list, nothing shown
         self.assertFalse(models.LaptopPasswordRetrieval.objects.exists())
 
     def test_the_admin_sets_passwords_but_never_shows_them(self):

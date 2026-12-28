@@ -41,11 +41,15 @@ def _send(reminder, ways, report, hours):
     person, event, group = reminder.crew_chief, reminder.event, reminder.group
     about = event or group
     emailed = on_slack = False
-    if ways in ('email', 'all') and person.email:
+
+    def email():
         ReportReminderEmailGenerator(reminder=reminder, context={
             'about': about, 'event': event, 'report': report, 'hours': hours and event is not None,
             'write_url': write_url(event, group)}).send()
-        emailed = True
+        return True
+
+    if ways in ('email', 'all') and person.email:
+        emailed = email()
     if ways in ('slack', 'all'):
         try:
             if event is not None and report:
@@ -58,4 +62,6 @@ def _send(reminder, ways, report, hours):
             if not emailed:
                 raise
             logger.exception('A reminder went by email and not on Slack')  # failing here would email them again tomorrow
+    if ways == 'slack' and not on_slack and person.email:
+        emailed = email()  # Slack alone, and Slack can't find them: email, as for any other message
     return emailed or on_slack

@@ -188,6 +188,15 @@ All of it is built on `admin-panel` (`admin.md`, A7 to A9).
 - **A projection license is valid on its last day,** as trainings and card access are. *Built.*
 - The review's other questions wait (`deep-review-2026-12-27.md`, 3 to 12).
 
+## Answered 2026-12-28, after the fifth deep review
+
+- **Notifications:** someone who chose Slack alone and isn't on Slack gets edit notices and report reminders by email, as every other message. Status changes are for the crew chiefs who tick Status, as the Preferences page already says.
+- **Groups:** an event added after the group's one survey went out is allowed, with a warning. Groups made before the box existed start with it off (events 0125).
+- **Crew posting:** posting for stagehands needs a confirmed event, like the other posts.
+- **The fifth deep review's questions** are answered in `deep-review-2026-12-27.md`.
+- **The deploy:** HSTS and an Apache limit on login attempts a week after the deploy. The reprice email says why. A laptop password page opened as an address goes back to the list. `/api/v1/events` gives at most 200.
+- **MCP** waits until after the deploy.
+
 ## For the other developer
 
 The maintainer wasn't sure of these and asked to save them. Nobody has decided them, so ask before building on any.

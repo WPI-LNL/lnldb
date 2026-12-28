@@ -27,20 +27,20 @@ Security findings are in `deep-review-2026-12-27-private.md`, which git does not
 
 ## Questions
 
-Each says what it does until answered. The maintainer left 3 to 12 for later on 2026-12-28.
+Each says what it does until answered. All answered 2026-12-28.
 
 1. ~~Officer's permissions differ between the fixture and the migrations.~~ **Answered 2026-12-28:** officers get `auth.change_group`, which lets them look at groups in the admin (only a superuser changes one), and not `accounts.delete_user`. Built, accounts 0042. The small differences of ATD, Away and Inactive are still open.
 2. ~~A projection license counts as expired on its last day.~~ **Answered 2026-12-28:** the last day counts. Built.
-3. **May members tick a canceled event in a call?** *Recommended:* no. Now: they can, and the card says *Canceled*.
-4. **AVPs reach the answers of closed calls** through *All calls*. They could already read them, with no link. *Recommended:* keep.
-5. **The next GBM is found by the meeting type's name, "General"** (`GENERAL_MEETING` in `events/decks.py`). Renaming the type breaks it. *Recommended:* a tick on the meeting type.
-6. **What AVPs may do with bills and closing isn't written down.** The database gives it, no document says so. *Recommended:* keep and write it down.
-7. **Markdown pictures have no limit per person,** and Inactive and Away members may upload. *Recommended:* officers can take them down, so leave it.
-8. **Home's *To do after your events* has no oldest date.** *Recommended:* leave.
-9. **Taking a choice out of a question's list drops it from an answer when the member next edits it.** *Recommended:* leave.
-10. **"Crew chief N times before" counts events the reader can't see,** as a number only. *Recommended:* leave.
-11. **Two finance tests use names close to real ones** (*SocComm*, *Amazon Capital Services*). *Recommended:* invent others.
-12. **`analytics/CLAUDE.md` says two things that are no longer so:** when *Crew*, *Services* and *Money* read their events, and which price lists *Prices across lists* shows. *Recommended:* correct both.
+3. **May members tick a canceled event in a call?** *Recommended:* no. Now: they can, and the card says *Canceled*. **Answered 2026-12-28:** no. A card whose events were all called off takes no new ticks. Built.
+4. **AVPs reach the answers of closed calls** through *All calls*. They could already read them, with no link. *Recommended:* keep. **Answered 2026-12-28:** keep.
+5. **The next GBM is found by the meeting type's name, "General"** (`GENERAL_MEETING` in `events/decks.py`). Renaming the type breaks it. *Recommended:* a tick on the meeting type. **Answered 2026-12-28:** a box. *The GBM* on the meeting type (meetings 0015, ticked for General). Built.
+6. **What AVPs may do with bills and closing isn't written down.** The database gives it, no document says so. *Recommended:* keep and write it down. **Answered 2026-12-28:** the AVP keeps what comes before billing and leaves the Treasurer's part (bills, bill emails, multi-bills, *Bill*, *Close*, clients' billing checks) to officers. events 0126, and `docs/reference/data.rst` says so. Built.
+7. **Markdown pictures have no limit per person,** and Inactive and Away members may upload. *Recommended:* officers can take them down, so leave it. **Answered 2026-12-28:** leave it.
+8. **Home's *To do after your events* has no oldest date.** *Recommended:* leave. **Answered 2026-12-28:** leave it.
+9. **Taking a choice out of a question's list drops it from an answer when the member next edits it.** *Recommended:* leave. **Answered 2026-12-28:** leave it.
+10. **"Crew chief N times before" counts events the reader can't see,** as a number only. *Recommended:* leave. **Answered 2026-12-28:** leave it.
+11. **Two finance tests use names close to real ones** (*SocComm*, *Amazon Capital Services*). *Recommended:* invent others. **Answered 2026-12-28:** invented names, in every finance test that had them. Built.
+12. **`analytics/CLAUDE.md` says two things that are no longer so:** when *Crew*, *Services* and *Money* read their events, and which price lists *Prices across lists* shows. *Recommended:* correct both. **Answered 2026-12-28:** both corrected. Built.
 
 ## How it is run
 

@@ -2692,7 +2692,8 @@ class CallAnswerForm(forms.Form):
             mine = picked.get(option.pk)
             self.fields['o%d' % option.pk] = forms.MultipleChoiceField(
                 label="Crew chief for", required=False, widget=forms.CheckboxSelectMultiple,
-                choices=[(choice.pk, str(choice)) for choice in calls.choices_of(option)])
+                choices=[(choice.pk, str(choice)) for choice in calls.choices_of(option)],
+                disabled=calls.is_off(option))  # a called-off card says Canceled, and takes no new ticks
             self.initial['o%d' % option.pk] = [choice.pk for choice in mine.choices.all()] if mine else []
             for question in option.questions.all():
                 add(question, False)

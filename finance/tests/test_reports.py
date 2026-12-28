@@ -658,7 +658,7 @@ class OwedToLNLTests(CacheResetMixin, TestCase):
 
     def test_a_side_is_which_events_and_every_payment_for_them_counts(self):
         """ A film's payment is Event Production's money (226-AG), and still pays for the film. """
-        film = show('Film', when(2026, 9, 12), client('SocComm'))
+        film = show('Film', when(2026, 9, 12), client('FilmClub'))
         film.kind = EventKind.for_purpose(EventKind.Purpose.FILM)
         film.save()
         bill(film, '100.00', datetime.date(2026, 9, 15))

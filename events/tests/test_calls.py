@@ -29,7 +29,7 @@ GIF = (b'GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01
 class CallTests(ViewTestCase):
     def setUp(self):
         super().setUp()
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('make_crew_calls', 'view_events')))
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('make_crew_calls', 'view_events', 'view_hidden_event')))
         self.sound = CategoryFactory.create(name='Sound', order=1)
         self.lights = CategoryFactory.create(name='Lighting', order=2)
         self.call = calls.start(self.user, CrewCall(title='C term'))
@@ -165,6 +165,17 @@ class CallTests(ViewTestCase):
         self.assertContains(response, "Members can&#x27;t see Hidden yet")
         self.assertEqual(made.options.count(), 2)
         self.assertNotContains(self.client.get(reverse('events:call-add', args=[made.pk])), 'Concert')
+
+    def test_a_maker_who_cant_see_hidden_events_doesnt_find_them_here(self):
+        self.user.user_permissions.remove(Permission.objects.get(codename='view_hidden_event'))
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+        event = self.show('Concert')
+        hidden = self.show('Hidden', visibility='officers', visibility_by_hand=True)
+        page = self.client.get(reverse('events:call-add', args=[self.call.pk]))
+        self.assertContains(page, 'Concert')
+        self.assertNotContains(page, 'Hidden')
+        self.client.post(reverse('events:call-add', args=[self.call.pk]), {'events': [event.pk, hidden.pk]})
+        self.assertEqual([option.event for option in self.call.options.all()], [event])
 
     def test_splitting_a_department_and_adding_a_question_on_a_card(self):
         option = calls.add(self.call, event=self.show('Concert', services=[self.sound]))
@@ -336,6 +347,13 @@ class AnswerTests(ViewTestCase):
         self.post()
         self.post(**{'o%d' % self.option.pk: [], 'q%d' % self.night.pk: []})
         self.assertEqual(CallAnswer.objects.count(), 1)
+        self.assertFalse(OptionAnswer.objects.exists())
+
+    def test_a_canceled_card_takes_no_ticks(self):
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        Event2019.objects.filter(pk=self.option.event_id).update(state=State.CANCELLED)
+        self.assertRedirects(self.post(), self.page)
         self.assertFalse(OptionAnswer.objects.exists())
 
     def test_a_cards_required_question_only_for_those_who_tick_it(self):

@@ -16,7 +16,8 @@ The LNL API answers standard HTTP ``GET`` requests with JSON. Each endpoint is o
 slash at its end: ``officers``, ``office-hours``, ``meetings``, ``events``, ``notifications`` and ``sitemap``. What
 narrows an answer goes in the query string, as in ``/api/v1/office-hours?day=3``.
 
-- ``200`` comes with a list of rows, even when there is only one.
+- ``200`` comes with a list of rows, even when there is only one. ``/api/v1/events`` gives at most 200, the first by
+  id: narrow it by name, place or time for the rest.
 - ``204`` means nothing was found, and has no body. ``/api/v1/officers`` answers ``404`` instead.
 - ``400`` means a value could not be read, such as a time that isn't one. ``/api/v1/notifications`` also answers
   ``400`` with no ``page_id``, and ``404`` unless ``project_id`` is ``LNL``.

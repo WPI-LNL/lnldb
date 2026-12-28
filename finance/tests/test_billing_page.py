@@ -239,13 +239,13 @@ class StageTests(TestCase):
         self.assertEqual((found.stage, found.amount), (billing.WAITING_ON_CLIENT, Decimal('50.00')))
 
     def test_a_multibill_is_one_item_for_all_its_events(self):
-        soccomm = OrgFactory.create(name='SocComm')
-        films = [show('Film %s' % n, soccomm) for n in (1, 2, 3)]
-        bulk = multibill(films, soccomm)
+        filmclub = OrgFactory.create(name='FilmClub')
+        films = [show('Film %s' % n, filmclub) for n in (1, 2, 3)]
+        bulk = multibill(films, filmclub)
         items = billing.billing_items()
         self.assertEqual(len(items), 1)
         self.assertEqual((items[0].stage, items[0].not_sent, items[0].name, items[0].client),
-                         (billing.READY, True, 'Fall films', soccomm))
+                         (billing.READY, True, 'Fall films', filmclub))
         self.assertEqual([e.event_name for e in items[0].events], ['Film 1', 'Film 2', 'Film 3'])
 
         MultiBillingEmail.objects.create(multibilling=bulk, subject='Bill', message='Bill',
@@ -279,9 +279,9 @@ class StageTests(TestCase):
         self.assertEqual([found.name for found in billing.billing_items(viewer)], ['Secret'])
 
     def test_a_multibills_requester_is_its_clients_person_in_charge(self):
-        soccomm = OrgFactory.create(name='SocComm')
-        bulk = multibill([show('Film 1', soccomm, contact=UserFactory.create(username='booker'))], soccomm)
-        self.assertEqual(billing.multibill_item(bulk).requester, soccomm.user_in_charge)
+        filmclub = OrgFactory.create(name='FilmClub')
+        bulk = multibill([show('Film 1', filmclub, contact=UserFactory.create(username='booker'))], filmclub)
+        self.assertEqual(billing.multibill_item(bulk).requester, filmclub.user_in_charge)
 
     def test_price_now_and_whether_the_bill_still_matches(self):
         gala = show('Gala', worktag='1234-CC')
@@ -371,12 +371,12 @@ class FilterTests(TestCase):
 class ReadySectionTests(TestCase):
 
     def test_split_into_not_sent_on_its_own_and_in_bulk_by_client(self):
-        soccomm = OrgFactory.create(name='SocComm')
+        filmclub = OrgFactory.create(name='FilmClub')
         admissions = OrgFactory.create(name='Admissions')
         bill(show('Billed, never sent'))
         show('Gala', admissions)
-        show('Film 2', soccomm, billed_in_bulk=True, reviewed_days_ago=2)
-        show('Film 1', soccomm, billed_in_bulk=True, reviewed_days_ago=5)
+        show('Film 2', filmclub, billed_in_bulk=True, reviewed_days_ago=2)
+        show('Film 1', filmclub, billed_in_bulk=True, reviewed_days_ago=5)
         show('Tour', admissions, billed_in_bulk=True)
         ready = billing.by_stage(billing.billing_items())[billing.READY]
         sections = billing.ready_sections(ready)
@@ -384,7 +384,7 @@ class ReadySectionTests(TestCase):
         self.assertEqual([found.name for found in sections['alone']], ['Gala'])
         self.assertEqual([(group['client'].name, [found.name for found in group['items']])
                           for group in sections['bulk']],
-                         [('Admissions', ['Tour']), ('SocComm', ['Film 1', 'Film 2'])])
+                         [('Admissions', ['Tour']), ('FilmClub', ['Film 1', 'Film 2'])])
         self.assertEqual(sections['bulk'][1]['total'], Decimal('0.00'))
 
 
@@ -535,9 +535,9 @@ class BillingPageTests(ViewTestCase):
         self.assertEqual(self.client.get(self.url + '?stage=nonsense').context['stage'], billing.READY)
 
     def test_ready_to_bill_offers_a_bill_or_a_multibill(self):
-        soccomm = OrgFactory.create(name='SocComm')
+        filmclub = OrgFactory.create(name='FilmClub')
         gala = show('Gala')
-        films = [show('Film %s' % n, soccomm, billed_in_bulk=True, reviewed_days_ago=n) for n in (2, 1)]
+        films = [show('Film %s' % n, filmclub, billed_in_bulk=True, reviewed_days_ago=n) for n in (2, 1)]
         resp = self.client.get(self.url + '?stage=ready&fy=all')
         self.assertContains(resp, reverse('finance:bill-new', args=[gala.pk]))
         self.assertContains(resp, 'name="events" value="%s"' % gala.pk)
@@ -706,8 +706,8 @@ class BillingPageTests(ViewTestCase):
         self.assertContains(resp, reverse('finance:no-bill-needed-undo', args=[gala.pk]))
 
     def test_a_multibill_waiting_on_the_client(self):
-        soccomm = OrgFactory.create(name='SocComm')
-        bulk = multibill([show('Film 1', soccomm), show('Film 2', soccomm)], soccomm, emailed_days_ago=3)
+        filmclub = OrgFactory.create(name='FilmClub')
+        bulk = multibill([show('Film 1', filmclub), show('Film 2', filmclub)], filmclub, emailed_days_ago=3)
         resp = self.client.get(self.url + '?stage=waiting-on-client&fy=all')
         self.assertContains(resp, 'Fall films')
         self.assertContains(resp, 'Film 1, Film 2')
@@ -735,11 +735,11 @@ class MultiBillFromTickedEventsTests(ViewTestCase):
     def setUp(self):
         super().setUp()
         grant(self.user, 'bill_event')
-        self.soccomm = OrgFactory.create(name='SocComm')
+        self.filmclub = OrgFactory.create(name='FilmClub')
 
     def test_ticked_events_come_ticked(self):
-        films = [show('Film %s' % n, self.soccomm, billed_in_bulk=True) for n in (1, 2)]
-        show('Film 3', self.soccomm, billed_in_bulk=True)
+        films = [show('Film %s' % n, self.filmclub, billed_in_bulk=True) for n in (1, 2)]
+        show('Film 3', self.filmclub, billed_in_bulk=True)
         resp = self.client.get('%s?events=%s&events=%s' % (reverse('finance:multibill-new'), films[0].pk, films[1].pk))
         self.assertOk(resp)
         self.assertEqual({box.data['value'].value for box in resp.context['form']['events'] if box.data['selected']},
@@ -747,8 +747,8 @@ class MultiBillFromTickedEventsTests(ViewTestCase):
         self.assertFalse(resp.context['include_unmarked'])
 
     def test_an_event_not_marked_for_bulk_widens_the_list_and_still_saves(self):
-        gala = show('Gala', self.soccomm)
-        film = show('Film', self.soccomm, billed_in_bulk=True)
+        gala = show('Gala', self.filmclub)
+        film = show('Film', self.filmclub, billed_in_bulk=True)
         url = '%s?events=%s&events=%s' % (reverse('finance:multibill-new'), gala.pk, film.pk)
         resp = self.client.get(url)
         self.assertTrue(resp.context['include_unmarked'])
@@ -760,18 +760,18 @@ class MultiBillFromTickedEventsTests(ViewTestCase):
         self.assertEqual(set(made.events.all()), {gala, film})
 
     def test_showing_more_events_keeps_the_ticked_ones(self):
-        film = show('Film', self.soccomm, billed_in_bulk=True)
+        film = show('Film', self.filmclub, billed_in_bulk=True)
         resp = self.client.get('%s?events=%s' % (reverse('finance:multibill-new'), film.pk))
         self.assertContains(resp, 'href="?show_nonbulk_events=true&amp;events=%s"' % film.pk)
 
     def test_with_no_events_waiting_the_form_says_so(self):
         resp = self.client.get(reverse('finance:multibill-new'))
         self.assertContains(resp, 'None waiting. Reviewed events marked to be billed in bulk')
-        show('Film', self.soccomm, billed_in_bulk=True)
+        show('Film', self.filmclub, billed_in_bulk=True)
         self.assertNotContains(self.client.get(reverse('finance:multibill-new')), 'None waiting.')
 
     def test_ticked_events_for_different_clients_ask_first(self):
-        films = [show('Film 1', self.soccomm, billed_in_bulk=True),
+        films = [show('Film 1', self.filmclub, billed_in_bulk=True),
                  show('Film 2', OrgFactory.create(name='LNL'), billed_in_bulk=True)]
         resp = self.client.get('%s?events=%s&events=%s' % (reverse('finance:multibill-new'), films[0].pk, films[1].pk))
         self.assertContains(resp, 'Bill these together')
@@ -857,8 +857,8 @@ class WorktagAndISDTests(ViewTestCase):
                                   "digits, then -ISD, such as 25000001-ISD.")
         resp = self.isd('25090181-ISD', entered_on=(TODAY + datetime.timedelta(days=1)).isoformat())
         self.assertContains(resp, "An ISD is normally recorded once Workday has created it.")
-        soccomm = OrgFactory.create(name='SocComm')
-        bulk = multibill([show('Film', soccomm)], soccomm, emailed_days_ago=1)
+        filmclub = OrgFactory.create(name='FilmClub')
+        bulk = multibill([show('Film', filmclub)], filmclub, emailed_days_ago=1)
         resp = self.isd('25000002-ISD', url=reverse('finance:multibill-isd', args=[bulk.pk]))
         self.assertContains(resp, '25000002-ISD is already recorded on the bill for Gala.')
         self.bill.refresh_from_db()
@@ -866,9 +866,9 @@ class WorktagAndISDTests(ViewTestCase):
         self.assertEqual((self.bill.isd_number, bulk.isd_number), ('25000002-ISD', None))
 
     def test_a_multibill_has_its_worktag_entered_and_its_isd_recorded(self):
-        soccomm = OrgFactory.create(name='SocComm', worktag='4242-CC', workday_fund=810)
-        films = [show('Film %s' % n, soccomm) for n in (1, 2)]
-        bulk = multibill(films, soccomm, emailed_days_ago=2)
+        filmclub = OrgFactory.create(name='FilmClub', worktag='4242-CC', workday_fund=810)
+        films = [show('Film %s' % n, filmclub) for n in (1, 2)]
+        bulk = multibill(films, filmclub, emailed_days_ago=2)
         resp = self.client.get(reverse('finance:multibill-worktag', args=[bulk.pk]))
         self.assertEqual(resp.context['form'].initial['worktag'], '4242-CC')
         self.client.post(reverse('finance:multibill-worktag', args=[bulk.pk]),
@@ -903,9 +903,9 @@ class WorktagAndISDTests(ViewTestCase):
             self.assertRegex(page, r'<form method="post" id="%s"><input[^>]*csrf' % other)
 
     def test_a_multibills_isd_follows_the_events_on_it(self):
-        soccomm = OrgFactory.create(name='SocComm')
-        kept, gone, added = [show('Film %s' % n, soccomm, billed_in_bulk=True) for n in (1, 2, 3)]
-        bulk = multibill([kept, gone], soccomm, emailed_days_ago=2)
+        filmclub = OrgFactory.create(name='FilmClub')
+        kept, gone, added = [show('Film %s' % n, filmclub, billed_in_bulk=True) for n in (1, 2, 3)]
+        bulk = multibill([kept, gone], filmclub, emailed_days_ago=2)
         self.isd('25090200-ISD', url=reverse('finance:multibill-isd', args=[bulk.pk]), amount='300.00')
         self.client.post(reverse('finance:multibill-edit', args=[bulk.pk]),
                          {'events': [kept.pk, added.pk], 'name': 'Films', 'date_billed': TODAY.isoformat()})
@@ -926,8 +926,8 @@ class WorktagAndISDTests(ViewTestCase):
         self.assertIsNone(self.bill.isd_number)
 
     def test_changing_a_multibill_after_its_isd_warns(self):
-        soccomm = OrgFactory.create(name='SocComm')
-        bulk = multibill([show('Film', soccomm)], soccomm, emailed_days_ago=2)
+        filmclub = OrgFactory.create(name='FilmClub')
+        bulk = multibill([show('Film', filmclub)], filmclub, emailed_days_ago=2)
         bulk.recalculate()
         self.isd('25090300-ISD', url=reverse('finance:multibill-isd', args=[bulk.pk]), amount=str(bulk.amount))
         self.assertContains(self.client.get(reverse('finance:multibill-edit', args=[bulk.pk])),
