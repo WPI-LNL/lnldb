@@ -48,6 +48,9 @@ How it works
   save hands back the box's new mark, which the page keeps in its hidden ``opened`` box (``data.since_opened``), so two
   pages open at once in one browser don't mistake each other's saves. Saving as you type leaves no history; *Save changes* adds it. Closed minutes save this way
   only for those who may read them. Add meeting has no saving as you type, since there is no meeting yet.
+  The meeting's own page fetches its agenda and minutes again every ten seconds while it is on screen
+  (``views.notes``, ``static/js/meeting-notes.js``, as the pull list does), so people following along see the minutes
+  as they are saved, with *Updated at* under them. Closed minutes come only to those who may read them.
 - **A file's own page** (``forms.MtgAttachmentEditForm``) renames it, replaces it, and opens or closes it.
   It names the file as it was uploaded, as a link to its download page, never by where it is stored, and an empty file
   box keeps the file. A replacement can be as large as a file added on the meeting's form (20 MB), and no larger.

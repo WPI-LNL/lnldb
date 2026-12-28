@@ -712,6 +712,23 @@ class MeetingPageFixesTest(ViewTestCase):
         self.client.logout()
         self.assertEqual(late.typed('minutes', 'x').status_code, 302)  # to sign in
 
+    def test_the_page_fetches_the_minutes_again_as_they_are_typed(self):
+        models.Meeting.objects.update(agenda='**Budget**', minutes='See #general', minutes_private='Closed words')
+        url = reverse('meetings:notes', args=[self.meeting.pk])
+        page = self.client.get(reverse('meetings:detail', args=[self.meeting.pk]))
+        self.assertContains(page, 'data-meeting-notes="%s"' % url)
+        notes = self.client.get(url).json()
+        self.assertEqual(set(notes), {'agenda', 'minutes'})  # closed minutes only for those who may read them
+        self.assertIn('<strong>Budget</strong>', notes['agenda'])
+        self.assertIn('#general</a>', notes['minutes'])
+        self.assertInHTML(notes['minutes'], page.content.decode())  # the same as the page draws it
+        self.user.user_permissions.add(Permission.objects.get(codename='view_mtg_closed'))
+        self.assertIn('Closed words', self.client.get(url).json()['minutes_private'])
+        models.Meeting.objects.update(minutes='')
+        self.assertIn('Nothing written yet', self.client.get(url).json()['minutes'])
+        self.user.user_permissions.clear()
+        self.assertEqual(self.client.get(url).status_code, 403)
+
     def test_a_meeting_that_is_over_sends_nothing(self):
         self.subscribe()
         self.client.post(self.url, self.shown(start='19:00', end='20:00'))

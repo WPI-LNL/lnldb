@@ -1,0 +1,4 @@
+{% load markdown_deux_tags slack %}{% comment %}
+    One of a meeting's agenda, open minutes and closed minutes, as its page shows it (meeting_view.html) and as
+    meetings.views.notes sends it again while the page is open. Takes `text`, and `slack` to turn #channels into links.
+{% endcomment %}{% if text %}{% if slack %}{{ text|slack|markdown }}{% else %}{{ text|markdown }}{% endif %}{% else %}<p class="lnl-empty">Nothing written yet.</p>{% endif %}

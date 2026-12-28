@@ -1,7 +1,7 @@
 {% extends 'base_admin.html' %}
 {% load markdown_deux_tags %}
 {% load permissionif %}
-{% load lnldb_tags %}
+{% load lnldb_tags static %}
 {% load slack %}
 {% block title %}{{ m.meeting_type.name }} meeting, {{ m.datetime|day }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'meetings:list' %}">&larr; Meetings</a>{% endblock %}
@@ -56,38 +56,22 @@
                 <div class="tab-pane" id="agenda">
                     <h2 class="lnl-section-title">Agenda</h2>
 
-                    <div class="note-body agenda">
-                        {% if m.agenda %}
-                            {{ m.agenda | markdown }}
-                        {% else %}
-                            <p class="lnl-empty">Nothing written yet.</p>
-                        {% endif %}
-                    </div>
+                    <div class="note-body agenda" data-meeting-note="agenda">{% include 'partials/_meeting_note.html' with text=m.agenda only %}</div>
                 </div>
 
                 <div class="tab-pane" id="minutes">
                     <h2 class="lnl-section-title">Minutes</h2>
 
-                    <div class="note-body minutes">
-                        {% if m.minutes %}
-                            {{ m.minutes | slack | markdown }}
-                        {% else %}
-                            <p class="lnl-empty">Nothing written yet.</p>
-                        {% endif %}
-                    </div>
+                    <div class="note-body minutes" data-meeting-note="minutes">{% include 'partials/_meeting_note.html' with text=m.minutes slack=True only %}</div>
+                    {# meeting-notes.js fetches the agenda and minutes again while the page is open (meetings.views.notes) #}
+                    <p class="text-body-secondary small" data-meeting-notes="{% url 'meetings:notes' m.pk %}" data-meeting-notes-said role="status"></p>
                 </div>
 
                 {% permission request.user has 'meetings.view_mtg_closed' of m %}
                     <div class="tab-pane" id="closed">
                         <h2 class="lnl-section-title">Closed minutes</h2>
 
-                        <div class="note-body closed-minutes">
-                            {% if m.minutes_private %}
-                                {{ m.minutes_private | slack | markdown }}
-                            {% else %}
-                                <p class="lnl-empty">Nothing written yet.</p>
-                            {% endif %}
-                        </div>
+                        <div class="note-body closed-minutes" data-meeting-note="minutes_private">{% include 'partials/_meeting_note.html' with text=m.minutes_private slack=True only %}</div>
                     </div>
                 {% endpermission %}
 
@@ -198,3 +182,4 @@
             </div>
     </div>
 {% endblock %}
+{% block extras %}{{ block.super }}<script defer src="{% static 'js/meeting-notes.js' %}"></script>{% endblock %}

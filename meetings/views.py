@@ -223,6 +223,25 @@ def editattendance(request, mtg_id):
     return render(request, 'meeting_form.html', context, status=409 if context.get('changed_since') else 200)
 
 
+@login_required
+def notes(request, mtg_id):
+    """The agenda and minutes as the meeting's page draws them, for its script to fetch again every few seconds while it
+    is open, so the minutes the Secretary is typing show up (``static/js/meeting-notes.js``). Closed minutes only for those
+    who may read them; the same people as the page."""
+    from django.http import JsonResponse
+    from django.template.loader import render_to_string
+
+    meeting = get_object_or_404(Meeting, pk=mtg_id)
+    if not (request.user.has_perm('meetings.view_mtg_attendance') or
+            request.user.has_perm('meetings.view_mtg_attendance', meeting)):
+        raise PermissionDenied
+    shown = {'agenda': False, 'minutes': True}
+    if request.user.has_perm('meetings.view_mtg_closed', meeting):
+        shown['minutes_private'] = True
+    return JsonResponse({name: render_to_string('partials/_meeting_note.html', {
+        'text': getattr(meeting, name), 'slack': slack}) for name, slack in shown.items()})
+
+
 #: The boxes of Edit meeting that save themselves as they are typed (``static/js/minutes_autosave.js``).
 TYPED_AS_IT_GOES = ('agenda', 'minutes', 'minutes_private')
 
