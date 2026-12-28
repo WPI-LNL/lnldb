@@ -186,12 +186,15 @@ class FrontEndTests(SimpleTestCase):
         """ Forms lay themselves out with crispy's FormHelper, not Semantic UI's field lists. """
         found = []
         for app in settings.INSTALLED_APPS:
-            path = os.path.join(REPO, app.split('.')[0], 'forms.py')
-            if os.path.isfile(path):
+            app_dir = pathlib.Path(REPO, app.split('.')[0])
+            # A forms package (finance/forms/) is read module by module.
+            for path in [app_dir / 'forms.py', *sorted(app_dir.glob('forms/*.py'))]:
+                if not path.is_file():
+                    continue
                 with open(path, encoding='utf-8') as f:
                     text = f.read()
                 if re.search(r'\(\s*"(?:Field|Text|Two Fields)",|_no_label|_field_class|ui dividing header', text):
-                    found.append(path)
+                    found.append(str(path))
         self.assertEqual(found, [])
 
     def test_every_base_template_uses_the_shared_include(self):
@@ -934,7 +937,7 @@ class FormRuleTests(SimpleTestCase):
         """
         A formset of lines is built on data.forms.LinesInlineFormSet or LinesModelFormSet, or a class that mixes in
         SavedLinesFirst, so it opens with its saved lines and no blank ones; one only for adding lines opens with none
-        (extra=0). Finance's tables keep their own blank rows (finance/forms.py); the calendar notes page is a known
+        (extra=0). Finance's tables keep their own blank rows (finance/forms/); the calendar notes page is a known
         exception (docs/plans/events-ui.md, follow-ups).
         """
         sources = [(path.replace(os.sep, '/'), text) for path, text in our_python()]

@@ -263,7 +263,10 @@ Where                                        What it holds
                                              change, and applying that; see *Encumbrances from purchase orders*
 :mod:`finance.suggestions`                   What the queue fills in, and what it only offers
 :mod:`finance.forms`                         Every form, and the rules that remove a field rather than
-                                             validate it
+                                             validate it. A package split by subject (``fields``,
+                                             ``uploads``, ``entries``, ``encumbrances``, ``splits``,
+                                             ``bulk``, ``funding``, ``balances``); its ``__init__``
+                                             brings every name back, so import from ``finance.forms``
 :mod:`finance.billing`                       The stage each bill is at, which everything that shows a stage
                                              reads; see *Billing stages*
 :mod:`finance.checks`                        The rules that can be saved past with a reason, and recording
@@ -1613,7 +1616,7 @@ it.
 
 The page asks only what the entry could be. Money going out has no *Refund of* unless it already is one. Money
 coming in that already says what it's for (an event, a multi-bill, a refund or other income) folds the other three
-under one line (``FoldedBoxes`` in ``finance/forms.py``), which opens by itself when one of them is filled in or has an
+under one line (``FoldedBoxes`` in ``finance/forms/entries.py``), which opens by itself when one of them is filled in or has an
 error. The account a line was paid from is a plain row, and turns into a warning only when the entry is counted on the
 other side.
 
