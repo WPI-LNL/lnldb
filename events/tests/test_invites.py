@@ -10,7 +10,8 @@ from accounts.models import UserPreferences
 from data.tests.util import ViewTestCase
 from events import invites
 from events.cal import generate_ics
-from events.models import EventOccurrence, EventRules
+from events.models import BaseEvent, CrewInvite, EventOccurrence, EventRules
+from events.states import State
 
 from .generators import Event2019Factory, UserFactory, crew_row
 
@@ -117,22 +118,89 @@ class EntryTests(TestCase):
 
 
 class CrewEmailTests(ViewTestCase):
-    def test_the_crew_email_carries_the_entries_unless_turned_off(self):
-        event = Event2019Factory.create(event_name='Spring Show', datetime_start=day(10, 19), datetime_end=day(10, 22))
-        EventOccurrence.objects.create(event=event, name='Setup', start=day(9, 18), end=day(9, 21))
+    def test_the_crew_email_says_the_invite_comes_on_its_own(self):
+        event = Event2019Factory.create(event_name='Spring Show', datetime_start=day(10, 19), datetime_end=day(10, 22),
+                                        state=State.CONFIRMED)
         someone = UserFactory.create(email='crew@example.com', is_superuser=False)
         mail.outbox = []
         with self.captureOnCommitCallbacks(execute=True):
             crew_row(event=event, person=someone, roles=['A1'])
-        invite = mail.outbox[0].attachments[-1].get_payload(decode=True)
-        self.assertEqual(invite.count(b'BEGIN:VEVENT'), 2)  # the setup, and the show the evening after
-        self.assertIn(b'SUMMARY:A1: Spring Show', invite)
-
+        self.assertEqual(len(mail.outbox[0].attachments), 1)  # the workorder only
+        self.assertIn('Your calendar invite comes in an email of its own.', mail.outbox[0].body)
         self.client.post(reverse('accounts:preferences'), {'cc_add_email': 'on', 'cc_report_email': 'on',
                                                            'event_edit_email': 'on'})
-        self.assertTrue(UserPreferences.objects.get(user=self.user).crew_invites is False)
-        UserPreferences.objects.filter(user=someone).update(crew_invites=False)
+        self.assertFalse(UserPreferences.objects.get(user=self.user).crew_invites)
+
+
+class JobTests(TestCase):
+    """The send-crew-invites job: only what changed, one email for each entry."""
+
+    def setUp(self):
+        old = UserFactory.create()
+        CrewInvite.objects.create(person=old, uid='old@lnldb', summary='Old', start=day(-30), end=day(-30, 2), sent='')
+        self.person = UserFactory.create(email='crew@example.com', is_superuser=False)
+        self.event = Event2019Factory.create(event_name='Spring Show', datetime_start=day(10, 19),
+                                             datetime_end=day(10, 22), state=State.CONFIRMED)
+        self.row = crew_row(event=self.event, person=self.person, roles=['A1'])
+
+    def run_job(self):
         mail.outbox = []
-        with self.captureOnCommitCallbacks(execute=True):
-            crew_row(event=Event2019Factory.create(), person=someone, roles=['A1'])
-        self.assertEqual(len(mail.outbox[0].attachments), 1)  # the workorder only
+        changed = invites.send()
+        return changed, [(m.subject, m.attachments[0].get_payload(decode=True)) for m in mail.outbox]
+
+    def test_new_then_nothing_then_an_update_then_a_cancellation(self):
+        changed, sent = self.run_job()
+        self.assertEqual((changed, [subject for subject, _ in sent]), (1, ['Calendar: A1: Spring Show']))
+        ics = sent[0][1]
+        for line in (b'METHOD:REQUEST', b'SEQUENCE:0', b'ORGANIZER;CN="WPI Lens and Lights":mailto:lnl-no-reply@wpi.edu',
+                     b'UID:crew-%d-%d-' % (self.event.pk, self.person.pk)):
+            self.assertIn(line, ics)
+        self.assertEqual(self.run_job(), (0, []))
+        BaseEvent.objects.filter(pk=self.event.pk).update(datetime_start=day(10, 18))
+        changed, sent = self.run_job()
+        self.assertEqual([subject for subject, _ in sent], ['Changed: A1: Spring Show'])
+        self.assertIn(b'SEQUENCE:1', sent[0][1])
+        BaseEvent.objects.filter(pk=self.event.pk).update(state=State.CANCELLED)
+        changed, sent = self.run_job()
+        self.assertEqual([subject for subject, _ in sent], ['Canceled: A1: Spring Show'])
+        self.assertIn(b'METHOD:CANCEL', sent[0][1])
+        self.assertIn(b'SEQUENCE:2', sent[0][1])
+        self.assertEqual(self.run_job(), (0, []))
+        BaseEvent.objects.filter(pk=self.event.pk).update(state=State.CONFIRMED)  # reopened
+        self.assertEqual([subject for subject, _ in self.run_job()[1]], ['Calendar: A1: Spring Show'])
+
+    def test_the_first_run_ever_sends_nothing(self):
+        CrewInvite.objects.filter(uid='old@lnldb').delete()
+        self.assertEqual(self.run_job(), (1, []))
+        self.assertEqual(CrewInvite.objects.get().sequence, 0)
+
+    def test_only_confirmed_events_and_each_entry_its_own_email(self):
+        BaseEvent.objects.filter(pk=self.event.pk).update(state=State.ACCEPTED)
+        self.assertEqual(self.run_job(), (0, []))
+        BaseEvent.objects.filter(pk=self.event.pk).update(state=State.CONFIRMED)
+        EventOccurrence.objects.create(event=self.event, name='Setup', start=day(9, 18), end=day(9, 21))
+        self.assertEqual(len(self.run_job()[1]), 2)
+
+    def test_cancellations_for_whoever_should_no_longer_have_it(self):
+        self.run_job()
+        UserPreferences.objects.update_or_create(user=self.person, defaults={'crew_invites': False})
+        self.assertEqual([subject for subject, _ in self.run_job()[1]], ['Canceled: A1: Spring Show'])
+        UserPreferences.objects.filter(user=self.person).update(crew_invites=True)
+        self.run_job()
+        type(self.person).objects.filter(pk=self.person.pk).update(is_active=False)
+        self.assertEqual(len(self.run_job()[1]), 1)
+        type(self.person).objects.filter(pk=self.person.pk).update(is_active=True)
+        self.run_job()
+        self.row.delete()
+        self.assertEqual(len(self.run_job()[1]), 1)
+
+    def test_a_move_to_another_day_cancels_and_sends_anew(self):
+        self.run_job()
+        BaseEvent.objects.filter(pk=self.event.pk).update(datetime_start=day(12, 19), datetime_end=day(12, 22))
+        self.assertEqual(sorted(subject.split(':')[0] for subject, _ in self.run_job()[1]), ['Calendar', 'Canceled'])
+
+    def test_a_deleted_event_still_cancels(self):
+        self.run_job()
+        self.event.delete()
+        changed, sent = self.run_job()
+        self.assertEqual([subject for subject, _ in sent], ['Canceled: A1: Spring Show'])

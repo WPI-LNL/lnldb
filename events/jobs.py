@@ -13,7 +13,7 @@ from data.jobs import daily, each, every, weekly
 from data.templatetags.lnldb_tags import when
 from emails import letters
 from emails.generators import SurveyEmailGenerator
-from events import checkin, edits, office_hours as officehours, reports, surveys
+from events import checkin, edits, invites, office_hours as officehours, reports, surveys
 from events.crew import coming_chiefs, leave_unanswered
 from events.live25 import LookupFailed, find_event_id
 from events.models import BaseEvent, Category, CrewAttendanceRecord, Event2019, EventGroup, EventRules, Hours, ReportReminder, get_host
@@ -136,6 +136,13 @@ def to_review():
         + '\n'.join('%s (over %s)' % (line_about(event), plural(
             (today - timezone.localtime(event.datetime_end).date()).days, 'day')) for event in events))
     return plural(len(events), 'event') + ' waiting for review.'
+
+
+@every('send-crew-invites', minutes=15)
+def send_crew_invites():
+    """Calendar entries for the crews of confirmed events: new ones, updates and cancellations (``events/invites.py``)."""
+    changed = invites.send()
+    return '%d calendar entr%s sent.' % (changed, 'y' if changed == 1 else 'ies') if changed else ''
 
 
 @every('close-check-ins', minutes=15)

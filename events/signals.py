@@ -1,19 +1,17 @@
 """Tells a person when they are put on an event's crew. Crew chiefs and assigned crew alike get an email with the workorder
-PDF and their calendar entries (``events.invites``, unless Preferences turns them off), a Slack message, or both, as
-their preferences say, since both are expected to show up. A
+PDF, a Slack message, or both, as their preferences say, since both are expected to show up. Their calendar entries
+come in emails of their own, from the ``send-crew-invites`` job (``events.invites``). A
 place on a whole group's crew is one short message about the group, not one for each of its events.
 
 Also forgets the kept terms when a ``Term`` row changes (``forget_terms``)."""
 from django.db.models.signals import post_delete, post_save, pre_save
-from email.mime.base import MIMEBase
-from email.encoders import encode_base64
 from django.dispatch import receiver
 from django.utils.text import slugify
 
 from emails.generators import CcAddEmailGenerator
-from events import invites, terms
+from events import terms
 from events.models import Position, Term
-from events.cal import generate_ics, EventAttendee
+from events.states import State
 from events.tell import later, link_to, preferences_of, slack, tell, ways
 from pdfs.views import generate_pdfs_standalone
 from slack.views import cc_add_notification
@@ -37,22 +35,11 @@ def tell_crew_member(position):
         attachments = [{"file_handle": pdf,
                         "name": "%s.workorder.pdf" % slugify(event.event_name)}]
 
-        # Their calendar entries as an attachment, in the form Outlook accepts.
-        found = invites.entries(person, event) if preferences_of([person])[person].crew_invites else []
-        if found:
-            invite_filename = '%s.invite.ics' % slugify(event.event_name)
-            invite = MIMEBase('text', "calendar", method="PUBLISH", name=invite_filename)
-            invite.set_payload(generate_ics(found, [EventAttendee(entry, person) for entry in found]))
-            encode_base64(invite)
-            invite.add_header('Content-Description', invite_filename)
-            invite.add_header('Content-class', "urn:content-classes:calendarmessage")
-            invite.add_header('Filename', invite_filename)
-            invite.add_header('Path', invite_filename)
-            attachments.append(invite)
-
         first = position.is_chief and not Position.objects.filter(
             person=person, tier=Position.CHIEF, event__isnull=False).exclude(pk=position.pk).exists()
-        CcAddEmailGenerator(position=position, attachments=attachments, context={"is_new_cc": first}).send()
+        context = {"is_new_cc": first, "invites": preferences_of([person])[person].crew_invites,
+                   "confirmed": event.state == State.CONFIRMED}
+        CcAddEmailGenerator(position=position, attachments=attachments, context=context).send()
     if 'slack' in wants:
         slack(person, "You've been added as %s for the event %s." % (
             'a crew chief' if position.is_chief else position.job, event.event_name), content=cc_add_notification(position))

@@ -1582,12 +1582,16 @@ class EventListBasicViewTest(ViewTestCase):
         output = cal.generate_ics([self.e], None)
         self.assertEqual(output, expected)
 
-        # Test response when set to generate a request
+        # Test response when set to generate a request: with what Outlook needs to update it later, the organizer
+        # and a SEQUENCE that only grows (minutes since 2020, for an item that keeps none)
         now = timezone.now().strftime('%Y%m%dT%H%M%SZ').encode('utf-8')
+        sequence = str(int((timezone.now() - cal.SEQUENCE_FROM).total_seconds() // 60)).encode()
         expected = b'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//WPI Lens and Lights//LNLDB//EN\r\n' \
                    b'METHOD:REQUEST\r\nBEGIN:VEVENT\r\nSUMMARY:Test Event\r\nDTSTART:' + \
                    start + b'\r\nDTEND:' + end + b'\r\nDTSTAMP:' + now + \
-                   b'\r\nUID:event1@lnldb\r\nDESCRIPTION:http://lnl.wpi.edu/db/events/view/1/\r\nLOCATION:\r\n' \
+                   b'\r\nUID:event1@lnldb\r\nSEQUENCE:' + sequence + \
+                   b'\r\nDESCRIPTION:http://lnl.wpi.edu/db/events/view/1/\r\nLOCATION:\r\n' \
+                   b'ORGANIZER;CN="WPI Lens and Lights":mailto:lnl-no-reply@wpi.edu\r\n' \
                    b'URL:http://lnl.wpi.edu/db/events/view/1/\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
         output = cal.generate_ics([self.e], None, True)
         self.assertEqual(output, expected)

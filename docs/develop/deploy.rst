@@ -248,6 +248,10 @@ ended (the server restarted) is marked as failed too, with "Did not finish."
      - Finds the 25Live page of events with a reservation code
      - Every hour
      - ``events/jobs.py``
+   * - ``send-crew-invites``
+     - Emails crews' calendar entries for confirmed events, one email each: new ones, updates and cancellations (``events/invites.py``). Its first run ever records and sends nothing
+     - Every 15 minutes
+     - ``events/jobs.py``
    * - ``close-check-ins``
      - Closes check-ins nobody checked out of, and asks each person when they left, by email or Slack as they prefer
      - Every 15 minutes

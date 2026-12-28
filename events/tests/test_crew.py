@@ -265,7 +265,7 @@ class PositionTests(Categories, TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             crew_row(event=self.event, tier='chief', person=chief, leads=[self.lighting])
         self.assertEqual([(m.to, m.subject) for m in mail.outbox], [(['cc@example.com'], "You're a crew chief")])
-        self.assertEqual(len(mail.outbox[0].attachments), 2)  # the workorder and the calendar invite
+        self.assertEqual(len(mail.outbox[0].attachments), 1)  # the workorder; the invite comes on its own
         self.assertIn('in charge of Lighting (lead)', mail.outbox[0].body)
         chief.preferences.cc_add_subscriptions = []
         chief.preferences.save()
@@ -284,7 +284,7 @@ class PositionTests(Categories, TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             position = crew_row(event=self.event, roles=['A1'], person=person(email='a1@example.com'))
         self.assertEqual([(m.to, m.subject) for m in mail.outbox], [(['a1@example.com'], "You're on the crew: A1")])
-        self.assertEqual(len(mail.outbox[0].attachments), 2)
+        self.assertEqual(len(mail.outbox[0].attachments), 1)
         self.assertNotIn('crew chief report', mail.outbox[0].body)
         position.call_time = self.event.datetime_start
         with self.captureOnCommitCallbacks(execute=True):

@@ -185,16 +185,18 @@ class ThatWeekTests(TestCase):
 @mock.patch('events.signals.generate_pdfs_standalone', return_value=b'%PDF')
 class InviteOfANewEventTests(TestCase):
     def test_its_times_are_in_utc(self, pdf):
-        """A new event still has the form's local times when it takes its group's crew. Written that way, the file would
-        name a time zone it doesn't describe."""
+        """A file written with local times would name a time zone it doesn't describe."""
+        from events import invites
+        from events.models import CrewInvite
+        CrewInvite.objects.create(person=UserFactory.create(), uid='old@lnldb', summary='Old', sent='',
+                                  start=timezone.now(), end=timezone.now())  # not the quiet first run
         group = EventGroup.objects.create(name='Spring Weekend')
-        with self.captureOnCommitCallbacks(execute=True):
-            crew_row(group=group, person=person(email='crew@example.com'))
-        mail.outbox = []
+        crew_row(group=group, person=person(email='crew@example.com'))
         start = timezone.make_aware(datetime.datetime(2031, 7, 16, 17, 0))
-        with self.captureOnCommitCallbacks(execute=True):
-            event = Event2019Factory.create(datetime_start=start, datetime_end=start + DAY / 8, approved=True)
-            making.settle(event, UserFactory.create(), group)
+        event = Event2019Factory.create(datetime_start=start, datetime_end=start + DAY / 8, state='confirmed')
+        making.settle(event, UserFactory.create(), group)
+        mail.outbox = []
+        invites.send()
         message, = mail.outbox
         invite, = [part.get_payload(decode=True) for part in message.attachments if isinstance(part, Message)]
         self.assertIn(b'DTSTART:20310716T210000Z', invite)

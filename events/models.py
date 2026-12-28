@@ -2339,6 +2339,26 @@ class Position(models.Model):
             self.interests.all().delete()
 
 
+class CrewInvite(models.Model):
+    """One calendar entry sent to someone on an event's crew, as it was sent, so the invite job (``events/invites.py``)
+    sends only what changed: an update with the next ``sequence``, or a cancellation. It keeps what a cancellation
+    needs, so one still goes if the event is deleted. Not in the history: it is a record of emails."""
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='crew_invites')
+    event = models.ForeignKey(BaseEvent, on_delete=models.SET_NULL, null=True, blank=True, related_name='crew_invites')
+    uid = models.CharField(max_length=128, unique=True)
+    sequence = models.PositiveIntegerField(default=0)
+    summary = models.CharField(max_length=255)
+    start = models.DateTimeField()
+    end = models.DateTimeField()
+    all_day = models.BooleanField(default=False)
+    sent = models.CharField(max_length=64, help_text="A digest of what was sent, to tell when it changes.")
+    canceled = models.BooleanField(default=False)
+    updated = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return '%s for %s' % (self.summary, self.person)
+
+
 @reversion.register()
 class PositionArea(models.Model):
     """The department a crew row covers, and whether they are its lead: one per row (``Position``). Being lead only

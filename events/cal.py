@@ -17,6 +17,7 @@ What goes on each is decided in ``events/entries.py``. Anything that goes on a c
 import datetime
 import json
 from collections import namedtuple
+from email.utils import parseaddr
 from urllib.parse import urlsplit
 
 import icalendar
@@ -508,22 +509,30 @@ def _in_utc(when):
     return when.astimezone(datetime.timezone.utc) if isinstance(when, datetime.datetime) else when
 
 
+#: Where the ``SEQUENCE`` of an item that keeps none counts from.
+SEQUENCE_FROM = datetime.datetime(2020, 1, 1, tzinfo=datetime.timezone.utc)
+
+
 def generate_ics(events, attendees, request=False, cancel=False):
     """
     An iCalendar file (.ics), as bytes, for a calendar invite.
 
     Each event must have cal_name(), cal_desc(), cal_guid(), cal_start(), cal_end(), cal_location() and cal_link(), as
-    ``BaseEvent``, ``Meeting`` and a crew member's ``invites.Entry`` do. One with ``free`` set shows as free time. ``attendees`` are ``EventAttendee`` objects. ``request`` asks each attendee to
-    accept (replies aren't sent back), and ``cancel`` marks the events canceled.
+    ``BaseEvent``, ``Meeting`` and a crew member's ``invites.Entry`` do. One with ``free`` set shows as free time.
+    ``attendees`` are ``EventAttendee`` objects. ``request`` asks each attendee to accept (replies aren't sent back),
+    and ``cancel`` cancels the events.
+
+    An invite or a cancellation carries what WPI's Outlook needs to change an entry it already has, as a test send
+    showed (``docs/plans/crew-invites.md``): the no-reply address as the organizer, and a ``SEQUENCE`` higher than the
+    last one sent: the item's own ``sequence`` if it keeps one, otherwise the minutes since 2020, which only grow.
     """
     if not attendees:
         attendees = []
 
     cal = icalendar.Calendar()
-    if request or cancel:
-        cal['method'] = 'REQUEST'
-    else:
-        cal['method'] = 'PUBLISH'
+    cal['method'] = 'CANCEL' if cancel else 'REQUEST' if request else 'PUBLISH'
+    asks = request or cancel
+    clock = int((timezone.now() - SEQUENCE_FROM).total_seconds() // 60)
     cal['prodid'] = '-//WPI Lens and Lights//LNLDB//EN'
     cal['version'] = '2.0'
 
@@ -535,6 +544,10 @@ def generate_ics(events, attendees, request=False, cancel=False):
         vevent.add('dtstart', _in_utc(event.cal_start()))
         vevent.add('dtend', _in_utc(event.cal_end()))
         vevent.add('dtstamp', timezone.now())
+        if asks:
+            vevent.add('sequence', getattr(event, 'sequence', clock))
+            vevent.add('organizer', 'mailto:%s' % parseaddr(settings.EMAIL_FROM_NOREPLY)[1],
+                       parameters={'CN': 'WPI Lens and Lights'})
         vevent['location'] = event.cal_location()
         if getattr(event, 'free', False):
             vevent['transp'] = 'TRANSPARENT'

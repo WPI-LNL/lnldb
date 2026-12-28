@@ -248,16 +248,23 @@ against trainings. Code reads the tier and the department, never a role.
   (``crew.coming_chiefs``), so the event needs one again. The event page, the list and the daily email all use it.
 - The crew of a group is copied to each of its events. A later change to the group's person follows to the events that
   still had the old one and aren't closed, canceled or declined. Someone already in that department of an event's own crew keeps their own row there.
-- Being put on an event's crew sends chiefs and assigned crew alike an email with the workorder and their calendar
-  entries, a Slack message, or both, as their preferences say (``events/signals.py``). A place on a group's crew is one
+- Being put on an event's crew sends chiefs and assigned crew alike an email with the workorder, a Slack message, or
+  both, as their preferences say (``events/signals.py``). The email says the calendar invite comes on its own. A place on a group's crew is one
   short message. A second row for the same person (another department) sends nothing more.
 - The calendar entries say when they are needed, not the event's whole window (``events/invites.py``,
   ``docs/plans/crew-invites.md``): the parts they are tied to, or else the event and all its parts; pieces closer than
   a few hours are one entry; an event of many hours with no part inside it (a rental) is an all-day entry on its first and last
   days, shown as free; a call time moves the start, and without one nothing earlier is guessed, and crew who aren't
   chiefs are told to ask their crew chief when to arrive. Times not known yet make all-day entries, and a piece with no
-  end gets an hour. Unticking *Events I'm on the crew of* in Preferences sends none. They are sent once, and nothing
-  updates them yet.
+  end gets an hour.
+- The ``send-crew-invites`` job sends them, every 15 minutes, one email for each entry from the no-reply address, and
+  keeps them right (``invites.send``, ``CrewInvite``): an entry that changed is sent again as an update (the same
+  ``UID``, the next ``SEQUENCE``), and one nobody should have any more is canceled (``METHOD:CANCEL``): the event was
+  called off or is no longer confirmed, the person left the crew, unticked *Events I'm on the crew of* or was
+  deactivated, or the part went. Only confirmed events that need crew and aren't tests, and only entries that haven't
+  ended. People who take Slack only still get them. Its first run ever records what everyone has and sends nothing.
+  Meeting invites use the same organizer, ``SEQUENCE`` and cancellations (``cal.generate_ics``), as a test send to
+  WPI's Outlook showed it needs.
 
 ``event.chiefs`` is the event's crew chiefs, and ``crew.chiefs_of(user)`` what someone is chief of. Old crew chiefs were
 moved over by events migration 0056 as chiefs of the category their note named, not ticked as lead. Migration 0061 split

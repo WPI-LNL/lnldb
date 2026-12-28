@@ -13,14 +13,30 @@ calendar"):
 
 Someone with two rows on the event (two departments) gets one set of entries, their jobs joined in the title. An entry
 has the ``cal_*`` methods ``cal.generate_ics`` reads.
+
+``send(now)``, the ``send-crew-invites`` job, keeps calendars right: it works out every entry that should be in
+someone's calendar, compares it with what was sent (``CrewInvite``) and emails only the difference, one email for each
+entry (Outlook may act on only the first of several in one email). A new entry is an invite, a changed one an update
+with the next ``SEQUENCE``, and one nobody should have any more a cancellation: the event was called off or unconfirmed,
+they left the crew, unticked *Events I'm on the crew of* or were deactivated, or a part went. Only confirmed events that
+need crew and aren't tests, and only entries that haven't ended. The first run ever records what everyone has and sends
+nothing, so the crews already on events when it starts aren't all emailed at once.
 """
 import datetime
+import hashlib
+from collections import defaultdict
 from dataclasses import dataclass, field
 
+from django.conf import settings
+from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
-from events.models import EventRules, Position
+from data.jobs import each
+from events.models import CrewInvite, EventKind, EventRules, Position, get_host
+from events.states import State
+from helpers.challenges import still_here
 
 HOUR = datetime.timedelta(hours=1)
 
@@ -48,6 +64,25 @@ class Entry:
     all_day: bool = False
     free: bool = False
     notes: list = field(default_factory=list)
+    sequence: int = 0
+
+    @property
+    def until(self):
+        """When it ends, as a time, all-day ones at the end of their last day."""
+        if not self.all_day:
+            return self.end
+        return timezone.make_aware(datetime.datetime.combine(self.end + datetime.timedelta(days=1), datetime.time()))
+
+    @property
+    def begins(self):
+        """When it starts, as a time, all-day ones at the start of their first day."""
+        return timezone.make_aware(datetime.datetime.combine(self.start, datetime.time())) if self.all_day else self.start
+
+    def digest(self):
+        """What a calendar shows of it, in short, to tell when it changed."""
+        shown = '\n'.join(map(str, (self.title, self.start, self.end, self.all_day, self.free, self.cal_location(),
+                                     self.cal_desc())))
+        return hashlib.sha256(shown.encode()).hexdigest()
 
     @property
     def day(self):
@@ -151,3 +186,98 @@ def _merged(event, person, title, pieces, gap):
             found[-1].notes.append("The end time of %s isn't known." % piece.name.lower()
                                    if piece.part else "The end time isn't known.")
     return found
+
+
+# --- Keeping calendars right ----------------------------------------------------------------------------------------
+
+@dataclass
+class Sent:
+    """An entry as it was sent (a ``CrewInvite``), with what a cancellation of it needs."""
+    record: CrewInvite
+    sequence: int
+
+    def cal_name(self):
+        return self.record.summary
+
+    def cal_start(self):
+        return timezone.localdate(self.record.start) if self.record.all_day else self.record.start
+
+    def cal_end(self):
+        return timezone.localdate(self.record.end) if self.record.all_day else self.record.end
+
+    def cal_location(self):
+        return ''
+
+    def cal_desc(self):
+        return ''
+
+    def cal_link(self):
+        return self.record.event.cal_link() if self.record.event else get_host()
+
+    def cal_guid(self):
+        return self.record.uid
+
+
+def wanted(now):
+    """``{uid: entry}`` for every entry that should be in someone's calendar now."""
+    rows = Position.objects.filter(still_here('person__'), event__state=State.CONFIRMED, event__kind__needs_crew=True) \
+        .exclude(event__kind__purpose=EventKind.Purpose.TEST).exclude(person__email='') \
+        .exclude(person__preferences__crew_invites=False) \
+        .filter(Q(event__datetime_end__gte=now) | Q(event__occurrences__end__gte=now)).distinct() \
+        .select_related('person', 'event__location', 'event__lnl_contact').prefetch_related('occurrences__location')
+    theirs = defaultdict(list)
+    for row in rows:
+        theirs[row.person, row.event].append(row)
+    # shortcut: works out every upcoming crew's entries each run, a few queries an event; fine for a club's few dozen
+    # upcoming events, keep a list of changed events if it ever runs slow.
+    return {entry.cal_guid(): entry for (person, event), held in theirs.items()
+            for entry in entries(person, event, held) if entry.until >= now}
+
+
+def send(now=None):
+    """Email what changed in everyone's calendar entries, and record it. Returns how many entries changed."""
+    now = now or timezone.now()
+    want = wanted(now)
+    quiet = not CrewInvite.objects.exists()
+    records = {record.uid: record for record in CrewInvite.objects.filter(Q(end__gte=now) | Q(uid__in=want))
+               .select_related('person', 'event')}
+    work = [(entry, records.get(uid)) for uid, entry in want.items()
+            if uid not in records or records[uid].canceled or records[uid].sent != entry.digest()]
+    work += [(None, record) for uid, record in records.items() if uid not in want and not record.canceled]
+    return each(work, lambda item: _change(*item, quiet=quiet))
+
+
+def _change(entry, record, quiet=False):
+    """Send one entry, an update of it or its cancellation, then record it, so a failed email is tried again next
+    run."""
+    if entry is None:
+        if not quiet:
+            _email(record.person, Sent(record, record.sequence + 1), 'Canceled', cancel=True)
+        record.sequence += 1
+        record.canceled = True
+        record.save()
+        return True
+    entry.sequence = 0 if record is None else record.sequence + 1
+    if not quiet:
+        _email(entry.person, entry, 'Calendar' if record is None or record.canceled else 'Changed')
+    CrewInvite.objects.update_or_create(uid=entry.cal_guid(), defaults={
+        'person': entry.person, 'event': entry.event, 'sequence': entry.sequence, 'summary': entry.title[:255],
+        'start': entry.begins, 'end': entry.until, 'all_day': entry.all_day, 'sent': entry.digest(),
+        'canceled': False})
+    return True
+
+
+def _email(person, item, word, cancel=False):
+    """One entry, or its cancellation, in its own email from the no-reply address."""
+    from emails.generators import DefaultLNLEmailGenerator
+    from events.cal import EventAttendee, generate_ics
+    from meetings.notices import calendar_part
+
+    method = 'CANCEL' if cancel else 'REQUEST'
+    ics = generate_ics([item], [EventAttendee(item, person)], request=not cancel, cancel=cancel)
+    body = ("Your calendar entry for an event you're on the crew of%s. To stop these, untick Events I'm on the crew "
+            "of in your preferences at %s%s" % (', canceled' if cancel else '', get_host(),
+                                                 reverse('accounts:preferences')))
+    DefaultLNLEmailGenerator('%s: %s' % (word, item.cal_name()), to_emails=[person.email],
+                             from_email=settings.EMAIL_FROM_NOREPLY, body=body,
+                             attachments=[calendar_part(ics, method, 'invite.ics')]).send()

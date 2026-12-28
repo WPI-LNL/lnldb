@@ -563,7 +563,8 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
     sent = 0
     for user, member in subscribers:
         invite = notices.calendar_part(generate_ics(
-            [meeting], [EventAttendee(meeting, user, user.pk in attending)], True, is_cancellation), 'REQUEST')
+            [meeting], [EventAttendee(meeting, user, user.pk in attending)], True, is_cancellation),
+            'CANCEL' if is_cancellation else 'REQUEST')
         email = DefaultLNLEmailGenerator(subject, to_emails=[user.email], from_email=settings.EMAIL_FROM_NOREPLY,
                                          body=agenda + body if member else body, attachments=[invite])
         try:
