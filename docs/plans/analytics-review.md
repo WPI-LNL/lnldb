@@ -1,6 +1,6 @@
 # Analytics after the maintainer's review
 
-Status: **every phase built 2026-12-24** on `analytics-phases`, a commit after each, at the maintainer's request. Merged into `claudes-plan` (f14d2cea) and pushed. Waits for review.
+Status: **every phase built 2026-12-24** on `analytics-phases`, a commit after each, at the maintainer's request. Merged into `claudes-plan` (f14d2cea) and pushed. Waits for review: the other developer has more to look at (2026-12-28).
 
 The maintainer went through every analytics page, report and the workbook on a local copy, and compared them with what exec and SGA have asked for this year. The review itself has real figures and names in it, so it is not in the repository. This plan is what it asked for, without them.
 
@@ -22,7 +22,7 @@ The maintainer went through every analytics page, report and the workbook on a l
 | R2 | *Partition* stays: it is finance's word across the site. *Place the charges* becomes *What charges were for*. *External wear percentage* becomes *Department and external share*. | Maintainer, 2026-12-24 |
 | R3 | **Film attendance is not built yet.** Attendance is counted in MyWPI (CampusGroups), and finance already knows what the rights cost, so a typed box for each would be a second copy of both. It needs more thought: see "Open". | Maintainer, 2026-12-24 |
 | R4 | **Data is put right by hand on production,** not by code or a migration: a client's category, an event's kind, a building's name, a charge's parts, a purchase price. *To check* lists what needs it, with a link to each. | While building |
-| R5 | **The split report gives two shares,** of the work (service value) and of what was charged. The share LNL has said in public matches the second on the local copy, and the page only showed the first. Which one LNL quotes is exec's to agree. | While building |
+| R5 | **The split report gives two shares,** of the work (service value) and of what was charged. The share LNL has said in public matches the second on the local copy, and the page only showed the first. Which one LNL quotes is exec's to agree. The maintainer chose (2026-12-28): both, the share of what was charged first. | While building |
 | R6 | The menus at the top follow you from tab to tab, by the address (`Area.carry` in `data/navigation.py`), not the session, so a link still says everything. | While building |
 | R7 | A page can end at any fiscal year (*Up to*). A past year is read as it stood on its last day, so every chart, tile and report works unchanged. | While building |
 | R8 | **Any report can be kept as it stands** (*Keep a copy*): the figures are stored, with who kept them and when, and a kept copy never changes. | While building |
@@ -38,7 +38,7 @@ The maintainer went through every analytics page, report and the workbook on a l
 
 ## Open
 
-- **Film attendance and cost per person** (R3). Choices to weigh: read a file exported from CampusGroups for each night, or type the one number from it; and take the rights cost from the expenses finance has linked to the event, which would be the first time analytics reads the ledger (D6 and D7 of `event-analytics.md` say it never does), or have finance's own reports give cost per person.
+- **Film attendance and cost per person** (R3). Choices to weigh: read a file exported from CampusGroups for each night, or type the one number from it; and take the rights cost from the expenses finance has linked to the event, which would be the first time analytics reads the ledger (D6 and D7 of `event-analytics.md` say it never does), or have finance's own reports give cost per person. The maintainer will ask the other developer (2026-12-28).
 
 ## Progress
 

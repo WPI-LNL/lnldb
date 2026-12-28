@@ -435,6 +435,7 @@ went to clients billed at full rates:
 less its sub-rentals, which are passed on at cost and have a column of their own. The line under it gives the
 share with that gear left in, which is what adding up everything on the bills gives. An SGA-funded show is charged only
 its one-off charges and that gear, so this share is the larger of the two, and it is the one a count of income gives.
+It is the one LNL quotes, so its tile comes first (the maintainer, 2026-12-28).
 *Billed* is the latest bill, hired gear and all, and is not compared with either. Outside clients have a row apart from
 departments once there are any.
 

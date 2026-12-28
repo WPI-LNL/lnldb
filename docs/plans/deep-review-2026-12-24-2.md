@@ -1,6 +1,6 @@
 # Deep review, fourth pass (2026-12-24)
 
-Status: **done 2026-12-25.** Asked for by the maintainer once the speed pass was merged: the whole site, every app, as deep as it goes. The three passes before it (`deep-review.md`, `deep-review-2026-12-21-2.md`, `deep-review-2026-12-24.md`) and the two bug sweeps are merged, so this one does not report what they fixed or left alone on purpose, and spends its time on what they did not reach.
+Status: **done 2026-12-25.** Reviewed by the maintainer 2026-12-28. Asked for by the maintainer once the speed pass was merged: the whole site, every app, as deep as it goes. The three passes before it (`deep-review.md`, `deep-review-2026-12-21-2.md`, `deep-review-2026-12-24.md`) and the two bug sweeps are merged, so this one does not report what they fixed or left alone on purpose, and spends its time on what they did not reach.
 
 On `claudes-plan` itself, at the maintainer's request, and not on a branch of its own. It starts from 98a5104a. `claudes-plan` was ahead of GitHub and not behind it, so the local branch is the base.
 

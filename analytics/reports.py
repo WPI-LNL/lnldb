@@ -230,10 +230,11 @@ def work_split(period, today=None, user=None):
         Stat('Service value', value, plural(events, 'event', 'events')),
         Stat('Student organizations', student['value'], described(student)),
         Stat('Departments and outside clients', external['value'], described(external)),
-        Stat('Department and outside share', wear, 'of the work that can be placed', kind=Column.PERCENT),
+        # The share LNL quotes in public, so it leads (the maintainer, 2026-12-28).
         Stat('Their share of what was charged', charged_share,
              'less sub-rentals, which are passed on at cost' + ('. %s%% with it' % with_hired if with_hired is not None else ''),
              kind=Column.PERCENT),
+        Stat('Department and outside share', wear, 'of the work that can be placed', kind=Column.PERCENT),
     ]
 
     warnings = []

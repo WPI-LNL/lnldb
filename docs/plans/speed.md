@@ -1,6 +1,6 @@
 # Speed
 
-Status: built 2026-12-24 on branch `speed` and merged into `claudes-plan`. Waits for review.
+Status: **done.** Built 2026-12-24 on branch `speed` and merged into `claudes-plan`. Reviewed by the maintainer 2026-12-28.
 
 ## What was asked
 
@@ -58,7 +58,7 @@ So what changed is a poor connection and a dev server. On a fast line the pages 
 
 ## Open
 
-- Production itself was not measured. `docs/develop/deploy.rst` has the two Apache settings (compressing, and keeping the styles and scripts) that matter most there.
+- Production itself was not measured, and won't be: the maintainer doesn't need it (2026-12-28). `docs/develop/deploy.rst` still has the two Apache settings (compressing, and keeping the styles and scripts) that matter most there.
 
 ## Progress
 

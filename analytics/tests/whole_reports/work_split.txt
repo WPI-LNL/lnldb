@@ -2,8 +2,8 @@ Student organizations and departments | FY27 to date | Jul 1, 2026 – Oct 2, 20
 STAT Service value = 1250.00 (money) 6 events
 STAT Student organizations = 500.00 (money) 2 events, $0 billed
 STAT Departments and outside clients = 650.00 (money) 2 events, $0 billed
-STAT Department and outside share = 56.5 (percent) of the work that can be placed
 STAT Their share of what was charged = 77.8 (percent) less sub-rentals, which are passed on at cost. 41.2% with it
+STAT Department and outside share = 56.5 (percent) of the work that can be placed
 TABLE Who the work was for | empty: 
     Client type (text) | Events (number) | Share of events (percent) | Service value (money) | Share of value (percent) | Charged, less sub-rentals (money, What each event's prices charge its client, without its sub-rentals) | Share of charged (percent) | Sub-rentals at cost (money, Gear rented for the event and passed on) | Billed (money, The latest bill for each event, or its share of a multi-bill)
     Student organizations | 2 | 33.3 | 500.00 | 40.0 | 100.00 | 18.2 | 400.00 | 0.00 -> /db/analytics/reports/events/?from=2026-07-01&to=2026-10-02&type=student_org

@@ -1,6 +1,6 @@
 # Deep review, December 2026
 
-Run 2026-12-20 and 21, unattended, on branch `deep-review` from `claudes-plan` at cbe011dd. Six sweeps over the whole code base, in order, one commit each: how the pages look, speed, structure, docs, permissions, and bugs. Status: **finished, and merged into `claudes-plan` 2026-12-21. Its questions were answered 2026-12-24 and 25.**
+Status: **done.** Reviewed by the maintainer 2026-12-28. Run 2026-12-20 and 21, unattended, on branch `deep-review` from `claudes-plan` at cbe011dd. Six sweeps over the whole code base, in order, one commit each: how the pages look, speed, structure, docs, permissions, and bugs. Status: **finished, and merged into `claudes-plan` 2026-12-21. Its questions were answered 2026-12-24 and 25.**
 
 ## Summary
 
