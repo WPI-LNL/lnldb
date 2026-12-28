@@ -35,9 +35,10 @@ class ProjectionistModelTests(TestCase):
         yesterday = today + timezone.timedelta(days=-1)
         tomorrow = today + timezone.timedelta(days=1)
 
-        self.projectionist.license_expiry = today
+        self.projectionist.license_expiry = today  # its last day still counts
         self.projectionist.save()
-        self.assertTrue(self.projectionist.expired)
+        self.assertFalse(self.projectionist.expired)
+        self.assertTrue(self.projectionist.expiring)
 
         self.projectionist.license_expiry = yesterday
         self.projectionist.save()
@@ -111,7 +112,7 @@ class ProjViewTest(ViewTestCase):
         self.assertNotContains(self.client.get(reverse("projection:grid")), 'Alumni projectionists')  # no heading over nothing
         level = models.PITLevel.objects.create(name_long="PIT 1", name_short="P1")
         models.PitInstance.objects.create(projectionist=proj, pit_level=level, created_on=timezone.now())
-        proj.license_expiry = timezone.localdate()
+        proj.license_expiry = timezone.localdate() - timezone.timedelta(days=1)
         proj.save()
         for name in ('grid', 'list'):
             self.assertContains(self.client.get(reverse("projection:" + name)), '<span class="lnl-tag lnl-tag-danger">Expired</span>')
@@ -170,7 +171,7 @@ class ProjViewTest(ViewTestCase):
         # An expired license is in words: paper has no red row
         level = models.PITLevel.objects.create(name_long="PIT 1", name_short="P1")
         models.PitInstance.objects.create(projectionist=proj, pit_level=level, created_on=timezone.now())
-        proj.license_expiry = timezone.localdate()
+        proj.license_expiry = timezone.localdate() - timezone.timedelta(days=1)
         proj.save()
         self.assertContains(self.client.get(reverse("projection:pdf")+"?raw=true"), '(license expired)')
 

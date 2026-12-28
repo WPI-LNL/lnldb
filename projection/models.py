@@ -66,14 +66,14 @@ class Projectionist(models.Model):
         if self.license_expiry is None:
             return None
         today = timezone.localdate()
-        return today < self.license_expiry <= today + datetime.timedelta(days=EXPIRY_WARNING_DAYS)
+        return today <= self.license_expiry <= today + datetime.timedelta(days=EXPIRY_WARNING_DAYS)
 
     @property
     def expired(self):
-        """True once the license has run out; None with no license."""
+        """True once the license has run out, the day after its last; None with no license."""
         if self.license_expiry is None:
             return None
-        return timezone.localdate() >= self.license_expiry
+        return timezone.localdate() > self.license_expiry
 
     @cached_property
     def validlevels(self):

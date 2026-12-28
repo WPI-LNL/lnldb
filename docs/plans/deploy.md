@@ -15,7 +15,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 - **No role-specific permissions.** Permissions go on the Officer group; there are no per-officer groups such as Treasurer.
 
 ## Where it stands (2026-12-27)
-- `claudes-plan` has everything on `master` and over 600 commits more, with 280 new migrations.
+- `claudes-plan` has everything on `master` and over 600 commits more, with 281 new migrations.
 - The last whole test run was on Windows and SQLite, 2026-12-27: 5,719 tests, with only the failures that machine always has. The whole suite last ran on MariaDB on 2026-12-27, in the fifth deep review, before the workorder PDFs were removed.
 - CI has never run on `claudes-plan`. Its last passing run was on the `finance` branch, 2026-12-09. It runs only for `master` and `dev`, or a pull request into one.
 - Nothing has been tried on a server. The backup and restore were rehearsed on a laptop.

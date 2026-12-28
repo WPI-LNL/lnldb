@@ -74,23 +74,23 @@ class LicenseMarkTests(Pinned):
         today = timezone.localdate()
         level = PITLevel.objects.create(name_short='P1', name_long='PIT 1', ordering=1)
         self.people = {}
-        for name, expiry in (('Lapsed', today), ('Soon', today + datetime.timedelta(days=30)),
+        for name, expiry in (('Lapsed', today - datetime.timedelta(days=1)), ('Soon', today + datetime.timedelta(days=30)),
                              ('Fine', today + datetime.timedelta(days=31)), ('None', None)):
             person = Projectionist.objects.create(user=UserFactory(first_name=name, last_name='Invented'),
                                                   license_expiry=expiry)
             person.grant(level, today)
             self.people[name] = person
 
-    def test_a_license_is_expired_from_its_last_day_and_expiring_for_thirty_days_before(self):
+    def test_a_license_is_expired_from_the_day_after_its_last_and_expiring_for_thirty_days_before(self):
         self.assertEqual({name: (person.expired, person.expiring) for name, person in self.people.items()},
                          {'Lapsed': (True, False), 'Soon': (False, True), 'Fine': (False, False),
                           'None': (None, None)})
 
     def test_a_license_goes_by_the_day_where_lnl_is(self):
-        # 11:30 PM on June 1 in Worcester, already June 2 in UTC: a license that runs out on June 2 has a day left
+        # 11:30 PM on June 1 in Worcester, already June 2 in UTC: a license whose last day is June 1 is still good
         late = datetime.datetime(2031, 6, 2, 3, 30, tzinfo=datetime.timezone.utc)
         self.assertEqual(timezone.localtime(late).date(), datetime.date(2031, 6, 1))
-        person = Projectionist(license_expiry=datetime.date(2031, 6, 2))
+        person = Projectionist(license_expiry=datetime.date(2031, 6, 1))
         with mock.patch('django.utils.timezone.now', return_value=late):
             self.assertEqual((person.expired, person.expiring), (False, True))
         with mock.patch('django.utils.timezone.now', return_value=late + datetime.timedelta(hours=1)):

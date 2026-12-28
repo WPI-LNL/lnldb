@@ -182,6 +182,12 @@ All of it is built on `admin-panel` (`admin.md`, A7 to A9).
 - Before the deploy, the server's settings file is compared with the repository's (`deploy.md`).
 - **Where Dependabot points is open again** ("TBD"). Change nothing until it is decided.
 
+## Answered 2026-12-28, after the fifth deep review
+
+- **Officers may look at groups in the admin and don't delete accounts.** Only a superuser changes a group. *Built,* accounts 0042.
+- **A projection license is valid on its last day,** as trainings and card access are. *Built.*
+- The review's other questions wait (`deep-review-2026-12-27.md`, 3 to 12).
+
 ## For the other developer
 
 The maintainer wasn't sure of these and asked to save them. Nobody has decided them, so ask before building on any.

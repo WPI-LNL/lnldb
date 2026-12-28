@@ -14,7 +14,7 @@ Security findings are in `deep-review-2026-12-27-private.md`, which git does not
 
 ## Before merging
 
-- **Migrations** to apply, up to access 0024, accounts 0041, analytics 0012, data 0042, emails 0012, events 0115, finance 0032, meetings 0014 and projection 0021. Nine change tables and rows in one file, so on MariaDB one that fails halfway needs a restore: access 0023, accounts 0039, data 0032, events 0105 (category purpose) and 0107, finance 0027, meetings 0012 and 0013, projection 0020. They passed on the copy. Rolling back leaves officers a few permissions.
+- **Migrations** to apply, up to access 0024, accounts 0042, analytics 0012, data 0042, emails 0012, events 0115, finance 0032, meetings 0014 and projection 0021. Nine change tables and rows in one file, so on MariaDB one that fails halfway needs a restore: access 0023, accounts 0039, data 0032, events 0105 (category purpose) and 0107, finance 0027, meetings 0012 and 0013, projection 0020. They passed on the copy. Rolling back leaves officers a few permissions.
 - **No new package.** The server needs nothing new.
 - **People will notice:**
   - Workorder PDFs are gone, and a client's *My workorders* is *My requests*.
@@ -27,10 +27,10 @@ Security findings are in `deep-review-2026-12-27-private.md`, which git does not
 
 ## Questions
 
-Each says what it does until answered.
+Each says what it does until answered. The maintainer left 3 to 12 for later on 2026-12-28.
 
-1. **What officers may do differs between the fixture and the migrations.** `groups.json` gives Officer `auth.change_group` and `accounts.delete_user`, and a few small ones to ATD, Away and Inactive, that no migration gives. *Recommended:* take `delete_user` out of the fixture, and give the rest by a migration. Now: as it was.
-2. **A projection license counts as expired on its last day.** Trainings and card access count the last day as valid. *Recommended:* the same for a license. Now: as it was.
+1. ~~Officer's permissions differ between the fixture and the migrations.~~ **Answered 2026-12-28:** officers get `auth.change_group`, which lets them look at groups in the admin (only a superuser changes one), and not `accounts.delete_user`. Built, accounts 0042. The small differences of ATD, Away and Inactive are still open.
+2. ~~A projection license counts as expired on its last day.~~ **Answered 2026-12-28:** the last day counts. Built.
 3. **May members tick a canceled event in a call?** *Recommended:* no. Now: they can, and the card says *Canceled*.
 4. **AVPs reach the answers of closed calls** through *All calls*. They could already read them, with no link. *Recommended:* keep.
 5. **The next GBM is found by the meeting type's name, "General"** (`GENERAL_MEETING` in `events/decks.py`). Renaming the type breaks it. *Recommended:* a tick on the meeting type.

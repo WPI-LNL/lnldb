@@ -1056,11 +1056,6 @@
         "user"
       ],
       [
-        "delete_user",
-        "accounts",
-        "user"
-      ],
-      [
         "edit_mdc",
         "accounts",
         "user"
