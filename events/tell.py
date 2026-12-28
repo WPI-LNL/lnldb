@@ -55,7 +55,7 @@ def link_to(page):
 
 def line_about(event):
     """One event on a line of its own, for an email that lists several."""
-    return '- %s, %s: %s' % (event.event_name, event.datetime_nice, link_to(event))
+    return '- %s, %s: %s' % (event.event_name, event.datetime_short, link_to(event))
 
 
 def tell(people, subject, body):

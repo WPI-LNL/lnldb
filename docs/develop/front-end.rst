@@ -236,6 +236,9 @@ One way of writing each, everywhere but emails and client PDFs:
 - When something is on (events, meetings, schedules), with the day of the week: ``{{ value|when }}`` gives
   ``Sun, Jun 9, 2019 · 1:00 PM`` and ``{{ value|day }}`` gives ``Sun, Jun 9, 2019``. A span is
   ``{{ start|daterange:end }}``: ``Sun, Jun 9, 2019 · 1:00 PM – 2:00 PM``, both days in full when it runs overnight.
+- In an email or a Slack message, the same without this year: ``{{ value|short_when }}`` gives ``Sun, Jun 9 · 1:00
+  PM``, ``{{ value|short_day }}`` gives ``Sun, Jun 9``, and an event's span is ``event.datetime_short``. Another year
+  is still written. Python code uses the functions of the same names, and ``format_range(start, end, short=True)``.
 - The space before AM or PM is a non-breaking one in every format above, so a narrow cell never leaves "PM" alone on a
   line. A template that wants a time alone uses the named format (``|date:"TIME_FORMAT"``, ``{% now "DATETIME_FORMAT"
   %}``), never ``"g:i A"`` spelled out, and a test that reads a time writes the space as ``\u00a0``. These are in

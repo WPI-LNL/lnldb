@@ -11,6 +11,7 @@ import datetime
 from django.db import transaction
 from django.utils import timezone
 
+from data.templatetags.lnldb_tags import short_day
 from events.tell import link_to, tell_always as tell
 from helpers.challenges import Role, has_role
 
@@ -91,7 +92,7 @@ def _holders(positions):
 
 def _describe(request):
     return '%s, %s to %s%s.\n%s' % (
-        request.person, request.starts, request.ends,
+        request.person, short_day(request.starts), short_day(request.ends),
         (' Why: %s' % request.why) if request.why else '', link_to(request))
 
 
@@ -167,14 +168,14 @@ def approve(request, user):
         # The approver hands the card over (A9), so no one else is told.
         tell([request.person], 'Your physical temp ID was approved',
              'Your physical temp ID for %s to %s was approved. %s will hand it to you.\n%s' % (
-                 request.starts, request.ends, user, link_to(request)))
+                 short_day(request.starts), short_day(request.ends), user, link_to(request)))
         return [user]
     told = _holders(TempIDSettings.load().told_to_put_in.all())
     tell(told, 'Temp ID to put in: %s' % request.person,
          'A temp ID was approved and is ready to put in: %s' % _describe(request))
     tell([request.person], 'Your temp ID was approved',
          'Your temp ID for %s to %s was approved. You will hear again once it is put in.\n%s' % (
-             request.starts, request.ends, link_to(request)))
+             short_day(request.starts), short_day(request.ends), link_to(request)))
     return told
 
 
@@ -187,7 +188,7 @@ def decline(request, user, because):
     request.declined_because = because
     request.save()
     tell([request.person], 'Your temp ID was declined',
-         'Your temp ID for %s to %s was declined: %s\n%s' % (request.starts, request.ends, because, link_to(request)))
+         'Your temp ID for %s to %s was declined: %s\n%s' % (short_day(request.starts), short_day(request.ends), because, link_to(request)))
 
 
 @transaction.atomic
@@ -211,8 +212,8 @@ def put_in(request, user):
     request.access = access
     request.save()
     tell([request.person], 'Your temp ID is in',
-         'Your temp ID is in WPI\'s system: your WPI ID opens the loaner level\'s doors from %s to %s.\n%s' % (
-             request.starts, request.ends, link_to(request)))
+         'Your temp ID is in WPI\'s system: your WPI ID opens LNL\'s doors from %s to %s.\n%s' % (
+             short_day(request.starts), short_day(request.ends), link_to(request)))
     return access
 
 
@@ -229,9 +230,9 @@ def hand_over(request, card, user):
     TempCardLog.objects.create(card=card, by=user, state=card.state, holder=card.holder)
     request.status, request.put_in_by, request.put_in_on, request.card = TempIDRequest.DONE, user, timezone.now(), card
     request.save()
-    tell([request.person], 'Your physical temp ID',
+    tell([request.person], 'Your physical temp ID: %s' % card,
          'You have physical temp ID %s for %s to %s. Give it back to an officer once you are done.\n%s' % (
-             card, request.starts, request.ends, link_to(request)))
+             card, short_day(request.starts), short_day(request.ends), link_to(request)))
 
 
 #: What each change to a card does: the states it can come from, and the state it goes to.

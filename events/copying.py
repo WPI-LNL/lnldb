@@ -303,7 +303,7 @@ def not_on_the_list(event):
 def tell(people):
     """Tell each person once about the positions they were given on copies."""
     for person, given in people.items():
-        lines = ['- %s for %s, %s: %s' % (role, event.event_name, event.datetime_nice, link_to(event))
+        lines = ['- %s for %s, %s: %s' % (role, event.event_name, event.datetime_short, link_to(event))
                  for role, event in given if not event.is_test]
         if lines:
             send([person], 'You have a position on %s' % plural(len(lines), 'event'),

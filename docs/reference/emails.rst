@@ -17,7 +17,7 @@ How it works
 - **The post-event survey** is emailed by the ``send-surveys`` scheduled job once an event has happened. The rules are
   in ``events/surveys.py``; see "Survey" in :doc:`events`.
 - **Letters** (``letters.py``) are the emails whose words officers change on the site: the welcome email; the words a
-  new meeting notice starts with (``meetings.forms``); the first-time crew chief's resources, the survey's subject and
+  new meeting notice starts with (``meetings.forms``); the survey's subject and
   opening line and the report reminder's paragraphs, which are *parts* drawn inside their own templates with
   ``{% letter %}`` (``templatetags/letters.py``); the plain-text drafts a bill starts from, for one event and for
   several (``finance.views.billing``); and the message Slack sends someone who joins (:doc:`slack`). The welcome email

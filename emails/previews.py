@@ -13,7 +13,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.formats import date_format
 
-from data.templatetags.lnldb_tags import format_range
+from data.templatetags.lnldb_tags import format_range, short_day
 from emails import letters
 from emails.generators import render_text
 from meetings.models import clock, day_words
@@ -35,6 +35,7 @@ def _event():
     end = start + datetime.timedelta(hours=3)
     return NS(id=1234, pk=1234, event_name="Spring Fling & Battle of the Bands", location="Harrington Auditorium",
               datetime_start=start, datetime_end=end, time_unknown=False, datetime_nice=format_range(start, end),
+              datetime_short=format_range(start, end, short=True),
               datetime_setup_complete=start - datetime.timedelta(hours=2),
               occurrences=NS(all=lambda: [NS(name='Doors', start=start - datetime.timedelta(minutes=30))]),
               service_categories="Lighting, Sound", org_to_be_billed="Students' Activities Board",
@@ -51,12 +52,12 @@ def _notice():
                                                 location='Campus Center 219'),
               message="Hi all,\n\nThis week we're voting on the **new truck**. See you there!",
               reverse_ordered_events=[event], addtl_message="Bring a flashlight to the walkthrough.",
-              subject="Lens and Lights Crew List for %s" % date_format(timezone.localtime(event.datetime_start), 'l, F j'))
+              subject="Lens and Lights crew list for %s" % date_format(timezone.localtime(event.datetime_start), 'l, F j'))
 
 
 def _digest():
     today = timezone.localdate()
-    bill = NS(isd_number='ISD-0001', date_paid=today - datetime.timedelta(days=2))
+    bill = NS(isd_number='25000001-ISD', date_paid=today - datetime.timedelta(days=2))
     client = NS(retname="Students' Activities Board")
     return {
         'today': today, 'client_days': 30, 'approval_days': 14,
@@ -89,14 +90,14 @@ def _letter(key):
 SAMPLES = {sample.key: sample for sample in (
     Sample('welcome', _letter('welcome'), 'emails/email_letter', 'Welcome to LNL!'),
     Sample('slack-welcome', _letter('slack-welcome'), 'emails/email_generic', 'Welcome to the LNL Slack!'),
-    Sample('crew-chief', _letter('crew-chief'), 'emails/email_ccadd', "You're a crew chief",
-           lambda: {'event': _event(), 'is_new_cc': True,
+    Sample('chief', 'Crew chief added', 'emails/email_ccadd', "You're a crew chief",
+           lambda: {'event': _event(),
                     'position': NS(is_chief=True, departments='Lighting', job='Crew chief',
                                    call_time=_event().datetime_start - datetime.timedelta(hours=2))}),
     Sample('crew', 'Crew member added', 'emails/email_ccadd', "You're on the crew: Stagehand",
-           lambda: {'event': _event(), 'is_new_cc': False,
+           lambda: {'event': _event(),
                     'position': NS(is_chief=False, departments='Sound', job='Stagehand', call_time=None)}),
-    Sample('report-reminder', _letter('report-reminder'), 'emails/email_reportreminder', 'Crew chief report reminder',
+    Sample('report-reminder', _letter('report-reminder'), 'emails/email_reportreminder', 'CC report reminder',
            lambda: {'event': _event(), 'about': _event().event_name, 'report': True, 'hours': True,
                     'write_url': '/my/events/1234/report/'}),
     Sample('survey', _letter('survey'), 'emails/email_survey', 'Post-event survey for your recent event',
@@ -109,9 +110,8 @@ SAMPLES = {sample.key: sample for sample in (
            lambda: {'event': _event(), 'body': 'Riley Moss edited this event.'}),
     Sample('generic', 'Any other message (status notices, crew and exec, PITs, invites)', 'emails/email_generic',
            "Event declined: Spring Fling & Battle of the Bands",
-           lambda: {'body': 'LNL has declined "Spring Fling & Battle of the Bands", on %s. You are still listed on it '
-                            "in case it is reopened.\n\nhttps://lnl.wpi.edu/db/events/view/1234/"
-                            % date_format(_event().datetime_start, 'l, F j, Y')}),
+           lambda: {'body': 'LNL has declined "Spring Fling & Battle of the Bands", on %s.\n\n'
+                            "https://lnl.wpi.edu/db/events/view/1234/" % short_day(_event().datetime_start)}),
     Sample('meeting-notice', 'Meeting notice', 'emails/email_notice', 'Meeting notice',
            lambda: {'object': _notice()}),
     Sample('crew-list', 'Crew chief meeting crew list', 'emails/email_notice_cc', 'Lens and Lights crew list',
@@ -121,7 +121,7 @@ SAMPLES = {sample.key: sample for sample in (
                                  old_user_in_charge=_member(),
                                  new_user_in_charge=Person(first_name='Sam', last_name='Diaz'), uuid=uuid.UUID(int=2))}),
     Sample('self-service', 'Self-service client request', 'emails/email_selfservice', 'Client request',
-           lambda: {'user': _member(), 'submitted_ip': '192.0.2.1', 'client_name': 'Chess & Go Club',
+           lambda: {'user': _member(), 'client_name': 'Chess & Go Club',
                     'email': 'chess@example.com', 'address': '100 Example Road', 'phone': '555-0100'}),
     Sample('billing-digest', "The Treasurer's billing digest", 'finance/emails/billing_digest',
            'Billing digest: 1 ready to bill, 1 waiting on the client, 1 waiting on approval, 1 to close', _digest),

@@ -314,11 +314,11 @@ def _email(person, item, word, cancel=False):
     method = 'CANCEL' if cancel else 'REQUEST'
     ics = generate_ics([item], [EventAttendee(item, person)], request=not cancel, cancel=cancel)
     if item.cal_guid().startswith('follow-'):
-        body = ("Your calendar entry for an event you added to your calendar%s. To take it out, press Remove from my "
-                "calendar on its page: %s" % (', canceled' if cancel else '', item.cal_link()))
+        body = ("Here is the %scalendar entry for %s, which you added to your calendar. To take it out, press Remove "
+                "from my calendar on its page: %s" % ('canceled ' if cancel else '', item.cal_name(), item.cal_link()))
     else:
-        body = ("Your calendar entry for an event you're on the crew of%s. To stop these, untick Events I'm on the "
-                "crew of in your preferences at %s%s" % (', canceled' if cancel else '', get_host(),
+        body = ("Here is the %scalendar entry for %s, which you're on the crew of. To stop these, untick Events I'm on "
+                "the crew of in your preferences at %s%s" % ('canceled ' if cancel else '', item.cal_name(), get_host(),
                                                           reverse('accounts:preferences')))
     DefaultLNLEmailGenerator('%s: %s' % (word, item.cal_name()), to_emails=[person.email],
                              from_email=settings.EMAIL_FROM_NOREPLY, body=body,

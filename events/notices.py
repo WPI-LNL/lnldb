@@ -9,9 +9,8 @@ from here: a decline or a cancellation is told to them by a person (maintainer's
 """
 from collections import namedtuple
 
-from django.utils import timezone
-from django.utils.formats import date_format
 
+from data.templatetags.lnldb_tags import short_day
 from events.crew import coming_chiefs
 from events.states import OFF, PATH, UNDECIDED, State
 from events.tell import following, later, link_to, tell, tell_exec_now, tell_now
@@ -49,12 +48,12 @@ def _back_on(change):
 NOTICES = [
     Notice(EXEC, _confirmed, 'Event confirmed: {event}', '"{event}", on {when}, has been confirmed.'),
     Notice(CREW, _called_off, 'Event canceled: {event}',
-           '"{event}", on {when}, has been canceled. You are still listed on it in case it is reopened.'),
+           '"{event}", on {when}, has been canceled.'),
     Notice(CREW, _declined, 'Event declined: {event}',
-           'LNL has declined "{event}", on {when}. You are still listed on it in case it is reopened.'),
+           'LNL has declined "{event}", on {when}.'),
     Notice(EXEC, _called_off, 'Event canceled: {event}', '{by} canceled "{event}", on {when}.\n{reason}'),
     Notice(CREW, _back_on, 'Event back on: {event}',
-           '"{event}", on {when}, is back on. You are still assigned to it.'),
+           '"{event}", on {when}, is back on.'),
     # The crew chiefs who asked in their preferences to hear about the status, as with any edit (edits.py). The whole
     # crew hears of an event called off or back on anyway.
     Notice(FOLLOWERS, lambda change: change.to not in OFF and not _back_on(change),
@@ -74,7 +73,7 @@ def announce(change):
 def _send(notice, change):
     event = change.event
     words = {
-        'event': event.event_name, 'when': date_format(timezone.localtime(event.datetime_start), 'l, F j, Y'),
+        'event': event.event_name, 'when': short_day(event.datetime_start),
         'by': change.by or 'The site', 'reason': 'Reason: %s' % change.reason if change.reason else '',
         'status': State(change.to).label.lower()}
     subject, body = notice.subject.format(**words), notice.body.format(**words)

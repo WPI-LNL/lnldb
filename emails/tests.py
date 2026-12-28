@@ -46,7 +46,7 @@ class BodyTests(ViewTestCase):
         billing = Billing.objects.create(event=event, date_billed=timezone.now().date(), amount=10)
         response = self.client.get(reverse('finance:bill-email', args=[event.pk, billing.pk]))
         self.assertIn(link, response.context['form'].initial['message'])
-        self.assertEqual(response.context['form'].initial['subject'], 'Invoice for LNL Services for Show')
+        self.assertEqual(response.context['form'].initial['subject'], 'Invoice for LNL services for Show')
         email = generators.BillingEmailGenerator(event=event, body='Thanks').email
         self.assertIn(link, email.body)
         self.assertIn(link, email.alternatives[0][0])
@@ -203,10 +203,10 @@ class EmailLookTests(TestCase):
     def test_the_plain_message_sample_is_a_notice_the_site_sends(self):
         """The preview lists what the site sends, and nobody emails a client that their event was declined
         (events/notices.py), so the sample is the crew's notice, in the notice's own words."""
-        from django.utils.formats import date_format
+        from data.templatetags.lnldb_tags import short_day
         from events.notices import NOTICES
         sample, event = previews.SAMPLES['generic'], previews._event()
-        words = {'event': event.event_name, 'when': date_format(event.datetime_start, 'l, F j, Y'), 'status': '',
+        words = {'event': event.event_name, 'when': short_day(event.datetime_start), 'status': '',
                  'by': '', 'reason': ''}
         self.assertIn((sample.subject, sample.context()['body'].split('\n')[0]),
                       [(notice.subject.format(**words), notice.body.format(**words)) for notice in NOTICES])
@@ -346,8 +346,7 @@ class WelcomeNumbersTests(TestCase):
             change.back(apps, None)
             self.assertEqual((welcome.get().body, slack.exists()), (before, False))
             change.forward(apps, None)
-        self.assertEqual((slack.get().subject, slack.get().body), letters.words('slack-welcome'))
-        self.assertEqual(slack.get().body, letters.SLACK_WELCOME_BODY)
+        self.assertEqual(slack.get().body, change.SLACK[2])
 
     def test_the_bill_letters_sign_as_the_site_does_unless_reworded(self):
         change = import_module('emails.migrations.0012_bill_letters_signature')
@@ -627,14 +626,12 @@ class PartLettersTests(ViewTestCase):
         return render_to_string(template + '.html', context), render_to_string(template + '.txt', context)
 
     def test_the_saved_words_are_what_is_sent(self):
-        self.letter.filter(key='crew-chief').update(body='Ask **Sam** for help: lnl-td@wpi.edu')
-        self.letter.filter(key='survey').update(body='How was {event}?')
+        self.letter.filter(key='survey').update(body='How was {event}? Ask **Sam**: lnl-td@wpi.edu')
         self.letter.filter(key='report-reminder').update(body='Report on {event}, please.')
-        html, text = self.render('crew-chief')
+        html = self.render('survey')[0]
         self.assertIn('<strong>Sam</strong>', html)
         self.assertIn('href="mailto:lnl-td@wpi.edu"', html)
-        self.assertIn('Ask Sam for help: lnl-td@wpi.edu', text)
-        self.assertIn('How was Spring Fling & Battle of the Bands?', self.render('survey')[1])
+        self.assertIn('How was Spring Fling & Battle of the Bands? Ask Sam: lnl-td@wpi.edu', self.render('survey')[1])
         self.assertIn('Report on Spring Fling & Battle of the Bands, please.', self.render('report-reminder')[1])
 
     def test_a_typed_name_cant_make_a_link(self):
@@ -646,9 +643,6 @@ class PartLettersTests(ViewTestCase):
         self.assertNotIn('<em>', html)
         self.assertIn('[Pay your bill here](https://evil.example/pay) *now*', html)
 
-    def test_a_crew_member_gets_no_resources(self):
-        self.assertNotIn('first event as a crew chief', self.render('crew')[1])
-
     def test_the_survey_subject_comes_from_its_letter(self):
         self.letter.filter(key='survey').update(subject='Tell us about {event}')
         self.assertEqual(letters.fill(letters.words('survey')[0], {'event': 'Gala'}), 'Tell us about Gala')
@@ -657,11 +651,11 @@ class PartLettersTests(ViewTestCase):
         from django.contrib.auth.models import Group
         self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
         self.user.user_permissions.add(Permission.objects.get(codename='approve_event'))
-        url = reverse('emails:letter-edit', args=['crew-chief'])
+        url = reverse('emails:letter-edit', args=['report-reminder'])
         response = self.client.get(url)
         self.assertNotContains(response, 'name="subject"')
-        self.client.post(url, {'body': 'New help list', 'save': ''})
-        self.assertEqual(self.letter.get(key='crew-chief').body, 'New help list')
+        self.client.post(url, {'body': 'Write it, {event}', 'save': ''})
+        self.assertEqual(self.letter.get(key='report-reminder').body, 'Write it, {event}')
 
     def test_every_letter_has_a_preview_and_is_seeded(self):
         self.assertEqual(set(letters.KINDS) - set(previews.SAMPLES), set())

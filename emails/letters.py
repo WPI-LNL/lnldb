@@ -49,15 +49,17 @@ Thanks for coming to your first LNL event or meeting. Here's how to find your wa
 **Meetings**:
 {meetings}
 
-**Events calendar**: our calendar, with setup times and places, is at https://lnl.wpi.edu/list. Add it to Outlook with the Subscribe button at the top of the page.
+**Events calendar**: our calendar, with setup times and places, is at https://lnl.wpi.edu/list.
 
-**Work announcements**: before each event, the person in charge of setup (the crew chief, or CC) sends an email or a Slack message in [#work-announcements](https://lnl.wpi.edu/work-announcements/) with the details. Come help at any event.
+**Work announcements**: before each event, the person in charge of setup (the crew chief, or CC) sends a Slack message in [#work-announcements](https://lnl.wpi.edu/work-announcements/) with the details. Come help at any event.
 
 **LNLDB**: our member website and database, https://lnl.wpi.edu/db, has every event's details and the meetings.
 
 **Active membership**: active members can be crew chiefs and vote at meetings. To become one, attend {meetings_needed} and work {events_needed}{kinds_needed}. Before your first projection event, write to our Head Projectionist at lnl-hp@wpi.edu to book a projection booth training (PIT1).
 
 **Event sign-in**: sign in and out of events at https://lnl.wpi.edu/crew so they count towards becoming active.
+
+**Tech Bible**: want to learn what all the jargon means and how we do things? Look at the Tech Bible at https://lnl.wpi.edu/bible. Make sure to sign in with Microsoft!
 
 **Where we are**:
 - **CC Office**: third floor of the Campus Center. Walk all the way past the Odeum and turn right at the elevator. Our sound equipment is kept there, and it's where we hang out.
@@ -87,29 +89,19 @@ SLACK_WELCOME_BODY = """We use Slack for most day-to-day talk. A few things to g
 
 >*Reply in threads.* It keeps everyone's notifications down.
 
->Mention someone to get their attention, such as @lnl for the LNL Laptop.
-
->To reach everyone in a channel, use @here; save @channel for what can't wait."""
+>Mention someone to get their attention, such as @lnl for the LNL Laptop."""
 
 NOTICE_BODY = """Hi all,
 
-The next {meeting_type} meeting is {date} at {time} in {place}. Everyone is welcome.
+The next {meeting_type} meeting is {date} at {time} in {place}.
 
 See you there!"""
 
-CREW_CHIEF_BODY = """Congratulations on your first event as a crew chief. Where to get help:
-- Tech Bible: https://lnl.wpi.edu/bible
-- Technical Director: lnl-td@wpi.edu
-- Vice President: lnl-vp@wpi.edu
-- Head Projectionist, for a film: lnl-hp@wpi.edu
-- Events Office: 2nd floor of the Campus Center, next to the bookstore
-- 25Live: https://scheduling.wpi.edu (ask an officer if you need to book something in 25Live)"""
+SURVEY_BODY = "Thanks for working with WPI Lens and Lights on {event}. How did it go? The survey takes only a few minutes."
 
-SURVEY_BODY = "Thanks for working with WPI Lens and Lights on {event}. How did it go? The survey takes about five minutes."
+REPORT_BODY = """Your CC report for **{event}** isn't in yet.
 
-REPORT_BODY = """Your crew chief report for **{event}** isn't in yet. It saves itself as you type, and a paragraph or two is plenty.
-
-Reports tell next year's crew chiefs what worked and what to watch for, and tell billing what was used. Write it while you still remember."""
+Reports tell next year's crew chiefs what worked and what to watch for, and tell exec how to bill for what was used. Write it while you still remember."""
 
 BILL_BODY = """Dear {client},
 
@@ -165,20 +157,17 @@ KINDS = {kind.key: kind for kind in (
          subject='{meeting_type} meeting on {date}', body=NOTICE_BODY,
          note="What a new meeting notice's subject and message start as. The Secretary changes them before sending.",
          sample={'meeting_type': 'General', 'date': 'Wednesday, January 14', 'time': '5 PM', 'place': 'Campus Center 219'}),
-    Kind('crew-chief', 'Crew chief added, first time', VP, {}, subject=None, body=CREW_CHIEF_BODY, part=True,
-         note="Where to get help, in the email to someone made a crew chief for the first time. The rest of the email is "
-              "written from the event.", sample={}),
     Kind('survey', 'Post-event survey', VP, {'event': "The event's name"}, subject='Post-event survey for {event}',
          body=SURVEY_BODY, part=True, note="Sent to the requester once the event has happened, above the button to the survey.",
          sample={'event': 'Spring Fling & Battle of the Bands'}),
-    Kind('report-reminder', 'Crew chief report reminder', VP, {'event': "The event's name, or its group's"},
-         subject=None, body=REPORT_BODY, part=True, note="To a crew chief who owes a report, above the button to write it. What "
+    Kind('report-reminder', 'CC report reminder', VP, {'event': "The event's name, or its group's"},
+         subject=None, body=REPORT_BODY, part=True, note="To a crew chief whose report isn't in yet, above the button to write it. What "
                                               "it says about missing hours is written from the event.",
          sample={'event': 'Spring Fling & Battle of the Bands'}),
     Kind('bill', 'Bill', TREASURER,
          dict({'client': "Who the event is billed to", 'event': "The event's name",
                'pay_link': "The link to pay through Workday"}, **_TREASURER),
-         expected=('pay_link',), subject='Invoice for LNL Services for {event}', body=BILL_BODY, plain=True,
+         expected=('pay_link',), subject='Invoice for LNL services for {event}', body=BILL_BODY, plain=True,
          note="What a bill's subject and message start as. The Treasurer changes them before sending.",
          sample={'client': "Students' Activities Board", 'event': 'Spring Fling & Battle of the Bands',
                  'pay_link': 'https://lnl.wpi.edu/db/events/enter-worktag/1234/?verification=preview', 'treasurer': 'Riley Moss'}),
@@ -186,7 +175,7 @@ KINDS = {kind.key: kind for kind in (
          dict({'client': "Who the bill is to", 'what': '"your event", or "these 3 events"', 'total': "The bill's total",
                'events': "Each event and its date, one to a line", 'bill': "The bill's name",
                'itemized': "A line saying each event's itemized invoice follows it, when they are attached"}, **_TREASURER),
-         expected=('events', 'total'), subject='Invoice for LNL Services: {bill}', body=MULTIBILL_BODY, plain=True,
+         expected=('events', 'total'), subject='Invoice for LNL services: {bill}', body=MULTIBILL_BODY, plain=True,
          note="What a bill for several events starts as. The Treasurer changes it before sending.",
          sample={'client': "Students' Activities Board", 'what': 'these 2 events', 'total': '$1,250.00',
                  'events': ['Spring Fling (Apr 4, 2027)', 'Battle of the Bands (Apr 11, 2027)'], 'bill': 'SAB spring',

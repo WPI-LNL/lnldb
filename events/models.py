@@ -756,11 +756,19 @@ class BaseEvent(PolymorphicModel):
     def datetime_nice(self):
         """Start to end as one short range, the way the rest of the site writes dates. Only the day, and "time TBD",
         while the times aren't known."""
+        return self.range_words()
+
+    @property
+    def datetime_short(self):
+        """``datetime_nice`` for an email or a Slack message, without the year when it is this one."""
+        return self.range_words(short=True)
+
+    def range_words(self, short=False):
         from data.templatetags.lnldb_tags import format_range, when
         if not self.time_unknown:
-            return format_range(self.datetime_start, self.datetime_end)
+            return format_range(self.datetime_start, self.datetime_end, short)
         first, last = timezone.localdate(self.datetime_start), timezone.localdate(self.datetime_end)
-        return '%s · time TBD' % (when(first) if first == last else '%s – %s' % (when(first), when(last)))
+        return '%s · time TBD' % (when(first, short) if first == last else '%s – %s' % (when(first, short), when(last, short)))
 
     @property
     def is_film(self):

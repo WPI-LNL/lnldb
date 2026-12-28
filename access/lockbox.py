@@ -4,6 +4,7 @@ it checks nothing. The ring's owner is told when it goes out or changes hands.""
 from django.db import transaction
 from django.utils import timezone
 
+from data.templatetags.lnldb_tags import short_day
 from events.tell import tell_always as tell, tell_president
 from helpers.moves import missing_from
 
@@ -74,7 +75,7 @@ def move(ring, kind, by, in_box, to=None, shown=None):
         tell_president('Lockbox: rings missing',
                        "When %s %s key ring %s, on %s:\n\n%s" % (
                            by, event.get_kind_display().lower(), ring,
-                           timezone.localtime(event.on).strftime('%b %d %Y'), '\n'.join(problems)))
+                           short_day(event.on), '\n'.join(problems)))
     return event
 
 

@@ -50,7 +50,7 @@ def tell_of_edit(event, editor, changed, had_projection, labels, moved=''):
 
     def on_slack(lead, emailed):
         # Slack alone, and Slack can't find them: the email the others get, as for any other message
-        if not slack(lead, "%s was just edited" % event.event_name, content=blocks()) and not emailed and lead.email:
+        if not slack(lead, "%s was edited" % event.event_name, content=blocks()) and not emailed and lead.email:
             EventEmailGenerator(event=event, subject=subject, body=body, to_emails=[lead.email]).send()
 
     for lead in leads:

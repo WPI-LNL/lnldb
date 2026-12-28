@@ -281,7 +281,7 @@ class BillingViewTests(ViewTestCase):
         self.assertRedirects(response, reverse("finance:multibill-email", args=[bill.pk]))
         # The draft comes from the Treasurer's letter (emails/letters.py), filled in for this bill
         draft = self.client.get(reverse("finance:multibill-email", args=[bill.pk])).context['form'].initial
-        self.assertEqual(draft['subject'], "Invoice for LNL Services: %s" % bill.display_name)
+        self.assertEqual(draft['subject'], "Invoice for LNL services: %s" % bill.display_name)
         self.assertIn("these 2 events, for a total of", draft['message'])
         self.assertIn("- %s (" % self.e.event_name, draft['message'])
         self.assertEqual(bill.name, "Fall films")
@@ -470,7 +470,7 @@ class BillingViewTests(ViewTestCase):
         b.save()
         response = self.client.get(reverse("finance:multibill-email", args=[b.pk]))
         self.assertOk(response)
-        self.assertContains(response, "Invoice for LNL Services: Spring films")
+        self.assertContains(response, "Invoice for LNL services: Spring films")
         self.assertContains(response, self.e.event_name)
 
         # Test valid input

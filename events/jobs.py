@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from data.dates import midnight
 from data.jobs import daily, each, every, weekly
-from data.templatetags.lnldb_tags import when
+from data.templatetags.lnldb_tags import short_day, when
 from emails import letters
 from emails.generators import SurveyEmailGenerator
 from events import checkin, edits, invites, office_hours as officehours, reports, surveys
@@ -221,8 +221,8 @@ def edit_summary():
     try:
         tell_exec_now(
             plural(len(found), 'event') + ' edited',
-            'What changed since the last summary, besides the times, places, charges and cancellations you were told of '
-            'at once.\n\n' + '\n\n'.join('\n'.join([line_about(event), *(
+            "Smaller changes since yesterday's summary. You were already told about time, place, charge and cancellation "
+            'changes.\n\n' + '\n\n'.join('\n'.join([line_about(event), *(
                 '  %s, %s: %s' % (person.get_full_name() or person, when(at), what) for at, person, what in changes)])
                 for event, changes in found.items()))
     except Exception:
@@ -294,7 +294,7 @@ def office_hours_reminders():
                      '%s classes %s %s. Set your office hours for this term, so they show on the calendars and the '
                      "club's website. Last term's don't carry over, but you can copy them.\n\n%s%s" % (
                          term.get_term_display(), 'start' if term.classes_start == today else 'started',
-                         '%s %d' % (term.classes_start.strftime('%A, %B'), term.classes_start.day), get_host(), reverse('my:office-hours')))
+                         short_day(term.classes_start), get_host(), reverse('my:office-hours')))
             sent += len(people)
     return plural(sent, 'officer') + ' reminded.' if sent else ''
 

@@ -5,6 +5,7 @@ import datetime
 from django.utils import timezone
 
 from data.jobs import daily, each
+from data.templatetags.lnldb_tags import short_day
 from events.tell import tell_now, ways
 from helpers.challenges import still_here
 
@@ -47,7 +48,7 @@ def remind_physical_temp_ids():
             return False
         return _remind(card, card.holder, today, 'Bring back physical temp ID %s' % card,
                        'You still have LNL\'s physical temp ID %s, which was for %s to %s. Give it back to an officer.' % (
-                           card, loan.starts, loan.ends))
+                           card, short_day(loan.starts), short_day(loan.ends)))
 
     return _report(each(TempCard.objects.filter(still_here('holder__'), state=TempCard.OUT).select_related('holder'),
                         remind))
@@ -68,7 +69,7 @@ def remind_key_rings():
             return False
         return _remind(ring, ring.owner, today, 'Key ring %s is still out' % ring,
                        "Your key ring %s has been out of the lockbox since %s and is with %s. It should be put back and "
-                       "checked in on the Keys page." % (ring, ring.since, ring.holder))
+                       "checked in on the Keys page." % (ring, short_day(ring.since), ring.holder))
 
     rings = KeyRing.objects.filter(still_here('owner__'), holder__isnull=False, since__isnull=False,
                                    remind_days__gt=0).select_related('holder', 'owner')

@@ -15,7 +15,7 @@
     </tr>
     {% for e in object.reverse_ordered_events %}
     <tr>
-        <td valign="top" style="padding:8px 8px 8px 0; border-bottom:1px solid #d9d9d9;">{{ e.datetime_nice }}{% if e.datetime_setup_complete %}<br>Set up by {{ e.datetime_setup_complete|when }}{% endif %}{% for part in e.occurrences.all %}<br>{{ part.name }}: {{ part.start|when }}{% endfor %}</td>
+        <td valign="top" style="padding:8px 8px 8px 0; border-bottom:1px solid #d9d9d9;">{{ e.datetime_short }}{% if e.datetime_setup_complete %}<br>Set up by {{ e.datetime_setup_complete|short_when }}{% endif %}{% for part in e.occurrences.all %}<br>{{ part.name }}: {{ part.start|short_when }}{% endfor %}</td>
         <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;"><strong>{{ e.event_name }}</strong>{% if e.location %}<br>{{ e.location }}{% endif %}</td>
         <td valign="top" style="padding:8px 0 8px 8px; border-bottom:1px solid #d9d9d9;"><span class="lnl-phone" style="display:none; mso-hide:all;">Crew chiefs: </span>{% for lead in e.chiefs %}{{ lead.person.get_full_name|default:lead.person }}{% if not forloop.last %}<br>{% endif %}{% empty %}None yet{% endfor %}</td>
     </tr>

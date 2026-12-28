@@ -9,7 +9,7 @@ from django.urls import NoReverseMatch, reverse
 from django.utils.formats import date_format, time_format
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
-from django.utils.timezone import is_aware, localtime
+from django.utils.timezone import is_aware, localdate, localtime
 from django.conf import settings
 
 from helpers.challenges import MEMBER_ROLES, with_role
@@ -28,6 +28,11 @@ def _local(value):
     return localtime(value) if isinstance(value, datetime.datetime) and is_aware(value) else value
 
 
+def _year(fmt, short, *values):
+    """``fmt``, without its year when ``short`` and every value is in this year: what emails and Slack write."""
+    return fmt.replace(', Y', '') if short and all(value.year == localdate().year for value in values) else fmt
+
+
 @register.filter()
 def deferred(media):
     """ A form's scripts and styles (``{{ form.media|deferred }}``), with each script waiting its turn after the shared
@@ -38,37 +43,53 @@ def deferred(media):
 
 
 @register.filter()
-def when(value):
+def when(value, short=False):
     """ A moment something is on: "Sun, Jun 9, 2019 · 1:00 PM". A date alone gets the day form; anything
-    else (a generic table cell's name or number) passes through unchanged. """
+    else (a generic table cell's name or number) passes through unchanged. ``short`` leaves out this year. """
     if value is None or value == '':
         return ''
     if not isinstance(value, datetime.date):
         return value
     if not isinstance(value, datetime.datetime):
-        return date_format(value, DAY_FORMAT)
-    return date_format(_local(value), WHEN_FORMAT)
+        return date_format(value, _year(DAY_FORMAT, short, value))
+    value = _local(value)
+    return date_format(value, _year(WHEN_FORMAT, short, value))
 
 
 @register.filter()
-def day(value):
-    """ The day something is on: "Sun, Jun 9, 2019". """
+def short_when(value):
+    """``when`` for an email or a Slack message: "Sun, Jun 9 · 1:00 PM", with the year only when it isn't this one."""
+    return when(value, short=True)
+
+
+@register.filter()
+def day(value, short=False):
+    """ The day something is on: "Sun, Jun 9, 2019". ``short`` leaves out this year. """
     if not value:
         return ''
-    return date_format(_local(value), DAY_FORMAT)
+    value = _local(value)
+    return date_format(value, _year(DAY_FORMAT, short, value))
 
 
-def format_range(start, end):
-    """ "Sun, Jun 9, 2019 · 1:00 PM – 2:00 PM", or both days in full when it runs overnight. """
+@register.filter()
+def short_day(value):
+    """``day`` for an email or a Slack message: "Sun, Jun 9", with the year only when it isn't this one."""
+    return day(value, short=True)
+
+
+def format_range(start, end, short=False):
+    """ "Sun, Jun 9, 2019 · 1:00 PM – 2:00 PM", or both days in full when it runs overnight. ``short`` leaves out
+    this year, as ``short_when``. """
     if not start:
         return ''
     start = _local(start)
     if not end:
-        return date_format(start, WHEN_FORMAT)
+        return date_format(start, _year(WHEN_FORMAT, short, start))
     end = _local(end)
+    fmt = _year(WHEN_FORMAT, short, start, end)
     if start.date() == end.date():
-        return '%s – %s' % (date_format(start, WHEN_FORMAT), time_format(end, TIME_FORMAT))
-    return '%s – %s' % (date_format(start, WHEN_FORMAT), date_format(end, WHEN_FORMAT))
+        return '%s – %s' % (date_format(start, fmt), time_format(end, TIME_FORMAT))
+    return '%s – %s' % (date_format(start, fmt), date_format(end, fmt))
 
 
 @register.filter()

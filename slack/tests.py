@@ -281,8 +281,8 @@ class SlackViews(ViewTestCase):
                 "type": "section",
                 "text": {
                     "type": "mrkdwn",
-                    "text": "You've been added as a crew chief to the event *Test Event*. Be there at *Jan 1, 2020 "
-                            "at 1:00 AM*."
+                    "text": "You've been added as a crew chief to the event *Test Event*. Call time: *Wed, Jan 1, 2020 "
+                            "\u00b7 1:00\u00a0AM*."
                 }
             },
             {
@@ -363,7 +363,7 @@ class SlackViews(ViewTestCase):
                 "type": "section",
                 "text": {
                     "type": "mrkdwn",
-                    "text": "Test User just edited this event"
+                    "text": "Test User edited this event"
                 }
             },
             {
@@ -371,7 +371,7 @@ class SlackViews(ViewTestCase):
                 "text": {
                     "type": "mrkdwn",
                     "text": "*Fields changed*: location, description\n\n> *Test Event*\n> _Quad_\n"
-                            "> *Start*: Jan 1, 2020, 1:00 AM\n> *End*: Jan 1, 2020, 1:00 AM\n> *Services*: Lighting\n"
+                            "> *Start*: Wed, Jan 1, 2020 \u00b7 1:00\u00a0AM\n> *End*: Wed, Jan 1, 2020 \u00b7 1:00\u00a0AM\n> *Services*: Lighting\n"
                             "> *Client*: None"
                 }
             },

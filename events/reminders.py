@@ -57,7 +57,7 @@ def _send(reminder, ways, report, hours):
                                  content=cc_report_reminder(reminder))
             else:
                 on_slack = slack(person, 'Finish the %s for %s: %s%s' % (
-                    'crew chief report' if report else 'crew hours', about, get_host(), write_url(event, group)))
+                    'CC report' if report else 'crew hours', about, get_host(), write_url(event, group)))
         except Exception:
             if not emailed:
                 raise

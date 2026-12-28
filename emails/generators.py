@@ -127,7 +127,7 @@ class ReportReminderEmailGenerator(DefaultLNLEmailGenerator):
     subject is the same for each."""
 
     def __init__(self, reminder, context=None, **kwargs):
-        super().__init__(subject="Crew chief report reminder", to_emails=[reminder.crew_chief.email],
+        super().__init__(subject="CC report reminder", to_emails=[reminder.crew_chief.email],
                          template_basename="emails/email_reportreminder",
                          context={**(context or {}), 'reminder': reminder}, **kwargs)
 

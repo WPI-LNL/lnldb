@@ -4,8 +4,6 @@ people typed only through ``typed``."""
 import re
 
 from django.shortcuts import reverse
-from django.utils import timezone
-from django.utils.formats import date_format
 
 from emails import letters
 
@@ -65,7 +63,8 @@ def cc_add_notification(position):
     else:
         text = "You've been added to the crew of the event *%s*: %s." % (typed(position.event.event_name), typed(position.job))
     if position.call_time:
-        text += " Be there at *%s*." % date_format(timezone.localtime(position.call_time), 'M j, Y \\a\\t g:i A')
+        from data.templatetags.lnldb_tags import short_when
+        text += " Call time: *%s*." % short_when(position.call_time)
 
     event = position.event
     # The calendar invite comes by email from the invite job (events/invites.py)
@@ -97,17 +96,17 @@ def event_edited_notification(event, triggered_by, fields_changed):
     Slack blocks saying who edited an event and which fields changed, named as the form names them. Made with the Block
     Kit Builder (https://app.slack.com/block-kit-builder).
     """
+    from data.templatetags.lnldb_tags import short_when
     user = triggered_by.get_full_name()
     slack_user = find_user(triggered_by.email)
     if slack_user:
         user = "@" + slack_user['name']
 
     return [
-        _section("%s just edited this event" % typed(user)),
+        _section("%s edited this event" % typed(user)),
         _section("*Fields changed*: %s\n\n> *%s*\n> _%s_\n> *Start*: %s\n> *End*: %s\n> *Services*: %s\n"
                  "> *Client*: %s" % (typed(', '.join(fields_changed)), typed(event.event_name), typed(event.location),
-                                     date_format(timezone.localtime(event.datetime_start), 'M j, Y, g:i A'),
-                                     date_format(timezone.localtime(event.datetime_end), 'M j, Y, g:i A'),
+                                     short_when(event.datetime_start), short_when(event.datetime_end),
                                      typed(event.service_categories), typed(event.org_to_be_billed))),
         _buttons(_button("View event", reverse('events:detail', args=[event.pk]), "edited-event-%s" % event.pk,
                          primary=True)),

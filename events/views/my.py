@@ -95,7 +95,7 @@ def myorgform(request):
         if form.is_valid():
             email_context = {'client_name': form.cleaned_data['client_name'], 'email': form.cleaned_data['email'],
                              'address': form.cleaned_data['address'], 'phone': form.cleaned_data['phone'],
-                             'user': request.user, 'submitted_ip': request.META['REMOTE_ADDR']}
+                             'user': request.user}
             try:
                 generate_selfservice_notice_email(email_context).send()
             except OSError:  # as every smtplib error is

@@ -4,7 +4,7 @@
 {# meetings.models.notice_events, so only Public ones are listed. #}
 {% block title %}{% get_base_url as base %}
 <p style="margin:0 0 16px; font-size:13px; color:#555555;"><a href="{{ base }}{% url "emails:pre-meeting" object.uuid %}">View online</a> &middot; <a href="{{ base }}{% url "emails:pre-meeting-calendar" object.uuid %}">Add to calendar</a></p>
-{% with on=object.meeting.datetime|when where=object.meeting.location|default_if_none:""|stringformat:"s" %}
+{% with on=object.meeting.datetime|short_when where=object.meeting.location|default_if_none:""|stringformat:"s" %}
 {% if where %}{% include "emails/parts/title.html" with text="Meeting notice for "|add:on|add:" in "|add:where %}{% else %}{% include "emails/parts/title.html" with text="Meeting notice for "|add:on %}{% endif %}
 {% endwith %}{% endblock %}
 {% block unsub %}<a href="{{ club.opt_out_url }}" style="color:#ffffff; text-decoration:underline;">Unsubscribe</a> &middot; {% endblock %}
@@ -22,7 +22,7 @@
     </tr>
     {% for e in events %}
     <tr>
-        <td valign="top" style="padding:8px 8px 8px 0; border-bottom:1px solid #d9d9d9;"><strong>{{ e.datetime_start|day }}</strong><br>{% if e.time_unknown %}time TBD{% else %}{{ e.datetime_start|timerange:e.datetime_end }}{% endif %}</td>
+        <td valign="top" style="padding:8px 8px 8px 0; border-bottom:1px solid #d9d9d9;"><strong>{{ e.datetime_start|short_day }}</strong><br>{% if e.time_unknown %}time TBD{% else %}{{ e.datetime_start|timerange:e.datetime_end }}{% endif %}</td>
         <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;"><a href="{% get_base_url %}{% url 'events:detail' e.pk %}">{{ e.event_name }}</a></td>
         <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ e.location }}</td>
         <td valign="top" style="padding:8px 0 8px 8px; border-bottom:1px solid #d9d9d9;">{{ e.service_categories }}</td>

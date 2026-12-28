@@ -29,9 +29,7 @@ def tell_crew_member(position):
     on_slack = 'slack' in wants and slack(person, "You've been added as %s for the event %s." % (
         'a crew chief' if position.is_chief else position.job, event.event_name), content=cc_add_notification(position))
     if ('email' in wants or 'slack' in wants and not on_slack) and person.email:
-        first = position.is_chief and not Position.objects.filter(
-            person=person, tier=Position.CHIEF, event__isnull=False).exclude(pk=position.pk).exists()
-        context = {"is_new_cc": first, "invites": preferences_of([person])[person].crew_invites,
+        context = {"invites": preferences_of([person])[person].crew_invites,
                    "confirmed": event.state == State.CONFIRMED}
         CcAddEmailGenerator(position=position, context=context).send()
 

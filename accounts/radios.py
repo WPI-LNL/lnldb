@@ -12,6 +12,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
+from data.templatetags.lnldb_tags import short_day
 from events.models import get_host
 from events.tell import tell_always
 from helpers.challenges import Role, still_here, with_role
@@ -107,7 +108,7 @@ def _tell_missing(entry, missing):
     tell_always(managers, 'Radios missing from the charger: %s' % ', '.join(names),
                 "When %s %s %s, on %s, these weren't in the charger:\n\n%s\n\nThe radio log: %s" % (
                     entry.by, entry.get_kind_display().lower(), entry.radio,
-                    timezone.localtime(entry.on).strftime('%b %d %Y'), '\n'.join('- %s' % name for name in names),
+                    short_day(entry.on), '\n'.join('- %s' % name for name in names),
                     get_host() + reverse('accounts:radio-checkout')))
 
 

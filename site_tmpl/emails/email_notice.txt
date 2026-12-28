@@ -1,10 +1,10 @@
-{% load letters lnldb_tags %}{% autoescape off %}Meeting notice for {{ object.meeting.datetime|when }}{% if object.meeting.location %} in {{ object.meeting.location }}{% endif %}
+{% load letters lnldb_tags %}{% autoescape off %}Meeting notice for {{ object.meeting.datetime|short_when }}{% if object.meeting.location %} in {{ object.meeting.location }}{% endif %}
 
 {{ object.message|letter_text }}
 {% with events=object.reverse_ordered_events %}{% if events %}
 Events this week
 {% for e in events %}
-- {{ e.datetime_start|day }}, {% if e.time_unknown %}time TBD{% else %}{{ e.datetime_start|timerange:e.datetime_end }}{% endif %}: {{ e.event_name }}{% if e.location %} in {{ e.location }}{% endif %}{% if e.service_categories %} ({{ e.service_categories }}){% endif %}{% endfor %}
+- {{ e.datetime_start|short_day }}, {% if e.time_unknown %}time TBD{% else %}{{ e.datetime_start|timerange:e.datetime_end }}{% endif %}: {{ e.event_name }}{% if e.location %} in {{ e.location }}{% endif %}{% if e.service_categories %} ({{ e.service_categories }}){% endif %}{% endfor %}
 {% endif %}{% endwith %}
 View online: {% get_base_url %}{% url "emails:pre-meeting" object.uuid %}
 Unsubscribe: {% club_details as club %}{{ club.opt_out_url }}

@@ -1,6 +1,6 @@
 {% autoescape off %}{{ subject }}
 
-Requested by {{ user }} ({{ user.email }}), from {{ submitted_ip }}.
+Requested by {{ user }} ({{ user.email }}).
 
 The client
 {{ client_name }}

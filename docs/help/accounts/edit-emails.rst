@@ -7,8 +7,7 @@ changed by the officer it belongs to:
 
 - **Secretary:** the welcome email new members get, the message Slack sends someone who joins, and the words a new
   meeting notice starts with.
-- **Vice President:** where to get help, in the email to a first-time crew chief; the post-event survey's subject and
-  opening line; and the crew chief report reminder's paragraphs.
+- **Vice President:** the post-event survey's subject and opening line, and the CC report reminder's paragraphs.
 - **Treasurer:** the subject and message a bill starts with, for one event and for several.
 
 For some, the letter is only part of the email: the rest, such as the event's details or the survey button, is
@@ -28,8 +27,8 @@ other emails can be looked at but not changed here.
 #. In the navigation bar, select `People`, then the `Emails` tab. It lists every email the site sends.
 #. Click `Edit` beside the letter.
 #. Change the subject and the body. The preview beside them shows the email as it would be sent, with invented names,
-   and changes a moment after you stop typing. When it can't, it says *The preview is out of date*. The first-time crew
-   chief's help and the report reminder have no subject here: the site writes it.
+   and changes a moment after you stop typing. When it can't, it says *The preview is out of date*. The report reminder
+   has no subject here: the site writes it.
 #. Click `Send me a test` to get it in your own inbox, with invented names. Nothing is saved. Slack's
    message has no test.
 #. Click `Save changes`. Every email sent from then on uses the new words.

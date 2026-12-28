@@ -1,13 +1,13 @@
 {% load lnldb_tags letters %}{% autoescape off %}{% get_base_url as base %}{{ subject }}
 
-{% if position.is_chief %}You've been added as a crew chief to {{ event.event_name }}. You're in charge{% if position.departments %} of {{ position.departments }}{% endif %}.{% else %}You've been added to the crew of {{ event.event_name }}: {{ position.job }}{% if position.departments %}, {{ position.departments }}{% endif %}.{% endif %}{% if position.call_time %} Be there at {{ position.call_time|when }}.{% endif %}
+{% if position.is_chief %}You've been added as a crew chief to {{ event.event_name }}. You're in charge{% if position.departments %} of {{ position.departments }}{% endif %}.{% else %}You've been added to the crew of {{ event.event_name }}: {{ position.job }}{% if position.departments %}, {{ position.departments }}{% endif %}.{% endif %}{% if position.call_time %} Call time: {{ position.call_time|short_when }}.{% endif %}
 
 {% if invites %}Your calendar invite comes in an email of its own{% if not confirmed %} once the event is confirmed{% endif %}.
 
-{% endif %}{% if position.is_chief %}After the event, write your crew chief report at {{ base }}{% url 'my:report' event.id %}
+{% endif %}{% if position.is_chief %}After the event, write your CC report at {{ base }}{% url 'my:report' event.id %}
 and enter your crew's hours at {{ base }}{% url 'my:hours-list' event.id %}{% else %}Check in when you arrive at {{ base }}{% url 'events:crew-tracker' %}{% endif %}
 
-{% if is_new_cc %}{% letter "crew-chief" "text" %}{% else %}Questions? Write to the Vice President at {% club_details as club %}{{ club.vp_email }}.{% endif %}
+Questions? Write to the Vice President at {% club_details as club %}{{ club.vp_email }}.
 
 {% include "emails/parts/event.txt" %}
 {% endautoescape %}

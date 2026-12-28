@@ -354,7 +354,7 @@ class CCNoticeSend(models.Model):
     @property
     def subject(self):
         """The crew list email's subject."""
-        return "Lens and Lights Crew List for %s" % day_words(timezone.localtime(self.meeting.datetime))
+        return "Lens and Lights crew list for %s" % day_words(timezone.localtime(self.meeting.datetime))
 
     @property
     def reverse_ordered_events(self):

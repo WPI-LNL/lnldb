@@ -4,9 +4,9 @@
         <td style="padding:16px 0 0; font-size:14px; line-height:1.6; color:#1a1a1a;">
             <strong style="font-size:15px;">{{ event.event_name }}</strong><br>
             {% if event.location %}{{ event.location }}<br>{% endif %}
-            {{ event.datetime_nice }}<br>
-            {% if event.datetime_setup_complete %}Set up by {{ event.datetime_setup_complete|when }}<br>{% endif %}
-            {% for part in event.occurrences.all %}{{ part.name }}: {{ part.start|when }}<br>{% endfor %}
+            {{ event.datetime_short }}<br>
+            {% if event.datetime_setup_complete %}Set up by {{ event.datetime_setup_complete|short_when }}<br>{% endif %}
+            {% for part in event.occurrences.all %}{{ part.name }}: {{ part.start|short_when }}<br>{% endfor %}
             {% with services=event.service_categories %}{% if services %}Services: {{ services }}<br>{% endif %}{% endwith %}
             {% if client %}{% with payer=event.org_to_be_billed %}{% if payer %}Billed to: {{ payer }}<br>{% endif %}{% endwith %}{% endif %}
             <a href="{% get_base_url %}{% url 'events:detail' event.id %}">See the event</a>

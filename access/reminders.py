@@ -71,7 +71,7 @@ def remind(position):
     starts, ends = around(days, settings)
     does, now = what_it_does(TempIDRequest(person=person, starts=starts, ends=ends), settings.level)
     lines = ["You're crew chief of %s (%s). Your WPI ID doesn't open LNL's doors for it yet, so ask for a temp ID:"
-             % (event.event_name, event.datetime_nice),
+             % (event.event_name, event.datetime_short),
              get_host() + ask_url(event)]
     if does == 'extend':
         lines.append("You have one until %s; this would extend it." % now)

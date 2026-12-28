@@ -4,7 +4,7 @@
 {% endif %}
 Events
 {% for e in object.reverse_ordered_events %}
-- {{ e.event_name }}, {{ e.datetime_nice }}{% if e.location %}, {{ e.location }}{% endif %}{% if e.datetime_setup_complete %}. Set up by {{ e.datetime_setup_complete|when }}{% endif %}{% for part in e.occurrences.all %}. {{ part.name }}: {{ part.start|when }}{% endfor %}. Crew chiefs: {% for lead in e.chiefs %}{{ lead.person.get_full_name|default:lead.person }}{% if not forloop.last %}, {% endif %}{% empty %}none yet{% endfor %}{% endfor %}
+- {{ e.event_name }}, {{ e.datetime_short }}{% if e.location %}, {{ e.location }}{% endif %}{% if e.datetime_setup_complete %}. Set up by {{ e.datetime_setup_complete|short_when }}{% endif %}{% for part in e.occurrences.all %}. {{ part.name }}: {{ part.start|short_when }}{% endfor %}. Crew chiefs: {% for lead in e.chiefs %}{{ lead.person.get_full_name|default:lead.person }}{% if not forloop.last %}, {% endif %}{% empty %}none yet{% endfor %}{% endfor %}
 
 View online: {% get_base_url %}{% url "emails:post-meeting" object.uuid %}
 {% endautoescape %}
