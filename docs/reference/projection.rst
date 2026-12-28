@@ -99,8 +99,10 @@ How it works
   editing and attaching take ``add_filmshowing`` and ``change_filmshowing``, and Delete ``delete_filmshowing``; deleting
   one or taking a night off it leaves the events alone. The Officer group has all four (migration 0009, renamed by
   0015, and ``fixtures/groups.json``); give them to another group, such as AHP, in the admin.
-- **An event's page** has *Attach to a film showing* (``film_showing_views.event_film_showing``,
-  ``change_filmshowing``), a list of every film showing, for an event of any kind, such as a quad film, attached where
+- **An event's page** has *Attach to a film showing* in its *More* menu (``film_showing_views.event_film_showing``,
+  ``change_filmshowing``), a list of the film showings with a night within 60 days of the event or none yet, soonest
+  first, each with the days of its nights (``forms.EventFilmShowingForm``), and a link to every film showing, newest
+  first. The one it shows now is always listed. It is for an event of any kind, such as a quad film, attached where
   it is booked; a night has *Change* beside its film showing. ``film_showings.attach`` renames an event still named
   ``Film TBD``, numbered one past the highest of the film showing's nights (``next_number``) and several attached at
   once soonest first, with its group and the showing rights on its bill while they say *Film TBD* too. Attaching also
@@ -110,7 +112,7 @@ How it works
 - **Attach nights** finds events the person may see (``events.visibility.visible_to``) by words in the name and a range
   of days, newest first and at most 100 (``film_showings.MOST_FOUND``; the page says when it stopped there), and
   makes the ticked ones nights, moving any from another film showing. **One can be started
-  from a film's page** (*Make a film showing from this event*): ``film_showings.read_name`` fills in the form from the
+  from a film's page** (*Make a film showing from this event*, in its *More* menu): ``film_showings.read_name`` fills in the form from the
   event's name (``LNL Presents: Jaws on DCP`` gives *LNL Presents*, *Jaws* and *DCP*; ``(1979)`` is a year and ``#2``
   is dropped), and saving lists the events within two weeks with the same name but for the number, ticked. From an event
   still waiting for its title (*Film TBD*, or *CS Social Movie: TBD* in a series) it lists only that week's, and the title

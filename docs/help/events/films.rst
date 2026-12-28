@@ -18,7 +18,7 @@ Add a film showing
 ------------------
 
 The bulk film form (:doc:`bulk-projection`) makes one for each week for you. To make one by hand, the quickest way
-is from one of its nights: open the event and click *Make a film showing from this event* under its name. The form is
+is from one of its nights: open the event and click *More*, then *Make a film showing from this event*. The form is
 filled in from the event's name: *LNL Presents: Jaws on DCP* gives the presents line *LNL Presents*, the title *Jaws*
 and the format *Digital Projection*. Check it, add the rest, and save.
 
@@ -55,7 +55,7 @@ night**, not only Films: a film on the quad with sound and an inflatable screen 
 bill, and can still be a night of a film showing. Attaching an event adds the film's format as a service and changes
 nothing else about it.
 
-You can also attach an event from its own page: click *Attach to a film showing* under its name and pick one. This is
+You can also attach an event from its own page: click *More*, then *Attach to a film showing*, and pick one. This is
 the quickest way for a quad film. An event named *Film TBD* by the bulk film form is renamed when it is attached.
 
 Weeks the bulk film form made before their title was known are listed at the top of `Showings` on the `Films` tab, under
