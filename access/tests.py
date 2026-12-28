@@ -161,6 +161,21 @@ class AccessPageTests(ViewTestCase):
         page = self.client.get(reverse('access:new'), {'person': self.person.pk})
         self.assertEqual(page.context['form'].rows, [])
         self.assertContains(page, 'Already on')
+        self.assertContains(page, 'already listed on every level')
+        Access.objects.filter(level=self.office).update(status=Access.ACTIVE, ends=datetime.date(2020, 5, 31))
+        self.assertContains(self.client.get(reverse('access:new'), {'person': self.person.pk}), 'ended May 31, 2020')
+
+    def test_with_no_levels_set_up_it_says_so(self):
+        self.grant('view_access', 'add_access')
+        AccessLevel.objects.all().delete()
+        url, link = '%s?person=%d' % (reverse('access:new'), self.person.pk), reverse('admin:access_accesslevel_add')
+        page = self.client.get(url)
+        self.assertContains(page, 'There are no access levels')
+        self.assertNotContains(page, 'every level')
+        self.assertNotContains(page, link)
+        self.grant('add_accesslevel')
+        type(self.user).objects.filter(pk=self.user.pk).update(is_staff=True)
+        self.assertContains(self.client.get(url), link)
 
     def test_more_levels_ask_the_database_no_more(self):
         self.grant('view_access', 'add_access')

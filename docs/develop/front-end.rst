@@ -411,7 +411,7 @@ something a class can say; the exceptions are a table column's width and what a 
   table of labels and values (one ``th`` then ``td`` per row) is ``table lnl-facts-table``: quiet labels in a steady
   column.
 - **Striped rows:** every second row of every ``table`` is lightly tinted, and so are the row lists (``lnl-rows``,
-  ``lnl-tally``, ``lnl-links``, ``list-group``). It needs no class, so don't add Bootstrap's ``table-striped``. The
+  ``lnl-tally``, ``list-group``), but a list of links (``lnl-links``) has only its lines. Stripes need no class, so don't add Bootstrap's ``table-striped``. The
   tint is ``--lnl-row-alt`` in ``lnl-theme.css``, and ``--lnl-row-hover`` is the row under the pointer. Both are
   see-through, so a row with a color of its own keeps it. Give a heading, total or divider row in a ``tbody``
   ``lnl-row-apart``, so it is not counted, and a second row about the same record ``lnl-row-detail``, so the two share
