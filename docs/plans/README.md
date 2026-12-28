@@ -41,7 +41,7 @@ Everything built so far is merged into `claudes-plan` and pushed (as of 2026-12-
 | Plan | What it is |
 |---|---|
 | [pricing.md](pricing.md) | Prices, wear and depreciation worked out from LNL's gear. Waits for the inventory in Snipe-IT to be accurate and linked |
-| [event-series.md](event-series.md) | Showing the earlier times an event was done, probably as a named series across years, suggested from the name on New and carried by Duplicate. Parked by the maintainer to think about |
+| [event-series.md](event-series.md) | Showing the earlier times an event was done, probably as a named series across years, suggested from the name on New and carried by Duplicate. A someday idea (2026-12-28); the old link stays deleted |
 
 ## Reference
 

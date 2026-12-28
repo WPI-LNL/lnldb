@@ -201,6 +201,7 @@ All of it is built on `admin-panel` (`admin.md`, A7 to A9).
 ## Answered 2026-12-28, stepping through what was open
 
 - **Associates can't be crew chiefs,** not even past the warning, on the crew form or Crew wanted (`crew.refused_chief`). They still can't use the people pickers, radios or key rings. Anyone else who isn't usually a chief is still a warning. *Built.*
+- **ATD, Away and Inactive have what production gives them.** The fixture gave ATD the laptop user password and Away the laptops page, which they have through Active anyway, and Inactive the events list, which they shouldn't see. All three are taken out (accounts 0045). *Built.*
 - **Only officers change an event's charges.** Crew chiefs see them and ask. They also no longer move a confirmed rental's dates or the start of an event that has begun, which go with the price. *Built.*
 
 ## For the other developer
@@ -214,6 +215,6 @@ The maintainer wasn't sure of these and asked to save them. Nobody has decided t
 5. **CI:** run the tests on MariaDB, what production runs? `deploy.md` says yes (2026-12-17).
 6. **A profile's Slack part:** load it after the page, since it asks Slack twice?
 7. **Crew invites** (`crew-invites.md`): answered 2026-12-28 and built. Kept here only as the record.
-8. **Event series** (`event-series.md`): its five questions.
+8. ~~**Event series** (`event-series.md`): its five questions.~~ Answered 2026-12-28: a someday idea, for both crew chiefs and officers; the old link stays deleted.
 9. **Development data** (`dev-data.md`): who runs the export, the Webmaster on the server or the maintainer on a copy? Which rooms and services count as in use is decided from the first export.
 10. **Slack as a whole** (flagged by the maintainer 2026-12-25): all of the site's Slack integration needs thought before more is built on it. Numbers 3 and 6 belong to it, and so does what to do for someone who chose Slack alone and isn't on it. That last part is done (2026-12-28): when Slack can't find them, they get the email.

@@ -2632,11 +2632,6 @@
         "globalperms"
       ],
       [
-        "view_laptop",
-        "devices",
-        "laptop"
-      ],
-      [
         "event_images",
         "events",
         "baseevent"
@@ -2701,11 +2696,6 @@
     "name": "Inactive",
     "permissions": [
       [
-        "view_events",
-        "events",
-        "baseevent"
-      ],
-      [
         "list_org_events",
         "events",
         "organization"
@@ -2752,11 +2742,6 @@
   "fields": {
     "name": "ATD",
     "permissions": [
-      [
-        "retrieve_user_password",
-        "devices",
-        "laptop"
-      ],
       [
         "view_laptop",
         "devices",

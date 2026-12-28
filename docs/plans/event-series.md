@@ -1,7 +1,8 @@
 # Event series: what was done the times before
 
-**Status:** idea, parked by the maintainer to think about. Nothing built. The old "What was written last time" link was
-taken off the Reports tab and the report page meanwhile.
+**Status:** a someday idea, not planned (the maintainer, 2026-12-28). Nothing built, and the old "What was written last
+time" link stays deleted. If it is built, it is for crew chiefs planning and officers quoting alike; the other questions
+are left for then.
 
 ## What was asked
 
@@ -74,5 +75,6 @@ it helps with (last time's pull list on Gear, last time's price on Services or B
 
 ## Progress
 
+- 2026-12-28: the maintainer kept the link deleted and left series as a someday idea, for both crew chiefs and officers.
 - 2026-12-16: the Reports tab's "What was written last time" link, the same link on the report page, and
   `reports.last_time` and `reports.plain_name` removed. This plan written to come back to.

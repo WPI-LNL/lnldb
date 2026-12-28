@@ -29,7 +29,7 @@ Security findings are in `deep-review-2026-12-27-private.md`, which git does not
 
 Each says what it does until answered. All answered 2026-12-28.
 
-1. ~~Officer's permissions differ between the fixture and the migrations.~~ **Answered 2026-12-28:** officers get `auth.change_group`, which lets them look at groups in the admin (only a superuser changes one), and not `accounts.delete_user`. Built, accounts 0042. The small differences of ATD, Away and Inactive are still open.
+1. ~~Officer's permissions differ between the fixture and the migrations.~~ **Answered 2026-12-28:** officers get `auth.change_group`, which lets them look at groups in the admin (only a superuser changes one), and not `accounts.delete_user`. Built, accounts 0042. The small differences of ATD, Away and Inactive went the way production has them, 2026-12-28: none of the three keeps its extra permission (accounts 0045).
 2. ~~A projection license counts as expired on its last day.~~ **Answered 2026-12-28:** the last day counts. Built.
 3. **May members tick a canceled event in a call?** *Recommended:* no. Now: they can, and the card says *Canceled*. **Answered 2026-12-28:** no. A card whose events were all called off takes no new ticks. Built.
 4. **AVPs reach the answers of closed calls** through *All calls*. They could already read them, with no link. *Recommended:* keep. **Answered 2026-12-28:** keep.
