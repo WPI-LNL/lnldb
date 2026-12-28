@@ -3614,9 +3614,7 @@ A PDF receipt's pages are shrunk to fit below the caption, never enlarged; a
 photo is turned the way its EXIF says, flattened onto white and kept at 2,000
 pixels on its longest side. A file is recognized by its bytes rather than its
 name, and one that cannot be read (gone from storage, password-protected, a
-HEIC photo) becomes a page saying so, so the numbering stays whole. The PDF
-does not use WeasyPrint, which the invoices do, so it can be made on a machine
-without cairo installed.
+HEIC photo) becomes a page saying so, so the numbering stays whole.
 
 The Budget Report Form
 ~~~~~~~~~~~~~~~~~~~~~~

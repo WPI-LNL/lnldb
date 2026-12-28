@@ -1,6 +1,7 @@
 """Event kinds, who can see an event, and calendar notes."""
 import datetime
 import json
+from unittest import mock
 
 import reversion
 from django.contrib.auth import get_user_model
@@ -17,6 +18,7 @@ from events.models import (BaseEvent, CalendarNote, CrewAttendanceRecord, CrewSi
 from events.states import State
 from events.lists import needs_chief
 from events.visibility import Visibility, can_view, public, visible_to
+from finance.tests.util import blank_page
 
 from .generators import (clear_academic_calendar, crew_row, LeadFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
                          ServiceInstanceFactory, UserFactory)
@@ -166,6 +168,7 @@ class EventPageTests(ViewTestCase):
 class ActingOnEventsTests(ViewTestCase):
     """ An officer's permissions work on the events they can see. """
 
+    @mock.patch('pdfs.views.write_weasyprint_pdf', blank_page)  # WeasyPrint needs pango
     def test_changing_an_event_takes_seeing_it(self):
         group = EventGroup.objects.create(name='Orientation', lnl_own=True)
         event = Event2019Factory.create(event_name='Secret Show', visibility='officers', visibility_by_hand=True)

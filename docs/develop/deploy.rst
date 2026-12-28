@@ -18,7 +18,7 @@ These come from the operating system, not from ``pip``:
 - Python 3.12, with its headers (``python3.12-devel``), a C compiler, ``pkg-config`` and the MariaDB client headers
   (``mariadb-connector-c-devel``). The MySQL driver, ``mysqlclient``, is built from source on every install, and so is
   ``django-markdown-deux``, which needs no compiler. The rest install as ready-made wheels.
-- Cairo and Pango, for WeasyPrint (the event invoices and the multi-bill invoice). RHEL 8 stops at Pango 1.42, which
+- Cairo and Pango, for WeasyPrint, which draws every PDF. RHEL 8 stops at Pango 1.42, which
   is why WeasyPrint is held at 52.5 in ``requirements/constraints.txt``.
 - ``xmlsec1`` and ``xmlsec1-openssl``, for Microsoft (SAML) log in.
 
@@ -487,8 +487,8 @@ server's own Pango. After a release that changes packages, check by hand:
 
 - Log out, and sign in once through Microsoft after the release, with a superuser ready at ``/local/login/`` in case it
   is refused.
-- Open a 2025-style event invoice and a multi-bill invoice (both are drawn by WeasyPrint), and a Funding Request
-  Report Form with a PDF receipt in it.
+- Open a 2025-style event invoice, an older event's bill, a multi-bill invoice and a Funding Request Report Form with
+  a PDF receipt in it (all drawn by WeasyPrint).
 - Add someone who has never logged in, by picking them from WPI's directory in a people picker, and check their account
   has their WPI ID, read from the directory's ``employeeId``.
 - Send a meeting notice. Set your own notices to Slack in Preferences, have someone put you on a test event's crew, and

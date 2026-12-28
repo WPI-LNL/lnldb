@@ -6,8 +6,6 @@ annotated-doc==0.0.7
     # via typer
 annotated-types==0.8.0
     # via pydantic
-arabic-reshaper==3.1.0
-    # via xhtml2pdf
 asgiref==3.13.0
     # via django
 attrs==26.1.0
@@ -62,7 +60,6 @@ cryptography==51.0.1
 cssselect2==0.10.1
     # via
     #   cairosvg
-    #   svglib
     #   weasyprint
 defusedxml==0.7.1
     # via
@@ -169,7 +166,6 @@ html5lib==1.1
     # via
     #   -r requirements/base.in
     #   weasyprint
-    #   xhtml2pdf
 icalendar==7.3.3
     # via
     #   -r requirements/base.in
@@ -191,7 +187,7 @@ jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
     # via jsonschema
 lxml==6.2.1
-    # via svglib
+    # via -r requirements/dev.in
 markdown-it-py==4.3.0
     # via rich
 markdown2==2.5.6
@@ -215,9 +211,7 @@ pillow==13.0.0
     #   -r requirements/base.in
     #   cairosvg
     #   reportlab
-    #   svglib
     #   weasyprint
-    #   xhtml2pdf
 pycodestyle==2.15.0
     # via flake8
 pycparser==3.12 ; implementation_name != 'PyPy'
@@ -239,9 +233,7 @@ pyjwt==2.15.1
 pyopenssl==26.5.1
     # via pysaml2
 pypdf==7.3.1
-    # via
-    #   -r requirements/base.in
-    #   xhtml2pdf
+    # via -r requirements/base.in
 pyphen==0.19.0
     # via weasyprint
 pysaml2==7.5.5
@@ -261,10 +253,7 @@ referencing==0.37.0
     #   jsonschema
     #   jsonschema-specifications
 reportlab==5.1.3
-    # via
-    #   -r requirements/base.in
-    #   svglib
-    #   xhtml2pdf
+    # via -r requirements/base.in
 requests==2.34.2
     # via
     #   -r requirements/base.in
@@ -332,15 +321,12 @@ sqlparse==0.6.1
     # via
     #   django
     #   django-debug-toolbar
-svglib==2.5.0
-    # via xhtml2pdf
 tblib==3.2.2
     # via -r requirements/dev.in
 tinycss2==1.5.1
     # via
     #   cairosvg
     #   cssselect2
-    #   svglib
     #   weasyprint
 typer==0.29.3
     # via coveralls
@@ -377,8 +363,6 @@ webencodings==0.6.1
     #   html5lib
     #   tinycss2
 whitenoise==6.12.0
-    # via -r requirements/base.in
-xhtml2pdf==0.2.29
     # via -r requirements/base.in
 xmlschema==2.5.1
     # via pysaml2

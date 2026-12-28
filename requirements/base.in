@@ -41,7 +41,6 @@ pillow
 pypdf
 reportlab
 weasyprint
-xhtml2pdf
 
 # Outside services
 icalendar

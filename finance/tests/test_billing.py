@@ -421,6 +421,7 @@ class BillingViewTests(ViewTestCase):
         # If bill has already been paid, back to its billing
         self.assertRedirects(self.client.post(url, paid), reverse("events:detail", args=[self.e.pk]) + "#billing")
 
+    @mock.patch('pdfs.views.write_weasyprint_pdf', blank_page)  # the bill it attaches; WeasyPrint needs pango
     def test_billing_email(self):
         self.setup()
 
@@ -965,6 +966,8 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
         self.bill.attach_event_invoices = True
         self.bill.save()
         self.assertContains(self.html(), "Each event's itemized invoice follows")
+        if not WEASYPRINT_DRAWS:
+            self.skipTest("WeasyPrint cannot draw the events' invoices on this machine; it needs pango, which CI installs.")
         pages = PdfReader(BytesIO(self.pdf().content)).pages
         # The bill's own page first, then each event's invoice, earliest event first
         self.assertEqual(float(pages[0].mediabox.width), 200)

@@ -6,13 +6,15 @@ This module draws PDFs: estimates, quotes and bills.
 How it works
 ------------
 
-- **Two engines.** xhtml2pdf draws old-style bills. WeasyPrint draws bills for
-  events on the new discount system (the 2025 invoice template, ``pdf_templates/bill-itemized-2025.html``),
-  finance's multi-bills and SGA's two report forms, through ``write_weasyprint_pdf``. An event's estimate or quote is drawn like its bill, on the
-  same engine. A group's starts with a page of its events and their total (``pdf_templates/group-document.html``, also
-  WeasyPrint's), then each event's own pages, joined by pypdf. WeasyPrint needs cairo and pango, which most Windows
-  machines don't have, so most tests mock ``write_weasyprint_pdf``. The two in ``pdfs`` that draw with it for real fail
-  on such a machine and pass in CI.
+- **One engine.** WeasyPrint draws every PDF, through ``write_weasyprint_pdf``: bills for events on the new discount
+  system (the 2025 invoice template, ``pdf_templates/bill-itemized-2025.html``), older bills
+  (``pdf_templates/bill-itemized.html``), quotes saved as HTML before documents were, finance's multi-bills and SGA's
+  two report forms. An event's estimate or quote is drawn like its bill. A group's starts with a page of its events and
+  their total (``pdf_templates/group-document.html``), then each event's own pages, joined by pypdf. An older bill was
+  made for xhtml2pdf, which the site used to have: it is laid out in tables whose ``width`` attributes size the columns,
+  so it is drawn with presentational hints. A saved quote that ends in ``<pdf:nextpage />`` keeps it, and WeasyPrint
+  ignores it. WeasyPrint needs cairo and pango, which most Windows machines don't have, so most tests mock
+  ``write_weasyprint_pdf``, and the few that read what it drew skip without pango (``finance.tests.util.WEASYPRINT_DRAWS``).
 - **Looking keeps nothing.** A quote or estimate is kept only when an officer makes one (``events/documents.py``, which
   draws it with ``draw_document``), and a bill only when it is sent. ``view_quote`` shows the ones saved as HTML before
   that.
@@ -33,7 +35,7 @@ How it works
   ``?estimate=1`` on an event's bill prints ESTIMATE in a quote's corner.
 - **The club's address, phone and emails** come from *Club details*, and the paragraph on a quote from *Event rules*, both
   in the admin.
-- **Static files only.** ``link_callback`` and ``url_fetcher`` let the engines read the site's own static files: nothing
+- **Static files only.** ``url_fetcher`` lets WeasyPrint read the site's own static files: nothing
   people uploaded, and nothing from the internet. Any other picture is left out.
 - **Several events at once** (``generate_event_bill_pdf_multi``) ask for the same permission on every event as its own PDF does.
   One refusal refuses the whole PDF. It takes 50 events at once (``MOST_AT_ONCE``), and a client gets the documents they were sent (``sent_to_client``), as from each event's own

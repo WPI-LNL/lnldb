@@ -2,6 +2,7 @@
 import re
 from decimal import Decimal
 from io import BytesIO
+from unittest import skipUnless
 
 from django.test import TestCase
 from pypdf import PdfReader
@@ -9,6 +10,7 @@ from pypdf import PdfReader
 from events.models import (Category, Discount, DiscountPrice, Extra, ExtraInstance, Fee, FeePrice, Lighting, Pricelist,
                            PullItem, Rental, ServiceInstance, Sound)
 from events.tests.generators import Event2019Factory, EventFactory, ServiceFactory
+from finance.tests.util import WEASYPRINT_DRAWS
 
 from .. import views
 
@@ -169,6 +171,7 @@ class OldBillTests(Bills):
         new = self.old_bill(reviewed=True, approved=True)
         self.assertIn('enter-worktag/%d' % new.pk, views._event_html(new))
 
+    @skipUnless(WEASYPRINT_DRAWS, 'WeasyPrint needs pango')
     def test_a_long_bill_with_a_long_name_runs_onto_a_second_page_and_keeps_its_total(self):
         event = self.old_bill()
         event.event_name = 'An Example Show With A Name As Long As The Box Lets Anybody Type ' * 2

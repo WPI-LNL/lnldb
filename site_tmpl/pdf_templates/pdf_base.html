@@ -1,4 +1,4 @@
-{# The page and styles of every PDF xhtml2pdf draws: old-style bills. #}
+{# The page and styles of old-style bills, drawn by WeasyPrint to look as they did when xhtml2pdf drew them. #}
 <html>
     <head>
         <style>
@@ -6,11 +6,28 @@
                 size: letter;
                 margin: 1cm;
             }
+            body {
+                font-family: 'Helvetica-Neue', Helvetica, Arial, sans-serif;
+                font-size: 10px;
+                font-variant-ligatures: none;
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+            }
+            hr {
+                border: 0;
+                border-top: 1px solid black;
+            }
             .heading {
                 font-size:30pt; 
             }
             .smallerheading {
                 font-size:18pt;
+            }
+            #logo-img {
+                width: 100pt;
+                height: 75pt;
             }
             td {
                 vertical-align:top;
@@ -32,7 +49,7 @@
                 height: 150px;
                 vertical-align: top;
                 text-align: right;
-                width: 500px;
+                width: 55%;
             }
             h1.megatext {
                 color: gray;
@@ -56,6 +73,7 @@
             }
             .align-right{
                 text-align: right;
+                white-space: nowrap;
             }
             .center{
                 text-align: center;

@@ -23,7 +23,7 @@ from finance.models import Billing, MultiBilling, ParsedTransaction, Transaction
 from .generators import Event2019Factory, EventFactory, OrgFactory, ServiceFactory, UserFactory
 
 
-def blank_page(html, pdf_file):
+def blank_page(html, pdf_file, **_):
     """Stands in for WeasyPrint, which this may not be able to run: one blank page."""
     from pypdf import PdfWriter
     writer = PdfWriter()

@@ -1,16 +1,15 @@
 """PDFs: estimates, quotes and bills.
 
-Two engines draw them. xhtml2pdf draws old-style bills. WeasyPrint draws bills on the new discount system (the 2025
-invoice), the first page of a group's estimate or quote, and finance's multi-bills through
-``write_weasyprint_pdf``. An event's estimate or quote is drawn like its bill, on the same engine. Most tests
-mock WeasyPrint, which needs cairo and pango; two of this app's own draw with it, and pass only where it works (CI).
+WeasyPrint draws them all through ``write_weasyprint_pdf``: bills on the new discount system (the 2025 invoice), older
+bills (``bill-itemized.html``, drawn with presentational hints), quotes kept as HTML before documents were, the first
+page of a group's estimate or quote, and finance's multi-bills. Most tests mock WeasyPrint, which needs cairo and
+pango; the few that draw with it pass only where it works (CI).
 """
 import datetime
 import decimal
 import mimetypes
 import os
 from io import BytesIO
-from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
@@ -23,8 +22,6 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.text import slugify
 
-from xhtml2pdf import pisa
-from xhtml2pdf.config.resources import ResourceAccessPolicy
 from weasyprint import HTML, CSS
 try:
     from weasyprint.text.fonts import FontConfiguration
@@ -61,13 +58,6 @@ def _static_file(uri):
     return path if (found or inside) and os.path.isfile(path) else ''
 
 
-def link_callback(uri, rel):
-    """Where the file behind an address in a PDF's HTML is on this machine, for xhtml2pdf. Only the site's own static
-    files are drawn: people put links in what they type, and a PDF can't ask who may see an uploaded file. Anything else
-    gets an empty address, which leaves the picture out: xhtml2pdf needs an answer to leave it out."""
-    return _static_file(uri) or 'data:,'
-
-
 def url_fetcher(url):
     """Lets WeasyPrint read the site's static files (``file://`` URLs) and nothing from the internet. It says what
     kind of file each is: without that, WeasyPrint 52 hands a PNG to GDK-Pixbuf, which most Macs and some servers don't
@@ -79,16 +69,6 @@ def url_fetcher(url):
         return {'file_obj': open(path, 'rb'), 'mime_type': mimetypes.guess_type(path)[0]}
     else:
         raise Exception('Non-local files are not implemented for safety reasons')
-
-
-def _xhtml2pdf(html):
-    """HTML drawn as a PDF with xhtml2pdf, in a ``BytesIO``."""
-    pdf_file = BytesIO()
-    # Named, because by default it reads only files under the folder the site was started from, and a picture is left out
-    static = ResourceAccessPolicy(allow_remote=False, base_dir=Path(settings.STATIC_ROOT),
-                                  extra_roots=tuple(map(Path, settings.STATICFILES_DIRS)))
-    pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback, resource_policy=static)
-    return pdf_file
 
 
 def _category_shares(categories, of):
@@ -190,16 +170,17 @@ def _event_html(event, document=None, request=None, by=None):
 
 
 def _event_pdf(event, document=None, request=None, by=None):
-    """The same as a PDF, in a ``BytesIO``, drawn with the tool each template was made for."""
+    """The same as a PDF, in a ``BytesIO``."""
     return _draw(event, _event_html(event, document, request, by))
 
 
 def _draw(event, html):
-    if isinstance(event, Event2019) and event.uses_new_discounts:
-        pdf_file = BytesIO()
-        write_weasyprint_pdf(html, pdf_file)
-        return pdf_file
-    return _xhtml2pdf(html)
+    """An event's bill HTML as a PDF, in a ``BytesIO``. An old-style bill sizes its columns with ``width`` attributes,
+    which only presentational hints read."""
+    pdf_file = BytesIO()
+    write_weasyprint_pdf(html, pdf_file,
+                         presentational_hints=not (isinstance(event, Event2019) and event.uses_new_discounts))
+    return pdf_file
 
 
 def draw_document(about, kind, preview=False, by=None):
@@ -264,8 +245,8 @@ def generate_event_bill_pdf(request, event):
 def write_weasyprint_pdf(html, pdf_file, presentational_hints=False):
     """
     Draw ``html`` into ``pdf_file`` with WeasyPrint, in the 2025 invoice's font.
-    Finance's multi-bill invoice uses it too, and SGA's two forms (``finance.frrf``), whose tables size their columns with
-    ``width`` attributes, which ``presentational_hints`` reads.
+    Finance's multi-bill invoice uses it too. Old-style bills and SGA's two forms (``finance.frrf``) size their table
+    columns with ``width`` attributes, which ``presentational_hints`` reads.
     """
     font_config = FontConfiguration()
     font_string = """

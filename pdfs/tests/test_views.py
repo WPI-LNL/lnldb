@@ -17,9 +17,10 @@ from django.utils import timezone
 
 from pypdf import PdfReader, PdfWriter
 from io import BytesIO
-from unittest import mock
+from unittest import mock, skipUnless
 
 from events import documents
+from finance.tests.util import WEASYPRINT_DRAWS, blank_page
 from data.tests.util import ViewTestCase
 from events.tests.generators import mark, EventFactory, Event2019Factory, OrgFactory, UserFactory, ServiceFactory
 from events.models import ExtraInstance, Extra, get_host, Category, Organization, Lighting, ServiceInstance, \
@@ -50,27 +51,37 @@ class LinkTests(TestCase):
     """ The pictures a PDF may hold: the site's own files, and nothing someone typed a link to. """
 
     def test_only_files_of_the_site_are_found(self):
-        self.assertTrue(views.link_callback('/static/img/pdf-lnl-logo.png', ''))
+        found = views.url_fetcher('file:///static/img/pdf-lnl-logo.png')
+        found['file_obj'].close()
+        self.assertEqual(found['mime_type'], 'image/png')
         upload = settings.MEDIA_URL + default_storage.save('photo.png', ContentFile(b'picture'))
         for address in ('http://example.invalid/a.png', '/static/../manage.py', '/static/none.png', upload):
-            self.assertEqual(views.link_callback(address, ''), 'data:,', address)
             with self.assertRaises(Exception):
                 views.url_fetcher('file://' + address)
+        with self.assertRaises(Exception):
+            views.url_fetcher('http://example.invalid/a.png')
 
+    @skipUnless(WEASYPRINT_DRAWS, 'WeasyPrint needs pango')
     def test_a_file_is_not_found_by_where_it_is_on_the_server(self):
-        """ Only ``/static/`` addresses are drawn: a path beside the site's code is not one. """
-        for address, pictures in (('/static/img/pdf-lnl-logo.png', 1), ('static/img/pdf-lnl-logo.png', 0)):
-            pdf = PdfReader(views._xhtml2pdf('<p>Logo <img src="%s"></p>' % address))
+        """ Only the site's static files are drawn: a path to a file beside the site's code is not one. """
+        for address, pictures in (('/static/img/pdf-lnl-logo.png', 1), ('static/img/pdf-lnl-logo.png', 1),
+                                  ('/manage.py', 0), ('../manage.py', 0), ('file:///etc/hosts', 0)):
+            pdf = PdfReader(views.write_weasyprint_pdf('<p>Logo <img src="%s"></p>' % address, BytesIO()))
             self.assertEqual(sum(len(page.images) for page in pdf.pages), pictures, address)
 
+    @skipUnless(WEASYPRINT_DRAWS, 'WeasyPrint needs pango')
     def test_a_picture_is_drawn_wherever_the_site_was_started_from(self):
         with tempfile.TemporaryDirectory() as elsewhere, contextlib.chdir(elsewhere):
-            pdf = PdfReader(views._xhtml2pdf('<p><img src="/static/img/pdf-lnl-logo.png"></p>'))
+            pdf = PdfReader(views.write_weasyprint_pdf('<p><img src="/static/img/pdf-lnl-logo.png"></p>', BytesIO()))
         self.assertEqual(sum(len(page.images) for page in pdf.pages), 1)
 
 
 class PdfViewTest(TestCase):
     def setUp(self):
+        # A blank page stands in for WeasyPrint, which needs pango; a test that reads the page calls draws()
+        self.drawing = mock.patch('pdfs.views.write_weasyprint_pdf', blank_page)
+        self.drawing.start()
+        self.addCleanup(self.drawing.stop)
         self.e = EventFactory.create(event_name="First Test Event")
         self.e2 = EventFactory.create(event_name="Other Test Event")
         self.e3 = Event2019Factory.create(event_name="First 2019 Test Event")
@@ -123,6 +134,12 @@ class PdfViewTest(TestCase):
 
         Rental.objects.create(event=self.e5, name="rental lights", cost=43, quantity=4, rental_fee_applied=True)
         Rental.objects.create(event=self.e5, name="rental transportation", cost=72, quantity=1, rental_fee_applied=False)
+
+    def draws(self):
+        """ WeasyPrint draws the rest of this test, which is skipped where it can't. """
+        if not WEASYPRINT_DRAWS:
+            self.skipTest('WeasyPrint cannot draw on this machine; it needs pango, which CI installs.')
+        self.drawing.stop()
 
     def test_get_extras(self):
         event_data = {
@@ -191,6 +208,7 @@ class PdfViewTest(TestCase):
         self.assertContains(html_response, "QUOTE")
 
     def test_new_pdf_bill(self):
+        self.draws()
         html_response = self.client.get(reverse("events:bills:pdf", args=[self.e5.pk]), {'raw': True})
         self.assertEqual(html_response.status_code, 200)
 
@@ -226,10 +244,9 @@ class PdfViewTest(TestCase):
                       views._event_html(self.e4))
 
     def test_bill_pdf_multi(self):
-        html_response = self.client.get(reverse('events:bill-pdf-multi', args=["%s,%s" % (self.e.pk, self.e2.pk)]),
-                                        {'raw': True})
-        self.assertEqual(html_response.status_code, 200)
-        self.assertTrue(b'QUOTE' in html_response.content)
+        response = self.client.get(reverse('events:bill-pdf-multi', args=["%s,%s" % (self.e.pk, self.e2.pk)]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(PdfReader(BytesIO(response.content)).pages), 2)
 
         # Test with no ids
         response = self.client.get(reverse('events:bill-pdf-multi'))
@@ -243,21 +260,20 @@ class PdfViewTest(TestCase):
         response = self.client.get(reverse('events:bill-pdf-multi', args=["%s,%s" % (self.e3.pk, self.e4.pk)]))
         self.assertEqual(response.status_code, 200)
 
-        # The bills of both looks in one PDF
-        every = ["%s,%s,%s,%s,%s" % (self.e.pk, self.e2.pk, self.e3.pk, self.e4.pk, self.e5.pk)]
+        # The bills of both looks in one PDF, a page each, earliest first
+        events = (self.e, self.e2, self.e3, self.e4, self.e5)
         drawn = []
 
-        def weasyprint(html, pdf_file):
+        def weasyprint(html, pdf_file, **_):
             drawn.append(html)
-            writer = PdfWriter()
-            writer.add_blank_page(100, 200)
-            writer.write(pdf_file)
+            return blank_page(html, pdf_file)
         with mock.patch('pdfs.views.write_weasyprint_pdf', weasyprint):
-            bills = PdfReader(BytesIO(self.client.get(reverse('events:bill-pdf-multi', args=every)).content))
-        text = ''.join(page.extract_text() for page in bills.pages)
-        for event in (self.e, self.e2, self.e3, self.e4):
-            self.assertIn(event.event_name, text)
-        self.assertEqual((len(drawn), self.e5.event_name in drawn[0]), (1, True))
+            bills = PdfReader(BytesIO(self.client.get(reverse(
+                'events:bill-pdf-multi', args=[','.join(str(event.pk) for event in events)])).content))
+        self.assertEqual(len(bills.pages), 5)
+        for event, html in zip(sorted(events, key=lambda event: event.datetime_start), drawn, strict=True):
+            self.assertIn(event.event_name, html)
+
     def test_a_rental_with_no_fee_is_still_on_the_bill(self):
         url = reverse('events:bills:pdf', args=[self.e5.pk]) + '?raw=1'
         for percent, charged in ((10, True), (0, False)):
@@ -376,6 +392,7 @@ class PdfViewTest(TestCase):
         self.assertFalse(Document.objects.exists())
 
     def test_an_old_quote_still_opens_as_it_was(self):
+        self.draws()
         quote = Quote.objects.create(event=self.e, html='<html><body><p>Two hundred dollars</p></body></html>')
         url = reverse("events:view-quote", args=[quote.pk])
         self.assertContains(self.client.get(url, {'raw': 1}), 'Two hundred dollars')
@@ -407,7 +424,7 @@ class QueryTests(ViewTestCase):
 
         def count(ids):
             with CaptureQueriesContext(connection) as queries, \
-                    mock.patch('pdfs.views.write_weasyprint_pdf', lambda html, pdf_file: pdf_file), \
+                    mock.patch('pdfs.views.write_weasyprint_pdf', lambda html, pdf_file, **_: pdf_file), \
                     mock.patch('pdfs.views.PdfWriter'):
                 self.assertEqual(self.client.get(reverse('events:bill-pdf-multi', args=[','.join(ids)])).status_code, 200)
             return len(queries)

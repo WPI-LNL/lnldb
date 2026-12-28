@@ -7,6 +7,7 @@
 coverage
 coveralls
 factory_boy
+lxml  # tests read pages as HTML
 model-bakery
 tblib  # parallel test runs crash on the first failing test without it
 

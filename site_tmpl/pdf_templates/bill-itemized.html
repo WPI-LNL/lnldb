@@ -7,8 +7,8 @@
 {% block body %}
 {% club_details as club %}
 {% comment %}
-    Drawn by xhtml2pdf, which supports only a small part of HTML and CSS: keep selectors to one element, and lay
-    everything out in tables, because nothing showed without one.
+    Drawn by WeasyPrint with presentational hints, so the width attributes on cells size the columns. It was made for
+    xhtml2pdf, which is why everything is laid out in tables.
 {% endcomment %}
 <div>
             <table>
@@ -147,5 +147,4 @@
 {% endif %}
 </table>
 </div>
-<div><pdf:nextpage /></div>
 {% endblock %}
