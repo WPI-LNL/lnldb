@@ -156,19 +156,14 @@ class _PositionPermLogic(PermissionLogic):
 
 
 class CrewChiefPermLogic(_PositionPermLogic):
-    """The event's crew chiefs. The charges are theirs to change until the event is reviewed for billing."""
+    """The event's crew chiefs. They see the charges and don't change them: officers do (the maintainer, 2026-12-28)."""
     which = {'tier': Position.CHIEF}
     perms = ('events.view_events', 'events.event_images',
              'events.event_attachments', 'events.edit_event_times',
              'events.add_event_report', 'events.edit_event_text',
              'events.view_hidden_event', 'events.edit_event_fund',
-             'events.view_event_billing', 'events.adjust_event_charges',
+             'events.view_event_billing',
              'events.edit_event_hours', 'events.event_view_sensitive', 'events.assign_positions')
-
-    def has_perm(self, user_obj, perm, obj=None):
-        if perm == 'events.adjust_event_charges' and obj is not None and obj.reviewed:
-            return False
-        return super().has_perm(user_obj, perm, obj)
 
 
 class PositionPermLogic(_PositionPermLogic):

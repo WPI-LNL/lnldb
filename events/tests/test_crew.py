@@ -186,7 +186,8 @@ class PositionTests(Categories, TestCase):
         crew_row(event=self.event, tier='chief', person=chief, departments=[self.lighting])
         crew_row(event=self.event, roles=['A1'], person=engineer)
         self.assertTrue(engineer.has_perm('events.view_hidden_event', self.event))
-        for permission in ('events.assign_positions', 'events.edit_event_hours', 'events.adjust_event_charges'):
+        self.assertFalse(chief.has_perm('events.adjust_event_charges', self.event))
+        for permission in ('events.assign_positions', 'events.edit_event_hours'):
             self.assertTrue(chief.has_perm(permission, self.event))
             self.assertFalse(engineer.has_perm(permission, self.event))
         self.assertEqual([c.person for c in self.event.crew_needing_reports], [chief])
@@ -500,6 +501,17 @@ class PositionPageTests(Categories, ViewTestCase):
         self.assertEqual(self.post(dict(row, tier='assigned')).status_code, 302)
         Group.objects.create(name='Alumni').user_set.add(outsider)
         self.assertEqual(self.post({'tier': 'chief', 'person': outsider.pk, 'department': self.lighting.pk}).status_code,
+                         302)
+
+    def test_an_associate_cant_be_a_chief_even_with_the_tick(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
+        associate = person()
+        Group.objects.get_or_create(name='Associate')[0].user_set.add(associate)
+        data = {'positions-TOTAL_FORMS': 1, 'positions-INITIAL_FORMS': 0, 'chief_anyway': '1',
+                'positions-0-tier': 'chief', 'positions-0-person': associate.pk, 'positions-0-department': self.sound.pk}
+        self.assertContains(self.client.post(self.url, data), "can&#x27;t be a crew chief until they are active")
+        self.assertFalse(self.event.positions.exists())
+        self.assertEqual(self.post({'tier': 'assigned', 'person': associate.pk, 'department': self.sound.pk}).status_code,
                          302)
 
     def test_a_chief_who_left_the_club_holds_up_nobody_else(self):

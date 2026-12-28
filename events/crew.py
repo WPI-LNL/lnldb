@@ -113,6 +113,13 @@ def who_may_be_chief(people):
 
 
 NOT_A_CHIEF = "%s isn't an active member, alumni or an officer, so they aren't usually a crew chief."
+ASSOCIATE_CHIEF = "%s is an associate member, and can't be a crew chief until they are active."
+
+
+def refused_chief(person):
+    """Why ``person`` can't be a crew chief at all, or ''. An associate member can't, past any warning (the maintainer,
+    2026-12-28); anyone else who isn't usually one (``may_be_chief``) is only warned."""
+    return ASSOCIATE_CHIEF % person if has_role(person, Role.ASSOCIATE) and not may_be_chief(person) else ''
 
 
 def clashes(positions):

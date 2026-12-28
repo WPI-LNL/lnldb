@@ -103,7 +103,8 @@ On the event's `Crew` tab:
   top), and type their role, such as LD or A1. Someone in two departments
   gets two rows. Leave the person empty while somebody is still wanted. The call time is optional. Switch on `Lead` for
   the chief in charge of the department; it is only a label, and saving warns if a department has two. Crew chiefs are
-  usually active members, alumni or officers: for anyone else, tick `Save anyway` when the page asks.
+  usually active members, alumni or officers: for anyone else, tick `Save anyway` when the page asks. An associate
+  member can't be a crew chief until they are active.
   `Called for` says *All occurrences* until you open it and tick the
   occurrences someone is called for; it then says how many, such as *2 of 7*. `Add someone` adds a row, and the
   × at the end of a row takes it away.

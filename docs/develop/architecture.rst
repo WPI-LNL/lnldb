@@ -52,7 +52,7 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
      - Building and sending emails (``generators.py``), the letters officers edit on the site (``letters.py``), the
        preview of every email, and web versions of meeting notices.
    * - ``pdfs``
-     - Quote, estimate and bill PDFs, and the projectionist list.
+     - Quote, estimate and bill PDFs.
    * - ``slack``
      - Posting to Slack and the endpoint Slack calls.
    * - ``api``

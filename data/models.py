@@ -284,9 +284,9 @@ class ClubDetails(SettingsRow):
         max_length=200, default='gr-lnl-needcc and lnl-active', verbose_name='Crew chiefs needed lists',
         help_text='The mailing lists Preferences says those alerts go to.')
 
-    phone = models.CharField(max_length=30, blank=True, default='508-831-5595', help_text='On old bills and the projectionist list. Blank for none.')
+    phone = models.CharField(max_length=30, blank=True, default='508-831-5595', help_text='On old bills. Blank for none.')
     care_of = models.CharField(max_length=100, blank=True, default='Student Activities Office',
-                               help_text="The office in the address on old bills and the projectionist list. Blank for none.")
+                               help_text="The office in the address on old bills. Blank for none.")
     street = models.CharField(max_length=100, default='100 Institute Road')
     city = models.CharField(max_length=100, default='Worcester, MA', verbose_name='City and state')
     zip_code = models.CharField(max_length=10, default='01609-2280', verbose_name='ZIP code',

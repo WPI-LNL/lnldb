@@ -315,7 +315,8 @@ any other is still posted and asked for here (``interest.to_post``). Once the ca
 them. A deactivated person's asking doesn't count. Members ask with a note, and see only their own asking. People
 with ``events.see_crew_interest`` (exec and AVPs) see who asked, how often each has done the job, what else they are on
 that week and their valid trainings, and give it to one of them, which takes ``events.assign_positions``. Someone who
-isn't usually a crew chief is marked, and giving them a chief's row takes ticking *Assign them anyway*.
+isn't usually a crew chief is marked, and giving them a chief's row takes ticking *Assign them anyway*. An associate
+member can't be given one at all (``crew.refused_chief``), on Crew wanted or the crew form.
 Someone already in the same department of the event's
 crew keeps their row, which becomes a chief's if the wanted row is one, and takes its role if theirs has none and its lead tick; someone in
 another department gets it as a second row. Either way they are told. Filling a row, from here or anywhere else, closes
@@ -652,8 +653,8 @@ in Preferences; see "Who hears of an edit").
 The old extras and What's-needed addresses redirect to it; a 2012 event keeps its own extras page.
 
 **Who sets the price.** Services, extras, sub-rentals, one-offs and the prices of gear rented out take
-``events.adjust_event_charges`` on the event, which officers have, and its crew chiefs until it is reviewed for billing
-(``perms.CrewChiefPermLogic``). The price list, fees, discounts, *SGA-funded*, the payer, *billed in bulk*, *Reprice* and
+``events.adjust_event_charges``, which officers have. A crew chief sees them and asks an officer to change them
+(the maintainer, 2026-12-28), and so can't move a confirmed rental's dates or the start of an event that has begun. The price list, fees, discounts, *SGA-funded*, the payer, *billed in bulk*, *Reprice* and
 what one event *counts as* (see "Client categories") are for officers: they
 take ``events.edit_event_fund`` for the whole site, so being the event's own client or crew chief isn't enough. So are the requester and the clients
 (``events.adjust_event_owner``, site-wide only): a client's owner can't move an event to another client, whose members
@@ -836,8 +837,8 @@ The ties, in short:
    * - Person
      - Gets on that event or client
    * - Crew chief
-     - View, edit text and times, files, reports, hours, the whole crew, billing details, sensitive notes, and
-       until it is reviewed for billing, charges
+     - View, edit text and times, files, reports, hours, the whole crew, billing details and sensitive notes. Not the
+       charges
    * - Assigned crew
      - View it, even before it is confirmed, and keep its pull list
    * - Contact, submitter, client's associated people and its owner

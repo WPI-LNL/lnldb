@@ -172,6 +172,17 @@ class InterestTests(ViewTestCase):
         self.assertContains(self.client.post(reverse('events:ask-for-position', args=[self.lead.pk]), follow=True),
                             'just been filled')
 
+    def test_an_associate_cant_be_given_a_chiefs_row(self):
+        self.allow('see_crew_interest', 'assign_positions')
+        associate = UserFactory.create()
+        Group.objects.get_or_create(name='Associate')[0].user_set.add(associate)
+        PositionInterest.objects.create(position=self.lead, person=associate)
+        url = reverse('events:position-candidates', args=[self.lead.pk])
+        self.assertContains(self.client.post(url, {'person': associate.pk, 'anyway': 'on'}),
+                            "can&#x27;t be a crew chief until they are active")
+        self.lead.refresh_from_db()
+        self.assertIsNone(self.lead.person)
+
     def test_someone_on_the_crew_already_is_told_too(self):
         self.allow('see_crew_interest', 'assign_positions')
         lighting, sound = (Category.objects.create(name=name) for name in ('Lighting', 'Sound'))

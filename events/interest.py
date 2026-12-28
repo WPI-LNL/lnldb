@@ -321,7 +321,7 @@ def candidates(position, user):
     department = position.department
     interests = list(position.interests.filter(still_here('person__')).select_related('person'))
     people = [interest.person for interest in interests]
-    prefetch_related_objects(people, 'trainings__training__training_type')
+    prefetch_related_objects(people, 'trainings__training__training_type', 'groups')
     chiefs = crew.who_may_be_chief(person.pk for person in people) if position.is_chief else set()
     done = Position.objects.filter(person__in=people, event__state__in=AGREED, event__datetime_end__lt=timezone.now())
     done = done.filter(role__iexact=position.role) if position.role else done.filter(tier=position.tier)
@@ -331,7 +331,9 @@ def candidates(position, user):
     week_of, coming = weeks_of(people, {None: (position.event.datetime_start, {position.event_id})}, user)[None]
     return [{
         'interest': interest, 'person': interest.person,
-        'warning': NOT_A_CHIEF % interest.person if position.is_chief and interest.person_id not in chiefs else '',
+        'warning': (crew.refused_chief(interest.person) or NOT_A_CHIEF % interest.person)
+                   if position.is_chief and interest.person_id not in chiefs else '',
+        'refused': crew.refused_chief(interest.person) if position.is_chief and interest.person_id not in chiefs else '',
         'times': times.get(interest.person_id, 0),
         'trainings': valid_trainings(interest.person),
         'week': week_of[interest.person_id], 'coming': coming[interest.person_id]} for interest in interests]

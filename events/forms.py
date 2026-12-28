@@ -1598,7 +1598,7 @@ class PositionForm(forms.ModelForm):
         return super().has_changed()
 
     def clean(self):
-        from events.crew import NOT_A_CHIEF, may_be_chief
+        from events.crew import NOT_A_CHIEF, may_be_chief, refused_chief
         cleaned = super().clean()
         if self.cleaned_data.get('DELETE') or not self.has_changed() and not self.instance.pk:
             return cleaned
@@ -1612,9 +1612,12 @@ class PositionForm(forms.ModelForm):
         # A chief who has left the club since stays on the events they did
         if tier == Position.CHIEF and person is not None and {'person', 'tier'} & set(self.changed_data) \
                 and not may_be_chief(person):
-            self.needs_anyway = True
-            if CrewFormSet.ANYWAY not in self.data:
-                self.add_error('person', NOT_A_CHIEF % person)
+            if refused_chief(person):
+                self.add_error('person', refused_chief(person))
+            else:
+                self.needs_anyway = True
+                if CrewFormSet.ANYWAY not in self.data:
+                    self.add_error('person', NOT_A_CHIEF % person)
         return cleaned
 
     def _save_m2m(self):
@@ -1720,7 +1723,9 @@ class ChooseForm(forms.Form):
         candidate = self.people.get(cleaned.get('person'))
         if candidate:
             cleaned['person'] = candidate['person']
-            if candidate['warning']:
+            if candidate.get('refused'):
+                self.add_error('person', candidate['refused'])
+            elif candidate['warning']:
                 self.helper.layout = Layout('person', 'anyway')  # offered only once it is needed
                 if not cleaned.get('anyway'):
                     self.add_error('person', candidate['warning'])

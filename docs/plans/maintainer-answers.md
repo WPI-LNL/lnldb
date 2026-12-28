@@ -22,7 +22,7 @@ Asked 2026-12-24 and 25, while the agent files were checked against the code. St
 - **Paid goes by the latest bill everywhere.** *Change:* an event's status (`BaseEvent.paid`) says Paid when any bill is paid. This replaces the decisions of 2026-12-16 and 21. First put right the old events with an unpaid second bill (*By hand*, below), or they turn unpaid.
 - **Checking out of a closed event is allowed,** so hours aren't lost. Checking in isn't. Keep the code; the warning on Close says otherwise (*change* its words).
 - **Reprice is for officers.** *Change:* a crew chief can do it.
-- **A crew chief who isn't Active, Alumni or Officer** can be saved past a warning. *Change:* refused today. Whether Associates may be crew chiefs, use the people pickers or hold a radio or key ring is open: the maintainer is asking the other developer.
+- **A crew chief who isn't Active, Alumni or Officer** can be saved past a warning. *Change:* refused today. Associates are refused (answered 2026-12-28, below).
 - **Typed hours and crew chief reports are in the event's history.** *Change.* Sign-ups needn't be.
 - **Only a film is Projection's.** Keep.
 - **Anyone who can sign in may check in to a Public event,** since new people aren't members yet. Keep.
@@ -198,12 +198,17 @@ All of it is built on `admin-panel` (`admin.md`, A7 to A9).
 - **MCP** waits until after the deploy.
 - **SGA-funded bills** charge sub-rentals and transportation in full, as they do now: SGA covers LNL's own work and the sub-rental fee, and LNL doesn't pay for what it hires in.
 
+## Answered 2026-12-28, stepping through what was open
+
+- **Associates can't be crew chiefs,** not even past the warning, on the crew form or Crew wanted (`crew.refused_chief`). They still can't use the people pickers, radios or key rings. Anyone else who isn't usually a chief is still a warning. *Built.*
+- **Only officers change an event's charges.** Crew chiefs see them and ask. They also no longer move a confirmed rental's dates or the start of an event that has begun, which go with the price. *Built.*
+
 ## For the other developer
 
 The maintainer wasn't sure of these and asked to save them. Nobody has decided them, so ask before building on any.
 
-1. **Associates:** may they be crew chiefs, past a warning, be found in the people pickers, or hold a radio or key ring?
-2. **Charges:** crew chiefs can change an event's. Should only officers?
+1. ~~**Associates:** may they be crew chiefs, past a warning, be found in the people pickers, or hold a radio or key ring?~~ Answered 2026-12-28, above.
+2. ~~**Charges:** crew chiefs can change an event's. Should only officers?~~ Answered 2026-12-28: officers only.
 3. **Slack uploads:** move to Slack's new upload method (`files_upload_v2`), since Slack is ending the one the site uses?
 4. **The largest files:** split finance's and events' models and forms, one at a time?
 5. **CI:** run the tests on MariaDB, what production runs? `deploy.md` says yes (2026-12-17).

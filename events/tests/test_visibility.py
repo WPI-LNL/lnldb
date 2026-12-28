@@ -108,13 +108,13 @@ class VisibilityRuleTests(TestCase):
 
 
 class ChargeTests(TestCase):
-    def test_a_crew_chief_changes_the_charges_until_the_review(self):
+    def test_a_crew_chief_sees_the_charges_and_leaves_them_to_officers(self):
         chief = UserFactory.create(is_superuser=False)
         for state in State.values:
             event = Event2019Factory.create(state=state)
             LeadFactory.create(event=event, crew_chief=chief)
-            self.assertEqual(chief.has_perm('events.adjust_event_charges', event),
-                             state not in (State.REVIEWED, State.CLOSED), state)
+            self.assertFalse(chief.has_perm('events.adjust_event_charges', event), state)
+            self.assertTrue(chief.has_perm('events.view_event_billing', event), state)
             self.assertTrue(chief.has_perm('events.edit_event_hours', event))
 
 

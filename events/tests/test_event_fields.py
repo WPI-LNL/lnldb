@@ -567,7 +567,7 @@ class ClientEditTests(ViewTestCase):
         self.assertEqual((event.datetime_start, event.datetime_end), (started, local(day.year, day.month, day.day, 21)))
         self.assertEqual(self.save(time_unknown='on', **sent)[1].datetime_start, started)
         LeadFactory.create(event=self.event, crew_chief=self.user)
-        self.assertEqual(self.save(**sent)[1].datetime_start, local(day.year, day.month, day.day, 19))
+        self.assertEqual(self.save(**sent)[1].datetime_start, started)  # nor its crew chief: officers move it
 
 
 class PriceFieldTests(ViewTestCase):
