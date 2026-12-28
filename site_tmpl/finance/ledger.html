@@ -103,7 +103,7 @@
     {% if multibill_filter %}
         <div class="alert alert-info">
             Showing entries for the multi-bill
-            <a href="{% url 'finance:multibill-detail' multibill_filter.pk %}"><strong>{{ multibill_filter.display_name }}</strong></a>
+            {% if perms.events.bill_event %}<a href="{% url 'finance:multibill-detail' multibill_filter.pk %}"><strong>{{ multibill_filter.display_name }}</strong></a>{% else %}<strong>{{ multibill_filter.display_name }}</strong>{% endif %}
             and its {{ multibill_filter.events.all|length }} event{{ multibill_filter.events.all|length|pluralize }}, across every fiscal year.
             <a href="{% url 'finance:ledger' %}?{{ multibill_clear_querystring }}" class="alert-link">Clear</a>
         </div>
@@ -200,7 +200,7 @@
                                 {% if entry.linked_event %}
                                     <a href="{% url 'events:detail' entry.linked_event.pk %}">{{ entry.linked_event.event_name }}</a>
                                 {% elif entry.linked_multibill %}
-                                    <a href="{% url 'finance:multibill-detail' entry.linked_multibill.pk %}">{{ entry.linked_multibill.display_name }}</a>
+                                    {% if perms.events.bill_event %}<a href="{% url 'finance:multibill-detail' entry.linked_multibill.pk %}">{{ entry.linked_multibill.display_name }}</a>{% else %}{{ entry.linked_multibill.display_name }}{% endif %}
                                     <span class="lnl-tag" title="A payment for a multi-bill: each of its events is credited with its share">Multi-bill</span>
                                 {% elif entry.non_event_revenue_type %}
                                     {{ entry.non_event_revenue_type }}
@@ -216,14 +216,14 @@
                             <td data-col="spend_category">{{ entry.lnl_spend_category|or_dash }}</td>
                             <td data-col="fr_line">
                                 {% if entry.fr_line_target %}
-                                    <a href="{% url 'finance:fr-detail' entry.fr_line_target.funding_request.pk %}">
-                                        {{ entry.fr_line_target.label }}</a>
+                                    {% if perms.finance.view_fundingrequest %}<a href="{% url 'finance:fr-detail' entry.fr_line_target.funding_request.pk %}">{% endif %}
+                                        {{ entry.fr_line_target.label }}{% if perms.finance.view_fundingrequest %}</a>{% endif %}
                                 {% elif entry.funding_request %}
                                     {# SGA's own payment for a request or budget, not a draw on one of its lines. #}
-                                    <a href="{% url 'finance:fr-detail' entry.funding_request.pk %}"
+                                    <{% if perms.finance.view_fundingrequest %}a href="{% url 'finance:fr-detail' entry.funding_request.pk %}"{% else %}span{% endif %}
                                        title="{% if entry.funding_request.is_budget %}{% if entry.is_sga_return %}Money returned to SGA from this budget{% else %}SGA depositing this budget{% endif %}{% elif entry.is_sga_return %}Money SGA took back for this request{% else %}SGA reimbursing this request{% endif %}">
                                         {% if entry.funding_request.is_budget %}{% if entry.is_sga_return %}returned:{% else %}deposit for{% endif %}{% elif entry.is_sga_return %}taken back:{% else %}repays{% endif %}
-                                        {{ entry.funding_request.reference|default:entry.funding_request.name }}</a>
+                                        {{ entry.funding_request.reference|default:entry.funding_request.name }}</{% if perms.finance.view_fundingrequest %}a{% else %}span{% endif %}>
                                 {% else %}<span class="lnl-na">—</span>{% endif %}
                             </td>
                             <td data-col="project">

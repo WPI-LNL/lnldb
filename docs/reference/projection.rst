@@ -103,7 +103,8 @@ How it works
 - **An event's page** has *Attach to a film showing* in its *More* menu (``film_showing_views.event_film_showing``,
   ``change_filmshowing``), a list of the film showings with a night within 60 days of the event or none yet, soonest
   first, each with the days of its nights (``forms.EventFilmShowingForm``), and a link to every film showing, newest
-  first. The one it shows now is always listed. It is for an event of any kind, such as a quad film, attached where
+  first. The one it shows now is always listed. Only nights the viewer may see give their
+  day or count as near. It is for an event of any kind, such as a quad film, attached where
   it is booked; a night has *Change* beside its film showing. ``film_showings.attach`` renames an event still named
   ``Film TBD``, numbered one past the highest of the film showing's nights (``next_number``) and several attached at
   once soonest first, with its group and the showing rights on its bill while they say *Film TBD* too. Attaching also

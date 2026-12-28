@@ -19,6 +19,7 @@ from PIL import Image
 
 from data.images import compress
 from data.models import ClubDetails
+from data.templatetags.lnldb_tags import day
 from data.tests.util import ViewTestCase
 from events.models import BaseEvent, Category, EventKind, Organization, Service
 from events.states import State
@@ -683,6 +684,24 @@ class BulkFilmTests(ViewTestCase):
                 Night.objects.create(film_showing=FilmShowing.objects.create(title='Alien'), event=Event2019Factory(
                     datetime_start=start, datetime_end=start + datetime.timedelta(hours=2)))
         self.assertQueriesHold(url, add)
+
+    def test_the_event_page_gives_only_the_days_of_nights_they_may_see(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='change_filmshowing'),
+                                       Permission.objects.get(codename='view_events'))
+        start = timezone.now() + datetime.timedelta(days=10)
+        quad, hidden = (Event2019Factory(visibility=seen_by, datetime_start=start + datetime.timedelta(days=days),
+                                         datetime_end=start + datetime.timedelta(days=days, hours=2))
+                        for seen_by, days in ((Visibility.PUBLIC, 0), (Visibility.OFFICERS, 3)))
+        film_showing = FilmShowing.objects.create(title='Jaws')
+        Night.objects.create(film_showing=film_showing, event=hidden)
+        url = reverse('projection:event-film-showing', args=[quad.pk])
+        its_day = day(hidden.datetime_start)
+        self.assertNotContains(self.client.get(url), 'Jaws')
+        everything = self.client.get(url, {'every': 1})
+        self.assertContains(everything, "Jaws · 1 night you can&#x27;t see")
+        self.assertNotContains(everything, its_day)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        self.assertContains(self.client.get(url), 'Jaws · ' + its_day)
 
     def test_the_treasurer_hears_when_a_film_changes_a_reviewed_events_services(self):
         from django.core import mail

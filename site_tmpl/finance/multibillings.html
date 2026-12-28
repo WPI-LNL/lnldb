@@ -55,7 +55,7 @@
                                     <a href="{% url 'finance:multibill-paid' bill.pk %}?next={{ request.get_full_path|urlencode }}"
                                        class="btn btn-outline-secondary">Mark paid…</a>
                                 {% endif %}
-                                <a href="{% url 'finance:multibill-pdf' bill.pk %}" class="btn btn-link"><span class="bi bi-file-earmark"></span> Bill PDF</a>
+                                {% if perms.events.view_event_billing %}<a href="{% url 'finance:multibill-pdf' bill.pk %}" class="btn btn-link"><span class="bi bi-file-earmark"></span> Bill PDF</a>{% endif %}
                             </td>
                         </tr>
                     {% endfor %}

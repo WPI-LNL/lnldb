@@ -304,7 +304,9 @@ decks, copied by Duplicate, and kept as a private file under ``eventuploads/pict
 saved as WebP (``data.images.PrivatePictureField``). The site sends nothing about a call.
 
 Members (``events.view_events``) find published and open calls in the same list and read them; a card whose event, or
-all of whose group's events, they can't see is left off. While a call is open, those who may be a crew chief
+all of whose group's events, they can't see is left off. A group's card says only what members can see of the group: its
+times, clients and events leave the others out, and so do the departments and services only the others book
+(``calls.shown``). Its card warns exec of that. A group's picture opens for whoever can open the group. While a call is open, those who may be a crew chief
 (``crew.may_be_chief``) answer it (``CallAnswer``): a reply to each question (``CallReply``; ticked boxes one per line)
 and, for each card, what they ticked (``OptionAnswer``, none for a card left unticked). A card's questions stay folded
 until something on it is ticked, and a card with nothing to tick asks nothing. Its required questions are required only
@@ -317,12 +319,12 @@ Exec and AVPs (``events.see_crew_interest``) read the answers from the call's *A
 thing to tick, who ticked it, how many things each ticked in the whole call and their replies to that card's questions,
 with what helps to choose, as on Crew wanted (``calls.helps_to_choose``): how many times each was crew chief of that
 department on an event now over, their valid trainings, and what else they are on or coming to that week; then each
-person's whole answer. *All calls* shows AVPs the closed calls too, with a link to their answers. Home's *Crew wanted*
+person's whole answer. Someone who can't see every event finds there only the cards members see. *All calls* shows AVPs the closed calls too, with a link to their answers. Home's *Crew wanted*
 section, in the Vice President's block, counts the answers to each open call above its rows. *Make crew chief*
 (``calls.give``, which takes ``events.assign_positions``, on the event for an event) makes one of those who ticked it
 crew chief of that department with its role: it fills a wanted chief row in the department if there is one, and someone
 already in the department keeps their row, made chief (``interest.assign``). On a group it goes on the group's crew,
-which copies to each of its events. Someone who can't be a crew chief is refused, and an event that isn't confirmed
+which copies to each of its events, so it takes seeing them all. Someone who can't be a crew chief is refused, and an event that isn't confirmed
 warns. Nobody is told unless *Tell them now* is ticked, which sends the usual crew notice; exec tells people.
 
 **GBM slides** (``events/decks.py``, ``docs/plans/gbm-slides.md``) are decks for each general body meeting, under
@@ -338,7 +340,8 @@ name or *Crew chief wanted*, and the role after it when there is one (a split de
 still wanting a chief takes the pitch of the event's newest card in a call that was published. A chief is named by first
 and last name, never a nickname. Overrides replace the name, when, where, a department's chief line or the picture, or
 hide the picture, the pitches, the services or a department, until cleared. A canceled event's slide says *Canceled*.
-The deck page warns exec of an event called off, over, hidden from members, deleted, or in the deck both alone and as
+A group's slide leaves out the events members can't see yet, for exec too, since exec shows the deck at the meeting.
+The deck page warns exec of an event called off, over, hidden from members (or part of a group that is), deleted, or in the deck both alone and as
 its group, and of a slide that doesn't fit even at the smallest type (``slides.fits``).
 
 Since the slides are pasted into PowerPoint, each download notes what its slides said (``DeckSlide.downloaded``, a
@@ -600,8 +603,8 @@ the event's end has passed, a line out and not back puts "N not back" on the Gea
 ``crew.still_out``) and a warning above its lines, until it is closed or called off. Any kind can carry terms printed under the total
 on its estimates, quotes and bills (``EventKind.quote_terms``, in the admin); the Rental kind is seeded with one saying
 the renter answers for lost or damaged gear (migration 0088). Copying a pull list keeps prices only onto a kind priced
-item by item, and works out how many weeks or days again from the new dates. Someone who may not set prices copies the
-lines without them.
+item by item, and works out how many weeks or days again from the new dates. Someone who may not set prices, or
+doesn't see what the gear costs on the event copied from, copies the lines without them.
 
 **Prices freeze** (``events/pricing.py``) when a quote is made, or else when the event is billed, alone or on a
 multi-bill. Each service, extra, fee and discount keeps its price or percentage on its own row, and the rental fee's

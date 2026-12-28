@@ -8,6 +8,7 @@ from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 from PIL import Image
 
 from accounts.models import User
@@ -139,6 +140,25 @@ class DeckTests(DeckCase):
         self.assertEqual(Image.open(io.BytesIO(response.content)).size, (1920, 1080))
         self.assertOk(self.client.get(reverse('events:deck-slide-image', args=[hidden.pk])), 404)
         self.assertOk(self.client.get(reverse('events:deck-zip', args=[self.deck.pk])), 403)
+
+    def test_a_groups_slide_has_only_the_events_members_can_see(self):
+        group = EventGroup.objects.create(name='Fest')
+        self.show('First day', group=group, services=[self.sound])
+        second = self.show('Second day', days=11, group=group, services=[self.lights], visibility='officers')
+        slide = decks.add(self.deck, group=group)
+        slide.list_parts = True
+        slide.save()
+
+        def said():
+            shown = decks.slide(DeckSlide.objects.get(pk=slide.pk))
+            return [part.split(' · ')[0] for part in shown['parts']], [str(each['department']) for each in shown['departments']]
+        self.assertEqual(said(), (['First day'], ['Sound']))
+        self.assertContains(self.client.get(self.deck.get_absolute_url()), escape(calls.PART_HIDDEN % 1))
+        image = reverse('events:deck-slide-image', args=[slide.pk])
+        before = self.client.get(image)['ETag']
+        Event2019.objects.filter(pk=second.pk).update(visibility='members')
+        self.assertEqual(said(), (['First day', 'Second day'], ['Sound', 'Lighting']))
+        self.assertNotEqual(self.client.get(image)['ETag'], before)
 
     def test_a_deck_asks_no_more_for_more_slides(self):
         def add(number):

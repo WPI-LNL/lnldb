@@ -145,18 +145,18 @@
                                         <td data-label="Routing">
                                             {% if entry.is_revenue %}
                                                 {% if entry.linked_event %}{{ entry.linked_event.event_name }}
-                                                {% elif entry.linked_multibill %}<a href="{% url 'finance:multibill-detail' entry.linked_multibill.pk %}">{{ entry.linked_multibill.display_name }}</a> <span class="lnl-tag">Multi-bill</span>
+                                                {% elif entry.linked_multibill %}{% if perms.events.bill_event %}<a href="{% url 'finance:multibill-detail' entry.linked_multibill.pk %}">{{ entry.linked_multibill.display_name }}</a>{% else %}{{ entry.linked_multibill.display_name }}{% endif %} <span class="lnl-tag">Multi-bill</span>
                                                 {% else %}{{ entry.non_event_revenue_type }}{% endif %}
                                                 {% if entry.fund_source %}
                                                     <span class="text-body-secondary">&middot; into {{ entry.fund_source }}</span>
                                                 {% endif %}
                                                 {% if entry.funding_request %}
                                                     <span class="text-body-secondary">&middot; {% if entry.funding_request.is_budget %}deposit for{% else %}repays{% endif %}
-                                                        <a href="{% url 'finance:fr-detail' entry.funding_request.pk %}">{{ entry.funding_request.reference|default:entry.funding_request.name }}</a></span>
+                                                        {% if perms.finance.view_fundingrequest %}<a href="{% url 'finance:fr-detail' entry.funding_request.pk %}">{{ entry.funding_request.reference|default:entry.funding_request.name }}</a>{% else %}{{ entry.funding_request.reference|default:entry.funding_request.name }}{% endif %}</span>
                                                 {% endif %}
                                             {% elif entry.is_sga_return %}
                                                 {% if entry.funding_request.is_budget %}Returned to SGA from{% else %}SGA took back money for{% endif %}
-                                                <a href="{% url 'finance:fr-detail' entry.funding_request.pk %}">{{ entry.funding_request.reference|default:entry.funding_request.name }}</a>
+                                                {% if perms.finance.view_fundingrequest %}<a href="{% url 'finance:fr-detail' entry.funding_request.pk %}">{{ entry.funding_request.reference|default:entry.funding_request.name }}</a>{% else %}{{ entry.funding_request.reference|default:entry.funding_request.name }}{% endif %}
                                             {% else %}
                                                 {{ entry.lnl_spend_category|or_dash }}
                                                 {% if entry.fr_line_target %}

@@ -15,6 +15,7 @@ from django.core import management
 from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
+from reversion import create_revision
 from reversion.models import Version
 
 from access.models import Access, AccessReason, AccessRequest, TempCard, TempCardLog
@@ -284,6 +285,12 @@ class SharedPieceTests(ViewTestCase):
         page = self.client.get(reverse('admin:access_accessrequest_change', args=[request.pk]))
         self.assertContains(page, request.download_name)
         self.assertNotContains(page, request.file.name)
+        with create_revision():
+            request.save()
+        version = Version.objects.get_for_object(request).get()
+        self.assertOk(self.client.get(reverse('admin:access_accessrequest_revision', args=[request.pk, version.pk])))
+        self.user.user_permissions.set(Permission.objects.filter(codename='add_accessrequest'))
+        self.assertOk(self.client.get(reverse('admin:access_accessrequest_add')))
 
     def test_the_log_says_what_was_changed_in_words(self):
         entry = LogEntry.objects.create(

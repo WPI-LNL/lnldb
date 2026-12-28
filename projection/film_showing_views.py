@@ -161,8 +161,8 @@ def event_film_showing(request, pk):
     event = get_object_or_404(visible_to(request.user, BaseEvent.objects.all()), pk=pk)
     current = Night.objects.filter(event=event).select_related('film_showing').first()
     current = current.film_showing_id if current else None
-    form = EventFilmShowingForm(request.POST or None, initial={'film_showing': current}, event=event,
-                                every=bool(request.GET.get('every')), current=current)
+    form = EventFilmShowingForm(request.POST or None, initial={'film_showing': current}, user=request.user,
+                                event=event, every=bool(request.GET.get('every')), current=current)
     if request.method == 'POST' and form.is_valid():
         film_showing = form.cleaned_data['film_showing']
         film_showings.attach(film_showing, [event], request.user)

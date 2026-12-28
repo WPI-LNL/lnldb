@@ -7,6 +7,7 @@ from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from data.tests.util import ViewTestCase
 from events import calls
@@ -309,6 +310,50 @@ class AnswerTests(ViewTestCase):
         Event2019.objects.filter(pk=self.event.pk).update(visibility='officers')
         self.assertNotContains(self.client.get(self.page), 'Concert')
         self.assertOk(self.client.get(self.event.picture.url), 403)
+
+    def test_a_groups_card_has_only_the_events_members_can_see(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='see_crew_interest'))
+        lights = CategoryFactory.create(name='Lighting', order=2)
+        group = EventGroup.objects.create(name='Example weekend', picture=SimpleUploadedFile('stage.gif', GIF, 'image/gif'))
+        start = timezone.now() + 10 * DAY
+        days = [Event2019Factory.create(
+            event_name=name, state=State.CONFIRMED, datetime_start=start, datetime_end=start + DAY / 8, group=group,
+            visibility=visibility) for name, visibility in (('First day', 'members'), ('Second day', 'officers'))]
+        for day, department in zip(days, (self.sound, lights)):
+            ServiceInstanceFactory.create(event=day, service=ServiceFactory.create(category=department,
+                                                                                   longname='%s rig' % department))
+        option = calls.add(self.call, group=group)
+        calls.move(self.call, CrewCall.PUBLISHED)
+        calls.move(self.call, CrewCall.OPEN)
+        sound, lighting = option.choices.all()
+        OptionAnswer.objects.create(answer=CallAnswer.objects.create(call=self.call, person=UserFactory.create()),
+                                    option=option).choices.add(sound, lighting)
+        answers = reverse('events:call-answers', args=[self.call.pk])
+        given = '<h4 class="lnl-call-pick-title">Lighting'
+        self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
+        self.assertNotContains(self.client.get(answers), given)
+        give = {'choice': sound.pk, 'person': self.user.pk}
+        self.assertOk(self.client.post(answers, give), 403)  # it would go on every event of the group
+        for left_out in ('Second day', 'Lighting rig', 'value="%d"' % lighting.pk):
+            self.assertNotContains(self.client.get(self.page), left_out)
+        self.assertContains(self.client.get(self.page), 'First day · ')
+        self.assertOk(self.client.get(group.picture.url), binary=True)
+        self.post(**{'o%d' % option.pk: [lighting.pk]})
+        self.assertFalse(CallAnswer.objects.filter(person=self.user).exists())
+
+        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        self.assertContains(self.client.get(answers), given)
+        self.assertRedirects(self.client.post(answers, give), answers + '#option-%d' % option.pk)
+        self.assertNotContains(self.client.get(self.page), 'Second day')  # as members see it
+        self.user.user_permissions.add(Permission.objects.get(codename='make_crew_calls'))
+        page = self.client.get(self.call.get_absolute_url())
+        self.assertContains(page, 'Second day · ')
+        self.assertContains(page, escape(calls.PART_HIDDEN % 1))
+
+        self.user.user_permissions.remove(*Permission.objects.filter(codename__in=('view_hidden_event', 'make_crew_calls')))
+        Event2019.objects.filter(pk=days[0].pk).update(visibility='officers')
+        self.assertNotContains(self.client.get(answers), 'Example weekend')
+        self.assertOk(self.client.get(group.picture.url), 403)
 
     def test_a_card_added_after_answering_is_marked(self):
         calls.move(self.call, CrewCall.PUBLISHED)

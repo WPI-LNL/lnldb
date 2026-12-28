@@ -15,7 +15,7 @@
         <div class="col-md-5">
             {% if entry.encumbrance and txn %}
                 <div class="alert alert-info">
-                    Encumbered as a line of <a href="{{ entry.encumbrance.get_absolute_url }}">{{ entry.encumbrance }}</a>.
+                    Encumbered as a line of {% if perms.finance.edit_subledger %}<a href="{{ entry.encumbrance.get_absolute_url }}">{{ entry.encumbrance }}</a>{% else %}{{ entry.encumbrance }}{% endif %}.
                 </div>
             {% endif %}
             {% if entry.refund_of %}
@@ -78,7 +78,7 @@
                     <div class="card-header"><h2 class="card-title">Encumbrance</h2></div>
                     <div class="card-body">
                         <p class="mb-0">
-                            {% if entry.encumbrance %}A line of <a href="{{ entry.encumbrance.get_absolute_url }}">{{ entry.encumbrance }}</a>. {% endif %}Pending
+                            {% if entry.encumbrance %}A line of {% if perms.finance.edit_subledger %}<a href="{{ entry.encumbrance.get_absolute_url }}">{{ entry.encumbrance }}</a>{% else %}{{ entry.encumbrance }}{% endif %}. {% endif %}Pending
                             until its Workday line is matched in the <a href="{% url 'finance:queue' %}">queue</a>, under <em>Already encumbered?</em>.
                         </p>
                     </div>
@@ -90,7 +90,7 @@
                 <div class="card">
                     <div class="card-header">
                         <h2 class="card-title">Payment for a multi-bill</h2>
-                        <a href="{% url 'finance:multibill-detail' entry.linked_multibill.pk %}">{{ entry.linked_multibill.display_name }}</a>
+                        {% if perms.events.bill_event %}<a href="{% url 'finance:multibill-detail' entry.linked_multibill.pk %}">{{ entry.linked_multibill.display_name }}</a>{% else %}{{ entry.linked_multibill.display_name }}{% endif %}
                     </div>
                     <div class="card-body">
                         <p class="text-body-secondary">Each event on the bill is credited with its share of this payment, by price, as the bill is split. Client type: {{ entry.client_type_display }}.</p>

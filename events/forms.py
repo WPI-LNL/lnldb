@@ -35,6 +35,7 @@ from data.forms import (DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
 from data.images import a_picture_we_keep
 from data.since_opened import SinceOpened, mark
 from data.templatetags.lnldb_tags import format_range
+from events import calls
 from events.fields import GroupedModelChoiceField, WorkdayFundField, keep_fund
 from events.models import (DAYS_OF_WEEK, BaseEvent, CalendarNote, CallChoice, CallOption, CallQuestion, Category, CCReport,
                            ClientCategory, CrewNote, CrewSignup, Discount, Event, Event2019, EventAttachment,
@@ -2622,7 +2623,7 @@ class CallAnswerForm(forms.Form):
             mine = picked.get(option.pk)
             self.fields['o%d' % option.pk] = forms.MultipleChoiceField(
                 label="Crew chief for", required=False, widget=forms.CheckboxSelectMultiple,
-                choices=[(choice.pk, str(choice)) for choice in option.choices.all()])
+                choices=[(choice.pk, str(choice)) for choice in calls.choices_of(option)])
             self.initial['o%d' % option.pk] = [choice.pk for choice in mine.choices.all()] if mine else []
             for question in option.questions.all():
                 add(question, False)

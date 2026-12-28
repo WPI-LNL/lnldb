@@ -20,7 +20,7 @@ announce it yourself.
 
 Once a call is published, `Crew wanted` sends people to it for its events' crew chiefs, until it closes.
 
-An event members can't see yet is left off their page until they can. The card warns you.
+An event members can't see yet is left off their page until they can, and so is that part of a group. The card warns you.
 
 You can add an event while the call is open. Removing one, or a department or question on it, also deletes what members
 answered about it.
@@ -42,7 +42,8 @@ Make the slides for a meeting
    `Overrides` replaces what the event says until you clear it.
 4. Click `Share with members` when they can look, and `Full screen` to show it at the meeting.
 
-The rest of a slide comes from the event each time it is opened, so fix a wrong time or crew chief on the event.
+The rest of a slide comes from the event each time it is opened, so fix a wrong time or crew chief on the event. A
+group's slide leaves out its events that members can't see yet, even when you look at it.
 
 `Download for PowerPoint` gives a picture of each slide members can see. If an event changes after that, its slide is
 marked, and `Download changed slides only` gets just those.

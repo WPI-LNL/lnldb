@@ -73,7 +73,7 @@
                     {% endif %}
                     {% for card in answer.cards %}
                         <h3 class="lnl-call-pick-title mt-3">{{ card.option }}</h3>
-                        <p class="mb-1">{% for choice in card.choices.all %}{{ choice }}{% if not forloop.last %} · {% endif %}{% empty %}Ticked nothing{% endfor %}</p>
+                        <p class="mb-1">{% for choice in card.ticked %}{{ choice }}{% if not forloop.last %} · {% endif %}{% empty %}Ticked nothing{% endfor %}</p>
                         {% for reply in card.extra %}<p class="mb-1"><span class="text-body-secondary">{{ reply.question.text }}</span> {{ reply.text|linebreaksbr|default:"No answer" }}</p>{% endfor %}
                     {% endfor %}
                 </div>

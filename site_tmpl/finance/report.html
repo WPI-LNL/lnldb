@@ -96,7 +96,7 @@
                     </select>
                 </div>
                 <button type="submit" class="btn btn-outline-secondary">Show</button>
-                {% if fr %}<a href="{% url 'finance:fr-detail' fr.pk %}" class="btn btn-link">Open the request</a>{% endif %}
+                {% if fr and perms.finance.view_fundingrequest %}<a href="{% url 'finance:fr-detail' fr.pk %}" class="btn btn-link">Open the request</a>{% endif %}
             </form>
         {% endif %}
         <p class="text-body-secondary d-print-none">
@@ -120,7 +120,7 @@
                     </select>
                 </div>
                 <button type="submit" class="btn btn-outline-secondary">Show</button>
-                {% if budget %}<a href="{% url 'finance:fr-detail' budget.pk %}" class="btn btn-link">Open the budget</a>{% endif %}
+                {% if budget and perms.finance.view_fundingrequest %}<a href="{% url 'finance:fr-detail' budget.pk %}" class="btn btn-link">Open the budget</a>{% endif %}
             </form>
         {% endif %}
         <p class="text-body-secondary d-print-none">

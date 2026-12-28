@@ -108,7 +108,9 @@ def read_document(request, document_id):
 @login_required
 def accept_document(request, document_id):
     """Record that the client accepted a quote. It tells exec and changes nothing else."""
-    document = get_object_or_404(Document, pk=document_id, kind=Document.Kind.QUOTE)
+    # One answer at a time, so a form sent twice at once records it and tells exec once
+    rows = Document.objects.select_for_update() if request.method == 'POST' else Document.objects
+    document = get_object_or_404(rows, pk=document_id, kind=Document.Kind.QUOTE)
     if not _sends(request.user, document.about):
         raise PermissionDenied
     if document.accepted_on or not document.is_latest:

@@ -71,7 +71,9 @@ def ask(request, position_id=None, event_id=None):
 @permission_required('events.see_crew_interest', raise_exception=True)
 def choose(request, position_id):
     """Who asked for a wanted row, with what helps to choose, and giving it to one of them."""
-    position = get_object_or_404(Position, pk=position_id, event__isnull=False)
+    # One answer at a time, so two people choosing at once can't both be told theirs has it
+    rows = Position.objects.select_for_update() if request.method == 'POST' else Position.objects
+    position = get_object_or_404(rows, pk=position_id, event__isnull=False)
     if not can_view(request.user, position.event):
         raise PermissionDenied
     assigns = request.user.has_perm('events.assign_positions', position.event)

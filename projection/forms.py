@@ -9,7 +9,7 @@ from crispy_forms.layout import HTML, Field, Layout, Submit
 from django import forms
 from django.forms.models import inlineformset_factory
 from django.db import transaction
-from django.db.models import F, Min, Prefetch, Q
+from django.db.models import Count, F, Min, Prefetch, Q
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
@@ -22,6 +22,7 @@ from events.making import prepare, settle
 from events import terms
 from events.models import Event2019, EventGroup, EventKind, Location, Service, Term
 from events.states import State
+from events.visibility import visible_to
 from events.workflow import move
 from projection import film_showings
 from projection.models import FilmShowing, PitInstance, PITLevel, Projectionist, PitRequest, Night
@@ -463,24 +464,31 @@ NEAR_DAYS = 60
 
 
 class FilmShowingChoiceField(forms.ModelChoiceField):
-    """A film showing with the days of its nights, so the same film shown in two years reads differently."""
+    """A film showing with the days of the nights the viewer may see, so the same film shown in two years reads
+    differently."""
 
     def label_from_instance(self, film_showing):
         days = [day(night.event.datetime_start) for night in film_showing.nights.all()]
         if len(days) > 3:
             days = days[:3] + ['%d more' % (len(days) - 3)]
-        return ' · '.join([str(film_showing)] + (days or ['no nights yet']))
+        if not days:
+            n = film_showing.count
+            days = ["%d night%s you can't see" % (n, '' if n == 1 else 's') if n else 'no nights yet']
+        return ' · '.join([str(film_showing)] + days)
 
 
 class EventFilmShowingForm(forms.Form):
     """The film an event shows, chosen on the event's page: those with a night near it or none yet, soonest first, or
-    with ``every``, all of them, newest first. The one it shows now is always offered."""
+    with ``every``, all of them, newest first. The one it shows now is always offered. Only the nights ``user`` may see
+    count as near it, set the order and give their day."""
     film_showing = FilmShowingChoiceField(queryset=FilmShowing.objects.none())
 
-    def __init__(self, *args, event=None, every=False, current=None, **kwargs):
+    def __init__(self, *args, user, event=None, every=False, current=None, **kwargs):
         super().__init__(*args, **kwargs)
-        shown = FilmShowing.objects.annotate(first=Min('nights__event__datetime_start')).prefetch_related(
-            Prefetch('nights', queryset=Night.objects.select_related('event').order_by('event__datetime_start')))
+        seen = visible_to(user, Night.objects.all(), 'event__')
+        shown = FilmShowing.objects.annotate(
+            first=Min('nights__event__datetime_start', filter=Q(nights__in=seen)), count=Count('nights', distinct=True)
+        ).prefetch_related(Prefetch('nights', queryset=seen.select_related('event').order_by('event__datetime_start')))
         field = self.fields['film_showing']
         if every:
             field.queryset = shown.order_by(F('first').desc(nulls_first=True), 'title')
@@ -488,7 +496,8 @@ class EventFilmShowingForm(forms.Form):
         else:
             near = (event.datetime_start - datetime.timedelta(days=NEAR_DAYS),
                     event.datetime_start + datetime.timedelta(days=NEAR_DAYS))
-            field.queryset = shown.filter(Q(nights__isnull=True) | Q(nights__event__datetime_start__range=near)
+            field.queryset = shown.filter(Q(nights__isnull=True)
+                                          | Q(nights__in=seen, nights__event__datetime_start__range=near)
                                           | Q(pk=current)).distinct().order_by(F('first').asc(nulls_last=True), 'title')
             field.help_text = format_html(
                 'Those with a night within {} days of this event, or none yet. <a href="?every=1">Show every film '

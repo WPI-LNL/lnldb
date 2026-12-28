@@ -30,7 +30,8 @@ from finance.calculators import (bill_payments, billing_totals, event_financials
                                  multibill_income, received_by_event, revenue_by_source)
 from finance.forms import ReconcileForm
 from events.tests.generators import mark, UserFactory
-from finance.models import Billing, MultiBilling, ParsedTransaction, TransactionStatus
+from finance.models import (Billing, FRLineItem, FundingRequest, MultiBilling, ParsedTransaction,
+                            TransactionStatus)
 from finance.suggestions import EXPORT, GUESS, MEMO, suggest_all
 from finance.tests.test_bill_payments import filed, payment
 from finance.tests.test_billing_page import show
@@ -344,3 +345,46 @@ class RefusedBeforeAnythingIsSaidTests(MultibillFixture, CacheResetMixin, TestCa
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 403)
                 self.assert_says_nothing(response)
+
+
+class LinkTests(MultibillFixture, CacheResetMixin, FinanceViewTestCase):
+    """ A link to a page shows only to someone the page opens for; anyone else reads the same words without it. """
+
+    def setUp(self):
+        super().setUp()
+        self.grant('view_subledger')
+        self.build()
+
+    def assertLinks(self, pages, to, words, codename):
+        """ Each of ``pages`` says ``words``, and links to ``to`` only once the reader has ``codename``. """
+        link = 'href="%s"' % to
+        for page in pages:
+            with self.subTest(page):
+                self.assertNotContains(self.client.get(page), link)
+                self.assertContains(self.client.get(page), words)
+        self.grant(codename)
+        for page in pages:
+            with self.subTest(page, granted=codename):
+                self.assertContains(self.client.get(page), link)
+
+    def test_a_multi_bill(self):
+        entry = self.linked()
+        self.assertLinks([reverse('finance:ledger') + '?multibill=%s' % self.bill.pk,
+                          reverse('finance:entry-detail', args=[entry.pk]),
+                          reverse('finance:txn-detail', args=[entry.parent_transaction_id])],
+                         reverse('finance:multibill-detail', args=[self.bill.pk]), 'Fall films', 'bill_event')
+
+    def test_a_funding_request(self):
+        request = FundingRequest.objects.create(name='A Term Films', fiscal_year=2026)
+        FRLineItem.objects.create(funding_request=request, name='Fixtures', amount_awarded=Decimal('300.00'))
+        entry = self.linked(linked_multibill=None, funding_request=request)
+        self.assertLinks([reverse('finance:ledger') + '?fy=all', reverse('finance:dashboard') + '?fy=2026',
+                          reverse('finance:txn-detail', args=[entry.parent_transaction_id]),
+                          reverse('finance:report', args=['fr-report-form']) + '?fy=2026&fr=%s' % request.pk],
+                         reverse('finance:fr-detail', args=[request.pk]), 'A Term Films', 'view_fundingrequest')
+
+    def test_a_multi_bills_pdf(self):
+        self.grant('bill_event')
+        self.assertLinks([reverse('finance:multibill-list') + '?fy=2026',
+                          reverse('finance:multibill-detail', args=[self.bill.pk])],
+                         reverse('finance:multibill-pdf', args=[self.bill.pk]), 'Fall films', 'view_event_billing')

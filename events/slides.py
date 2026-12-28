@@ -77,7 +77,7 @@ def _picture(picture):
     try:
         with picture.open('rb') as handle:
             return ImageOps.fit(ImageOps.exif_transpose(Image.open(handle)).convert('RGB'), (PHOTO, HEIGHT))
-    except (OSError, ValueError):
+    except (OSError, ValueError, Image.DecompressionBombError):
         return None
 
 

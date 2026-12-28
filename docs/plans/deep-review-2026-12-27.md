@@ -15,6 +15,8 @@ Six readers, one for each part of the code, in every sweep: crew chief calls, sl
 - Sweep 2, speed: done. 5,679 tests, the same three failing. No migration. Measured on SQLite only.
 - Sweep 3, structure: done. 5,679 tests, the same three failing. No migration.
 - Sweep 4, documentation: done. 5,679 tests, the same three failing. The docs build with no warnings. No migration.
+- `claudes-plan` merged in again after sweep 4: Phases 5 and 6 of crew chief calls. Six files conflicted; both sides are kept.
+- Sweep 5, security and permissions: done. 5,690 tests, the same three failing. No migration. Details are in the private file.
 
 ## Fixed
 
@@ -98,3 +100,12 @@ Nothing people see or do changed. The call and slide pages (161 addresses and pe
 - Examples in finance's comments, docs and tests use invented names and figures.
 
 **Pictures to take again,** since buttons have new names: `meetings/email-list.png`, `meetings/email-form.png` and `bulk-films.png`.
+
+### Sweep 5: Security and permissions
+
+Every new or changed route was asked as each kind of person, from signed out to superuser and a deactivated account. Details are in the private file, which git ignores.
+
+- **Calls and slides** follow the events each person can see, card by card, and tell exec when a group has events members can't see yet.
+- **Finance and analytics** show a link only to someone who can open it.
+- **Two answers at once,** on who gets a crew spot or on recording an accepted quote, no longer both go through.
+- **Admin:** the clients list and access requests follow the pattern of the other lists.

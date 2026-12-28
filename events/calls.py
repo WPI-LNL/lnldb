@@ -4,7 +4,8 @@ about a call.
 
 Making and changing calls takes ``events.make_crew_calls`` (the Officer group). Members (``events.view_events``) read
 a call once it is published, and those who may be a crew chief (``crew.may_be_chief``) answer it while it is open. A
-card whose event members can't see is left off their view. Seeing the answers takes ``events.see_crew_interest``, as
+card whose event members can't see is left off their view, and a group's card says nothing of its events they can't
+see. Exec, who makes calls, sees every event in one. Seeing the answers takes ``events.see_crew_interest``, as
 Crew wanted does.
 """
 from itertools import groupby
@@ -138,6 +139,11 @@ def events_of(option):
     return events_in(item_of(option))
 
 
+def listed(events):
+    """Of some events, those members can see."""
+    return [each for each in events if each.visibility in LISTED]
+
+
 def summary(events):
     """What a card and a slide both say of their events: ``starts`` and ``ends``, ``clients`` by name, and whether all
     are ``confirmed`` or all are ``off`` (called off)."""
@@ -168,7 +174,11 @@ def add(call, event=None, group=None):
 def members_see(option):
     """Whether members can see the option's event, or any of its group's: until they can, it is left off their view of
     the call."""
-    return any(each.visibility in LISTED for each in events_of(option))
+    return bool(listed(events_of(option)))
+
+
+#: What exec is told of a group with some events members can't see, on its card and its slide.
+PART_HIDDEN = "Members can't see %d of its events yet, so what they see leaves that out."
 
 
 def warnings(option):
@@ -180,6 +190,8 @@ def warnings(option):
     elif not members_see(option):
         found.append("Members can't see %s yet, so it is left off their view of the call." % (
             'this event' if option.event_id else "this group's events"))
+    elif len(listed(events)) < len(events):
+        found.append(PART_HIDDEN % (len(events) - len(listed(events))))
     if events and all(each.state in OFF for each in events):
         found.append("Called off. Its card says so; remove it if it shouldn't be shown.")
     elif any(each.state not in AGREED for each in events):
@@ -199,12 +211,12 @@ def span(starts, ends, end_time=True):
     return text + ' to ' + formats.date_format(ends, 'g:i A') if end_time and ends > starts else text
 
 
-def parts_of(item):
+def parts_of(item, events=None):
     """The lines a card or a slide lists under an event: each of its parts shown on the calendar, with its time and its
-    place when that isn't the event's; or for a group, each of its events that isn't called off."""
+    place when that isn't the event's; or for a group, each of its events that isn't called off, or only ``events``."""
     if isinstance(item, EventGroup):
         return ['%s · %s' % (each.event_name, span(each.datetime_start, each.datetime_end))
-                for each in events_in(item)]
+                for each in (events_in(item) if events is None else events)]
     if not isinstance(item, BaseEvent):
         return []
     return [' · '.join([part.name, span(part.start, part.end)] +
@@ -218,6 +230,12 @@ def picture_of(item):
     return picture or None
 
 
+def choices_of(option):
+    """What can be ticked on a card, without what ``shown`` left out."""
+    departments, _ = getattr(option, 'left_out', ((), ()))
+    return [choice for choice in option.choices.all() if choice.department_id not in departments]
+
+
 def card(option):
     """What an option's card shows: its ``summary``, and ``option``, ``item`` (its event or group), ``events``,
     ``place``, ``choices``, ``services``, ``departments``, ``parts`` (``parts_of``), ``picture`` (the event's or
@@ -226,10 +244,11 @@ def card(option):
     tick. For a list of them, ``load`` first."""
     item = item_of(option)
     events = events_in(item)
-    services = sorted(option.services.all(), key=lambda service: (
+    _, left_out = getattr(option, 'left_out', ((), ()))
+    services = sorted((service for service in option.services.all() if service.pk not in left_out), key=lambda service: (
         service.category.order, service.category.name.lower(), service.longname.lower()))
     by_department = {department: list(rows) for department, rows in groupby(services, key=lambda row: row.category)}
-    choices = list(option.choices.all())
+    choices = choices_of(option)
     for choice in choices:
         choice.booked = by_department.pop(choice.department, [])
     return {
@@ -248,9 +267,27 @@ def may_answer(user, call):
     return call.state == CrewCall.OPEN and user.has_perm('events.view_events') and crew.may_be_chief(user)
 
 
+def sees_all(user):
+    """Whether someone sees every event in a call: whoever makes calls, and whoever sees every event."""
+    return user.has_perm(MAKES) or user.has_perm('events.view_hidden_event')
+
+
 def shown(options):
-    """The cards members see: those whose event, or one of whose group's events, they can see."""
-    return [option for option in options if members_see(option)]
+    """The cards members see, of those ``load`` gave: those whose event, or one of whose group's events, they can see. A
+    group keeps only the events they can see, and its card loses the departments and services (``left_out``) that only
+    its others book."""
+    found = [option for option in options if members_see(option)]
+    part = [option for option in found if option.group_id and len(listed(events_of(option))) < len(events_of(option))]
+    prefetch_related_objects([each for option in part for each in events_of(option)], 'serviceinstance_set__service')
+    for option in part:
+        seen = listed(events_of(option))
+        kept, others = (
+            [line.service for each in some for line in each.serviceinstance_set.all()]
+            for some in (seen, [each for each in events_of(option) if each not in seen]))
+        option.left_out = ({service.category_id for service in others} - {service.category_id for service in kept},
+                           {service.pk for service in others} - {service.pk for service in kept})
+        option.group.loaded_events = seen
+    return found
 
 
 def readable_calls(user):
@@ -337,17 +374,20 @@ def give(choice, person, tell=False):
         return row
 
 
-def results(call):
-    """What exec chooses from: every answer with its person, ``ticks`` (how many choices they ticked in the whole
-    call), ``about``, their replies to the call's questions, and ``cards`` (what they ticked on each, with ``extra``,
-    their replies to its questions); and ``by_choice``,
+def results(call, options):
+    """What exec chooses from, on the cards in ``options``: every answer with its person, ``ticks`` (how many choices
+    they ticked in all), ``about``, their replies to the call's questions, and ``cards`` (what they ``ticked`` on each,
+    with ``extra``, their replies to its questions); and ``by_choice``,
     each choice's answers, first come first."""
     answers = list(call.answers.select_related('person').prefetch_related(
         'replies__question', 'options__choices__department', 'options__option__event', 'options__option__group'))
+    offered = {option.pk: {choice.pk for choice in choices_of(option)} for option in options}
     by_choice = {}
     for answer in answers:
-        answer.cards = list(answer.options.all())
-        answer.ticks = sum(len(card.choices.all()) for card in answer.cards)
+        answer.cards = [card for card in answer.options.all() if card.option_id in offered]
+        for card in answer.cards:
+            card.ticked = [choice for choice in card.choices.all() if choice.pk in offered[card.option_id]]
+        answer.ticks = sum(len(card.ticked) for card in answer.cards)
         answer.about = [reply for reply in answer.replies.all() if reply.question.option_id is None]
         extra = {}
         for reply in answer.replies.all():
@@ -355,7 +395,7 @@ def results(call):
                 extra.setdefault(reply.question.option_id, []).append(reply)
         for card in answer.cards:
             card.extra = extra.get(card.option_id, [])
-            for choice in card.choices.all():
+            for choice in card.ticked:
                 by_choice.setdefault(choice.pk, []).append((answer, card))
     return answers, by_choice
 

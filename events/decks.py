@@ -3,7 +3,8 @@ them and writes a line on any; everything else on a slide is read from the event
 (``events/slides.py``), so it can't be mistyped or go out of date on the site.
 
 Making and changing decks takes ``events.make_slide_decks`` (the Officer group). Members (``events.view_events``) see a
-deck once it is shared, without the slides of events they can't see.
+deck once it is shared, without the slides of events they can't see. A group's slide says only what members can see of
+it, to exec too: exec shows the deck at the meeting.
 """
 import copy
 import hashlib
@@ -14,10 +15,9 @@ from django.db.models import Count, Q
 from django.utils import formats, timezone
 
 from events import calls, crew
-from events.calls import events_in, item_of
+from events.calls import item_of, listed
 from events.models import BaseEvent, CallOption, Category, CrewCall, DeckSlide, EventGroup, Position, SlideDeck
 from events.states import OFF
-from events.visibility import LISTED
 
 MAKES = 'events.make_slide_decks'
 GENERAL_MEETING = 'General'  # the meeting type of the GBM
@@ -46,6 +46,13 @@ def next_gbm_title():
     return 'GBM %s' % formats.date_format(timezone.localtime(meeting.datetime), 'M j') if meeting else ''
 
 
+def events_in(item):
+    """The events a slide speaks for: its event, or the group's that members can see. Until they can see one, all of them,
+    and only exec sees the slide."""
+    events = calls.events_in(item)
+    return listed(events) or events
+
+
 def load(slides):
     """A deck's slides as a list, with everything ``slide`` and ``warnings`` read of their events read at once."""
     slides = list(slides.select_related('event', 'group__location').prefetch_related(
@@ -69,7 +76,7 @@ def starts(item):
 
 def members_see(item):
     """Whether members can see the event, or one of the group's: until they can, its slide is left off their view."""
-    return any(each.visibility in LISTED for each in events_in(item))
+    return bool(listed(events_in(item)))
 
 
 def shown(user, deck):
@@ -147,6 +154,8 @@ def warnings(slide, deck_items=()):
         found.append("Called off. Its slide says so; remove it if it shouldn't be shown.")
     elif not members_see(item):
         found.append("Members can't see it yet, so it is left off their view of the deck.")
+    elif len(events) < len(calls.events_in(item)):
+        found.append(calls.PART_HIDDEN % (len(calls.events_in(item)) - len(events)))
     if events and all(each.datetime_end < timezone.now() for each in events):
         found.append("Already over.")
     if isinstance(item, EventGroup):
@@ -183,7 +192,7 @@ def slide(row):
         'where': row.where or ' · '.join([str(item.location)] * bool(item.location) + about['clients']),
         'confirmed': about['confirmed'],
         'off': about['off'],
-        'parts': calls.parts_of(item) if row.list_parts else [],
+        'parts': calls.parts_of(item, events) if row.list_parts else [],
         'line': row.line,
         'picture': None if row.hide_picture else (row.picture or calls.picture_of(item)),
     }
@@ -235,9 +244,10 @@ def _departments(row, item, events):
 
 
 def departments_of(row):
-    """The departments a slide can show, for hiding them or writing their chief line by hand."""
+    """The departments a slide can show, for hiding them or writing their chief line by hand: those of a group's events
+    members can't see yet too."""
     item = item_of(row)
-    events = events_in(item)
+    events = calls.events_in(item)
     chiefs = item.positions.filter(tier=Position.CHIEF)  # a group's own crew, or the event's
     found = set(Category.objects.filter(crew_areas__position__in=chiefs))
     for event in events:

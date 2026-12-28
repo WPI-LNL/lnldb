@@ -972,6 +972,10 @@ class OrgAdmin(PicksMixin, KeepsMixin, VersionAdmin):
     def get_search_fields(self, request):
         return [name for name in super().get_search_fields(request) if name not in self._hidden(request)]
 
+    def lookup_allowed(self, lookup, value, request):
+        """Nor can the list be narrowed by what isn't shown."""
+        return not lookup.startswith(self._hidden(request)) and super().lookup_allowed(lookup, value, request)
+
     def kept(self, rows):
         return [*super().kept(rows), *('%s pays for new %s events' % (kind.default_payer, kind)
                                        for kind in models.EventKind.objects.filter(default_payer__in=rows))]

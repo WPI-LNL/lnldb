@@ -191,23 +191,29 @@ def answer(request, id):
 
 
 def _may_give(user, option):
-    """Whether someone may make a card's crew chiefs: on its event, or on any event for a group."""
+    """Whether someone may make a card's crew chiefs: on its event, or for a group, on any event and with none of its own
+    left out (``calls.shown``), since they go on all of them. ``option`` is one of the page's."""
     if option.event_id:
         return user.has_perm('events.assign_positions', option.event)
-    return user.has_perm('events.assign_positions')
+    return user.has_perm('events.assign_positions') and not hasattr(option, 'left_out')
 
 
 @login_required
 @permission_required('events.see_crew_interest', raise_exception=True)
 def answers(request, id):
     """Who answered a call: for each card and each thing to tick, who ticked it, with what they wrote and what helps to
-    choose (``calls.helps_to_choose``), and giving it to one of them; then each person's whole answer."""
+    choose (``calls.helps_to_choose``), and giving it to one of them; then each person's whole answer. Someone who can't
+    see every event finds only the cards members see."""
     item = get_object_or_404(CrewCall, pk=id)
-    people, by_choice = calls.results(item)
+    options = calls.load(item.options.all(), 'positions__person', 'positions__areas')
+    if not calls.sees_all(request.user):
+        options = calls.shown(options)
+    people, by_choice = calls.results(item, options)
     if request.method == 'POST':
         choice = get_object_or_404(CallChoice.objects.select_related('option__event', 'option__group'),
-                                   pk=request.POST.get('choice'), option__call=item)
-        if not _may_give(request.user, choice.option):
+                                   pk=request.POST.get('choice'), option__call=item,
+                                   option__in=options)
+        if not _may_give(request.user, next(option for option in options if option.pk == choice.option_id)):
             raise PermissionDenied
         person = next((answer.person for answer, _ in by_choice.get(choice.pk, [])
                        if str(answer.person.pk) == request.POST.get('person')), None)
@@ -224,7 +230,7 @@ def answers(request, id):
             except calls.Refused as refusal:
                 messages.error(request, str(refusal))
         return HttpResponseRedirect(reverse('events:call-answers', args=[item.pk]) + '#option-%d' % choice.option_id)
-    cards = [calls.card(option) for option in calls.load(item.options.all(), 'positions__person', 'positions__areas')]
+    cards = [calls.card(option) for option in options]
     helps = calls.helps_to_choose(cards, people, request.user)
     for card in cards:
         card['picks'] = [(choice, [(answer, ticked, helps(answer.person, card, choice))

@@ -17,7 +17,7 @@ from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from data.views import serve_file
-from events import calls, decks, slides as drawing
+from events import calls, decks, groups, slides as drawing
 from events.forms import DeckSlideForm, SlideDeckForm
 from events.models import BaseEvent, CrewCall, DeckSlide, Event2019, EventGroup, SlideDeck
 from events.visibility import LISTED, can_view
@@ -272,8 +272,10 @@ def picture(request, id):
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 def group_picture(request, group_id):
-    """A group's picture."""
+    """A group's picture, for whoever can open the group, and whoever sets it."""
     group = get_object_or_404(EventGroup, pk=group_id)
+    if not (_may_set_pictures(request.user) or groups.can_open(request.user, group)):
+        raise PermissionDenied
     if not group.picture:
         raise Http404
     return serve_file(request, group.picture)

@@ -159,6 +159,7 @@ def work_split(period, today=None, user=None):
     student, external = groups[ClientType.STUDENT_ORG], groups[ClientType.DEPARTMENT]
     unplaced = groups[ClientType.UNKNOWN]
     events = len(work)
+    opens = user is None or user.has_perm('analytics.view_analytics')
     value = sum((group['value'] for group in groups.values()), ZERO)
     placed = student['value'] + external['value']
     wear = _share(external['value'], placed)
@@ -181,12 +182,12 @@ def work_split(period, today=None, user=None):
                   title="The latest bill for each event, or its share of a multi-bill")]
 
     def who_row(label, group, kind):
-        """A group's row, leading to its events (``events_report``, narrowed to this client type)."""
+        """A group's row, leading to its events (``events_report``, narrowed to this client type) for whoever may open them."""
         return Row({'group': label, 'events': group['events'], 'events_share': _share(group['events'], events),
                     'value': group['value'], 'value_share': _share(group['value'], value),
                     'charged': group['charged'], 'charged_share': _share(group['charged'], charged),
                     'hired': group['hired'], 'billed': group['billed']},
-                   url=events_address(period, type=kind) if group['events'] else None)
+                   url=events_address(period, type=kind) if group['events'] and opens else None)
     who_rows = []
     for kind, label in activity.CLIENT_GROUPS.items():
         if kind == ClientType.DEPARTMENT and outside['events']:

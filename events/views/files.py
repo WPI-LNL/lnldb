@@ -101,8 +101,10 @@ def copy_pull_list(request, id):
             raise PermissionDenied
         set_revision_comment('Copied the %s from %s' % (
             'gear and prices' if event.kind.priced_by_gear else 'pull list', source.event_name), None)
-        count = copying.copy_pull_list(source, event,
-                                       may_price=request.user.has_perm('events.adjust_event_charges', event))
+        # Prices are for whoever may set them here and sees them there, as on the source's Gear tab
+        may_price = request.user.has_perm('events.adjust_event_charges', event) and (
+            crew.on_crew(request.user, source) or request.user.has_perm('events.view_event_billing', source))
+        count = copying.copy_pull_list(source, event, may_price)
         event.save()  # saving the event gives the change a revision in its history
         if count and event.kind.priced_by_gear:
             tell_of_charges(event, request.user, 'Gear')

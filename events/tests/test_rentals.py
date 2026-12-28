@@ -263,6 +263,16 @@ class RentalTests(ViewTestCase):
         copying.copy_pull_list(self.event, again, may_price=False)
         self.assertEqual([(line.quantity, line.unit_price) for line in again.pull_list.all()], [(4, None)])
 
+    def test_a_crew_chief_copies_prices_from_the_rentals_whose_prices_they_see(self):
+        self.allow('view_events')
+        LeadFactory.create(event=self.event, crew_chief=self.user)
+        theirs, other = Event2019Factory.create_batch(2, kind=self.kind)
+        LeadFactory.create(event=theirs, crew_chief=self.user)
+        for source, price in ((theirs, Decimal('10.00')), (other, None)):
+            PullItem.objects.create(event=source, item='Uplight', unit_price=Decimal('10.00'))
+            self.told('events:pull-list-copy', {'source': source.pk})
+            self.assertEqual(self.event.pull_list.latest('pk').unit_price, price)
+
     def test_freezing_fixes_how_many_weeks(self):
         line = self.line(quantity=4, unit_price=Decimal('10.00'))
         whole = self.line(unit_price=Decimal('10.00'), per=PullItem.RENTAL)

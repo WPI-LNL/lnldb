@@ -83,13 +83,14 @@ class AccessRequestAdmin(VersionAdmin):
     inlines = (RequestLineInline,)
     goes_back_with = ('lines',)
     autocomplete_fields = ('made_by',)
+    readonly_fields = ('the_file',)
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related('lines')
 
     def get_fields(self, request, obj=None):
         """A box that is only read would print where the file is stored."""
-        return ('made_by', 'file' if self.has_change_permission(request, obj) else 'the_file')
+        return ('made_by', 'file' if obj is None or self.has_change_permission(request, obj) else 'the_file')
 
     @admin.display(description='File')
     def the_file(self, made):

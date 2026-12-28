@@ -265,6 +265,13 @@ class PageTests(PageShows, ViewTestCase):
             status = self.client.get(reverse('analytics:report', args=[slug])).status_code
             self.assertEqual(status, 200 if report.books else 403, slug)
 
+    def test_a_client_types_row_leads_to_its_events_for_whoever_may_open_them(self):
+        events = reverse('analytics:report', args=['events'])
+        self.allow('view_subledger')
+        self.assertNotContains(self.get('work-split', fy='2027'), events)
+        self.allow('view_analytics')
+        self.assertContains(self.get('work-split', fy='2027'), events)
+
     def test_the_old_addresses_go_to_the_new_ones_with_what_they_asked_for(self):
         self.allow('view_subledger')
         response = self.client.get(reverse('finance:report', args=['activity']),

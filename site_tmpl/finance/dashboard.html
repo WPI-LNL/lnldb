@@ -335,8 +335,8 @@
     <div class="card">
         <div class="card-header">
             <h2 class="card-title">SGA funding burndown</h2>
-            <a href="{% url 'finance:fr-list' %}?{{ filter_state.querystring }}"
-               class="lnl-card-note">SGA Funding &rarr;</a>
+            {% if perms.finance.view_fundingrequest %}<a href="{% url 'finance:fr-list' %}?{{ filter_state.querystring }}"
+               class="lnl-card-note">SGA Funding &rarr;</a>{% endif %}
         </div>
         <div class="card-body fin-fr-list">
             {% for fr in funding_requests %}
@@ -375,7 +375,7 @@
                                 data-bs-target="#fr-lines-{{ fr.obj.pk }}">
                             {{ fr.lines|length }} line item{{ fr.lines|length|pluralize }}
                         </button>
-                        <a href="{% url 'finance:fr-detail' fr.obj.pk %}">Open {% if fr.obj.is_budget %}budget{% else %}request{% endif %} &rarr;</a>
+                        {% if perms.finance.view_fundingrequest %}<a href="{% url 'finance:fr-detail' fr.obj.pk %}">Open {% if fr.obj.is_budget %}budget{% else %}request{% endif %} &rarr;</a>{% endif %}
                     </div>
 
                     <div class="collapse fin-fr-lines" id="fr-lines-{{ fr.obj.pk }}">

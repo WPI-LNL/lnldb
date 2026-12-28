@@ -39,7 +39,7 @@
                     <li><a class="dropdown-item" href="{% url 'finance:multibill-worktag' bill.pk %}?next={{ request.path|urlencode }}">Enter worktag</a></li>
                 {% endif %}
             {% endif %}
-            <li><a class="dropdown-item" href="{% url 'finance:multibill-pdf' bill.pk %}">Bill PDF</a></li>
+            {% if perms.events.view_event_billing %}<li><a class="dropdown-item" href="{% url 'finance:multibill-pdf' bill.pk %}">Bill PDF</a></li>{% endif %}
             {% if not has_closed_events and bill.date_paid %}
                 <li>
                     <form method="post" action="{% url 'finance:multibill-unpaid' bill.pk %}">

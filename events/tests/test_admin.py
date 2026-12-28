@@ -300,6 +300,8 @@ class ClientPageTests(ViewTestCase):
         self.assertEqual(boxes(), set())
         self.assertNotContains(self.client.get(page), 'Pays late')
         self.assertNotContains(self.client.get(clients, {'q': '1234-CC'}), 'Example Club')
+        self.assertEqual(self.client.get(clients, {'notes__startswith': 'Pays'}).status_code, 400)
+        self.assertEqual(self.client.get(clients, {'worktag__startswith': '1234'}).status_code, 400)
         answer = self.client.post(page, data)
         self.assertEqual(answer.status_code, 302, answer.context and answer.context['adminform'].form.errors)
         client.refresh_from_db()
@@ -310,6 +312,7 @@ class ClientPageTests(ViewTestCase):
             self.user.user_permissions.add(Permission.objects.get(codename=name, content_type__app_label='events'))
         give('view_org_notes')
         self.assertEqual(boxes(), {'notes', 'delinquent'})
+        self.assertContains(self.client.get(clients, {'notes__startswith': 'Pays'}), 'Renamed Club')
         give('show_org_billing')
         self.assertContains(self.client.get(page), '1234-CC')
         self.assertEqual(boxes(), {'notes', 'delinquent'})  # to read
