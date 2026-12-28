@@ -3,6 +3,7 @@ form itself: its date boxes, places taken off the forms, its sections, what a cl
 it, and how much the event page asks the database."""
 import datetime
 import json
+import re
 from decimal import Decimal
 from io import StringIO
 
@@ -45,6 +46,11 @@ SPRING = '%d-04-05' % NEXT_YEAR
 
 def role(purpose):
     return LocationRole.objects.get(purpose=purpose)
+
+
+def without_footer(page):
+    """A page's words but the footer's, whose time it was drawn at could be 11:59."""
+    return re.sub(r'generated [^<]*', '', page.content.decode())
 
 
 class DateBoxTests(TestCase):
@@ -129,7 +135,7 @@ class TimeUnknownTests(ViewTestCase):
                     reverse('cal:list')):
             page = self.client.get(url, follow=True)
             self.assertContains(page, 'time TBD', msg_prefix=url)
-            self.assertNotContains(page, '11:59', msg_prefix=url)
+            self.assertNotIn('11:59', without_footer(page), url)
 
     def test_the_clients_page_shows_the_date_only(self):
         client = OrgFactory.create(name='Drama Club')
@@ -137,7 +143,7 @@ class TimeUnknownTests(ViewTestCase):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_org', 'list_org_events')))
         page = self.client.get(reverse('orgs:detail', args=[client.pk]))
         self.assertContains(page, 'time TBD')
-        self.assertNotContains(page, '11:59')
+        self.assertNotIn('11:59', without_footer(page))
 
     def test_calendars_make_it_all_day(self):
         feed = self.client.get(reverse('cal:feed'))
