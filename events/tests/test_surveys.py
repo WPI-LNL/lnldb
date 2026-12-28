@@ -14,7 +14,7 @@ from data.jobs import SomeFailed
 from data.tests.util import ViewTestCase
 from events import jobs, surveys, workflow
 from events.live25 import LookupFailed
-from events.models import (Category, Event2019, EventKind, PostEventSurvey, SurveyAnswer, SurveyQuestion,
+from events.models import (Category, Event2019, EventGroup, EventKind, PostEventSurvey, SurveyAnswer, SurveyQuestion,
                            SurveyResponse)
 from events.states import State
 
@@ -294,6 +294,68 @@ class ResultTests(ViewTestCase):
         self.assertEqual([line['borderColor'] for line in lines if not line['borderColor'].endswith(',1)')], [])
         self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
         self.assertContains(self.client.get(reverse('survey-dashboard')), 'Secret Show')
+
+
+class GroupSurveyTests(ViewTestCase):
+    """A group with One survey for the whole group: one email to each requester once its last event is over, answers kept
+    on its last event and counted once (docs/plans/group-tabs.md, G5 to G8)."""
+    def setUp(self):
+        super().setUp()
+        self.group = EventGroup.objects.create(name='Spring Weekend', payer=OrgFactory.create())
+        self.first = past_event(days=3, group=self.group, contact=self.user)
+        self.last = past_event(days=1, group=self.group, contact=self.user)
+        self.other = past_event(days=2, group=self.group, contact=UserFactory.create(email='other@example.com'))
+
+    def test_one_survey_to_each_requester_once_all_are_over(self):
+        self.assertFalse(surveys.due().exists())  # none of its events on their own
+        self.last.state = State.CONFIRMED
+        self.last.save()
+        self.assertEqual(surveys.group_due(), [])  # one still to happen
+        self.last.state = State.HAPPENED
+        self.last.save()
+        mail.outbox = []
+        self.assertEqual(jobs.send_surveys(), '1 survey sent.')
+        self.assertEqual(jobs.send_surveys(), '')
+        self.assertCountEqual([m.to for m in mail.outbox], [[self.user.email], ['other@example.com']])
+        self.assertIn('/group/%d/survey/?key=%s' % (self.group.pk, surveys.group_key_for(self.group)),
+                      mail.outbox[0].body)
+        self.assertEqual(surveys.plan(Event2019.objects.get(pk=self.first.pk)), "Asked with its group")
+
+    def test_answering_keeps_it_on_the_last_event(self):
+        url = reverse('my:group-survey', args=[self.group.pk])
+        answers = {'question_%d' % q.pk: 3 if q.is_rating else 'Thanks' for q in surveys.group_questions(self.group)}
+        self.assertRedirects(self.client.post(url, answers), reverse('my:survey-success'))
+        response = SurveyResponse.objects.get()
+        self.assertEqual((response.event, response.group), (self.last, self.group))
+        self.assertContains(self.client.get(url), 'already taken this survey')
+        # Counted once: on the last event, and on the group's Survey tab
+        self.assertEqual(set(surveys.ratings([self.first, self.last, self.other])), {self.last.pk})
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'view_posteventsurveyresults')))
+        self.assertContains(self.client.get(reverse('events:group', args=[self.group.pk])), 'People who have taken the survey')
+        # Someone with nothing to do with it, and no link, may not answer
+        self.client.force_login(UserFactory.create(is_superuser=False))
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_a_requester_already_surveyed_is_not_asked_again(self):
+        Event2019.objects.filter(pk=self.first.pk).update(survey_sent=True)
+        self.assertEqual([person.email for person in surveys.group_recipients(self.group)], ['other@example.com'])
+
+    def test_unticked_its_events_are_surveyed_on_their_own(self):
+        self.group.one_survey = False
+        self.group.save()
+        self.assertEqual(surveys.due().count(), 3)
+        self.assertEqual(surveys.group_due(), [])
+        self.group.survey_sent = True  # its one survey went before it was unticked
+        self.group.save()
+        self.assertFalse(surveys.due().exists())
+
+    def test_ticking_it_late_warns_of_the_events_already_surveyed(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('edit_event_groups', 'view_events')))
+        Event2019.objects.filter(pk=self.first.pk).update(survey_sent=True)
+        EventGroup.objects.filter(pk=self.group.pk).update(one_survey=False)
+        page = self.client.post(reverse('events:group-edit', args=[self.group.pk]),
+                                {'name': 'Spring Weekend', 'payer': self.group.payer_id, 'one_survey': 'on'}, follow=True)
+        self.assertContains(page, 'already had its own survey')
 
 
 class OtherJobTests(TestCase):

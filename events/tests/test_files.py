@@ -128,6 +128,15 @@ class FileTests(ViewTestCase):
         self.assertEqual([(str(row), row.pulled) for row in self.event.pull_list.all()], [('4 x XLR, 25 ft', True)])
         self.assertContains(self.client.get(self.page), 'XLR, 25 ft')
 
+    def test_the_script_adds_a_line_without_a_reload(self):
+        """The page's script asks for JSON, so the cursor can stay in the box for the next line."""
+        crew_row(event=self.event, roles=['A1'], person=self.user)
+        add = reverse('events:pull-list-add', args=[self.event.pk])
+        answer = self.client.post(add, {'pull-quantity': 2, 'pull-item': 'Lift'}, headers={'Accept': 'application/json'})
+        self.assertEqual(answer.json(), {'added': self.event.pull_list.get().pk})
+        refused = self.client.post(add, {'pull-quantity': 2, 'pull-item': ''}, headers={'Accept': 'application/json'})
+        self.assertEqual(refused.status_code, 400)
+
     def test_saving_the_table_keeps_what_was_ticked_since_it_was_opened(self):
         crew_row(event=self.event, roles=['A1'], person=self.user)
         row = PullItem.objects.create(event=self.event, item='XLR', pulled=True)

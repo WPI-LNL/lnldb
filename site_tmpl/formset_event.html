@@ -2,12 +2,13 @@
 {% load lnldb_tags %}
 {% comment %}
     One of an event's lists, edited as a table of lines: its crew, hours, files,
-    charges, schedule, other places or pull list. A page extends this and fills in list_table with the
+    charges, schedule, other places or pull list. With `group`, one of a group's (its crew, files or pull list), and the
+    way back goes to the group. A page extends this and fills in list_table with the
     formset_table tag, and list_title and page_title if the view sets no msg.
 {% endcomment %}
 
 {% block title %}{% block list_title %}{{ msg }}{% endblock %} | {{ event }} | Lens and Lights at WPI{% endblock %}
-{% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
+{% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}{% if back_tab %}#{{ back_tab }}{% endif %}">&larr; {{ group }}</a>{% else %}{% include 'partials/_back_to_event.html' %}{% endif %}{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
 {% block page_sub %}<span class="d-none d-print-inline">{{ event }}</span>{% endblock %}
 

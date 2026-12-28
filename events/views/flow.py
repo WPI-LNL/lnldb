@@ -16,7 +16,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import Prefetch, prefetch_related_objects
 from django.forms.models import inlineformset_factory
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls.base import reverse
 from django.utils import timezone
@@ -52,7 +52,6 @@ from .access import check_can_view, refuse
 from .documents import can_read
 from .files import uploaded
 from .steps import buttons
-from ..cal import generate_ics
 
 
 def _edit_rows(request, event, make_formset, comment, charges=None):
@@ -204,21 +203,6 @@ def download_attachment(request, id, att_id):
     if not att.attachment:
         return HttpResponseRedirect(att.link)
     return serve_file(request, att.attachment, forced_name=att.file_name)
-
-
-@login_required
-def download_ics(request, pk):
-    """ Generate and download an ics file """
-
-    event = get_object_or_404(BaseEvent, pk=pk)
-    check_can_view(request.user, event)
-    # Its description names the clients and each crew chief's departments
-    prefetch_related_objects([event], 'org', 'positions__person', 'positions__areas__category')
-    invite = generate_ics([event], None)
-
-    response = HttpResponse(invite, content_type="text/calendar")
-    response['Content-Disposition'] = "attachment; filename=event.ics"
-    return response
 
 
 @login_required
@@ -438,6 +422,16 @@ def _more_links(user, event):
     return links
 
 
+def _in_calendar(user, event):
+    """``crew`` when the job already puts the event in their calendar as crew, ``follow`` when they asked for it (Add to
+    my calendar), or None."""
+    from accounts.models import UserPreferences
+    if any(position.person_id == user.pk for position in event.positions.all()) \
+            and not UserPreferences.objects.filter(user=user, crew_invites=False).exists():
+        return 'crew'
+    return 'follow' if event.followers.filter(person=user).exists() else None
+
+
 @login_required
 def viewevent(request, id):
     """The event page. Its tabs are ``partials/_event_tab_*.html``, and each function below gathers what one of
@@ -466,6 +460,7 @@ def viewevent(request, id):
         context['survey'] = surveys.results(event)
         context['survey_plan'] = surveys.plan(event)
     context['more_links'] = _more_links(user, event)
+    context['in_calendar'] = _in_calendar(user, event)
     context['opens'] = open_profiles(user, _people_named(event, context))
     return render(request, 'uglydetail.html', context)
 
@@ -622,8 +617,8 @@ def _services_tab(user, event):
 
 
 def _gear_tab(user, event):
-    """The pull list. A rental of LNL's gear has no services: its Gear tab lists what it is charged for instead, going
-    out and coming back."""
+    """The pull list, and the files and gear of its group. A rental of LNL's gear has no services: its Gear tab lists what
+    it is charged for instead, going out and coming back."""
     priced_by_gear = isinstance(event, Event2019) and event.kind.priced_by_gear
     on_crew = crew.on_crew(user, event)
     context = {'priced_by_gear': priced_by_gear, 'out_and_back': priced_by_gear,
@@ -634,6 +629,9 @@ def _gear_tab(user, event):
                'can_pull': on_crew and not event.closed}
     if context['can_pull']:
         context['pull_form'] = PullItemForm.for_adding(event)
+    if event.group_id:  # the group's own, shown on each of its events (docs/plans/group-tabs.md, G7)
+        context['group_files'] = list(event.group.attachments.all())
+        context['group_gear'] = list(event.group.pull_list.select_related('source'))
     return context
 
 

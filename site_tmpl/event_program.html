@@ -16,17 +16,18 @@
 {% block page %}
     <table class="lnl-facts-table table lnl-form-page">
         <tr><th scope="row">LNL contact</th><td>{% person_link program.lnl_contact %}</td></tr>
-        {% if program.funding_request %}<tr><th scope="row">Funding request</th><td>{{ program.funding_request }}</td></tr>{% endif %}
         {% if edits and program.notes %}<tr><th scope="row">Notes</th><td>{{ program.notes|markdown }}</td></tr>{% endif %}
     </table>
     {% for group, shown, where in groups %}
         <div class="lnl-section-head">
             <h2 class="lnl-section-title"><a href="{{ group.get_absolute_url }}">{{ group }}</a> <span class="text-body-secondary fw-normal">{{ where }}</span></h2>
+            {% if edits %}<form method="post" action="{% url 'events:program-leave' 'group' group.pk %}">{% csrf_token %}
+                <button class="btn btn-link text-danger px-0" type="submit" data-confirm-danger data-confirm="Take the group {{ group }} out of {{ program }}? It and its events stay, on their own." data-confirm-button="Take out">Take out</button></form>{% endif %}
         </div>
         {% include 'partials/_event_rows.html' with events=shown only %}
     {% endfor %}
     {% if events or not groups %}
         <div class="lnl-section-head"><h2 class="lnl-section-title">{% if groups %}Events outside a group{% else %}Events{% endif %}</h2></div>
-        {% include 'partials/_event_rows.html' with events=events only %}
+        {% include 'partials/_event_rows.html' with events=events leave=edits leave_program=program csrf_token=csrf_token only %}
     {% endif %}
 {% endblock %}

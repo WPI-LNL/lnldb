@@ -58,6 +58,7 @@ Six readers, one for each part of the code, in every sweep: crew chief calls, sl
 - `claudes-plan` merged in after sweep 5: physical temp IDs.
 - Sweep 6, everything else (6ebb16fb): done. 5,721 tests on SQLite, the same three failing. On MariaDB 10.5 the new migrations go forward, back and forward on an empty database and on a copy of production, and the whole suite found no fault in the site: what fails there are tests that expect row number 1, SQLite's quotes or names longer than their column.
 - `claudes-plan` and `ui-fixes` (gold main buttons) merged in, then the workorder PDFs removed (02799507) and four fresh readers over all of it: 5,719 tests, the same three failing.
+- 2026-12-28: `claudes-plan` merged in once more (crew posting, group tabs, crew invites, notifications), 5,766 tests, the same three failing. That new work was merged and tested, not reviewed.
 
 ## Fixed
 

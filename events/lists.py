@@ -39,6 +39,8 @@ STATUS, CONTACT = Column('state', 'Status', sortable=False), Column('lnl_contact
 CHIEFS, SERVICES = Column('crew_chief', 'Crew chief', sortable=False), Column('service_categories', 'Services', sortable=False)
 REPORTS = Column('num_crew_needing_reports', 'Missing reports', figure=True)
 CHIEF_COUNT = Column('num_ccs', 'Crew chiefs so far', sortable=False, figure=True)
+#: Whether its chief gaps are posted on Crew wanted, with a Post button (``events.interest.mark_postings``).
+POSTED = Column('posting', 'Crew wanted', sortable=False)
 TASKS, CONFIRMED = Column('tasks', 'Tasks', sortable=False), Column('approval', 'Confirmed', sortable=False)
 TERM = Column('term', 'Term', sortable=False)
 
@@ -112,7 +114,7 @@ LISTS = {
     'upcoming': EventList('Upcoming events', lambda: BaseEvent.objects.filter(still_on(), NOT_OFF),
                           old=('allfuture',)),
     'needs-chief': EventList('Needs a chief', lambda: needs_chief(BaseEvent.objects.filter(state=State.CONFIRMED)),
-                             columns=(NAME, CLIENT, PLACE, STATUS, CONTACT, CHIEFS, STARTS, ENDS, CHIEF_COUNT, SERVICES),
+                             columns=(NAME, CLIENT, PLACE, STATUS, CONTACT, CHIEFS, STARTS, ENDS, CHIEF_COUNT, SERVICES, POSTED),
                              hidden=('state', 'num_ccs'), back=TODAY, old=('findchief',)),
     'expected': EventList('Expected events', _asked(State.EXPECTED), DECIDE, SETTLING, back=YEAR, old=('prerequest',)),
     'requested': EventList('Requested events', _asked(State.REQUESTED), DECIDE, DECIDING, back=YEAR, old=('prospective',)),

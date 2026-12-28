@@ -3,10 +3,12 @@
 {% load lnldb_tags %}
 {% comment %}
     The event page's Survey tab, for those who may see the answers. Drawn by uglydetail.html
-    (events.views.flow.viewevent). Needs `survey` (events.surveys.results), None when nobody has answered.
+    (events.views.flow.viewevent). Needs `survey` (events.surveys.results), None when nobody has answered. A group's
+    page draws it too, for its one survey, with `group_survey_plan` (events.surveys.group_plan).
 {% endcomment %}
 <div id="survey" class="tab-pane">
     <div class="lnl-section-head"><h2 class="lnl-section-title">Survey results</h2></div>
+    {% if group_survey_plan %}<p>{{ group_survey_plan }}</p>{% endif %}
     {% if survey %}
         <h3 class="lnl-subsection-title">Composite results</h3>
         <div class="lnl-stats">

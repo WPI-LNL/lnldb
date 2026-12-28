@@ -149,6 +149,11 @@ class EventKind(models.Model):
         help_text="No services: each line of its pull list has a price, which is what it is quoted and billed for, and "
                   "is ticked Out and Back. Its page has no Crew, Reports, Resources or Survey tabs, and no survey is "
                   "sent.")
+    subtype_required = models.BooleanField(
+        default=False, verbose_name="Needs a sub-type",
+        help_text="A new event of this kind, or one changed to it, must choose one of its sub-types, so something that "
+                  "fits none of them (a film shown for members) goes under another kind. Events saved before keep "
+                  "saving without one.")
     quote_terms = models.TextField(
         blank=True, verbose_name="terms on quotes and bills",
         help_text="Printed under the total on every estimate, quote and bill for this kind, such as who answers for "
@@ -336,7 +341,6 @@ class Program(models.Model):
                                     verbose_name="LNL contact", related_name='programs')
     default_payer = models.ForeignKey('Organization', on_delete=models.PROTECT, null=True, blank=True,
                                       related_name='+', help_text='Filled in on new events under it.')
-    funding_request = models.CharField(max_length=64, blank=True, help_text="The SGA request that pays for it, if any.")
     notes = models.TextField(blank=True)
     created_on = models.DateTimeField(auto_now_add=True)
 
@@ -376,12 +380,23 @@ class EventGroup(models.Model):
     created_on = models.DateTimeField(auto_now_add=True)
     picture = PrivatePictureField(upload_to=picture_name, blank=True,
                                help_text="Shown on its crew chief call card and its GBM slide.")
+    one_survey = models.BooleanField(
+        "One survey for the whole group", default=True,
+        help_text="Each requester gets one survey about all its events, once the last is over, instead of one for each.")
+    survey_sent = models.BooleanField(default=False, editable=False,
+                                      help_text="The group's one survey has been sent (events.surveys).")
 
     class Meta:
         ordering = ['-created_on', 'name']
 
     def __str__(self):
         return self.name
+
+    @property
+    def full_name(self):
+        """"Program: Group", or only the group's name when it has no program, for where a group is named away from its
+        program. Load ``program`` with a list of them."""
+        return f"{self.program}: {self.name}" if self.program_id else self.name
 
     def get_absolute_url(self):
         return reverse('events:group', args=[self.pk])
@@ -463,6 +478,13 @@ class BaseEvent(PolymorphicModel):
     time_unknown = models.BooleanField(
         "time not known yet", default=False,
         help_text="The date is known but the times aren't. The start and end are then the whole day.")
+    # Posting for stagehands is never needed: anyone can sign up on any event (docs/plans/crew-posting.md, P7)
+    wants_stagehands = models.BooleanField(
+        "post for stagehands", default=False,
+        help_text="Lists the event under Stagehands wanted on Crew wanted.")
+    stagehands_wanted = models.PositiveSmallIntegerField(
+        "how many", null=True, blank=True,
+        help_text="It comes off Crew wanted once this many have signed up. Leave it empty for any number.")
 
     internal_notes = models.TextField(null=True, blank=True, help_text="Notes that the client and general body should never see.")
     billed_in_bulk = models.BooleanField(default=False, db_index=True,
@@ -2278,6 +2300,37 @@ class Position(models.Model):
             self.interests.all().delete()
 
 
+class CrewInvite(models.Model):
+    """One calendar entry sent to someone on an event's crew, as it was sent, so the invite job (``events/invites.py``)
+    sends only what changed: an update with the next ``sequence``, or a cancellation. It keeps what a cancellation
+    needs, so one still goes if the event is deleted. Not in the history: it is a record of emails."""
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='crew_invites')
+    event = models.ForeignKey(BaseEvent, on_delete=models.SET_NULL, null=True, blank=True, related_name='crew_invites')
+    uid = models.CharField(max_length=128, unique=True)
+    sequence = models.PositiveIntegerField(default=0)
+    summary = models.CharField(max_length=255)
+    start = models.DateTimeField()
+    end = models.DateTimeField()
+    all_day = models.BooleanField(default=False)
+    sent = models.CharField(max_length=64, help_text="A digest of what was sent, to tell when it changes.")
+    canceled = models.BooleanField(default=False)
+    updated = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return '%s for %s' % (self.summary, self.person)
+
+
+class CalendarFollow(models.Model):
+    """Someone who asked for an event in their calendar (*Add to my calendar*, or the box on a stagehand sign-up). The
+    invite job keeps it there while they can see it (``events/invites.py``). Leaving the sign-up removes it."""
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='calendar_follows')
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='followers')
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['person', 'event'], name='one_follow_per_person_and_event')]
+
+
 @reversion.register()
 class PositionArea(models.Model):
     """The department a crew row covers, and whether they are its lead: one per row (``Position``). Being lead only
@@ -2354,17 +2407,21 @@ class ReportReminder(models.Model):
 
 
 def attachment_file_name(instance, filename):
-    """Where an attachment is stored: ``eventuploads/<event id>/<random name>``. The name it was uploaded under is
-    kept in ``original_name``."""
-    return '/'.join(['eventuploads', str(instance.event.id), random_file_name(filename)])
+    """Where an attachment is stored: ``eventuploads/<event id>/<random name>``, or ``eventuploads/groups/<group id>/``
+    for a group's. The name it was uploaded under is kept in ``original_name``."""
+    owner = ['groups', str(instance.group_id)] if instance.group_id else [str(instance.event_id)]
+    return '/'.join(['eventuploads', *owner, random_file_name(filename)])
 
 
 class EventAttachment(models.Model):
     """A file on an event, such as a rider, floor plan or audio track, or a link to one kept somewhere else, optionally
-    tagged with the services it is for. ``externally_uploaded`` marks files a client added, from either files page.
+    tagged with the services it is for. ``externally_uploaded`` marks files a client added, from either files page. One
+    on a group instead (``group``) is for all its events, such as the stage plot of a weekend's shows.
 
-    The file is private: ``events:attachment`` sends it, to those who can see the event."""
-    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="attachments")
+    The file is private: ``events:attachment`` sends it, to those who can see the event, and ``events:group-attachment``
+    one on a group, to those who can open the group's page."""
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, null=True, blank=True, related_name="attachments")
+    group = models.ForeignKey(EventGroup, on_delete=models.CASCADE, null=True, blank=True, related_name="attachments")
     for_service = models.ManyToManyField(Service, blank=True, related_name="attachments")
     attachment = PrivateFileField("file", upload_to=attachment_file_name, blank=True)
     link = models.URLField(max_length=500, blank=True, help_text="For something kept in SharePoint or Google Drive.")
@@ -2399,7 +2456,14 @@ class EventAttachment(models.Model):
         return self.attachment.url if self.attachment else self.link
 
     def private_file_url(self):
+        if self.group_id:
+            return reverse('events:group-attachment', args=[self.group_id, self.pk])
         return reverse('events:attachment', args=[self.event_id, self.pk])
+
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=models.Q(event__isnull=False, group__isnull=True) | models.Q(event__isnull=True, group__isnull=False),
+            name='attachment_on_an_event_or_a_group')]
 
 
 delete_files_with_rows(EventAttachment, 'attachment')
@@ -2419,7 +2483,9 @@ class PullItem(models.Model):
     # The arithmetic depends on these, so they are fixed here rather than edited in the admin
     PER = ((WEEK, 'week'), (DAY, 'day'), (RENTAL, 'rental'))
 
-    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='pull_list')
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, null=True, blank=True, related_name='pull_list')
+    #: A group's own pull list, the gear its shared rig needs. Never priced: a group has no charges of its own.
+    group = models.ForeignKey(EventGroup, on_delete=models.CASCADE, null=True, blank=True, related_name='pull_list')
     quantity = models.PositiveSmallIntegerField(default=1)
     item = models.CharField(max_length=128)
     source = models.ForeignKey(Location, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
@@ -2437,6 +2503,9 @@ class PullItem(models.Model):
 
     class Meta:
         ordering = ['pk']
+        constraints = [models.CheckConstraint(
+            condition=models.Q(event__isnull=False, group__isnull=True) | models.Q(event__isnull=True, group__isnull=False),
+            name='pull_item_on_an_event_or_a_group')]
 
     @property
     def still_out(self):
@@ -2626,8 +2695,11 @@ class SurveyQuestion(models.Model):
 
 
 class SurveyResponse(models.Model):
-    """One person's answers about one event."""
+    """One person's answers about one event, or with ``group`` about all of a group's events: those are kept on the
+    group's last event, so whatever counts answers by event counts the group once."""
     event = models.ForeignKey(BaseEvent, on_delete=models.PROTECT, related_name='survey_responses')
+    group = models.ForeignKey(EventGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name='survey_responses',
+                              help_text="Answered for the whole group, on its one survey.")
     person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='survey_responses')
     submitted_on = models.DateTimeField(auto_now_add=True)
 
@@ -2821,6 +2893,14 @@ class EventRules(SettingsRow):
                 'change based on a variety of factors, including additional requests or information from the client, even '
                 'those received day-of at the event. We will do our best to inform the listed contact of any charges in '
                 'advance, but this is not guaranteed.')
+    invite_merge_hours = models.PositiveSmallIntegerField(
+        default=4, verbose_name='Join calendar entries less apart than (hours)',
+        help_text="A crew member's pieces of an event less than this far apart are one calendar entry: a sound check "
+                  "and the show that evening.")
+    invite_long_hours = models.PositiveSmallIntegerField(
+        default=18, validators=[MinValueValidator(1)], verbose_name='Not working time from (hours)',
+        help_text="An event this long or longer with no parts inside it, such as a rental or a run of shows, is an "
+                  "all-day entry on its first and last days, shown as free, in the crew's calendars.")
     group_quote_note = models.TextField(
         blank=True, verbose_name="On a group's quotes and estimates", help_text='On the page that lists its events.',
         default='These are the expected charges based on what the client has told us so far. They may change if the events '

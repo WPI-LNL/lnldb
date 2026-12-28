@@ -9,7 +9,7 @@
 {% endcomment %}
 
 {% block title %}{% if report.pk and not draft %}Edit report{% elif own %}Write report{% else %}Add report{% endif %} | {{ about }} | Lens and Lights at WPI{% endblock %}
-{% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ back_url }}">&larr; {{ group }}</a>{% else %}<a class="lnl-page-back" href="{{ back_url }}">&larr; {{ about }}</a>{% endif %}{% endblock %}
+{% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ back_url }}">&larr; {{ group.full_name }}</a>{% else %}<a class="lnl-page-back" href="{{ back_url }}">&larr; {{ about }}</a>{% endif %}{% endblock %}
 {% block page_title %}{% if report.pk and not draft %}Edit report{% elif own %}Write report{% else %}Add report{% endif %}{% if draft and report.pk %} <span class="lnl-tag">Draft</span>{% endif %}{% endblock %}
 {% block page_sub %}<span class="d-none d-print-inline">{{ about }}{% if not own and report.pk %} · {% endif %}</span>{% if not own and report.pk %}By {{ report.crew_chief }}{% endif %}{% endblock %}
 

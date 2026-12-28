@@ -100,6 +100,9 @@ def copy_event(event, days, what, user, name=None, location=None, group=None, re
             datetime_setup_complete=shifted(event.datetime_setup_complete, days) if what.times else None,
             time_unknown=event.time_unknown or not what.times, send_survey=event.send_survey,
             is_sga_funded=event.is_sga_funded, copied_from=event, rescheduled=rescheduled,
+            # Posted for stagehands only when the crew is copied too
+            wants_stagehands=event.wants_stagehands and bool(what.positions),
+            stagehands_wanted=event.stagehands_wanted if what.positions else None,
             # A copy is the same arrangement with the same client, so it counts as the same thing.
             category_override=event.category_override, category_reason=event.category_reason)
         prepare(copy, user, what.ip)
@@ -129,7 +132,7 @@ def copy_event(event, days, what, user, name=None, location=None, group=None, re
         if what.files or what.lines and event.kind.priced_by_gear:  # a rental's pull list is what is booked on it
             copy_pull_list(event, copy)
         if what.files:
-            _copy_files(event, copy)
+            _copy_files(event, event=copy)
         # In a copied group, its crew is what the original event had, so someone taken off one night stays off its copy
         copy_picture(event, copy)
         settle(copy, user, group, take_crew=positions_from is None)
@@ -228,15 +231,16 @@ def copy_picture(source, copy):
         pass  # the row outlived its file
 
 
-def _copy_files(event, copy):
-    """Copies of its files, so deleting one event's leaves the other's."""
-    for attachment in event.attachments.all():
+def _copy_files(source, **into):
+    """Copies of an event's or a group's files, so deleting one's leaves the other's. ``into`` is ``event=`` or
+    ``group=`` the copy."""
+    for attachment in source.attachments.all():
         try:
             contents = _stored(attachment)
         except FileNotFoundError:
             continue  # the row outlived its file
         new = EventAttachment.objects.create(
-            event=copy, attachment=contents, link=attachment.link, note=attachment.note,
+            **into, attachment=contents, link=attachment.link, note=attachment.note,
             externally_uploaded=attachment.externally_uploaded, uploaded_by=attachment.uploaded_by)
         new.for_service.set(attachment.for_service.all())
 
@@ -263,6 +267,12 @@ def copy_group(group, days, what, user, name):
         copy = EventGroup.objects.create(name=name, program=group.program, payer=group.payer, lnl_own=group.lnl_own,
                                          location=group.location, notes=group.notes if what.notes else '')
         copy_picture(group, copy)
+        if what.files:  # the group's own files and pull list, unticked
+            _copy_files(group, group=copy)
+            rows = list(group.pull_list.all())
+            for row in rows:
+                row.pk, row.group, row.pulled, row.returned = None, copy, False, False
+            PullItem.objects.bulk_create(rows)
         positions = {}
         if what.positions:
             rows = list(group.positions.select_related('person').prefetch_related('areas__category'))

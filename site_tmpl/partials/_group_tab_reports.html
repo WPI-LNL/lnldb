@@ -1,0 +1,14 @@
+{% load lnldb_tags markdown_deux_tags finance_extras %}
+{% comment %}
+    A group's Reports tab. Drawn by event_group.html (events.views.groups.group). Needs `group`, `reports`, `owing`, `sees_reports`, `my_report_url` and `opens`.
+{% endcomment %}
+<div id="reports" class="tab-pane">
+        <div class="lnl-section-head">
+            <h2 class="lnl-section-title">Reports on the whole group</h2>
+            {% if my_report_url %}<a class="btn btn-outline-primary" href="{{ my_report_url }}"><i class="bi bi-pencil" aria-hidden="true"></i> {% if my_report_in %}Edit your report{% else %}Write report{% endif %}</a>{% endif %}
+        </div>
+        {% if sees_reports %}
+            {% include 'partials/_reports.html' with reports=reports event=None %}
+            {% if owing %}<p>Still owed by {% for duty in owing %}{% person_link duty.person opens=opens %}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+        {% endif %}
+</div>

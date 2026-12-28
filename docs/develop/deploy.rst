@@ -248,6 +248,10 @@ ended (the server restarted) is marked as failed too, with "Did not finish."
      - Finds the 25Live page of events with a reservation code
      - Every hour
      - ``events/jobs.py``
+   * - ``send-crew-invites``
+     - Emails crews' calendar entries for confirmed events, one email each: new ones, updates and cancellations (``events/invites.py``). Its first run ever records and sends nothing
+     - Every 15 minutes
+     - ``events/jobs.py``
    * - ``close-check-ins``
      - Closes check-ins nobody checked out of, and asks each person when they left, by email or Slack as they prefer
      - Every 15 minutes
@@ -462,6 +466,7 @@ On the day:
        python manage.py load_terms
        python manage.py import_wpi_ids                          # lists only; --save writes
        python manage.py close_finished_events --dry-run
+       python manage.py clear_old_call_times --dry-run          # then without --dry-run
        python manage.py projection_cleanup list events.csv      # then "move events.csv"
        python manage.py load_analytics_choices <file> --dry-run
 

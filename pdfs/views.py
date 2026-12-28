@@ -1,7 +1,7 @@
-"""PDFs: estimates, quotes and bills, and the projectionist list.
+"""PDFs: estimates, quotes and bills.
 
-Two engines draw them. xhtml2pdf draws the projectionist list and old-style bills. WeasyPrint draws bills on the new
-discount system (the 2025 invoice), the first page of a group's estimate or quote, and finance's multi-bills through
+Two engines draw them. xhtml2pdf draws old-style bills. WeasyPrint draws bills on the new discount system (the 2025
+invoice), the first page of a group's estimate or quote, and finance's multi-bills through
 ``write_weasyprint_pdf``. An event's estimate or quote is drawn like its bill, on the same engine. Most tests
 mock WeasyPrint, which needs cairo and pango; two of this app's own draw with it, and pass only where it works (CI).
 """
@@ -13,7 +13,7 @@ from io import BytesIO
 from pathlib import Path
 
 from django.conf import settings
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import login_required
 from django.contrib.staticfiles import finders
 from django.core.exceptions import BadRequest, PermissionDenied, SuspiciousFileOperation
 from django.db.models import prefetch_related_objects
@@ -35,9 +35,7 @@ from pypdf import PdfWriter
 from events import pricing
 from events.models import BaseEvent, Event2019, EventRules, Quote, rows_of
 from events.visibility import can_view
-from helpers.challenges import still_here
 from helpers.util import row_ids
-from projection.models import ALUMNI, PITLevel, Projectionist, grid_levels, holding
 
 
 #: The most events the pages that draw several in one PDF take at once. The event list shows 40 to a page.
@@ -91,17 +89,6 @@ def _xhtml2pdf(html):
                                   extra_roots=tuple(map(Path, settings.STATICFILES_DIRS)))
     pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback, resource_policy=static)
     return pdf_file
-
-
-def generate_pdf(context, template, request):
-    """Render a template to a PDF response with xhtml2pdf. ``?raw=1`` returns the HTML instead, for checking the
-    layout in a browser."""
-    html = render_to_string(template, context=context, request=request)
-
-    if request.GET.get('raw'):
-        return HttpResponse(html)
-
-    return HttpResponse(_xhtml2pdf(html).getvalue(), content_type='application/pdf')
 
 
 def _category_shares(categories, of):
@@ -164,22 +151,6 @@ def get_quote_data(event, document=None, by=None):
     return event_data
 
 
-@login_required
-@permission_required("projection.view_pits", raise_exception=True)
-def generate_projection_pdf(request):
-    """The projectionist list as a PDF: those with no license in a grid of their PIT levels, then the licensed and the
-    alumni by name, in the order the pages list them."""
-    from projection.views import BY_NAME  # here, because that module's imports lead back to this one
-    # The list prints each person's name and levels, and who is an alum, so all come with the rows
-    people = Projectionist.objects.select_related('user').prefetch_related(
-        'pitinstances__pit_level', 'user__groups').order_by(*BY_NAME)
-    current = people.filter(still_here('user__'))  # as on the grid; alumni stay listed
-    licensed = holding(current, PITLevel.Purpose.LICENSE)
-    data = {'now': datetime.datetime.now(timezone.get_current_timezone()), 'levels': grid_levels(),
-            'unlicensed_users': current.exclude(pk__in=licensed.values('pk')),
-            'licensed_users': licensed.exclude(ALUMNI),
-            'alumni_users': holding(people, *PITLevel.Purpose).filter(ALUMNI)}
-    return generate_pdf(data, 'pdf_templates/projection.html', request)
 
 
 def check_can_view_bill(user, event):

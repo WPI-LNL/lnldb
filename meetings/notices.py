@@ -107,16 +107,16 @@ def is_late(meeting, when):
     return kind.notice_hours is not None and meeting.datetime - when < notice_needed(kind)
 
 
-def calendar_part(calendar, method):
+def calendar_part(calendar, method, name='meeting.ics'):
     """The email attachment for a calendar file from ``generate_ics``, in the form Outlook accepts. ``method`` is
-    ``PUBLISH`` for one to add by hand, or ``REQUEST`` for an invite to answer."""
-    part = MIMEBase('text', "calendar", method=method, name='meeting.ics')
+    ``PUBLISH`` for one to add by hand, ``REQUEST`` for an invite to answer, or ``CANCEL``, and must match the file's."""
+    part = MIMEBase('text', "calendar", method=method, name=name)
     part.set_payload(calendar)
     encode_base64(part)
     part.add_header('Content-Description', 'Add to Calendar')
     part.add_header('Content-Class', "urn:content-classes:calendarmessage")
-    part.add_header('Filename', 'meeting.ics')
-    part.add_header('Path', 'meeting.ics')
+    part.add_header('Filename', name)
+    part.add_header('Path', name)
     return part
 
 

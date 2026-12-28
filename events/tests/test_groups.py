@@ -1,5 +1,6 @@
 """Programs and Groups: what a group's events share, who sees them, and reviewing and billing them together."""
 import datetime
+import re
 from unittest import mock
 
 from django.contrib.auth.models import Permission
@@ -11,8 +12,8 @@ from django.utils import timezone
 from data.models import ClubDetails
 from data.tests.util import ViewTestCase
 from events import groups, jobs
-from events.models import (BaseEvent, EventGroup, EventKind, EventLocation, Event2019, LocationRole,
-                           Program)
+from events.models import (BaseEvent, EventAttachment, EventGroup, EventKind, EventLocation, Event2019, LocationRole,
+                           Program, PullItem, StatusChange)
 from events.places import call_rain_plan
 from events.states import State
 from events.workflow import Refused, move, not_ours
@@ -212,6 +213,16 @@ class GroupPageTests(ViewTestCase):
         for event in events:
             groups.join(event, self.group, self.user)
 
+    def test_a_group_named_away_from_its_program_says_its_program(self):
+        self.allow('change_event', 'view_hidden_event', 'edit_event_groups')
+        event = show('Open Session')
+        self.put(event)
+        self.assertEqual((self.group.full_name, EventGroup(name='Alone').full_name), ('NSO: NSO in Harrington', 'Alone'))
+        page = self.client.get(reverse('events:detail', args=[event.pk]))
+        self.assertContains(page, f'<a href="{self.program.get_absolute_url()}">NSO</a>: <a href="{self.group.get_absolute_url()}">NSO in Harrington</a>', html=False)
+        form = self.client.get(reverse('events:edit', args=[event.pk])).context['form']
+        self.assertIn('NSO: NSO in Harrington', [label for _, label in form.fields['group'].choices])
+
     def test_shows_only_the_events_someone_can_see(self):
         url = reverse('events:group', args=[self.group.pk])
         self.put(show('Secret Session', visibility='officers', visibility_by_hand=True))
@@ -225,6 +236,90 @@ class GroupPageTests(ViewTestCase):
         page = self.client.get(reverse('events:programs'))
         self.assertContains(page, 'NSO')
         self.assertContains(page, '1 happened')  # the one they can't see isn't counted
+
+    def test_its_tabs_are_only_those_the_reader_has(self):
+        url = reverse('events:group', args=[self.group.pk])
+        self.put(show('Open Session'))
+        tabs = lambda: re.findall(r'data-bs-toggle="tab">(\w+)', self.client.get(url).content.decode())
+        self.assertEqual(tabs(), ['Detail', 'Schedule', 'Resources', 'History'])
+        self.allow('assign_positions', 'view_event_reports', 'send_event_documents', 'view_event_billing')
+        self.assertEqual(tabs(), ['Detail', 'Schedule', 'Crew', 'Billing', 'Reports', 'Resources', 'History'])
+
+    def test_schedule_resources_and_history_gather_its_events(self):
+        url = reverse('events:group', args=[self.group.pk])
+        plain, parted = show('Plain Session'), show('Parted Session')
+        self.put(plain, parted)
+        parted.occurrences.create(name='Load-in', start=parted.datetime_start, end=parted.datetime_end)
+        EventAttachment.objects.create(event=plain, link='https://example.com/stage-plot', note='Stage plot')
+        PullItem.objects.create(event=parted, quantity=2, item='Wireless mic')
+        StatusChange.objects.create(event=plain, from_state=State.CONFIRMED, to_state=State.HAPPENED,
+                                    note='Ran long')
+        page = self.client.get(url).content.decode()
+        for words in ('Plain Session</a></td>', 'Parted Session</a>: Load-in', 'example.com', '2 &times; Wireless mic',
+                      'Confirmed to Happened'):
+            self.assertIn(words, page)
+        self.assertNotIn('Ran long', page)  # an officer's note
+        self.allow('event_view_sensitive')
+        self.assertContains(self.client.get(url), 'Ran long')
+
+    def test_a_group_keeps_files_for_every_event(self):
+        event = show('Open Session')
+        self.put(event)
+        files = reverse('events:group-files', args=[self.group.pk])
+        data = {'attachments-TOTAL_FORMS': 1, 'attachments-INITIAL_FORMS': 0,
+                'attachments-0-link': 'https://example.com/stage-plot', 'attachments-0-note': 'Stage plot'}
+        self.assertEqual(self.client.post(files, data).status_code, 403)
+        self.allow('event_attachments')
+        self.assertRedirects(self.client.post(files, data), reverse('events:group', args=[self.group.pk]) + '#files',
+                             fetch_redirect_response=False)
+        saved = EventAttachment.objects.get()
+        self.assertEqual((saved.group, saved.event, saved.uploaded_by), (self.group, None, self.user))
+        self.assertContains(self.client.get(reverse('events:group', args=[self.group.pk])), 'Stage plot')
+        self.assertContains(self.client.get(reverse('events:detail', args=[event.pk])), 'example.com/stage-plot')
+        self.assertRedirects(self.client.get(saved.private_file_url()), saved.link, fetch_redirect_response=False)
+        # Someone who can't open the group's page doesn't get its file
+        self.client.force_login(UserFactory.create(is_superuser=False))
+        self.assertEqual(self.client.get(saved.private_file_url()).status_code, 403)
+
+    def test_a_group_keeps_a_pull_list_for_its_rig(self):
+        event = show('Open Session')
+        self.put(event)
+        add = reverse('events:group-pull-list-add', args=[self.group.pk])
+        self.assertEqual(self.client.post(add, {'pull-quantity': 2, 'pull-item': 'Wireless mic'}).status_code, 403)
+        LeadFactory.create(event=None, group=self.group, crew_chief=self.user)  # on the group's crew
+        self.client.post(add, {'pull-quantity': 2, 'pull-item': 'Wireless mic'})
+        line = PullItem.objects.get()
+        self.assertEqual((line.group, line.event, line.unit_price), (self.group, None, None))
+        self.client.post(reverse('events:group-pull-list-pulled', args=[self.group.pk, line.pk]), {'pulled': '1'})
+        self.assertTrue(PullItem.objects.get().pulled)
+        self.assertContains(self.client.get(reverse('events:group-pull-list-now', args=[self.group.pk])), 'Wireless mic')
+        self.assertContains(self.client.get(reverse('events:detail', args=[event.pk])), '2 &times; Wireless mic')
+        self.assertOk(self.client.get(reverse('events:group-pull-list', args=[self.group.pk])))
+        # Its lines are never an event's, so no price or list of an event's gear counts them
+        self.assertFalse(PullItem.objects.filter(event__isnull=False).exists())
+
+    def test_duplicating_a_group_copies_its_own_files_and_gear(self):
+        from events import copying
+        self.put(show())
+        EventAttachment.objects.create(group=self.group, link='https://example.com/plot')
+        PullItem.objects.create(group=self.group, item='Truss', pulled=True)
+        copy, _ = copying.copy_group(self.group, 364, copying.What(files=True), self.user, 'NSO 2027')
+        self.assertEqual(copy.attachments.get().link, 'https://example.com/plot')
+        self.assertEqual([(line.item, line.pulled) for line in copy.pull_list.all()], [('Truss', False)])
+        self.assertEqual(self.group.pull_list.count(), 1)
+
+    def test_its_tabs_ask_no_more_as_the_group_grows(self):
+        self.allow('event_view_sensitive', 'view_event_billing', 'view_event_reports')
+
+        def add(n):
+            for _ in range(n):
+                event = show()
+                self.put(event)
+                event.occurrences.create(name='Show', start=event.datetime_start, end=event.datetime_end)
+                EventAttachment.objects.create(event=event, link='https://example.com/plot', uploaded_by=self.user)
+                PullItem.objects.create(event=event, item='Cable')
+                StatusChange.objects.create(event=event, to_state=State.HAPPENED, by=self.user)
+        self.assertQueriesHold(reverse('events:group', args=[self.group.pk]), add)
 
     def test_a_client_sees_their_own_groups(self):
         self.user.user_permissions.clear()
@@ -306,6 +401,58 @@ class GroupPageTests(ViewTestCase):
         page = self.client.post(reverse('events:group-leave', args=[event.pk]), follow=True)
         self.assertContains(page, 'It keeps its place and payer.')
         self.assertIsNone(again(event).group)
+
+    def test_deleting_a_group_takes_its_events_out_first(self):
+        self.allow('edit_event_groups')
+        event = show()
+        self.put(event)
+        self.assertContains(self.client.get(reverse('events:group-edit', args=[self.group.pk])), 'Delete group')
+        crew = LeadFactory.create(event=None, group=self.group, crew_chief=self.user)
+        delete = reverse('events:group-delete', args=[self.group.pk])
+        self.assertContains(self.client.post(delete, follow=True), 'has crew. Remove it first.')
+        self.assertIsNotNone(again(event).group)
+        crew.delete()
+        page = self.client.post(delete, follow=True)
+        self.assertRedirects(page, reverse('events:program', args=[self.program.pk]))
+        self.assertFalse(EventGroup.objects.exists())
+        self.assertEqual((again(event).group, again(event).program), (None, self.program))  # still in the program
+
+    def test_deleting_a_program_keeps_what_was_under_it(self):
+        self.allow('edit_event_groups')
+        loose, grouped = show('Loose Session'), show()
+        loose.program = self.program
+        loose.save()
+        self.put(grouped)
+        self.assertContains(self.client.get(reverse('events:program-edit', args=[self.program.pk])), 'Delete program')
+        self.client.post(reverse('events:program-delete', args=[self.program.pk]))
+        self.assertFalse(Program.objects.exists())
+        self.assertIsNone(EventGroup.objects.get().program)
+        self.assertEqual((again(loose).program, again(grouped).program, again(grouped).group), (None, None, self.group))
+
+    def test_taking_a_group_or_an_event_out_of_a_program(self):
+        self.allow('edit_event_groups')
+        loose, grouped = show('Loose Session'), show()
+        loose.program = self.program
+        loose.save()
+        self.put(grouped)
+        page = self.client.get(reverse('events:program', args=[self.program.pk]))
+        self.assertContains(page, reverse('events:program-leave', args=['group', self.group.pk]))
+        self.assertContains(page, reverse('events:program-leave', args=['event', loose.pk]))
+        self.assertNotContains(page, reverse('events:program-leave', args=['event', grouped.pk]))
+        # An event in a group goes with its group
+        self.assertEqual(self.client.post(reverse('events:program-leave', args=['event', grouped.pk])).status_code, 403)
+        self.client.post(reverse('events:program-leave', args=['event', loose.pk]))
+        self.assertIsNone(again(loose).program)
+        self.client.post(reverse('events:program-leave', args=['group', self.group.pk]))
+        self.assertIsNone(EventGroup.objects.get().program)
+        self.assertEqual((again(grouped).program, again(grouped).group), (None, self.group))
+
+    def test_deleting_and_taking_out_take_the_permission(self):
+        for url in (reverse('events:group-delete', args=[self.group.pk]),
+                    reverse('events:program-delete', args=[self.program.pk]),
+                    reverse('events:program-leave', args=['group', self.group.pk])):
+            self.assertEqual(self.client.post(url).status_code, 403)
+        self.assertTrue(EventGroup.objects.filter(program=self.program).exists())
 
     def test_adding_says_when_the_list_is_cut_short(self):
         self.allow('edit_event_groups')

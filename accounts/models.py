@@ -505,10 +505,9 @@ event_fields = [
 class UserPreferences(Model):
     """A person's notification settings, edited on the Preferences page (``/my/preferences/``).
 
-    ``docs/reference/accounts.rst`` says how each field maps onto the page. ``theme`` is no longer used.
+    ``docs/reference/accounts.rst`` says how each field maps onto the page.
     """
     user = OneToOneField(settings.AUTH_USER_MODEL, on_delete=CASCADE, related_name="preferences")
-    theme = CharField(choices=(("default", "Default"),), default="default", max_length=12)
 
     cc_add_subscriptions = MultiSelectField(choices=(('email', 'Email'), ('slack', 'Slack Notification')),
                                             default=['email'], blank=True, null=True)
@@ -531,8 +530,8 @@ class UserPreferences(Model):
         default=False, help_text='Tick to skip notices about changes you make yourself.'
     )
 
-    meeting_invites = BooleanField(
-        default=False, help_text='Get calendar invites for meetings.'
+    crew_invites = BooleanField(
+        default=True, help_text="Get calendar entries for events you're on the crew of (events.invites)."
     )
 
     meeting_invite_subscriptions = ManyToManyField(MeetingType, blank=True, related_name="invite_subscriptions")

@@ -27,6 +27,7 @@
 </div>
 
 <h2 class="lnl-section-title">Nights</h2>
+<p class="text-body-secondary">A film showing is one run of the film, and each event that shows it is a night. Change the title here with Edit, not on an event: the public films page shows this one, and Edit can rename every night to match.</p>
 {% if not nights %}
     <p class="lnl-empty">No nights yet.{% if perms.projection.change_filmshowing %} <a href="{% url 'projection:film-showing-attach' film_showing.pk %}">Attach the events that show it</a>.{% endif %}</p>
 {% else %}

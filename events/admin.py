@@ -25,6 +25,7 @@ from finance.models import Billing
 from helpers.admin import (KEPT_FILES, CopiesMixin, KeepsMixin, KeepsPurposeMixin, OldRecordAdmin, OneRowMixin, PicksMixin, ReadOnlyAdmin,
                            VersionAdmin, cannot_open, flag_action, last_of, titled)
 from . import models, term_import
+from .groups import KEPT_BY
 from .fields import WorkdayFundField, keep_fund
 from .making import default_pricelist, prepare, settle
 
@@ -571,7 +572,7 @@ class EventKindAdmin(KeepsPurposeMixin, VersionAdmin):
                 'description': "Each purpose belongs to one kind. Choosing one here takes it from the kind that had it."}),
         ('What events of this kind can do', {'fields': (
             'billable', 'client_facing', 'needs_crew', 'checkin_allowed', 'needs_cc_report', 'times_required',
-            'counts_for_activity', 'counts_in_stats', 'priced_by_gear')}),
+            'counts_for_activity', 'counts_in_stats', 'priced_by_gear', 'subtype_required')}),
         ('On quotes and bills', {'fields': ('quote_terms',)}),
         ('Filled in on a new one', {'fields': (
             'default_visibility', 'default_location', 'default_start', 'default_end', 'default_lnl_contact_position',
@@ -588,6 +589,7 @@ class EventRulesAdmin(OneRowMixin, VersionAdmin):
     fieldsets = (
         ('After an event', {'fields': ('survey_send_days', 'survey_open_days', 'report_reminder_days', 'check_in_hours')}),
         ('Before an event', {'fields': ('missing_payer_days', 'missing_chief_days')}),
+        ('Crew calendar invites', {'fields': ('invite_merge_hours', 'invite_long_hours')}),
         ('Quotes and estimates', {'fields': ('quote_days', 'quote_note', 'group_quote_note')}),
     )
 
@@ -605,7 +607,7 @@ class GroupAdmin(PicksMixin, VersionAdmin):
 
 
 class ProgramAdmin(GroupAdmin):
-    list_display = ('name', 'lnl_contact', 'default_payer', 'funding_request', 'event_count', 'created_on')
+    list_display = ('name', 'lnl_contact', 'default_payer', 'event_count', 'created_on')
     list_select_related = ('lnl_contact', 'default_payer')
     autocomplete_fields = ('lnl_contact', 'default_payer')
     raw_id_fields = ('lnl_contact',)
@@ -613,7 +615,7 @@ class ProgramAdmin(GroupAdmin):
 
 class EventGroupAdmin(KeepsMixin, GroupAdmin):
     instead = "Take its events out of it and leave it."
-    kept_by = {'ccreport': "a crew chief report", 'positions': "crew", 'documents': "a quote or another document"}
+    kept_by = dict(KEPT_BY)  # the group page's Delete refuses the same
     list_display = ('name', 'program', 'payer', 'location', 'lnl_own', 'event_count', 'created_on')
     list_filter = ('lnl_own', 'program')
     list_select_related = ('program', 'payer', 'location')

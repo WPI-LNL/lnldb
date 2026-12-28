@@ -45,6 +45,7 @@ urlpatterns = [
         re_path(r'^(?P<eventid>[0-9]+)/survey/$', views.my.survey,
             name="post-event-survey"),
         re_path(r'^survey/success/$', views.my.survey_success, name="survey-success"),
+        re_path(r'^group/(?P<group_id>[0-9]+)/survey/$', views.my.group_survey, name="group-survey"),
     ])),
 
 ]

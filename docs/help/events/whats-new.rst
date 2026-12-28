@@ -7,7 +7,7 @@ A short tour for a general body meeting. It takes about ten minutes, and works b
 For everyone
 ------------
 
-**Find something to do.** `Events` > `Crew wanted` lists what is still wanted, crew chiefs included. Click `I'm
+**Find something to do.** `Events` > `Crew wanted` lists the crew chiefs and other crew that exec or a crew chief posted. Click `I'm
 interested`, then `Ask for it`.
 
 **Come as a stagehand.** Open an event and click `I'm coming`, even before it is confirmed. It replaces reacting to the Slack
@@ -16,6 +16,9 @@ message. You can still just turn up.
 **Check in and out on your phone**, at `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_. You don't need to be on the crew,
 and you don't need to be a member yet. Your hours are recorded when you check out, so check out. If you forget, the site
 asks when you left.
+
+**Calendar invites.** Put on a crew, you get a calendar invite by email for when you're needed, updated if the event
+moves and canceled if it's off. Turn them off in `Preferences`. Anyone can click `Add to my calendar` on an event.
 
 **See where you're expected** under `Home` > `My calls`. LNL's events and meetings can go in your phone's calendar from
 `Events` > `Calendar` > `Subscribe`.

@@ -3,8 +3,8 @@
 {% comment %}
     Preferences (accounts.views.user_preferences, accounts.forms.UserPreferencesForm):
     how LNLDB reaches you. One table of notifications with an Email and a Slack
-    column; then which changes to an event you hear about, and which meetings
-    send you a calendar invite. The light or dark mode lives in the top bar's
+    column; then which changes to an event you chief you hear about, and the
+    calendar invites for crews and meetings. The light or dark mode lives in the top bar's
     switch, not here.
 {% endcomment %}
 {% block title %}Preferences | Lens and Lights at WPI{% endblock %}
@@ -30,7 +30,7 @@
                     <tr>
                         <th scope="row">
                             <span class="lnl-pref-name">News about events you crew</span>
-                            <span class="lnl-pref-help">You're made crew chief or given a job, or the event is canceled, back on or moved for rain. A crew chief's email carries a calendar invite.</span>
+                            <span class="lnl-pref-help">You're made crew chief or given a job, or the event is canceled, back on or moved for rain. Also how you hear about your temp IDs, key rings and radios, and a check-out you missed; those come by email if neither box is ticked.</span>
                         </th>
                         <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with field=form.cc_add_email what="News about events you crew, by email" %}</td>
                         <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with field=form.cc_add_slack what="News about events you crew, on Slack" %}</td>
@@ -77,7 +77,7 @@
                             <span class="lnl-pref-help">General notices about your account and LNLDB. These can't be turned off.</span>
                         </th>
                         <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with fixed=True what="Account notices, by email: always on" %}</td>
-                        <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with fixed=True what="Account notices, on Slack: always on" %}</td>
+                        <td class="lnl-pref-channel"><span class="lnl-na" title="Not sent on Slack">&mdash;</span></td>
                     </tr>
                 </tbody>
             </table>
@@ -102,6 +102,7 @@
 
         <section class="lnl-section" aria-labelledby="prefs-invites-title">
             <h2 class="lnl-section-title" id="prefs-invites-title">Calendar invites</h2>
+            <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="{{ form.crew_invites.html_name }}" id="{{ form.crew_invites.id_for_label }}"{% if form.crew_invites.value %} checked{% endif %}> <label class="form-check-label" for="{{ form.crew_invites.id_for_label }}">{{ form.crew_invites.label }}</label> <span class="lnl-pref-help">One email for each, once the event is confirmed, kept up to date if it moves and canceled if it's off.</span></div>
             <p class="lnl-pref-lead">Send me a calendar invite for these meetings, apart from the meeting notice:</p>
             {% if form.meeting_invite_subscriptions.field.queryset.exists %}
                 <label class="form-check mb-2" for="{{ form.meeting_invites_all.id_for_label }}"><input class="form-check-input" type="checkbox" name="{{ form.meeting_invites_all.html_name }}" id="{{ form.meeting_invites_all.id_for_label }}"{% if form.meeting_invites_all.value %} checked{% endif %}> <span class="form-check-label">{{ form.meeting_invites_all.label }}</span></label>

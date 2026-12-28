@@ -1,6 +1,6 @@
 # LNL radios: checkout from the charger, and a Radios tab
 
-Asked 2026-12-20. Status: **Phases 1 to 3 done (c12817ba, d364ee75, d2d5c054, 85dd3d14); Phase 4 built, waiting for review.**
+Asked 2026-12-20. Status: **Phases 1 to 3 done (c12817ba, d364ee75, d2d5c054, 85dd3d14); Phase 4 built. Done, reviewed by the maintainer 2026-12-28.**
 
 ## Goal
 

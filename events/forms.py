@@ -24,6 +24,7 @@ from django.core.validators import RegexValidator
 from django.db import transaction
 from django.db.models import Model, Q, prefetch_related_objects
 from django.forms import ModelChoiceField, ModelMultipleChoiceField, TextInput
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
@@ -581,7 +582,7 @@ class ProgramForm(LineSinceOpened, forms.ModelForm):
 
     class Meta:
         model = Program
-        fields = ('name', 'lnl_contact', 'default_payer', 'funding_request', 'notes')
+        fields = ('name', 'lnl_contact', 'default_payer', 'notes')
         widgets = {'notes': forms.Textarea(attrs={'rows': 3})}
 
     def __init__(self, *args, **kwargs):
@@ -604,7 +605,7 @@ class EventGroupForm(LineSinceOpened, forms.ModelForm):
 
     class Meta:
         model = EventGroup
-        fields = ('name', 'program', 'payer', 'lnl_own', 'location', 'notes')
+        fields = ('name', 'program', 'payer', 'lnl_own', 'location', 'one_survey', 'notes')
         widgets = {'notes': forms.Textarea(attrs={'rows': 3})}
 
     def __init__(self, *args, **kwargs):
@@ -615,7 +616,7 @@ class EventGroupForm(LineSinceOpened, forms.ModelForm):
         self.helper = FormHelper()
         self.helper.form_tag = False
         self.helper.include_media = False
-        names = [name for name in ('name', 'program', 'payer', 'lnl_own', 'location', 'move_events', 'notes')
+        names = [name for name in ('name', 'program', 'payer', 'lnl_own', 'location', 'move_events', 'one_survey', 'notes')
                  if name in self.fields]
         self.helper.layout = Layout(*names)
 
@@ -710,6 +711,11 @@ class KindAndVisibility:
         kind, subtype = self.cleaned_data.get('kind'), self.cleaned_data.get('subtype')
         if kind and subtype and subtype.kind_id != kind.pk:
             self.add_error('subtype', "%s isn't a sort of %s." % (subtype, kind))
+        elif kind and kind.subtype_required and not subtype and 'subtype' in self.fields \
+                and (self.instance.pk is None or kind.pk != self.before[0]):
+            film = EventKind.for_purpose(EventKind.Purpose.FILM)
+            self.add_error('subtype', "Choose what sort of %s event this is.%s" % (
+                kind, " A film shown for members is a %s." % film if film and film != kind else ''))
         return cleaned
 
     def _post_clean(self):
@@ -951,8 +957,17 @@ class InternalEventForm2019(SinceOpened, Times, KindAndVisibility, FieldAccessFo
                               ('pricelist', "No price list")):
             if name in self.fields:
                 self.fields[name].empty_label = nothing
+        if 'group' in self.fields:  # next year's groups may have this year's names
+            self.fields['group'].queryset = self.fields['group'].queryset.select_related('program')
+            self.fields['group'].label_from_instance = lambda group: group.full_name
         if self.instance.pk:
             self.fields.pop('starts_as', None)  # its status changes on the event's page from here on
+            night = getattr(self.instance, 'night', None) if 'event_name' in self.fields else None
+            if night is not None:
+                self.fields['event_name'].help_text = format_html(
+                    'A night of {}. To change the film\'s title, <a href="{}">edit the film showing</a>: the public '
+                    'films page shows its title, and it can rename every night. A name changed here is only this '
+                    'event\'s.', night.film_showing, reverse('projection:film-showing-edit', args=[night.film_showing_id]))
         else:
             self.fields.pop('entered_into_workday', None)  # the Treasurer's, and a new event has nothing to enter yet
         if not self.instance.cancelled or (self.is_bound and 'cancelled_reason' not in self.data):
@@ -1636,6 +1651,56 @@ class CrewFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
         super().clean()
 
 
+class PostPositionForm(forms.Form):
+    """A crew position posted on Crew wanted from its event (``docs/plans/crew-posting.md``, P6): that many crew rows
+    with nobody in them, in one department, with a role and a call time if given."""
+    tier = forms.ChoiceField(choices=Position.TIERS, initial=Position.ASSIGNED, label="Crew chief or crew")
+    department = forms.TypedChoiceField(coerce=int, label="Department")
+    role = forms.CharField(max_length=64, required=False, label="Role", help_text="The job, such as Camera op or A2.")
+    call_time = SplitDateTimeField(required=False, label="Call time",
+                                   help_text="Leave it empty when nobody has a time yet.")
+    count = forms.IntegerField(min_value=1, max_value=10, initial=1, label="How many",
+                               help_text="Each is a row of its own, for one person.")
+
+    def __init__(self, event, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['department'].choices = [('', "Choose one"), *PositionForm.departments_for(event)]
+        self.helper = FormHelper()
+        self.helper.layout = Layout('tier', 'department', 'role', 'call_time', 'count', form_footer("Post"))
+
+    def save(self, event):
+        """Make the rows, and give back how many."""
+        from events.crew import set_area
+        department = Category.objects.get(pk=self.cleaned_data['department'])
+        for _ in range(self.cleaned_data['count']):
+            position = Position.objects.create(event=event, tier=self.cleaned_data['tier'],
+                                               role=self.cleaned_data['role'].strip(),
+                                               call_time=self.cleaned_data['call_time'])
+            set_area(position, department)
+        return self.cleaned_data['count']
+
+
+class PostStagehandsForm(forms.ModelForm):
+    """Posting an event for stagehands on Crew wanted, with how many if they like, or taking it down
+    (``docs/plans/crew-posting.md``, P7)."""
+
+    class Meta:
+        model = BaseEvent
+        fields = ('wants_stagehands', 'stagehands_wanted')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['stagehands_wanted'].widget.attrs['min'] = 1
+        self.helper = FormHelper()
+        self.helper.layout = Layout('wants_stagehands', 'stagehands_wanted', form_footer("Save"))
+
+    def clean_stagehands_wanted(self):
+        wanted = self.cleaned_data.get('stagehands_wanted')
+        if wanted == 0:
+            raise ValidationError("Leave it empty for any number.")
+        return wanted
+
+
 class ChooseForm(forms.Form):
     """Which of the people who asked for a wanted crew row gets it. Someone who isn't usually a crew chief is stopped once
     for a chief's row, and gets it when *Assign them anyway* is ticked."""
@@ -1677,7 +1742,10 @@ class SignupForm(forms.ModelForm):
     leave_time = forms.TimeField(label="I have to leave at", required=False,
                                  widget=forms.TimeInput(attrs={'type': 'time', 'data-signup-for': 'early both'}))
 
-    field_order = ('occurrences', 'plan', 'arrive_time', 'leave_time', 'note')
+    calendar = forms.BooleanField(label="Add it to my calendar", required=False,
+                                  help_text="An invite by email, kept up to date if the event changes.")
+
+    field_order = ('occurrences', 'plan', 'arrive_time', 'leave_time', 'note', 'calendar')
 
     class Meta:
         model = CrewSignup
@@ -2328,9 +2396,10 @@ class SurveyForm(forms.Form):
         self.helper.form_class = "custom-survey-form"
         self.helper.layout = Layout(*layout, FormActions(Submit('save', 'Send answers')))
 
-    def save(self, event, person):
+    def save(self, event, person, group=None):
+        """With ``group``, answers about the whole group, kept on ``event``, its last (``surveys.filed_on``)."""
         with transaction.atomic():
-            response = SurveyResponse.objects.create(event=event, person=person)
+            response = SurveyResponse.objects.create(event=event, person=person, group=group)
             SurveyAnswer.objects.bulk_create(
                 SurveyAnswer(response=response, question=question, score=answer if question.is_rating else None,
                              text='' if question.is_rating else answer)

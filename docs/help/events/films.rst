@@ -52,8 +52,19 @@ weeks already ticked. Click *Attach ticked events*.
 
 To find others, open the film showing and click `Attach nights`, then search by name or dates. **Any event can be a
 night**, not only Films: a film on the quad with sound and an inflatable screen stays an Event for its crew and its
-bill, and can still be a night of a film showing. Attaching an event adds the film's format as a service and changes
-nothing else about it.
+bill, and can still be a night of a film showing. Attaching an event:
+
+- books the film's format as a service, unless the event is closed or billed
+- moves it off another film, if it was a night of one, taking off that film's format and its MyWPI link
+- renames it, but only while it is still named *Film TBD* or *CS Social Movie: TBD*, and its group and the showing
+  rights on its bill with it, unless it is closed or billed
+
+Nothing else changes: not its kind, time, place, crew or a name you typed. The message after says what was renamed and
+booked.
+
+**To rename a film, edit the film showing, not the event.** The public films page shows the film showing's title, and
+*Rename its nights to match* renames every night from it. A name changed on the event's own Edit changes only that
+event, and its Edit page says so.
 
 You can also attach an event from its own page: click *More*, then *Attach to a film showing*, and pick one. This is
 the quickest way for a quad film. An event named *Film TBD* by the bulk film form is renamed when it is attached.

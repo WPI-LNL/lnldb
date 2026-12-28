@@ -16,7 +16,7 @@
 {% block page_sub %}
     {{ event.datetime_nice }}
     · {{ event.location }}
-    {% if event.group %}· <a href="{{ event.group.get_absolute_url }}">{{ event.group }}</a>{% elif event.program %}· <a href="{{ event.program.get_absolute_url }}">{{ event.program }}</a>{% endif %}
+    {% if event.group %}· {% if event.group.program %}<a href="{{ event.group.program.get_absolute_url }}">{{ event.group.program }}</a>: {% endif %}<a href="{{ event.group.get_absolute_url }}">{{ event.group }}</a>{% elif event.program %}· <a href="{{ event.program.get_absolute_url }}">{{ event.program }}</a>{% endif %}
     · {% for org in event.org.all %}{% permission request.user has 'events.view_org' of org %}<a href="{% url "orgs:detail" org.id %}">{{ org.retname }}</a>{% else %}{{ org.retname }}{% endpermission %}{% if org.delinquent %} <span class="lnl-tag lnl-tag-danger">Delinquent</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
     {% if perms.projection.view_filmshowing and event.night %}<div>Night of <a href="{{ event.night.film_showing.get_absolute_url }}">{{ event.night.film_showing }}</a>{% if perms.projection.change_filmshowing %} · <a href="{% url 'projection:event-film-showing' event.pk %}">Change</a>{% endif %}</div>{% endif %}
     {% if replaces %}<div>Rescheduled from <a href="{% url 'events:detail' replaces.pk %}">{{ replaces }}</a>, {{ replaces.datetime_nice }}</div>{% endif %}
@@ -34,6 +34,12 @@
         {% permission request.user has 'events.edit_event_text' of event or request.user has 'events.edit_event_times' of event %}
             <a class="btn btn-outline-primary" href="{% url "events:edit" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
         {% endpermission %}
+    {% endif %}
+    {% if in_calendar != 'crew' %}
+        <form method="post" action="{% url 'events:follow' event.pk %}" class="d-inline">{% csrf_token %}
+            {% if in_calendar %}<button type="submit" name="remove" value="1" class="btn btn-outline-secondary"><i class="bi bi-calendar-x" aria-hidden="true"></i> Remove from my calendar</button>
+            {% else %}<button type="submit" class="btn btn-outline-secondary"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Add to my calendar</button>{% endif %}
+        </form>
     {% endif %}
     {% comment %}
         The links are events.views.flow._more_links and the steps events.views.steps.buttons. With neither there is no

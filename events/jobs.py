@@ -13,10 +13,10 @@ from data.jobs import daily, each, every, weekly
 from data.templatetags.lnldb_tags import when
 from emails import letters
 from emails.generators import SurveyEmailGenerator
-from events import checkin, edits, office_hours as officehours, reports, surveys
+from events import checkin, edits, invites, office_hours as officehours, reports, surveys
 from events.crew import coming_chiefs, leave_unanswered
 from events.live25 import LookupFailed, find_event_id
-from events.models import BaseEvent, CrewAttendanceRecord, Event2019, EventRules, Hours, ReportReminder, get_host
+from events.models import BaseEvent, Category, CrewAttendanceRecord, Event2019, EventGroup, EventRules, Hours, ReportReminder, get_host
 from events.progress import plural, span
 from events.reminders import Unreachable, remind
 from events.states import OVER, State
@@ -48,7 +48,8 @@ def mark_happened():
 
 @every('send-surveys', minutes=15)
 def send_surveys():
-    """The post-event survey goes to the requester once an event has happened."""
+    """The post-event survey goes to the requester once an event has happened, and a group's one survey to each of its
+    requesters once all its events have."""
     def send(event):
         # Claimed first, so a run cut short can't send it twice. A send that fails is tried again next time.
         if not Event2019.objects.filter(pk=event.pk, survey_sent=False).update(survey_sent=True):
@@ -61,7 +62,21 @@ def send_surveys():
             raise
         return True
 
-    sent = each(surveys.due(), send)
+    def send_group(group):
+        """A group's one survey, to each of its requesters, kept on its last event (``surveys.group_due``)."""
+        if not EventGroup.objects.filter(pk=group.pk, survey_sent=False).update(survey_sent=True):
+            return False
+        try:
+            event = surveys.filed_on(group)
+            for person in surveys.group_recipients(group):
+                SurveyEmailGenerator(event=event, group=group, to_emails=person.email, subject=letters.fill_subject(
+                    letters.words('survey')[0], {'event': group.name})).send()
+        except Exception:
+            EventGroup.objects.filter(pk=group.pk).update(survey_sent=False)
+            raise
+        return True
+
+    sent = each(surveys.due(), send) + each(surveys.group_due(), send_group)
     return plural(sent, 'survey') + ' sent.' if sent else ''
 
 
@@ -124,6 +139,13 @@ def to_review():
     return plural(len(events), 'event') + ' waiting for review.'
 
 
+@every('send-crew-invites', minutes=15)
+def send_crew_invites():
+    """Calendar entries for the crews of confirmed events: new ones, updates and cancellations (``events/invites.py``)."""
+    changed = invites.send()
+    return '%d calendar entr%s sent.' % (changed, 'y' if changed == 1 else 'ies') if changed else ''
+
+
 @every('close-check-ins', minutes=15)
 def close_check_ins():
     """Check-ins nobody checked out of are closed once check-in ends, and their owner is asked when they left. Someone
@@ -151,8 +173,9 @@ def no_lead():
     """Every day, the confirmed events soon (``EventRules.missing_chief_days``) that are missing a crew chief: none at
     all, a department they book that no chief covers, or one still wanted (``events.lists.needs_chief``). Films go to
     the Head Projectionist's list, the rest to the VP's. An event is listed each day until it has the chiefs it
-    needs."""
+    needs, and one whose missing chief isn't posted on Crew wanted says so (``docs/plans/crew-posting.md``)."""
     from events.crew import CHIEFS_AND_SERVICES, chief_gaps
+    from events.interest import calls_for, missing_chiefs, to_post
     from events.lists import needs_chief
     now, ahead = timezone.now(), EventRules.load().missing_chief_days
     events = list(needs_chief(BaseEvent.objects.filter(
@@ -162,13 +185,18 @@ def no_lead():
     if not events:
         return ''
     projection = {event.pk for event in events if event.is_film}
+    categories, called = list(Category.objects.filter(is_projection=True)), calls_for(events)
+    unposted = {event.pk for event in events
+                if to_post(missing_chiefs(event, categories), called[event.pk])}
     for send, these in ((tell_exec_now, [event for event in events if event.pk not in projection]),
                         (tell_hp_now, [event for event in events if event.pk in projection])):
         if these:
             send(plural(len(these), 'event') + ' in the next %s missing a crew chief' % span(ahead),
                  'These events are %s%s away or less and are still missing a crew chief.\n\n' % (
                      'a ' if ahead in (1, 7) else '', span(ahead))
-                 + '\n'.join('%s (%s)' % (line_about(event), '; '.join(chief_gaps(event))) for event in these))
+                 + '\n'.join('%s (%s%s)' % (line_about(event), '; '.join(chief_gaps(event)),
+                                             '; not posted on Crew wanted' if event.pk in unposted else '')
+                              for event in these))
     return plural(len(events), 'event') + ' missing a crew chief.'
 
 

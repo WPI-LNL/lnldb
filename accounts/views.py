@@ -187,7 +187,7 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
         context = super().get_context_data(**kwargs)
         context['u'] = u = self.object
         hours = u.hours.filter(hours__isnull=False).select_related('event', 'service__category', 'category')
-        chiefed = chiefs_of(u).select_related('event').order_by('-event__datetime_start')
+        chiefed = chiefs_of(u).select_related('event__group__program', 'from_group').order_by('-event__datetime_start')
         chiefed_2012 = u.crewchiefx.all()
         # The totals count everything, but only someone's own page names the events hidden from whoever is looking
         context['hour_total'] = u.hours.filter(hours__isnull=False).aggregate(
@@ -200,9 +200,14 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
             hours = visible_to(self.request.user, hours, path='event__')
             chiefed = visible_to(self.request.user, chiefed, path='event__')
             chiefed_2012 = visible_to(self.request.user, chiefed_2012)
-        # Someone who led two departments has two rows on the event
-        context.update(hours=hours, chiefed=list(dict.fromkeys(chief.event for chief in chiefed))
-                       + list(chiefed_2012.order_by('-datetime_start')))
+        # Someone who led two departments has two rows on the event. An event whose report is the group's says so, as
+        # the Hall of Shame counts that group once.
+        led = {}
+        for chief in chiefed:
+            event = led.setdefault(chief.event.pk, chief.event)
+            if reports.writes_for_group(chief):
+                event.group_chief = True
+        context.update(hours=hours, chiefed=list(led.values()) + list(chiefed_2012.order_by('-datetime_start')))
         context['meetings'] = list(u.meeting_set.select_related('meeting_type').order_by('-datetime')
                                    .defer('agenda', 'minutes', 'minutes_private'))
         context['trainings'] = u.trainings.select_related(

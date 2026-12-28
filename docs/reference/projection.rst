@@ -109,10 +109,16 @@ How it works
   day or count as near. It is for an event of any kind, such as a quad film, attached where
   it is booked; a night has *Change* beside its film showing. ``film_showings.attach`` renames an event still named
   ``Film TBD``, numbered one past the highest of the film showing's nights (``next_number``) and several attached at
-  once soonest first, with its group and the showing rights on its bill while they say *Film TBD* too. Attaching also
+  once soonest first, with its group and the showing rights on its bill while they say *Film TBD* too. One closed or
+  billed keeps its name. Attaching also
   settles the numbers (``settle_number``): a night alone under the film's name takes #1 when another joins it, and one
   attached alone as #1 loses it, unless it is closed or billed. The Rename box on Edit is the only other way a name is
   rewritten.
+- **Both attach pages say what attaching changes** (``film_showings.ATTACH_WORDS``), and the message after it names
+  what it did: the names it gave and the format it booked (``before_attach`` and ``attached_words``). A film showing's
+  page says it is one run and that its title is changed there. An event's Edit form, for a night, says the same beside
+  *Name*, with a link to the film showing's Edit (``events.forms.InternalEventForm2019``), since a name typed on the
+  event changes neither the film nor the public films page.
 - **Attach nights** finds events the person may see (``events.visibility.visible_to``) by words in the name and a range
   of days, newest first and at most 100 (``film_showings.MOST_FOUND``; the page says when it stopped there), and
   makes the ticked ones nights, moving any from another film showing. **One can be started

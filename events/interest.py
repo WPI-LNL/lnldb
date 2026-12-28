@@ -1,13 +1,12 @@
 """Members saying they want a wanted crew row, and what exec sees when choosing between them.
 
-A wanted row is a crew chief or assigned crew row with nobody in it yet. An event that is missing a crew chief, because it
-has none or a department it books has none (``events.crew.uncovered``), is offered as one too, for that department;
-the row is made when the first person says they are interested. Who is interested is for exec and AVPs
-(``events.see_crew_interest``). Everyone else sees only their own.
+A wanted row is a crew chief or assigned crew row with nobody in it yet, which someone posted
+(``docs/plans/crew-posting.md``). An event missing a crew chief (``missing_chiefs``) isn't offered until someone posts
+it. Who is interested is for exec and AVPs (``events.see_crew_interest``). Everyone else sees only their own.
 
 An event in a published or open crew chief call (``events/calls.py``) is asked about its crew chiefs there, not here
-(``docs/plans/cc-interest.md``, C32): it offers a link to the call in their place, until the call closes. A department
-the call's card has nothing to tick for is still asked for here.
+(``docs/plans/cc-interest.md``, C32): its posted chief rows link to the call instead, until the call closes. A
+department the call's card has nothing to tick for is still posted and asked for here.
 """
 import datetime
 from collections import defaultdict
@@ -29,15 +28,13 @@ from helpers.util import row_id
 
 @dataclass
 class Opening:
-    """One wanted crew row, or a crew chief an event is missing, which has no ``position`` yet. ``department`` is the
-    missing chief's department, when there is one to say. One that a call asks for has the ``call`` in place of its rows,
-    and those people asked for before it in ``asked``."""
+    """One wanted crew row, or, with ``call`` and no ``position``, the call an event's crew chiefs are asked in. The rows
+    it stands for that people asked for before the call are in ``asked``."""
     event: object
     job: str
     position: object = None
     mine: object = None
     interested: int = 0
-    department: object = None
     call: object = None
     asked: list = field(default_factory=list)
 
@@ -103,48 +100,64 @@ def missing_chiefs(event, projection=None):
     return [min(found, key=lambda category: (category.order, category.name), default=None)]
 
 
-def openings(user, rows_only=False):
-    """What is wanted on the confirmed events this person can see, soonest first, as dictionaries of the ``event`` and
-    its ``openings``. ``rows_only`` leaves out the crew chiefs an event is missing and has no row for, and with them
-    what only those and the Crew wanted page read (what is booked, and the parts of the event), for a list of the
-    wanted rows alone."""
-    now = timezone.now()
-    read = ('positions__areas__category',) if rows_only else (
-        'occurrences', 'positions__occurrences', *crew.CHIEFS_AND_SERVICES)
-    asking = Prefetch('positions__interests', PositionInterest.objects.filter(still_here('person__')))
-    events = list(visible_to(user, BaseEvent.objects.filter(
-        Q(datetime_end__gte=now) | Q(occurrences__end__gte=now), state=State.CONFIRMED, kind__needs_crew=True)).distinct()
-        .select_related('location', 'kind').prefetch_related(asking, *read)
-        .order_by('datetime_start'))
-    found, projection, called = [], Category.objects.filter(is_projection=True), calls_for(events)
-    for event in events:
-        asks, links, rows = called[event.pk], {}, []
+def to_post(missing, asks):
+    """Of the departments an event is missing a crew chief for (``missing_chiefs``), those no call asks for, so someone
+    has to post them. ``asks`` is the event's from ``calls_for``."""
+    return [department for department in missing if not call_asking(asks, [department.pk] if department else [])]
 
-        def link(call):
-            return links.setdefault(call.pk, Opening(event, 'Crew chief', call=call))
-        for department in () if rows_only else missing_chiefs(event, projection):
-            call = call_asking(asks, [department.pk] if department else [])
-            if call:
-                link(call)
-            else:
-                rows.append(Opening(event, 'Crew chief%s' % (', %s' % department if department else ''),
-                                    department=department))
+
+#: Who asked for each wanted row, less anyone deactivated.
+ASKING = Prefetch('positions__interests', PositionInterest.objects.filter(still_here('person__')))
+
+
+def openings(user, projection=None):
+    """What is wanted on the confirmed events this person can see, soonest first, as dictionaries of the ``event`` and
+    its ``openings``: only rows someone posted, a crew row with nobody in it (``docs/plans/crew-posting.md``, P1). An
+    event missing a chief is listed only once someone posts it. A posted chief row that an open call asks for links
+    to the call instead. ``projection`` is the partition switch's choice (``models.projection_filter``)."""
+    from events.models import projection_filter
+    now = timezone.now()
+    events = list(projection_filter(visible_to(user, BaseEvent.objects.filter(
+        Q(datetime_end__gte=now) | Q(occurrences__end__gte=now), state=State.CONFIRMED, kind__needs_crew=True,
+        positions__event__isnull=False, positions__person__isnull=True)), projection).distinct()
+        .select_related('location', 'kind').prefetch_related(ASKING, 'positions__areas__category',
+                                                      'serviceinstance_set__service__category')
+        .order_by('datetime_start'))
+    found, called = [], calls_for(events)
+    for event in events:
+        links, rows = {}, []
         for position in event.positions.all():
             if position.person_id is not None:
                 continue
             interests = list(position.interests.all())
             opening = Opening(event, describe(position), position, interested=len(interests), mine=next(
                 (interest for interest in interests if interest.person_id == user.pk), None))
-            call = position.is_chief and call_asking(asks, [area.category_id for area in position.areas.all()])
+            call = position.is_chief and call_asking(
+                called[event.pk], [area.category_id for area in position.areas.all()])
             if call:
-                link(call).asked += [opening] if interests else []
+                link = links.setdefault(call.pk, Opening(event, 'Crew chief', call=call))
+                link.asked += [opening] if interests else []
             else:
                 rows.append(opening)
-        if not rows_only:
-            rows = [*links.values(), *rows]
+        rows = [*links.values(), *rows]
         if rows:
             found.append({'event': event, 'openings': rows})
     return found
+
+
+def stagehands_wanted(user, projection=None):
+    """The events posted for stagehands (``docs/plans/crew-posting.md``, P7) that this person can see, soonest first:
+    confirmed, not over, and short of the number asked for, if there is one. Each says how many have signed up
+    (``signed``) and whether this person has (``mine``). ``projection`` is the partition switch's choice."""
+    from events.models import projection_filter
+    now = timezone.now()
+    events = projection_filter(visible_to(user, BaseEvent.objects.filter(
+        Q(datetime_end__gte=now) | Q(occurrences__end__gte=now), state=State.CONFIRMED, wants_stagehands=True)),
+        projection).distinct().annotate(
+        signed=Count('signups', distinct=True),
+        mine=Count('signups', filter=Q(signups__person=user), distinct=True)) \
+        .select_related('location', 'kind').order_by('datetime_start')
+    return [event for event in events if event.stagehands_wanted is None or event.signed < event.stagehands_wanted]
 
 
 def is_open(position):
@@ -153,16 +166,52 @@ def is_open(position):
         and last_end(position.event) >= timezone.now()
 
 
-def wants_chief(event, department=None):
-    """Whether someone can ask to be crew chief of an event that is missing one, for ``department``: what ``openings``
-    offers."""
+@dataclass
+class Posting:
+    """Whether an event's crew chief gaps are posted on Crew wanted (``docs/plans/crew-posting.md``, P3 and P4):
+    ``to_post``, the departments still to post (None for a chief of no department said); how many chief rows are
+    ``posted`` and how many ``asked`` for them; the ``call`` that asks for any of them instead; and whether this person
+    ``may_post``."""
+    to_post: list
+    posted: int = 0
+    asked: int = 0
+    call: object = None
+    may_post: bool = False
+
+
+#: What ``mark_postings`` reads of each event.
+POSTING = (*crew.CHIEFS_AND_SERVICES, ASKING)
+
+
+def mark_postings(user, events):
+    """Give each event its ``posting``, for the lists exec posts chief gaps from: Home's and the Needs a chief list.
+    Asks the same few questions however many events there are."""
+    events = list(events)
+    prefetch_related_objects(events, *POSTING)
+    projection, called = list(Category.objects.filter(is_projection=True)), calls_for(events)
+    for event in events:
+        wanted = [position for position in event.positions.all() if position.is_chief and position.person_id is None]
+        asks, missing = called[event.pk], missing_chiefs(event, projection)
+        gaps = [area.category_id for position in wanted for area in position.areas.all()] + [
+            department.pk for department in missing if department]
+        call = call_asking(asks, gaps) if wanted or missing else None
+        event.posting = Posting(
+            to_post=to_post(missing, asks), posted=len(wanted),
+            asked=sum(len(position.interests.all()) for position in wanted), call=call,
+            may_post=user.has_perm('events.assign_positions', event))
+    return events
+
+
+def may_post(event, department=None):
+    """Whether a crew chief an event is missing can be posted, for ``department``: it is confirmed, not over, of a kind
+    that needs crew, no call asks for the department, and it has no chief row yet."""
     return event.state == State.CONFIRMED and event.kind.needs_crew and last_end(event) >= timezone.now() \
-        and department in missing_chiefs(event)
+        and department in to_post(missing_chiefs(event), calls_for([event])[event.pk])
 
 
 def missing_chief(event, department=None):
-    """The wanted crew chief row of an event that is missing one, made now so someone can ask for it. One made a moment
-    ago by someone else is used instead."""
+    """Post a crew chief an event is missing: its wanted row, made now. One made a moment ago by someone else is used
+    instead."""
     with transaction.atomic():
         BaseEvent.objects.non_polymorphic().select_for_update().get(pk=event.pk)
         wanted = event.positions.filter(tier=Position.CHIEF, person__isnull=True)

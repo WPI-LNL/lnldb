@@ -23,8 +23,8 @@ from django.utils.http import urlencode
 
 from accounts.perms import open_profiles
 from data.dates import day_end, midnight
-from events import cal, crew, reports, terms
-from events.lists import LISTS, RENAMED, TASKS
+from events import cal, crew, interest, reports, terms
+from events.lists import LISTS, POSTED, RENAMED, TASKS
 from events.models import BaseEvent, EventOccurrence, projection_filter, with_2012, with_bills
 from events.states import LOCKED
 from events.visibility import public, visible_to
@@ -154,6 +154,8 @@ def event_list(request):
     filters_on = (1 if term else bool(request.GET.get('from')) + bool(request.GET.get('to'))) \
         + (request.GET.get('projection') in ('hide', 'only'))
     page = paginate_helper(events, request.GET.get('page'), sort)
+    if POSTED in which.columns:
+        interest.mark_postings(request.user, page)
     return _remember_projection(request, render(request, 'events.html', {
         'filters_on': filters_on,
         # Whose name is a link to their profile

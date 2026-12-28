@@ -19,7 +19,7 @@ from data.tests.util import ViewTestCase
 from events import (checkin, crew, edits, groups, home, interest, jobs, reminders, reports, surveys, tell,
                     workflow)
 from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, EventGroup, EventKind,
-                           Hours)
+                           Hours, Position)
 from events.states import State
 from events.lists import needs_chief
 from events.notices import tell_crew
@@ -253,7 +253,7 @@ class PositionTests(Categories, TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             crew_row(event=self.event, tier='chief', person=chief, leads=[self.lighting])
         self.assertEqual([(m.to, m.subject) for m in mail.outbox], [(['cc@example.com'], "You're a crew chief")])
-        self.assertEqual(len(mail.outbox[0].attachments), 1)  # the calendar invite
+        self.assertEqual(mail.outbox[0].attachments, [])  # the calendar invite comes on its own
         self.assertIn('in charge of Lighting (lead)', mail.outbox[0].body)
         chief.preferences.cc_add_subscriptions = []
         chief.preferences.save()
@@ -267,12 +267,11 @@ class PositionTests(Categories, TestCase):
                 crew_row(event=self.event, tier='chief', person=person(email='cc@example.com'))
         self.assertEqual(len(self.event.chiefs), 1)
 
-    def test_assigned_crew_get_an_invite_too(self):
+    def test_assigned_crew_are_told_too(self):
         mail.outbox = []
         with self.captureOnCommitCallbacks(execute=True):
             position = crew_row(event=self.event, roles=['A1'], person=person(email='a1@example.com'))
         self.assertEqual([(m.to, m.subject) for m in mail.outbox], [(['a1@example.com'], "You're on the crew: A1")])
-        self.assertEqual(len(mail.outbox[0].attachments), 1)
         self.assertNotIn('crew chief report', mail.outbox[0].body)
         position.call_time = self.event.datetime_start
         with self.captureOnCommitCallbacks(execute=True):
@@ -981,7 +980,7 @@ class NoLeadJobTests(TestCase):
         mail.outbox = []
         self.assertEqual(jobs.no_lead(), '2 events missing a crew chief.')
         self.assertIn('Nobody yet', mail.outbox[0].body)
-        self.assertIn('(no crew chief)', mail.outbox[0].body)
+        self.assertIn('(no crew chief; not posted on Crew wanted)', mail.outbox[0].body)
         self.assertIn('Confirmed late', mail.outbox[0].body)
         for other in ('Staffed', 'Later', 'A rental'):
             self.assertNotIn(other, mail.outbox[0].body)
@@ -1006,7 +1005,7 @@ class NoLeadJobTests(TestCase):
         mail.outbox = []
         self.assertEqual(jobs.no_lead(), '1 event missing a crew chief.')
         self.assertIn('Spring Concert', mail.outbox[0].body)
-        self.assertIn('(no Sound chief)', mail.outbox[0].body)
+        self.assertIn('(no Sound chief; not posted on Crew wanted)', mail.outbox[0].body)
 
     def test_films_go_to_the_head_projectionist(self):
         start = timezone.now() + datetime.timedelta(days=2)
@@ -1133,3 +1132,36 @@ class NoLeadJobQueryTests(Categories, TestCase):
         two = asked()
         add(3)
         self.assertEqual(asked(), two)
+
+
+class OldCallTimeTests(TestCase):
+    """The one-time clean-up of the call times migration 0046 copied from the old required setup box."""
+
+    def test_clears_only_rows_still_to_come_and_tells_nobody(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from reversion.models import Version
+        now, day = timezone.now(), datetime.timedelta(days=1)
+        person, called = UserFactory.create(), now + 3 * day
+        past = Event2019Factory.create(datetime_start=now - 2 * day, datetime_end=now - day)
+        coming = Event2019Factory.create(datetime_start=now + 2 * day, datetime_end=now + 3 * day)
+        group = EventGroup.objects.create(name='Spring Weekend', payer=OrgFactory.create())
+        later = Event2019Factory.create(datetime_start=now + 5 * day, datetime_end=now + 6 * day)
+        groups.join(later, group, person)
+        done = EventGroup.objects.create(name='Fall Weekend', payer=OrgFactory.create())
+        groups.join(Event2019Factory.create(datetime_start=now - 9 * day, datetime_end=now - 8 * day), done, person)
+        kept = [crew_row(event=past, person=person, call_time=called), crew_row(group=done, call_time=called),
+                crew_row(event=coming, person=person)]
+        cleared = [crew_row(event=coming, tier='chief', person=person, call_time=called),
+                   crew_row(group=group, call_time=called)]
+        mail.outbox = []
+        out = StringIO()
+        call_command('clear_old_call_times', '--dry-run', stdout=out)
+        self.assertEqual((out.getvalue().strip(), Position.objects.filter(call_time__isnull=False).count()),
+                         ('Would clear 2 call times.', 4))
+        call_command('clear_old_call_times', stdout=out)
+        self.assertIn('Cleared 2 call times.', out.getvalue())
+        self.assertEqual([Position.objects.get(pk=row.pk).call_time for row in cleared], [None, None])
+        self.assertEqual([Position.objects.get(pk=row.pk).call_time for row in kept], [called, called, None])
+        self.assertEqual(Version.objects.get_for_object(cleared[0]).first().revision.comment, 'Cleared an old call time')
+        self.assertEqual(mail.outbox, [])

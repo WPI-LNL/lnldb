@@ -16,9 +16,17 @@ Three ways to be on an event
 Ask to be a chief or assigned crew
 ----------------------------------
 
-`Events` > `Crew wanted` lists what is still wanted, one line each, such as "Crew chief, Sound" or "A2 (Sound)".
-Click `I'm interested`, add a note for exec if it helps, and click `Ask for it`. You hear if you get it. Only exec and
-AVPs see who asked.
+`Events` > `Crew wanted` lists what exec or an event's crew chief posted, one line each, such as "Crew chief, Sound"
+or "A2 (Sound)". The switch at the top shows Event Production, Projection or both. Click `I'm interested`, add a note
+for exec if it helps, and click `Ask for it`. You hear if you get it. Only exec and AVPs see who asked.
+
+Exec post a missing crew chief with *Post* beside it on the *Needs a chief* list or on Home, which say *Not posted*
+until they do. To post any other position, such as two camera ops, click *Post a position* on the event's Crew tab.
+Officers and the event's own crew chiefs can.
+
+You never have to post for stagehands: anyone can sign up as one on any event. To ask for more, click *Post for
+stagehands* on the Crew tab, with how many if you like. The event is listed under *Stagehands wanted* on `Crew wanted`
+until enough have signed up.
 
 At the start of a term, or for a big event, the VP asks who wants to be crew chief with a call instead. The calls that
 are out are at the top of `Crew wanted`, and Home tells you when one is open. While an event is in a call, its crew
@@ -36,7 +44,12 @@ Sign up as a stagehand
 Open an event and click `I'm coming` on its `Crew` tab. You can do this as soon as you can see the event, before it is
 confirmed. Pick the occurrences you'll be there for, such as setup or strike, and say how long you can stay: the whole time,
 late, leaving early, or both, with the time. Leave the crew chiefs a note if you need to. It only tells them who to
-expect, and you can change it any time; your hours still come from checking in and out.
+expect, and you can change it any time; your hours still come from checking in and out. Leave `Add it to my calendar`
+ticked to get a calendar invite by email once the event is confirmed, kept up to date if it moves. `I can't make it`
+takes it out again.
+
+Anyone who can see an event can click `Add to my calendar` at the top of its page for the same invite, and `Remove
+from my calendar` to take it out. If you're on the crew, your crew invites already put it in your calendar.
 
 `Home` > `My calls` lists where you're expected, once an event is confirmed: the ones you're crew on, with your call
 time if you were given one, and the ones you signed up for.

@@ -40,12 +40,23 @@ class InterestTests(ViewTestCase):
     def test_what_is_offered(self):
         crew_row(event=self.event, roles=['A1'])
         crew_row(event=self.event, roles=['LD'], person=UserFactory.create())
-        self.show('Nobody yet', 5)  # a missing crew chief counts as open
+        self.show('Nobody yet', 5)  # a missing crew chief isn't offered until someone posts it
         self.show('Asked for', 5, state=State.REQUESTED)
         self.show('Over', -5)
         self.show('Hidden', 5, visibility='officers', visibility_by_hand=True)
         self.show('Rental', 5, kind=EventKind.objects.get(name='Rental'))
-        self.assertEqual(self.offered(), [('Nobody yet', ['Crew chief']), ('Gala', ['Crew chief', 'A1'])])
+        self.assertEqual(self.offered(), [('Gala', ['Crew chief', 'A1'])])
+
+    def test_the_partition_switch_picks_a_side(self):
+        film = self.show('Jaws', 5, kind=EventKind.for_purpose(EventKind.Purpose.FILM))
+        crew_row(event=film, roles=['Projectionist'])
+        self.assertEqual([item['event'].event_name for item in interest.openings(self.user)], ['Jaws', 'Gala'])
+        self.assertEqual([item['event'].event_name for item in interest.openings(self.user, 'only')], ['Jaws'])
+        self.assertEqual([item['event'].event_name for item in interest.openings(self.user, 'hide')], ['Gala'])
+        page = self.client.get(self.page + '?projection=only')
+        self.assertContains(page, 'Jaws')
+        self.assertNotContains(page, 'Gala')
+        self.assertRedirects(self.client.get(self.page), self.page + '?projection=only', fetch_redirect_response=False)
 
     def test_an_event_in_a_call_asks_for_its_chiefs_there(self):
         from events import calls
@@ -78,19 +89,25 @@ class InterestTests(ViewTestCase):
         self.assertContains(self.client.get(self.page), '1 asked here before (Crew chief)')
         self.assertEqual(len(interest.candidates(self.lead, self.user)), 1)
         PositionInterest.objects.all().delete()
-        # A department the card has nothing to tick for is still asked for here, and on Home
+        # A department the card has nothing to tick for is still asked for here
         wanted = crew_row(event=self.event, tier='chief', departments=[lighting])
         self.assertEqual(self.offered(), [('Gala', ['Crew chief', 'Crew chief, Example two', 'A1'])])
-        self.assertEqual([o.job for o in interest.openings(self.user, rows_only=True)[0]['openings']],
-                         ['Crew chief, Example two', 'A1'])
         wanted.delete()
+        # And is still a gap to post, while the call's own department isn't
+        self.lead.delete()
+        for category in (sound, lighting):
+            ServiceInstanceFactory.create(event=self.event, service=ServiceFactory.create(category=category))
+        event, = interest.mark_postings(self.user, [type(self.event).objects.get(pk=self.event.pk)])
+        self.assertEqual((event.posting.to_post, event.posting.call), ([lighting], call))
+        self.assertEqual([interest.may_post(event, each) for each in (sound, lighting)], [False, True])
+        self.lead = interest.missing_chief(event, sound)
         # Asking here sends them to the call
         response = self.client.post(reverse('events:ask-for-position', args=[self.lead.pk]))
         self.assertRedirects(response, reverse('events:call-answer', args=[call.pk]), fetch_redirect_response=False)
         self.assertFalse(PositionInterest.objects.exists())
         # Once it closes, they are asked for here again
         calls.move(call, CrewCall.CLOSED)
-        self.assertEqual(self.offered(), [('Gala', ['Crew chief', 'A1'])])
+        self.assertEqual(self.offered(), [('Gala', ['Crew chief, Example one', 'A1'])])
 
     def test_only_members_ask(self):
         """ A client can open their own event, but not Crew wanted, so they can't ask for a place on its crew. """
@@ -98,8 +115,9 @@ class InterestTests(ViewTestCase):
         mine = self.show('My show', 5, contact=client)
         self.client.force_login(client)
         self.assertEqual(self.client.get(reverse('events:detail', args=[mine.pk])).status_code, 200)
-        self.assertEqual(self.client.post(reverse('events:ask-to-chief', args=[mine.pk])).status_code, 403)
-        self.assertFalse(mine.positions.exists())
+        wanted = crew_row(event=mine, tier='chief')
+        self.assertEqual(self.client.post(reverse('events:ask-for-position', args=[wanted.pk])).status_code, 403)
+        self.assertFalse(PositionInterest.objects.exists())
 
     def test_asking_and_taking_it_back(self):
         url = reverse('events:ask-for-position', args=[self.lead.pk])
@@ -113,15 +131,6 @@ class InterestTests(ViewTestCase):
         self.assertEqual(self.client.get(reverse('events:position-candidates', args=[self.lead.pk])).status_code, 403)
         self.client.post(url, {'withdraw': 1})
         self.assertFalse(PositionInterest.objects.exists())
-
-    def test_asking_to_chief_an_event_with_no_positions(self):
-        event = self.show('Nobody yet', 5)
-        url = reverse('events:ask-to-chief', args=[event.pk])
-        for someone in (self.user, UserFactory.create()):
-            self.client.force_login(someone)
-            self.client.post(url, {})
-        self.assertEqual([(position.is_chief, position.interests.count()) for position in event.positions.all()],
-                         [(True, 2)])
 
     def test_choosing(self):
         self.allow('see_crew_interest', 'assign_positions')
@@ -192,10 +201,97 @@ class InterestTests(ViewTestCase):
         self.lead.delete()
         for category in (lighting, sound):
             ServiceInstanceFactory.create(event=self.event, service=ServiceFactory.create(category=category))
-        self.assertEqual(self.offered(), [('Gala', ['Crew chief, Lighting', 'Crew chief, Sound'])])
-        interest.missing_chief(self.event, lighting)  # someone asked for one, which leaves the other to ask for
-        self.assertCountEqual(self.offered()[0][1], ['Crew chief, Lighting', 'Crew chief, Sound'])
+        self.assertEqual(interest.missing_chiefs(self.event), [lighting, sound])
+        self.assertEqual(self.offered(), [])  # nobody posted either
+        interest.missing_chief(self.event, lighting)  # posting one leaves the other missing
+        self.assertEqual(self.offered(), [('Gala', ['Crew chief, Lighting'])])
         self.assertEqual(interest.missing_chiefs(self.event), [sound])
+
+    def test_posting_a_missing_chief(self):
+        sound = Category.objects.create(name='Sound')
+        self.lead.delete()
+        ServiceInstanceFactory.create(event=self.event, service=ServiceFactory.create(category=sound))
+        url = reverse('events:post-chief', args=[self.event.pk])
+        self.assertEqual(self.client.post(url, {'department': sound.pk}).status_code, 403)  # takes assigning crew
+        event, = interest.mark_postings(self.user, [self.event])
+        self.assertEqual((event.posting.to_post, event.posting.posted, event.posting.may_post), ([sound], 0, False))
+        self.allow('assign_positions')
+        back = reverse('events:list') + '?status=needs-chief'
+        self.assertRedirects(self.client.post(url, {'department': sound.pk, 'next': back}), back,
+                             fetch_redirect_response=False)
+        self.assertEqual(self.offered(), [('Gala', ['Crew chief, Sound'])])
+        PositionInterest.objects.create(position=Position.objects.get(event=self.event), person=UserFactory.create())
+        fresh = type(self.user).objects.get(pk=self.user.pk)  # Django keeps the permissions it read first
+        event, = interest.mark_postings(fresh, [type(self.event).objects.get(pk=self.event.pk)])
+        posting = event.posting
+        self.assertEqual((posting.to_post, posting.posted, posting.asked, posting.may_post), ([], 1, 1, True))
+        page = self.client.post(url, {'department': sound.pk, 'next': 'https://example.com/'})  # posted already
+        self.assertRedirects(page, self.event.get_absolute_url() + '#crew', fetch_redirect_response=False)
+        self.assertEqual(Position.objects.filter(event=self.event).count(), 1)
+        over = self.show('Over', -5)
+        self.client.post(reverse('events:post-chief', args=[over.pk]))
+        self.assertFalse(over.positions.exists())
+
+    def test_the_needs_a_chief_list_posts_and_asks_no_more_as_it_grows(self):
+        sound = Category.objects.create(name='Sound')
+        self.allow('assign_positions')
+
+        def add(count):
+            for n in range(count):
+                event = self.show('Concert', 5)
+                ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=sound))
+                if n % 2:
+                    interest.missing_chief(event, sound)
+        page = reverse('events:list') + '?status=needs-chief'
+        self.assertQueriesHold(page, add)
+        self.assertContains(self.client.get(page), 'Not posted')
+        self.assertContains(self.client.get(page), 'Posted · 0 asked')
+
+    def test_posting_positions_from_the_event(self):
+        sound = Category.objects.create(name='Sound')
+        url = reverse('events:post-position', args=[self.event.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)  # takes assigning crew, as Edit crew does
+        crew_row(event=self.event, tier='chief', person=self.user)  # an event's own crew chief may
+        self.assertOk(self.client.get(url))
+        self.client.post(url, {'tier': 'assigned', 'department': sound.pk, 'role': 'Camera op', 'count': 2})
+        self.assertEqual(self.offered(), [('Gala', ['Crew chief', 'Camera op (Sound)', 'Camera op (Sound)'])])
+        page = self.client.post(url, {'tier': 'assigned', 'department': sound.pk, 'count': 11})
+        self.assertContains(page, 'less than or equal to 10')
+        over = self.show('Over', -5)
+        crew_row(event=over, tier='chief', person=self.user)
+        self.client.post(reverse('events:post-position', args=[over.pk]),
+                         {'tier': 'assigned', 'department': sound.pk, 'count': 1})
+        self.assertFalse(over.positions.filter(person__isnull=True).exists())
+
+    def test_posting_for_stagehands_is_optional_and_comes_down_when_enough_signed_up(self):
+        url = reverse('events:post-stagehands', args=[self.event.pk])
+        self.assertEqual(self.client.post(url, {'wants_stagehands': 'on'}).status_code, 403)
+        self.allow('assign_positions')
+        self.assertFalse(interest.stagehands_wanted(self.user))  # nothing posted, and sign-ups are open anyway
+        self.assertContains(self.client.post(url, {'wants_stagehands': 'on', 'stagehands_wanted': 0}),
+                            'Leave it empty for any number')
+        self.client.post(url, {'wants_stagehands': 'on', 'stagehands_wanted': 2})
+        page = self.client.get(self.page)
+        self.assertContains(page, 'Stagehands wanted')
+        self.assertContains(page, '0 of 2 wanted')
+        CrewSignup.objects.create(event=self.event, person=self.user)
+        found, = interest.stagehands_wanted(self.user)
+        self.assertEqual((found.signed, found.mine), (1, 1))
+        CrewSignup.objects.create(event=self.event, person=UserFactory.create())
+        self.assertFalse(interest.stagehands_wanted(self.user))  # enough signed up
+        self.client.post(url, {'wants_stagehands': 'on', 'stagehands_wanted': ''})
+        self.assertTrue(interest.stagehands_wanted(self.user))  # any number
+        self.client.post(url, {})
+        self.assertFalse(interest.stagehands_wanted(self.user))  # taken down
+
+    def test_a_copy_is_posted_for_stagehands_only_with_its_crew(self):
+        from events import copying
+        type(self.event).objects.filter(pk=self.event.pk).update(wants_stagehands=True, stagehands_wanted=3)
+        event = type(self.event).objects.get(pk=self.event.pk)
+        with_crew = copying.copy_event(event, 7, copying.What(), self.user)
+        without = copying.copy_event(event, 14, copying.What(positions=''), self.user)
+        self.assertEqual((with_crew.wants_stagehands, with_crew.stagehands_wanted), (True, 3))
+        self.assertEqual((without.wants_stagehands, without.stagehands_wanted), (False, None))
 
     def test_a_wanted_row_stays_until_the_strike_is_over(self):
         now = timezone.now()
@@ -232,18 +328,6 @@ class InterestTests(ViewTestCase):
         self.assertNotContains(self.client.get(url), '>Assign</button>')
         self.assertEqual(self.client.post(url, {'person': self.user.pk}).status_code, 403)
 
-    def test_nobody_can_make_a_position_on_an_event_that_wants_none(self):
-        rental = EventKind.objects.get(name='Rental')
-        events = [self.show('Closed', 5, state=State.CLOSED), self.show('Off', 5, state=State.CANCELLED),
-                  self.show('Over', -5), self.show('Rental', 5, kind=rental)]
-        for event in events:
-            page = self.client.post(reverse('events:ask-to-chief', args=[event.pk]), {}, follow=True)
-            self.assertContains(page, 'looking for a crew chief')
-            self.assertFalse(event.positions.exists(), event)
-        wanted = self.show('Nobody yet', 5)
-        self.client.post(reverse('events:ask-to-chief', args=[wanted.pk]), {'withdraw': 1})
-        self.assertFalse(wanted.positions.exists())
-
     def test_a_chief_for_each_booked_department_no_chief_covers(self):
         from events.models import Category
         from .generators import ServiceFactory, ServiceInstanceFactory
@@ -252,13 +336,8 @@ class InterestTests(ViewTestCase):
         for category in (sound, lighting):
             ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=category))
         crew_row(event=event, tier='chief', person=UserFactory.create(), departments=[lighting])
-        self.assertIn(('Concert', ['Crew chief, Sound']), self.offered())
-        url = reverse('events:ask-to-chief', args=[event.pk])
-        self.client.post(url, {'department': lighting.pk})  # covered already
-        self.assertEqual(event.positions.filter(person__isnull=True).count(), 0)
-        self.client.post(url, {'department': sound.pk})
-        wanted = event.positions.get(person__isnull=True)
-        self.assertEqual((wanted.is_chief, wanted.departments, wanted.interests.count()), (True, 'Sound', 1))
+        self.assertEqual(interest.missing_chiefs(event), [sound])
+        self.assertNotIn('Concert', [name for name, _ in self.offered()])
 
     def test_more_events_take_no_more_queries(self):
         from events.models import Category
@@ -271,7 +350,9 @@ class InterestTests(ViewTestCase):
                 for category in (sound, lighting):
                     ServiceInstanceFactory.create(event=booked, service=ServiceFactory.create(category=category))
                 crew_row(event=booked, tier='chief', person=UserFactory.create(), departments=[lighting])
+                crew_row(event=booked, tier='chief', departments=[sound])
                 crew_row(event=bare, person=UserFactory.create(), departments=[sound])
+                crew_row(event=bare, roles=['A2'], departments=[sound])
         self.assertQueriesHold(self.page, add)
 
     def test_giving_a_wanted_row_to_someone_already_on_the_crew(self):

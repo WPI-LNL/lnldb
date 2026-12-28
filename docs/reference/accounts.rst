@@ -17,7 +17,9 @@ it, asked for it or leads it as a crew chief. Its LNL contact sees those people 
 once an events row has been saved or deleted, so a page of names asks once more for each name.
 ``accounts.view_user`` opens every profile. A long list that links names asks ``perms.open_profiles`` which of them open, once for the whole list. A profile's hours
 and events leave out those hidden from whoever is looking, unless the profile is their own, while its totals count
-them all.
+them all. An event chiefed whose report is its group's, because they are crew chief of the whole group
+(``events.reports.writes_for_group``), says *group crew chief* and links the group, since that group owes one report
+and counts once in the Hall of Shame.
 
 *Edit profile* (``accounts.views.UserUpdateView``) opens for the person themselves and for whoever holds
 ``accounts.change_user``, ``accounts.change_membership`` or ``accounts.edit_mdc``. The last two open someone else's
@@ -52,23 +54,26 @@ Preferences
 ``preferences.html``) edits the person's own ``UserPreferences``. The form shows each stored setting as tick boxes:
 
 - ``cc_add_subscriptions`` is the *News about events you crew* row's two boxes. It decides every crew notice
-  (``events.tell.ways``); card access and radio messages follow it too, but fall back to email when both are off
-  (``tell_always``).
+  (``events.tell.ways``); card access, key ring, radio and missed check-out messages follow it too, but fall back to
+  email when both are off (``tell_always``). Someone who asked only for Slack, and whom Slack can't find by their
+  email address, gets the email instead (``tell_now``, and the crew email in ``events/signals.py``).
 - ``cc_report_reminders`` and ``event_edited_notification_methods`` store ``email``, ``slack`` or ``all``, so their
   rows refuse to save with neither box ticked.
 - ``event_edited_field_subscriptions`` always includes location, *Setup complete by*, *Starts* and *Ends*
   (``EVENT_FIELDS_ALWAYS``); the page shows them as fixed ticks. ``services`` is any save of the event's services page.
-- ``meeting_invites`` is set on save from whether any ``meeting_invite_subscriptions`` are ticked, or
-  ``meeting_invites_all``, so there is no separate switch. ``meeting_invites_all`` (*Every kind of meeting, new kinds
+- ``crew_invites`` (*Events I'm on the crew of*, ticked at first) decides whether the invite job sends their calendar
+  entries for the events they crew, each in an email of its own (``events/invites.py``).
+- Meeting invites are on while any ``meeting_invite_subscriptions`` are ticked, or ``meeting_invites_all``; there is no
+  separate switch (accounts migration 0043 dropped the old ``meeting_invites`` column). ``meeting_invites_all`` (*Every kind of meeting, new kinds
   too*, off at first) sends invites for every kind, kinds made later included. While it is ticked the page shows every
   kind ticked and locked (``static/js/meeting-invites.js``), and the form keeps the kinds already saved, so unticking it
   brings back the person's own picks. ``meetings.views.send_invite`` sends to anyone with ``meeting_invites_all``, or
-  with ``meeting_invites`` and the meeting's kind ticked. Someone who may not see meetings (``meetings.view_mtg``)
+  with the meeting's kind ticked. Someone who may not see meetings (``meetings.view_mtg``)
   is offered, and sent, only the kinds on the public calendar. When the page has no kinds to offer it draws no
   *Every kind* box either, so saving it keeps ``meeting_invites_all`` as it was.
 
-*Crew chiefs needed*, LNL News and account notices are shown as fixed ticks: they are not stored here. ``theme`` is
-no longer on the page (light and dark mode are the top bar's switch, kept in the browser); the column stays.
+*Crew chiefs needed*, LNL News and account notices are shown as fixed ticks: they are not stored here, and only
+*Crew chiefs needed* has one in the Slack column. Light and dark mode are the top bar's switch, kept in the browser.
 Saving returns to the same page.
 
 Who can change what

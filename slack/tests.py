@@ -303,16 +303,6 @@ class SlackViews(ViewTestCase):
                         "type": "button",
                         "text": {
                             "type": "plain_text",
-                            "text": ":calendar:  Add to calendar",
-                            "emoji": True
-                        },
-                        "url": "https://lnl.wpi.edu" + reverse("events:ics", args=[self.event.pk]),
-                        "action_id": "ics-download-1"
-                    },
-                    {
-                        "type": "button",
-                        "text": {
-                            "type": "plain_text",
                             "text": ":page_facing_up:  Write report",
                             "emoji": True
                         },

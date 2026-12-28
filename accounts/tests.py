@@ -1239,12 +1239,12 @@ class AccountsTestCase(ViewTestCase):
         MeetingType.objects.update(public_calendar=False)
         MeetingType.objects.create(name='Example Board', public_calendar=False)
         prefs = models.UserPreferences.objects.get_or_create(user=self.user)[0]
-        prefs.meeting_invites, prefs.meeting_invites_all = True, True
+        prefs.meeting_invites_all = True
         prefs.save()
         self.assertRedirects(self.client.post(reverse("accounts:preferences"), {
             'cc_report_email': 'on', 'event_edit_email': 'on'}), reverse("accounts:preferences"))
         prefs.refresh_from_db()
-        self.assertEqual((prefs.meeting_invites_all, prefs.meeting_invites), (True, True))
+        self.assertTrue(prefs.meeting_invites_all)
 
     def test_user_preferences(self):
         self.setup()
@@ -1309,18 +1309,16 @@ class AccountsTestCase(ViewTestCase):
         data = {'cc_report_email': 'on', 'event_edit_email': 'on', 'meeting_invite_subscriptions': [general.pk]}
         self.client.post(reverse("accounts:preferences"), data)
         prefs = models.UserPreferences.objects.get(user=self.user)
-        self.assertTrue(prefs.meeting_invites)
         self.assertEqual(list(prefs.meeting_invite_subscriptions.all()), [general])
         # A kind archived since is kept, though the page no longer offers it
         MeetingType.objects.filter(pk=general.pk).update(archived=True)
         del data['meeting_invite_subscriptions']
         self.client.post(reverse("accounts:preferences"), data)
         prefs.refresh_from_db()
-        self.assertEqual((prefs.meeting_invites, list(prefs.meeting_invite_subscriptions.all())), (True, [general]))
+        self.assertEqual(list(prefs.meeting_invite_subscriptions.all()), [general])
         MeetingType.objects.filter(pk=general.pk).update(archived=False)
         self.client.post(reverse("accounts:preferences"), data)
         prefs.refresh_from_db()
-        self.assertFalse(prefs.meeting_invites)
         self.assertEqual(prefs.meeting_invite_subscriptions.count(), 0)
 
     def test_every_kind_of_meeting_is_off_at_first_and_keeps_the_ticked_kinds(self):
@@ -1338,7 +1336,7 @@ class AccountsTestCase(ViewTestCase):
         del data['meeting_invite_subscriptions']  # the page locks the kinds, so none are sent
         self.client.post(reverse("accounts:preferences"), data)
         prefs = models.UserPreferences.objects.get(user=self.user)
-        self.assertTrue(prefs.meeting_invites and prefs.meeting_invites_all)
+        self.assertTrue(prefs.meeting_invites_all)
         self.assertEqual(list(prefs.meeting_invite_subscriptions.all()), [general])  # kept for when it is unticked
         page = self.client.get(reverse("accounts:preferences"))
         self.assertContains(page, 'id="id_meeting_invites_all" checked')
@@ -2302,6 +2300,27 @@ class NamePageTests(ViewTestCase):
         self.assertEqual((page.context['chiefed_count'], page.context['hour_total']['hours']), (2, 4))
         self.client.force_login(member)
         self.assertContains(self.client.get(url), 'Quiet Show')
+
+    def test_an_event_whose_report_is_the_groups_names_the_group(self):
+        from events import crew, groups
+        from events.models import EventGroup
+        from events.tests.generators import crew_row
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_member', 'view_events')))
+        member = UserFactory.create(password='x', is_superuser=False)
+        member.groups.add(Group.objects.get_or_create(name='Active')[0])
+        group = EventGroup.objects.create(name='Orientation Week', payer=OrgFactory.create())
+        crew.save_group_position(crew_row(tier='chief', person=member, group=group), new=True)
+        url = reverse('accounts:detail', args=[member.pk])
+
+        def add(n):
+            for _ in range(n):
+                groups.join(Event2019Factory.create(), group, self.user)
+        add(1)
+        Event2019Factory.create(event_name='Own Night').positions.create(person=member, tier='chief')
+        page = self.client.get(url)
+        self.assertContains(page, 'group crew chief', count=1)
+        self.assertContains(page, group.get_absolute_url())
+        self.assertQueriesHold(url, add)
 
     def test_events_worked_counts_events_not_hour_entries(self):
         one, two = Event2019Factory.create(), Event2019Factory.create()

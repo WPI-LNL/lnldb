@@ -1,8 +1,8 @@
 {% load lnldb_tags letters %}{% autoescape off %}{{ subject }}
 
-{% letter "survey" "text" event=event.event_name %}
+{% if group %}{% letter "survey" "text" event=group.name %}{% else %}{% letter "survey" "text" event=event.event_name %}{% endif %}
 
-Take the survey: {% get_base_url %}{% url 'my:post-event-survey' event.pk %}?key={{ survey_key }}
-
-{% include "emails/parts/event.txt" with client=True %}
+Take the survey: {% get_base_url %}{% if group %}{% url 'my:group-survey' group.pk %}{% else %}{% url 'my:post-event-survey' event.pk %}{% endif %}?key={{ survey_key }}
+{% if not group %}
+{% include "emails/parts/event.txt" with client=True %}{% endif %}
 {% endautoescape %}

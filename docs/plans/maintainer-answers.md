@@ -198,7 +198,7 @@ The maintainer wasn't sure of these and asked to save them. Nobody has decided t
 4. **The largest files:** split finance's and events' models and forms, one at a time?
 5. **CI:** run the tests on MariaDB, what production runs? `deploy.md` says yes (2026-12-17).
 6. **A profile's Slack part:** load it after the page, since it asks Slack twice?
-7. **Crew invites** (`crew-invites.md`): its eight questions. Only the sixth is answered, above.
+7. **Crew invites** (`crew-invites.md`): answered 2026-12-28 and built. Kept here only as the record.
 8. **Event series** (`event-series.md`): its five questions.
 9. **Development data** (`dev-data.md`): who runs the export, the Webmaster on the server or the maintainer on a copy? Which rooms and services count as in use is decided from the first export.
-10. **Slack as a whole** (flagged by the maintainer 2026-12-25): all of the site's Slack integration needs thought before more is built on it. Numbers 3 and 6 belong to it, and so does what to do for someone who chose Slack alone and isn't on it.
+10. **Slack as a whole** (flagged by the maintainer 2026-12-25): all of the site's Slack integration needs thought before more is built on it. Numbers 3 and 6 belong to it, and so does what to do for someone who chose Slack alone and isn't on it. That last part is done (2026-12-28): when Slack can't find them, they get the email.

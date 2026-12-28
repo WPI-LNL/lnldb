@@ -175,7 +175,7 @@
             <h3 class="lnl-subsection-title">Reports to write</h3>
             <ul class="lnl-links">
                 {% for report in pending_reports %}
-                    <li class="{{ report.about|projection_class:films }}"><a href="{{ report.url }}">{{ report.about }}</a>{{ report.about|projection_word:films }}</li>
+                    <li class="{{ report.about|projection_class:films }}"><a href="{{ report.url }}">{% if report.group %}{{ report.group.full_name }}{% else %}{{ report.event }}{% endif %}</a>{{ report.about|projection_word:films }}</li>
                 {% endfor %}
             </ul>
             {% endif %}

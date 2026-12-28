@@ -15,22 +15,22 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 - **No role-specific permissions.** Permissions go on the Officer group; there are no per-officer groups such as Treasurer.
 
 ## Where it stands (2026-12-27)
-- `claudes-plan` has everything on `master` and over 600 commits more, with 281 new migrations.
-- The last whole test run was on Windows and SQLite, 2026-12-27: 5,719 tests, with only the failures that machine always has. The whole suite last ran on MariaDB on 2026-12-27, in the fifth deep review, before the workorder PDFs were removed.
+- `claudes-plan` has everything on `master` and over 600 commits more, with 293 new migrations.
+- The last whole test run was on Windows and SQLite, 2026-12-28: 5,766 tests, with only the failures that machine always has. The whole suite last ran on MariaDB on 2026-12-27, in the fifth deep review, before the workorder PDFs were removed and the crew posting, group tabs and crew invites came in.
 - CI has never run on `claudes-plan`. Its last passing run was on the `finance` branch, 2026-12-09. It runs only for `master` and `dev`, or a pull request into one.
 - Nothing has been tried on a server. The backup and restore were rehearsed on a laptop.
 - Five deep reviews, two bug sweeps, a speed pass and a design review are done. Nearly every question they asked is answered. What is left is under *For the other developer* in `maintainer-answers.md`.
 - The packages in the lock have the fixes for GitHub's alerts, which are about `master`, but for docutils, which only building the docs uses.
 
 ## 1. Finish the code
-- [x] **Merge `cc-interest`** (crew chief calls and GBM slides). Merged 2026-12-27; `events` 0113 joins the two lines of migrations. Both lines use the numbers 0097 to 0105. Nobody edits those that are committed, and the collapse tidies them.
+- [x] **Merge `cc-interest`** (crew chief calls and GBM slides). Merged 2026-12-27, and Phase 6 built on `claudes-plan` 2026-12-28. On 2026-12-27 it was 134 commits behind and conflicted in nine files. Merge `claudes-plan` into it first and often. Its migrations, `events` 0097 to 0105, use numbers `claudes-plan` has too, up to 0109. Nobody edits those that are committed: a merge migration joins the two lines, and the collapse tidies it.
 - [ ] **Check that it replaces the work done by hand:** the crew chief interest form in Qualtrics, and the weekly event slides.
-- [ ] **Decide whether calendar invites for crew chiefs come before the deploy or after.** They are only planned, with eight questions (`crew-invites.md`).
-- [ ] **No more features** now that it is in. What comes after is fixing, cleaning up and documenting.
-- [ ] **One review of what is new** since the fourth deep review and the design review: `cc-interest`, the analytics work of 2026-12-27 and the statements. The rest has been gone over. Use the `ui-pass` skill for the pages. The analytics work and the statements were reviewed on 2026-12-27. The fifth deep review, over everything since the fourth, is done and its questions wait for the maintainer (`deep-review-2026-12-27.md`).
+- [x] **Calendar invites for crew come before the deploy.** Questions answered and all five phases built 2026-12-28 (`crew-invites.md`). Run `clear_old_call_times` on the day (its Phase 1).
+- [ ] **No more features** once it is in. Since then, crew posting, group tabs and crew invites have been built (2026-12-28). The maintainer says the freeze isn't on yet (2026-12-28) and will say when. What comes after is fixing, cleaning up and documenting.
+- [ ] **One review of what is new** since the fourth deep review and the design review: `cc-interest`, the analytics work of 2026-12-27 and the statements. The rest has been gone over. Use the `ui-pass` skill for the pages. The fifth deep review went over all three on 2026-12-27, and its questions wait for the maintainer (`deep-review-2026-12-27.md`). That leaves what was built 2026-12-28: `crew-posting`, `group-tabs`, `crew-invites` and the notifications clean-up.
 - [ ] **Clean up what is left** (the maintainer's list, 2026-12-27):
-  - Notifications: the words in emails and Slack, and how the settings work across the site.
-  - The wording on *Open positions*.
+  - [x] Notifications: how the settings work across the site, done 2026-12-28 (2a8a35c2). The words in emails and Slack are still to go over.
+  - The wording on *Open positions*, now the *Crew wanted* tab.
   - Onboarding.
   - ~~Workorder PDFs~~: removed on 2026-12-27.
 - [ ] **Test events that belong together:** programs, groups and an event's occurrences.
@@ -41,7 +41,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 - [ ] **Open these in a browser** (`maintainer-answers.md`): multi-bill charges, *Keys* and *Radio checkout*, *Billing*, and the meeting form.
 
 ## 2. Run the checks that have never run
-- [ ] **CI on this branch:** open the pull request into `master` as a draft, so every push is tested on Linux, on Python 3.12 and 3.14.
+- [ ] **CI on this branch:** open the pull request into `master` as a draft, so every push is tested on Linux, on Python 3.12 and 3.14. Waits until the features are frozen (maintainer, 2026-12-28).
 - [ ] **CI on MariaDB 10.5** (decided 2026-12-17), beside SQLite, in `.github/workflows/django-ci.yml`. Not set up.
 - [ ] **Look at two bills drawn by the real WeasyPrint:** one that is SGA-funded, and one from 2025 with a discount. Their rows changed, and the 2025 invoice's font waits for this. CI runs WeasyPrint and keeps no picture, so use the test server or add one to the run.
 
@@ -86,7 +86,7 @@ None of this needs code first, so it can start now.
 - [ ] Pick a quiet day and tell people. Migrating alone took four to seven minutes on a laptop, and the site is closed for it.
 
 ## 7. The day
-Follow "The first release of finance and the events overhaul" in `docs/develop/deploy.rst`, then "Checks after a release". They have the backup, the private files, the commands to run once (`load_terms`, `import_wpi_ids`, `close_finished_events`, `projection_cleanup` and `load_analytics_choices`), and the scheduled jobs' line, last. Besides those:
+Follow "The first release of finance and the events overhaul" in `docs/develop/deploy.rst`, then "Checks after a release". They have the backup, the private files, the commands to run once (`load_terms`, `import_wpi_ids`, `close_finished_events`, `clear_old_call_times`, `projection_cleanup` and `load_analytics_choices`), and the scheduled jobs' line, last. Besides those:
 - [ ] Merge `claudes-plan` into `master`.
 - [ ] After the migrations, run `python manage.py buildwatson meetings.Meeting` once.
 - [ ] In the admin, look at what the migrations filled in by name, and pick what they didn't find: *Group roles* (`accounts` 0039), *Membership settings* (0036), the *Purpose* of each category (`events` 0105) and PIT level (`projection` 0020), and the positions on *Home sections* (`data` 0036 and the ones before it).
@@ -119,7 +119,7 @@ Follow "The first release of finance and the events overhaul" in `docs/develop/d
 - [ ] Delete the old remote branches and close the stale pull requests (Dependabot, pyup, the old feature branches), and deal with the Dependabot alerts.
 - [ ] Dead code: delete the empty `spotify` and `pages` apps once production has migrated (`dead-code-cleanup.md`, phases 3 and 7).
 - [ ] Settle where branches come from after the deploy. It isn't decided.
-- [ ] Delete the commands that ran once and their tests: `close_finished_events` (`events-overhaul.md`, M12) and `projection_cleanup`.
+- [ ] Delete the commands that ran once and their tests: `close_finished_events` (`events-overhaul.md`, M12), `clear_old_call_times` (`crew-invites.md`, Phase 1) and `projection_cleanup`.
 
 ## Long-term projects, after the deploy
 Slack integration (including the old TODO to add new active members to the active channel, `accounts/views.py`), Snipe-IT integration, prices, wear and depreciation worked out from the gear in it (`pricing.md`, which lists everything that waits), SharePoint integration, the event intake forms, quoting on the web, moving to PostgreSQL, moving to RHEL 9 with a newer Python and WeasyPrint (and the rest of the PDFs onto WeasyPrint), LNLDB as the sign-in for Snipe-IT, the wiki and Vaultwarden, email alias management, an MCP server for LNLDB, and TF tickets. Event series (`event-series.md`) stays parked.
@@ -130,3 +130,4 @@ Slack integration (including the old TODO to add new active members to the activ
 - 2026-12-17: Stage 1 as first planned was done: the review of built work, the permission pass, the bug sweep, the emails and every migration of the time (137) on MariaDB. What it found is in git history and `bug-sweep.md`.
 - 2026-12-27: gone over against the code and written again as one list in order. The steps for the day are only in `docs/develop/deploy.rst` now, where some had been in both and at different times.
 - 2026-12-27: matched to the maintainer's to-do list: the cleanup that was in no plan is under 1, and `whats-new.md` lists what the branch has.
+- 2026-12-28: brought up to date: `cc-interest` merged, crew invites built, notifications settings done, and the other developer's workorder branch noted.

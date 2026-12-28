@@ -5,6 +5,8 @@
    rental of LNL's gear (data-pull-back on its place) the tick means the line went out, and each line has a second
    button, Back, ticked when it returns; each form says which box it ticks in data-field.
 
+   Adding a line saves it the same way, keeping the cursor in the box (see the adder below).
+
    The page also keeps itself current, so a phone left open shows what others have ticked and added: it fetches the
    lines again (events.views.files.pull_list_now) every few seconds while the page is on screen, and at once when
    someone comes back to it. It skips a fetch while one of its own ticks is being saved, so it never shows a tick
@@ -77,6 +79,33 @@
                 saving -= 1;
             });
         });
+
+        // Adding a line saves it without a reload, then fetches the list again, so the cursor stays in the box for the
+        // next one and Pull from keeps its choice. Without this script the form reloads the page.
+        var adder = document.querySelector('.lnl-pull-add');
+        if (adder) {
+            adder.addEventListener('submit', function (event) {
+                event.preventDefault();
+                var what = adder.querySelector('input[name$="item"]'), many = adder.querySelector('input[name$="quantity"]');
+                var button = adder.querySelector('button[type="submit"]');
+                button.disabled = true;
+                fetch(adder.action, {method: 'POST', body: new FormData(adder), credentials: 'same-origin',
+                                     headers: {'Accept': 'application/json'}}).then(function (answer) {
+                    if (answer.status === 400) { throw new Error('Say what to bring, and how many.'); }
+                    if (!answer.ok || answer.redirected) { throw new Error(); }
+                    warn(offlineWords());
+                    if (!warned) { said.textContent = 'Added ' + what.value + '.'; }
+                    what.value = '';
+                    if (many) { many.value = many.defaultValue; }
+                    refresh();
+                }).catch(function (problem) {
+                    warn(problem.message || offlineWords() || "That wasn't added. Check your connection and try again.");
+                }).finally(function () {
+                    button.disabled = false;
+                    what.focus();
+                });
+            });
+        }
 
         function onScreen() {
             return document.visibilityState === 'visible' && list.offsetParent !== null;

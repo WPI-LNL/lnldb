@@ -30,7 +30,7 @@
                 {% if s.key == 'owed' %}
                     <li class="lnl-row {{ row|projection_class:films }}">
                         <div class="lnl-row-main">
-                            {% if row.group %}<a class="lnl-row-title" href="{{ row.group.get_absolute_url }}">{{ row.group }}</a>
+                            {% if row.group %}<a class="lnl-row-title" href="{{ row.group.get_absolute_url }}">{{ row.group.full_name }}</a>
                             {% else %}<a class="lnl-row-title" href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>{{ row|projection_word:films }}{% endif %}
                             <div class="lnl-row-meta">Ended {{ row.ended|timesince }} ago{% if row.group %} · one report for the group{% endif %}</div>
                         </div>
@@ -130,7 +130,8 @@
                                 <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ row|projection_word:films }}
                                 <div class="lnl-row-meta">{{ row.jobs|join:", " }}</div>
                             </div>
-                            {% if s.key == 'crew' %}<div class="lnl-row-tag">{% if row.asked %}{{ row.asked }} asked{% else %}Nobody asked yet{% endif %}</div>{% endif %}
+                            {% if s.key == 'crew' %}<div class="lnl-row-tag">{% if row.asked %}{{ row.asked }} asked{% else %}Nobody asked yet{% endif %}</div>
+                            {% elif event.posting.may_post %}<div class="lnl-row-actions">{% include 'partials/_chief_posting.html' %}</div>{% endif %}
                         </li>
                     {% endwith %}
                 {% elif s.key == 'unpaid' %}
@@ -170,6 +171,7 @@
                             </div>
                             <div class="lnl-row-actions">
                                 {% if s.key == 'chief' or s.key == 'chief-week' %}
+                                    {% include 'partials/_chief_posting.html' %}
                                     {% permission request.user has 'events.assign_positions' of event %}
                                         <a class="btn btn-outline-secondary" href="{% url 'events:chiefs' event.pk %}">Assign chief</a>
                                     {% endpermission %}

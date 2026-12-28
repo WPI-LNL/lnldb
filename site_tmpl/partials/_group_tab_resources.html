@@ -1,0 +1,76 @@
+{% load lnldb_tags %}
+{% comment %}
+    A group's Resources tab: its own files and pull list, kept here and shown on each of its events too, then its events'
+    files and pull lists, read only, each saying which event (events.groups.resources). Drawn by event_group.html
+    (events.views.groups.group). Needs `own_files`, `edits_files`, what _pull_list.html needs (`pull_group`,
+    `pull_places`, `can_pull`, `pull_form`), `files`, `pull_lines` and `opens`.
+{% endcomment %}
+<div id="files" class="tab-pane">
+    <div class="lnl-section-head">
+        <h2 class="lnl-section-title">Files for every event</h2>
+        {% if edits_files %}<a class="btn btn-outline-primary" href="{% url 'events:group-files' group.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit files</a>{% endif %}
+    </div>
+    {% if not own_files %}
+    <p class="lnl-empty">No files yet.</p>
+    {% else %}
+    <div class="lnl-table-wrap"><table class="table lnl-table lnl-stack-table">
+        <thead><tr>
+            <th scope="col">File</th>
+            <th scope="col">Note</th>
+            <th scope="col">From</th>
+        </tr></thead>
+        {% for a in own_files %}
+        <tr>
+            <td data-col="title" class="text-break"><a href="{{ a.address }}"{% if not a.attachment %} target="_blank" rel="noopener"{% endif %}><i class="bi bi-{% if a.attachment %}download{% else %}box-arrow-up-right{% endif %} me-1" aria-hidden="true"></i>{{ a.file_name }}</a></td>
+            <td data-label="Note" class="text-break">{{ a.note|or_dash }}</td>
+            <td data-label="From">{% person_link a.uploaded_by opens=opens %}</td>
+        </tr>
+        {% endfor %}
+    </table></div>
+    {% endif %}
+    {% if can_pull or pull_places %}
+        {% include 'partials/_pull_list.html' with places=pull_places %}
+    {% endif %}
+    <div class="lnl-section-head"><h2 class="lnl-section-title">Files on its events</h2></div>
+    {% if not files %}
+    <p class="lnl-empty">None. An event's own files are added on its page.</p>
+    {% else %}
+    <div class="lnl-table-wrap"><table class="table lnl-table lnl-stack-table">
+        <thead><tr>
+            <th scope="col">File</th>
+            <th scope="col">Event</th>
+            <th scope="col">Note</th>
+            <th scope="col">From</th>
+        </tr></thead>
+        {% for a in files %}
+        <tr>
+            <td data-col="title" class="text-break"><a href="{{ a.address }}"{% if not a.attachment %} target="_blank" rel="noopener"{% endif %}><i class="bi bi-{% if a.attachment %}download{% else %}box-arrow-up-right{% endif %} me-1" aria-hidden="true"></i>{{ a.file_name }}</a></td>
+            <td data-label="Event"><a href="{% url 'events:detail' a.event_id %}#files">{{ a.event.event_name }}</a></td>
+            <td data-label="Note" class="text-break">{{ a.note|or_dash }}</td>
+            <td data-label="From">{% if a.externally_uploaded %}The client{% else %}{% person_link a.uploaded_by opens=opens %}{% endif %}</td>
+        </tr>
+        {% endfor %}
+    </table></div>
+    {% endif %}
+    <div class="lnl-section-head"><h2 class="lnl-section-title">Gear on its events</h2></div>
+    {% if not pull_lines %}
+    <p class="lnl-empty">None. An event's own pull list is kept on its page.</p>
+    {% else %}
+    <div class="lnl-table-wrap"><table class="table lnl-table lnl-stack-table">
+        <thead><tr>
+            <th scope="col">Gear</th>
+            <th scope="col">Event</th>
+            <th scope="col">Pull from</th>
+            <th scope="col">Pulled</th>
+        </tr></thead>
+        {% for line in pull_lines %}
+        <tr>
+            <td data-col="title">{{ line.quantity }} &times; {{ line.item }}{% if line.note %} <span class="text-body-secondary">{{ line.note }}</span>{% endif %}</td>
+            <td data-label="Event"><a href="{% url 'events:detail' line.event_id %}#files">{{ line.event.event_name }}</a></td>
+            <td data-label="Pull from">{{ line.source|or_dash }}</td>
+            <td data-label="Pulled">{% if line.pulled %}Yes{% else %}Not yet{% endif %}</td>
+        </tr>
+        {% endfor %}
+    </table></div>
+    {% endif %}
+</div>

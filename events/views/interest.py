@@ -6,59 +6,56 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.perms import open_profiles
 from events import calls, crew, interest
-from events.forms import ChooseForm
+from events.checkin import last_end
+from events.forms import ChooseForm, PostPositionForm, PostStagehandsForm
 from events.models import BaseEvent, Position, PositionInterest
+from events.states import State
 from events.tell import link_to, tell
 from events.visibility import can_view
 from helpers.revision import set_revision_comment
+from helpers.util import own_page
 
 
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 def open_positions(request):
-    """*Crew wanted*: the crew chief calls out now, then everything else wanted on the confirmed events someone can see,
-    which they ask for here."""
-    return render(request, 'open_positions.html', {
-        'calls': calls.current(request.user), 'events': interest.openings(request.user),
-        'sees': request.user.has_perm('events.see_crew_interest'), 'answers': crew.may_be_chief(request.user)})
+    """*Crew wanted*: the crew chief calls out now, then the rows posted on the confirmed events someone can see, which
+    they ask for here, for Event Production, Projection or both (the partition switch, remembered as the event list
+    remembers it)."""
+    from events.views.list import _remember_projection, _remembered_projection
+    away = _remembered_projection(request)
+    if away:
+        return away
+    return _remember_projection(request, render(request, 'open_positions.html', {
+        'calls': calls.current(request.user), 'events': interest.openings(request.user, request.GET.get('projection')),
+        'stagehands': interest.stagehands_wanted(request.user, request.GET.get('projection')),
+        'sees': request.user.has_perm('events.see_crew_interest'), 'answers': crew.may_be_chief(request.user)}))
 
 
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 @require_POST
-def ask(request, position_id=None, event_id=None):
-    """Say you are interested in a wanted row, change your note, or take it back (``withdraw``). ``event_id`` asks to be
-    crew chief of an event that is missing one, for the ``department`` posted."""
-    if position_id is not None:
-        position = get_object_or_404(Position, pk=position_id, event__isnull=False)
-        event = position.event
-    else:
-        position, event = None, get_object_or_404(BaseEvent, pk=event_id)
+def ask(request, position_id):
+    """Say you are interested in a wanted row, change your note, or take it back (``withdraw``)."""
+    position = get_object_or_404(Position, pk=position_id, event__isnull=False)
+    event = position.event
     if not can_view(request.user, event):
         raise PermissionDenied
     if 'withdraw' in request.POST:
         PositionInterest.objects.filter(position=position, person=request.user).delete()
         messages.info(request, "Taken back.")
         return HttpResponseRedirect(reverse('events:open-positions') + '#event-%d' % event.pk)
-    department = interest.department_from(request.POST.get('department')) if position is None else None
-    departments = [area.category_id for area in position.areas.all()] if position else [department.pk] if department else []
-    call = interest.call_asking(interest.calls_for([event])[event.pk], departments)
-    if call and (position is None or position.is_chief):
+    call = position.is_chief and interest.call_asking(
+        interest.calls_for([event])[event.pk], [area.category_id for area in position.areas.all()])
+    if call:
         messages.error(request, "Crew chiefs for %s are asked in %s. %s" % (
             event, call, "Answer there." if call.state == call.OPEN else "It opens for answers soon."))
         return HttpResponseRedirect(reverse('events:call-answer', args=[call.pk]))
-    if position is None:
-        # Someone may have asked a moment ago, which made the row
-        wanted = event.positions.filter(tier=Position.CHIEF, person__isnull=True)
-        position = (wanted.filter(areas__category=department) if department else wanted).first()
-        if position is None and not interest.wants_chief(event, department):
-            messages.error(request, "%s isn't looking for a crew chief." % event)
-            return HttpResponseRedirect(reverse('events:open-positions'))
-        position = position or interest.missing_chief(event, department)
     if not interest.is_open(position):
         messages.error(request, "That position has just been filled.")
     else:
@@ -67,6 +64,75 @@ def ask(request, position_id=None, event_id=None):
         messages.success(request, "Thanks! Exec can see you're interested in %s for %s." % (
             interest.describe(position), event))
     return HttpResponseRedirect(reverse('events:open-positions') + '#event-%d' % event.pk)
+
+
+@login_required
+@require_POST
+def post_chief(request, event_id):
+    """Post a crew chief an event is missing on Crew wanted, for the ``department`` sent (``interest.may_post``), and go
+    back to the page it came from (``next``). Takes ``events.assign_positions`` on the event."""
+    event = get_object_or_404(BaseEvent, pk=event_id)
+    if not can_view(request.user, event) or not request.user.has_perm('events.assign_positions', event):
+        raise PermissionDenied
+    department = interest.department_from(request.POST.get('department'))
+    if interest.may_post(event, department):
+        set_revision_comment('Edited the crew: posted a crew chief', None)
+        position = interest.missing_chief(event, department)
+        event.save()  # saving the event gives the change a revision in its history
+        messages.success(request, "Posted %s for %s on Crew wanted." % (interest.describe(position), event))
+    else:
+        messages.error(request, "%s has no crew chief to post there: it has one, is in a call, or is over." % event)
+    return HttpResponseRedirect(own_page(request, request.POST.get('next'), event.get_absolute_url() + '#crew'))
+
+
+def _for_posting(request, event_id):
+    """The event a posting page is about, once it is sure this person may post on it and it can still take crew."""
+    event = get_object_or_404(BaseEvent, pk=event_id)
+    if not can_view(request.user, event) or not request.user.has_perm('events.assign_positions', event):
+        raise PermissionDenied
+    return event
+
+
+@login_required
+def post_position(request, event_id):
+    """Post crew positions on Crew wanted from the event (P6): rows with nobody in them, which members ask for there."""
+    event = _for_posting(request, event_id)
+    if event.state != State.CONFIRMED or not event.kind.needs_crew or last_end(event) < timezone.now():
+        messages.error(request, "Only a confirmed event still to come can post crew positions.")
+        return HttpResponseRedirect(event.get_absolute_url() + '#crew')
+    form = PostPositionForm(event, request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        set_revision_comment('Edited the crew: posted on Crew wanted', None)
+        n = form.save(event)
+        event.save()  # saving the event gives the change a revision in its history
+        messages.success(request, "Posted %d position%s on Crew wanted." % (n, '' if n == 1 else 's'))
+        return HttpResponseRedirect(event.get_absolute_url() + '#crew')
+    return render(request, 'form_crispy.html', {
+        'form': form, 'msg': "Post a position", 'back_url': event.get_absolute_url() + '#crew',
+        'back_label': event.event_name,
+        'intro': "Members see it on Crew wanted and say they are interested. You pick who gets it on the event's crew."})
+
+
+@login_required
+def post_stagehands(request, event_id):
+    """Post the event for stagehands on Crew wanted, or take it down (P7). Anyone can sign up on any event either way."""
+    event = _for_posting(request, event_id)
+    if event.closed or not event.kind.checkin_allowed:
+        messages.error(request, "%s takes no stagehands." % event if not event.closed else "%s is closed." % event)
+        return HttpResponseRedirect(event.get_absolute_url() + '#crew')
+    # Unticking the box can send nothing else, which is still a form
+    form = PostStagehandsForm(request.POST if request.method == 'POST' else None, instance=event)
+    if request.method == 'POST' and form.is_valid():
+        set_revision_comment('Edited the crew: stagehands on Crew wanted', None)
+        form.save()
+        messages.success(request, "Posted for stagehands on Crew wanted." if event.wants_stagehands
+                         else "Not posted for stagehands.")
+        return HttpResponseRedirect(event.get_absolute_url() + '#crew')
+    return render(request, 'form_crispy.html', {
+        'form': form, 'msg': "Post for stagehands", 'back_url': event.get_absolute_url() + '#crew',
+        'back_label': event.event_name,
+        'intro': "Posting is never needed: anyone can sign up as a stagehand on any event. It lists this one under "
+                 "Stagehands wanted on Crew wanted, for when you want more."})
 
 
 @login_required

@@ -68,9 +68,8 @@ def cc_add_notification(position):
         text += " Be there at *%s*." % date_format(timezone.localtime(position.call_time), 'M j, Y \\a\\t g:i A')
 
     event = position.event
-    buttons = [_button("Event details", reverse("events:detail", args=[event.pk]), "cc-add-%s" % event.pk, primary=True),
-               _button(":calendar:  Add to calendar", reverse("events:ics", args=[event.pk]),
-                       "ics-download-%s" % event.pk)]
+    # The calendar invite comes by email from the invite job (events/invites.py)
+    buttons = [_button("Event details", reverse("events:detail", args=[event.pk]), "cc-add-%s" % event.pk, primary=True)]
     if position.is_chief:  # only crew chiefs write a report
         buttons.append(_button(":page_facing_up:  Write report", reverse("my:report", args=[event.pk]),
                                "cc-report-%s" % event.pk))

@@ -534,7 +534,7 @@ def invite_subscribers(meeting):
     """Who gets the invites of a meeting of this kind, each with whether they may see meetings
     (``meetings.view_mtg``, which has no rule about one meeting). A deactivated account gets none, and someone who may
     not see meetings gets them only for kinds on the public calendar."""
-    wanted = Q(meeting_invites_all=True) | Q(meeting_invite_subscriptions=meeting.meeting_type, meeting_invites=True)
+    wanted = Q(meeting_invites_all=True) | Q(meeting_invite_subscriptions=meeting.meeting_type)
     records = [record for record in UserPreferences.objects.filter(wanted, still_here('user__'))
                .select_related('user').distinct() if record.user.email]
     # Who may see meetings, asked once for all of them: what has_perm answers for each, a query or two a person
@@ -579,7 +579,8 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
     sent = 0
     for user, member in subscribers:
         invite = notices.calendar_part(generate_ics(
-            [meeting], [EventAttendee(meeting, user, user.pk in attending)], True, is_cancellation), 'REQUEST')
+            [meeting], [EventAttendee(meeting, user, user.pk in attending)], True, is_cancellation),
+            'CANCEL' if is_cancellation else 'REQUEST')
         email = DefaultLNLEmailGenerator(subject, to_emails=[user.email], from_email=settings.EMAIL_FROM_NOREPLY,
                                          body=agenda + body if member else body, attachments=[invite])
         try:

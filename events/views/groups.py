@@ -5,7 +5,7 @@ does."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q, prefetch_related_objects
+from django.db.models import Prefetch, Q, prefetch_related_objects
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -13,10 +13,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.perms import open_profiles
-from events import documents, groups, reports
+from events import crew, documents, groups, reports, surveys
 from events.checkin import last_end
-from events.forms import EventGroupForm, ProgramForm, StepForm
-from events.models import BaseEvent, EventGroup, Program
+from events.forms import EventGroupForm, ProgramForm, PullItemForm, StepForm
+from events.models import BaseEvent, Event2019, EventGroup, EventOccurrence, Program
 from events.workflow import Refused
 from events.states import NOT_OFF, SETTLED, State
 from events.tell import link_to, tell_exec
@@ -72,16 +72,31 @@ def group(request, id):
     from finance.calculators import costs_of
     item = _open(request, EventGroup, id)
     events = groups.visible_events_of(request.user, item)
-    prefetch_related_objects(events, 'occurrences')
+    prefetch_related_objects(events, Prefetch('occurrences', EventOccurrence.objects.select_related('location')))
     user = request.user
+    timeline = groups.history(item, events)
+    files, pull_lines = groups.resources(events)
+    own_files = list(item.attachments.select_related('uploaded_by'))
+    keeps_pull = groups.keeps_pull_list(user, item)
+    pull_places = crew.pull_list_by_place(item)
     sees_money = user.has_perm('events.view_event_billing')
     sees_all = groups.sees_all(user, item, events)
     sent = documents.history(item) if sees_money else []
     chief = reports.is_chief(user, item)
     positions = item.positions.select_related('person').prefetch_related('areas__category')
     owing = [duty for duty in reports.missing(over=False, event__group=item) if duty.group]
-    return render(request, 'event_group.html', {
-        'opens': open_profiles(user, [each.person for each in (*positions, *owing)] + [each.sent_by for each in sent]),
+    context = {}
+    if item.one_survey and surveys.may_see_group_results(user, item):
+        context = {'survey': surveys.group_results(item), 'group_survey_plan': surveys.group_plan(item)}
+    return render(request, 'event_group.html', {**context,
+        'opens': open_profiles(user, [each.person for each in (*positions, *owing)] + [each.sent_by for each in sent]
+                               + [row['by'] for row in timeline] + [each.uploaded_by for each in (*files, *own_files)]),
+        'sees_survey': bool(context),
+        'own_files': own_files, 'file_count': len(own_files) + len(files), 'edits_files': groups.edits_files(user, item), 'pull_group': item,
+        'pull_places': pull_places, 'can_pull': keeps_pull,
+        'pull_form': PullItemForm.for_adding(item) if keeps_pull else None,
+        'schedule_days': groups.schedule(events), 'timeline': timeline, 'files': files, 'pull_lines': pull_lines,
+        'sensitive': user.has_perm('events.event_view_sensitive'),
         'group': item, 'events': events, 'summary': groups.summary(events),
         'positions': positions,
         'assigns': user.has_perm('events.assign_positions') and sees_all,
@@ -104,11 +119,14 @@ def group(request, id):
 
 
 def _edit(request, form, title, item, back, thing):
-    """The one page both forms use. ``thing`` names what is being saved, for the red summary."""
+    """The one page both forms use. ``thing`` names what is being saved, for the red summary. One being changed can
+    be deleted from its foot, which only takes what was under it out."""
     if item and request.method == 'POST':
         item = type(item).objects.get(pk=item.pk)  # as saved, without what was typed
     return render(request, 'event_group_form.html', {
         'form': form, 'title': title, 'item': item, 'thing': thing, 'back_label': item,
+        'delete_url': reverse(back + '-delete', args=[item.pk]) if item else None,
+        'delete_what': thing.split()[-1],
         'back_url': reverse(back, args=[item.pk]) if item else reverse('events:programs')})
 
 
@@ -149,12 +167,26 @@ def edit_group(request, id=None):
             if moved:
                 tell_exec('Group moved: %s' % item, '%s moved the events in "%s" to %s.\n\n%s' % (
                     request.user.get_full_name(), item, item.location, link_to(item)))
+            if 'one_survey' in form.changed_data:
+                _warn_of_survey(request, item)
             if left:
                 messages.info(request, "%d event%s already closed or called off, so %s as %s." % (
                     left, ' is' if left == 1 else 's are', 'it stays' if left == 1 else 'they stay',
                     'it was' if left == 1 else 'they were'))
         return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
     return _edit(request, form, "Edit group" if id else "Add group", item, 'events:group', "The group")
+
+
+def _warn_of_survey(request, item):
+    """Say what changes when *One survey for the whole group* is ticked or unticked after surveys have gone (G8)."""
+    if item.one_survey:
+        sent = [event.event_name for event in Event2019.objects.filter(group=item, survey_sent=True)]
+        if sent:
+            messages.warning(request, "%s already had %s own survey, and keep%s it. The rest are asked with the group, and "
+                             "a requester already asked about one of them isn't asked again." % (
+                                 ', '.join(sent), 'its' if len(sent) == 1 else 'their', 's' if len(sent) == 1 else ''))
+    elif item.survey_sent:
+        messages.warning(request, "The group's survey has already gone, so its events won't be sent one of their own.")
 
 
 @login_required
@@ -205,6 +237,53 @@ def leave_group(request, id):
     except Refused as refusal:
         messages.error(request, str(refusal))
     return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
+
+
+@login_required
+@permission_required('events.edit_event_groups', raise_exception=True)
+@require_POST
+def delete_group(request, id):
+    """Delete a group, taking its events out first, by someone who can see them all."""
+    item = get_object_or_404(EventGroup, pk=id)
+    back = item.program.get_absolute_url() if item.program else reverse('events:programs')
+    if not groups.sees_all(request.user, item):
+        raise PermissionDenied
+    try:
+        groups.delete_group(item, request.user)
+    except Refused as refusal:
+        messages.error(request, str(refusal))
+        return HttpResponseRedirect(item.get_absolute_url())
+    messages.success(request, 'Deleted the group "%s". Its events are still there%s.' % (item, ', in the program' if item.program else ''))
+    return HttpResponseRedirect(back)
+
+
+@login_required
+@permission_required('events.edit_event_groups', raise_exception=True)
+@require_POST
+def delete_program(request, id):
+    """Delete a program. Its groups and events stay, on their own."""
+    item = get_object_or_404(Program, pk=id)
+    if not groups.sees_all(request.user, item):
+        raise PermissionDenied
+    groups.delete_program(item)
+    messages.success(request, 'Deleted the program "%s". Its groups and events are still there, on their own.' % item)
+    return HttpResponseRedirect(reverse('events:programs'))
+
+
+@login_required
+@permission_required('events.edit_event_groups', raise_exception=True)
+@require_POST
+def leave_program(request, kind, id):
+    """Take a group, with its events, or an event outside a group out of its program."""
+    item = get_object_or_404(EventGroup if kind == 'group' else BaseEvent, pk=id)
+    program = item.program
+    seen = groups.sees_all(request.user, item) if kind == 'group' else can_view(request.user, item)
+    if program is None or not seen or (kind == 'event' and item.group_id):
+        raise PermissionDenied
+    set_revision_comment('Taken out of the program "%s"' % program, None)
+    groups.leave_program(item)
+    messages.info(request, 'Took %s out of "%s".' % (item, program))
+    return HttpResponseRedirect(program.get_absolute_url())
 
 
 @login_required

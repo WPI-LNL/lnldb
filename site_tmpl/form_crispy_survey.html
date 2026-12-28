@@ -1,17 +1,21 @@
 {% extends 'base_admin.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}Post-event survey | {{ event }} | Lens and Lights at WPI{% endblock %}
+{% block title %}Post-event survey | {% if group %}{{ group }}{% else %}{{ event }}{% endif %} | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Post-event survey{% endblock %}
-{% block page_sub %}{{ event.event_name }} · {{ event.datetime_nice }} · {{ event.location }}{% endblock %}
+{% block page_sub %}{% if group %}{{ group.name }} · {{ events|length }} event{{ events|length|pluralize }}{% else %}{{ event.event_name }} · {{ event.datetime_nice }} · {{ event.location }}{% endif %}{% endblock %}
 
 {% block page %}
     <div class="lnl-form-page">
         <p>
             Thank you for choosing Lens and Lights. Tell us how it went. Your answers carry your name, and are saved when
             you press <em>Send answers</em>.
-            <a target="_blank" rel="noopener" href="{% url 'events:detail' event.id %}">See the event <span class="visually-hidden">(opens in a new tab)</span></a>
+            {% if not group %}<a target="_blank" rel="noopener" href="{% url 'events:detail' event.id %}">See the event <span class="visually-hidden">(opens in a new tab)</span></a>{% endif %}
         </p>
+        {% if group %}
+            <p>This survey is about all of them together:</p>
+            <ul>{% for each in events %}<li><a target="_blank" rel="noopener" href="{% url 'events:detail' each.pk %}">{{ each.event_name }}</a>, {{ each.datetime_nice }}</li>{% endfor %}</ul>
+        {% endif %}
         {% include 'partials/_form_refused.html' with what="The survey" not_yet="sent" own_errors=True %}
         {% crispy form %}
     </div>

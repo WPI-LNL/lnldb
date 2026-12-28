@@ -14,10 +14,12 @@ from django.db import transaction
 from django.db.models import prefetch_related_objects
 from django.urls import reverse
 from django.utils import timezone
+from reversion.models import Version
 
 from events import pricing
 from events.crew import join_group
-from events.models import BaseEvent, LocationRole, with_bills
+from events.models import (BaseEvent, EventAttachment, EventGroup, LocationRole, Position, PullItem, StatusChange,
+                           with_bills)
 from events.reports import WHO_OWES
 from events.states import OFF, REVIEWABLE, SETTLED, State
 from events.visibility import can_view, visible_to
@@ -90,6 +92,50 @@ def join(event, group, user, keep_place=False, take_crew=True):
     if group is not None and take_crew:
         join_group(event)
     sync_lnl_own(event, user)
+
+
+#: What deleting a Group would take with it, so it has to go first: the relation's name in a filter, and the words.
+KEPT_BY = (('positions', 'crew'), ('ccreport', 'a crew chief report'), ('documents', 'a quote or another document'),
+           ('call_options', 'a card in a crew chief call'))
+
+
+def why_not_delete(group):
+    """Why a Group can't be deleted, as a sentence, or None. Its events only leave it, but its crew, reports, quotes
+    and call cards would go with it."""
+    if group.is_billed:
+        return "%s has its bill." % group
+    rows = type(group).objects.filter(pk=group.pk)
+    kept = [words for relation, words in KEPT_BY if rows.filter(**{relation + '__isnull': False}).exists()]
+    return "%s has %s. Remove %s first." % (group, ' and '.join(kept), 'them' if len(kept) > 1 else 'it') if kept else None
+
+
+def delete_group(group, user):
+    """Take every event out of a Group (``join``) and delete it. They stay in its Program. Changes nothing if one
+    can't leave."""
+    refusal = why_not_delete(group)
+    if refusal:
+        raise Refused(refusal)
+    with transaction.atomic():
+        for event in group.events.all():
+            join(event, None, user)
+        group.delete()
+
+
+def leave_program(item):
+    """Take a Group, with its events, or an event outside a group out of its Program. An event in a group goes with
+    its group (``BaseEvent.save``)."""
+    item.program = None
+    item.save()
+    if isinstance(item, EventGroup):
+        item.events.update(program=None)
+
+
+def delete_program(program):
+    """Delete a Program. Its groups and events stay, on their own."""
+    with transaction.atomic():
+        program.events.update(program=None)
+        program.groups.update(program=None)
+        program.delete()
 
 
 def share_payment(event, group):
@@ -178,3 +224,58 @@ def own_or_visible(user, queryset):
     if user.has_perm('events.edit_event_groups') or user.has_perm('events.view_hidden_event'):
         return queryset
     return queryset.filter(events__in=visible_to(user, BaseEvent.objects.all())).distinct()
+
+
+def edits_files(user, group):
+    """Who may add and remove a group's own files: whoever may change any event's files, and a crew chief on the
+    group's crew, as a chief may on their event."""
+    return user.has_perm('events.event_attachments') or group.positions.filter(
+        person_id=user.pk, tier=Position.CHIEF).exists()
+
+
+def keeps_pull_list(user, group):
+    """Who may change and tick off a group's own pull list: anyone on the group's crew, and whoever may change any
+    event's crew or what clients pay, as on an event (``crew.on_crew``)."""
+    return (user.has_perm('events.assign_positions') or user.has_perm('events.adjust_event_charges')
+            or group.positions.filter(person_id=user.pk).exists())
+
+
+class Part:
+    """One line of a group's Schedule tab: an event's occurrence, or the event itself when it has none."""
+    def __init__(self, event, start, end, name='', location=None):
+        self.event, self.start, self.end, self.name = event, start, end, name
+        self.location = location or event.location
+
+
+def schedule(events):
+    """A group's Schedule tab: every event's parts, or the event itself when it has none, under the day each starts, in
+    time order. An event whose time isn't known yet and has no parts is left out: the Events table on Detail has it.
+    Reads ``occurrences`` (with their location) as the page loaded them."""
+    by_day = {}
+    for event in events:
+        parts = [Part(event, part.start, part.end, part.name, part.location) for part in event.occurrences.all()]
+        if not parts and not event.time_unknown:
+            parts = [Part(event, event.datetime_start, event.datetime_end)]
+        for part in parts:
+            by_day.setdefault(timezone.localtime(part.start).date(), []).append(part)
+    return [{'date': day, 'parts': sorted(parts, key=lambda part: part.start)} for day, parts in sorted(by_day.items())]
+
+
+def history(group, events):
+    """A group's History tab, newest first: the group's own saved changes, and every status change of these events,
+    each with ``event`` (None for the group's own) and ``change`` (the status change, or None)."""
+    rows = [{'at': version.revision.date_created, 'by': version.revision.user, 'event': None, 'change': None,
+             'comment': version.revision.comment}
+            for version in Version.objects.get_for_object(group).select_related('revision__user').defer('serialized_data')]
+    rows += [{'at': change.at, 'by': change.by, 'event': change.event, 'change': change, 'comment': change.note}
+             for change in StatusChange.objects.filter(event__in=events).select_related('by', 'event')]
+    return sorted(rows, key=lambda row: row['at'], reverse=True)
+
+
+def resources(events):
+    """A group's Resources tab: its events' files and pull list lines, each knowing its event, in the events' order."""
+    order = {event.pk: index for index, event in enumerate(events)}
+    files = EventAttachment.objects.filter(event__in=events).select_related('event', 'uploaded_by')
+    lines = PullItem.objects.filter(event__in=events).select_related('event', 'source')
+    return (sorted(files, key=lambda row: (order[row.event_id], row.pk)),
+            sorted(lines, key=lambda row: (order[row.event_id], row.pk)))

@@ -109,7 +109,7 @@ nothing recorded the day, ``StatusChange.known`` is false.
 **Who is told** is a list, ``events/notices.py``: for each change, who hears and what they are told. ``move`` hands it
 every change, and the messages go once the change is saved, so one that fails never undoes it. The VP's list hears of a
 confirmation and of a cancellation; the crew, and anyone signed up, hear when it is canceled,
-declined or back on; and anyone on the crew who picked *Status* in their preferences hears of every other change, but
+declined or back on; and each crew chief who picked *Status* in their preferences hears of every other change, as with any edit, but
 not of the review of a canceled event's costs being undone. The
 client is never told by the site. The crew and those following hear by email, Slack or both, as they prefer. A test
 tells nobody, and neither does making many events at once.
@@ -250,9 +250,29 @@ against trainings. Code reads the tier and the department, never a role.
   (``crew.coming_chiefs``), so the event needs one again. The event page, the list and the daily email all use it.
 - The crew of a group is copied to each of its events. A later change to the group's person follows to the events that
   still had the old one and aren't closed, canceled or declined. Someone already in that department of an event's own crew keeps their own row there.
-- Being put on an event's crew sends chiefs and assigned crew alike an email with a calendar invite, a
-  Slack message, or both, as their preferences say (``events/signals.py``). A place on a group's crew is one short
-  message. A second row for the same person (another department) sends nothing more.
+- Being put on an event's crew sends chiefs and assigned crew alike an email, a Slack message, or both, as their preferences say (``events/signals.py``). The email says the calendar invite comes on its own. A place on a group's crew is one
+  short message, which says the same; the job then sends an entry for each of the group's events, from the copies of
+  the row on them. A second row for the same person (another department) sends nothing more.
+- The calendar entries say when they are needed, not the event's whole window (``events/invites.py``,
+  ``docs/plans/crew-invites.md``): the parts they are tied to, or else the event and all its parts; pieces closer than
+  a few hours are one entry; an event of many hours with no part inside it (a rental) is an all-day entry on its first and last
+  days, shown as free; a call time moves the start, and without one nothing earlier is guessed, and crew who aren't
+  chiefs are told to ask their crew chief when to arrive. Times not known yet make all-day entries, and a piece with no
+  end gets an hour.
+- The ``send-crew-invites`` job sends them, every 15 minutes, one email for each entry from the no-reply address, and
+  keeps them right (``invites.send``, ``CrewInvite``): an entry that changed is sent again as an update (the same
+  ``UID``, the next ``SEQUENCE``), and one nobody should have any more is canceled (``METHOD:CANCEL``): the event was
+  called off or is no longer confirmed, the person left the crew, unticked *Events I'm on the crew of* or was
+  deactivated, or the part went. Only confirmed events that need crew and aren't tests, and only entries that haven't
+  ended. People who take Slack only still get them. Its first run ever records what everyone has and sends nothing.
+  Meeting invites use the same organizer, ``SEQUENCE`` and cancellations (``cal.generate_ics``), as a test send to
+  WPI's Outlook showed it needs.
+- *Add to my calendar*, a button on the event page for anyone who can see it (``views.crew.follow``,
+  ``CalendarFollow``), and a box on a stagehand's sign-up, ticked at first, ask the same job for the event in their
+  calendar: the event and its parts shown on calendars, not crew-only ones, kept right the same way, from the time it
+  is confirmed. *Remove from my calendar*, leaving the sign-up, or no longer being able to see the event cancels it.
+  Crew whose invites are on don't see the button: their crew entries already have it, and take the place of a follow
+  while they are on the crew.
 
 ``event.chiefs`` is the event's crew chiefs, and ``crew.chiefs_of(user)`` what someone is chief of. Old crew chiefs were
 moved over by events migration 0056 as chiefs of the category their note named, not ticked as lead. Migration 0061 split
@@ -265,25 +285,40 @@ crew, stored as ``assigned``.
 anyone who walked up and checked in, each with whether they are here, came (and their hours), or didn't check in once
 check-in has closed. It is worked out from the check-ins and hours, never stored, and nobody marks a no-show.
 
-**Crew wanted** (``events/interest.py``, at ``/db/events/crew-wanted/``) shows the crew chief calls out now at the top
-(``calls.current``: published and open ones, with for exec drafts and closed calls with an event still to come; exec and
-AVPs see the number of answers, members whether they answered). *All calls*, for exec and AVPs, and *Add call*, for
-exec, are in the tab row. Below them it lists the wanted rows on confirmed events, and a chief an event is missing, for
-each department it books that no chief covers and no chief is wanted for already, until the last part of the event is
-over. An event with no chief that books nothing is offered one too (Projection's, for a film). Only kinds that need crew
-count, and only events the reader can see. Asking for a missing chief makes the wanted row. An event in a published or
-open crew chief call (below) offers *Crew chief* as a link to the call instead of its chief rows, and asking for one
-sends them there. The link says *Answer in* the call only while it is open and to someone who may answer. That goes for
-the departments the call's card has something to tick for; any other is still offered here. Once the call closes, its
-missing chiefs are offered here again (``interest.calls_for``). Exec still finds who asked for a chief's row before the
-call, by the link, and can give it to them. A deactivated person's asking doesn't count. Home's *Crew wanted* rows leave
-out the same rows. Members ask with a note, and see only their own asking.
-People with ``events.see_crew_interest`` (exec and AVPs) see who asked, how often each has done the job, what else they
-are on that week and their valid trainings, and give it to one of them, which takes ``events.assign_positions``. Someone
-who isn't usually a crew chief is marked, and giving them a chief's row takes ticking *Assign them anyway*. Someone
-already in the same department of the event's crew keeps their row, which becomes a chief's if the wanted row is one,
-and takes its role if theirs has none and its lead tick; someone in another department gets it as a second row. Either
-way they are told. Filling a row, from here or anywhere else, closes the asking.
+**Crew wanted** (``events/interest.py``, at ``/db/events/crew-wanted/``, the tab once called Open positions, with no redirect from its old address) shows the crew chief calls out now at the
+top (``calls.current``: published and open ones, with for exec drafts and closed calls with an event still to come,
+and the number of answers; members see whether they answered), with *All calls*, for exec and AVPs, and *Add call*, for exec, in the tab
+row. Below them it lists only what someone posted (``docs/plans/crew-posting.md``): the crew rows with nobody in
+them on confirmed events, until the last part of the event is over. An event missing a chief isn't listed until
+someone posts the chief's row. Gaps are posted from where they are found: the *Needs a chief* list's *Crew wanted*
+column, Home's *Needs a chief in the next three weeks* and *Missing a chief this week*, and the Head Projectionist's
+*Projectionists needed*. Each gap says *Not posted*, with a *Post* button for each department still without a chief
+row, or *Posted* with how many asked, or the call it is in (``interest.mark_postings``), only to whoever may assign
+the event's crew. *Post* (``events:post-chief``, ``events.assign_positions`` on the event) makes the wanted chief row
+(``interest.missing_chief``) if ``interest.may_post`` allows it, and goes back to the page. The daily
+*missing a crew chief* email says *not posted on Crew wanted* beside a gap nobody posted. From the event's Crew tab,
+whoever may assign its crew (officers and its own crew chiefs) can *Post a position* (``events:post-position``,
+``forms.PostPositionForm``): crew chief or crew, a department, a role, a call time and how many, made as that many
+rows with nobody in them, for a confirmed event still to come. *Post for stagehands* (``events:post-stagehands``)
+ticks ``BaseEvent.wants_stagehands``, with ``stagehands_wanted`` for how many if given. Posting for stagehands is
+never needed, since anyone can sign up on any event (``crew.can_sign_up``); it only lists the event under
+*Stagehands wanted* at the bottom of Crew wanted (``interest.stagehands_wanted``), with how many signed up and the
+*I'm coming* button, until the event is over or that many have signed up. Duplicate copies the post only when it
+copies the crew. Only kinds that need crew count, and
+only events the reader can see. The partition switch picks Event Production, Projection or both, remembered as the
+event list remembers it. An event in a published or open crew chief call (below) offers *Crew chief* as a link to the
+call instead of its posted chief rows, and asking for one sends them there. The link says *Answer in* the call only
+while it is open and to someone who may answer. That goes for the departments the call's card has something to tick for;
+any other is still posted and asked for here (``interest.to_post``). Once the call closes, they are asked for here again
+(``interest.calls_for``). Exec still finds who asked for a chief's row before the call, by the link, and can give it to
+them. A deactivated person's asking doesn't count. Members ask with a note, and see only their own asking. People
+with ``events.see_crew_interest`` (exec and AVPs) see who asked, how often each has done the job, what else they are on
+that week and their valid trainings, and give it to one of them, which takes ``events.assign_positions``. Someone who
+isn't usually a crew chief is marked, and giving them a chief's row takes ticking *Assign them anyway*.
+Someone already in the same department of the event's
+crew keeps their row, which becomes a chief's if the wanted row is one, and takes its role if theirs has none and its lead tick; someone in
+another department gets it as a second row. Either way they are told. Filling a row, from here or anywhere else, closes
+the asking.
 
 Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week (*Event rules*) that need a chief, saying
 which departments ("no Sound chief"): films to the Head Projectionist's list, the rest to the VP list. An event is
@@ -504,6 +539,11 @@ Four fixed levels, the upper two optional: Program, Group, Event, Occurrence.
 - An **Occurrence** is a part of an event (setup, sound check, strike) with its own time, and its own place if it is
   elsewhere.
 
+Where a group is named away from its program, it is *Program: Group* (``EventGroup.full_name``): the line under an
+event's title, the Group box on Edit, a group's row on Home and under *Reports to write* and *Events chiefed* on a
+profile, and the way back from a group's report. Its own page, its program's page, its documents and emails, the admin
+and search say only its name.
+
 Programs and groups are tables of their own, so nothing that lists events ever meets one. What a group's events share is
 copied onto them (``events/groups.py``): an event's payer and program always match its group's (``BaseEvent.save``), and
 its place is filled in when it joins, unless it was given one on purpose. An event that is closed, canceled or declined
@@ -511,7 +551,31 @@ keeps the payer it had when the group's changes, and takes the group's when it i
 (``groups.share_payment``). When a group moves, an event at its rain place goes back to the group's new place once the
 plan is called off. When a group's crew chief changes, so do the copies on its events that aren't closed or called off; where the new one is in that department
 already, the old one's row goes. Neither level has a status; their pages say where their events stand. A page shows only
-the events its reader can see. It opens for whoever can see one of them, or has ``events.edit_event_groups``.
+the events its reader can see. It opens for whoever can see one of them, or has ``events.edit_event_groups``. It is in
+tabs drawn like an event page's, one partial each (``partials/_group_tab_*.html``): *Detail* (what the events share and
+the events), *Schedule* (every event's parts, or the event itself, by day: ``groups.schedule``), *Crew* (the crew for
+every event), *Billing* (quotes, estimates, bills and costs from finance), *Reports*, *Resources* (the group's own files and
+pull list, then its events' files and pull lists, read only, each naming its event: ``groups.resources``) and *History* (the group's saved changes and its
+events' status changes, newest first, with officers' notes only for ``events.event_view_sensitive``:
+``groups.history``). Crew, Billing and Reports are left out for a reader with nothing there
+(``docs/plans/group-tabs.md``).
+
+A group keeps **its own files and pull list**, for all its events, such as the stage plot of a weekend's shows and the
+gear its shared rig needs: ``EventAttachment`` and ``PullItem`` rows with ``group`` set instead of ``event`` (a check
+keeps exactly one). Files are added by whoever may change any event's files or a crew chief on the group's crew
+(``groups.edits_files``), stored under ``eventuploads/groups/<id>/``, and sent by ``events:group-attachment`` to whoever
+can open the group's page. The pull list is kept and ticked off by the group's crew and whoever may change crew or
+charges (``groups.keeps_pull_list``), with the event's pull list views at the group's addresses. Its lines are never
+priced, and nothing that reads an event's gear or price counts them. Both show on each of its events' Resources tab,
+read only, and Duplicate copies them with the files.
+
+With ``events.edit_event_groups``, *Take out* on a program's page takes a group, with its events, or an event outside a
+group out of the program (``groups.leave_program``); an event in a group goes with its group. *Delete* at the foot of the
+Edit form deletes either level and never an event. A program's groups and events stay, on their own
+(``groups.delete_program``). A group's events are taken out first, as *Take out* on its page does, and stay in its
+program (``groups.delete_group``). A group with a bill, crew, a crew chief report, a quote or a card in a crew chief
+call can't be deleted until those are gone (``groups.why_not_delete``, which the admin's delete shares), and neither
+can one with a closed event. Both take seeing every event under it.
 
 A group is **reviewed in one step** with its events (``groups.review``). Events still to come are reviewed early, with a
 reason. One that isn't confirmed yet holds it up, and canceled, declined and *Not ours* ones are left out. Until the
@@ -832,6 +896,11 @@ admin. Code reads a kind's boxes, never its name:
      - No services: priced from its pull list, and no crew, reports, files or survey (see "Renting LNL's gear out")
    * - ``quote_terms``
      - Printed under the total on its estimates, quotes and bills
+   * - ``subtype_required``
+     - The event form refuses a new event of this kind, or one changed to it, with no sub-type, and names the Film
+       kind, so a film shown for members isn't saved as Internal (ticked for Internal by migration 0120). Events
+       saved before keep saving without one. Untick it to let one through. The services page also warns when
+       something that isn't a film books projection.
    * - ``default_visibility``
      - Who can see one once it is confirmed; a sub-type can have its own
    * - ``default_location``, ``default_start``, ``default_end``, ``default_payer``, ``default_lnl_own``,
@@ -897,6 +966,8 @@ The numbers officers may want to change are one row in the admin (*Event rules*,
 - How many hours after an event check-in closes.
 - How far ahead a missing payer and a missing crew chief are looked for, by the emails and by Home.
 - How many days a quote is good for, and the paragraph printed on quotes and on a group's.
+- For crew calendar entries, how many hours apart pieces can be and still be one entry (4), and how long an event with no
+  parts has to be before it counts as not working time (18).
 
 The admin refuses a value that would stop a job. The numbers on this page are the ones a new site starts with.
 
@@ -926,7 +997,7 @@ list, calendar, feeds and API, and stays on members' pages and calendar, marked 
 ``visible_to(user, events)`` filters a list (only the Public ones for someone without ``events.view_events``),
 ``public(events)`` is what a page with no login may show, and
 ``can_view(user, event)`` is the rule for one event's page, and for anything that shows the same details, such as
-its calendar file. A permission to change events works on
+*Add to my calendar*. A permission to change events works on
 the ones the person can see, so a view that changes one asks both, and so do its bill, quotes and estimates. Changing a
 group or its crew, reviewing it, duplicating it or sending its documents takes seeing every event in it
 (``groups.sees_all``).
@@ -1079,6 +1150,18 @@ up, and otherwise *Will not be sent*, with the reason when it is only that the r
 with a link to the event's Survey tab. The Surveys page's response rate is out of the past year's events whose requester is asked (``surveys.asked``: the box on, a requester with an email address, not canceled with its costs billed), plus any other that was answered anyway. A page that comes back because a question was missed keeps the ratings already
 picked.
 
+A group with *One survey for the whole group* (``EventGroup.one_survey``, on by default) has one survey instead of one for
+each of its events. The job leaves its events out of ``surveys.due`` and sends the group's once every event is over or
+called off and the last ended within the send window (``surveys.group_due``), to each different requester the events
+would have asked, but not one already sent a survey about one of them (``surveys.group_recipients``). Its link is
+``/db/my/group/<id>/survey/``, open to its events' requesters and clients' people and anyone with the emailed link, for as
+long as an event's would be. It asks every question any of its events would ask. Answers are ``SurveyResponse`` rows with
+``group`` set, kept on the group's last event, so the Surveys page and analytics count the group once, and the response
+rate counts a group once too. The group page has a Survey tab for those who may see the answers (an officer with the
+permission or a crew chief on its crew), and an event's Survey row says *Asked with its group*. Ticking the box after
+some events were surveyed warns that they keep theirs. Once the group's survey has gone, unticking it warns and its
+events are not sent one of their own.
+
 The questions are rows (``SurveyQuestion``), edited in the admin. A question can be for events with one kind of service
 only, or skipped for a client who pays nothing. A rating counts towards the one of the dashboard's four scores its *Area* names, or towards none. Once a
 question has answers its wording is fixed, so retire it and add a new one to change it. Answers from before are in
@@ -1137,8 +1220,9 @@ gives the feed's address. The public event list has no *Subscribe*.
 Anything shown on a calendar has the ``cal_*`` methods (``cal_name``, ``cal_desc``, ``cal_start``, ``cal_end``,
 ``cal_location``, ``cal_link``, ``cal_guid``), and ``cal_kind``, which of ``cal.KINDS`` it is: an event, a part of one, a
 meeting, office hours or an academic date, which takes in calendar notes as well as WPI's terms and breaks (to a reader
-they are one thing, though notes are typed and terms are worked out). ``cal.generate_ics`` writes the invite in the email to someone put on
-a crew, meeting invites and notices, and the calendar file of one event or meeting.
+they are one thing, though notes are typed and terms are worked out). ``cal.generate_ics`` writes the crews' calendar invites
+(``events/invites.py``), meeting invites and notices, and a meeting's calendar file. An event has no calendar file of its
+own to download: *Add to my calendar* replaced it.
 
 The members have one calendar, the Calendar page. The menu of its *Events* chip is one list of tick boxes: the stages
 (``cal.STAGES``, the status colors, so the menu is the key and the page has no other), occurrences (the kind ``part``),

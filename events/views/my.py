@@ -25,7 +25,7 @@ from emails.generators import generate_selfservice_notice_email
 from events.forms import EditHoursForm, MKHoursForm, OfficeHoursForm, SelfServiceOrgRequestForm, SurveyForm
 from events import office_hours as officehours, reports, surveys, terms
 from events.crew import chief_event, chiefs_of
-from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour, with_bills
+from events.models import CCReport, BaseEvent, Event, EventGroup, Hours, OfficeHour, with_bills
 from events.states import OVER, State
 from events.tell import link_to, tell_exec
 from events.views.flow import hours_bulk_page
@@ -244,6 +244,35 @@ def survey(request, eventid):
                 request.user.get_full_name() or request.user, event.event_name, link_to(event)))
         return HttpResponseRedirect(reverse("my:survey-success"))
     return render(request, 'form_crispy_survey.html', {'form': form, 'event': event, 'CCSS': 'survey',
+                                                       'NO_FOOT': True})
+
+
+@login_required
+def group_survey(request, group_id):
+    """A group's one survey (``surveys.group_*``): the same questions and rules as an event's, about all its events,
+    kept on its last one."""
+    group = get_object_or_404(EventGroup, pk=group_id, one_survey=True)
+    if not surveys.may_answer_group(request.user, group, request.GET.get('key', '')):
+        raise PermissionDenied
+    already = ("You have already taken this survey", "If that's wrong, email ", ClubDetails.load().vp_email)
+    if surveys.group_has_answered(request.user, group):
+        return _survey_notice(request, *already)
+    event = surveys.filed_on(group)
+    if not surveys.group_is_open(group):
+        return _survey_notice(request, "Sorry, this link has expired",
+                              'This survey is closed. To tell us how it went, email ', ClubDetails.load().email)
+    form = SurveyForm(surveys.group_questions(group), request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        try:
+            form.save(event, request.user, group=group)
+        except IntegrityError:  # sent twice at once, or already answered about its last event
+            return _survey_notice(request, *already)
+        if not event.is_test:
+            tell_exec('Survey answered: %s' % group.name, '%s answered the survey for "%s".\n\n%s#survey' % (
+                request.user.get_full_name() or request.user, group.name, link_to(group)))
+        return HttpResponseRedirect(reverse("my:survey-success"))
+    return render(request, 'form_crispy_survey.html', {'form': form, 'event': event, 'group': group,
+                                                       'events': surveys.surveyed(group), 'CCSS': 'survey',
                                                        'NO_FOOT': True})
 
 

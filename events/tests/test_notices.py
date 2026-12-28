@@ -88,3 +88,34 @@ class NoticeTests(TestCase):
         with mock.patch('emails.generators.DefaultLNLEmailGenerator.send', side_effect=OSError('mail server unreachable')):
             self.told(event, S.CANCELLED)
         self.assertEqual(BaseEvent.objects.get(pk=event.pk).state, S.CANCELLED)
+
+    def test_slack_that_cant_find_them_sends_the_email(self):
+        self.prefer(self.chief, cc_add_subscriptions=['slack'])
+        with mock.patch('slack.api.lookup_user', return_value=None):
+            told = self.told(self.event(S.CONFIRMED), S.CANCELLED)
+        self.assertIn(('cc@example.com', 'Event canceled: Gala'), told)
+
+    def test_the_crew_email_too(self):
+        self.prefer(self.helper, cc_add_subscriptions=['slack'])
+        event = self.event(S.CONFIRMED)
+        with mock.patch('slack.api.lookup_user', return_value=None), \
+                self.captureOnCommitCallbacks(execute=True):
+            crew_row(event=event, person=self.helper, roles=['A1'])
+        self.assertEqual([message.to for message in mail.outbox], [['helper@example.com']])
+
+    def test_a_missed_check_out_is_asked_by_email_when_both_are_off(self):
+        from events.crew import leave_unanswered
+        from events.models import CrewAttendanceRecord
+        from events.tell import tell
+        self.prefer(self.helper, cc_add_subscriptions=[])
+        record = CrewAttendanceRecord.objects.create(user=self.helper, event=self.event(S.CONFIRMED),
+                                                     checkin=timezone.now())
+        with self.captureOnCommitCallbacks(execute=True):
+            leave_unanswered(record, tell)
+        self.assertEqual([(m.to, m.subject) for m in mail.outbox], [(['helper@example.com'], "You didn't check out of Gala")])
+
+    def test_only_chiefs_follow_the_status(self):
+        event = self.event(S.HAPPENED)
+        crew_row(event=event, person=self.helper, roles=['A1'])
+        self.prefer(self.helper, event_edited_field_subscriptions=['location', 'event_status'])
+        self.assertEqual(self.told(event, S.REVIEWED), [])

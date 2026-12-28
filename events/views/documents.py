@@ -29,7 +29,7 @@ def _home(about, download=None):
     """The page a document belongs to, at the part that lists it. With ``download``, that page starts downloading it."""
     page = about.get_absolute_url() if isinstance(about, EventGroup) else reverse('events:detail', args=[about.pk])
     return '%s%s#%s' % (page, '?download=%d' % download.pk if download else '',
-                        'documents' if isinstance(about, EventGroup) else 'billing')
+                        'billing')
 
 
 def _priced(about):

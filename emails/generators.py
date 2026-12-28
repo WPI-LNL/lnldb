@@ -113,7 +113,7 @@ class EventEmailGenerator(DefaultLNLEmailGenerator):
 
 
 class CcAddEmailGenerator(DefaultLNLEmailGenerator):
-    """"You're on the crew": sent to a new crew chief or assigned crew member with a calendar invite."""
+    """"You're on the crew": sent to a new crew chief or assigned crew member."""
 
     def __init__(self, position, context=None, **kwargs):
         super().__init__(
@@ -143,8 +143,10 @@ class BillingEmailGenerator(EventEmailGenerator):
 class SurveyEmailGenerator(EventEmailGenerator):
     """The post-event survey invitation. The VP's list gets a copy."""
 
-    def __init__(self, event, subject="Post-event survey for your recent event", context=None, **kwargs):
-        from events.surveys import key_for
+    def __init__(self, event, subject="Post-event survey for your recent event", context=None, group=None, **kwargs):
+        """With ``group``, the group's one survey, about all its events; ``event`` is the one it is kept on."""
+        from events.surveys import group_key_for, key_for
         super().__init__(event, subject, template_basename="emails/email_survey", bcc=[ClubDetails.load().vp_list_email],
-                         context={**(context or {}), 'survey_key': key_for(event)}, **kwargs)
+                         context={**(context or {}), 'group': group,
+                                  'survey_key': group_key_for(group) if group else key_for(event)}, **kwargs)
 

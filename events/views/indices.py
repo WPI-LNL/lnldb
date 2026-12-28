@@ -73,8 +73,12 @@ def survey_dashboard(request):
     questions = list(SurveyQuestion.objects.all())  # read once for the scores and for all four charts
     answers = surveys.ratings(events, questions)
     scores = [(event, surveys.composites(answers[event.pk])) for event in events]
-    # The rate is out of the events whose client is asked (surveys.asked), and any other that was answered anyway
-    asked = surveys.asked(eligible).exclude(pk__in=[event.pk for event in events]).count() + len(events)
+    # The rate is out of the events whose client is asked (surveys.asked), and any other that was answered anyway. A
+    # group with one survey is asked once, whichever of its events it is answered on.
+    unanswered = surveys.asked(eligible).exclude(pk__in=[event.pk for event in events])
+    answered_groups = {event.group_id for event in events if event.group_id}
+    asked = (unanswered.exclude(group__one_survey=True).count() + len(events)
+             + len(set(unanswered.filter(group__one_survey=True).values_list('group', flat=True)) - answered_groups))
     return render(request, 'survey_dashboard.html', {
         'num_eligible_events': asked, 'num_events': len(events),
         'response_rate': len(events) / asked * 100 if asked else 0, 'survey_composites': scores, 'events': events,
