@@ -84,6 +84,16 @@
         // next one and Pull from keeps its choice. Without this script the form reloads the page.
         var adder = document.querySelector('.lnl-pull-add');
         if (adder) {
+            // Enter adds without the form being sent the browser's way, which a phone answers by hiding its keyboard,
+            // and a script can't bring it back without a tap.
+            adder.querySelectorAll('input:not([type="hidden"])').forEach(function (box) {
+                box.setAttribute('enterkeyhint', 'enter');
+                box.addEventListener('keydown', function (event) {
+                    if (event.key !== 'Enter' || event.isComposing) { return; }
+                    event.preventDefault();
+                    adder.querySelector('button[type="submit"]').click();  // checks the boxes, and does nothing while disabled
+                });
+            });
             adder.addEventListener('submit', function (event) {
                 event.preventDefault();
                 var what = adder.querySelector('input[name$="item"]'), many = adder.querySelector('input[name$="quantity"]');
