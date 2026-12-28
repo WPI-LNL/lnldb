@@ -17,7 +17,9 @@ it, asked for it or leads it as a crew chief. Its LNL contact sees those people 
 once an events row has been saved or deleted, so a page of names asks once more for each name.
 ``accounts.view_user`` opens every profile. A long list that links names asks ``perms.open_profiles`` which of them open, once for the whole list. A profile's hours
 and events leave out those hidden from whoever is looking, unless the profile is their own, while its totals count
-them all.
+them all. An event chiefed whose report is its group's, because they are crew chief of the whole group
+(``events.reports.writes_for_group``), says *group crew chief* and links the group, since that group owes one report
+and counts once in the Hall of Shame.
 
 *Edit profile* (``accounts.views.UserUpdateView``) opens for the person themselves and for whoever holds
 ``accounts.change_user``, ``accounts.change_membership`` or ``accounts.edit_mdc``. The last two open someone else's

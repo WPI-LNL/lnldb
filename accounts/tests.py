@@ -2298,6 +2298,27 @@ class NamePageTests(ViewTestCase):
         self.client.force_login(member)
         self.assertContains(self.client.get(url), 'Quiet Show')
 
+    def test_an_event_whose_report_is_the_groups_names_the_group(self):
+        from events import crew, groups
+        from events.models import EventGroup
+        from events.tests.generators import crew_row
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_member', 'view_events')))
+        member = UserFactory.create(password='x', is_superuser=False)
+        member.groups.add(Group.objects.get_or_create(name='Active')[0])
+        group = EventGroup.objects.create(name='Orientation Week', payer=OrgFactory.create())
+        crew.save_group_position(crew_row(tier='chief', person=member, group=group), new=True)
+        url = reverse('accounts:detail', args=[member.pk])
+
+        def add(n):
+            for _ in range(n):
+                groups.join(Event2019Factory.create(), group, self.user)
+        add(1)
+        Event2019Factory.create(event_name='Own Night').positions.create(person=member, tier='chief')
+        page = self.client.get(url)
+        self.assertContains(page, 'group crew chief', count=1)
+        self.assertContains(page, group.get_absolute_url())
+        self.assertQueriesHold(url, add)
+
     def test_events_worked_counts_events_not_hour_entries(self):
         one, two = Event2019Factory.create(), Event2019Factory.create()
         for event, hours in ((one, 2), (one, 3), (two, None)):  # two kinds of work on one; only checked in to the other
