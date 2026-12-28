@@ -216,6 +216,52 @@ class InterestTests(ViewTestCase):
         self.assertContains(self.client.get(page), 'Not posted')
         self.assertContains(self.client.get(page), 'Posted · 0 asked')
 
+    def test_posting_positions_from_the_event(self):
+        sound = Category.objects.create(name='Sound')
+        url = reverse('events:post-position', args=[self.event.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)  # takes assigning crew, as Edit crew does
+        crew_row(event=self.event, tier='chief', person=self.user)  # an event's own crew chief may
+        self.assertOk(self.client.get(url))
+        self.client.post(url, {'tier': 'assigned', 'department': sound.pk, 'role': 'Camera op', 'count': 2})
+        self.assertEqual(self.offered(), [('Gala', ['Crew chief', 'Camera op (Sound)', 'Camera op (Sound)'])])
+        page = self.client.post(url, {'tier': 'assigned', 'department': sound.pk, 'count': 11})
+        self.assertContains(page, 'less than or equal to 10')
+        over = self.show('Over', -5)
+        crew_row(event=over, tier='chief', person=self.user)
+        self.client.post(reverse('events:post-position', args=[over.pk]),
+                         {'tier': 'assigned', 'department': sound.pk, 'count': 1})
+        self.assertFalse(over.positions.filter(person__isnull=True).exists())
+
+    def test_posting_for_stagehands_is_optional_and_comes_down_when_enough_signed_up(self):
+        url = reverse('events:post-stagehands', args=[self.event.pk])
+        self.assertEqual(self.client.post(url, {'wants_stagehands': 'on'}).status_code, 403)
+        self.allow('assign_positions')
+        self.assertFalse(interest.stagehands_wanted(self.user))  # nothing posted, and sign-ups are open anyway
+        self.assertContains(self.client.post(url, {'wants_stagehands': 'on', 'stagehands_wanted': 0}),
+                            'Leave it empty for any number')
+        self.client.post(url, {'wants_stagehands': 'on', 'stagehands_wanted': 2})
+        page = self.client.get(self.page)
+        self.assertContains(page, 'Stagehands wanted')
+        self.assertContains(page, '0 of 2 wanted')
+        CrewSignup.objects.create(event=self.event, person=self.user)
+        found, = interest.stagehands_wanted(self.user)
+        self.assertEqual((found.signed, found.mine), (1, 1))
+        CrewSignup.objects.create(event=self.event, person=UserFactory.create())
+        self.assertFalse(interest.stagehands_wanted(self.user))  # enough signed up
+        self.client.post(url, {'wants_stagehands': 'on', 'stagehands_wanted': ''})
+        self.assertTrue(interest.stagehands_wanted(self.user))  # any number
+        self.client.post(url, {})
+        self.assertFalse(interest.stagehands_wanted(self.user))  # taken down
+
+    def test_a_copy_is_posted_for_stagehands_only_with_its_crew(self):
+        from events import copying
+        type(self.event).objects.filter(pk=self.event.pk).update(wants_stagehands=True, stagehands_wanted=3)
+        event = type(self.event).objects.get(pk=self.event.pk)
+        with_crew = copying.copy_event(event, 7, copying.What(), self.user)
+        without = copying.copy_event(event, 14, copying.What(positions=''), self.user)
+        self.assertEqual((with_crew.wants_stagehands, with_crew.stagehands_wanted), (True, 3))
+        self.assertEqual((without.wants_stagehands, without.stagehands_wanted), (False, None))
+
     def test_a_wanted_row_stays_until_the_strike_is_over(self):
         now = timezone.now()
         event = self.show('Strike to come', 0, datetime_start=now - DAY, datetime_end=now - DAY / 2)

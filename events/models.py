@@ -469,6 +469,13 @@ class BaseEvent(PolymorphicModel):
     time_unknown = models.BooleanField(
         "time not known yet", default=False,
         help_text="The date is known but the times aren't. The start and end are then the whole day.")
+    # Posting for stagehands is never needed: anyone can sign up on any event (docs/plans/crew-posting.md, P7)
+    wants_stagehands = models.BooleanField(
+        "post for stagehands", default=False,
+        help_text="Lists the event under Stagehands wanted on Crew wanted.")
+    stagehands_wanted = models.PositiveSmallIntegerField(
+        "how many", null=True, blank=True,
+        help_text="It comes off Crew wanted once this many have signed up. Leave it empty for any number.")
 
     internal_notes = models.TextField(null=True, blank=True, help_text="Notes that the client and general body should never see.")
     billed_in_bulk = models.BooleanField(default=False, db_index=True,

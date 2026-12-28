@@ -68,6 +68,28 @@
             </ul>
         </section>
     {% endwith %}{% empty %}
-        <p class="lnl-empty-state">Nothing posted{% if request.GET.projection == 'hide' %} for Event Production{% elif request.GET.projection == 'only' %} for Projection{% endif %}. A crew chief posts a position by leaving its person empty on the event's crew.</p>
+        <p class="lnl-empty-state">No positions posted{% if request.GET.projection == 'hide' %} for Event Production{% elif request.GET.projection == 'only' %} for Projection{% endif %}. A crew chief posts a position by leaving its person empty on the event's crew.</p>
     {% endfor %}
+    {% if stagehands %}
+        <section class="lnl-section">
+            <h2 class="lnl-section-title">Stagehands wanted <span class="lnl-count">{{ stagehands|length }}</span></h2>
+            <p class="text-body-secondary">Anyone can sign up as a stagehand on any event. These asked for more.</p>
+            {% projection_rows stagehands as stagehand_films %}
+            <div class="lnl-table-wrap">
+                <table class="table lnl-table lnl-stack-table align-middle">
+                    <thead><tr><th scope="col">Event</th><th scope="col">When</th><th scope="col">Signed up</th><th scope="col"><span class="visually-hidden">Sign up</span></th></tr></thead>
+                    <tbody>
+                        {% for event in stagehands %}
+                            <tr class="{{ event|projection_class:stagehand_films }}">
+                                <td data-col="title"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:stagehand_films }}</td>
+                                <td data-label="When">{{ event.datetime_nice }}&nbsp;· {{ event.location }}</td>
+                                <td data-label="Signed up">{{ event.signed }}{% if event.stagehands_wanted %} of {{ event.stagehands_wanted }} wanted{% endif %}</td>
+                                <td data-col="actions"><a class="btn {% if event.mine %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}" href="{% url 'events:sign-up' event.pk %}">{% if event.mine %}You're coming{% else %}I'm coming{% endif %}</a></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    {% endif %}
 {% endblock %}

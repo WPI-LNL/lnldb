@@ -274,7 +274,15 @@ column, Home's *Needs a chief in the next three weeks* and *Missing a chief this
 row, or *Posted* with how many asked, or the call it is in (``interest.mark_postings``), only to whoever may assign
 the event's crew. *Post* (``events:post-chief``, ``events.assign_positions`` on the event) makes the wanted chief row
 (``interest.missing_chief``) if ``interest.may_post`` allows it, and goes back to the page. The daily
-*missing a crew chief* email says *not posted on Crew wanted* beside a gap nobody posted. Only kinds that need crew count, and
+*missing a crew chief* email says *not posted on Crew wanted* beside a gap nobody posted. From the event's Crew tab,
+whoever may assign its crew (officers and its own crew chiefs) can *Post a position* (``events:post-position``,
+``forms.PostPositionForm``): crew chief or crew, a department, a role, a call time and how many, made as that many
+rows with nobody in them, for a confirmed event still to come. *Post for stagehands* (``events:post-stagehands``)
+ticks ``BaseEvent.wants_stagehands``, with ``stagehands_wanted`` for how many if given. Posting for stagehands is
+never needed, since anyone can sign up on any event (``crew.can_sign_up``); it only lists the event under
+*Stagehands wanted* at the bottom of Crew wanted (``interest.stagehands_wanted``), with how many signed up and the
+*I'm coming* button, until the event is over or that many have signed up. Duplicate copies the post only when it
+copies the crew. Only kinds that need crew count, and
 only events the reader can see. The partition switch picks Event Production, Projection or both, remembered as the
 event list remembers it. An event in a published or open crew chief call (below) offers *Crew chief* as a link to the
 call instead of its posted chief rows, and asking for one sends them there; once the call closes, they are asked for

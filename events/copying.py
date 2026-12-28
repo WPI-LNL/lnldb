@@ -99,6 +99,9 @@ def copy_event(event, days, what, user, name=None, location=None, group=None, re
             datetime_setup_complete=shifted(event.datetime_setup_complete, days) if what.times else None,
             time_unknown=event.time_unknown or not what.times, send_survey=event.send_survey,
             is_sga_funded=event.is_sga_funded, copied_from=event, rescheduled=rescheduled,
+            # Posted for stagehands only when the crew is copied too
+            wants_stagehands=event.wants_stagehands and bool(what.positions),
+            stagehands_wanted=event.stagehands_wanted if what.positions else None,
             # A copy is the same arrangement with the same client, so it counts as the same thing.
             category_override=event.category_override, category_reason=event.category_reason)
         prepare(copy, user, what.ip)

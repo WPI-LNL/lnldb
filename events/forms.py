@@ -1639,6 +1639,56 @@ class CrewFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
         super().clean()
 
 
+class PostPositionForm(forms.Form):
+    """A crew position posted on Crew wanted from its event (``docs/plans/crew-posting.md``, P6): that many crew rows
+    with nobody in them, in one department, with a role and a call time if given."""
+    tier = forms.ChoiceField(choices=Position.TIERS, initial=Position.ASSIGNED, label="Crew chief or crew")
+    department = forms.TypedChoiceField(coerce=int, label="Department")
+    role = forms.CharField(max_length=64, required=False, label="Role", help_text="The job, such as Camera op or A2.")
+    call_time = SplitDateTimeField(required=False, label="Call time",
+                                   help_text="Leave it empty when nobody has a time yet.")
+    count = forms.IntegerField(min_value=1, max_value=10, initial=1, label="How many",
+                               help_text="Each is a row of its own, for one person.")
+
+    def __init__(self, event, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['department'].choices = [('', "Choose one"), *PositionForm.departments_for(event)]
+        self.helper = FormHelper()
+        self.helper.layout = Layout('tier', 'department', 'role', 'call_time', 'count', form_footer("Post"))
+
+    def save(self, event):
+        """Make the rows, and give back how many."""
+        from events.crew import set_area
+        department = Category.objects.get(pk=self.cleaned_data['department'])
+        for _ in range(self.cleaned_data['count']):
+            position = Position.objects.create(event=event, tier=self.cleaned_data['tier'],
+                                               role=self.cleaned_data['role'].strip(),
+                                               call_time=self.cleaned_data['call_time'])
+            set_area(position, department)
+        return self.cleaned_data['count']
+
+
+class PostStagehandsForm(forms.ModelForm):
+    """Posting an event for stagehands on Crew wanted, with how many if they like, or taking it down
+    (``docs/plans/crew-posting.md``, P7)."""
+
+    class Meta:
+        model = BaseEvent
+        fields = ('wants_stagehands', 'stagehands_wanted')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['stagehands_wanted'].widget.attrs['min'] = 1
+        self.helper = FormHelper()
+        self.helper.layout = Layout('wants_stagehands', 'stagehands_wanted', form_footer("Save"))
+
+    def clean_stagehands_wanted(self):
+        wanted = self.cleaned_data.get('stagehands_wanted')
+        if wanted == 0:
+            raise ValidationError("Leave it empty for any number.")
+        return wanted
+
+
 class ChooseForm(forms.Form):
     """Which of the people who asked for a wanted crew row gets it. Someone who isn't usually a crew chief is stopped once
     for a chief's row, and gets it when *Assign them anyway* is ticked."""

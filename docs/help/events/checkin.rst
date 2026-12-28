@@ -21,7 +21,12 @@ or "A2 (Sound)". The switch at the top shows Event Production, Projection or bot
 for exec if it helps, and click `Ask for it`. You hear if you get it. Only exec and AVPs see who asked.
 
 Exec post a missing crew chief with *Post* beside it on the *Needs a chief* list or on Home, which say *Not posted*
-until they do. To post any other position, edit the event's crew and add a row with the person left empty.
+until they do. To post any other position, such as two camera ops, click *Post a position* on the event's Crew tab.
+Officers and the event's own crew chiefs can.
+
+You never have to post for stagehands: anyone can sign up as one on any event. To ask for more, click *Post for
+stagehands* on the Crew tab, with how many if you like. The event is listed under *Stagehands wanted* on `Crew wanted`
+until enough have signed up.
 
 At the start of a term, or for a big event, the VP asks who wants to be crew chief with a call instead. The calls that
 are out are at the top of `Crew wanted`, and Home tells you when one is open. While an event is in a call, its crew

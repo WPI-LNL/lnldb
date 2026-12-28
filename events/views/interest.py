@@ -5,12 +5,15 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.perms import open_profiles
 from events import interest
-from events.forms import ChooseForm
+from events.forms import ChooseForm, PostPositionForm, PostStagehandsForm
+from events.checkin import last_end
 from events.models import BaseEvent, Position, PositionInterest
+from events.states import State
 from events.tell import link_to, tell
 from events.visibility import can_view
 from helpers.revision import set_revision_comment
@@ -30,6 +33,7 @@ def open_positions(request):
         return away
     return _remember_projection(request, render(request, 'open_positions.html', {
         'calls': calls.current(request.user), 'events': interest.openings(request.user, request.GET.get('projection')),
+        'stagehands': interest.stagehands_wanted(request.user, request.GET.get('projection')),
         'sees': request.user.has_perm('events.see_crew_interest')}))
 
 
@@ -77,6 +81,56 @@ def post_chief(request, event_id):
     else:
         messages.error(request, "%s has no crew chief to post there: it has one, is in a call, or is over." % event)
     return HttpResponseRedirect(own_page(request, request.POST.get('next'), event.get_absolute_url() + '#crew'))
+
+
+def _for_posting(request, event_id):
+    """The event a posting page is about, once it is sure this person may post on it and it can still take crew."""
+    event = get_object_or_404(BaseEvent, pk=event_id)
+    if not can_view(request.user, event) or not request.user.has_perm('events.assign_positions', event):
+        raise PermissionDenied
+    return event
+
+
+@login_required
+def post_position(request, event_id):
+    """Post crew positions on Crew wanted from the event (P6): rows with nobody in them, which members ask for there."""
+    event = _for_posting(request, event_id)
+    if event.state != State.CONFIRMED or not event.kind.needs_crew or last_end(event) < timezone.now():
+        messages.error(request, "Only a confirmed event still to come can post crew positions.")
+        return HttpResponseRedirect(event.get_absolute_url() + '#crew')
+    form = PostPositionForm(event, request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        set_revision_comment('Edited the crew: posted on Crew wanted', None)
+        n = form.save(event)
+        event.save()  # saving the event gives the change a revision in its history
+        messages.success(request, "Posted %d position%s on Crew wanted." % (n, '' if n == 1 else 's'))
+        return HttpResponseRedirect(event.get_absolute_url() + '#crew')
+    return render(request, 'form_crispy.html', {
+        'form': form, 'msg': "Post a position", 'back_url': event.get_absolute_url() + '#crew',
+        'back_label': event.event_name,
+        'intro': "Members see it on Crew wanted and say they are interested. You pick who gets it on the event's crew."})
+
+
+@login_required
+def post_stagehands(request, event_id):
+    """Post the event for stagehands on Crew wanted, or take it down (P7). Anyone can sign up on any event either way."""
+    event = _for_posting(request, event_id)
+    if event.closed or not event.kind.checkin_allowed:
+        messages.error(request, "%s takes no stagehands." % event if not event.closed else "%s is closed." % event)
+        return HttpResponseRedirect(event.get_absolute_url() + '#crew')
+    # Unticking the box can send nothing else, which is still a form
+    form = PostStagehandsForm(request.POST if request.method == 'POST' else None, instance=event)
+    if request.method == 'POST' and form.is_valid():
+        set_revision_comment('Edited the crew: stagehands on Crew wanted', None)
+        form.save()
+        messages.success(request, "Posted for stagehands on Crew wanted." if event.wants_stagehands
+                         else "Not posted for stagehands.")
+        return HttpResponseRedirect(event.get_absolute_url() + '#crew')
+    return render(request, 'form_crispy.html', {
+        'form': form, 'msg': "Post for stagehands", 'back_url': event.get_absolute_url() + '#crew',
+        'back_label': event.event_name,
+        'intro': "Posting is never needed: anyone can sign up as a stagehand on any event. It lists this one under "
+                 "Stagehands wanted on Crew wanted, for when you want more."})
 
 
 @login_required

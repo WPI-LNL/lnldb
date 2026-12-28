@@ -114,6 +114,21 @@ def openings(user, projection=None):
     return found
 
 
+def stagehands_wanted(user, projection=None):
+    """The events posted for stagehands (``docs/plans/crew-posting.md``, P7) that this person can see, soonest first:
+    confirmed, not over, and short of the number asked for, if there is one. Each says how many have signed up
+    (``signed``) and whether this person has (``mine``). ``projection`` is the partition switch's choice."""
+    from events.models import projection_filter
+    now = timezone.now()
+    events = projection_filter(visible_to(user, BaseEvent.objects.filter(
+        Q(datetime_end__gte=now) | Q(occurrences__end__gte=now), state=State.CONFIRMED, wants_stagehands=True)),
+        projection).distinct().annotate(
+        signed=Count('signups', distinct=True),
+        mine=Count('signups', filter=Q(signups__person=user), distinct=True)) \
+        .select_related('location', 'kind').order_by('datetime_start')
+    return [event for event in events if event.stagehands_wanted is None or event.signed < event.stagehands_wanted]
+
+
 def is_open(position):
     """Whether someone can still ask for a wanted row."""
     return position.person_id is None and position.event_id is not None and position.event.state == State.CONFIRMED \
