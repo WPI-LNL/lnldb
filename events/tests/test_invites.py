@@ -13,7 +13,7 @@ from accounts.models import UserPreferences
 from data.tests.util import ViewTestCase
 from events import crew, groups, invites, making
 from events.cal import generate_ics
-from events.models import BaseEvent, CalendarFollow, CrewInvite, EventGroup, EventOccurrence, EventRules
+from events.models import BaseEvent, CalendarFollow, CrewInvite, CrewSignup, EventGroup, EventOccurrence, EventRules
 from events.states import State
 
 from .generators import Event2019Factory, OrgFactory, UserFactory, crew_row
@@ -289,6 +289,17 @@ class FollowTests(ViewTestCase):
             self.client.post(reverse('events:sign-up', args=[self.event.pk]), {'plan': 'whole', 'calendar': 'on'})
             self.assertTrue(CalendarFollow.objects.filter(event=self.event, person=self.user).exists())
             self.client.post(reverse('events:sign-up', args=[self.event.pk]), {'cancel': 1})
+        self.assertFalse(CalendarFollow.objects.exists())
+
+    def test_no_box_for_someone_who_signs_up_without_seeing_the_page(self):
+        """A public event takes sign-ups from anyone, but the invite job sends only to those who can see it."""
+        self.user.user_permissions.clear()
+        BaseEvent.objects.filter(pk=self.event.pk).update(visibility='public', visibility_by_hand=True)
+        url = reverse('events:sign-up', args=[self.event.pk])
+        with mock.patch('events.crew.can_sign_up', return_value=True):
+            self.assertNotContains(self.client.get(url), 'Add it to my calendar')
+            self.client.post(url, {'plan': 'whole', 'calendar': 'on'})
+        self.assertTrue(CrewSignup.objects.filter(event=self.event, person=self.user).exists())
         self.assertFalse(CalendarFollow.objects.exists())
 
     def test_the_old_download_is_gone(self):

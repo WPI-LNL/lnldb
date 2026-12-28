@@ -268,7 +268,8 @@ against trainings. Code reads the tier and the department, never a role.
   Meeting invites use the same organizer, ``SEQUENCE`` and cancellations (``cal.generate_ics``), as a test send to
   WPI's Outlook showed it needs.
 - *Add to my calendar*, a button on the event page for anyone who can see it (``views.crew.follow``,
-  ``CalendarFollow``), and a box on a stagehand's sign-up, ticked at first, ask the same job for the event in their
+  ``CalendarFollow``), and a box on a stagehand's sign-up, ticked at first and left out for someone signing up to a
+  public event they can't open, ask the same job for the event in their
   calendar: the event and its parts shown on calendars, not crew-only ones, kept right the same way, from the time it
   is confirmed. *Remove from my calendar*, leaving the sign-up, or no longer being able to see the event cancels it.
   Crew whose invites are on don't see the button: their crew entries already have it, and take the place of a follow

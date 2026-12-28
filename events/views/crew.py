@@ -121,7 +121,8 @@ def sign_up(request, id):
     if not crew.can_sign_up(request.user, event):
         raise PermissionDenied
     # A public event takes anyone who can sign in, and its page only those who may open it
-    back = reverse('events:detail', args=[event.pk]) + '#crew' if can_view(request.user, event) else reverse('my:calls')
+    opens = can_view(request.user, event)
+    back = reverse('events:detail', args=[event.pk]) + '#crew' if opens else reverse('my:calls')
     mine = CrewSignup.objects.filter(event=event, person=request.user).first()
     if request.method == 'POST' and 'cancel' in request.POST:
         CrewSignup.objects.filter(event=event, person=request.user).delete()
@@ -130,11 +131,13 @@ def sign_up(request, id):
     following = CalendarFollow.objects.filter(event=event, person=request.user)
     form = SignupForm(request.POST or None, instance=mine or CrewSignup(event=event, person=request.user),
                       initial={'calendar': following.exists() if mine else True})
+    if not opens:  # the invite job sends only to those who can see the event (invites.followed)
+        del form.fields['calendar']
     if request.method == 'POST' and form.is_valid():
         form.save()
-        if form.cleaned_data['calendar']:
+        if opens and form.cleaned_data['calendar']:
             CalendarFollow.objects.get_or_create(event=event, person=request.user)
-        else:
+        elif opens:
             following.delete()
         messages.success(request, "See you there! The crew chiefs can see you're coming.")
         for moment in form.outside_the_event():
@@ -142,7 +145,7 @@ def sign_up(request, id):
             messages.warning(request, "%s is outside %s. Check the time if that isn't what you meant." % (when(moment), what))
         return HttpResponseRedirect(back)
     return render(request, 'event_signup.html', {
-        'event': event, 'form': form, 'mine': mine, 'back_url': back, 'opens': can_view(request.user, event)})
+        'event': event, 'form': form, 'mine': mine, 'back_url': back, 'opens': opens})
 
 
 @login_required

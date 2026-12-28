@@ -24,32 +24,32 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 
 ## 1. Finish the code
 - [x] **Merge `cc-interest`** (crew chief calls and GBM slides). Merged 2026-12-27, and Phase 6 built on `claudes-plan` 2026-12-28. On 2026-12-27 it was 134 commits behind and conflicted in nine files. Merge `claudes-plan` into it first and often. Its migrations, `events` 0097 to 0105, use numbers `claudes-plan` has too, up to 0109. Nobody edits those that are committed: a merge migration joins the two lines, and the collapse tidies it.
-- [ ] **Check that it replaces the work done by hand:** the crew chief interest form in Qualtrics, and the weekly event slides.
+- [x] **Check that it replaces the work done by hand:** the crew chief interest form in Qualtrics, and the weekly event slides. The maintainer says it does (2026-12-28).
 - [x] **Calendar invites for crew come before the deploy.** Questions answered and all five phases built 2026-12-28 (`crew-invites.md`). Run `clear_old_call_times` on the day (its Phase 1).
 - [x] **No more features** from 2026-12-28, when the maintainer put the freeze on, after the readability review. Until the deploy, `claudes-plan` takes fixes, clean-up and docs only.
-- [ ] **One review of what is new** since the fourth deep review and the design review: `cc-interest`, the analytics work of 2026-12-27 and the statements. The rest has been gone over. Use the `ui-pass` skill for the pages. The fifth deep review went over all three on 2026-12-27, and its questions wait for the maintainer (`deep-review-2026-12-27.md`). That leaves what was built 2026-12-28: `crew-posting`, `group-tabs`, `crew-invites` and the notifications clean-up.
+- [ ] **One review of what is new** since the fourth deep review and the design review: `cc-interest`, the analytics work of 2026-12-27 and the statements. The rest has been gone over. Use the `ui-pass` skill for the pages. The fifth deep review went over all three on 2026-12-27, and its questions wait for the maintainer (`deep-review-2026-12-27.md`). That leaves what was built 2026-12-28: `crew-posting`, `group-tabs`, `crew-invites` and the notifications clean-up. Their bug review is `f1f44104`; the UI pass and a permission check are under way.
 - [ ] **Clean up what is left** (the maintainer's list, 2026-12-27):
   - [x] Notifications: how the settings work across the site, done 2026-12-28 (2a8a35c2). The words in emails and Slack are still to go over.
   - The wording on *Open positions*, now the *Crew wanted* tab.
   - Onboarding.
   - ~~Workorder PDFs~~: removed on 2026-12-27.
-- [ ] **Test events that belong together:** programs, groups and an event's occurrences.
+- [x] **Test events that belong together:** programs, groups and an event's occurrences. Tests added in `ccfbdedf`, and the maintainer tried them on the site (2026-12-28).
 - [ ] **A last look at the pages and the permissions,** only for what is new since the last ones.
-- [ ] **The Treasurer looks over** *Profit and loss* and *Balance sheet* (`analytics-before-snipe.md`), and says whether services at $0 on the FY27 list are meant to be free.
+- [ ] **The Treasurer looks over** *Profit and loss* and *Balance sheet* (`analytics-before-snipe.md`), and says whether services at $0 on the FY27 list are meant to be free. They are (the maintainer, 2026-12-28); the statements are still to be looked over.
 - [ ] **Review the plans under *Waiting for review*** in `README.md`, or say they are done.
 - [ ] **Answer what holds the deploy up** under *For the other developer* in `maintainer-answers.md`: CI on MariaDB (5) and development data (9). Slack's upload method (3) is settled: the unused upload code was removed. The others can wait.
-- [ ] **Open these in a browser** (`maintainer-answers.md`): multi-bill charges, *Keys* and *Radio checkout*, *Billing*, and the meeting form.
+- [x] **Open these in a browser** (`maintainer-answers.md`): multi-bill charges, *Keys* and *Radio checkout*, *Billing*, and the meeting form. The maintainer did, 2026-12-28: they look fine.
 
 ## 2. Run the checks that have never run
-- [ ] **CI on this branch:** open the pull request into `master` as a draft, so every push is tested on Linux, on Python 3.12 and 3.14. Waits until the features are frozen (maintainer, 2026-12-28).
+- [ ] **CI on this branch:** the maintainer asks for the pull request into `master` when ready, after the migrations are collapsed (2026-12-28). Until then CI runs only for `master` and `dev`.
 - [ ] **CI on MariaDB 10.5** (decided 2026-12-17), beside SQLite, in `.github/workflows/django-ci.yml`. Not set up.
 - [x] **Look at two bills drawn by the real WeasyPrint:** one that is SGA-funded, and one from 2025 with a discount. Drawn on a Mac with WeasyPrint 52.5 from a copy of the database and looked over by the maintainer 2026-12-28: the rows, totals, font and page break are right.
 
 ## 3. Settle the data and the migrations
 After the code has stopped changing, in this order.
 - [ ] **Reference data out of migrations, and the fixtures**: the sanitized and exec sets (see Decisions).
-- [ ] **Collapse the migrations** (see Decisions), when the maintainer asks. Check the result with the `check-migration` skill on a MariaDB copy of production.
-- [ ] **Take a new copy of production** for the rehearsals. The one on hand is from 2026-12-03.
+- [ ] **Collapse the migrations** (see Decisions) after the reference data leaves them, so it is done once, and when the maintainer asks (2026-12-28). Check the result with the `check-migration` skill on a MariaDB copy of production.
+- [ ] **Take a new copy of production** for the rehearsals once the code is done (the maintainer, 2026-12-28). The one on hand is from 2026-12-03.
 - [ ] **Rehearse the finance books import** on a MariaDB copy of production that has been migrated (`finance-books-transfer.md`, "The move"). The books are on the Treasurer's laptop, which runs an old commit. Production's bills stay, so the import leaves the file's billing out (decided 2026-12-17; the `--take-billing` option was deleted 2026-12-28). The move itself is after the deploy.
 
 ## 4. Rehearse on a server like production

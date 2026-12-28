@@ -33,7 +33,7 @@
     {% include 'partials/_crew_rows.html' with rows=assigned_rows event=event perms=perms opens=opens checkin_open=checkin_open empty="Nobody assigned yet." only %}
     {% if stagehand_rows or can_sign_up or event.wants_stagehands %}
         <div class="lnl-section-head">
-            <h2 class="lnl-section-title">Stagehands <span class="lnl-count">{{ stagehand_rows|length }}</span>{% if event.wants_stagehands %} <a class="lnl-tag lnl-tag-ok" href="{% url 'events:open-positions' %}">Posted{% if event.stagehands_wanted %} · {{ event.stagehands_wanted }} wanted{% endif %}</a>{% endif %}</h2>
+            <h2 class="lnl-section-title">Stagehands <span class="lnl-count">{{ stagehand_rows|length }}</span>{% if event.wants_stagehands %} {% if perms.events.view_events %}<a class="lnl-tag lnl-tag-ok" href="{% url 'events:open-positions' %}">{% else %}<span class="lnl-tag lnl-tag-ok">{% endif %}Posted{% if event.stagehands_wanted %} · {{ event.stagehands_wanted }} wanted{% endif %}{% if perms.events.view_events %}</a>{% else %}</span>{% endif %}{% endif %}</h2>
             <div class="d-flex flex-wrap gap-2">
             {% if not event.closed and event.kind.checkin_allowed %}{% if event.state == 'confirmed' or event.wants_stagehands %}
                 {% permission request.user has 'events.assign_positions' of event %}

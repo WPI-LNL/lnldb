@@ -73,7 +73,7 @@
     {% endfor %}
     {% if stagehands %}
         <section class="lnl-section">
-            <h2 class="lnl-section-title">Stagehands wanted <span class="lnl-count">{{ stagehands|length }}</span></h2>
+            <div class="lnl-section-head"><h2 class="lnl-section-title">Stagehands wanted <span class="lnl-count">{{ stagehands|length }}</span></h2></div>
             <p class="text-body-secondary">Anyone can sign up as a stagehand on any event. These asked for more.</p>
             {% projection_rows stagehands as stagehand_films %}
             <div class="lnl-table-wrap">

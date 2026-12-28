@@ -338,6 +338,18 @@ class InterestTests(EventViewTestCase):
         self.client.post(url, {})
         self.assertFalse(interest.stagehands_wanted(self.user))  # taken down
 
+    def test_the_posted_tag_links_to_crew_wanted_only_for_whoever_opens_it(self):
+        type(self.event).objects.filter(pk=self.event.pk).update(wants_stagehands=True)
+        crew_wanted = 'href="%s"' % self.page
+        self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])), crew_wanted)
+        # The requester sees their event's Crew tab, but Crew wanted is for members (events.view_events)
+        self.user.user_permissions.clear()
+        type(self.event).objects.filter(pk=self.event.pk).update(contact=self.user)
+        self.assertEqual(self.client.get(self.page).status_code, 403)
+        page = self.client.get(reverse('events:detail', args=[self.event.pk]))
+        self.assertContains(page, 'Posted')
+        self.assertNotContains(page, crew_wanted)
+
     def test_nothing_to_post_once_it_is_over_or_not_confirmed(self):
         self.lead.delete()
         sound = Category.objects.create(name='Sound')
