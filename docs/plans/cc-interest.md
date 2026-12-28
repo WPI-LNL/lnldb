@@ -1,6 +1,6 @@
 # Crew chief interest
 
-Asked 2026-12-21. Status: **All four phases built 2026-12-21 on `cc-interest`, waiting for review.**
+Asked 2026-12-21. Status: **Phases 1 to 4 built and merged into `claudes-plan` 2026-12-27. Phases 5 and 6 planned.**
 
 ## Goal
 
@@ -84,6 +84,10 @@ They can change their answers until the call closes. An option added after they 
 | C29 | **The standard questions are asked about each event**, copied onto every card, and folded away until the member ticks something on that card (the maintainer, after Phase 4). Each standard question has *Ask about each event* in the admin; unticked, it is asked once in the call, as all four were before. A call made before this keeps its questions where they were. | 2026-12-25 |
 | C30 | **The card's one text box is gone** (the maintainer), since the questions asked about each event take its place (C29); "which would you prefer" belongs in one of them. Replaces C5's text box. Migration 0101 drops its column and its answers. | 2026-12-25 |
 | C31 | **No "which services" question on a card** (the maintainer): the card's own tick boxes already ask it. Migration 0115 switches the standard one off and deletes its unanswered copies on cards. It stays in the admin, switched off, and a departments question can still be asked once in a call. | 2026-12-27 |
+| C32 | **Calls ask for crew chiefs, Open positions for everything else** (the maintainer). An event in a published or open call doesn't offer its missing crew chiefs on Open positions; it points to the call instead. Once the call closes, a chief still missing is offered there again, as a last-minute gap. Assigned crew stays Open positions' job. Settles the first two follow-ups. | 2026-12-27 |
+| C33 | **One tab, *Crew wanted*,** in place of *Open positions* and *Crew chief calls* (the maintainer): the open and published calls at the top as cards, then what is wanted. Exec also sees drafts and recently closed calls there, with *New call* and *All calls* as the tab's actions. Calls keep their addresses. Replaces C21. | 2026-12-27 |
+| C34 | **One *Crew wanted* section on Home** in the Vice President's block (the maintainer): each open call with its answers so far, then the open rows. Replaces the two sections of C22; members keep the notice. | 2026-12-27 |
+| C35 | **The answers page shows what helps to choose,** as Open positions does: how often each person has chiefed that department, their valid trainings, and what else they are on that week (the maintainer). The Open positions board and the GBM slides stay separate. | 2026-12-27 |
 
 ## Phases
 
@@ -91,15 +95,14 @@ They can change their answers until the call closes. An option added after they 
 2. **Answering.** The member's list of published and open calls, the call page with the cards, the form, changing answers until it closes, and *Added since you answered*.
 3. **Choosing.** The VP's view of a call by choice, with each person's answers, and giving a choice to someone, on an event or a group, through the same rules as `interest.assign` and `crew.save_group_position`.
 4. **Slides.** The full-screen deck of a call's cards and the PNG export, drawn on the server with Pillow (C28).
+5. **Calls take the crew chief gaps** (C32, C35). `interest.openings` leaves out the missing chiefs of an event in a published or open call and says which call to answer instead, and the answers page shows each person's count of times as chief of that department, their trainings and their week, from the functions Open positions uses.
+6. **One tab** (C33, C34). *Crew wanted* in `data/navigation.py` with the calls at the top of the page, exec's calls and actions there, and one Home section.
 
 The slides (Phase 4, C28) were replaced by the GBM slide decks (`gbm-slides.md`), and the card's picture moved to the event or group (S12) on 2026-12-25.
 
 ## Follow-ups
 
-- **Evaluate Open positions** once calls are in use: keep it, change it, or remove it. It may become the place for assigned crew close to the event, with calls for crew chiefs far out.
-- **Assigned crew interest:** whether calls should also ask for assigned crew (an A2, a spot op), or that stays Open positions' job close to the event.
 - **Last year's picture** (C13).
-- **What helps to choose**, as Open positions shows: how often each person has chiefed that department, their valid trainings, and what else they are on that week. The answers page shows only how many things each ticked in the call.
 
 ## Progress
 
@@ -110,3 +113,4 @@ The slides (Phase 4, C28) were replaced by the GBM slide decks (`gbm-slides.md`)
 - 2026-12-21: **Phase 3 committed** (e8572f3c). **Phase 4 built**: `events/slides.py` draws each card as a 1920 by 1080 PNG; the *Slides* page (`calls/<id>/slides/`), each slide's picture (`calls/cards/<id>/slide.png`) and *Download for the deck* (`calls/<id>/slides.zip`, a zip of numbered PNGs). Tests in `SlideTests`. Slides and the page checked by eye on a copy, with invented pitches and a made-up picture; pictures deleted. Not checked: pasting the PNGs into the real master deck.
 - 2026-12-25: **Phase 4 committed** (e352310e). The standard questions moved onto each card, folded until it is ticked (C29): `CallQuestion.per_event` (migration 0100, checked on SQLite, a copy and MariaDB), `calls.add` copies them, and the members' page folds them with a few lines of script. Tests updated.
 - 2026-12-25: The card's text box removed (C30, migration 0101, checked on SQLite, a copy and MariaDB). 0100 was already applied on the developer's database, so it was left as it was and the removal is its own migration. Add events tags each event with its status and whether members can see it, and each group with how many of its events are confirmed. A card lists each department's services under its tick box and pitch, on the page and the slides, with departments that have nothing to tick above them; a card with nothing to tick asks nothing.
+- 2026-12-27: Phases 5 and 6 planned with the maintainer (C32 to C35): calls take the crew chief gaps, and one *Crew wanted* tab and Home section.
