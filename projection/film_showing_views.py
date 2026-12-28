@@ -136,9 +136,11 @@ def film_showing_attach(request, pk):
     if request.method == 'POST':
         ids = row_ids(request.POST.getlist('event'))
         # Soonest first, the order any named from the film showing are numbered in
-        n = film_showings.attach(film_showing, visible_to(request.user, BaseEvent.objects.filter(pk__in=ids))
-                                 .order_by('datetime_start'), request.user)
-        messages.success(request, "%d night%s attached." % (n, '' if n == 1 else 's'))
+        events = list(visible_to(request.user, BaseEvent.objects.filter(pk__in=ids)).order_by('datetime_start'))
+        before = film_showings.before_attach(film_showing, events)
+        n = film_showings.attach(film_showing, events, request.user)
+        messages.success(request, ("%d night%s attached. %s" % (n, '' if n == 1 else 's', film_showings.attached_words(
+            film_showing, before))).strip())
         return HttpResponseRedirect(film_showing.get_absolute_url())
     event = _event_in(request, 'suggest')
     suggested = film_showings.siblings(request.user, event) if event is not None else []
@@ -150,7 +152,7 @@ def film_showing_attach(request, pk):
     found = suggested + [e for e in found if e.pk not in ticked]
     return render(request, 'film_showings/attach.html', {
         'film_showing': film_showing, 'found': found, 'ticked': ticked, 'searched': bool(name.strip() or start or end or suggested),
-        'name': name, 'cut_off': cut_off})
+        'name': name, 'cut_off': cut_off, 'attach_words': film_showings.ATTACH_WORDS})
 
 
 @login_required
@@ -165,10 +167,14 @@ def event_film_showing(request, pk):
                                 every=bool(request.GET.get('every')), current=current)
     if request.method == 'POST' and form.is_valid():
         film_showing = form.cleaned_data['film_showing']
+        before = film_showings.before_attach(film_showing, [event])
         film_showings.attach(film_showing, [event], request.user)
-        messages.success(request, "%s is a night of %s." % (BaseEvent.objects.get(pk=event.pk).event_name, film_showing))
+        messages.success(request, ("%s is a night of %s. %s" % (
+            BaseEvent.objects.get(pk=event.pk).event_name, film_showing,
+            film_showings.attached_words(film_showing, before))).strip())
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
     return render(request, 'form_crispy.html', {'form': form, 'msg': "Attach to a film showing",
+                                                'intro': film_showings.ATTACH_WORDS,
                                                 'back_url': reverse('events:detail', args=[event.pk]),
                                                 'back_label': event.event_name})
 

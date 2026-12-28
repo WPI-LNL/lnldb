@@ -24,6 +24,7 @@ from django.core.validators import RegexValidator
 from django.db import transaction
 from django.db.models import Model, Q, prefetch_related_objects
 from django.forms import ModelChoiceField, ModelMultipleChoiceField, TextInput
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
@@ -953,6 +954,12 @@ class InternalEventForm2019(SinceOpened, Times, KindAndVisibility, FieldAccessFo
                 self.fields[name].empty_label = nothing
         if self.instance.pk:
             self.fields.pop('starts_as', None)  # its status changes on the event's page from here on
+            night = getattr(self.instance, 'night', None) if 'event_name' in self.fields else None
+            if night is not None:
+                self.fields['event_name'].help_text = format_html(
+                    'A night of {}. To change the film\'s title, <a href="{}">edit the film showing</a>: the public '
+                    'films page shows its title, and it can rename every night. A name changed here is only this '
+                    'event\'s.', night.film_showing, reverse('projection:film-showing-edit', args=[night.film_showing_id]))
         else:
             self.fields.pop('entered_into_workday', None)  # the Treasurer's, and a new event has nothing to enter yet
         if not self.instance.cancelled or (self.is_bound and 'cancelled_reason' not in self.data):

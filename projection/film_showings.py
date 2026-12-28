@@ -311,11 +311,42 @@ def candidates(user, film_showing, name='', start=None, end=None):
         .order_by('-datetime_start')[:MOST_FOUND]
 
 
+#: What attaching an event to a film changes, said on both pages that attach one.
+ATTACH_WORDS = (
+    "Any event can be a night, of any kind. Attaching it books the film's format as a service. One that was a night "
+    "of another film moves here, and loses that film's format and its MyWPI link. One still named Film TBD (or CS "
+    "Social Movie: TBD) takes the film's name, and so do its group and the showing rights on its bill. Nothing else "
+    "changes: not its kind, time, place, crew or a name typed by hand. An event closed or billed keeps its services.")
+
+
+def before_attach(film_showing, events):
+    """Each event's name and whether it has the film's format, before ``attach``, for ``attached_words``."""
+    return {event.pk: (event.event_name, film_showing.format_id is not None
+                       and event.serviceinstance_set.filter(service=film_showing.format).exists()) for event in events}
+
+
+def attached_words(film_showing, before):
+    """What ``attach`` changed on the events in ``before`` (``before_attach``), for the message after: the names it
+    gave and the format it booked, or an empty string."""
+    after = list(BaseEvent.objects.filter(pk__in=before).order_by('datetime_start', 'pk'))
+    renamed = [event.event_name for event in after if event.event_name != before[event.pk][0]]
+    booked = film_showing.format_id is not None and any(
+        not before[event.pk][1] and event.serviceinstance_set.filter(service=film_showing.format).exists()
+        for event in after)
+    words = []
+    if renamed:
+        words.append("Renamed %s." % (', '.join(renamed) if len(renamed) <= 3 else
+                                      "%d events from the film" % len(renamed)))
+    if booked:
+        words.append("%s booked." % film_showing.format)
+    return ' '.join(words)
+
+
 def attach(film_showing, events, editor=None):
     """Make each event a showing of the film, moving it from another film if it showed one. Keeps a showing's MyWPI
     link when it was already this film's. An event still named for a film not chosen yet (``Film TBD #1``, ``CS Social
-    Movie: TBD``) is renamed from the film, with its group and the showing rights on its bill while they say so too; no
-    other name is changed. A run of one night has no number, and its night takes #1 once another joins it.
+    Movie: TBD``) is renamed from the film, with its group and the showing rights on its bill while they say so too,
+    unless it is closed or billed; no other name is changed. A run of one night has no number, and its night takes #1 once another joins it.
     ``editor`` is the person doing it, for ``book_format``. Returns how many were attached."""
     from projection.models import Night
     n = 0
@@ -331,7 +362,7 @@ def attach(film_showing, events, editor=None):
             book_format(film_showing, [event], old=old, editor=editor)
             continue
         series = series_placeholder(event.event_name)
-        if is_tbd(event.event_name) or series is not None:
+        if (is_tbd(event.event_name) or series is not None) and not _settled(event):
             event.event_name = night_name(film_showing, next_number(film_showing))
             event.save(update_fields=['event_name'])
             group = event.group

@@ -171,6 +171,20 @@ class FilmPageTests(ViewTestCase):
         self.assertFalse(FilmShowing.objects.filter(pk=self.film_showing.pk).exists())
         self.assertTrue(BaseEvent.objects.filter(pk=event.pk).exists())
 
+    def test_attaching_says_what_it_changed_and_a_nights_edit_page_points_to_the_film(self):
+        self.grant('change_filmshowing', 'view_filmshowing')
+        event = Event2019Factory(event_name='Film TBD #1', kind=self.film)
+        url = reverse('projection:film-showing-attach', args=[self.film_showing.pk])
+        self.assertContains(self.client.get(url + '?name=TBD'), 'loses that film')
+        page = self.client.post(url, {'event': [event.pk]}, follow=True)
+        self.assertContains(page, '1 night attached. Renamed LNL Presents: Die Hard in 35mm. 35mm booked.')
+        self.assertContains(page, 'one run of the film')
+        self.user.is_superuser = True
+        self.user.save()
+        page = self.client.get(reverse('events:edit', args=[event.pk]))
+        self.assertContains(page, 'A night of Die Hard')
+        self.assertContains(page, reverse('projection:film-showing-edit', args=[self.film_showing.pk]))
+
     def test_hidden_events_can_be_neither_found_nor_attached(self):
         self.grant('change_filmshowing', 'view_filmshowing')
         hidden = Event2019Factory(event_name='Secret screening', visibility=Visibility.OFFICERS)
@@ -637,6 +651,13 @@ class BulkFilmTests(ViewTestCase):
         kept.refresh_from_db()
         self.assertEqual(made[0].event_name, 'LNL Presents: Jaws in 35mm #1')
         self.assertEqual(kept.event_name, 'Jaws on the Quad')
+        for settled in (Event2019Factory(event_name='Film TBD #3', closed=True),
+                        Event2019Factory(event_name='Film TBD #4', costs_billed=True)):
+            name = settled.event_name
+            film_showings.attach(film_showing, [settled])
+            settled.refresh_from_db()
+            self.assertEqual(settled.event_name, name)  # closed or billed keeps its name
+            self.assertTrue(Night.objects.filter(event=settled, film_showing=film_showing).exists())
 
     def test_the_event_page_attaches_any_event(self):
         film_showing = FilmShowing.objects.create(title='Jaws')
