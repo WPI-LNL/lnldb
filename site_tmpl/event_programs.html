@@ -1,4 +1,5 @@
 {% extends 'base_admin.html' %}
+{% load lnldb_tags %}
 
 {% block title %}Programs | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Programs{% endblock %}
@@ -9,11 +10,24 @@
             {# The first section is the programs, which the page title already names #}
             {% if not forloop.first %}<h2 class="lnl-section-title">{{ title }} <span class="lnl-count">{{ items|length }}</span></h2>{% endif %}
             {% if items %}
-                <ul class="lnl-links{% if forloop.first %} border-top-0{% endif %}">
-                    {% for item, events in items %}
-                        <li><a href="{{ item.get_absolute_url }}">{{ item }}</a> <span class="text-body-secondary">{{ events|length }} event{{ events|length|pluralize }}</span></li>
-                    {% endfor %}
-                </ul>
+                <div class="lnl-table-wrap">
+                    <table class="table table-hover lnl-table lnl-stack-table lnl-event-rows">
+                        <thead><tr>
+                            <th scope="col">{% if forloop.first %}Program{% else %}Group{% endif %}</th>
+                            <th scope="col">Dates</th>
+                            <th scope="col">Events</th>
+                        </tr></thead>
+                        <tbody>
+                        {% for item, first, last, summary in items %}
+                            <tr>
+                                <td data-col="title"><a href="{{ item.get_absolute_url }}">{{ item }}</a></td>
+                                <td data-label="Dates">{% if first %}{{ first|day }}{% if last|day != first|day %} – {{ last|day }}{% endif %}{% else %}{{ None|or_dash }}{% endif %}</td>
+                                <td data-label="Events">{{ summary|capfirst }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             {% else %}
                 <p class="lnl-empty-state">No programs yet.</p>
             {% endif %}

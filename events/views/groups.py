@@ -31,11 +31,16 @@ MOST = 30
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 def program_list(request):
-    """Every program, and the groups that stand alone."""
+    """Every program, and the groups that stand alone, each with the dates its events run over and where they stand."""
     programs = groups.own_or_visible(request.user, Program.objects.all())
     alone = groups.own_or_visible(request.user, EventGroup.objects.filter(program__isnull=True))
     events = groups.visible_of(request.user, BaseEvent.objects.filter(Q(program__in=programs) | Q(group__in=alone)))
-    show = [(title, [(item, [event for event in events if getattr(event, under) == item.pk]) for item in items])
+
+    def row(item, under):
+        under_it = [event for event in events if getattr(event, under) == item.pk]
+        starts = [event.datetime_start for event in under_it]
+        return item, min(starts, default=None), max(starts, default=None), groups.summary(under_it)
+    show = [(title, [row(item, under) for item in items])
             for title, items, under in (('Programs', programs, 'program_id'), ('Groups on their own', alone, 'group_id'))]
     return render(request, 'event_programs.html', {'sections': show})
 

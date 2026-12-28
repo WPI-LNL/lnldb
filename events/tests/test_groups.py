@@ -222,7 +222,9 @@ class GroupPageTests(ViewTestCase):
         for page in (url, reverse('events:program', args=[self.program.pk])):
             self.assertContains(self.client.get(page), 'Open Session')
             self.assertNotContains(self.client.get(page), 'Secret Session')
-        self.assertContains(self.client.get(reverse('events:programs')), 'NSO')
+        page = self.client.get(reverse('events:programs'))
+        self.assertContains(page, 'NSO')
+        self.assertContains(page, '1 happened')  # the one they can't see isn't counted
 
     def test_a_client_sees_their_own_groups(self):
         self.user.user_permissions.clear()

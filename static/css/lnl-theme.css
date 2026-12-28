@@ -1595,7 +1595,8 @@ span.flatpickr-weekday {
 /* Each category's extras table lines its price and how-many columns up with the others. */
 .lnl-extras-table { table-layout: fixed; }
 .lnl-extras-table .lnl-num { width: 7.5rem; }
-/* A program's page has a table for each group, so their columns take set widths and line up down the page. */
+/* A program's page has a table for each group, and the Programs tab one for programs and one for groups, so their
+   columns take set widths and line up down the page. */
 @media print, screen and (min-width: 768px) {
     .lnl-event-rows { table-layout: fixed; }
     .lnl-event-rows th:nth-child(2) { width: 22rem; }
