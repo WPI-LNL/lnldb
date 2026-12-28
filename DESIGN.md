@@ -319,6 +319,7 @@ A change to one document of a family is a change to all of them. Put it in the b
 - **Do** look at the page in light and dark mode, and at phone width, before calling it done.
 - **Do** make everything that is pressed easy to press with a thumb. On a touch screen the shared pieces grow by themselves (`lnl-theme.css`, "Touch screens"); a mouse keeps the dense sizes.
 - **Do** lay a page out for a phone inside a phone-width media query, so the desktop page stays exactly as it was. On a phone the page is rearranged, not restyled: same pieces, same colors, same order of importance. `docs/develop/front-end.rst`, "Tables on a phone" and "The rest of the phone layout", has the shared phone rules.
+- **Do** open the site's own pages in the same tab, so a phone doesn't collect tabs and the back button comes back. A new tab (`target="_blank" rel="noopener"`) is for another site, a link in the middle of a form, where leaving would lose what was typed, and finance's PDFs and receipts, which people compare with the page on a desktop.
 - **Do** update this file in the same change when a rule here changes.
 
 ### Don't:

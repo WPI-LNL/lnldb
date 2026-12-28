@@ -11,7 +11,7 @@
                     {% csrf_token %}
                     <button type="submit" class="btn btn-primary" formaction="{% url 'events:group-make-document' 'quote' group.pk %}">Make a quote</button>
                     <button type="submit" class="btn btn-outline-secondary" formaction="{% url 'events:group-make-document' 'estimate' group.pk %}">Make an estimate</button>
-                    <a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="{% url 'events:group-preview-document' 'quote' group.pk %}">Preview <span class="visually-hidden">(opens in a new tab)</span></a>
+                    <a class="btn btn-outline-secondary" href="{% url 'events:group-preview-document' 'quote' group.pk %}">Preview</a>
                 </form>
             {% endif %}
         </div>
