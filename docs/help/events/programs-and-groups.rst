@@ -6,6 +6,12 @@ Use a **group** when several events belong together and one client pays for all 
 sharing one rig. Use a **program** to hold groups and events that belong together but have different payers, such as all
 of orientation, or a term's films.
 
+An event that runs over **several days**, with different hours or different crew each day, is a group of events, one
+for each day: a prep day, a setup day, each day of the show and the strike. Each day then has its own times, so the
+crew's calendar invites say when they're needed that day, and its own check-in and hours. The group is billed together
+on one multi-bill, and a crew chief of the whole group writes one report for it. Use parts (occurrences) only for pieces
+of one day's work, such as a sound check or a setup the same morning, or a few short sessions before it.
+
 Making them
 -----------
 

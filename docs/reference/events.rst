@@ -250,7 +250,8 @@ against trainings. Code reads the tier and the department, never a role.
   still had the old one and aren't closed, canceled or declined. Someone already in that department of an event's own crew keeps their own row there.
 - Being put on an event's crew sends chiefs and assigned crew alike an email with the workorder, a Slack message, or
   both, as their preferences say (``events/signals.py``). The email says the calendar invite comes on its own. A place on a group's crew is one
-  short message. A second row for the same person (another department) sends nothing more.
+  short message, which says the same; the job then sends an entry for each of the group's events, from the copies of
+  the row on them. A second row for the same person (another department) sends nothing more.
 - The calendar entries say when they are needed, not the event's whole window (``events/invites.py``,
   ``docs/plans/crew-invites.md``): the parts they are tied to, or else the event and all its parts; pieces closer than
   a few hours are one entry; an event of many hours with no part inside it (a rental) is an all-day entry on its first and last

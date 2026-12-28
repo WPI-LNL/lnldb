@@ -74,6 +74,8 @@ def tell_group_member(position, group):
     """Tell someone they are on the crew of every event in a group, in one short message. Its words are worked out once
     the change is saved, so they name the role given with it."""
     words = "You are %s for every event in %s." % (position.job, group.name)
+    if preferences_of([position.person])[position.person].crew_invites:
+        words += " Your calendar invites come in emails of their own, one for each event once it is confirmed."
     tell([position.person], "%s for %s" % (position.job, group.name), "%s\n\n%s" % (words, link_to(group)))
 
 

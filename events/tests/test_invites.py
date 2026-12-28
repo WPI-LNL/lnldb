@@ -204,3 +204,25 @@ class JobTests(TestCase):
         self.event.delete()
         changed, sent = self.run_job()
         self.assertEqual([subject for subject, _ in sent], ['Canceled: A1: Spring Show'])
+
+
+class GroupTests(TestCase):
+    def test_a_groups_crew_gets_an_entry_for_each_event(self):
+        from events import crew, groups
+        from events.models import EventGroup
+        from .generators import OrgFactory
+        CrewInvite.objects.create(person=UserFactory.create(), uid='old@lnldb', summary='Old', start=day(-30),
+                                  end=day(-30, 2), sent='')
+        person = UserFactory.create(email='lead@example.com', is_superuser=False)
+        group = EventGroup.objects.create(name='Robotics Weekend', payer=OrgFactory.create())
+        for n in (10, 11, 12):
+            groups.join(Event2019Factory.create(event_name='Day %d' % (n - 9), datetime_start=day(n, 9),
+                                                datetime_end=day(n, 17), state=State.CONFIRMED), group, person)
+        mail.outbox = []
+        with self.captureOnCommitCallbacks(execute=True):
+            crew.save_group_position(crew_row(group=group, person=person, tier='chief'), new=True)
+        self.assertIn('Your calendar invites come in emails of their own', mail.outbox[0].body)
+        mail.outbox = []
+        invites.send()
+        self.assertEqual(sorted(m.subject for m in mail.outbox),
+                         ['Calendar: Crew chief: Day 1', 'Calendar: Crew chief: Day 2', 'Calendar: Crew chief: Day 3'])
