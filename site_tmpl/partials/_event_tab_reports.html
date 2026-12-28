@@ -13,7 +13,7 @@
             {% endif %}
     </div>
     {% include 'partials/_reports.html' %}
-    {% if group_reports %}<p>Still owed for the whole group: {% for duty in group_reports %}{% person_link duty.person opens=opens %}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+    {% if group_reports %}<p>The group's report isn't in yet from {% for duty in group_reports %}{% person_link duty.person opens=opens %}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
     {% if event.crew_needing_reports %}
         <div class="lnl-section-head">
             <h2 class="lnl-section-title">Crew chiefs needing reports</h2>

@@ -329,7 +329,7 @@ class SlackViews(ViewTestCase):
                 "type": "section",
                 "text": {
                     "type": "mrkdwn",
-                    "text": "You still owe a CC report for *Test Event*.\n\nWrite it and enter your crew's hours "
+                    "text": "Your CC report for *Test Event* isn't in yet.\n\nWrite it and enter your crew's hours "
                             "soon after the event, while you still remember it. Billing the event waits for the "
                             "report."
                 }

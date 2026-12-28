@@ -33,7 +33,7 @@
 
 {% block page %}
     {% if pending_reports and request.user == u %}
-        <div class="alert alert-warning">You owe {{ pending_reports|length }} crew chief report{{ pending_reports|length|pluralize }}. <a href="{% url 'home' %}">See {{ pending_reports|length|pluralize:"it,them" }} on Home</a>.</div>
+        <div class="alert alert-warning">{{ pending_reports|length }} crew chief report{{ pending_reports|length|pluralize }} of yours {{ pending_reports|length|pluralize:"isn't,aren't" }} in yet. <a href="{% url 'home' %}">See {{ pending_reports|length|pluralize:"it,them" }} on Home</a>.</div>
     {% endif %}
     <div class="row">
         <div class="col-md-4">

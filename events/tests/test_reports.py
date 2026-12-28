@@ -460,7 +460,7 @@ class ReminderTests(TestCase):
         event = over()
         lead(self.chief, event=event)
         self.send()
-        self.assertIn('You still owe a crew chief report', mail.outbox[0].body)
+        self.assertIn("Your crew chief report for", mail.outbox[0].body)
         self.assertIn("Nobody's hours are in yet", mail.outbox[0].body)
         ReportReminder.objects.all().delete()
         CCReportFactory.create(event=event, crew_chief=self.chief, report=WORDS)

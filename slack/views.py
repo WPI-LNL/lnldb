@@ -84,7 +84,7 @@ def cc_report_reminder(reminder):
     event = reminder.event
     return [
         _header("CC report reminder"),
-        _section("You still owe a CC report for *%s*.\n\nWrite it and enter your crew's hours soon after the "
+        _section("Your CC report for *%s* isn't in yet.\n\nWrite it and enter your crew's hours soon after the "
                  "event, while you still remember it. Billing the event waits for the report." % typed(event.event_name)),
         DIVIDER,
         _buttons(_button(":page_facing_up:  Write report", reverse("my:report", args=[event.pk]),

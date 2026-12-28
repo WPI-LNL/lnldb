@@ -107,7 +107,7 @@ CREW_CHIEF_BODY = """Congratulations on your first event as a crew chief. Where 
 
 SURVEY_BODY = "Thanks for working with WPI Lens and Lights on {event}. How did it go? The survey takes about five minutes."
 
-REPORT_BODY = """You still owe a crew chief report for **{event}**. It saves itself as you type, and a paragraph or two is plenty.
+REPORT_BODY = """Your crew chief report for **{event}** isn't in yet. It saves itself as you type, and a paragraph or two is plenty.
 
 Reports tell next year's crew chiefs what worked and what to watch for, and tell billing what was used. Write it while you still remember."""
 

@@ -9,6 +9,6 @@
         </div>
         {% if sees_reports %}
             {% include 'partials/_reports.html' with reports=reports event=None %}
-            {% if owing %}<p>Still owed by {% for duty in owing %}{% person_link duty.person opens=opens %}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+            {% if owing %}<p>Not in yet from {% for duty in owing %}{% person_link duty.person opens=opens %}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
         {% endif %}
 </div>

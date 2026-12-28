@@ -53,7 +53,7 @@ def _send(reminder, ways, report, hours):
     if ways in ('slack', 'all'):
         try:
             if event is not None and report:
-                on_slack = slack(person, 'You still owe a CC report for %s.' % about,
+                on_slack = slack(person, "Your CC report for %s isn't in yet." % about,
                                  content=cc_report_reminder(reminder))
             else:
                 on_slack = slack(person, 'Finish the %s for %s: %s%s' % (
