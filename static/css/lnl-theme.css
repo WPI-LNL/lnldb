@@ -928,7 +928,9 @@ html:has(.lnl-form-actions-sticky) { scroll-padding-bottom: 6rem; }
 .lnl-row-main { flex: 1 1 0; min-width: 0; }
 .lnl-row-title { font-weight: 600; }
 .lnl-row-meta { color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); overflow-wrap: anywhere; }
-.lnl-row-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
+.lnl-row-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .35rem; }
+.lnl-row-actions > :is(.lnl-tag, .lnl-status) { margin-left: 0; }  /* a tag among buttons: its own height, spaced by the gap */
+.lnl-row-break { display: none; }  /* on a phone, where the actions go under the row, the tags before it get a line of their own */
 .lnl-row-tag { flex: 0 1 auto; max-width: 40%; color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); text-align: right; }
 /* Search: the stretch of long text a record was found in, on its own line under the title. */
 .lnl-row:has(> .lnl-row-excerpt) { flex-wrap: wrap; }
@@ -940,6 +942,7 @@ html:has(.lnl-form-actions-sticky) { scroll-padding-bottom: 6rem; }
 @media (max-width: 575.98px) {
     .lnl-row { flex-wrap: wrap; }
     .lnl-row-actions, .lnl-row-tag { flex-basis: 100%; max-width: none; justify-content: flex-start; text-align: left; padding-left: 4.5rem; }
+    .lnl-row-actions > .lnl-row-break { display: block; flex-basis: 100%; height: 0; margin-top: -.35rem; }
     /* Rows with no date column (people, clients) line up with their own title. */
     .lnl-row:not(:has(> .lnl-row-when)) > .lnl-row-actions,
     .lnl-row:not(:has(> .lnl-row-when)) > .lnl-row-tag { padding-left: 0; }

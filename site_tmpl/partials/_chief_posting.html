@@ -6,7 +6,7 @@
 {% with p=event.posting %}{% if p.may_post %}
     {% if p.call %}<a class="lnl-tag" href="{{ p.call.get_absolute_url }}">In {{ p.call.title }}</a>{% endif %}
     {% if p.posted %}<a class="lnl-tag lnl-tag-ok" href="{% url 'events:open-positions' %}#event-{{ event.pk }}">Posted · {{ p.asked }} asked</a>{% endif %}
-    {% if p.to_post %}<span class="lnl-tag lnl-tag-warn">Not posted</span>
+    {% if p.to_post %}<span class="lnl-tag lnl-tag-warn">Not posted</span><span class="lnl-row-break"></span>
         {% for department in p.to_post %}<form class="d-inline" method="post" action="{% url 'events:post-chief' event.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">{% if department %}<input type="hidden" name="department" value="{{ department.pk }}">{% endif %}<button class="btn btn-outline-secondary" type="submit" title="Post a crew chief{% if department %} for {{ department }}{% endif %} on Crew wanted">Post{% if department %} {{ department }}{% endif %}</button></form>{% endfor %}
     {% endif %}
 {% endif %}{% endwith %}
