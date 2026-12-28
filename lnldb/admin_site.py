@@ -169,7 +169,7 @@ ON_THE_SITE = (
     Link('Charges', 'analytics:charges', 'analytics.edit_analytics'),
     Link('Terms and weekly meetings', 'accounts:secretary-terms', 'accounts.change_membership'),
     Link('Office hours', 'my:office-hours', 'events.manage_hours'),
-    Link('Temp cards', 'access:temp-cards', 'access.view_tempcard'),
+    Link('Physical temp IDs', 'access:physical-temp-ids', 'access.view_tempcard'),
     Link('Radio IDs', 'accounts:mdc', 'accounts.view_member'),
 )
 

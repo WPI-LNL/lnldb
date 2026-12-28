@@ -2,7 +2,7 @@
 {% load lnldb_tags projection_marks %}
 {% comment %}
     Temp IDs (access.views.temp_id_list), in the order a request goes: waiting for approval, approved and waiting to
-    be put into WPI's system (each new or an extension), physical cards to hand over; then crew chiefs with no cover,
+    be put into WPI's system (each new or an extension), physical temp IDs to hand over; then crew chiefs with no cover,
     and the person's own. Each list shows only to those who act on it.
 {% endcomment %}
 {% block title %}Temp IDs | Lens and Lights at WPI{% endblock %}
@@ -47,7 +47,7 @@
 
 {% if to_hand_over is not None %}
 <section class="lnl-section" aria-labelledby="to-hand-over">
-    <h2 class="lnl-section-title" id="to-hand-over">Physical cards to hand over <span class="lnl-count">{{ to_hand_over|length }}</span></h2>
+    <h2 class="lnl-section-title" id="to-hand-over">Physical temp IDs to hand over <span class="lnl-count">{{ to_hand_over|length }}</span></h2>
     {% include 'access/_temp_id_rows.html' with rows=to_hand_over empty="No card is waiting to be handed over." %}
 </section>
 {% endif %}

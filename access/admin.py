@@ -1,4 +1,4 @@
-"""The admin for card access: levels, reasons, temp cards and key rings are set up here; access is mostly kept on its
+"""The admin for card access: levels, reasons, physical temp IDs and key rings are set up here; access is mostly kept on its
 own pages."""
 from django import forms
 from django.contrib import admin
@@ -108,13 +108,13 @@ class TempIDSettingsAdmin(OneRowMixin, VersionAdmin):
         ('What a temp ID is', {'fields': ('level', 'reason', 'days_before', 'days_after')}),
         ('Who is told', {'fields': ('told_of_requests', 'told_to_put_in')}),
         ('Who needs none', {'fields': ('covering', 'office')}),
-        ('Physical cards', {'fields': ('card_reminder_days',)}),
+        ('Physical temp IDs', {'fields': ('card_reminder_days',)}),
     )
 
 
 class TempIDRequestForm(forms.ModelForm):
     class Meta:
-        labels = {'physical': "Wants a physical card"}  # the field's own label is the member's words
+        labels = {'physical': "Wants a physical temp ID"}  # the field's own label is the member's words
 
 
 @admin.register(TempIDRequest)
@@ -123,7 +123,7 @@ class TempIDRequestAdmin(VersionAdmin):
     copies = False
     list_display = ('person', 'starts', 'ends', 'status', 'asked_on')
     form = TempIDRequestForm
-    list_filter = ('status', ('physical', titled('physical card')), 'starts')
+    list_filter = ('status', ('physical', titled('physical temp ID')), 'starts')
     search_fields = ('person__first_name', 'person__last_name', 'person__nickname', 'person__username')
     autocomplete_fields = ('person', 'asked_by', 'decided_by', 'put_in_by', 'access')
     raw_id_fields = ('events',)
@@ -150,10 +150,10 @@ class TempCardLogInline(admin.TabularInline):
 
 @admin.register(TempCard)
 class TempCardAdmin(KeepsMixin, VersionAdmin):
-    """Cards are added here. Where a card is changes only on the Temp cards page and by handing one over, so each
+    """Cards are added here. Where a card is changes only on the Physical temp IDs page and by handing one over, so each
     change is logged. One with a log can't be deleted, since the log would go with it."""
     copies = False
-    instead = "Mark it lost on the Temp cards page instead, and its log stays."
+    instead = "Mark it lost on the Physical temp IDs page instead, and its log stays."
     list_display = ('label', 'number', 'wpi_id', 'state', 'holder', 'since')
     list_select_related = ('holder',)
     list_filter = ('state',)

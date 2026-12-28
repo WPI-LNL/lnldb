@@ -132,7 +132,7 @@ class StillHereTests(ViewTestCase):
             card = TempCard.objects.create(label='Card %d' % number, state=TempCard.OUT, holder=person, since=long_ago)
             TempIDRequest.objects.create(person=person, asked_by=person, starts=long_ago, ends=long_ago, card=card)
             KeyRing.objects.create(label='Ring %d' % number, owner=person, holder=self.user, since=long_ago, remind_days=1)
-        jobs.remind_temp_cards()
+        jobs.remind_physical_temp_ids()
         jobs.remind_key_rings()
         self.assertEqual([message.to for message in mail.outbox], [[self.here.email]] * 2)
         self.assertFalse(TempCard.objects.filter(holder=self.gone, reminded_on__isnull=False).exists())

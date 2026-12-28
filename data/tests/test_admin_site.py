@@ -263,7 +263,7 @@ class SharedPieceTests(ViewTestCase):
         Quote.objects.create(event=event, html='<p>Example</p>')
         for row, advice in ((role, "Give its purpose to another role first."),
                             (event, "Cancel it on its own page instead."),
-                            (plain, "Mark it lost on the Temp cards page instead, and its log stays.")):
+                            (plain, "Mark it lost on the Physical temp IDs page instead, and its log stays.")):
             with self.subTest(row=row):
                 page = self.client.get(reverse(admin_urlname(row._meta, 'delete'), args=[row.pk]))
                 self.assertContains(page, '<p>%s</p>' % advice, html=True)
@@ -298,7 +298,7 @@ class SharedPieceTests(ViewTestCase):
         access, reason, few = a_row(Access), a_row(AccessReason), Group.objects.create(name='Example')
         access.reasons.add(reason)
         self.refuses(reason, 'access is held for it')
-        self.refuses(a_row(TempCardLog).card, 'Mark it lost on the Temp cards page')
+        self.refuses(a_row(TempCardLog).card, 'Mark it lost on the Physical temp IDs page')
         link = QuickLink.objects.create(name='Example link', url='/db/')
         link.groups.add(few)
         self.refuses(few, 'Example link')

@@ -234,7 +234,7 @@ def _may_see_temp_ids(user):
 
 @login_required
 def temp_id_list(request):
-    """Temp IDs: those waiting for approval, the physical cards to hand over and the crew chiefs of coming events with
+    """Temp IDs: those waiting for approval, the physical temp IDs to hand over and the crew chiefs of coming events with
     no temp ID (for those who approve), those approved and waiting to be put in, each marked new or an extension (for
     those who put them in), and the person's own."""
     if not _may_see_temp_ids(request.user):
@@ -379,10 +379,10 @@ def temp_id_decline(request, pk):
 @login_required
 @permission_required('access.approve_tempidrequest', raise_exception=True)
 def temp_id_hand_over(request, pk):
-    """Hand a stored physical card over for an approved request that asked for one, which finishes it."""
+    """Hand a stored physical temp ID over for an approved request that asked for one, which finishes it."""
     made = _temp_id_for(request, pk)
     if not tempids.may(request.user, made, 'hand-over'):
-        messages.error(request, "Only an approved request for a physical card can have one handed over.")
+        messages.error(request, "Only an approved request for a physical temp ID can have one handed over.")
         return HttpResponseRedirect(made.get_absolute_url())
     form = HandOverForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
@@ -394,18 +394,18 @@ def temp_id_hand_over(request, pk):
             messages.success(request, "%s has card %s." % (made.person, form.cleaned_data['card']))
             return HttpResponseRedirect(made.get_absolute_url())
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "Hand over a card", 'back_url': made.get_absolute_url(),
+        'form': form, 'msg': "Hand over a physical temp ID", 'back_url': made.get_absolute_url(),
         'back_label': str(made), 'sub': "%s – %s" % (when(made.starts), when(made.ends))})
 
 
 @login_required
 @permission_required('access.view_tempcard', raise_exception=True)
-def temp_cards(request):
-    """The physical temp cards: where each is, who has it and until when, and its log. Officers mark them returned,
+def physical_temp_ids(request):
+    """The physical temp IDs: where each is, who has it and until when, and its log. Officers mark them returned,
     lost or found. Cards are added in the admin."""
     cards = TempCard.objects.select_related('holder').prefetch_related('log__by', 'log__holder', Prefetch(
         'loans', TempIDRequest.objects.order_by('-put_in_on'), to_attr='newest_loans'))  # as TempCard.loan, in one query
-    return render(request, 'access/temp_cards.html', {
+    return render(request, 'access/physical_temp_ids.html', {
         'cards': [(card, card.newest_loans[0] if card.state == TempCard.OUT and card.newest_loans else None)
                   for card in cards],
         'may_change': request.user.has_perm('access.change_tempcard')})
@@ -424,7 +424,7 @@ def _number(card):
 @login_required
 @require_POST
 @permission_required('access.change_tempcard', raise_exception=True)
-def temp_card_change(request, pk, change):
+def physical_temp_id_change(request, pk, change):
     """Mark a card returned, lost or found."""
     card = get_object_or_404(TempCard, pk=pk)
     if not tempids.change_card(card, change, request.user):
@@ -437,7 +437,7 @@ def temp_card_change(request, pk, change):
                          % (card, _number(card)))
     else:
         messages.success(request, "Card %s is back in storage." % card)
-    return HttpResponseRedirect(reverse('access:temp-cards'))
+    return HttpResponseRedirect(reverse('access:physical-temp-ids'))
 
 
 @login_required

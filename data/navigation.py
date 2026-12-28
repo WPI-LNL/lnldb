@@ -284,8 +284,8 @@ AREAS = [
             # Temp IDs: Active members, officers and alumni ask; exec approve; whoever puts them in marks them (access/tempids.py).
             Link('Temp IDs', 'access:temp-ids', _sees_temp_ids, names=('access:temp-id*',),
                  actions=[Link('Ask for a temp ID', 'access:temp-id-new', _asks_temp_ids, icon='person-badge')]),
-            # The physical temp cards LNL keeps, and who has each.
-            Link('Temp cards', 'access:temp-cards', 'access.view_tempcard', names=('access:temp-card-*',)),
+            # The physical temp IDs LNL keeps, and who has each.
+            Link('Physical temp IDs', 'access:physical-temp-ids', 'access.view_tempcard', names=('access:physical-temp-id-*',)),
             # The lockbox: Active members, officers and alumni take rings and bring them back (access/lockbox.py).
             Link('Keys', 'access:keys', 'access.use_keyring', names=('access:key-*',)),
             # Making the SAO's bulk request file, and marking what came of it; the file holds WPI IDs.

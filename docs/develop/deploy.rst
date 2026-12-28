@@ -285,8 +285,8 @@ ended (the server restarted) is marked as failed too, with "Did not finish."
        (``manage.py billing_digest``)
      - Monday at 8 AM
      - ``finance/jobs.py``
-   * - ``remind-temp-cards``
-     - Reminds whoever has a physical temp card the set number of days after its request ended, and again every that many
+   * - ``remind-physical-temp-ids``
+     - Reminds whoever has a physical temp ID the set number of days after its request ended, and again every that many
        days until it's back
      - Every day at 10 AM
      - ``access/jobs.py``

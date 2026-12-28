@@ -1,4 +1,4 @@
-"""The access app's scheduled jobs (``data/jobs.py`` runs them): reminding whoever has a physical temp card to bring it
+"""The access app's scheduled jobs (``data/jobs.py`` runs them): reminding whoever has a physical temp ID to bring it
 back, and telling a key ring's owner who still has it."""
 import datetime
 
@@ -31,10 +31,10 @@ def _remind(row, person, today, subject, body):
     return True
 
 
-@daily('remind-temp-cards', hour=10)
-def remind_temp_cards():
-    """Whoever has a physical temp card is reminded once its request's end date is the set number of days past, and
-    again every that many days until it's back. Not someone whose account is deactivated: the Temp cards page still
+@daily('remind-physical-temp-ids', hour=10)
+def remind_physical_temp_ids():
+    """Whoever has a physical temp ID is reminded once its request's end date is the set number of days past, and
+    again every that many days until it's back. Not someone whose account is deactivated: the Physical temp IDs page still
     shows they have it."""
     days = TempIDSettings.load().card_reminder_days
     if not days:
@@ -45,8 +45,8 @@ def remind_temp_cards():
         loan = card.loan
         if loan is None or today < loan.ends + gap or (card.reminded_on and today < card.reminded_on + gap):
             return False
-        return _remind(card, card.holder, today, 'Bring back temp card %s' % card,
-                       'You still have LNL\'s temp card %s, which was for %s to %s. Give it back to an officer.' % (
+        return _remind(card, card.holder, today, 'Bring back physical temp ID %s' % card,
+                       'You still have LNL\'s physical temp ID %s, which was for %s to %s. Give it back to an officer.' % (
                            card, loan.starts, loan.ends))
 
     return _report(each(TempCard.objects.filter(still_here('holder__'), state=TempCard.OUT).select_related('holder'),

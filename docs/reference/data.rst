@@ -177,7 +177,7 @@ permission. *Groups* only narrows a section in its usual place.
   (``accounts.membership.membership_changes``): to activate, waiting on the PIT, missing a required category, to
   deactivate, to associate and on Away, each linking to that page, where the names are.
 
-- **Temp IDs to put in** (the Advisor's) lists approved temp IDs, not physical cards, waiting to be put into WPI's
+- **Temp IDs to put in** (the Advisor's) lists approved temp IDs, not physical temp IDs, waiting to be put into WPI's
   system, soonest first, each linking to its request: the Temp IDs page's queue.
 - **Trainings expiring in the next month** (the Technical Director's) lists active members whose training that counts
   (``members.models.current_standing``) runs out in the next 30 days, soonest first, with the training type.

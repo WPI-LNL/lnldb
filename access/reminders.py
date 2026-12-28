@@ -1,7 +1,7 @@
 """
 Reminding crew chiefs to ask for a temp ID. A chief is covered for an event when, through all its days, they hold a
 level that needs no temp ID (``TempIDSettings.covering``: Current Executive Board) or the temp ID level, or have a temp
-ID asked for or approved, or a physical card out, for those days. Once a temp ID is put in, its access is what counts,
+ID asked for or approved, or a physical temp ID out, for those days. Once a temp ID is put in, its access is what counts,
 so one ended early stops covering. Someone made chief of a coming event who isn't covered is told once, when they are
 put on (``signals.py``); the Temp IDs page lists the rest (``uncovered``).
 """
@@ -36,7 +36,7 @@ def cover(people, settings):
             'person_id', 'ends'):
         access[person].append(ends)
     for person, starts, ends in TempIDRequest.objects.filter(
-            # One put in counts by its access, above, whose end may have changed since. A physical card has no access
+            # One put in counts by its access, above, whose end may have changed since. A physical temp ID has no access
             # row, and covers until it is given back.
             Q(status__in=TempIDRequest.OPEN) | Q(status=TempIDRequest.DONE, physical=True) & (
                 Q(card__isnull=True) | Q(card__holder=F('person'))),

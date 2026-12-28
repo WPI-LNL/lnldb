@@ -2,7 +2,7 @@ Access
 ======
 
 Card access: LNL's access levels in WPI's card access system and who holds each level, why and until when; the bulk
-request form, temp IDs and physical temp cards; and the key rings in the lockbox. It replaces the spreadsheets an
+request form, temp IDs and physical temp IDs; and the key rings in the lockbox. It replaces the spreadsheets an
 officer kept by hand and the paper lockbox sign-out. What each level opens (the card readers) and what is on each ring
 (its keys and seal) are kept in the wiki, not here. The plan is ``docs/plans/access.md``.
 
@@ -11,7 +11,7 @@ The pages are under People, *Access* (``/db/members/access/``).
 Nothing is seeded
 -----------------
 
-Levels, reasons, temp cards and key rings are entered in the admin, under *Access*. No migration or fixture holds any
+Levels, reasons, physical temp IDs and key rings are entered in the admin, under *Access*. No migration or fixture holds any
 of them, so no WPI detail is in the repository.
 
 Levels
@@ -140,7 +140,7 @@ that are told, the message after asking or approving says so.
 
 Crew chiefs are reminded (``access/reminders.py``). A chief is *covered* for an event when, through its last day,
 they hold a level in **Levels that need no temp ID** (Current Executive Board) or the temp ID level, with access that
-is active or waiting to go in, or have a temp ID asked for or approved, or a physical card out, for all its days. Once
+is active or waiting to go in, or have a temp ID asked for or approved, or a physical temp ID out, for all its days. Once
 a temp ID is put in, its access is what counts, so one taken away or given an earlier end date stops covering, as a card
 does once it is given back or lost. When someone is made
 crew chief of a coming event (``access/signals.py``, once per person and event, as the crew notice is), an Active
@@ -149,25 +149,25 @@ would extend a temp ID they have, and when they hold the **Office level** (Offic
 the office. Those who approve see the rest on the Temp IDs page: chiefs of events in the next two months, or not over yet (an event ends with its last part), who aren't
 covered, with *Ask for them*. Nothing is sent or listed until the temp ID level is set.
 
-Physical temp cards
--------------------
+Physical temp IDs
+-----------------
 
-Physical cards are for alumni without WPI IDs: a request for an alumnus always asks for one, since they have no
-working WPI ID (``tempids.needs_card``). Anyone may tick *I need a physical card*, and the form doesn't check why.
+Physical temp IDs are for alumni without WPI IDs: a request for an alumnus always asks for one, since they have no
+working WPI ID (``tempids.needs_card``). Anyone may tick *I need a physical temp ID*, and the form doesn't check why.
 Approving one tells only the person: the approver hands a card over rather
-than the Advisor putting it in, so it is listed under *Physical cards to hand over* for those who approve, not under
-the approved ones to put in. *Hand over a card* picks a stored card (``TempCard``), which goes out to the person, and
+than the Advisor putting it in, so it is listed under *Physical temp IDs to hand over* for those who approve, not under
+the approved ones to put in. *Hand over a physical temp ID* picks a stored card (``TempCard``), which goes out to the person, and
 finishes the request; it makes no access row, since the card is the access (``tempids.hand_over``). From then on the
 request says *Card handed over*, *Card returned* or *Card lost*, from the card's log (``TempIDRequest.stage``).
 
-The **Temp cards** page lists every card, *stored*, *out* (with whom, since when, and the request's end date) or
+The **Physical temp IDs** page lists every card, *stored*, *out* (with whom, since when, and the request's end date) or
 *lost*, with its last few changes (``TempCardLog``). *Mark returned* puts it back in storage, *Mark lost* says to
 email campus card access to have it deactivated, and *Mark found* puts it back and says to have it turned back on
 (``tempids.change_card``), with the card's number and WPI ID in the message. Cards are added in the admin, with a
-label, their 5-digit **card number** and their 9-digit **WPI ID**, which only officers see: they are on the Temp cards
+label, their 5-digit **card number** and their 9-digit **WPI ID**, which only officers see: they are on the Physical temp IDs
 page, not on a request's page. The admin shows where a card is but can't change it, so every change is logged.
 
-The ``remind-temp-cards`` job (``access/jobs.py``, daily) tells whoever has a card to bring it back once its request's
+The ``remind-physical-temp-ids`` job (``access/jobs.py``, daily) tells whoever has a card to bring it back once its request's
 end date is **Remind about cards after (days)** past (in Temp ID settings), and again every that many days until it is
 back. Blank means never.
 
@@ -219,7 +219,7 @@ Who can do what
    * - ``access.put_in_tempidrequest``
      - See approved temp IDs and mark them put in
    * - ``access.view_tempcard``
-     - The Temp cards page
+     - The Physical temp IDs page
    * - ``access.add_tempcard``
      - Add a card in the admin
    * - ``access.change_tempcard``
@@ -234,7 +234,7 @@ The Officer group holds them all, and also adds rings in the admin (migrations `
 ``0015``). Asking for a temp ID needs no permission, only the Active, Officer or Alumni role (:doc:`accounts`, "Group roles"). Handing a card
 over needs ``access.approve_tempidrequest``. Levels, reasons and Temp ID settings are changed only in the admin, by
 superusers. A level or reason the settings name can't be deleted until they name another. Nor can a reason somebody's
-access is held for, or a temp card with a log.
+access is held for, or a physical temp ID with a log.
 
 Models
 ------

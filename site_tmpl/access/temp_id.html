@@ -14,7 +14,7 @@
         <a class="btn btn-outline-danger" href="{% url 'access:temp-id-decline' made.pk %}">Decline</a>
     {% endif %}
     {% if may_hand_over %}
-        <a class="btn btn-primary" href="{% url 'access:temp-id-hand-over' made.pk %}">Hand over a card</a>
+        <a class="btn btn-primary" href="{% url 'access:temp-id-hand-over' made.pk %}">Hand over a physical temp ID</a>
     {% endif %}
     {% if may_put_in %}
         <form method="post" action="{% url 'access:temp-id-step' made.pk 'put-in' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-primary">Mark put in</button></form>
@@ -30,7 +30,7 @@
     <tr><th scope="row">Dates</th><td>{{ made.starts|when }} – {{ made.ends|when }}</td></tr>
     <tr><th scope="row">Events</th>
     <td>{% for event in made.events.all %}<a href="{{ event.get_absolute_url }}">{{ event.event_name }}</a> ({{ event.datetime_nice }}){% if not forloop.last %}<br>{% endif %}{% empty %}<span class="lnl-na">&mdash;</span>{% endfor %}</td></tr>
-    {% if made.physical %}<tr><th scope="row">Physical card</th><td>{% if made.card %}{{ made.card }}{% else %}Asked for{% endif %}</td></tr>{% endif %}
+    {% if made.physical %}<tr><th scope="row">Physical temp ID</th><td>{% if made.card %}{{ made.card }}{% else %}Asked for{% endif %}</td></tr>{% endif %}
     {% if made.why %}<tr><th scope="row">Why</th><td>{{ made.why|linebreaksbr }}</td></tr>{% endif %}
     <tr><th scope="row">Asked</th><td>{{ made.asked_on }}{% if made.asked_by != made.person %} by {% person_link made.asked_by %}{% endif %}</td></tr>
     {% if made.decided_by %}<tr><th scope="row">{% if made.status == 'declined' %}Declined{% else %}Approved{% endif %}</th>
