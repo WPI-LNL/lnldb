@@ -204,7 +204,7 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
 .lnl-checkin-form .form-check .form-check-input { margin-left: -1.75rem; }
 .lnl-checkin-form .form-check-label { font-size: var(--lnl-fs-panel); cursor: pointer; }
 .lnl-checkin-form .form-check-label::after { content: ""; position: absolute; inset: 0; }
-.lnl-checkin-form .form-check:has(.form-check-input:checked) { border-color: var(--bs-primary); background-color: var(--bs-primary-bg-subtle); }
+.lnl-checkin-form .form-check:has(.form-check-input:checked) { border-color: var(--lnl-main-edge); background-color: var(--lnl-main-soft); }
 /* The reason a pick was refused goes under the last event's box, not in it, where it reads as that event's. */
 .lnl-checkin-form .form-check:has(> .invalid-feedback) { margin-bottom: 2.5rem; }
 .lnl-checkin-form .form-check > .invalid-feedback { position: absolute; top: 100%; left: 0; }

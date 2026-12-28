@@ -113,7 +113,7 @@ def myorgform(request):
 def myevents(request):
     """My events: what the person chiefed, the events of their clients, what they asked for or entered
     (the same events as My workorders lists), and their hours. Reports
-    still owed come first, by the same rule as Home's, each with its one blue button; the rest of what they chiefed is a
+    still owed come first, by the same rule as Home's, each with its one gold button; the rest of what they chiefed is a
     quiet list. It, the hours and what they asked for are each a page at a time (``?page=``, ``?hours=``, ``?entered=``),
     and each client shows its newest events, with the rest on its own page."""
     # A chief of two departments has two rows on an event, and owes it one report

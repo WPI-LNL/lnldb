@@ -2,7 +2,7 @@
 Event Statuses
 ==============
 
-Every event has one status. It says how committed both sides are, and it decides what can be done next. The blue button
+Every event has one status. It says how committed both sides are, and it decides what can be done next. The gold button
 at the top of an event's page is the usual next step; the others, such as `The client has asked`, are under `More`.
 
 ======================  ==============================================================  ===============================

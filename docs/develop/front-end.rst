@@ -366,7 +366,7 @@ Block                   What goes in it
                         printed list needs (its dates, its count) goes here in a ``<span class="d-none d-print-inline">``.
 ``page_actions``        The buttons that do something to this page, the main one first. A button for a tab or a list in
                         the menus is its ``actions`` in ``data/navigation.py`` instead, drawn before these. On a tab's
-                        page they are all gray when the area has a button, which is the blue one (``DESIGN.md``,
+                        page they are all gray when the area has a button, which is the gold one (``DESIGN.md``,
                         "Layout"), and each has an icon, because where the tabs don't fit beside them the buttons keep
                         only their icons. More than two there go in one menu, as Balances' *Record* does.
 ``page_top``            What comes before the header: a warning.
@@ -460,7 +460,7 @@ something a class can say; the exceptions are a table column's width and what a 
   Colors: ``--lnl-production``, ``--lnl-projection``
   (with ``-bg`` and ``-border``; Event Production's tints are the accent's, ``--lnl-accent-soft`` and ``-border``) and ``--lnl-on-partition`` for words on the solid color. A calendar event gets
   ``cal-projection`` from ``events/cal.py``.
-- **Buttons:** blue (``btn-primary``) for the one main action of a group, ``btn-outline-primary`` (a soft blue, from the
+- **Buttons:** gold (``btn-primary``, from the ``--lnl-main`` tokens) for the one main action of a group, ``btn-outline-primary`` (a soft blue, from the
   ``--lnl-edit`` tokens) for changing what is on the page, as on the event page, ``btn-outline-secondary`` for any other
   (the theme gives it a soft gray fill, from the ``--lnl-button-*`` tokens, so it isn't an empty outline),
   ``btn-link`` for quiet ones, ``btn-link text-danger`` for removing, ``btn-outline-danger`` (a red tint) for a step

@@ -567,7 +567,7 @@ class MyClientsTests(ViewTestCase):
 
 
 class CrowdedListTests(ViewTestCase):
-    """ My events puts reports owed first with the one blue button; Open positions folds each note box away. """
+    """ My events puts reports owed first with the one gold button; Open positions folds each note box away. """
 
     def test_a_chief_of_two_departments_has_the_event_once(self):
         event = Event2019Factory.create(state=State.HAPPENED)
