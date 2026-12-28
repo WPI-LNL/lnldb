@@ -19,8 +19,9 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from events.tests.generators import Event2019Factory, OrgFactory
-from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, ProjectTag,
-                            RuleOverride, TransactionStatus, reset_finance_cache)
+from finance.forms import BulkActionForm
+from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, ProjectTag, RevenueSource, RuleOverride,
+                            TransactionStatus, WorkdayTransaction, reset_finance_cache)
 from finance.tests.test_views import FinanceViewTestCase
 from finance.tests.util import category, fund
 
@@ -45,7 +46,6 @@ class LedgerRowsTestCase(FinanceViewTestCase):
             parent_transaction=income_txn, amount=Decimal('700.00'),
             effective_date=income_txn.accounting_date, description='Concert billing',
             non_event_revenue_type_id=None, status=TransactionStatus.PENDING)
-        from finance.models import RevenueSource
         self.income.non_event_revenue_type = RevenueSource.objects.active().first()
         self.income.save()
 
@@ -283,7 +283,6 @@ class BulkActionGuardTests(FinanceViewTestCase):
             effective_date=expense_txn.accounting_date, description='Gaff tape',
             fund_source=fund('legacy'), lnl_spend_category=category('consumables'))
 
-        from finance.models import RevenueSource
         income_txn = self.make_txn(op='OT-G2', amount='700.00')
         self.income = ParsedTransaction.objects.create(
             parent_transaction=income_txn, amount=Decimal('700.00'),
@@ -436,7 +435,6 @@ class BulkActionGuardTests(FinanceViewTestCase):
         budget line cannot be chosen in bulk, so there is no selection for
         which either fund would be valid.
         """
-        from finance.forms import BulkActionForm
         offered = [f.slug for f in BulkActionForm().fields['fund_source'].queryset]
         self.assertNotIn('sga_fr', offered)
         self.assertNotIn('sga_budget', offered)
@@ -451,7 +449,6 @@ class BulkActionGuardTests(FinanceViewTestCase):
         here, revenue naming neither an event nor a revenue type. Touching it
         in bulk must report it, not save it and not abandon the whole action.
         """
-        from finance.models import WorkdayTransaction
         orphan_txn = WorkdayTransaction.objects.create(
             operational_transaction='OT-G3', accounting_date=datetime.date(2025, 9, 15),
             net_amount=Decimal('250.00'))

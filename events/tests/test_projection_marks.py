@@ -8,10 +8,14 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data.tests.util import ViewTestCase
+from finance.models import MultiBilling
 from ..models import BaseEvent, Category, EventKind, Projection, events_with_projection, projection_filter
 from .generators import clear_academic_calendar, LeadFactory, Event2019Factory, EventFactory, ServiceFactory, ServiceInstanceFactory
 
 BAR = 'lnl-row-projection'
+#: Draws each row's class in brackets, so a test can read which rows got the bar.
+ROWS = Template('{% load projection_marks %}{% projection_rows rows as films %}'
+                '{% for row in rows %}[{{ row|projection_class:films }}]{% endfor %}')
 
 
 class ProjectionMarksTests(ViewTestCase):
@@ -53,23 +57,18 @@ class ProjectionMarksTests(ViewTestCase):
             self.assertEqual(events_with_projection([]), set())
 
     def test_a_row_can_be_anything_about_an_event(self):
-        template = Template('{% load projection_marks %}{% projection_rows rows as films %}'
-                            '{% for row in rows %}[{{ row|projection_class:films }}]{% endfor %}')
         chief = LeadFactory.create(event=self.film, crew_chief=self.user)
         rows = [self.film, self.concert, {'event': self.mixed}, chief, {'event': self.film}, {'meeting': 1}]
         with self.assertNumQueries(1):
-            drawn = template.render(Context({'rows': rows}))
+            drawn = ROWS.render(Context({'rows': rows}))
         self.assertEqual(drawn, '[%s][][][%s][%s][]' % (BAR, BAR, BAR))
 
     def test_a_multibill_is_marked_when_every_event_on_it_is_a_film(self):
-        from finance.models import MultiBilling
-        template = Template('{% load projection_marks %}{% projection_rows rows as films %}'
-                            '{% for row in rows %}[{{ row|projection_class:films }}]{% endfor %}')
         both = (self.film, self.event('Second Film', kind=self.film.kind)), (self.film, self.concert), (self.concert,), ()
         for events in both:
             MultiBilling.objects.create(date_billed=timezone.localdate(), amount=1).events.add(*events)
         rows = list(MultiBilling.objects.order_by('pk').prefetch_related('events'))
-        self.assertEqual(template.render(Context({'rows': rows})), '[%s][][][]' % BAR)
+        self.assertEqual(ROWS.render(Context({'rows': rows})), '[%s][][][]' % BAR)
 
     def test_the_list_marks_events_with_projection(self):
         response = self.client.get('/db/events/?status=upcoming&projection=show', follow=True)

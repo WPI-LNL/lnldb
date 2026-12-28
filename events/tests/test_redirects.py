@@ -6,11 +6,7 @@ from .generators import OrgFactory, UserFactory
 
 
 class DeprecationTest(TestCase):
-    """
-        Testing the redirecting of old urls that may still be in people's bookmarks
-
-        The 'reverse' function should never be used for anything but the target here.
-    """
+    """Each old address is written out by hand; ``reverse`` names only where it should lead."""
     def setUp(self):
         self.user = UserFactory.create(password='123')
         self.o1 = OrgFactory.create(name="ababab")

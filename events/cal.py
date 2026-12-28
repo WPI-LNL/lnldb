@@ -283,7 +283,7 @@ def opening(request, which, offer=None):
     """The months a calendar's page comes with, so its first drawing waits for no second request: what the feed would
     answer for the month the page opens at (``?date=``, or today) and the month either side, which is all a month's grid
     touches. It is asked as the script asks, for every choice the reader is offered, and says so (``show``), so the
-    script uses it only when that is what it would have asked for. Any other month it asks the feed for, as before.
+    script uses it only when that is what it would have asked for. Any other month it asks the feed for.
     ``offer`` is the page's ``chips``, which hold those choices, so they aren't worked out a second time."""
     try:
         day = datetime.date.fromisoformat(request.GET.get('date', '')[:10])

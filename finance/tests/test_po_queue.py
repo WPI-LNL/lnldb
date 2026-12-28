@@ -350,7 +350,6 @@ class GuardTests(POQueueTestCase):
 
     def test_settle_anyway_is_recorded_as_an_override(self):
         """ On the entry's page and the Overrides report, as any check saved past (finance.checks). """
-        from finance.models import RuleOverride
 
         self.reconcile(self.bill, settle_anyway='1', **self.fields)
         override = RuleOverride.objects.get()

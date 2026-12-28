@@ -2,6 +2,7 @@
 import datetime
 from decimal import Decimal
 
+from django.contrib.auth.models import Permission
 from django.test import SimpleTestCase
 from django.urls import reverse
 
@@ -100,5 +101,4 @@ class KeptReportTests(FinanceViewTestCase):
 
 
 def kept_permissions(app, action='delete'):
-    from django.contrib.auth.models import Permission
     return Permission.objects.filter(content_type__app_label=app, codename='%s_keptreport' % action)

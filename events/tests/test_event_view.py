@@ -1,6 +1,7 @@
 """Tests of the event pages: making, editing and moving one event through its steps, its crew, hours, files, charges and
 reports, the client's Workday form, the event lists and their feeds, Home, the survey results, the template tags, the
 lookups and the event form's fields."""
+import datetime
 import logging
 from unittest import mock
 
@@ -24,6 +25,7 @@ from reversion.models import Version
 from .generators import (mark, UserFactory, CCReportFactory, EventFactory, Event2019Factory, OrgFactory, LeadFactory,
                          ServiceFactory)
 from .. import models, lookups, cal
+from ..states import State
 from ..templatetags import append_get, gpa_scale_emoji
 
 
@@ -47,20 +49,17 @@ class EventBasicViewTest(ViewTestCase):
         # By default, user should not have permission to view event details
         self.assertOk(self.client.get(reverse('events:detail', args=[self.e.pk])), 403)
 
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         self.assertOk(self.client.get(reverse("events:detail", args=[self.e.pk])))
 
         # Check that you need permission to view a sensitive event
         self.assertOk(self.client.get(reverse("events:detail", args=[self.e2.pk])), 403)
 
-        permission = Permission.objects.get(codename="view_hidden_event")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_hidden_event"))
 
         # Check that we get no errors when including survey results (will need permission)
-        permission = Permission.objects.get(codename="view_posteventsurveyresults")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_posteventsurveyresults"))
 
         models.PostEventSurvey.objects.create(event=self.e, person=self.user, services_quality=1, lighting_quality=2,
                                               sound_quality=3, work_order_method=1, work_order_experience=4,
@@ -109,18 +108,14 @@ class EventBasicViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("events:new")), 403)
 
-        permission = Permission.objects.get(codename="add_raw_event")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="add_raw_event"))
 
         # Will also need the following for adjusting required fields
-        permission = Permission.objects.get(codename="edit_event_times")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="edit_event_times"))
 
-        permission = Permission.objects.get(codename="edit_event_text")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="edit_event_text"))
 
-        permission = Permission.objects.get(codename="view_event_billing")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_event_billing"))
 
         self.assertOk(self.client.get(reverse("events:new")))
 
@@ -164,8 +159,9 @@ class EventBasicViewTest(ViewTestCase):
         }
 
         # Services aren't on the form: any sent are ignored, and the new event goes on to its services page
-        self.assertRedirects(self.client.post(reverse("events:new"), valid_data), reverse("events:services", args=[4]))
+        response = self.client.post(reverse("events:new"), valid_data)
         made = models.Event2019.objects.get(event_name="New Event")
+        self.assertRedirects(response, reverse("events:services", args=[made.pk]))
         self.assertFalse(made.serviceinstance_set.exists())
 
     def test_automatic_combo_discount(self):
@@ -173,15 +169,12 @@ class EventBasicViewTest(ViewTestCase):
         Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)  # who enters one sees it while a member
         self.assertOk(self.client.get(reverse("events:new")), 403)
 
-        permission = Permission.objects.get(codename="add_raw_event")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="add_raw_event"))
 
         # Will also need the following for adjusting required fields
-        permission = Permission.objects.get(codename="edit_event_times")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="edit_event_times"))
 
-        permission = Permission.objects.get(codename="edit_event_text")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="edit_event_text"))
 
         self.assertOk(self.client.get(reverse("events:new")))
 
@@ -234,8 +227,9 @@ class EventBasicViewTest(ViewTestCase):
         }
 
         self.user.user_permissions.add(Permission.objects.get(codename="adjust_event_charges"))
-        self.assertRedirects(self.client.post(reverse("events:new"), valid_data), reverse("events:services", args=[4]))
+        response = self.client.post(reverse("events:new"), valid_data)
         event = models.Event2019.objects.get(event_name="New Event")
+        self.assertRedirects(response, reverse("events:services", args=[event.pk]))
         services_page = reverse("events:services", args=[event.pk])
 
         def add(category, service, lines):
@@ -270,8 +264,7 @@ class EventBasicViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse('events:edit', args=[self.e.pk])), 403)
 
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         self.assertOk(self.client.get(reverse('events:edit', args=[self.e.pk])))
 
@@ -305,7 +298,7 @@ class EventBasicViewTest(ViewTestCase):
 
         self.e.refresh_from_db()
         self.assertEqual(self.e.event_name, "Edited event")
-    
+
     def test_edit_2019(self):
         self.setup()
 
@@ -319,8 +312,7 @@ class EventBasicViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse('events:edit', args=[self.e3.pk])), 403)
 
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         self.assertOk(self.client.get(reverse('events:edit', args=[self.e3.pk])))
 
@@ -411,13 +403,12 @@ class EventBasicViewTest(ViewTestCase):
 
     def test_duplicate_event(self):
         self.setup()
-        
+
         # someone without the permission is refused
         self.assertOk(self.client.get(reverse('events:duplicate', args=[self.e.pk])), 403)
 
         # grant the correct permission
-        permission = Permission.objects.get(codename="add_raw_event")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="add_raw_event"))
 
         # should be unable to duplicate old events (pre-Event19)
         self.assertOk(self.client.get(reverse('events:duplicate', args=[self.e.pk])), 404)
@@ -429,8 +420,6 @@ class EventBasicViewTest(ViewTestCase):
 
     def test_approve_does_not_name_sensitive_unbilled_events(self):
         """ The approval page warns about a client's unpaid bills without naming hidden events (#426). """
-        import datetime
-        from finance.models import Billing
         self.setup()
         self.e3.org.add(self.org)
         for event, sensitive in ((self.e, False), (self.e2, True)):
@@ -451,8 +440,6 @@ class EventBasicViewTest(ViewTestCase):
         self.assertIn("Other Test Event", page)
 
     def test_approve_warns_about_2019_events_with_unpaid_bills(self):
-        import datetime
-        from finance.models import Billing
         self.setup()
         unpaid = Event2019Factory.create(event_name="Unpaid 2019 Show")
         paid = Event2019Factory.create(event_name="Settled 2019 Show")
@@ -474,26 +461,22 @@ class EventBasicViewTest(ViewTestCase):
         # By default, user should not have this power
         self.assertOk(self.client.post(reverse("events:remind", args=[self.e.pk, self.user.pk])), 403)
 
-        permission = Permission.objects.get(codename="review_event")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="review_event"))
 
         # This user will also need view_events permissions for redirects
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         # Should now redirect as event has not yet been approved
         self.assertRedirects(self.client.post(reverse("events:remind", args=[self.e.pk, self.user.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
-        mark(self.e, approved=True)
-        mark(self.e, reviewed=False)
+        mark(self.e, approved=True, reviewed=False)
         self.e.save()
 
         # Someone who isn't a crew chief of it isn't reminded
         self.client.post(reverse("events:remind", args=[self.e.pk, self.user.pk]))
         self.assertFalse(models.ReportReminder.objects.exists())
 
-        # Add CC
         LeadFactory.create(crew_chief=self.user, event=self.e)
 
         self.assertRedirects(self.client.post(reverse("events:remind", args=[self.e.pk, self.user.pk])),
@@ -505,28 +488,21 @@ class EventBasicViewTest(ViewTestCase):
         # By default, user should not have this power
         self.assertOk(self.client.post(reverse("events:remindall", args=[self.e.pk])), 403)
 
-        permission = Permission.objects.get(codename="review_event")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="review_event"))
 
         # This user will also need view_events permissions for redirects
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         # Should now redirect as event has not yet been approved
         self.assertRedirects(self.client.post(reverse("events:remindall", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
-        mark(self.e, reviewed=False)
-        mark(self.e, approved=True)
+        mark(self.e, approved=True, reviewed=False)
         self.e.save()
 
         # All crew chiefs have already submitted reports
         self.assertRedirects(self.client.post(reverse("events:remindall", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]) + "#reports")
-
-        # Add CC
-        building = models.Building.objects.create(name="New Academic Building Next to the Library", shortname="NABNTTL")
-        models.Location.objects.create(name="NABNTTL", building=building)
 
         LeadFactory.create(crew_chief=self.user, event=self.e)
 
@@ -538,12 +514,10 @@ class EventBasicViewTest(ViewTestCase):
                              reverse("home"))
 
     def test_a_reminder_says_whether_it_was_sent(self):
-        from unittest import mock
         from accounts.models import UserPreferences
         self.setup()
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('review_event', 'view_events')))
-        mark(self.e, approved=True)
-        mark(self.e, reviewed=False)
+        mark(self.e, approved=True, reviewed=False)
         self.e.save()
         other = UserFactory.create()
         LeadFactory.create(crew_chief=self.user, event=self.e)
@@ -612,12 +586,10 @@ class EventBasicViewTest(ViewTestCase):
         # By default user should not have permission to do this
         self.assertOk(self.client.get(reverse("events:add-crew", args=[self.e.pk])), 403)
 
-        permission = Permission.objects.get(codename="edit_event_hours")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="edit_event_hours"))
 
         # Will also need view_events permission for redirect
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         self.assertOk(self.client.get(reverse("events:add-crew", args=[self.e.pk])))
 
@@ -634,7 +606,6 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.get(reverse("events:add-crew", args=[self.e3.pk])),
                              reverse("events:detail", args=[self.e3.pk]) + "#crew")
 
-        # Check valid data
         valid_data = {
             "crew": [str(self.user.pk)],
             "save": "Save Changes"
@@ -653,8 +624,6 @@ class EventBasicViewTest(ViewTestCase):
 
         self.e.datetime_end = timezone.now() + timezone.timedelta(days=-15)
         self.e.save()
-        building = models.Building.objects.create(name="Waste of Space", shortname="Foisie")
-        models.Location.objects.create(name="Propaganda Wall", building=building)
         # Adding a user as a crew chief should give them the permissions they need
         LeadFactory.create(crew_chief=self.user, event=self.e)
 
@@ -667,18 +636,15 @@ class EventBasicViewTest(ViewTestCase):
         self.e.save()
 
         # Would be best to have view_events permissions for redirect
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         self.assertOk(self.client.get(reverse("events:add-bulk-crew", args=[self.e.pk])))
 
         mark(self.e, closed=False)
         self.e.save()
 
-        # Otherwise check that everything loads ok
         self.assertOk(self.client.get(reverse("events:add-bulk-crew", args=[self.e.pk])))
 
-        # Check that we can submit valid data
         valid_data = {
             "hours-TOTAL_FORMS": 1,
             "hours-INITIAL_FORMS": 0,
@@ -717,12 +683,10 @@ class EventBasicViewTest(ViewTestCase):
         # By default, should not have permission to modify attachments
         self.assertOk(self.client.get(reverse("events:files", args=[self.e.pk])), 403)
 
-        permission = Permission.objects.get(codename="event_attachments")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="event_attachments"))
 
         # Will need view_events permission for redirect
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         # Check that we redirect to detail page if event is closed
         mark(self.e, closed=True)
@@ -734,7 +698,6 @@ class EventBasicViewTest(ViewTestCase):
         mark(self.e, closed=False)
         self.e.save()
 
-        # Everything should load ok
         self.assertOk(self.client.get(reverse("events:files", args=[self.e.pk])))
 
         proj = models.Category.objects.create(name="Projection", is_projection=True)
@@ -754,7 +717,6 @@ class EventBasicViewTest(ViewTestCase):
             "attachments-0-note": ""
         }
 
-        # Check that we can add attachment ok
         self.assertRedirects(self.client.post(reverse("events:files", args=[self.e.pk]), valid_data),
                              reverse("events:detail", args=[self.e.pk]) + '#files')
 
@@ -768,12 +730,10 @@ class EventBasicViewTest(ViewTestCase):
         # By default, should not have permission to modify extras
         self.assertOk(self.client.get(reverse("events:extras", args=[self.e.pk])), 403)
 
-        permission = Permission.objects.get(codename="adjust_event_charges")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="adjust_event_charges"))
 
         # Will need view_events permissions for redirect
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         mark(self.e, closed=True)
         self.e.save()
@@ -785,10 +745,8 @@ class EventBasicViewTest(ViewTestCase):
         mark(self.e, closed=False)
         self.e.save()
 
-        # Check that page loads ok
         self.assertOk(self.client.get(reverse("events:extras", args=[self.e.pk])))
 
-        # Check that we can submit form ok
         valid_data = {
             "extrainstance_set-TOTAL_FORMS": 1,
             "extrainstance_set-INITIAL_FORMS": 0,
@@ -814,11 +772,9 @@ class EventBasicViewTest(ViewTestCase):
         self.assertOk(self.client.get(reverse("events:oneoffs", args=[self.e.pk])), 403)
 
         # Will need view_events permission for redirects
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
-        permission = Permission.objects.get(codename="adjust_event_charges")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="adjust_event_charges"))
 
         # Check that we redirect to detail page when event is closed
         mark(self.e, closed=True)
@@ -830,10 +786,8 @@ class EventBasicViewTest(ViewTestCase):
         mark(self.e, closed=False)
         self.e.save()
 
-        # Check that page loads ok
         self.assertOk(self.client.get(reverse("events:oneoffs", args=[self.e.pk])))
 
-        # Check that form can be submitted ok
         valid_data = {
             "arbitraryfees-TOTAL_FORMS": 1,
             "arbitraryfees-INITIAL_FORMS": 0,
@@ -854,11 +808,9 @@ class EventBasicViewTest(ViewTestCase):
         self.assertOk(self.client.get(reverse("events:rentals", args=[self.e3.pk])), 403)
 
         # Will need view_events permission for redirects
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
-        permission = Permission.objects.get(codename="adjust_event_charges")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="adjust_event_charges"))
 
         # Check that we redirect to detail page for 2012 events
         self.assertRedirects(self.client.get(reverse("events:rentals", args=[self.e.pk])),
@@ -876,7 +828,6 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.get(reverse("events:rentals", args=[self.e3.pk])),
                              reverse("events:detail", args=[self.e3.pk]))
 
-        # Check that page loads ok
         self.e3.uses_new_discounts = True
         self.e3.save()
         self.assertOk(self.client.get(reverse("events:rentals", args=[self.e3.pk])))
@@ -902,11 +853,9 @@ class EventBasicViewTest(ViewTestCase):
         self.assertOk(self.client.get(reverse("events:occurrences", args=[self.e3.pk])), 403)
 
         # Will need view_events permission for redirects
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
-        permission = Permission.objects.get(codename="edit_event_times")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="edit_event_times"))
 
         # Check that we redirect to detail page when event is closed
         mark(self.e3, closed=True)
@@ -916,7 +865,6 @@ class EventBasicViewTest(ViewTestCase):
         mark(self.e3, closed=False)
         self.e3.save()
 
-        # Check that page loads ok
         self.assertOk(self.client.get(reverse("events:occurrences", args=[self.e3.pk])))
 
         valid_data = {
@@ -942,18 +890,15 @@ class EventBasicViewTest(ViewTestCase):
         # By default user should not have permission to create a CC report
         self.assertOk(self.client.get(reverse("events:reports:new", args=[self.e.pk])), 403)
 
-        permission = Permission.objects.get(codename="add_event_report")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="add_event_report"))
 
         # Will need view_events permission for redirect
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         # Until your own is in, Add report is your own page, which also asks whose it is
         self.assertRedirects(self.client.get(reverse("events:reports:new", args=[self.e.pk])),
                              reverse("my:report", args=[self.e.pk]))
 
-        # Test valid data
         valid_data = {
             "crew_chief": str(self.user.pk),
             "report": "There was food at this event!",
@@ -967,19 +912,16 @@ class EventBasicViewTest(ViewTestCase):
         # By default user should not have permission to edit a cc report
         self.assertOk(self.client.get(reverse("events:reports:edit", args=[self.e.pk, self.report.pk])), 403)
 
-        permission = Permission.objects.get(codename="change_ccreport")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="change_ccreport"))
 
         # Will need permission for redirect
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         self.report.report = "There was no food"
         self.report.save()
 
         self.assertOk(self.client.get(reverse("events:reports:edit", args=[self.e.pk, self.report.pk])))
 
-        # Test valid input
         valid_data = {
             "report": "Ok...there was some food. But it wasn't very good.",
         }
@@ -992,12 +934,10 @@ class EventBasicViewTest(ViewTestCase):
         # By default, user should not have permission to delete a cc report
         self.assertOk(self.client.get(reverse("events:reports:remove", args=[self.e.pk, self.report.pk])), 403)
 
-        permission = Permission.objects.get(codename="delete_ccreport")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="delete_ccreport"))
 
         # Will need the following permission for redirect
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         self.assertOk(self.client.get(reverse("events:reports:remove", args=[self.e.pk, self.report.pk])))
 
@@ -1010,7 +950,6 @@ class EventBasicViewTest(ViewTestCase):
         mark(self.e, closed=False)
         self.e.save()
 
-        # Check that report is deleted successfully
         self.assertRedirects(self.client.post(reverse("events:reports:remove", args=[self.e.pk, self.report.pk])),
                              reverse("events:detail", args=[self.e.pk]) + "#reports")
         self.assertFalse(models.CCReport.objects.filter(event=self.e.pk, crew_chief=self.user).exists())
@@ -1161,14 +1100,12 @@ class EventBasicViewTest(ViewTestCase):
         self.e3.save()
 
         # Will need view_events permission for redirects
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         # User will need permission (also only works with Event2019 objects)
         self.assertOk(self.client.get(reverse("events:worktag-form", args=[self.e3.pk])), 403)
 
-        permission = Permission.objects.get(codename="edit_org_billing")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="edit_org_billing"))
 
         # Should redirect to detail page - Event must have been reviewed
         self.assertRedirects(self.client.get(reverse("events:worktag-form", args=[self.e3.pk])),
@@ -1210,10 +1147,8 @@ class EventBasicViewTest(ViewTestCase):
         self.e3.entered_into_workday = False
         self.e3.save()
 
-        # Should load ok
         self.assertOk(self.client.get(reverse("events:worktag-form", args=[self.e3.pk])))
 
-        # Test POST with data
         invalid_tag = {
             "workday_fund": 810,
             "worktag": "Example",
@@ -1349,9 +1284,7 @@ class EventListBasicViewTest(ViewTestCase):
         self.e.set_visibility('involved')
         self.e.save()
 
-        # Add view_hidden_event permission
-        permission = Permission.objects.get(codename="view_hidden_event")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_hidden_event"))
 
         self.assertContains(self.client.get(reverse(url, args=['2019-12-30', '2020-02-02'])), "Test Event")
 
@@ -1371,7 +1304,7 @@ class EventListBasicViewTest(ViewTestCase):
         resp = self.client.get(reverse(url, args=['2019-12-30', '2020-02-02']))
         self.assertIn('projection=only', resp.redirect_chain[-1][0])
 
-    def test_public(self):
+    def test_the_public_calendar_and_its_api_open(self):
         response = self.client.get(reverse('cal:list'))
         self.assertEqual(response.status_code, 200)
         response = self.client.get(reverse('cal:api-public'))
@@ -1404,21 +1337,18 @@ class EventListBasicViewTest(ViewTestCase):
         # By default, user should not have permission to view this page
         self.assertOk(self.client.get(reverse('events:prospective')), 403)
 
-        permission = Permission.objects.get(codename="approve_event")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="approve_event"))
 
         mark(self.e2019, approved=False)
         self.e2019.save()
 
-        # Run generic tests
         self.generic_list('events:prospective')
 
     def test_prospective_cal(self):
         # By default, should not have permission to view
         self.assertOk(self.client.get(reverse("events:prospective-cal")), 403)
 
-        permission = Permission.objects.get(codename="approve_event")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="approve_event"))
         # The old address opens the members' calendar, which takes view_events as well (calendars plan, phase 8)
         self.assertOk(self.client.get(reverse("events:prospective-cal")), 403)
         self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
@@ -1429,8 +1359,7 @@ class EventListBasicViewTest(ViewTestCase):
         # By default, should not have permission to view
         self.assertOk(self.client.get(reverse("events:findchief-cal")), 403)
 
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         self.assertOk(self.client.get(reverse("events:findchief-cal")))
 
@@ -1438,23 +1367,20 @@ class EventListBasicViewTest(ViewTestCase):
         # By default, user should not have permission to view events
         self.assertOk(self.client.get(reverse('events:open')), 403)
 
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         mark(self.e, approved=True)
         mark(self.e2, approved=True)
         self.e.save()
         self.e2.save()
 
-        # Run generic tests
         self.generic_list('events:open')
 
     def test_open_cal(self):
         # By default, should not have permission to view
         self.assertOk(self.client.get(reverse("events:open-cal")), 403)
 
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         self.assertOk(self.client.get(reverse("events:open-cal")))
 
@@ -1462,23 +1388,20 @@ class EventListBasicViewTest(ViewTestCase):
         # By default, user should not have permission to view events
         self.assertOk(self.client.get(reverse('events:unreviewed')), 403)
 
-        permission = Permission.objects.get(codename="review_event")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="review_event"))
 
         mark(self.e, approved=True)
         mark(self.e2, approved=True)
         self.e.save()
         self.e2.save()
 
-        # Run generic tests
         self.generic_list('events:unreviewed')
 
     def test_unreviewed_cal(self):
         # By default, should not have permission to view
         self.assertOk(self.client.get(reverse("events:unreviewed-cal")), 403)
 
-        permission = Permission.objects.get(codename="review_event")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="review_event"))
         # The old address opens the members' calendar, which takes view_events as well (calendars plan, phase 8)
         self.assertOk(self.client.get(reverse("events:unreviewed-cal")), 403)
         self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
@@ -1488,8 +1411,7 @@ class EventListBasicViewTest(ViewTestCase):
     def test_old_billing_lists_redirect(self):
         # The billing lists became the finance app's Billing page. Their old addresses, with or without dates, and
         # their calendars, open the matching tab.
-        permission = Permission.objects.get(codename="bill_event")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="bill_event"))
         billing = reverse('finance:billing')
         for old, tab in (('unbilled', 'ready'), ('unbilledsemester', 'ready#bulk'),
                          ('unpaid', 'waiting-on-client'), ('workday', 'create-isd'),
@@ -1503,8 +1425,7 @@ class EventListBasicViewTest(ViewTestCase):
         # By default, user should not have permission to view events
         self.assertOk(self.client.get(reverse('events:closed')), 403)
 
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         mark(self.e, closed=True)
         mark(self.e2, closed=True)
@@ -1513,15 +1434,13 @@ class EventListBasicViewTest(ViewTestCase):
         self.e2.save()
         self.e2019.save()
 
-        # Run generic tests
         self.generic_list('events:closed')
 
     def test_closed_cal(self):
         # By default, should not have permission to view
         self.assertOk(self.client.get(reverse("events:closed-cal")), 403)
 
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         self.assertOk(self.client.get(reverse("events:closed-cal")))
 
@@ -1529,8 +1448,7 @@ class EventListBasicViewTest(ViewTestCase):
         # By default, user should not have permission to view events
         self.assertOk(self.client.get(reverse('events:all')), 403)
 
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         # Without approve permission, non-approved events won't appear
         mark(self.e, approved=True)
@@ -1540,15 +1458,13 @@ class EventListBasicViewTest(ViewTestCase):
         self.e2.save()
         self.e2019.save()
 
-        # Run generic tests
         self.generic_list('events:all')
 
     def test_all_cal(self):
         # By default, should not have permission to view
         self.assertOk(self.client.get(reverse("events:all-cal")), 403)
 
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         self.assertOk(self.client.get(reverse("events:all-cal")))
 
@@ -1556,7 +1472,7 @@ class EventListBasicViewTest(ViewTestCase):
     def test_ical_generation(self, now):  # the clock held, as each file carries the second it was made
         # 11:59 and midnight in Worcester. In UTC, so the file names no time zone it would then have to describe
         start, end = b'20191231T165900Z', b'20200101T050000Z'
-        
+
         # Test with no attendees
         now = timezone.now().strftime('%Y%m%dT%H%M%SZ').encode('utf-8')
         expected = b'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//WPI Lens and Lights//LNLDB//EN\r\n' \
@@ -1604,7 +1520,7 @@ class EventIndices(ViewTestCase):
     def test_the_old_landing_page_is_gone(self):
         self.assertEqual(self.client.get("/welcome/").status_code, 404)
 
-    def test_admin(self):
+    def test_home_opens(self):
         self.assertOk(self.client.get(reverse("home")))
 
     def test_survey_dashboard(self):
@@ -1627,8 +1543,7 @@ class EventIndices(ViewTestCase):
         # By default, user should not have permission to view the dashboard
         self.assertOk(self.client.get(reverse("survey-dashboard")), 403)
 
-        permission = Permission.objects.get(codename="view_posteventsurveyresults")
-        self.user.user_permissions.add(permission)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_posteventsurveyresults"))
 
         self.assertOk(self.client.get(reverse("survey-dashboard")))
 
@@ -1705,7 +1620,6 @@ class LookupTests(ViewTestCase):
         org.user_in_charge = self.user
         org.save()
 
-        # Test get_query with valid query
         self.assertIn(org, list(lookup.get_query('LNL', request)))
         self.assertIn(org, list(lookup_limited.get_query('LNL', request)))
 
@@ -1818,7 +1732,6 @@ class EventPageWordsTests(ViewTestCase):
                           'view_event_reports', 'edit_event_groups')))
 
     def test_a_declined_event_is_not_said_to_be_canceled_or_closed(self):
-        from events.states import State
         declined = Event2019Factory.create(event_name="Spring Gala", state=State.DECLINED)
         page = self.client.get(reverse('events:detail', args=[declined.pk]))
         self.assertContains(page, '<th scope="row">Declined</th>', html=True)
@@ -1846,9 +1759,7 @@ class EventPageWordsTests(ViewTestCase):
         page = self.client.get(reverse('events:detail', args=[event.pk]))
         self.assertContains(page, '<a href="tel:(508) 555-0100">(508) 555-0100</a>', html=True)
 
-    def test_no_table_heads_nothing(self):
-        from events.models import Program
-        from events.states import State
+    def test_an_empty_table_has_no_header_row(self):
         event = Event2019Factory.create(event_name="Spring Gala", state=State.HAPPENED)
         page = self.client.get(reverse('events:detail', args=[event.pk]))
         self.assertContains(page, '<p class="lnl-empty">No files yet.</p>', html=True)
@@ -1861,7 +1772,7 @@ class EventPageWordsTests(ViewTestCase):
         page = self.client.get(reverse('events:review', args=[event.pk]))
         self.assertContains(page, '<p class="lnl-empty">No hours yet.</p>', html=True)
         self.assertNotContains(page, '<th scope="col" class="lnl-num">Hours</th>', html=True)
-        program = Program.objects.create(name="Winter Carnival")
+        program = models.Program.objects.create(name="Winter Carnival")
         program.groups.create(name="Main stage")
         page = self.client.get(reverse('events:program', args=[program.pk]))
         self.assertContains(page, '<p class="lnl-empty lnl-section">No events yet.</p>', html=True)

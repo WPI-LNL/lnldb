@@ -52,7 +52,6 @@ class Call:
     job: str
     start: datetime.datetime
     end: datetime.datetime
-    key: str  # unused: it told a person's calls apart on their own calendar feed, which is gone (calendar-feed.md)
     note: str = ''
     #: Whether they have a time of their own (a call time, or a stagehand's late arrival), rather than the event's start.
     called: bool = False
@@ -87,8 +86,7 @@ def calls_of(user, since):
             event=event, job='Stagehand' if signed_up else row.job, note=row.note if signed_up else '', signed_up=signed_up,
             start=call_time or min([part.start for part in theirs] or [event.datetime_start, *(p.start for p in whole)]),
             end=leaves or max([part.end for part in theirs] or [event.datetime_end, *(p.end for p in whole)]),
-            called=call_time is not None, leaves_early=leaves is not None, parts=theirs or whole,
-            key='%s%d' % ('signup' if signed_up else 'position', row.pk)))
+            called=call_time is not None, leaves_early=leaves is not None, parts=theirs or whole))
     return sorted(found, key=lambda call: call.start)
 
 

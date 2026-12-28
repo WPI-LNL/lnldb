@@ -24,6 +24,7 @@ from django.urls.base import reverse
 from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 
+from events.models import BaseEvent
 from finance.billing import (bill_closed, bill_covered, bills_paid_from, mark_paid_on_settling, payment_offer,
                              unpay_uncovered)
 from finance.calculators import latest_bill
@@ -268,20 +269,12 @@ def _report_import(request, result, dry_run=False):
             % ", ".join(h.replace('_', ' ').title() for h in result.unmapped_headers))
 
 
-def _clear_staged(request):
-    """ Drop whatever upload was waiting for confirmation, file and all. """
-    staged = request.session.pop(STAGED_SESSION_KEY, None)
-    if staged:
-        discard_staged(staged.get('token'))
-    return staged
-
-
-def _clear_staged_orders(request):
-    """ Drop a purchase order report waiting for its review page, file and all. """
-    staged = request.session.pop(PO_STAGED_SESSION_KEY, None)
-    if staged:
-        discard_staged(staged.get('token'))
-    return staged
+def _clear_staged(request, *keys):
+    """ Drop the uploads staged under the session ``keys``, files and all. """
+    for key in keys:
+        staged = request.session.pop(key, None)
+        if staged:
+            discard_staged(staged.get('token'))
 
 
 def _after_import(request):
@@ -362,8 +355,7 @@ def upload(request):
     dry_run = form.cleaned_data.get('dry_run')
 
     # A second upload replaces the first rather than leaving it on disk.
-    _clear_staged(request)
-    _clear_staged_orders(request)
+    _clear_staged(request, STAGED_SESSION_KEY, PO_STAGED_SESSION_KEY)
     purge_stale_staged()
 
     sorted_files = _sort_uploads(request, form.cleaned_data['csv_file'])
@@ -398,7 +390,7 @@ def upload(request):
         result = import_workday_export(upload_file, user=request.user,
                                        filename=upload_file.name, dry_run=True)
     except ImportError_ as exc:
-        _clear_staged_orders(request)
+        _clear_staged(request, PO_STAGED_SESSION_KEY)
         messages.error(request, str(exc))
         return HttpResponseRedirect(redirect_to)
 
@@ -464,8 +456,7 @@ def upload_confirm(request):
     staged = request.session.get(STAGED_SESSION_KEY) or {}
 
     if request.POST.get('cancel'):
-        _clear_staged(request)
-        _clear_staged_orders(request)
+        _clear_staged(request, STAGED_SESSION_KEY, PO_STAGED_SESSION_KEY)
         messages.info(request, "Import canceled. Nothing was added.")
         return HttpResponseRedirect(redirect_to)
 
@@ -473,8 +464,7 @@ def upload_confirm(request):
     if handle is None:
         # Staged files expire, and a confirmation left open overnight is
         # exactly the one that should not quietly import itself in the morning.
-        _clear_staged(request)
-        _clear_staged_orders(request)
+        _clear_staged(request, STAGED_SESSION_KEY, PO_STAGED_SESSION_KEY)
         messages.error(request, "That upload is no longer waiting to be imported. "
                                 "Upload the file again.")
         return HttpResponseRedirect(redirect_to)
@@ -484,8 +474,7 @@ def upload_confirm(request):
             result = import_workday_export(handle, user=request.user,
                                            filename=staged.get('filename', ''))
     except ImportError_ as exc:
-        _clear_staged(request)
-        _clear_staged_orders(request)
+        _clear_staged(request, STAGED_SESSION_KEY, PO_STAGED_SESSION_KEY)
         messages.error(request, str(exc))
         return HttpResponseRedirect(redirect_to)
     except IntegrityError:
@@ -494,7 +483,7 @@ def upload_confirm(request):
                                 "nothing was added twice.")
         return HttpResponseRedirect(redirect_to)
 
-    _clear_staged(request)
+    _clear_staged(request, STAGED_SESSION_KEY)
     _report_import(request, result)
     return _after_import(request)
 
@@ -533,13 +522,13 @@ def po_review(request):
     staged = request.session.get(PO_STAGED_SESSION_KEY) or {}
 
     if request.method == 'POST' and request.POST.get('cancel'):
-        _clear_staged_orders(request)
+        _clear_staged(request, PO_STAGED_SESSION_KEY)
         messages.info(request, "Nothing was encumbered.")
         return HttpResponseRedirect(redirect_to)
 
     handle = read_staged(staged.get('token'))
     if handle is None:
-        _clear_staged_orders(request)
+        _clear_staged(request, PO_STAGED_SESSION_KEY)
         messages.error(request, "That purchase order report is no longer waiting to be reviewed. "
                                 "Upload it again.")
         return HttpResponseRedirect(redirect_to)
@@ -547,7 +536,7 @@ def po_review(request):
     try:
         po_file = read_purchase_orders(handle, staged.get('filename', ''))
     except ImportError_ as exc:
-        _clear_staged_orders(request)
+        _clear_staged(request, PO_STAGED_SESSION_KEY)
         messages.error(request, str(exc))
         return HttpResponseRedirect(redirect_to)
     if request.method == 'POST':
@@ -615,7 +604,7 @@ def _apply_ticked(request, review):
                                 "now shows what is left.")
         return reverse('finance:po-review')
 
-    _clear_staged_orders(request)
+    _clear_staged(request, PO_STAGED_SESSION_KEY)
     messages.success(request, result.summary())
     # Ticks for lines that need nothing now, settled or encumbered elsewhere
     # since the page was drawn, named as the page showed them: each group
@@ -634,8 +623,6 @@ def _apply_ticked(request, review):
 
 def _event_and_bill(pk):
     """ The event with this key and its newest bill, each ``None`` when there is none. """
-    from events.models import BaseEvent
-
     event = BaseEvent.objects.filter(pk=pk).prefetch_related('billings', 'multibillings').first()
     return event, latest_bill(event) if event is not None else None
 
@@ -1471,7 +1458,7 @@ def bulk_match_encumbrance(request):
         messages.info(request, "Nothing was left to settle on the selected lines.")
         return _back_to_queue(request)
 
-    reserved = entry.amount
+    encumbered_before = entry.amount
     can_settle = request.user.has_perm('finance.settle_subledger')
     covered, settled, refused, untouched = [], 0, [], []
     exhausted, stretched = False, None
@@ -1514,7 +1501,7 @@ def bulk_match_encumbrance(request):
                 dollars(total), len(covered), '' if len(covered) == 1 else 's',
                 " and settled %s" % settled if settled else '',
                 "The encumbrance is now closed." if exhausted else
-                "%s stays encumbered." % dollars(abs(money(reserved)) - total)))
+                "%s stays encumbered." % dollars(abs(money(encumbered_before)) - total)))
     _say_ran_short(request, entry, [txn for txn, _ in covered], stretched, untouched)
     say_refused(request, refused, cause='encumbrance', words=lambda exc: " ".join(exc.messages))
     return _back_to_queue(request)

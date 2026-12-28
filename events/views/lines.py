@@ -84,6 +84,6 @@ def _books_projection(event):
 
 @login_required
 def requests(request, id):
-    """The old What's-needed page, now part of the services page."""
+    """The old address of the What's-needed page, which is part of the services page."""
     return HttpResponseRedirect(reverse('events:services', args=[id]))
 

@@ -29,6 +29,7 @@ from django.urls.base import reverse
 from django.views.decorators.http import require_POST
 
 import reversion
+from events.models import BaseEvent
 from finance.checks import record_overrides
 from finance.downloads import csv_response
 from finance.filters import FilterState, back_to, filter_context, get_filter_state
@@ -336,8 +337,6 @@ def ledger(request):
 
 def _event_filter(raw):
     """ The event an ``?event=<pk>`` names, or ``None`` for anything else. """
-    from events.models import BaseEvent
-
     pk = row_id(raw)
     return BaseEvent.objects.filter(pk=pk).first() if pk is not None else None
 

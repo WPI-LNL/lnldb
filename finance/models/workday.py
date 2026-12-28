@@ -156,7 +156,7 @@ class AccountLine:
         that side is the direction that would breach the isolation rule.
         """
         match = self.matched_partition_code
-        return bool(match and match.get('crossing_requires_reason'))
+        return bool(match and match['crossing_requires_reason'])
 
     @property
     def partition_code_label(self):
@@ -331,10 +331,7 @@ class WorkdayTransaction(AccountLine, models.Model):
         nothing; naming the document type at least says what kind of movement
         it is, and the memo carries the rest.
         """
-        named = self.supplier or self.employee
-        if named:
-            return named
-        return self.document_type or ''
+        return self.supplier or self.employee or self.document_type
 
     @property
     def fiscal_year(self):

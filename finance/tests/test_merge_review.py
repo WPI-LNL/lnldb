@@ -39,15 +39,15 @@ from finance.forms import AllocationForm
 from finance.importers import ImportError_, _read_csv, import_workday_export
 from finance.lookups import EventLookup
 from finance.models import (Billing, FinanceSettings, FRLineItem, FundingRequest, MultiBilling, MultiBillingEmail,
-                            ParsedTransaction, ProjectTag, TransactionStatus, _cached, changes_client_type, local_day,
-                            reset_finance_cache, started_between)
+                            ParsedTransaction, ProjectTag, TransactionStatus, _cached, changes_client_type,
+                            fiscal_year_start_month, local_day, reset_finance_cache, started_between)
 from finance.reports import csv_cell
 from finance.suggestions import _event_label
 from finance.tests.test_billing import multibill, priced_event
 from finance.tests.test_billing_page import bill as make_bill
 from finance.tests.test_billing_page import show
 from finance.tests.test_views import CSV_HEADER, CSV_ROW, FinanceViewTestCase
-from finance.tests.util import category, fund, revenue_source
+from finance.tests.util import category, encumbrance, fund, revenue_source
 from finance import multibill_invoice
 
 SEP = datetime.date(2025, 9, 15)
@@ -110,7 +110,7 @@ class Entry:
 
 
 class MessagesAreEscapedTests(FinanceViewTestCase):
-    """ #1: a client's event name reached the Treasurer's page as markup. """
+    """ A client's event name reached the Treasurer's page as markup. """
 
     def setUp(self):
         super().setUp()
@@ -132,7 +132,7 @@ class MessagesAreEscapedTests(FinanceViewTestCase):
 
 
 class SettingsCacheTests(TestCase):
-    """ #2: the signals that clear the cache were gone once Django started with DEBUG off. """
+    """ The signals that clear the cache were gone once Django started with DEBUG off. """
 
     def tearDown(self):
         reset_finance_cache()
@@ -145,7 +145,6 @@ class SettingsCacheTests(TestCase):
 
     def test_saving_a_row_changes_what_is_read(self):
         settings_row = FinanceSettings.objects.get(pk=1)
-        from finance.models import fiscal_year_start_month
         self.assertEqual(fiscal_year_start_month(), settings_row.fiscal_year_start_month)
         settings_row.fiscal_year_start_month = 3
         settings_row.save()
@@ -160,7 +159,7 @@ class SettingsCacheTests(TestCase):
 
 
 class SavedValuesStayOnOfferTests(Entry, FinanceViewTestCase):
-    """ #3: something retired since was dropped by the next save of the entry. """
+    """ Something retired since was dropped by the next save of the entry. """
 
     def setUp(self):
         super().setUp()
@@ -220,7 +219,7 @@ class SavedValuesStayOnOfferTests(Entry, FinanceViewTestCase):
 
 class BlankSplitRowsTests(FinanceViewTestCase):
     """
-    Found while testing #3. Blank rows are drawn with the fund and category
+    Blank rows are drawn with the fund and category
     filled in, and a posted form isn't, so an unused row refused the save.
     """
 
@@ -248,7 +247,7 @@ class BlankSplitRowsTests(FinanceViewTestCase):
 
 
 class ClosedRequestTests(Entry, FinanceViewTestCase):
-    """ #7: closing a request after SGA paid froze every entry charged to it. """
+    """ Closing a request after SGA paid froze every entry charged to it. """
 
     def setUp(self):
         super().setUp()
@@ -278,7 +277,7 @@ class ClosedRequestTests(Entry, FinanceViewTestCase):
 
 class BulkDrawUndoTests(FinanceViewTestCase):
     """
-    #4: undoing a bulk draw's last line brought the whole encumbrance back.
+    Undoing a bulk draw's last line brought the whole encumbrance back.
 
     ``RevisionMiddleware`` makes the whole request one revision, so the line's
     history can't say what it held before the last draw. These go through the
@@ -288,7 +287,6 @@ class BulkDrawUndoTests(FinanceViewTestCase):
     def setUp(self):
         super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
-        from finance.tests.util import encumbrance
         self.header = encumbrance('Kit build', datetime.date(2025, 8, 1))
         # In a revision, as the form writes one: undoing reads this history.
         with reversion.create_revision():
@@ -346,7 +344,7 @@ class BulkDrawUndoTests(FinanceViewTestCase):
 
 
 class EventDatesTests(FinanceViewTestCase):
-    """ #5 and #15: an evening show is the next day in UTC, and MySQL needs help with __date. """
+    """ An evening show is the next day in UTC, and MySQL needs help with __date. """
 
     def setUp(self):
         super().setUp()
@@ -388,7 +386,7 @@ class EventDatesTests(FinanceViewTestCase):
 
 
 class DashboardSpendingTests(Entry, FinanceViewTestCase):
-    """ #6: money only encumbered was on the dashboard as spent. """
+    """ Money only encumbered was on the dashboard as spent. """
 
     def setUp(self):
         super().setUp()
@@ -416,7 +414,7 @@ class DashboardSpendingTests(Entry, FinanceViewTestCase):
 
 
 class DeletingABillWithAnISDTests(FinanceViewTestCase):
-    """ #8: the deleted bill's ISD left the worktag form locked, with no way to unlock it. """
+    """ The deleted bill's ISD left the worktag form locked, with no way to unlock it. """
 
     def setUp(self):
         super().setUp()
@@ -489,7 +487,7 @@ class DeletingABillWithAnISDTests(FinanceViewTestCase):
 
 
 class CrossYearOnTheSplitPageTests(Entry, FinanceViewTestCase):
-    """ #9: the split page insisted on a tick box it did not have. """
+    """ The split page insisted on a tick box it did not have. """
 
     def setUp(self):
         super().setUp()
@@ -512,7 +510,7 @@ class CrossYearOnTheSplitPageTests(Entry, FinanceViewTestCase):
 
 
 class OfficerPermissionsTests(TestCase):
-    """ #10: nothing gave the finance permissions to an Officer on an existing database. """
+    """ Nothing gave the finance permissions to an Officer on an existing database. """
 
     def setUp(self):
         self.migration = importlib.import_module('finance.migrations.0006_officer_finance_permissions')
@@ -571,7 +569,7 @@ class OfficerPermissionsTests(TestCase):
 
 
 class BillingInTheMenuTests(FinanceViewTestCase):
-    """ #10: the old Billing links are gone, so this menu has to reach whoever bills. """
+    """ The old Billing links are gone, so this menu has to reach whoever bills. """
 
     def menu(self):
         """ The Finance tabs in the app shell's tab row (data/navigation.py). """
@@ -586,7 +584,7 @@ class BillingInTheMenuTests(FinanceViewTestCase):
 
 class ClientWorktagOnFileTests(FinanceViewTestCase):
     """
-    #11: one show paid from elsewhere moved the client between Student Org and
+    One show paid from elsewhere moved the client between Student Org and
     Department. The form still keeps the rest of what the client sends on file,
     which is what the billing plan decided.
     """
@@ -634,7 +632,7 @@ class ClientWorktagOnFileTests(FinanceViewTestCase):
 
 
 class EmailRecipientsTests(TestCase):
-    """ #12: the bill's own Bill to could not be chosen as who the email goes to. """
+    """ The bill's own Bill to could not be chosen as who the email goes to. """
 
     def setUp(self):
         self.club = OrgFactory(name='Attached club', exec_email='club@wpi.edu')
@@ -661,7 +659,7 @@ class EmailRecipientsTests(TestCase):
 
 
 class InvoiceTotalTests(TestCase):
-    """ #13: a re-sent invoice printed today's prices, not the figure the client was given. """
+    """ A re-sent invoice printed today's prices, not the figure the client was given. """
 
     def setUp(self):
         self.film = priced_event('Film', '500.00')
@@ -710,7 +708,7 @@ class InvoiceTotalTests(TestCase):
 
 
 class FirstSendingTests(FinanceViewTestCase):
-    """ #13: the first email is the moment the figure reaches the client, so it has to be saved. """
+    """ The first email is the moment the figure reaches the client, so it has to be saved. """
 
     def test_the_first_email_saves_what_it_says(self):
         self.grant('bill_event')
@@ -730,7 +728,7 @@ class FirstSendingTests(FinanceViewTestCase):
 
 
 class FormulaCellsTests(Entry, FinanceViewTestCase):
-    """ #14: a client's event name reached Excel as a formula. """
+    """ A client's event name reached Excel as a formula. """
 
     def test_text_that_would_run_gets_an_apostrophe(self):
         for text in ('=HYPERLINK("http://evil","Open")', '+1+1', '@SUM(A1)', '-2+3', '\tx'):

@@ -35,6 +35,7 @@ from finance.tests.test_billing_page import TODAY, bill, days_ago, multibill, se
 from finance.tests.test_revenue_sources import MAIN, CacheResetMixin, event_income
 from finance.tests.test_views import FinanceViewTestCase
 from finance.tests.util import fund
+from finance.views.detail import _multibill_rows
 
 
 def payment(number, amount, date, memo='Lens and Lights services for something else'):
@@ -257,7 +258,6 @@ class SplitMarkPaidTests(CacheResetMixin, FinanceViewTestCase):
 
     def test_a_show_with_no_share_gets_no_row(self):
         """ A slice cannot be $0, so a $0 show's row could only be refused. """
-        from finance.views.detail import _multibill_rows
         free = show('Free Film', start=days_ago(40))
         self.bill.events.add(free)
         shares = {self.films[0].pk: Decimal('300.00'), self.films[1].pk: ZERO, free.pk: ZERO}

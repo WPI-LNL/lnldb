@@ -503,7 +503,7 @@ class FundSourceSelect(forms.Select):
         """
         option = super().create_option(name, value, *args, **kwargs)
         fund = getattr(value, 'instance', None)
-        if fund is not None and getattr(fund, 'draws_on', ''):
+        if fund is not None and fund.draws_on:
             option['attrs']['data-requires-fr'] = '1'
             option['attrs']['data-draws-on'] = fund.draws_on
         return option

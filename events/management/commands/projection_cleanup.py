@@ -66,10 +66,9 @@ class Command(BaseCommand):
             writer = csv.writer(out)
             writer.writerow(COLUMNS)
             for event in candidates():
-                client = getattr(event, 'org_to_be_billed', None) or ''
-                day = timezone.localtime(event.datetime_start).date() if event.datetime_start else ''
+                day = timezone.localtime(event.datetime_start).date()
                 writer.writerow([event.pk, day, csv_cell(event.event_name), event.kind, services_of(event),
-                                 csv_cell(str(client)), '', version_of(event)])
+                                 csv_cell(str(event.org_to_be_billed or '')), '', version_of(event)])
                 count += 1
         self.stdout.write("Listed %d events in %s. Put an x in the move column of each film, then run move." % (
             count, file))

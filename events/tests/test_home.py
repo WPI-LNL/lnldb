@@ -16,11 +16,10 @@ from accounts.models import MembershipSettings, Officer
 from projection.models import FilmShowing, Night, PITLevel
 from data.models import HomeSection
 from events import home, terms
-from events.models import CCReport, Category, CrewAttendanceRecord, EventKind, Hours
+from events.models import BaseEvent, CCReport, Category, CrewAttendanceRecord, EventKind, Hours, Term
 from events.states import State
 from events.visibility import Visibility
 from meetings.models import Meeting, MeetingAnnounce, MeetingType, TargetEmailList
-from events.models import BaseEvent
 from events.progress import next_step, tab_flags
 from events.tests.generators import (crew_row, LeadFactory, Event2019Factory, OrgFactory, ServiceFactory,
                                      ServiceInstanceFactory, UserFactory)
@@ -39,9 +38,12 @@ def _keys(user):
     return [s.key for s in home.build(user)]
 
 
+def _section(user, key):
+    return [s for s in home.build(user) if s.key == key][0]
+
+
 def _only_term_around_now(test):
     """ The one teaching term, around today, so the term section shows on any date, not only while the seeded terms run. """
-    from events.models import Term
     Term.objects.all().delete()
     today = timezone.localdate()
     Term.objects.create(term='A', year=today.year, classes_start=today - timedelta(days=10),
@@ -86,7 +88,7 @@ class HomeTests(TestCase):
                                  datetime_end=self.now - timedelta(hours=5))
         event.occurrences.create(name='Strike', start=self.now + timedelta(hours=1), end=self.now + timedelta(hours=3))
         LeadFactory(event=event, crew_chief=user)
-        rows = [s for s in home.build(user) if s.key == 'next'][0].rows
+        rows = _section(user, 'next').rows
         self.assertEqual([row['event'].event_name for row in rows], ['Struck later'])
 
     def test_next_events_shows_chief_and_crew_roles(self):
@@ -98,7 +100,7 @@ class HomeTests(TestCase):
                                   datetime_end=self.now + timedelta(days=2, hours=3))
         Hours.objects.create(event=crewed, user=user)
         Event2019Factory(event_name='Canceled', approved=True, cancelled=True)
-        rows = [s for s in home.build(user) if s.key == 'next'][0].rows
+        rows = _section(user, 'next').rows
         self.assertEqual([(r['event'].event_name, r['role']) for r in rows], [('Chiefed', 'Crew chief'), ('Crewed', 'Crew')])
 
     def test_report_owed_until_written(self):
@@ -108,7 +110,7 @@ class HomeTests(TestCase):
                                  datetime_end=self.now - timedelta(days=2) + timedelta(hours=3))
         LeadFactory(event=event, crew_chief=user)
         Hours.objects.create(event=event, user=user, hours=3)
-        owed = [s for s in home.build(user) if s.key == 'owed'][0].rows
+        owed = _section(user, 'owed').rows
         self.assertEqual([(r['event'].event_name, bool(r['report']), r['hours']) for r in owed], [('Done', True, False)])
         CCReport.objects.create(event=event, crew_chief=user, report='Everything went to plan tonight.')
         self.assertNotIn('owed', _keys(user))
@@ -127,7 +129,7 @@ class HomeTests(TestCase):
         Event2019Factory(event_name='Sooner', datetime_start=self.now + timedelta(days=1),
                                   datetime_end=self.now + timedelta(days=1, hours=2))
         Event2019Factory(event_name='Approved', approved=True)
-        section = [s for s in home.build(user) if s.key == 'approve'][0]
+        section = _section(user, 'approve')
         self.assertEqual([e.event_name for e in section.rows], ['Sooner', 'Later'])
 
     def test_crew_without_permissions_see_no_tallies(self):
@@ -137,7 +139,7 @@ class HomeTests(TestCase):
         user = _member('review_event')
         Event2019Factory(approved=True, datetime_start=self.now - timedelta(days=3),
                          datetime_end=self.now - timedelta(days=3) + timedelta(hours=2))
-        money = [s for s in home.build(user) if s.key == 'money'][0]
+        money = _section(user, 'money')
         self.assertEqual(money.counts[0][:2], ('Waiting for billing review', 1))
 
     def test_home_page_renders(self):
@@ -244,7 +246,7 @@ class RoleSectionTests(TestCase):
                          ['Treasurer', 'Treasurer', None])
 
 
-class NewHomeSectionTests(TestCase):
+class MeetingTermAndCheckInSectionTests(TestCase):
     def setUp(self):
         terms.forget()  # see HomeSectionAdminTests.setUp
         self.now = timezone.now()
@@ -256,11 +258,11 @@ class NewHomeSectionTests(TestCase):
         Meeting.objects.create(meeting_type=self.general, datetime=self.now + timedelta(days=3))
         Meeting.objects.create(meeting_type=self.exec_board, datetime=self.now + timedelta(days=2))
         Meeting.objects.create(meeting_type=self.general, datetime=self.now + timedelta(days=30))
-        rows = [s for s in home.build(_member()) if s.key == 'meeting'][0].rows
+        rows = _section(_member(), 'meeting').rows
         self.assertEqual([r['meeting'].meeting_type for r in rows], [self.general])
         for kind, shown in ((self.exec_board, [self.exec_board]), (None, [self.exec_board, self.general])):
             MembershipSettings.objects.update(meeting_type=kind)
-            rows = [s for s in home.build(_member()) if s.key == 'meeting'][0].rows
+            rows = _section(_member(), 'meeting').rows
             self.assertEqual([r['meeting'].meeting_type for r in rows], shown)
 
     def test_next_meeting_follows_the_kinds_you_attend(self):
@@ -269,15 +271,13 @@ class NewHomeSectionTests(TestCase):
         past.attendance.add(user)
         Meeting.objects.create(meeting_type=self.general, datetime=self.now + timedelta(days=3))
         Meeting.objects.create(meeting_type=self.exec_board, datetime=self.now + timedelta(days=2))
-        rows = [s for s in home.build(user) if s.key == 'meeting'][0].rows
+        rows = _section(user, 'meeting').rows
         self.assertEqual([r['meeting'].meeting_type for r in rows], [self.exec_board])
 
     def test_no_meeting_section_without_a_meeting(self):
         self.assertNotIn('meeting', _keys(_member()))
 
     def test_no_term_section_when_no_term_covers_today(self):
-        from events import terms
-        from events.models import Term
         Term.objects.all().delete()
         terms.forget()
         self.addCleanup(terms.forget)
@@ -291,7 +291,7 @@ class NewHomeSectionTests(TestCase):
         Hours.objects.create(event=event, user=user, hours=2.5)
         meeting = Meeting.objects.create(meeting_type=self.general, datetime=self.now - timedelta(hours=1))
         meeting.attendance.add(user)
-        term = [s for s in home.build(user) if s.key == 'term'][0]
+        term = _section(user, 'term')
         self.assertEqual([n for label, n, url in term.counts], [1, 2.5, 1])
         with self.assertNumQueries(3):  # their events and hours, which kind of meeting counts, and their meetings
             home._this_term(user, self.now)
@@ -302,7 +302,7 @@ class NewHomeSectionTests(TestCase):
         event = Event2019Factory(approved=True, datetime_start=self.now - timedelta(hours=1),
                                  datetime_end=self.now + timedelta(hours=2))
         LeadFactory(event=event, crew_chief=_member())
-        bar = [s for s in home.build(user) if s.key == 'checkin'][0]
+        bar = _section(user, 'checkin')
         self.assertEqual(bar.place, 'banner')
         self.assertEqual(bar.rows[0]['events'], [event])
 
@@ -310,10 +310,10 @@ class NewHomeSectionTests(TestCase):
         user = _member()
         event = Event2019Factory(approved=True)
         CrewAttendanceRecord.objects.create(user=user, event=event)
-        bar = [s for s in home.build(user) if s.key == 'checkin'][0]
+        bar = _section(user, 'checkin')
         self.assertEqual(bar.rows[0], {'checked_in': event})
 
-    def test_home_page_draws_the_new_sections(self):
+    def test_home_page_draws_them(self):
         _only_term_around_now(self)
         user = _member()
         user.onboarded = True
@@ -395,8 +395,7 @@ class PresidentAndVPSectionTests(TestCase):
         self.client.force_login(someone)
         self.assertContains(self.client.get(reverse('home')),
                             '<p class="lnl-role-title" id="home-role-title-1">Repeater Manager</p>', html=True)
-        counts = section.counts
-        self.assertEqual([(label, n) for label, n, url in counts][:4],
+        self.assertEqual([(label, n) for label, n, url in section.counts][:4],
                          [("Members' radios to approve", 0), ('Out of the charger', 1), ('Missing from the charger', 1),
                           ('Radio IDs two share', 1)])
 
@@ -523,7 +522,6 @@ class HeadProjectionistSectionTests(TestCase):
                          [('Bare', ['poster', 'release year', 'runtime', 'rating']), ('A film to choose', ['title'])])
 
     def test_a_film_on_a_hidden_night_is_not_named(self):
-        from events.visibility import Visibility
         hidden = self._showing('Secret screening', 5)
         BaseEvent.objects.filter(night__film_showing=hidden).update(visibility=Visibility.OFFICERS)
         self.assertEqual(_section(self.hp, 'film-details').rows, [])
@@ -701,9 +699,6 @@ class OtherOfficerSectionTests(TestCase):
                      'The scheduled jobs have stopped', 'Members missing details', 'No WPI ID'):
             self.assertContains(response, text)
 
-
-def _section(user, key):
-    return [s for s in home.build(user) if s.key == key][0]
 
 
 class HiddenEventTests(TestCase):

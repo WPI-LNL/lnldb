@@ -8,8 +8,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data.tests.util import ViewTestCase
-from events import interest
-from events.models import Category, CrewSignup, EventKind, Position, PositionInterest
+from events import calls, copying, interest
+from events.models import CallChoice, Category, CrewCall, CrewSignup, EventGroup, EventKind, Position, PositionInterest
 from events.states import State
 
 from .generators import crew_row, Event2019Factory, ServiceFactory, ServiceInstanceFactory, UserFactory
@@ -59,8 +59,6 @@ class InterestTests(ViewTestCase):
         self.assertRedirects(self.client.get(self.page), self.page + '?projection=only', fetch_redirect_response=False)
 
     def test_an_event_in_a_call_asks_for_its_chiefs_there(self):
-        from events import calls
-        from events.models import CallChoice, CrewCall
         sound, lighting = [Category.objects.create(name=name) for name in ('Example one', 'Example two')]
         crew_row(event=self.event, roles=['A1'])
         call = calls.start(UserFactory.create(), CrewCall(title='C term'))
@@ -137,8 +135,7 @@ class InterestTests(ViewTestCase):
         active, other = UserFactory.create(email='active@example.com', is_superuser=False), UserFactory.create()
         Group.objects.create(name='Active').user_set.add(active)
         for days in (-300, -20):
-            crew_row(event=self.show('Before', days, state=State.CLOSED), tier='chief',
-                                    person=active)
+            crew_row(event=self.show('Before', days, state=State.CLOSED), tier='chief', person=active)
         same_week = self.event.datetime_start
         busy = self.show('Other show', 0, datetime_start=same_week, datetime_end=same_week + DAY / 8)
         crew_row(event=busy, roles=['A1'], person=active)
@@ -272,8 +269,6 @@ class InterestTests(ViewTestCase):
         self.assertContains(self.client.get(page), 'Not posted')
 
     def test_a_groups_call_and_the_events_own_ask_for_their_own_departments(self):
-        from events import calls
-        from events.models import CallChoice, CrewCall, EventGroup
         sound, lighting = Category.objects.create(name='Sound'), Category.objects.create(name='Lighting')
         group = EventGroup.objects.create(name='Weekend')
         type(self.event).objects.filter(pk=self.event.pk).update(group=group)
@@ -358,7 +353,6 @@ class InterestTests(ViewTestCase):
         self.assertEqual(posting().to_post, [])
 
     def test_a_copy_is_posted_for_stagehands_only_with_its_crew(self):
-        from events import copying
         type(self.event).objects.filter(pk=self.event.pk).update(wants_stagehands=True, stagehands_wanted=3)
         event = type(self.event).objects.get(pk=self.event.pk)
         with_crew = copying.copy_event(event, 7, copying.What(), self.user)
@@ -402,8 +396,6 @@ class InterestTests(ViewTestCase):
         self.assertEqual(self.client.post(url, {'person': self.user.pk}).status_code, 403)
 
     def test_a_chief_for_each_booked_department_no_chief_covers(self):
-        from events.models import Category
-        from .generators import ServiceFactory, ServiceInstanceFactory
         sound, lighting = Category.objects.create(name='Sound'), Category.objects.create(name='Lighting')
         event = self.show('Concert', 5)
         for category in (sound, lighting):
@@ -413,8 +405,6 @@ class InterestTests(ViewTestCase):
         self.assertNotIn('Concert', [name for name, _ in self.offered()])
 
     def test_more_events_take_no_more_queries(self):
-        from events.models import Category
-        from .generators import ServiceFactory, ServiceInstanceFactory
         sound, lighting = Category.objects.create(name='Sound'), Category.objects.create(name='Lighting')
 
         def add(count):

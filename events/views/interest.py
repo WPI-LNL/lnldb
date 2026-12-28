@@ -71,9 +71,7 @@ def ask(request, position_id):
 def post_chief(request, event_id):
     """Post a crew chief an event is missing on Crew wanted, for the ``department`` sent (``interest.may_post``), and go
     back to the page it came from (``next``). Takes ``events.assign_positions`` on the event."""
-    event = get_object_or_404(BaseEvent, pk=event_id)
-    if not can_view(request.user, event) or not request.user.has_perm('events.assign_positions', event):
-        raise PermissionDenied
+    event = _for_posting(request, event_id)
     department = interest.department_from(request.POST.get('department'))
     if interest.may_post(event, department):
         set_revision_comment('Edited the crew: posted a crew chief', None)
@@ -86,7 +84,7 @@ def post_chief(request, event_id):
 
 
 def _for_posting(request, event_id):
-    """The event a posting page is about, once it is sure this person may post on it and it can still take crew."""
+    """The event a posting page is about, once it is sure this person may see it and change its crew."""
     event = get_object_or_404(BaseEvent, pk=event_id)
     if not can_view(request.user, event) or not request.user.has_perm('events.assign_positions', event):
         raise PermissionDenied

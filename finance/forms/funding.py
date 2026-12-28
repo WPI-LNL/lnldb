@@ -115,7 +115,7 @@ class FundingRequestForm(forms.ModelForm):
 
     def clean_owed_at_books_start(self):
         """ A blank is zero: nothing was owed before the books started. """
-        return self.cleaned_data.get('owed_at_books_start') or Decimal('0.00')
+        return self.cleaned_data.get('owed_at_books_start') or ZERO
 
 
 class FRLineItemForm(forms.ModelForm):
@@ -308,13 +308,9 @@ class BaseFRLineItemFormSet(LinesInlineFormSet):
         if self.is_budget:
             check_request_ids(((form.cleaned_data.get('number'), form.cleaned_data.get('name'))
                                for form in self._live_forms()), self.instance)
-        position = 0
-        for form in self.forms:
-            if not form.cleaned_data or form.cleaned_data.get('DELETE'):
-                continue
+        for position, form in enumerate(self._live_forms()):
             if form.cleaned_data.get('sort_order') in (None, ''):
                 form.instance.sort_order = position
-            position += 1
 
     def assign_categories(self, categories):
         """

@@ -127,7 +127,6 @@ class Command(BaseCommand):
             'the finance revenue-to-event linking can be tested against real names.')
 
     def add_arguments(self, parser):
-        """ Wire up the source, the window, and the clear/create pair. """
         parser.add_argument(
             '--fiscal-year', '-y', type=int, nargs='+', metavar='FY',
             help='Fiscal year(s) to fetch, e.g. "-y 2026" or "-y 2025 2026". '
@@ -223,11 +222,7 @@ class Command(BaseCommand):
         A 204 means the endpoint matched nothing. It has no body to read as
         JSON, so the status code is checked first.
         """
-        try:
-            import requests
-        except ImportError:  # pragma: no cover - requests is in requirements.txt
-            raise CommandError('The requests library is needed to read the API; '
-                               'use --file instead.') from None
+        import requests
 
         start, end = self._window(options)
         url = options['url'].rstrip('/') + '/api/v1/events'

@@ -116,7 +116,7 @@ class GroupReportTests(TestCase):
 
     def test_a_groups_report_is_read_only_by_its_author_or_who_sees_all_its_events(self):
         report = CCReport.objects.create(group=self.group, crew_chief=self.chief, report=WORDS)
-        reader = UserFactory.create(is_superuser=False)
+        reader = person()
         found = list(self.shows[0].submitted_reports)
         with mock.patch('events.groups.sees_all', return_value=False):
             self.assertEqual(reports.readable(reader, found), [])
@@ -216,7 +216,6 @@ class WritingTests(ViewTestCase):
 
     def test_a_report_says_what_its_author_was_chief_of(self):
         """So a reader knows which service it is about (#980)."""
-        from events.models import Category
         lead(self.user, event=self.event, departments=[Category.objects.create(name='Lighting')])
         lead(self.user, event=self.event, departments=[Category.objects.create(name='Sound')])
         report = CCReport.objects.create(event=self.event, crew_chief=self.user, report=WORDS, draft=False)
@@ -226,8 +225,6 @@ class WritingTests(ViewTestCase):
         self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])), '(Lighting, Sound)')
 
     def test_the_reports_of_an_event_ask_once_what_their_authors_were_chief_of(self):
-        from events.models import Category
-        from events.reports import with_departments
         sound = Category.objects.create(name='Sound')
 
         def add(count):
@@ -238,7 +235,7 @@ class WritingTests(ViewTestCase):
         add(2)
         gone = CCReport.objects.create(event=self.event, crew_chief=person(), report=WORDS, draft=False)
         with self.assertNumQueries(2):
-            found = with_departments(self.event.submitted_reports)
+            found = reports.with_departments(self.event.submitted_reports)
             self.assertEqual([report.departments for report in found], ['Sound', 'Sound', ''])
         # The same words as asking each report by itself.
         self.assertEqual([CCReport.objects.get(pk=report.pk).departments for report in found], ['Sound', 'Sound', ''])

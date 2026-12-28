@@ -446,9 +446,9 @@ class Loader:
         """Settings, and reference data matched by slug or code: the file's values are taken, missing rows made."""
         rows = self.books.sheets['settings.csv']
         if rows:
-            settings = finance.FinanceSettings._base_manager.first() or finance.FinanceSettings()
-            self.fill(settings, fmt.BY_NAME['settings.csv'], rows[0], skip=('id',))
-            settings.save()
+            config = finance.FinanceSettings._base_manager.first() or finance.FinanceSettings()
+            self.fill(config, fmt.BY_NAME['settings.csv'], rows[0], skip=('id',))
+            config.save()
             if not self.books.sheets['workday_funds.csv']:
                 self.mark_student_fund(_int(rows[0].get('student_org_workday_fund')))
         for name in REFERENCE[1:]:
@@ -648,8 +648,7 @@ class Loader:
             obj = sheet.model()
             self.fill(obj, sheet, row)
             objs.append(obj)
-            stamps.append({f.attname: getattr(obj, f.attname) for f in stamped
-                           if stamped and row.get(_column(sheet, f))})
+            stamps.append({f.attname: getattr(obj, f.attname) for f in stamped if row.get(_column(sheet, f))})
         if name == 'entries.csv':
             objs, stamps = _refunded_first(objs, stamps)
         for obj in objs:
@@ -1115,8 +1114,8 @@ class Loader:
         now.update({(figure, of): value for figure, of, value in fmt.entry_figures(by_fund, by_line, by_year)})
         for key, value in sorted(wanted.items()):
             figure, of = key
-            gated = (figure in ('rows',) or figure.startswith('sum of ')) and of in self.loaded or \
-                figure.startswith('entries by ')
+            gated = (((figure == 'rows' or figure.startswith('sum of ')) and of in self.loaded)
+                     or figure.startswith('entries by '))
             if gated and not _same_figure(now.get(key, '0'), value):
                 self.report.figures.append({'figure': figure, 'of': of, 'file': value, 'here': now.get(key, '')})
         for key in sorted(set(now) - set(wanted)):
@@ -1324,7 +1323,7 @@ def purge_staged(now=None):
     now = now or timezone.now()
     try:
         _dirs, files = private_storage().listdir(STAGING_DIR)
-    except (OSError, NotImplementedError, FileNotFoundError):
+    except (OSError, NotImplementedError):
         return
     for name in files:
         if _staged_too_long(name, now):

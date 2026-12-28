@@ -82,7 +82,7 @@ def percent(part, whole):
 
 
 # ---------------------------------------------------------------------------
-# Spending by LNL category (the original pie)
+# Spending by LNL category
 # ---------------------------------------------------------------------------
 
 def spend_by_category(fiscal_year=None, is_projection=None):
@@ -215,8 +215,7 @@ def revenue_rows(fiscal_year=None, is_projection=None, prices=None):
 
     rows = []
     for entry in entries:
-        event = events.get(entry.linked_event_id)
-        rows.append({'entry': entry, 'event': event, 'amount': entry.amount})
+        rows.append({'entry': entry, 'event': events.get(entry.linked_event_id), 'amount': entry.amount})
     for entry, event, share in shared:
         rows.append({'entry': entry, 'event': events.get(event.pk), 'amount': share})
     return rows
@@ -381,11 +380,6 @@ PAYMENT_STATES = {
     'paid': 'Received in full',
     'unbilled_income': 'Received, no bill',
 }
-
-
-def _event_sums(queryset):
-    """ The sums an event's figures are built from, over its linked entries. """
-    return queryset.aggregate(**_event_aggregates())
 
 
 def multibill_shares(multibilling, prices=None):
@@ -615,7 +609,7 @@ def received_by_event(event_ids, prices=None, day=None):
         if event.pk not in ids:
             continue
         received, last = out.get(event.pk, (ZERO, None))
-        out[event.pk] = (received + share, max(day for day in (last, entry.effective_date) if day))
+        out[event.pk] = (received + share, max(when for when in (last, entry.effective_date) if when))
     return out
 
 
@@ -772,7 +766,7 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
     # record; the ledger's is what actually arrived. Each is checked against
     # the other, and neither is changed here: marking a bill paid is a
     # button, pressed by a person.
-    paid_on = getattr(bill, 'date_paid', None)
+    paid_on = bill.date_paid if bill is not None else None
     state = _payment_state(event, billed, received, owed)
     if state == 'paid' and bill is not None and paid_on is None:
         flags.append('not_marked_paid')
@@ -846,7 +840,7 @@ def event_financials(event, is_projection=None, prices=None):
     entries = ParsedTransaction.objects.all()
     if is_projection is not None:
         entries = entries.filter(is_projection=is_projection)
-    sums = _event_sums(entries.filter(linked_event_id=event.pk))
+    sums = entries.filter(linked_event_id=event.pk).aggregate(**_event_aggregates())
     for _, shown, share in multibill_income(entries.filter(linked_multibill__events=event), prices):
         if shown.pk == event.pk:
             _add_multibill_income(sums, share)

@@ -7,6 +7,7 @@ from data.tests.util import ViewTestCase
 from events import clients
 from events.models import BaseEvent, ClientCategory
 from events.states import State
+from events.workflow import warnings_for
 from finance.models import reset_finance_cache
 
 from .generators import Event2019Factory, OrgFactory
@@ -63,7 +64,6 @@ class ClientCategoryTests(ViewTestCase):
                 self.assertIsNone(clients.sga_warning(event))
 
     def test_confirming_warns_but_goes_ahead(self):
-        from events.workflow import warnings_for
         department = OrgFactory.create(name='A department', category=ClientCategory.objects.get(name='WPI Department'))
         for payer, funded in ((self.org, False), (department, True)):
             event = Event2019Factory.create(billing_org=payer, is_sga_funded=funded, state=State.REQUESTED)

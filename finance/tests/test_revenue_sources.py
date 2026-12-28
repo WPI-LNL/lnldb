@@ -28,9 +28,8 @@ from django.test import TestCase
 from django.urls import reverse
 
 from events.tests.generators import Event2019Factory, OrgFactory
-from finance.calculators import (billing_receivables, event_billing_kept,
-                                 event_financials, event_pnl_rows, revenue_by_source,
-                                 sga_receivables)
+from finance.calculators import (billing_receivables, event_billing_kept, event_financials, event_pnl_rows,
+                                 event_pnl_totals, revenue_by_source, sga_receivables)
 from finance.forms import AllocationForm, ReconcileForm, SplitFormSet
 from finance.models import (Billing, FRLineItem, FundingRequest, MultiBilling, ParsedTransaction,
                             TransactionStatus,
@@ -731,7 +730,6 @@ class EventPaymentStateTests(CacheResetMixin, TestCase):
                          [(self.event, Decimal('300.00'))])
 
     def test_the_pnl_totals_what_is_owed(self):
-        from finance.calculators import event_pnl_totals
         event_income(self.event, '200.00')
         rows = event_pnl_rows(2026)
         self.assertEqual(event_pnl_totals(rows)['owed'], Decimal('300.00'))

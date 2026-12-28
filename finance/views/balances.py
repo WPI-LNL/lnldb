@@ -30,8 +30,6 @@ from finance.models import (BalanceCheckpoint, FiscalYearClose, FundSource,
                             own_fund_for_account)
 from finance.views.shared import EDIT_BOOKS
 
-ONE_DAY = balances.ONE_DAY
-
 
 def _balances_url(fiscal_year):
     """ The balance page for one year. """
@@ -212,7 +210,7 @@ def transfer_delete(request, pk):
 
 def _save_opening(form, start, user):
     """ Put a valid opening form in place of the opening balances and split on file. """
-    night_before = start - ONE_DAY
+    night_before = start - balances.ONE_DAY
     with transaction.atomic(), reversion.create_revision():
         reversion.set_user(user)
         for account, own, cash, amounts in form.section_values():
@@ -250,7 +248,7 @@ def opening_balances(request):
         messages.warning(request, "Import a Workday export first: the books start with the "
                                   "first line imported.")
         return HttpResponseRedirect(reverse('finance:balances'))
-    night_before = start - ONE_DAY
+    night_before = start - balances.ONE_DAY
 
     books = balances.Books()
     accounts = []

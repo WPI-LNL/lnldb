@@ -78,7 +78,6 @@ from events.models.calendars import (
     OfficeHour,
 )
 from events.models.services import (
-    _on_list,
     categories_covered,
     EventFee,
     EventDiscount,
@@ -188,7 +187,6 @@ __all__ = [
     'EventOccurrence',
     'DAYS_OF_WEEK',
     'OfficeHour',
-    '_on_list',
     'categories_covered',
     'EventFee',
     'EventDiscount',

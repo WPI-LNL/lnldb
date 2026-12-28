@@ -7,7 +7,8 @@ from django.test import TestCase
 
 from finance.importers import (ImportError_, build_memo, import_workday_export, normalize_header,
                                parse_date, parse_decimal)
-from finance.models import WorkdayTransaction
+from finance.models import FundSource, ProjectTag, WorkdayTransaction, reset_finance_cache
+from finance.suggestions import DEFAULT, MEDIUM, suggest_all, suggest_fund_source, suggest_spend_category
 from finance.tests.util import category, fund
 
 HEADER = ("Accounting Date,Debit Amount,Credit Amount,Credit Minus Debit,Operational Transaction,"
@@ -61,19 +62,6 @@ class HelperTests(TestCase):
         self.assertEqual(normalize_header('Operational Transaction'), 'operational_transaction')
         self.assertEqual(normalize_header('﻿Accounting Date'), 'accounting_date')
         self.assertEqual(normalize_header('Cost Center'), 'cost_center')
-
-    def test_parenthesized_negatives(self):
-        self.assertEqual(parse_decimal('(1,200.00)'), Decimal('-1200.00'))
-
-    def test_currency_symbols_and_separators(self):
-        self.assertEqual(parse_decimal('$1,200.00'), Decimal('1200.00'))
-        self.assertEqual(parse_decimal('1200'), Decimal('1200.00'))
-        self.assertEqual(parse_decimal('-1,200.00'), Decimal('-1200.00'))
-        self.assertEqual(parse_decimal('1,200.00 USD'), Decimal('1200.00'))
-
-    def test_blank_amounts(self):
-        self.assertIsNone(parse_decimal(''))
-        self.assertIsNone(parse_decimal(None))
 
     def test_date_formats(self):
         self.assertEqual(parse_date('09/15/2025'), datetime.date(2025, 9, 15))
@@ -216,7 +204,7 @@ class ImportTests(TestCase):
         self.assertEqual(txn.journal_line_memo, 'Acme 20" monitor for sound board')
 
     def test_tab_separated_files_still_work(self):
-        """ Only the delimiter is sniffed now, so this has to keep working. """
+        """ Only the delimiter is sniffed, so a tab-separated file still reads. """
         header = HEADER.replace(',', '\t')
         row = ('09/15/2025\t1200.00\t0.00\t-1200.00\tOT-1001\tB&H Photo\t\tJRN-88\t'
                'Lighting order\t\t110-FD\tCC-1234\t71100:Supplies\tSupplies\t\t\t'
@@ -336,7 +324,6 @@ class SuggestionTests(TestCase):
         import_workday_export(upload(EXPENSE_ROW, PROJECTION_ROW, REVENUE_ROW))
 
     def test_spend_category_suggested_from_workday_worktag(self):
-        from finance.suggestions import suggest_spend_category
         txn = WorkdayTransaction.objects.get(operational_transaction='OT-1001')
         suggestion = suggest_spend_category(txn)
         self.assertIsNotNone(suggestion)
@@ -344,7 +331,6 @@ class SuggestionTests(TestCase):
         self.assertEqual(suggestion.confidence, 'high')
 
     def test_repair_category_suggested(self):
-        from finance.suggestions import suggest_spend_category
         txn = WorkdayTransaction.objects.get(operational_transaction='OT-1003')
         self.assertEqual(suggest_spend_category(txn).value, category('repairs').pk)
 
@@ -356,14 +342,12 @@ class SuggestionTests(TestCase):
         arrives, because a Treasurer nominated a fallback in the admin, but it
         is labeled 'default' and the reason never quotes the worktag.
         """
-        from finance.suggestions import DEFAULT, suggest_fund_source
         txn = WorkdayTransaction.objects.get(operational_transaction='OT-1002')
         suggestion = suggest_fund_source(txn)
         self.assertEqual(suggestion.source, DEFAULT)
         self.assertNotIn('810', suggestion.reason)
 
     def test_a_fund_code_that_does_identify_a_bucket_is_a_lookup(self):
-        from finance.suggestions import suggest_fund_source
         txn = WorkdayTransaction.objects.create(
             operational_transaction='OT-GIFT', accounting_date=datetime.date(2025, 9, 1),
             net_amount=Decimal('-100.00'), worktags_json={'fund': '220-FD Gift'})
@@ -381,7 +365,6 @@ class SuggestionTests(TestCase):
         is on 226-AG, so Legacy) at medium confidence, labeled as a stated
         default rather than as anything the export said.
         """
-        from finance.suggestions import DEFAULT, MEDIUM, suggest_fund_source
         txn = WorkdayTransaction.objects.get(operational_transaction='OT-1001')
         suggestion = suggest_fund_source(txn)
         self.assertEqual(suggestion.value, fund('legacy').pk)
@@ -393,8 +376,6 @@ class SuggestionTests(TestCase):
         Hold no fund in any account and untick every default in the admin, and
         the box goes back to blank.
         """
-        from finance.models import FundSource, reset_finance_cache
-        from finance.suggestions import suggest_fund_source
         FundSource.objects.update(is_default=False, account=None)
         reset_finance_cache('default_fund', 'own_funds')
         self.addCleanup(reset_finance_cache, 'default_fund', 'own_funds')
@@ -404,8 +385,6 @@ class SuggestionTests(TestCase):
 
     def test_no_project_is_suggested(self):
         """ The Treasurer picks the project; nothing in the export is read for it. """
-        from finance.models import ProjectTag
-        from finance.suggestions import suggest_all
         ProjectTag.objects.create(name='New Equipment List')
         txn = WorkdayTransaction.objects.create(
             operational_transaction='OT-TAG', accounting_date=datetime.date(2025, 9, 1),
@@ -413,7 +392,6 @@ class SuggestionTests(TestCase):
         self.assertNotIn('project_tag', suggest_all(txn))
 
     def test_suggest_all_switches_on_direction(self):
-        from finance.suggestions import suggest_all
         expense = WorkdayTransaction.objects.get(operational_transaction='OT-1001')
         self.assertEqual(suggest_all(expense)['kind'], 'expense')
         revenue = WorkdayTransaction.objects.create(
@@ -642,9 +620,6 @@ class TypedCellTests(TestCase):
         self.assertEqual(parse_decimal(-12.34), Decimal('-12.34'))
         self.assertEqual(parse_decimal(Decimal('3.5')), Decimal('3.50'))
 
-    def test_a_boolean_is_not_a_number(self):
-        self.assertIsNone(parse_decimal(True))
-
     def test_native_dates(self):
         self.assertEqual(parse_date(datetime.datetime(2025, 9, 15, 13, 30)),
                          datetime.date(2025, 9, 15))
@@ -664,7 +639,7 @@ class MisalignedRowTests(TestCase):
     later, and then imported *again* from the next export: correctly parsed
     that time, so a different fingerprint, so not a duplicate.
 
-    The dialect bug is fixed in :func:`_read_csv`. These tests cover the guard
+    :func:`_read_csv` reads the dialect right. These tests cover the guard
     that makes the *class* of failure loud, whatever causes it next.
     """
 

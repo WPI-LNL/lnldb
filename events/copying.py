@@ -32,8 +32,6 @@ from events.workflow import move
 #: Sent with ``original`` and ``copy`` for each sub-rental and one-off charge copied, so an app that keeps something about a
 #: charge (analytics: what it was for) can keep it for the copy. Events never imports such an app.
 charge_copied = Signal()
-#: The same weekday next year. Unused: the Duplicate form works out its own 52 weeks (``forms.CopyForm``).
-YEAR = datetime.timedelta(weeks=52)
 #: The most copies one go can make.
 MOST = 30
 

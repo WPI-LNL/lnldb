@@ -8,6 +8,7 @@ breaks it is invisible until somebody types in the box.
 import datetime
 import json
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser, Permission
 from django.core.exceptions import PermissionDenied
@@ -17,6 +18,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from events.tests.generators import Event2019Factory, OrgFactory
+from finance.forms import BaseAllocationForm
 from finance.lookups import EventLookup
 
 
@@ -66,24 +68,20 @@ class LookupPermissionTests(TestCase):
         """
         A falsy return is not a refusal, because nothing reads the return value.
 
-        This is the regression guard for the actual defect: it used
-        to ``return False``, and the endpoint served every event name, date and
-        billing org to anonymous callers regardless.
+        Returning ``False`` would leave the endpoint serving every event name,
+        date and billing org to anonymous callers.
         """
-        try:
+        with self.assertRaises(PermissionDenied, msg='EventLookup.check_auth returned instead of raising; the '
+                               'ajax_select view discards the return value, so this endpoint is open'):
             EventLookup().check_auth(_request(AnonymousUser()))
-        except PermissionDenied:
-            return
-        self.fail('EventLookup.check_auth returned instead of raising; the ajax_select '
-                  'view discards the return value, so this endpoint is open')
 
 
 class LookupEndpointPermissionTests(TestCase):
     """
     The channel over HTTP, which is the only way it is ever really called.
 
-    Testing ``check_auth`` directly cannot catch the bug these guard against:
-    the method looked perfectly correct in isolation. Only a request through
+    Testing ``check_auth`` directly cannot show a refusal that has no effect:
+    the method can look right on its own. Only a request through
     ``ajax_select``'s own view shows whether the refusal has any effect.
     """
 
@@ -216,9 +214,7 @@ class LookupRegistrationTests(TestCase):
     """
 
     def test_the_channel_is_registered_under_the_name_the_form_uses(self):
-        from django.conf import settings
         self.assertEqual(settings.AJAX_LOOKUP_CHANNELS.get('Events'), ('finance.lookups', 'EventLookup'))
 
     def test_the_event_field_asks_for_the_registered_channel(self):
-        from finance.forms import BaseAllocationForm
         self.assertEqual(BaseAllocationForm.base_fields['linked_event'].channel, 'Events')

@@ -2,7 +2,6 @@
 Services, extras, fees, discounts and the price lists that price them, and the lines an event books: services,
 extras, rentals and one-off charges.
 """
-from django import forms
 from django.db import models, transaction
 import reversion
 
@@ -156,15 +155,6 @@ class Extra(models.Model):
 
     def __str__(self):
         return self.name
-
-    @property
-    def formfield(self):
-        """Unused: the form field to ask for this extra with (a tuple of one field). The services page makes its own
-        (``forms.ServicesForm``)."""
-        if self.checkbox:
-            return forms.BooleanField(),
-        else:
-            return forms.IntegerField(min_value=0, ),
 
 
 class Rental(models.Model):
@@ -491,9 +481,7 @@ class EventArbitrary(models.Model):
     @property
     def negative(self):
         """True for a credit (or a $0 line)."""
-        if self.totalcost > 0:
-            return False
-        return True
+        return self.totalcost <= 0
 
     @property
     def abs_cost(self):

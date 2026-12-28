@@ -81,7 +81,7 @@ def encumbrance_draw(reserved, remaining, stretch=True):
         return reserved, True
     # Within the tolerance the difference is estimate noise, so the encumbrance
     # stretches to cover the line; beyond it, it covers only what it says.
-    slack = abs(money(remaining)) * encumbrance_stretch()
+    slack = abs(remaining) * encumbrance_stretch()
     covers_the_line = abs(remaining - reserved) <= slack
     return (remaining if covers_the_line else reserved), True
 
@@ -483,7 +483,7 @@ def po_draw_message(txn, po_line, encumbered, results, settled):
     warning = over_encumbered(took + left, encumbered, left, results[-1][0]) if results else ''
     over = over_order_warning(po_line)
     if over:
-        warning = (warning + " " + over) if warning else " " + over
+        warning += " " + over
     return message + warning, bool(warning)
 
 

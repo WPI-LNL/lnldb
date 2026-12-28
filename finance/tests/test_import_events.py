@@ -19,7 +19,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from events.models import BaseEvent, Location, Organization
-from events.tests.generators import UserFactory
+from events.tests.generators import Event2019Factory, UserFactory
 from finance.management.commands.import_real_events import IMPORT_MARKER, imported_as
 from finance.models import ParsedTransaction, WorkdayTransaction
 
@@ -219,7 +219,6 @@ class ClearTests(TestCase):
             internal_notes__contains=IMPORT_MARKER).count(), 0)
 
     def test_clear_leaves_hand_made_events_alone(self):
-        from events.tests.generators import Event2019Factory
         Event2019Factory.create(event_name='Mine', submitted_by=self.user)
         call_command('import_real_events', clear=True, verbosity=0)
         self.assertTrue(BaseEvent.objects.filter(event_name='Mine').exists())

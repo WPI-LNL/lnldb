@@ -86,32 +86,28 @@ def dashboard(request):
     state = get_filter_state(request)
     fy, proj = state.fiscal_year, state.projection_flag
 
-    # -- action banner: what still needs a human -----------------------------
-    # Reconciliation state is resolved in SQL rather than by asking each row.
+    # The banner: what still needs a person. Whether a line is settled is worked out in SQL, not row by row.
     unreconciled = list(state.apply_to_workday(
         WorkdayTransaction.objects.unreconciled()))
     pending_encumbrances = state.apply(
         ParsedTransaction.objects.filter(parent_transaction__isnull=True,
                                          status=TransactionStatus.PENDING)).count()
 
-    # -- headline numbers ----------------------------------------------------
+    # The Revenue and Expenses tiles.
     entries = state.apply(ParsedTransaction.objects.all())
     # What SGA took back undoes income: off both, as on the Income and Spending report.
     taken_back = -money(entries.taken_back_by_sga().aggregate(t=Sum('amount'))['t'])
     revenue = money(entries.revenue().aggregate(t=Sum('amount'))['t']) - taken_back
     expense = -money(entries.spending().aggregate(t=Sum('amount'))['t']) - taken_back
 
-    # -- what clients owe -----------------------------------------------------
-    # First, as it prices the most events, and what follows shares the prices.
+    # What clients owe. First, as it prices the most events, and what follows shares the prices.
     prices = Prices()
     unpaid_bills = billing_totals(is_projection=proj, since=books_start_date(), prices=prices)
 
-    # -- charts --------------------------------------------------------------
-
+    # The charts and lists.
     categories = spend_by_category(fiscal_year=fy, is_projection=proj)
     cash_flow = cash_flow_by_month(fiscal_year=fy, is_projection=proj)
 
-    # -- what is owed ----------------------------------------------------------
     # Today's balances whatever year the filter shows: what a fund holds, and
     # what LNL is owed, are questions about now.
     funds_now = statement(current_fiscal_year(), books=Books(prices))

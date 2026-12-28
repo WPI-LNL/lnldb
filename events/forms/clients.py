@@ -24,10 +24,8 @@ class IOrgForm(FieldAccessForm):
     client's name and owner are read-only."""
     def __init__(self, request_user, *args, **kwargs):
         self.helper = FormHelper()
-        read_only = 'rw'
         instance = kwargs['instance']
-        if instance is not None and instance.locked is True:
-            read_only = 'r'
+        read_only = 'r' if instance is not None and instance.locked else 'rw'
         tabs = [
             Section(
                 'Contact',
@@ -53,7 +51,7 @@ class IOrgForm(FieldAccessForm):
         self.helper.layout = Layout(
             *tabs,
             # One form adds a client and edits one; its button says which.
-            FormActions(Submit('save', 'Save changes' if getattr(kwargs.get('instance'), 'pk', None) else 'Add client'),
+            FormActions(Submit('save', 'Save changes' if instance is not None and instance.pk else 'Add client'),
                         css_class='lnl-form-actions lnl-form-actions-sticky'),
         )
         super().__init__(request_user, *args, **kwargs)

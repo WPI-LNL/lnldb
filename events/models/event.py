@@ -324,7 +324,7 @@ class BaseEvent(PolymorphicModel):
         if chiefs:
             if loaded(self.positions) is None:
                 # One event's invite or file: the chiefs' departments at once, not twice for each chief
-                models.prefetch_related_objects(chiefs, 'areas__category')
+                prefetch_related_objects(chiefs, 'areas__category')
             desc += "Crew Chiefs: %s.\n" % ", ".join(
                 chief.person.get_full_name() + (" [%s]" % chief.departments if chief.areas.all() else "")
                 for chief in chiefs)
@@ -633,19 +633,12 @@ class Event(BaseEvent):
     @property
     def eventservices(self):
         """The booked services: the three levels that are set, then the other services."""
-        foo = []
-        if self.lighting:
-            foo.append(self.lighting)
-        if self.sound:
-            foo.append(self.sound)
-        if self.projection:
-            foo.append(self.projection)
+        services = [service for service in (self.lighting, self.sound, self.projection) if service]
         try:
-            if self.otherservices:
-                foo.extend([s for s in self.otherservices.all()])
-        except ValueError:
+            services.extend(self.otherservices.all())
+        except ValueError:  # an unsaved event has no many-to-many rows yet
             pass
-        return foo
+        return services
 
     # Pricing. Each service has extras (by their category's purpose) and a total of base cost plus extras.
     def _extras_in(self, purpose):
@@ -663,13 +656,7 @@ class Event(BaseEvent):
 
     @property
     def cost_lighting_total(self):
-        extras = self.cost_lighting_extras
-        if self.lighting:
-            servicecost = self.lighting.base_cost
-        else:
-            servicecost = 0
-
-        return extras + servicecost
+        return self.cost_lighting_extras + (self.lighting.base_cost if self.lighting else 0)
 
     @property
     def extras_sound(self):
@@ -682,13 +669,7 @@ class Event(BaseEvent):
 
     @property
     def cost_sound_total(self):
-        extras = self.cost_sound_extras
-        if self.sound:
-            servicecost = self.sound.base_cost
-        else:
-            servicecost = 0
-
-        return extras + servicecost
+        return self.cost_sound_extras + (self.sound.base_cost if self.sound else 0)
 
     @property
     def extras_projection(self):
@@ -701,13 +682,7 @@ class Event(BaseEvent):
 
     @property
     def cost_projection_total(self):
-        extras = self.cost_projection_extras
-        if self.projection:
-            servicecost = self.projection.base_cost
-        else:
-            servicecost = 0
-
-        return extras + servicecost
+        return self.cost_projection_extras + (self.projection.base_cost if self.projection else 0)
 
     @property
     def services_other(self):
@@ -738,12 +713,7 @@ class Event(BaseEvent):
     @property
     def discount_applied(self):
         """True when both lighting and sound are booked, which takes 15% off their base costs."""
-        services = (self.sound, self.lighting)
-        service_count = sum([1 for s in services if s])
-        if service_count > 1:
-            return True
-        else:
-            return False
+        return bool(self.sound and self.lighting)
 
     @property
     def cost_total_pre_discount(self):

@@ -92,11 +92,6 @@ class Organization(models.Model):
         return self.name
 
     @property
-    def eventcount(self):
-        """How many events list this client. Unused."""
-        return self.events.count()
-
-    @property
     def retname(self):
         """The short name if there is one, otherwise the full name."""
         return self.shortname or self.name

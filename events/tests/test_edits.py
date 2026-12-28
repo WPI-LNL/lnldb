@@ -8,9 +8,10 @@ from django.forms.utils import pretty_name
 from django.test import TestCase
 from django.utils import timezone
 
-from data.models import ClubDetails
-from data.models import JobRun
+from accounts.models import UserPreferences
+from data.models import ClubDetails, JobRun
 from events import edits, jobs
+from events.forms import InternalEventForm2019
 from events.models import EventKind
 from events.states import State
 
@@ -52,9 +53,7 @@ class AtOnceTests(TestCase):
         self.assertEqual(self.edit('location'), ['chief@example.com', ClubDetails().vp_list_email])
         self.assertEqual(self.told(edits.tell_of_files, self.event, self.editor), ['chief@example.com'])
 
-
     def test_a_chief_on_slack_alone_whom_slack_cant_find_is_emailed(self):
-        from accounts.models import UserPreferences
         chief = UserFactory.create(email='chief@example.com')
         crew_row(event=self.event, tier='chief', person=chief)
         UserPreferences.objects.update_or_create(user=chief, defaults={
@@ -94,7 +93,6 @@ class SummaryTests(TestCase):
         self.assertEqual(self.summary(), [])
 
     def test_what_was_told_at_once_is_left_out(self):
-        from events.forms import InternalEventForm2019
         starts, place = (InternalEventForm2019.base_fields[name].label or pretty_name(name)
                          for name in ('datetime_start', 'location'))
         for comment in ('Edited services', 'Edited billing charges', 'Edited one-off charges', 'Edited the gear and prices', 'Canceled',

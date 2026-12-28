@@ -164,7 +164,7 @@ class Encumbrance(models.Model):
 
 
 # ---------------------------------------------------------------------------
-# Table B: the mutable allocation slice
+# Entries
 # ---------------------------------------------------------------------------
 
 class ParsedTransactionQuerySet(models.QuerySet):
@@ -664,13 +664,12 @@ class ParsedTransaction(models.Model):
     # -- validation ---------------------------------------------------------
     def _normalize_blanks(self):
         """
-        Collapse '' to None on the routing links so the DB constraints read
-        cleanly. These are foreign keys now, so a blank arrives as an empty
-        ``*_id`` rather than an empty string, but both are worth catching.
+        Collapse a blank ``*_id`` ('') to None on the routing links, so the DB
+        constraints read cleanly.
         """
         for field in ('non_event_revenue_type', 'linked_multibill', 'fund_source',
                       'lnl_spend_category', 'funding_request'):
-            if getattr(self, '%s_id' % field, None) == '':
+            if getattr(self, '%s_id' % field) == '':
                 setattr(self, '%s_id' % field, None)
 
     def _routing_attnames(self):
@@ -1067,7 +1066,7 @@ class ParsedTransaction(models.Model):
         True when this entry sits on the opposite side from the account it was
         paid out of. Legitimate and common; worth showing on screen.
         """
-        parent = self.parent_transaction if self.parent_transaction_id else None
+        parent = self.parent_transaction
         if parent is None:
             return False
         default = parent.default_partition

@@ -27,9 +27,9 @@ def set_rules(**values):
 
 def event_in(days, **values):
     start = timezone.now() + days * DAY
-    return Event2019Factory.create(**dict(dict(
+    return Event2019Factory.create(**(dict(
         event_name='Spring Gala', state=State.CONFIRMED if days > 0 else State.HAPPENED, datetime_start=start,
-        datetime_end=start + DAY / 12, contact=UserFactory.create(email='client@example.com')), **values))
+        datetime_end=start + DAY / 12, contact=UserFactory.create(email='client@example.com')) | values))
 
 
 class RulesTests(TestCase):

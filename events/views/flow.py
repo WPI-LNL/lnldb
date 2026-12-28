@@ -85,15 +85,10 @@ def rmcrew(request, id, user):
 
 @login_required
 def assigncrew(request, id):
-    """
-    - Pre-2019 Events: Assign crew members to an event
-    - Newer Events: Redirect to crew list
-    """
+    """Who came to a 2012 event. A 2019 event's crew is on its page's Crew tab, so it goes there."""
     context = {'msg': "Edit crew"}
 
     event = get_object_or_404(BaseEvent, pk=id)
-
-    # A 2019 event's crew is on its page's Crew tab.
     if isinstance(event, Event2019):
         return HttpResponseRedirect(event.get_absolute_url() + "#crew")
 
@@ -117,7 +112,7 @@ def assigncrew(request, id):
 
 @login_required
 def hours_bulk_admin(request, id):
-    """ Update crew member hours in bulk """
+    """Everyone's hours on an event at once, for an officer. A crew chief's own way in is ``my.hours_bulk``."""
     event = get_object_or_404(BaseEvent, pk=id)
     # A closed event still takes hours: it may have closed by itself before everyone's were in.
     if not request.user.has_perm('events.edit_event_hours', event) or not can_view(request.user, event):
@@ -149,14 +144,14 @@ def hours_bulk_page(request, event, back, **context):
 
 @login_required
 def assignattach(request, id):
-    """ Update attachments for an event (file uploads) """
+    """An event's files, from its Resources tab."""
     return _edit_files(request, id)
 
 
 @login_required
 def assignattach_external(request, id):
-    """ Update attachments for an event (client-view): only the files that came from clients, from My requests and
-    back to it, and nobody is emailed. """
+    """An event's files as its client edits them: only the files that came from clients, from My requests and back to
+    it, and nobody is emailed."""
     return _edit_files(request, id, as_client=True)
 
 
@@ -233,7 +228,7 @@ def extras(request, id):
 
 @login_required
 def oneoff(request, id):
-    """ This form is for adding oneoff fees to an event """
+    """An event's one-off charges."""
     context = {'msg': "Edit one-off charges", 'back_tab': 'billing'}
 
     event = get_object_or_404(BaseEvent, pk=id)
@@ -281,7 +276,7 @@ def rentals(request, id):
 
 @login_required
 def occurrences(request, id):
-    """ This form is for editing event occurrences """
+    """An event's parts (occurrences), its Schedule tab's list."""
     context = {'msg': "Edit schedule", 'back_tab': 'schedule'}
 
     event = get_object_or_404(BaseEvent, pk=id)

@@ -36,9 +36,9 @@ class CallTests(ViewTestCase):
 
     def show(self, name, days=10, services=(), **values):
         start = timezone.now() + days * DAY
-        event = Event2019Factory.create(**dict(dict(
-            event_name=name, state=State.CONFIRMED, datetime_start=start, datetime_end=start + DAY / 8,
-            visibility='members'), **values))
+        event = Event2019Factory.create(**{
+            'event_name': name, 'state': State.CONFIRMED, 'datetime_start': start, 'datetime_end': start + DAY / 8,
+            'visibility': 'members', **values})
         for category in services:
             ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=category))
         return event
@@ -105,7 +105,7 @@ class CallTests(ViewTestCase):
             "Nothing to tick: it books no services yet. Add a department."])
         self.assertEqual(calls.warnings(calls.add(self.call, event=self.show('Fine', services=[self.sound]))), [])
 
-    def test_the_moves(self):
+    def test_a_call_moves_on_and_reopens_but_never_goes_back_to_draft(self):
         for to in (CrewCall.PUBLISHED, CrewCall.OPEN, CrewCall.CLOSED, CrewCall.OPEN):
             calls.move(self.call, to)
         self.assertEqual(self.call.state, CrewCall.OPEN)
@@ -395,13 +395,12 @@ class AnswerTests(ViewTestCase):
 
     def test_a_groups_card_has_only_the_events_members_can_see(self):
         self.user.user_permissions.add(Permission.objects.get(codename='see_crew_interest'))
-        lights = self.lights
         group = EventGroup.objects.create(name='Example weekend', picture=SimpleUploadedFile('stage.gif', GIF, 'image/gif'))
         start = timezone.now() + 10 * DAY
         days = [Event2019Factory.create(
             event_name=name, state=State.CONFIRMED, datetime_start=start, datetime_end=start + DAY / 8, group=group,
             visibility=visibility) for name, visibility in (('First day', 'members'), ('Second day', 'officers'))]
-        for day, department in zip(days, (self.sound, lights)):
+        for day, department in zip(days, (self.sound, self.lights)):
             ServiceInstanceFactory.create(event=day, service=ServiceFactory.create(category=department,
                                                                                    longname='%s rig' % department))
         option = calls.add(self.call, group=group)
@@ -494,9 +493,9 @@ class ChoosingTests(ViewTestCase):
 
     def show(self, name, days=10, **values):
         start = timezone.now() + days * DAY
-        event = Event2019Factory.create(**dict(dict(
-            event_name=name, state=State.CONFIRMED, datetime_start=start, datetime_end=start + DAY / 8,
-            visibility='members'), **values))
+        event = Event2019Factory.create(**{
+            'event_name': name, 'state': State.CONFIRMED, 'datetime_start': start, 'datetime_end': start + DAY / 8,
+            'visibility': 'members', **values})
         ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=self.sound))
         return event
 

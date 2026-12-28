@@ -23,6 +23,7 @@ from unittest import mock
 from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
+from django.template import Context, Template
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -32,13 +33,15 @@ from events.models import EventKind, StatusChange
 from events.tests.generators import Event2019Factory
 from finance import balances
 from finance.forms import ReconcileForm
-from finance.models import (BalanceCheckpoint, Billing, FiscalYearClose, FRLineItem,
-                            FundBehaviour, FundingRequest, FundTransfer, MultiBilling,
-                            NoBillNeeded, ParsedTransaction, PartitionCode, TransactionStatus,
-                            WorkdayTransaction, account_own_funds, books_start_date,
-                            own_fund_for_account, reference_key, reset_finance_cache, FundSource)
+from finance.models import (BalanceCheckpoint, Billing, FinanceSettings, FiscalYearClose, FRLineItem,
+                            FundBehaviour, FundingRequest, FundSource, FundTransfer, MultiBilling, NoBillNeeded,
+                            ParsedTransaction, PartitionCode, TransactionStatus, WorkdayTransaction,
+                            account_own_funds, books_start_date, own_fund_for_account, reference_key,
+                            reset_finance_cache)
+from finance.reports import fund_balances
 from finance.suggestions import (DEFAULT, EXPORT, GUESS, MEMO, funding_request_references,
                                  near_miss_funding_request, suggest_all, suggest_fund_source)
+from finance.tests.test_revenue_sources import sga_line
 from finance.tests.test_views import FinanceViewTestCase
 from finance.tests.util import category, fund, revenue_source
 
@@ -446,7 +449,6 @@ class UnnumberedRequestQueueTests(TestCase):
         self.assertIn('C25 Films', found['warning'])
 
     def test_sgas_payment_for_it_names_it(self):
-        from finance.tests.test_revenue_sources import sga_line
         txn = sga_line('?.25.X Indie Films', '3000.00', date=datetime.date(2025, 1, 10))
         found = suggest_all(txn)
         self.assertEqual(found['funding_request'].value, self.request.pk)
@@ -771,7 +773,6 @@ class UnknownCashTests(TestCase):
         self.assertIn("Enter its June 30 balance below.", asked[0])
 
     def test_the_last_day_follows_the_month_the_year_starts(self):
-        from finance.models import FinanceSettings, reset_finance_cache
         # A rollback does not fire the signals that clear the cache.
         self.addCleanup(reset_finance_cache)
         config = FinanceSettings.load()
@@ -940,7 +941,6 @@ class EventCostTests(LedgerFixture, TestCase):
         self.assertEqual(row_for(year, '226-AG', 'legacy').encumbered, Decimal('900.00'))
 
     def test_the_report_counts_what_waits(self):
-        from finance.reports import fund_balances
         report = fund_balances(FY26)
         stats = {stat.label: stat.value for stat in report.stats}
         self.assertEqual(stats['Event costs awaiting payment'], Decimal('1500.00'))
@@ -991,7 +991,6 @@ class BilledUnpaidTests(LedgerFixture, TestCase):
 
     def test_bills_that_cannot_be_worked_out_are_an_error_on_the_page(self):
         """ A template reads an AttributeError as a figure that is not there, and would show no bills at all. """
-        from django.template import Context, Template
         legacy = self.legacy()
         legacy.load_bills = lambda: legacy.no_such_figure
         with self.assertRaises(RuntimeError):
@@ -1073,7 +1072,6 @@ class BilledUnpaidTests(LedgerFixture, TestCase):
         self.assertEqual(year.account('226-AG').billed, Decimal('2000.00'))
 
     def test_the_report_shows_it(self):
-        from finance.reports import fund_balances
         report = fund_balances(FY26)
         stats = {stat.label: stat for stat in report.stats}
         self.assertEqual(stats['Billed, not paid'].value, Decimal('2000.00'))

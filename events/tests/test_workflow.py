@@ -35,8 +35,8 @@ def event_at(state, over=False, **values):
     """An event with a status, yet to come unless it is ``over``, its crew checked out and all."""
     now = timezone.now()
     start = now - 20 * HOUR if over else now + 24 * HOUR
-    return Event2019Factory.create(**dict(dict(
-        event_name='Spring Concert', state=state, datetime_start=start, datetime_end=start + 2 * HOUR), **values))
+    return Event2019Factory.create(**{'event_name': 'Spring Concert', 'state': state, 'datetime_start': start,
+                                      'datetime_end': start + 2 * HOUR, **values})
 
 
 def priced(event, cost=100):
@@ -164,7 +164,7 @@ class FreeEventTests(TestCase):
         event = priced(event_at(S.HAPPENED, over=True, **values), cost=values.pop('cost', 100))
         return workflow.move(event, S.REVIEWED, self.user, note='Checked')
 
-    def test_reasons(self):
+    def test_the_record_says_why_no_bill_is_needed(self):
         decided = self.reviewed(is_sga_funded=True).no_bill_needed
         self.assertEqual((decided.reason, decided.automatic, decided.decided_by), ('sga-funded', True, self.user))
         event = workflow.move(event_at(S.HAPPENED, over=True), S.REVIEWED, self.user, note='Goodwill')
@@ -333,7 +333,7 @@ class StepPageTests(ViewTestCase):
             self.client.post(self.page(name, event))
             self.assertEqual(self.state(event), state)
 
-    def test_confirm(self):
+    def test_confirming_warns_of_a_delinquent_client_and_publishes_the_event(self):
         self.allow('approve_event')
         org = OrgFactory.create(delinquent=True)
         event = event_at(S.REQUESTED, visibility='officers', contact=UserFactory.create())
@@ -352,18 +352,17 @@ class StepPageTests(ViewTestCase):
         self.assertNotIn(event.contact, org.associated_users.all())
 
     def test_with_no_payer_the_client_pays(self):
-        from events.workflow import warnings_for
         event = event_at(S.ACCEPTED)
         masque, glee = OrgFactory.create(name='Masque'), OrgFactory.create(name='Glee')
         event.org.add(masque)
-        self.assertFalse([c for c in warnings_for(event, S.CONFIRMED) if 'billed' in c.text or 'bill.' in c.text])
+        self.assertFalse([c for c in workflow.warnings_for(event, S.CONFIRMED) if 'billed' in c.text or 'bill.' in c.text])
         event.org.add(glee)
-        found = [c for c in warnings_for(event, S.CONFIRMED) if 'first client' in c.text]
+        found = [c for c in workflow.warnings_for(event, S.CONFIRMED) if 'first client' in c.text]
         self.assertEqual(len(found), 1)
         self.assertIn(str(event.org_to_be_billed), found[0].text)
         self.assertFalse(found[0].reason)
         event.billing_org = glee
-        self.assertFalse([c for c in warnings_for(event, S.CONFIRMED) if 'first client' in c.text])
+        self.assertFalse([c for c in workflow.warnings_for(event, S.CONFIRMED) if 'first client' in c.text])
 
     def test_a_confirm_that_asks_why_leaves_no_history(self):
         self.allow('approve_event')
@@ -491,7 +490,7 @@ class StepPageTests(ViewTestCase):
         self.assertNotContains(self.client.get(self.page('detail', event)), self.page('cancel', event))
         self.assertEqual(self.state(event), S.CONFIRMED)
 
-    def test_review(self):
+    def test_review_lists_what_is_missing_and_drops_empty_hours(self):
         self.allow('review_event')
         event = priced(event_at(S.HAPPENED, over=True))
         LeadFactory.create(event=event, crew_chief=UserFactory.create())
@@ -542,7 +541,7 @@ class StepPageTests(ViewTestCase):
         self.allow('close_event', 'reopen_event')
         event = priced(event_at(S.REVIEWED, over=True))
         bill(event, paid=True)
-        close = reverse('events:step', args=[event.pk, 'closed'])
+        close = self.page('step', event, 'closed')
         self.assertContains(self.client.get(close), 'none of the $100.00 billed has been received')
         self.client.post(close, {'note': 'Paid in cash'})
         self.assertEqual(self.state(event), S.CLOSED)
@@ -563,7 +562,7 @@ class StepPageTests(ViewTestCase):
         self.assertEqual(self.state(event), S.ACCEPTED)
         self.assertIn('back on', mail.outbox[0].body)
 
-    def test_not_ours(self):
+    def test_not_ours_needs_a_reason_and_moves_it_to_the_members_calendar(self):
         self.allow('edit_event_flags')
         event = event_at(S.REQUESTED, visibility='officers')
         self.assertContains(self.client.post(self.page('not-ours', event)), 'required')
@@ -618,7 +617,7 @@ class StepPageTests(ViewTestCase):
     def test_closing_an_event_that_is_not_over_asks_why(self):
         self.allow('close_event')
         event = event_at(S.REVIEWED, kind=EventKind.objects.get(name='Internal'))
-        url = reverse('events:step', args=[event.pk, 'closed'])
+        url = self.page('step', event, 'closed')
         self.assertContains(self.client.get(url), 'reports and checking out still work')
         self.client.post(url, {'note': ''})
         self.assertEqual(self.state(event), S.REVIEWED)
@@ -629,7 +628,7 @@ class StepPageTests(ViewTestCase):
         self.allow('close_event', 'view_events')
         settled = priced(event_at(S.REVIEWED, over=True))
         NoBillNeeded.objects.create(event=settled, reason='lnl')
-        url = reverse('events:step', args=[settled.pk, 'closed'])
+        url = self.page('step', settled, 'closed')
         self.assertNotContains(self.client.get(url), 'needs a reason')
         self.client.post(url, {'note': ''})
         self.assertEqual(self.state(settled), S.CLOSED)
@@ -637,7 +636,7 @@ class StepPageTests(ViewTestCase):
             event = priced(event_at(S.REVIEWED, over=True))
             if paid is not None:
                 bill(event, paid=paid)
-            url = reverse('events:step', args=[event.pk, 'closed'])
+            url = self.page('step', event, 'closed')
             self.assertContains(self.client.get(url), words)
             self.client.post(url, {'note': ''})
             self.assertEqual(self.state(event), S.REVIEWED)
@@ -695,7 +694,7 @@ class NewEventTests(ViewTestCase):
 class MigrationRuleTests(TestCase):
     """ The order the old fields are read in, for events from before statuses. """
 
-    def test_status_of(self):
+    def test_old_flags_come_to_these_statuses(self):
         status_of = importlib.import_module('events.migrations.0028_fill_statuses').status_of
         now = timezone.now()
 

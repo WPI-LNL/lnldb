@@ -650,7 +650,7 @@ class BillEmailRecipientsForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        if not cleaned_data.get('email_to_users', None) and not cleaned_data.get('email_to_orgs', None):
+        if not cleaned_data.get('email_to_users') and not cleaned_data.get('email_to_orgs'):
             raise ValidationError('Choose at least one person or client to send this to.')
         for user_id in cleaned_data.get('email_to_users', []):
             user = get_user_model().objects.get(id=user_id)

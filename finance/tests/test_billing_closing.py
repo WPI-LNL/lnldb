@@ -18,7 +18,9 @@ from unittest import mock
 
 from django.core import mail
 from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from reversion.models import Version
@@ -398,8 +400,6 @@ class DigestCommandTests(CacheResetMixin, TestCase):
 
     def test_more_to_bill_takes_no_more_queries(self):
         """ Each event ready to bill once asked for its client and its prices on its own. """
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
 
         def asked():
             with CaptureQueriesContext(connection) as queries:

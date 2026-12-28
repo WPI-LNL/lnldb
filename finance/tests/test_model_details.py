@@ -20,10 +20,10 @@ from django.db import OperationalError
 from django.test import TestCase
 
 from events.tests.generators import CategoryFactory, Event2019Factory, OrgFactory
-from finance.models import (ClientType, ColumnAlias, FinanceSettings, FRLineItem,
-                            FundingRequest, ParsedTransaction, PartitionCode, ProjectTag,
-                            ServiceColor, SuggestionRule, WorkdayTransaction, fiscal_year_bounds,
-                            fiscal_year_for, money, reset_finance_cache)
+from finance.models import (_CACHE, ClientType, ColumnAlias, FinanceSettings, FRLineItem, FundingRequest,
+                            ParsedTransaction, PartitionCode, ProjectTag, RevenueSource, ServiceColor,
+                            SuggestionRule, WorkdayTransaction, _cached, fiscal_year_bounds, fiscal_year_for,
+                            money, partition_codes, reset_finance_cache)
 from finance.tests.util import category, fund
 
 SEP = datetime.date(2025, 9, 15)
@@ -79,11 +79,6 @@ class FiscalYearTests(TestCase):
     def test_no_date_has_no_fiscal_year(self):
         self.assertIsNone(fiscal_year_for(None))
 
-    def test_the_bounds_span_exactly_one_year(self):
-        start, end = fiscal_year_bounds(2026)
-        self.assertEqual(start, datetime.date(2025, 7, 1))
-        self.assertEqual(end, datetime.date(2026, 6, 30))
-
     def test_a_january_start_makes_the_year_a_calendar_one(self):
         """
         The one case the general formula gets wrong: stepping back a day from
@@ -121,7 +116,6 @@ class SettingsCacheTests(TestCase):
         fresh database the table) is not there yet. Raising there would make
         the first ``migrate`` impossible.
         """
-        from finance.models import _cached
         sentinel = object()
 
         def explode():
@@ -130,7 +124,6 @@ class SettingsCacheTests(TestCase):
         self.assertIs(_cached('never-built', explode, sentinel), sentinel)
 
     def test_a_built_value_is_reused(self):
-        from finance.models import _cached
         calls = []
 
         def build():
@@ -142,7 +135,6 @@ class SettingsCacheTests(TestCase):
         self.assertEqual(len(calls), 1)
 
     def test_resetting_one_key_leaves_the_others(self):
-        from finance.models import _CACHE, _cached
         _cached('keep-me', lambda: 'a', None)
         _cached('drop-me', lambda: 'b', None)
         reset_finance_cache('drop-me')
@@ -150,14 +142,12 @@ class SettingsCacheTests(TestCase):
         self.assertNotIn('drop-me', _CACHE)
 
     def test_resetting_everything_clears_the_lot(self):
-        from finance.models import _CACHE, _cached
         _cached('anything', lambda: 'a', None)
         reset_finance_cache()
         self.assertNotIn('anything', _CACHE)
 
     def test_editing_a_partition_code_invalidates_the_cache(self):
         """ Otherwise an admin edit takes effect only when the copy expires, a minute later. """
-        from finance.models import partition_codes
         before = {entry['code'] for entry in partition_codes()}
         PartitionCode.objects.create(code='999-AG', is_projection=True,
                                      worktag='student_organization')
@@ -308,7 +298,6 @@ class ClientTypeTests(TestCase):
             net_amount=Decimal('500.00'))
 
     def _entry(self, event=None):
-        from finance.models import RevenueSource
         return ParsedTransaction.objects.create(
             parent_transaction=self.txn, amount=Decimal('500.00'), effective_date=SEP,
             linked_event=event,

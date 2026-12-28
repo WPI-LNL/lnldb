@@ -141,8 +141,10 @@ class ClientsBillTests(ViewTestCase):
                 self.assertEqual(answer.context['documents'], [quote])
                 self.assertNotIn('counts_as', answer.context)
             pdf = self.client.get(reverse('events:bills:pdf', args=[self.event.pk]))
-            self.assertRedirects(pdf, quote.private_file_url(), fetch_redirect_response=False) if may \
-                else self.assertEqual(pdf.status_code, 403)
+            if may:
+                self.assertRedirects(pdf, quote.private_file_url(), fetch_redirect_response=False)
+            else:
+                self.assertEqual(pdf.status_code, 403)
             self.assertEqual(self.client.get(quote.private_file_url()).status_code, 200 if may else 403)
             self.assertEqual(self.client.get(whole.private_file_url()).status_code, 403)
             self.assertEqual(self.client.get(reverse('events:bills:pdf', args=[other.pk])).status_code, 403)
@@ -200,7 +202,8 @@ class ClientsWordsTests(ViewTestCase):
             event = priced(event_at(state, over=over))
             LeadFactory.create(event=event, crew_chief=UserFactory.create())
             Event2019.objects.filter(pk=event.pk).update(billing_org=payer)
-            event.positions.all().delete() if not over else None
+            if not over:
+                event.positions.all().delete()
             address = reverse('events:detail', args=[event.pk])
             self.client.force_login(client)
             page = self.client.get(address)

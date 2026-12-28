@@ -21,6 +21,7 @@ from events import crew, groups
 from events.forms import (BulkCheckinForm, CheckoutHoursForm, CrewCheckinForm, CrewCheckoutForm, CrewFormSet,
                           PositionForm, SignupForm)
 from events.models import BaseEvent, CalendarFollow, CrewAttendanceRecord, CrewSignup, EventGroup, Position
+from events.states import State
 from events.visibility import can_view
 from events.workflow import Refused
 from helpers.challenges import is_officer
@@ -158,7 +159,8 @@ def follow(request, id):
     else:
         CalendarFollow.objects.get_or_create(event=event, person=request.user)
         messages.success(request, "The invite comes by email in a few minutes%s, and stays up to date if the event "
-                                  "changes." % ('' if event.state == 'confirmed' else ', once the event is confirmed'))
+                                  "changes." % ('' if event.state == State.CONFIRMED
+                                                else ', once the event is confirmed'))
     return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
 
 
@@ -248,7 +250,7 @@ def _keep_times(request, record, key, page):
         messages.warning(request, "Check-in opened %s, so your time counts from then, not from when you put. For "
                                   "work before that, ask a crew chief to add your hours." % _opens_words(record.event))
     came = max(came, opens)
-    request.session[key] = [moment.isoformat() for moment in (came, form.cleaned_data['checkout'], timezone.now())]
+    request.session[key] = [moment.isoformat() for moment in (came, left, timezone.now())]
     return HttpResponseRedirect(request.path)
 
 

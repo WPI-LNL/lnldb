@@ -58,7 +58,7 @@ def _tree_context(state, selected=None, rollup=None):
     if rollup is None:
         rollup = project_tag_costs()[1]
 
-    # Resolved once rather than per row: it was a query inside the loop.
+    # Read once, not for each row.
     ancestors = set()
     if selected is not None:
         ancestors = set(selected.get_ancestors().values_list('pk', flat=True))
@@ -263,15 +263,10 @@ def funding_detail(request, pk):
     One funding request or budget, line by line, with the entries charged to
     each line.
 
-    The per-line dictionary is built here rather than in the template so that
-    each property (``spent``, ``remaining``, ``percent_spent``) is evaluated
-    exactly once: they are computed, not stored, and several of them hit the
-    database.
-
-    ``with_lines()`` annotates each line's spend in SQL, which is what makes
-    "evaluated exactly once" cheap rather than merely tidy: without it every
-    one of those three properties aggregates, because an aggregate does not
-    read a prefetch cache.
+    Each line's ``spent``, ``remaining`` and ``percent_spent`` are read once
+    here, not in the template. ``with_lines()`` works out each line's spend
+    in SQL; without it each of those properties would ask the database,
+    because an aggregate does not read a prefetch cache.
     """
     fr = get_object_or_404(FundingRequest.objects.with_totals().with_lines(), pk=pk)
     if fr.is_budget:

@@ -480,8 +480,6 @@ def overrides_for(records):
         if record.pk is not None:
             kind = ContentType.objects.get_for_model(record, for_concrete_model=False)
             by_type.setdefault(kind.pk, set()).add(record.pk)
-    if not by_type:
-        return []
     found = []
     for kind, pks in by_type.items():
         found.extend(RuleOverride.objects.filter(content_type_id=kind, object_id__in=pks,

@@ -51,8 +51,7 @@ class FilterState:
     @property
     def querystring(self):
         """ Re-emit the current filter so links preserve it. """
-        return 'fy=%s&partition=%s' % (self.fiscal_year or ALL_YEARS,
-                                       self.partition or PARTITION_ALL)
+        return self.url_with()[1:]
 
     #: The only things ``url_with`` can override. Named so that passing
     #: anything else is caught rather than ignored.

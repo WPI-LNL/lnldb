@@ -20,11 +20,13 @@ from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
 from django.core.management import CommandError, call_command
-from django.db import models
+from django.db import connection, models
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
-from events.models import StatusChange
+from events.models import Event2019, EventFee, Fee, StatusChange
 from events.tests.generators import Event2019Factory, OrgFactory, UserFactory
 from finance.books import format as fmt
 from finance.books.export import write_books
@@ -222,10 +224,6 @@ class ExportTests(BooksFixture, TestCase):
 
     def test_frozen_prices_are_read_once_for_every_event(self):
         """ Each event's frozen lines were four queries of its own. """
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
-        from django.utils import timezone
-        from events.models import Event2019, EventFee, Fee
 
         def frozen(name, percent):
             event = Event2019Factory.create(event_name=name, billing_org=self.client_org)

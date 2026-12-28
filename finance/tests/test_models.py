@@ -8,9 +8,10 @@ from django.test import TestCase
 
 from events.tests.generators import (CategoryFactory, Event2019Factory, OrgFactory,
                                      ServiceFactory, ServiceInstanceFactory)
-from finance.models import (ClientType, FRLineItem, FundingRequest, ParsedTransaction,
-                            ProjectTag, TransactionStatus, WorkdayTransaction,
-                            fiscal_year_bounds, fiscal_year_for, money)
+from finance.forms import ProjectTagForm
+from finance.models import (ClientType, FRLineItem, FundingRequest, ParsedTransaction, ProjectTag,
+                            TransactionStatus, WorkdayTransaction, fiscal_year_bounds, fiscal_year_for, money,
+                            org_code_matches)
 from finance.templatetags.finance_extras import entry_badge
 from finance.tests.util import category, fund, revenue_source
 
@@ -174,8 +175,8 @@ class PartitionDefaultTests(TestCase):
 
     def test_save_no_longer_overwrites_a_deliberate_answer(self):
         """
-        save() used to force the flag back to the account's side, so a bulk
-        action or a shell edit silently undid the Treasurer.
+        save() must not force the flag back to the account's side, or a bulk
+        action or a shell edit would quietly undo the Treasurer.
         """
         parent = make_txn(op='E4', worktags_json={'student_organization': '226-AG'})
         entry = ParsedTransaction.objects.create(
@@ -302,7 +303,6 @@ class FundingRequestSetsThePartitionTests(TestCase):
 
 class PartitionMatcherTests(TestCase):
     def test_ledger_matcher_does_not_match_a_longer_code(self):
-        from finance.models import org_code_matches
         self.assertTrue(org_code_matches('315-AG', '315-AG'))
         self.assertTrue(org_code_matches('315-AG Projection', '315-AG'))
         self.assertTrue(org_code_matches(' 315-ag ', '315-AG'))
@@ -689,7 +689,6 @@ class ProjectTagTests(TestCase):
                          ProjectTag.objects.get(pk=held.pk).total_cost())
 
     def test_cannot_be_its_own_parent(self):
-        from finance.forms import ProjectTagForm
         form = ProjectTagForm(instance=self.parent)
         self.assertNotIn(self.parent, form.fields['parent'].queryset)
         self.assertNotIn(self.child, form.fields['parent'].queryset)

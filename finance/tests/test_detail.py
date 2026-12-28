@@ -15,12 +15,14 @@ from unittest import mock
 
 import reversion
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
 from reversion.models import Version
 
+from events.tests.generators import Event2019Factory
 from finance.forms import EncumbranceForm
 from finance.models import (Encumbrance, FundSource, ParsedTransaction, PartitionCode, ProjectTag, TransactionStatus,
                             WorkdayTransaction, reset_finance_cache)
@@ -109,7 +111,6 @@ class TransactionDetailTests(FinanceViewTestCase):
         self.assertEqual(self.txn.slices.get().created_by, self.user)
 
     def test_a_split_is_recorded_in_the_audit_trail(self):
-        from reversion.models import Version
         self._split('-600.00', '-400.00')
         entry = self.txn.slices.first()
         comment = Version.objects.get_for_object(entry)[0].revision.get_comment()
@@ -142,14 +143,12 @@ class TransactionDetailTests(FinanceViewTestCase):
     def test_a_reader_cannot_split(self):
         stranger = get_user_model().objects.create_user(
             username='onlooker2', email='onlooker2@wpi.edu', password='x')
-        from django.contrib.auth.models import Permission
         stranger.user_permissions.add(Permission.objects.get(codename='view_subledger'))
         self.client.force_login(get_user_model().objects.get(pk=stranger.pk))
         self._split('-1000.00')
         self.assertEqual(self.txn.slices.count(), 0)
 
     def _incurred_for_an_event(self):
-        from events.tests.generators import Event2019Factory
         event = Event2019Factory(event_name='Paper Lantern Festival')
         entry = ParsedTransaction.objects.create(
             parent_transaction=self.txn, amount=Decimal('-1000.00'), fund_source=fund('legacy'),
@@ -160,9 +159,8 @@ class TransactionDetailTests(FinanceViewTestCase):
     def test_every_field_the_split_form_saves_is_on_the_page(self):
         """
         A model field the table leaves out is posted blank, and the formset
-        saves the blank over the slice. That is how re-saving a split used to
-        wipe the event an expense was incurred for, and every slice's audit
-        note: the form declared both and the expense table rendered neither.
+        saves the blank over the slice, wiping the event an expense was
+        incurred for or a slice's audit note.
         """
         self._incurred_for_an_event()
         response = self.client.get(self._url())
@@ -266,7 +264,6 @@ class TransactionDetailTests(FinanceViewTestCase):
 
     def test_an_expense_slice_can_name_its_event_in_the_split(self):
         """ One rental invoice for two shows is divided here, one slice per show. """
-        from events.tests.generators import Event2019Factory
         event = Event2019Factory(event_name='Quilt Show')
         self._split('-600.00', '-400.00', **{'slices-1-linked_event': str(event.pk)})
         self.assertEqual(self.txn.slices.get(amount=Decimal('-400.00')).linked_event, event)
@@ -315,7 +312,6 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
             self.assertEqual(version.revision.user, self.user)
 
     def test_a_split_saved_without_the_settle_permission_waits_in_the_queue(self):
-        from django.contrib.auth.models import Permission
         self.user.user_permissions.remove(Permission.objects.get(codename='settle_subledger'))
         self.client.force_login(get_user_model().objects.get(pk=self.user.pk))
         self._split('-4400.40', '-2200.32')
@@ -346,7 +342,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
         self.assertFalse(self._in_queue())
 
     def test_the_queue_will_not_file_a_balanced_line_a_second_time(self):
-        """ With nothing left to file, the queue used to file the whole line again. """
+        """ With nothing left to file, the queue must not file the whole line again. """
         self._split('-4400.40', '-2200.32')
         response = self.client.post(reverse('finance:reconcile', args=[self.txn.pk]), {
             'txn%s-fund_source' % self.txn.pk: fund('legacy').pk,
@@ -539,8 +535,6 @@ class EntryDetailTests(FinanceViewTestCase):
         history and cannot be re-recorded, so the page says "saved this entry"
         instead of falling over.
         """
-        import reversion
-        from reversion.models import Version
         with reversion.create_revision():
             reversion.set_user(self.user)
             reversion.set_comment('Legacy shape')
@@ -596,7 +590,6 @@ class EntryDetailTests(FinanceViewTestCase):
         self.assertEqual(self.entry.audit_explanation, '')
 
     def test_a_reader_cannot_edit(self):
-        from django.contrib.auth.models import Permission
         stranger = get_user_model().objects.create_user(
             username='onlooker3', email='onlooker3@wpi.edu', password='x')
         stranger.user_permissions.add(Permission.objects.get(codename='view_subledger'))
@@ -663,8 +656,6 @@ class EntryDeleteTests(FinanceViewTestCase):
         before it, or removing an allocation would erase the account of it
         ever having been filed.
         """
-        import reversion
-        from reversion.models import Version
 
         with reversion.create_revision():
             reversion.set_user(self.user)

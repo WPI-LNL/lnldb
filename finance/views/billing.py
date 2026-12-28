@@ -213,14 +213,6 @@ class BillingUpdate(SaveAnywayMixin, EventBillMixin, BillingPageMixin, SetFormMs
     def get_queryset(self):
         return Billing.objects.filter(event=self.event)
 
-    def get_object(self, *args, **kwargs):
-        """ Validate preconditions for editing a bill """
-        obj = super().get_object(*args, **kwargs)
-        if obj.event.closed:
-            raise PermissionDenied
-        else:
-            return obj
-
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs['event'] = self.event
@@ -313,14 +305,6 @@ class BillingDelete(EventBillMixin, DeleteBillMixin, BillingPageMixin, SetFormMs
     def get_queryset(self):
         return Billing.objects.filter(event=self.event)
 
-    def get_object(self, *args, **kwargs):
-        """ Validate preconditions for deleting a bill """
-        obj = super().get_object(*args, **kwargs)
-        if obj.event.closed:
-            raise PermissionDenied
-        else:
-            return obj
-
     def get_success_url(self):
         return reverse("events:detail", args=(self.kwargs['event'],)) + "#billing"
 
@@ -360,12 +344,11 @@ class MultiBillingDelete(DeleteBillMixin, BillingPageMixin, SetFormMsgMixin, Has
         return super().dispatch(request, *args, **kwargs)
 
     def get_object(self, *args, **kwargs):
-        """ Validate preconditions for deleting a multibill """
+        """ A multi-bill with a closed event can't be deleted. """
         obj = super().get_object(*args, **kwargs)
         if obj.events.filter(state__in=LOCKED).exists():
             raise PermissionDenied
-        else:
-            return obj
+        return obj
 
     def get_success_url(self):
         return reverse("finance:multibill-list")
@@ -619,26 +602,24 @@ def _record_workday(request, bill, form_class):
         clear_overrides(bill, ('isd-format', 'isd-twice', 'isd-after-today'))
         messages.success(request, "Removed ISD %s from %s. It is back at Create ISD." % (number, name))
         return HttpResponseRedirect(back_to(request, billing_url(CREATE_ISD)))
+    isd = form_class is BillISDForm
     posted = _override_posted(request, [bill])
     form = form_class(request.POST or None, bill=bill, events=events)
     if request.method == 'POST' and form.is_valid():
-        if form_class is BillISDForm:
+        if isd:
             set_revision_comment("Recorded ISD %s" % form.cleaned_data['isd_number'], None)
-            form.save(user=request.user)
-            _note_saved_past(request, record_overrides([bill], posted.reason_given, request.user,
-                                                       rules=form_class.RULES))
-            messages.success(request, "Recorded ISD %s for %s. It is waiting on approval."
-                             % (bill.isd_number, name))
-            if bill.isd_differs:
-                messages.warning(request, "The ISD charges %s, and the bill comes to %s."
-                                 % (dollars(bill.isd_amount), dollars(bill.amount)))
-            return HttpResponseRedirect(back_to(request, billing_url(WAITING_ON_APPROVAL)))
         form.save(user=request.user)
         _note_saved_past(request, record_overrides([bill], posted.reason_given, request.user,
                                                    rules=form_class.RULES))
-        messages.success(request, "Recorded worktag %s for %s. It is ready for its ISD." % (bill.worktag_charged, name))
-        return HttpResponseRedirect(back_to(request, billing_url(CREATE_ISD)))
-    isd = form_class is BillISDForm
+        if not isd:
+            messages.success(request, "Recorded worktag %s for %s. It is ready for its ISD."
+                             % (bill.worktag_charged, name))
+            return HttpResponseRedirect(back_to(request, billing_url(CREATE_ISD)))
+        messages.success(request, "Recorded ISD %s for %s. It is waiting on approval." % (bill.isd_number, name))
+        if bill.isd_differs:
+            messages.warning(request, "The ISD charges %s, and the bill comes to %s."
+                             % (dollars(bill.isd_amount), dollars(bill.amount)))
+        return HttpResponseRedirect(back_to(request, billing_url(WAITING_ON_APPROVAL)))
     context = _billing_context(
         request, h2="Enter worktag" if not isd else "Change ISD" if bill.isd_number else "Record ISD", bill=bill,
         item=item, form=form, isd=isd, overrides=overrides_for([bill]), **_way_back(request, bill, billing_url()))
@@ -903,9 +884,8 @@ def _refuse_change(request, bill):
     Why a multi-bill cannot be changed now, as the response to send instead,
     or ``None`` when it can.
 
-    A closed event locks the bill outright, as it did before multi-bills moved
-    here. A paid bill only needs marking unpaid first, so that is said rather
-    than refused.
+    A closed event locks the bill outright. A paid bill only needs marking
+    unpaid first, so that is said rather than refused.
     """
     if bill.events.filter(state__in=LOCKED).exists():
         raise PermissionDenied

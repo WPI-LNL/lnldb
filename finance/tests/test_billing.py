@@ -380,7 +380,7 @@ class BillingViewTests(ViewTestCase):
         self.assertFalse(MultiBilling.objects.filter(pk=multibill.pk).exists())
 
     def test_pay(self):
-        """ Mark paid is a form now, asking the day and, with nothing filed, how. """
+        """ Mark paid is a form, asking the day and, with nothing filed, how. """
         self.setup()
 
         b = self.e.billings.create(date_billed=timezone.localdate(), amount=3.14)

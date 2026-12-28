@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from data.tests.util import ViewTestCase
-from events import calls, decks, reports
+from events import calls, reports
 from events.models import (CalendarFollow, CallOption, CCReport, CrewCall, DeckSlide, EventAttachment, EventGroup,
                            Position, PullItem, SlideDeck)
 from events.states import State
@@ -33,9 +33,9 @@ class RouteCase(ViewTestCase):
 
     def show(self, name, days=10, **values):
         start = timezone.now() + days * DAY
-        return Event2019Factory.create(**dict(dict(
+        return Event2019Factory.create(**(dict(
             event_name=name, state=State.CONFIRMED, datetime_start=start, datetime_end=start + DAY / 8,
-            visibility_by_hand=True), **values))
+            visibility_by_hand=True) | values))
 
     def person(self, first, last):
         return User.objects.create(username='%s.%s' % (first, last), first_name=first, last_name=last)

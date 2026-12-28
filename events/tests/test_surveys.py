@@ -6,7 +6,9 @@ from unittest import mock
 from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -89,12 +91,11 @@ class QuestionTests(TestCase):
         return {q.old_field for q in surveys.questions_for(event)}
 
     def test_only_what_concerns_the_event(self):
-        SurveyQuestion.objects.filter(old_field='lighting_quality').update(
-            category=Category.objects.create(name='Lighting'))
+        lighting = Category.objects.create(name='Lighting')
+        SurveyQuestion.objects.filter(old_field='lighting_quality').update(category=lighting)
         event = past_event()
         self.assertNotIn('lighting_quality', self.asked(event))
-        ServiceInstanceFactory.create(
-            event=event, service=ServiceFactory.create(category=Category.objects.get(name='Lighting'), base_cost=50))
+        ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=lighting, base_cost=50))
         event = Event2019.objects.get(pk=event.pk)
         self.assertIn('lighting_quality', self.asked(event))
 
@@ -231,9 +232,6 @@ class ResultTests(ViewTestCase):
         self.assertEqual(len(results['people']), 2)
 
     def test_more_written_questions_ask_the_database_no_more(self):
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
-
         def asked():
             with CaptureQueriesContext(connection) as queries:
                 surveys.results(self.event)
@@ -386,7 +384,7 @@ class OtherJobTests(TestCase):
         tomorrow = timezone.now() + DAY
         event = Event2019Factory.create(reference_code='2030-ABCDEF', datetime_end=tomorrow)
         Event2019Factory.create(reference_code='', datetime_end=tomorrow)
-        with mock.patch('events.jobs.find_event_id', side_effect=LookupFailed('slow')) as find:
+        with mock.patch('events.jobs.find_event_id', side_effect=LookupFailed('slow')):
             self.assertIn("didn't answer", jobs.find_25live_events())
         with mock.patch('events.jobs.find_event_id', return_value=42) as find:
             self.assertEqual(jobs.find_25live_events(), '1 event found.')

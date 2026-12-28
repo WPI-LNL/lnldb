@@ -21,10 +21,11 @@ from finance.importers import JOURNAL, PURCHASE_ORDERS, export_kind
 from finance.models import (Encumbrance, FiscalYearClose, FRLineItem, FundingRequest,
                             ParsedTransaction, PurchaseOrder, PurchaseOrderLine, TransactionStatus,
                             WorkdayTransaction)
-from finance.purchase_orders import (ADOPT, CREDITED, NEEDS_YOU, NEW, build_review,
-                                     encumbrance_date, read_purchase_orders)
+from finance.purchase_orders import (ADOPT, CREDITED, NEEDS_YOU, NEW, apply_review, build_review, encumbrance_date,
+                                     read_purchase_orders)
 from finance.tests.test_views import CSV_HEADER, CSV_ROW, FinanceViewTestCase
 from finance.tests.util import category, clear_caches, encumbrance, fund
+from finance.views.ingest import _po_row_form
 
 HEADER = ['Total PO Amount', 'PO Line', 'Purchase Order', 'Item Description', 'PO Status',
           'PO Line Receipt Status', 'Document Date', 'Requester', 'Supplier', 'Supplier Invoice Line',
@@ -456,8 +457,6 @@ class ReviewPageTests(PurchaseOrderTestCase, FinanceViewTestCase):
         A double click: both requests work the page out before either writes.
         The second finds the lines encumbered and leaves them alone.
         """
-        from finance.purchase_orders import apply_review
-        from finance.views.ingest import _po_row_form
         self.upload(self.report_file())
         data = self.page_values(self.client.get(reverse('finance:po-review')))
 

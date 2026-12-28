@@ -14,6 +14,7 @@ from decimal import Decimal
 from unittest import mock
 
 import reversion
+from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
@@ -23,13 +24,13 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from events.models import Event2019
-from events.tests.generators import Event2019Factory, OrgFactory, UserFactory
+from events.models import Category, Event2019, EventFee, Fee, ServiceInstance, StatusChange
+from events.tests.generators import Event2019Factory, OrgFactory, ServiceFactory, UserFactory
 from finance.books import format as fmt
 from finance.books import load
 from finance.books.export import write_books
-from finance.models import (Billing, BooksTransfer, MultiBilling, MultiBillingCharge, ParsedTransaction, RuleOverride,
-                            SpendCategory, SpendingTarget, WorkdayTransaction)
+from finance.models import (Billing, BooksTransfer, MultiBilling, MultiBillingCharge, NoBillNeeded,
+                            ParsedTransaction, RuleOverride, SpendCategory, SpendingTarget, WorkdayTransaction)
 from finance.tests.test_books_export import BooksFixture
 
 KEPT = os.path.join(os.path.dirname(__file__), 'books')
@@ -142,7 +143,7 @@ class RoundTripTests(ImportFixture, TestCase):
         self.assertEqual(comments, ['Tape settled', 'Imported from lnl-books.zip'])
 
     def test_an_override_whose_line_was_removed_is_left_out_and_said(self):
-        """ Removing a Workday line keeps an override on a line that is gone. It used to stop the whole import. """
+        """ Removing a Workday line keeps an override on a line that is gone, and that must not stop the import. """
         RuleOverride.objects.create(content_type=ContentType.objects.get_for_model(WorkdayTransaction), object_id=987654,
                                     rule='line-removed', message='Sep 1, $1.00, Gone', reason='Imported twice')
         books = exported()
@@ -377,7 +378,6 @@ class FileTests(ImportFixture, TestCase):
         self.assertIsNone(log)
         self.assertEqual(report.figures[0]['figure'], 'sum of amount')
         self.assertFalse(ParsedTransaction.objects.exists())
-        from django.conf import settings
         self.assertEqual([f for _r, _d, files in os.walk(settings.PRIVATE_MEDIA_ROOT) for f in files], [],
                          'the receipt it saved is deleted again')
 
@@ -573,8 +573,6 @@ class TakeBillingTests(ImportFixture, TestCase):
     """The move off the Treasurer's laptop: production is a copy of it from before, and the laptop's billing wins."""
 
     def setUp(self):
-        from events.models import EventFee, Fee
-        from finance.models import NoBillNeeded
         self.build()
         self.free = Event2019Factory.create(event_name='Free Talk', state='reviewed')
         NoBillNeeded.objects.create(event=self.free, reason='free', decided_by=self.treasurer)
@@ -604,14 +602,11 @@ class TakeBillingTests(ImportFixture, TestCase):
         return report, log
 
     def test_the_files_billing_is_written_over_this(self):
-        from events.models import EventFee
-        from finance.models import NoBillNeeded
         report, log = self.take()
         bill = Billing.objects.get(pk=self.bill.pk)
         self.assertEqual((bill.amount, bill.date_paid), (Decimal('120.00'), datetime.date(2026, 10, 20)))
         event = Event2019.objects.get(pk=self.event.pk)
         self.assertEqual((event.state, event.worktag, event.entered_into_workday), ('closed', '1234-GF', True))
-        from events.models import StatusChange
         first, last = StatusChange.objects.filter(event=self.event).order_by('pk')
         self.assertEqual((last.to_state, last.at, last.by), ('closed', first.at, self.treasurer))
         self.assertEqual(EventFee.objects.get(pk=self.fee.pk).frozen_percent, Decimal('10.00'))
@@ -624,8 +619,6 @@ class TakeBillingTests(ImportFixture, TestCase):
         self.assertFalse(any('are left out' in n for n in report.notes), report.notes)
 
     def test_the_categories_frozen_with_a_price_come_too(self):
-        from events.models import Category, EventFee, ServiceInstance
-        from events.tests.generators import ServiceFactory
         lights, power = Category.objects.create(name='Lanterns'), Category.objects.create(name='Hoists')
         line = ServiceInstance.objects.create(event=self.event, service=ServiceFactory.create(category=power),
                                               frozen_unit_price=Decimal('40.00'), frozen_category=lights)

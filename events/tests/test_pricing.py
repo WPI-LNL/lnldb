@@ -511,14 +511,9 @@ class DocumentTests(Priced, ViewTestCase):
         self.assertQueriesHold(reverse('events:reprice', args=[self.event.pk]), add)
 
 
+@no_weasyprint
 class SnapshotTests(Priced, ViewTestCase):
-    """ The lines kept with each estimate and quote, as it was made. """
-
-    def setUp(self):
-        super().setUp()
-        drawing = mock.patch('pdfs.views.write_weasyprint_pdf', blank_page)
-        drawing.start()
-        self.addCleanup(drawing.stop)
+    """The lines kept with each estimate and quote, as it was made."""
 
     def test_something_free_is_listed_too(self):
         free = ServiceFactory.create(category=self.lighting, longname='Stage management', base_cost=0)

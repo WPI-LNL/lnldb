@@ -23,9 +23,9 @@ from django.utils import timezone
 
 from accounts.models import UserPreferences
 from data.tests.util import ViewTestCase
-from events import cal, crew, documents, home, interest, jobs, making, reminders, workflow
+from events import cal, crew, documents, home, interest, invites, jobs, making, reminders, workflow
 from events.lists import LISTS
-from events.models import (CalendarNote, Category, CrewSignup, Document, Event2019, EventGroup, EventKind, Hours,
+from events.models import (CalendarNote, Category, CrewInvite, CrewSignup, Document, Event2019, EventGroup, EventKind, Hours,
                            OrganizationTransfer, Position, ReportReminder, ServiceInstance, StatusChange)
 from events.progress import next_step, tab_flags
 from events.states import State
@@ -191,8 +191,6 @@ class ThatWeekTests(TestCase):
 class InviteOfANewEventTests(TestCase):
     def test_its_times_are_in_utc(self):
         """A file written with local times would name a time zone it doesn't describe."""
-        from events import invites
-        from events.models import CrewInvite
         CrewInvite.objects.create(person=UserFactory.create(), uid='old@lnldb', summary='Old', sent='',
                                   start=timezone.now(), end=timezone.now())  # not the quiet first run
         group = EventGroup.objects.create(name='Spring Weekend')

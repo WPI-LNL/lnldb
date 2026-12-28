@@ -43,9 +43,12 @@ class SurveyForm(forms.Form):
         """With ``group``, answers about the whole group, kept on ``event``, its last (``surveys.filed_on``)."""
         with transaction.atomic():
             response = SurveyResponse.objects.create(event=event, person=person, group=group)
-            SurveyAnswer.objects.bulk_create(
-                SurveyAnswer(response=response, question=question, score=answer if question.is_rating else None,
-                             text='' if question.is_rating else answer)
-                for name, question in self.questions.items()
-                for answer in [self.cleaned_data[name]] if answer not in ('', None))
+            answers = []
+            for name, question in self.questions.items():
+                answer = self.cleaned_data[name]
+                if answer not in ('', None):
+                    answers.append(SurveyAnswer(response=response, question=question,
+                                                score=answer if question.is_rating else None,
+                                                text='' if question.is_rating else answer))
+            SurveyAnswer.objects.bulk_create(answers)
         return response

@@ -28,17 +28,14 @@ def _sends(user, about):
 def _home(about, download=None):
     """The page a document belongs to, at the part that lists it. With ``download``, that page starts downloading it."""
     page = about.get_absolute_url() if isinstance(about, EventGroup) else reverse('events:detail', args=[about.pk])
-    return '%s%s#%s' % (page, '?download=%d' % download.pk if download else '',
-                        'billing')
+    return '%s%s#billing' % (page, '?download=%d' % download.pk if download else '')
 
 
 def _priced(about):
     """The events a document would cover, read again with their prices loaded (``pricing.load``), for adding up and for
     the page to list. Read again, and never the event the view holds: making a quote fixes prices, and nothing that
     changes them may have them loaded first."""
-    events = documents.events_of(about)
-    if isinstance(about, BaseEvent):
-        events = list(Event2019.objects.filter(pk=about.pk))
+    events = list(Event2019.objects.filter(pk=about.pk)) if isinstance(about, BaseEvent) else documents.events_of(about)
     pricing.load(events)
     return events
 

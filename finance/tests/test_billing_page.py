@@ -851,7 +851,7 @@ class WorktagAndISDTests(ViewTestCase):
             self.isd(typed)
             self.bill.refresh_from_db()
             self.assertEqual(self.bill.isd_number, stored)
-        # Each of these is a check now: stopped the first time, with Save anyway.
+        # Each of these is a check: stopped the first time, with Save anyway.
         resp = self.isd('ISD-25000001')
         self.assertContains(resp, "ISD-25000001 doesn&#x27;t look like an ISD number. Workday&#x27;s are normally "
                                   "digits, then -ISD, such as 25000001-ISD.")
@@ -1103,7 +1103,7 @@ class MenuTests(ViewTestCase):
         grant(self.user, 'bill_event', 'view_event_billing', 'view_subledger')
         resp = self.client.get(reverse('finance:billing'))
         self.assertContains(resp, 'href="%s"' % reverse('finance:billing'))
-        # Pending review is a view of the Events list now (data.tests.test_navigation).
+        # Pending review is a view of the Events list (data.tests.test_navigation).
         for gone in ('Events to be Billed', 'Events Billed, Pending Payment', 'Events Awaiting Workday Entry',
                      'Events Entered Into Workday', 'Events Paid', '>MultiBills<'):
             self.assertNotContains(resp, gone)

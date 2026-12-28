@@ -113,8 +113,6 @@ class ImportTermsTests(ViewTestCase):
 
     def setUp(self):
         super().setUp()
-        self.user.is_staff = True
-        self.user.save()
         self.allow('add_term', 'change_term', 'view_term')
         Term.objects.all().delete()
         self.typed_in = Term.objects.create(term='A', year=2026, classes_start='2026-08-24', classes_end='2026-10-09')

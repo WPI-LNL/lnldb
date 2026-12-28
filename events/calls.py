@@ -102,7 +102,7 @@ def load_events(rows, *more):
         'location').prefetch_related('org', 'occurrences__location', *more).order_by('datetime_start')
     by_pk = {event.pk: event for event in found}
     for event in by_pk.values():
-        if event.group_id in groups and event.state not in OFF and not event.costs_billed:  # NOT_OFF
+        if event.group_id in groups and event.state not in OFF and not event.costs_billed:  # NOT_OFF, on rows already read
             groups[event.group_id].append(event)
     for row in rows:
         if row.event_id:
@@ -234,8 +234,7 @@ def parts_of(item, events=None):
 
 def picture_of(item):
     """An event's or a group's picture, or None. Only 2019 events have one."""
-    picture = getattr(item, 'picture', None)
-    return picture or None
+    return getattr(item, 'picture', None) or None
 
 
 def choices_of(option):

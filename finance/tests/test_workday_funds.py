@@ -16,8 +16,10 @@ from events.tests.generators import Event2019Factory, OrgFactory
 from finance.billing_forms import BillWorktagForm
 from finance.books import format as fmt
 from finance.books import load
-from finance.models import (Billing, ClientType, FinanceSettings, WorkdayFund, changes_client_type, client_type_for,
-                            reset_finance_cache, workday_fund_choices)
+from finance.encumbrances import encumbrance_draw
+from finance.models import (Billing, ClientType, FinanceSettings, WorkdayFund, WorkdayTransaction,
+                            changes_client_type, client_type_for, reset_finance_cache, workday_fund_choices)
+from finance.suggestions import _close_enough, encumbrance_close_enough, encumbrance_stretch
 from finance.tests import test_books_import as base
 
 #: What the forms offered while the funds were a list in the code.
@@ -199,9 +201,6 @@ class HowCloseTests(TestCase):
         self.addCleanup(reset_finance_cache)
 
     def test_both_figures_follow_the_settings(self):
-        from finance.models import WorkdayTransaction
-        from finance.suggestions import _close_enough, encumbrance_close_enough, encumbrance_stretch
-        from finance.encumbrances import encumbrance_draw
         self.assertEqual((encumbrance_close_enough(), encumbrance_stretch()), (Decimal('0.25'), Decimal('0.1')))
         line = WorkdayTransaction(net_amount=Decimal('-100.00'))
         before = encumbrance_draw(Decimal('-85.00'), Decimal('-100.00'))

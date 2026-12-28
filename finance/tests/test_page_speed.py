@@ -17,6 +17,7 @@ from decimal import Decimal
 from unittest import mock
 
 from django.db import connection
+from django.db.models.sql import Query
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
@@ -28,7 +29,8 @@ from finance import activity
 from finance.balances import Books
 from finance.calculators import billing_totals, event_pnl_rows, latest_bill, latest_bills
 from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, TransactionStatus, WorkdayTransaction,
-                            current_fiscal_year, reset_finance_cache)
+                            client_of, current_fiscal_year, reset_finance_cache)
+from finance.reports import Period, income_and_spending
 from finance.suggestions import Candidates, MemoFields, Suggestion, active_suggestion_rules, suggest_all
 from finance.tests.test_bill_payments import filed, payment, recorded
 from finance.tests.test_billing_page import bill, days_ago, multibill, show
@@ -409,7 +411,6 @@ class NotAskedTwiceTests(SeasonFixture, CacheResetMixin, FinanceViewTestCase):
         year. The events come with their clients, hired gear and bills as
         plain lists, so only the ones on a multi-bill build any.
         """
-        from django.db.models.sql import Query
 
         def built():
             with mock.patch.object(Query, 'clone', autospec=True, side_effect=Query.clone) as clone:
@@ -426,10 +427,6 @@ class NotAskedTwiceTests(SeasonFixture, CacheResetMixin, FinanceViewTestCase):
 
     def test_the_clients_of_a_longer_list_of_shows_build_no_more_querysets(self):
         """ Analytics and the reports ask who each show was for: its clients come as a plain list too. """
-        from django.db.models.sql import Query
-
-        from finance import activity
-        from finance.models import client_of
 
         def built():
             with mock.patch.object(Query, 'clone', autospec=True, side_effect=Query.clone) as clone:
@@ -450,7 +447,6 @@ class NotAskedTwiceTests(SeasonFixture, CacheResetMixin, FinanceViewTestCase):
 
     def test_a_report_of_three_periods_prices_its_multibills_once(self):
         """ This year, the same dates last year and all of last year share one set of prices. """
-        from finance.reports import Period, income_and_spending
         with CaptureQueriesContext(connection) as asked:
             income_and_spending(Period.for_fiscal_year(2027, datetime.date(2026, 12, 1)))
         self.assertEqual(len([q for q in asked if 'events_serviceinstance' in q['sql']]), 1)

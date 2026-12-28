@@ -37,7 +37,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
-
+from events.models import BaseEvent
 from finance import activity, balances, brf, frrf
 from finance.billing import STAGES, stage_of
 from finance.checks import RULES
@@ -456,8 +456,6 @@ def _money_in(entries, prices=None):
     ``prices`` is a :class:`finance.activity.Prices` to share between the
     periods of one report.
     """
-    from events.models import BaseEvent
-
     out = defaultdict(lambda: ZERO)
     income = entries.filter(amount__gt=0, refund_of__isnull=True)
 

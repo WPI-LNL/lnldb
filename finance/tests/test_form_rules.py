@@ -14,11 +14,12 @@ allocated to $900 of its $1,000, or half an expense turned into revenue.
 import datetime
 from decimal import Decimal
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 
 from finance.forms import (AllocationForm, BulkReconcileForm, EncumbranceLineForm, FRLineItemForm,
                            ReconcileForm, SplitFormSet, WorkdayCSVUploadForm)
-from finance.models import FRLineItem, FundingRequest, ParsedTransaction, WorkdayTransaction
+from finance.models import FRLineItem, FundingRequest, ParsedTransaction, RevenueSource, WorkdayTransaction
 from finance.tests.util import category, fund
 
 SEP = datetime.date(2025, 9, 15)
@@ -80,7 +81,6 @@ class SplitFormSetTests(TestCase):
                          [Decimal('-600.00'), Decimal('-400.00')])
 
     def test_a_saved_slice_is_shown_unsigned(self):
-        from finance.models import ParsedTransaction
         ParsedTransaction.objects.create(
             parent_transaction=self.txn, amount=Decimal('-1000.00'), fund_source=fund('legacy'),
             lnl_spend_category=category('consumables'), effective_date=SEP)
@@ -104,7 +104,6 @@ class SplitFormSetTests(TestCase):
         invented: the halves would still sum to the whole. A slice typed the
         other way, revenue routing and all, is just more of the expense.
         """
-        from finance.models import RevenueSource
         formset = self._formset(
             '-1400.00', '400.00',
             **{'slices-1-fund_source': str(fund('legacy').pk),
@@ -126,7 +125,6 @@ class SplitFormSetTests(TestCase):
             'slices-MIN_NUM_FORMS': '0',
             'slices-MAX_NUM_FORMS': '1000',
         }
-        from finance.models import RevenueSource
         # Names no fund of its own, so the slices may go into Legacy.
         source = RevenueSource.objects.get(slug='donations')
         for index, amount in enumerate(('400.00', '300.00')):
@@ -316,7 +314,6 @@ class UploadFormTests(TestCase):
     """ What is refused before the importer is asked to read anything. """
 
     def _file(self, name, size=10):
-        from django.core.files.uploadedfile import SimpleUploadedFile
         return SimpleUploadedFile(name, b'x' * size, content_type='text/csv')
 
     def test_the_formats_workday_exports_are_accepted(self):
@@ -409,7 +406,7 @@ class BulkReconcileFundingRequestTests(TestCase):
         return BulkReconcileForm(payload)
 
     def test_the_funding_request_fund_is_offered(self):
-        """ It used to be left out, for want of anywhere to name the line. """
+        """ The bar has a line picker beside the fund, so a fund that needs an FR line can be chosen in bulk. """
         form = BulkReconcileForm()
         offered = [f.slug for f in form.fields['fund_source'].queryset]
         self.assertIn('sga_fr', offered)

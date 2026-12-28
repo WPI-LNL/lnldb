@@ -24,6 +24,7 @@ from finance.tests.test_balances import FY26, LedgerFixture, account
 from finance.tests.test_po_queue import POQueueTestCase
 from finance.tests.test_views import FinanceViewTestCase
 from finance.tests.util import category, encumbrance, fund, revenue_source
+from finance.views.ingest import _line_answer
 
 XHR = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -273,7 +274,6 @@ class QueueAnswerTests(BooksCase):
         before did not have: the two pages that use it fetch the line in the
         same request, so they cannot show a difference.
         """
-        from finance.views.ingest import _line_answer
 
         held = WorkdayTransaction.objects.get(pk=self.txn.pk)
         self.txn.net_amount = Decimal('-150.00')

@@ -8,8 +8,10 @@ from django.utils import timezone
 from data.models import ClubDetails
 from accounts.models import UserPreferences
 from events import workflow
-from events.models import BaseEvent, CrewSignup, EventKind
+from events.crew import leave_unanswered
+from events.models import BaseEvent, CrewAttendanceRecord, CrewSignup, EventKind
 from events.states import State as S
+from events.tell import tell
 
 from .generators import crew_row, Event2019Factory, UserFactory
 
@@ -22,9 +24,9 @@ class NoticeTests(TestCase):
 
     def event(self, state=S.REQUESTED, **values):
         now = timezone.now()
-        event = Event2019Factory.create(**dict(dict(
+        event = Event2019Factory.create(**(dict(
             event_name='Gala', state=state, datetime_start=now, datetime_end=now,
-            contact=UserFactory.create(email='client@example.com')), **values))
+            contact=UserFactory.create(email='client@example.com')) | values))
         crew_row(event=event, tier='chief', person=self.chief)
         CrewSignup.objects.create(event=event, person=self.helper)
         mail.outbox = []
@@ -115,9 +117,6 @@ class NoticeTests(TestCase):
         self.assertEqual(mail.outbox, [])
 
     def test_a_missed_check_out_is_asked_by_email_when_both_are_off(self):
-        from events.crew import leave_unanswered
-        from events.models import CrewAttendanceRecord
-        from events.tell import tell
         self.prefer(self.helper, cc_add_subscriptions=[])
         record = CrewAttendanceRecord.objects.create(user=self.helper, event=self.event(S.CONFIRMED),
                                                      checkin=timezone.now())

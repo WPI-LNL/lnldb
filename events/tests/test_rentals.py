@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from data.models import ClubDetails
 from data.tests.util import ViewTestCase
-from events import copying, documents, pricing
+from events import copying, documents, pricing, surveys
 from events.models import Event2019, EventArbitrary, EventKind, PullItem
 from events.states import State
 from events.views.mkedrm import _onward
@@ -219,7 +219,6 @@ class RentalTests(ViewTestCase):
         self.assertContains(self.client.get(reverse('events:detail', args=[concert.pk])), 'href="#crew"')
 
     def test_no_survey_goes_to_a_renter(self):
-        from events import surveys
         ended = timezone.now() - datetime.timedelta(days=1)
         Event2019.objects.filter(pk=self.event.pk).update(
             state=State.HAPPENED, send_survey=True, datetime_start=ended - datetime.timedelta(days=7),

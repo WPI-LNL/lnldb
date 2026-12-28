@@ -5,8 +5,8 @@ from django.urls import reverse
 
 from accounts.models import UserPreferences
 from data.tests.util import ViewTestCase
-from events.models import (Category, Extra, ExtraInstance, ExtraPrice, Pricelist, ServiceInstance, ServicePrice,
-                           ServicePrompt)
+from events.models import (Category, EventKind, Extra, ExtraInstance, ExtraPrice, Pricelist, ServiceInstance,
+                           ServicePrice, ServicePrompt)
 from events.states import State
 
 from .generators import LeadFactory, ServiceFactory, UserFactory
@@ -269,26 +269,25 @@ class ProjectionOnAnEventTests(ServicesPage):
 
     def setUp(self):
         super().setUp()
-        from events.models import EventKind
         self.projection = Category.objects.create(name='Projection', is_projection=True)
         self.projector = ServiceFactory.create(category=self.projection)
         ServicePrice.objects.create(pricelist=self.list, service=self.projector, cost=50)
         self.film = EventKind.for_purpose(EventKind.Purpose.FILM)
 
-    def said(self, event):
+    def said(self):
         answer = self.client.post(self.url, self.data(**self.adding(self.projection, self.projector)), follow=True)
         return [str(message) for message in answer.context['messages']]
 
     def test_an_event_that_books_projection_is_asked(self):
-        said = self.said(self.event)
+        said = self.said()
         self.assertTrue(any("isn't a film" in words and str(self.film) in words for words in said), said)
 
     def test_a_film_is_not_asked(self):
         self.event.kind = self.film
         self.event.save()
-        self.assertFalse(any("isn't a film" in words for words in self.said(self.event)))
+        self.assertFalse(any("isn't a film" in words for words in self.said()))
 
     def test_it_is_asked_once_not_on_every_save(self):
-        self.said(self.event)
+        self.said()
         answer = self.client.post(self.url, self.data(**{'extra_%d' % self.hazer.pk: 3}), follow=True)
         self.assertFalse(any("isn't a film" in str(message) for message in answer.context['messages']))

@@ -1,10 +1,10 @@
 """
 The admin, which is where this module is configured rather than merely browsed.
 
-Most of what used to be constants in this app (spend categories, fund codes,
-partition codes, the fiscal year's start month, the suggestion rules) are now
-rows a Treasurer edits here. That makes the admin part of the product and not
-just a debugging tool, so its guard rails are worth testing: a vocabulary row
+Spend categories, fund codes, partition codes, the fiscal year's start month
+and the suggestion rules are rows a Treasurer edits here. That makes the admin
+part of the product and not just a debugging tool, so its guard rails are
+worth testing: a vocabulary row
 still attached to real money must be retirable but not deletable, and the bank
 truth must stay unwritable from every direction including this one.
 """
@@ -19,7 +19,8 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from events.tests.generators import Event2019Factory, OrgFactory
+from events.tests.generators import CategoryFactory, Event2019Factory, OrgFactory
+from finance import models as finance_models
 from finance.admin import ColumnAliasAdmin, VocabularyAdmin
 from finance.importers import COLUMN_ALIASES
 from finance.models import (BalanceCheckpoint, Billing, ColumnAlias, FinanceSettings, FiscalYearClose, FRLineItem,
@@ -44,7 +45,6 @@ class AdminSmokeTests(TestCase):
         self.client.force_login(self.user)
 
     def test_every_registered_changelist_loads(self):
-        from finance import models as finance_models
         for model, model_admin in site._registry.items():
             if not model.__module__.startswith(finance_models.__name__ + '.'):
                 continue
@@ -220,8 +220,8 @@ class VocabularyGuardTests(TestCase):
     def test_the_pass_through_flag_is_editable_here(self):
         """
         It decides which category "Incurred for event" files into and what the
-        queue's *Which event?* tag watches for. It used to be settable only by a
-        data migration, out of reach of the person who decides it.
+        queue's *Which event?* tag watches for, so the Treasurer who decides it
+        has to be able to change it.
         """
         self.assertIn('is_event_passthrough', self.admin.fields)
         self.client.force_login(self.user)
@@ -358,7 +358,6 @@ class ColumnAliasAdminTests(TestCase):
 
 class ServiceColorAdminTests(TestCase):
     def test_the_swatch_shows_the_configured_color(self):
-        from events.tests.generators import CategoryFactory
         color = ServiceColor.objects.create(category=CategoryFactory(), color='#4E79A7')
         self.assertIn('#4E79A7', site._registry[ServiceColor].swatch(color))
 

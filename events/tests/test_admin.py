@@ -2,12 +2,14 @@
 price lists and next year's, how clients sort, who may use the actions, and how much an event's rows ask the database."""
 import datetime
 import uuid
+from importlib import import_module
 from types import SimpleNamespace
 from unittest import mock
 
 import reversion
+from django.apps import apps
 from django.contrib.admin import site
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db import connection
 from django.test import SimpleTestCase
@@ -18,10 +20,11 @@ from reversion.models import Version
 
 from data.tests.util import ViewTestCase
 from events.admin import next_years
-from events.models import (Building, CCReport, Discount, DiscountPrice, Document, Event, Event2019, EventAttachment,
-                           EventDiscount, EventFee, EventGroup, EventKind, Extra, ExtraInstance, ExtraPrice, Fee, FeePrice,
-                           Hours, LocationRole, OfficeHour, OrganizationTransfer, Position, PostEventSurvey, Pricelist,
-                           PullItem, Quote, ServiceInstance, ServicePrice, StatusChange, SurveyResponse, Term)
+from events.models import (Building, CalendarNote, CCReport, ClientCategory, Discount, DiscountPrice, Document, Event,
+                           Event2019, EventAttachment, EventDiscount, EventFee, EventGroup, EventKind, Extra, ExtraInstance,
+                           ExtraPrice, Fee, FeePrice, Hours, LocationRole, OfficeHour, Organization, OrganizationTransfer,
+                           Position, PostEventSurvey, Pricelist, PullItem, Quote, ServiceInstance, ServicePrice, StatusChange,
+                           SurveyResponse, Term)
 from events.tests.generators import (crew_row, Event2019Factory, EventFactory, CategoryFactory, LocationFactory, OrgFactory,
                                      ServiceFactory, UserFactory)
 from finance.models import Billing, MultiBilling
@@ -34,9 +37,7 @@ def sent(page):
     for form in [page.context['adminform'].form, *(form for formset in page.context['inline_admin_formsets']
                                                    for form in (formset.formset.management_form, *formset.formset.forms))]:
         for box in form:
-            widget, value = box.field.widget, box.value()
-            if getattr(widget, 'widget', None) is not None:
-                widget = widget.widget
+            value = box.value()
             if value is None or value is False:
                 continue
             data[box.html_name] = 'on' if value is True else value
@@ -253,7 +254,6 @@ class NextYearsPricesTests(ViewTestCase):
             page = self.client.post(reverse('admin:events_%s_delete' % row._meta.model_name, args=[row.pk]), {'post': 'yes'})
             self.assertContains(page, 'Leave it off the next price list')
             self.assertTrue(type(row).objects.filter(pk=row.pk).exists())
-
 
     def test_a_price_events_still_go_by_is_kept(self):
         """ On the list's page and on the service's: with it gone, the event would come to less without a word. """
@@ -482,10 +482,10 @@ class KeptRowsTests(ViewTestCase):
         self.assertTrue(self.delete(LocationFactory.create(name='Spare')))
 
     def test_the_last_main_role_and_the_last_client_facing_kind(self):
-        for model, only, name in ((LocationRole, {'purpose': 'main'}, {'name': 'Only'}),
-                                  (EventKind, {'client_facing': True}, {'name': 'Only'})):
-            model.objects.filter(**only).update(**{key: '' if value == 'main' else False for key, value in only.items()})
-            last, other = model.objects.create(**only, **name), model.objects.create(**only, name='Another')
+        for model, only, cleared in ((LocationRole, {'purpose': 'main'}, {'purpose': ''}),
+                                     (EventKind, {'client_facing': True}, {'client_facing': False})):
+            model.objects.filter(**only).update(**cleared)
+            last, other = model.objects.create(**only, name='Only'), model.objects.create(**only, name='Another')
             for several in (False, True):
                 self.assertTrue(self.delete(other, several))
                 self.assertFalse(self.delete(last, several))
@@ -504,12 +504,9 @@ class ClientSortingTests(ViewTestCase):
     def setUp(self):
         super().setUp()
         self.user.is_superuser = True
-        self.user.is_staff = True
         self.user.save()
 
     def test_archiving_takes_changing_clients(self):
-        from django.contrib.auth.models import Permission
-        from events.tests.generators import OrgFactory
         org, url = OrgFactory.create(name='Invented Club'), reverse('admin:events_organization_changelist')
         archive = {'action': 'client_archive', '_selected_action': [org.pk]}
         self.user.is_superuser = False
@@ -521,8 +518,6 @@ class ClientSortingTests(ViewTestCase):
             self.assertEqual(org.archived, archived, codename)
 
     def test_copying_notes_to_next_year_takes_adding_them(self):
-        from django.contrib.auth.models import Permission
-        from events.models import CalendarNote
         note = CalendarNote.objects.create(title='Invented holiday', start='2026-12-21', end='2026-12-31')
         self.user.is_superuser = False
         self.user.save()
@@ -533,8 +528,6 @@ class ClientSortingTests(ViewTestCase):
             self.assertEqual(CalendarNote.objects.filter(title='Invented holiday').count(), count, codename)
 
     def test_categories_are_set_from_the_list(self):
-        from events.models import ClientCategory, Organization
-        from events.tests.generators import OrgFactory
         first, second = OrgFactory.create(name='Invented Club'), OrgFactory.create(name='Invented Office')
         category = ClientCategory.objects.first()
         url = reverse('admin:events_organization_changelist')
@@ -552,7 +545,6 @@ class ClientSortingTests(ViewTestCase):
                              .values_list('category', flat=True)), {category.pk})
 
     def test_an_events_people_are_picked_by_typing_and_not_in_a_menu_of_every_account(self):
-        from events.tests.generators import UserFactory
         someone = UserFactory.create(first_name='Invented', last_name='Bystander')
         for event, name in ((Event2019Factory.create(), 'events_event2019'), (EventFactory.create(), 'events_event')):
             page = self.client.get(reverse('admin:%s_change' % name, args=[event.pk]))
@@ -561,10 +553,6 @@ class ClientSortingTests(ViewTestCase):
             self.assertNotContains(page, str(someone))
 
     def test_an_officer_with_the_admin_may_say_what_a_category_counts_as(self):
-        from importlib import import_module
-        from django.apps import apps
-        from django.contrib.auth.models import Group
-        from events.models import ClientCategory
         category, url = ClientCategory.objects.get(name='External'), 'admin:events_clientcategory_change'
         officer = Group.objects.get_or_create(name='Officer')[0]
         self.user.is_superuser, self.user.is_staff = False, True
@@ -583,7 +571,6 @@ class WhoOpensAnEventTests(ViewTestCase):
     SITE = ('view_hidden_event', 'event_view_sensitive', 'view_event_billing')
 
     def allow(self, *codenames):
-        from django.contrib.auth.models import Permission
         self.user.user_permissions.add(*Permission.objects.filter(content_type__app_label='events', codename__in=codenames))
 
     def test_an_events_pages_take_seeing_all_of_it_on_the_site(self):

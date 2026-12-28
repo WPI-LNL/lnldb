@@ -14,7 +14,7 @@ def rows_of(event):
     """How many rows of each model point at the event, leaving out those with none."""
     counts = {str(relation.field): relation.related_model._base_manager.filter(**{relation.field.name: event.pk}).count()
               for model in (BaseEvent, type(event)) for relation in model._meta.related_objects
-              if not getattr(relation, 'parent_link', False)}
+              if not relation.parent_link}
     return {name: count for name, count in counts.items() if count}
 
 

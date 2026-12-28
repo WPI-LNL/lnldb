@@ -5,6 +5,7 @@ import io
 import shutil
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 import reversion
 from django.core.management import call_command
@@ -85,7 +86,6 @@ class ProjectionCleanupTests(TestCase):
     def test_nothing_moves_without_yes(self):
         self.run_command('list', self.file)
         self.mark('Talk')
-        from unittest import mock
         with mock.patch('builtins.input', return_value='no'):
             self.assertIn('Nothing moved.', self.run_command('move', self.file))
         self.talk.refresh_from_db()

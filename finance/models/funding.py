@@ -303,7 +303,6 @@ class FundingRequest(models.Model):
     class Meta:
         ordering = ('-fiscal_year', 'name')
         verbose_name = "funding request"
-        # Django supplies add/change/delete/view_fundingrequest automatically.
         permissions = (
             ('manage_fundingrequest', 'Create and edit funding requests'),
         )
@@ -359,7 +358,6 @@ class FundingRequest(models.Model):
                                       FundingKind(self.kind).label.lower()))})
             if (saved is not None and not self.is_budget
                     and saved['is_projection'] != self.is_projection and self.has_money):
-                # Every entry took its side from the request when it was saved.
                 raise ValidationError({'is_projection': (
                     "Money is already charged to this request or paid for it by SGA, and each "
                     "entry took its side from the request, so the side can't change here. To move "
@@ -404,8 +402,7 @@ class FundingRequest(models.Model):
         errors = {}
         year = int(self.fiscal_year) if self.fiscal_year else None
         if year is not None:
-            others = FundingRequest.objects.budgets().filter(fiscal_year=year).exclude(pk=self.pk)
-            existing = others.first()
+            existing = FundingRequest.objects.budgets().filter(fiscal_year=year).exclude(pk=self.pk).first()
             if existing is not None:
                 check(errors, 'fiscal_year', self, 'one-budget-a-year', (
                     "There is already a budget for FY%s: %s. A year normally has one budget; "
@@ -420,7 +417,7 @@ class FundingRequest(models.Model):
             elif any(other != year for other in named):
                 check(errors, 'name', self, 'budget-name-year', (
                     "The name says FY%s, but this budget is for FY%s. Fix whichever one is "
-                    "wrong." % (str([y for y in named if y != year][0])[-2:], str(year)[-2:])),
+                    "wrong." % (str(next(y for y in named if y != year))[-2:], str(year)[-2:])),
                     fingerprint='%s|%s' % (self.name, year))
         if errors:
             raise ValidationError(errors)
@@ -928,7 +925,7 @@ class FRLineItem(models.Model):
     @property
     def overspent_by(self):
         """ How far over, as a positive figure; zero when within what was approved. """
-        return -self.remaining if self.is_overspent else Decimal('0.00')
+        return -self.remaining if self.is_overspent else ZERO
 
     @property
     def balance_label(self):
@@ -995,10 +992,8 @@ class LineTotals:
         self.waiting_count = sum(1 for line in self.lines if line.is_waiting)
         self.requested_missing_count = sum(1 for line in self.lines
                                            if line.amount_requested is None)
-        self.total_requested = sum((money(line.amount_requested) for line in self.lines
-                                    if line.amount_requested is not None), ZERO)
-        self.total_awarded = sum((money(line.amount_awarded) for line in self.lines
-                                  if line.amount_awarded is not None), ZERO)
+        self.total_requested = sum((money(line.amount_requested) for line in self.lines), ZERO)
+        self.total_awarded = sum((money(line.amount_awarded) for line in self.lines), ZERO)
         self.total_spent = sum((line.spent for line in self.lines), ZERO)
 
     @classmethod

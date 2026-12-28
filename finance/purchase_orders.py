@@ -1117,8 +1117,6 @@ def _charged_already(done_lines, charges, exclude):
 
     :param done_lines: ``{key: PurchaseOrderLine}``
     """
-    # A charge still in the queue may yet be matched to the encumbrance; only a
-    # settled one makes it a double count.
     done_lines = OrderedDict((key, line) for key, line in done_lines.items()
                              if not any(money(txn.unallocated_amount) for txn in charges.get(key, [])))
     if not done_lines:
@@ -1743,7 +1741,6 @@ class POLineIndex:
     @classmethod
     def for_transaction(cls, txn):
         """ An index of only the PO lines ``txn`` could belong to: its invoice, or its memo. """
-        from django.db.models import Q
         number = invoice_number(txn)
         memo = (txn.journal_line_memo or '').strip()
         if not number or not memo:
@@ -1850,7 +1847,6 @@ def suggest_po_refund_target(txn):
         return None
     po_line = match.po_line
     bills = [charge.pk for charge in _charges_on(po_line) if money(charge.net_amount) < 0]
-    from django.db.models import Q
     candidates = list(_uncredited(
         ParsedTransaction.objects
         .filter(Q(parent_transaction__in=bills) | Q(po_line=po_line),

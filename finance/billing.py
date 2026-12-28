@@ -52,11 +52,15 @@ from django.db.models import Max, Min, Prefetch, Q, Sum, prefetch_related_object
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
+from reversion.models import Version
 
 from data.dates import day_end, midnight
-from events.models import HAS_PROJECTION, BaseEvent, Organization
+from events import pricing
+from events.checkin import not_over
+from events.models import HAS_PROJECTION, BaseEvent, Event2019, Organization, events_with_projection
 from events.visibility import visible_to
 from events.states import LOCKED, State
+from events.workflow import move, moves
 from finance.calculators import EVENT_SPENDING, bill_payments, days_owed, latest_bill, latest_bills, received_by_event
 from finance.models import (ZERO, Billing, MultiBilling, NoBillNeeded, ParsedTransaction, RuleOverride, books_start_date,
                             client_of, dollars, finance_settings, fiscal_year_bounds, fiscal_year_for, held, local_day,
@@ -387,9 +391,6 @@ def _history_days(events, comment):
     ``{event pk: day}`` of the latest change to each event saved under
     ``comment`` in its history, for the events that have one.
     """
-    from reversion.models import Version
-    from events.models import BaseEvent, Event2019
-
     if not events:
         return {}
     types = list(ContentType.objects.get_for_models(BaseEvent, Event2019).values())
@@ -550,8 +551,6 @@ def load_shown(items):
     Load at once what a table of these items reads from each: its client, whom
     to ask, and, while nothing is paid, what it costs now.
     """
-    from events import pricing
-
     multibills = [item.bill for item in items if item.is_multibill]
     unpaid = [event for item in items if item.bill is None or not item.bill.date_paid for event in item.events]
     prefetch_related_objects(multibills, 'org__user_in_charge', 'charges')
@@ -615,8 +614,6 @@ def filter_items(items, fiscal_year=None, is_projection=None):
     one side of the partition, as the finance filter bar asks. A multi-bill
     is Projection's when every event on it is a film.
     """
-    from events.models import events_with_projection
-
     if fiscal_year:
         items = [item for item in items if item.fiscal_year == fiscal_year]
     if is_projection is not None:
@@ -1083,8 +1080,6 @@ def attach_closing(items):
     against its bill (:func:`attach_payments`), and whether any of its events
     isn't over yet, in one more query for them all.
     """
-    from events.checkin import not_over
-
     attach_payments(items, paid=True)
     events = {event.pk for item in items for event in item.events}
     coming = set(not_over(BaseEvent.objects.filter(pk__in=events)).values_list('pk', flat=True)) if events else set()
@@ -1150,8 +1145,6 @@ def close_item(item, user):
     change "Closed" in the events' history. Returns the events closed. One on
     a multi-bill that isn't reviewed is left as it is.
     """
-    from events.workflow import move, moves
-
     closed = []
     # Fetched again through the polymorphic manager, as the event page fetches
     # the event it closes, so each is saved, and kept in its history, as the

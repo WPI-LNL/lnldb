@@ -5,6 +5,8 @@ owed and the notice of an edit."""
 from unittest import mock
 
 from django.db import connection
+from django.db.models.signals import m2m_changed, post_delete, post_save
+from django.dispatch.dispatcher import NONE_ID
 from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
@@ -57,8 +59,7 @@ class LoadedOnce(GrowingPages):
                 self.chief(event)
             what = copying.What(positions=copying.WITH_PEOPLE)
             with self.captureOnCommitCallbacks():
-                count = asked(lambda: copying.copy_event(event, 7, what, self.user))
-            return count
+                return asked(lambda: copying.copy_event(event, 7, what, self.user))
         cost(1)  # the first fills Django's own caches
         two, five = cost(2), cost(5)
         # What is left for each row: the row, its department, and the check that the person isn't on the copy already
@@ -89,8 +90,6 @@ class LoadedOnce(GrowingPages):
 
     def test_the_rules_listen_to_the_events_tables_only(self):
         """A listener for every model would stop Django deleting any table's rows in one statement."""
-        from django.db.models.signals import m2m_changed, post_delete, post_save
-        from django.dispatch.dispatcher import NONE_ID
         for signal in (post_save, post_delete, m2m_changed):
             senders = [key[1] for key, *_ in signal.receivers if key[0] == 'events.perms.changed']
             self.assertTrue(senders)

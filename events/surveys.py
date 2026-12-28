@@ -22,8 +22,6 @@ from events.models import (Event2019, EventGroup, EventRules, Position, PostEven
                            has_row)
 from events.states import OFF, OVER
 
-NOT_APPLICABLE = -1
-
 
 def send_since():
     """The survey of an event that ended before this is no longer sent."""

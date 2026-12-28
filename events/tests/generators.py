@@ -9,18 +9,14 @@ from django.utils import timezone
 from factory import Faker, LazyAttribute, LazyAttributeSequence, Sequence, SubFactory
 from factory.django import DjangoModelFactory
 
-from events.models import (Building, CCReport, Event, Event2019, Location, Category, Organization,
-                           EventKind, Position, Service, ServiceInstance)
+from events import terms
+from events.models import (Building, CalendarNote, CCReport, Event, Event2019, Location, Category, Organization,
+                           EventKind, Position, Service, ServiceInstance, Term)
 
 from events.states import AGREED, State
 from events.visibility import Visibility
 
 __author__ = 'jmerdich'
-
-
-def visibility_for_tests(event):
-    """An event made for a test can be seen by anyone, so a test only says who can see it when that is its subject."""
-    return Visibility.PUBLIC
 
 
 FLAGS = ('approved', 'reviewed', 'closed', 'cancelled')
@@ -126,7 +122,7 @@ class EventFactory(MarkedFactory):
     event_name = Faker('company')
     location = SubFactory(LocationFactory)
     submitted_by = SubFactory(UserFactory)
-    visibility = LazyAttribute(visibility_for_tests)
+    visibility = Visibility.PUBLIC  # anyone, so a test says who can see it only when that is its subject
 
 
 class Event2019Factory(MarkedFactory):
@@ -138,7 +134,7 @@ class Event2019Factory(MarkedFactory):
     event_name = Faker('company')
     location = SubFactory(LocationFactory)
     submitted_by = SubFactory(UserFactory)
-    visibility = LazyAttribute(visibility_for_tests)
+    visibility = Visibility.PUBLIC  # anyone, so a test says who can see it only when that is its subject
     submitted_ip = '127.0.0.1'
 
 
@@ -205,8 +201,6 @@ def clear_academic_calendar(test=None):
     """Take away the WPI terms and calendar notes migration 0079 seeds, for a test that counts what is on a calendar.
     Pass the test, so the cached terms are forgotten again when it ends: rolling its rows back sends no signal, and
     the next test in the same process would otherwise see this one's terms."""
-    from events import terms
-    from events.models import CalendarNote, Term
     CalendarNote.objects.all().delete()
     Term.objects.all().delete()
     terms.forget()
@@ -217,7 +211,6 @@ def clear_academic_calendar(test=None):
 def term_around(day, letter='A', before=10, after=30, test=None):
     """Take away the seeded terms and make one whose classes run from ``before`` days before ``day`` to ``after`` days
     after it, so a test doesn't depend on today's date. Pass the test, as for ``clear_academic_calendar``."""
-    from events.models import Term
     clear_academic_calendar(test)
     start = day - timedelta(days=before)
     return Term.objects.create(term=letter, year=start.year, classes_start=start, classes_end=day + timedelta(days=after))

@@ -24,7 +24,7 @@ from django.template.loader import render_to_string
 from django.test import TestCase
 from django.urls import reverse
 
-from events.models import EventKind
+from events.models import EventKind, Rental
 from events.tests.generators import mark, Event2019Factory, OrgFactory
 from finance import balances
 from finance.calculators import billing_totals, event_billing_kept, event_financials, event_pnl_rows
@@ -126,7 +126,6 @@ class SGAPaidCostTests(TestCase):
         self.assertNotIn('loss', figures['flag_keys'])
 
     def test_a_hire_sga_paid_for_is_not_under_billed(self):
-        from events.models import Rental
         cost('2000.00', datetime.date(2026, 9, 14), 'sga_fr', 'event_subrental',
              linked_event=self.event, fr_line_target=self.line)
         Rental.objects.create(event=self.event, name='LED wall', cost=Decimal('0.00'))

@@ -312,7 +312,7 @@ class PartitionCodeAdmin(SaysWhatMoves, VersionAdmin):
         """ Not while a fund is held in it: the fund would lose its account without a word, and its balance with it. """
         return (obj is None or not obj.funds.exists()) and super().has_delete_permission(request, obj)
 
-    @admin.display(description="Starts money on", boolean=False)
+    @admin.display(description="Starts money on")
     def partition(self, obj):
         """ Spell out which side of the partition this code starts money on. """
         return 'Projection' if obj.is_projection else 'Event Production'
@@ -491,7 +491,7 @@ class ProjectTagAdmin(KeepsMixin, MPTTModelAdmin, VersionAdmin):
     """
     The project tag forest.
 
-    ``MPTTModelAdmin`` comes first so the changelist renders the tree indented;
+    ``MPTTModelAdmin`` comes before ``VersionAdmin`` so the changelist renders the tree indented;
     ``VersionAdmin`` behind it keeps the history of every reparent.
     """
     list_display = ('name', 'parent', 'is_projection', 'archived')
@@ -612,8 +612,8 @@ class FinanceSettingsAdmin(OneRowMixin, SaysWhatMoves, VersionAdmin):
 @admin.register(ServiceColor)
 class ServiceColorAdmin(admin.ModelAdmin):
     """
-    Chart colors for the events app's service categories. Nothing draws with
-    them now (``ServiceColor``).
+    Chart colors for the events app's service categories. Unused: nothing draws
+    with them (``ServiceColor``).
     """
     list_display = ('category', 'swatch', 'color')
     list_select_related = ('category',)
@@ -653,9 +653,6 @@ class ColumnAliasAdmin(VersionAdmin):
         through it raises ``TypeError`` either way.
         """
         if db_field.name == 'canonical':
-            # Built and returned outright rather than handed to
-            # ``CharField.formfield()``, which injects ``max_length``: an
-            # argument no choice field accepts.
             return forms.ChoiceField(
                 choices=[(name, name.replace('_', ' ').title())
                          for name in sorted(COLUMN_ALIASES)],
@@ -738,8 +735,7 @@ class FiscalYearCloseAdmin(BooksAdmin):
         return False
 
 
-# Bills came from the events app, registered there with the default admin. They
-# keep their history now, so the admin shows it. Each event's own admin page
+# Bills keep their history, which the admin shows. Each event's own admin page
 # lists its bills too.
 class BillAdmin(SeesAllOfAnEvent, SuperuserRepairs, BooksAdmin):
     """

@@ -17,6 +17,7 @@ from django.db.models import F, Q, Value
 from django.forms.utils import pretty_name
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
+from django.utils.text import get_text_list
 
 from data.forms import DynamicFieldContainer
 from data.since_opened import LineSinceOpened, SinceOpened, mark
@@ -444,9 +445,7 @@ class BaseAllocationForm(forms.ModelForm):
         if (suggestion.source != AWARD
                 and name not in ('fund_source', 'lnl_spend_category')):
             return
-        widget = getattr(field, 'widget', None)
-        if widget is not None:
-            widget.attrs['data-fin-inherited'] = str(suggestion.value)
+        field.widget.attrs['data-fin-inherited'] = str(suggestion.value)
 
     @staticmethod
     def _offers(field, value):
@@ -927,7 +926,7 @@ class AllocationForm(KeepsOthers, BaseAllocationForm):
             return Layout(*names)
         shown = [name for name in names if name not in empty]
         words = [self.MONEY_IN_IS_FOR[name] for name in empty]
-        fold = FoldedBoxes("If it's really for %s" % (", ".join(words[:-1]) + " or " + words[-1] if words[1:] else words[0]), *empty)
+        fold = FoldedBoxes("If it's really for %s" % get_text_list(words, 'or'), *empty)
         paperwork = shown.index('audit_explanation')
         return Layout(*shown[:paperwork], fold, *shown[paperwork:])
 
@@ -1130,7 +1129,7 @@ class ReconcileForm(BaseAllocationForm):
         """
         cleaned = super().clean()
         self._inherit_from_parent()
-        self._inherit_refund_routing((cleaned or {}).get('refund_of'))
+        self._inherit_refund_routing(cleaned.get('refund_of'))
         return cleaned
 
     def save(self, commit=True):
@@ -1145,7 +1144,7 @@ class ReconcileForm(BaseAllocationForm):
         """
         instance = super().save(commit=False)
         self._inherit_from_parent()
-        self._inherit_refund_routing(instance.refund_of if instance.refund_of_id else None)
+        self._inherit_refund_routing(instance.refund_of)
         if commit:
             instance.full_clean()
             instance.save()

@@ -31,14 +31,21 @@ def person(first, last):
     return User.objects.create(username='%s.%s' % (first, last), first_name=first, last_name=last)
 
 
+def full_slide():
+    """A slide with seven departments, each with a long pitch: too much to draw at full size."""
+    return {'title': 'Concert', 'when': 'Fri', 'where': 'Hall', 'confirmed': True, 'off': False, 'wanted': True,
+            'line': '', 'parts': [], 'picture': None,
+            'departments': [{'label': 'Sound %d' % number, 'chief': None, 'pitch': 'A pitch that runs on. ' * 6,
+                             'services': ['Big speakers']} for number in range(7)]}
+
+
 class DeckCase(ViewTestCase):
     """Someone who makes decks and calls, two departments and an empty deck."""
 
     def setUp(self):
         super().setUp()
         self.user.user_permissions.add(*Permission.objects.filter(
-            codename__in=('make_slide_decks', 'make_crew_calls', 'view_events',
-                                                                         'view_hidden_event')))
+            codename__in=('make_slide_decks', 'make_crew_calls', 'view_events', 'view_hidden_event')))
         self.sound = CategoryFactory.create(name='Sound', order=1)
         self.lights = CategoryFactory.create(name='Lighting', order=2)
         self.deck = SlideDeck.objects.create(title='GBM Jan 28', made_by=self.user)
@@ -49,8 +56,8 @@ class DeckCase(ViewTestCase):
             event_name=name, state=State.CONFIRMED, datetime_start=start, datetime_end=start + DAY / 8,
             visibility='members'), **values))
         for category in services:
-            ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=category,
-                                                                                     longname='%s rig' % category))
+            ServiceInstanceFactory.create(event=event,
+                                          service=ServiceFactory.create(category=category, longname='%s rig' % category))
         return event
 
 
@@ -130,8 +137,7 @@ class DeckTests(DeckCase):
         hidden = decks.add(self.deck, event=self.show('Hidden', visibility='officers', visibility_by_hand=True))
         self.assertEqual(len(zipfile.ZipFile(io.BytesIO(self.client.get(
             reverse('events:deck-zip', args=[self.deck.pk])).content)).namelist()), 1)
-        self.user.user_permissions.remove(*Permission.objects.filter(codename__in=('make_slide_decks',
-                                                                                  'make_crew_calls')))
+        self.user.user_permissions.remove(*Permission.objects.filter(codename__in=('make_slide_decks', 'make_crew_calls')))
         self.user = type(self.user).objects.get(pk=self.user.pk)
         page = reverse('events:deck', args=[self.deck.pk])
         self.assertOk(self.client.get(page), 404)
@@ -233,10 +239,7 @@ class DeckTests(DeckCase):
         self.assertContains(self.client.get(self.deck.get_absolute_url()), 'Its event was deleted.')
 
     def test_a_full_slide_is_drawn_smaller_until_it_fits(self):
-        shown = {'title': 'Concert', 'when': 'Fri', 'where': 'Hall', 'confirmed': True, 'off': False, 'wanted': True,
-                 'line': '', 'parts': [], 'picture': None,
-                 'departments': [{'label': 'Sound %d' % number, 'chief': None, 'pitch': 'A pitch that runs on. ' * 6,
-                                  'services': ['Big speakers']} for number in range(7)]}
+        shown = full_slide()
         self.assertTrue(slides._layout(shown, None, 1)[1])
         self.assertFalse(slides._layout(shown, None, slides.SCALES[-1])[1])
         self.assertEqual(Image.open(io.BytesIO(slides.draw(shown))).size, (1920, 1080))
@@ -328,10 +331,7 @@ class KeepingItRightTests(DeckCase):
         self.assertEqual(slide.when, 'Friday night')  # kept, as asked
 
     def test_a_slide_that_doesnt_fit_even_smaller_is_tagged(self):
-        shown = {'title': 'Concert', 'when': 'Fri', 'where': 'Hall', 'confirmed': True, 'off': False, 'wanted': True,
-                 'line': '', 'parts': [], 'picture': None,
-                 'departments': [{'label': 'Sound %d' % number, 'chief': None, 'pitch': 'A pitch that runs on. ' * 6,
-                                  'services': ['Big speakers']} for number in range(7)]}
+        shown = full_slide()
         self.assertTrue(slides.fits(shown))
         shown['departments'] = [dict(line, label='%s %d' % (line['label'], number))
                                 for number in range(3) for line in shown['departments']]

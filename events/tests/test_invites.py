@@ -1,6 +1,8 @@
 """A crew member's calendar entries (events.invites): each rule in docs/plans/crew-invites.md."""
 import datetime
+from unittest import mock
 
+from django.contrib.auth.models import Permission
 from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
@@ -8,12 +10,12 @@ from django.utils import timezone
 
 from accounts.models import UserPreferences
 from data.tests.util import ViewTestCase
-from events import invites
+from events import crew, groups, invites
 from events.cal import generate_ics
-from events.models import BaseEvent, CalendarFollow, CrewInvite, EventOccurrence, EventRules
+from events.models import BaseEvent, CalendarFollow, CrewInvite, EventGroup, EventOccurrence, EventRules
 from events.states import State
 
-from .generators import Event2019Factory, UserFactory, crew_row
+from .generators import Event2019Factory, OrgFactory, UserFactory, crew_row
 
 HOUR = datetime.timedelta(hours=1)
 
@@ -21,6 +23,12 @@ HOUR = datetime.timedelta(hours=1)
 def day(n, hour=0):
     """A local time n days from now, on the hour."""
     return (timezone.localtime() + datetime.timedelta(days=n)).replace(hour=hour, minute=0, second=0, microsecond=0)
+
+
+def not_the_first_run():
+    """An old invite, so the job sends: on its first run ever it only records what is there."""
+    CrewInvite.objects.create(person=UserFactory.create(), uid='old@lnldb', summary='Old', start=day(-30),
+                              end=day(-30, 2), sent='')
 
 
 class EntryTests(TestCase):
@@ -138,8 +146,7 @@ class JobTests(TestCase):
     """The send-crew-invites job: only what changed, one email for each entry."""
 
     def setUp(self):
-        old = UserFactory.create()
-        CrewInvite.objects.create(person=old, uid='old@lnldb', summary='Old', start=day(-30), end=day(-30, 2), sent='')
+        not_the_first_run()
         self.person = UserFactory.create(email='crew@example.com', is_superuser=False)
         self.event = Event2019Factory.create(event_name='Spring Show', datetime_start=day(10, 19),
                                              datetime_end=day(10, 22), state=State.CONFIRMED)
@@ -220,11 +227,7 @@ class JobTests(TestCase):
 
 class GroupTests(TestCase):
     def test_a_groups_crew_gets_an_entry_for_each_event(self):
-        from events import crew, groups
-        from events.models import EventGroup
-        from .generators import OrgFactory
-        CrewInvite.objects.create(person=UserFactory.create(), uid='old@lnldb', summary='Old', start=day(-30),
-                                  end=day(-30, 2), sent='')
+        not_the_first_run()
         person = UserFactory.create(email='lead@example.com', is_superuser=False)
         group = EventGroup.objects.create(name='Robotics Weekend', payer=OrgFactory.create())
         for n in (10, 11, 12):
@@ -245,12 +248,10 @@ class FollowTests(ViewTestCase):
 
     def setUp(self):
         super().setUp()
-        from django.contrib.auth.models import Permission
         type(self.user).objects.filter(pk=self.user.pk).update(is_superuser=False, email='member@example.com')
         self.user.refresh_from_db()
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
-        CrewInvite.objects.create(person=UserFactory.create(), uid='old@lnldb', summary='Old', start=day(-30),
-                                  end=day(-30, 2), sent='')
+        not_the_first_run()
         self.event = Event2019Factory.create(event_name='Spring Show', datetime_start=day(10, 19),
                                              datetime_end=day(10, 22), state=State.CONFIRMED, visibility='members')
         EventOccurrence.objects.create(event=self.event, name='Prep', start=day(3, 18), end=day(3, 21),
@@ -287,7 +288,6 @@ class FollowTests(ViewTestCase):
         self.assertFalse(CrewInvite.objects.filter(uid__startswith='follow-').exists())
 
     def test_a_stagehand_sign_up_ticks_it_and_leaving_takes_it_out(self):
-        from unittest import mock
         with mock.patch('events.crew.can_sign_up', return_value=True):
             self.client.post(reverse('events:sign-up', args=[self.event.pk]), {'plan': 'whole', 'calendar': 'on'})
             self.assertTrue(CalendarFollow.objects.filter(event=self.event, person=self.user).exists())

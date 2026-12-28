@@ -1,0 +1,68 @@
+# Readability review
+
+Status: **phase 1 (events and finance) built 2026-12-28, waiting for review.** Asked for by the maintainer: review the code so it is readable by a person, since much of it was written by agents. Events and finance go first, as the biggest and most read.
+
+## What is looked for
+
+1. **Patterns agents leave:** wrappers that only pass a call on, checks for what can't happen, comments that repeat the code or tell its history, near-copies of a helper that exists already, docstrings that restate the signature.
+2. **Code that is hard to follow:** a function doing several jobs, dense one-liners, deep nesting, names that say nothing, numbers with no name.
+3. **Dead code:** names nothing uses, checked against the whole repository, migrations, templates, scripts and docs included.
+4. **Tests too:** names that don't say what is checked, copied setup, duplicate tests.
+
+## Decisions
+
+- **R1. The three largest files are split first,** each into a package by subject, with every name still importable from where it was (the maintainer, 2026-12-28). `finance/models.py`, `finance/forms.py`, `events/models.py` and `events/forms.py` are packages now.
+- **R2. A fix changes no behavior.** The same output, queries, messages and permissions. Anything that might change behavior, needs a migration or touches a rule is a finding for the maintainer instead.
+- **R3. Fixes stay small:** no new abstractions, no moving code between files, no renaming a name used outside the file, no style churn on lines not otherwise fixed.
+- **R4. Eight reviewers, one per part,** each on a worktree of its own, then merged together and the whole suite run on the result.
+
+## Phases
+
+1. **Events and finance, code and tests.** Built.
+2. **The findings below** the maintainer picks.
+3. **The other apps**, the same way: accounts, analytics, meetings, access, data, emails, projection, the rest; then `static/js/`.
+
+## Phase 1: what was fixed
+
+About 330 fixes in 131 files: 711 lines added, 1,440 taken out. The whole suite passes (5,824 tests: 10 fewer, as 10 tests were exact copies of others).
+
+- **Finance's code** (about 80): one-line helpers inlined, a `try` around a required import, `getattr` on real fields, `OSError` beside the `FileNotFoundError` it already includes, two near-copies merged (`_clear_staged`, `_record_workday`'s two branches), about 20 imports moved to the top of the file, `reserved` renamed `encumbered` in local names, section banners written with ` -- `, `LineRemoval.from_encumbrances` and an unused `Writer` argument removed. `BillingUpdate` and `BillingDelete` lost a `get_object` that refused a closed event: `EventBillMixin.dispatch` refuses it first, and the bill is always found through that same event, so it never ran.
+- **Events' code** (about 30): `Extra.formfield`, `Organization.eventcount`, `Call.key`, `copying.YEAR`, `surveys.NOT_APPLICABLE` and the unused `approval` column removed; the 2012 event's price properties written as one line each (the same sums); a variable named `foo`; a survey form that built its rows with a trick; a permission check copied in `post_chief`.
+- **Finance's tests** (about 260): 197 imports inside tests moved to the top, about 35 docstrings that told history, review numbers that pointed at a list no longer in the repository, 10 duplicate tests.
+- **Events' tests** (about 190): about 40 test and class names that said nothing, 52 permission lookups put in a variable used once, a test whose name said the opposite of what it checks, a hard-coded event id, a lowercase `setup()` called by hand.
+
+## Open: needs the maintainer
+
+Each would change behavior, needs a migration, or touches a rule.
+
+1. **Word lists written in code,** against "no hardcoded vocabularies": `finance/suggestions.py` (`FR_LINE_STOPWORDS`, `EVENT_NAME_STOPWORDS`, `WPI_TERM_MONTHS`) and `finance/purchase_orders.py` (`COMMON_WORDS`, mostly the first again). An admin list, or at least one shared list?
+2. **Chart colors written in code:** `finance/calculators.py` (`SERIES_COLORS`, `FALLBACK_COLOR`, `EVENT_BILLING_COLOR`), when spend categories and services take theirs from the admin.
+3. **`--take-billing` in the books move** (`finance/books/load.py`, about 200 lines, and `finance_books`): the move was decided without it (2026-12-17). Delete it and its tests?
+4. **2012 events in the projection clean-up list:** `events/management/commands/projection_cleanup.py`, `services_of`, tells the two event models apart by `serviceinstance_set`, which both have, so a 2012 event's services column is empty. Fix: `isinstance(event, Event2019)`.
+5. **Unused fields and permissions** that need a migration to go: `Service.addtl_cost`, `Event.ccs_needed`, `finance.ServiceColor` (and its admin), and the permissions `events.event_images` and `events.create_org_event`, which are granted but never checked.
+6. **`UserLimitedOrgLookup`** (`events/lookups.py`): no form uses it, but it is registered in settings and tested. Delete it?
+7. **The watson search registrations** (`events/apps.py`) run on every save and nothing reads them. `dead-code-cleanup.md` has them for a later phase.
+8. **`events/signals.py`'s `__all__`** names only `tell_position`, so the docs leave out four documented functions. Delete it?
+9. **`AssocUsersCustomPermissionLogic.has_perm`** (`events/perms.py`) answers `None` rather than `False` when nothing matches (the same to every caller), and its debug logging fills the test log.
+10. **An unknown status in a step's address** answers 403, not 404 (`events/views/steps.py`).
+11. **The onboarding redirect** works by setting `last_login` back a minute (`events/views/indices.py`). A session flag would be plainer.
+12. **The `reserved` key** in three finance report columns (`finance/reports.py`): kept reports may have stored it, so renaming it could break them.
+13. **`suggestions_json`** (`finance/views/ingest.py`) is only for debugging suggestions. Keep it?
+14. **`logging.disable(logging.WARNING)` at import** in three events test files turns warnings off for the whole worker, so a later `assertLogs` passes or fails by test order.
+
+## Open: safe, but bigger than phase 1 allowed
+
+These are readability only, but move code between files or add a small helper.
+
+- **Files that still do several jobs:** `finance/suggestions.py` (about 2,700 lines), `finance/purchase_orders.py` (about 2,000), and `events/views/flow.py` (880, six jobs: the event page and its tabs could go to a module of their own).
+- **Near-copies to share:** the "hold an upload until it is confirmed" code in `finance/importers.py` and `finance/books/load.py` (they wait 6 and 24 hours); the 0 to 100 clamp three times in finance; about ten finance properties that repeat "use the annotation, else ask"; `_style_for_dark_bar` and `_style_widgets`; `survey` and `group_survey` in `events/views/my.py`; `join` and `share_payment` in `events/groups.py`; one message written twice in `finance/suggestions.py`.
+- **Hand-written forms of helpers that exist:** `date_format(x, 'M j, Y')` across finance's views (`finance.reports.date_words`), about 20 plurals built by hand (`counted`).
+- **Private names imported across modules:** `events/views/interest.py` and `list.py` (`_remember_projection`, `_remembered_projection`, `data.navigation._allowed`).
+- **Imports inside functions** in `finance/activity.py` and `finance/suggestions.py` that may not need to be there.
+- **Tests:** shared builders that live in other test modules (`FinanceViewTestCase`, `CacheResetMixin`, the billing page's `bill` and `show`) belong in `finance/tests/util.py`; test modules named after a review sweep (`test_s6_*`, `test_structure`, `test_rules_structure`, `test_pages_pinned`) belong under their subjects; helpers redefined in each module (`bank()` six times, `_post` nine); about six pairs of duplicate tests that each keep one assertion of their own; `EventBasicViewTest.setup()` called by hand in 25 tests.
+- **Docstrings that argue rather than say the rule:** several in `finance/suggestions.py`, `finance/encumbrances.py` and finance's forms, and the module docstrings of `finance/views/ingest.py` and `dashboard.py`.
+
+## Progress
+
+- 2026-12-28: `finance/models.py` split (8a649e78), `finance/forms.py` (4e71db05), `events/models.py` and `events/forms.py` (76a0ba04).
+- 2026-12-28: phase 1 built by eight reviewers and merged in one uncommitted diff. Two of their claims checked by hand: the bill pages' removed checks never ran, and the 2012 price properties give the same sums. A quantity of 0 on a multi-bill charge, thought to get through, is refused by `clean()`; the line that tried to set the minimum does nothing and stays for now.

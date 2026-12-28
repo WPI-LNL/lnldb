@@ -4,6 +4,7 @@ import json
 import zoneinfo
 from urllib.parse import parse_qsl, urlsplit
 
+import icalendar
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.db import connection
@@ -17,6 +18,7 @@ from accounts.models import Officer
 from events.models import BaseEvent, CalendarNote, EventGroup, EventKind, OfficeHour, Term, with_bills
 from events.lists import LISTS
 from events.states import State
+from finance.models import Billing, MultiBilling, NoBillNeeded
 from meetings.models import Meeting, MeetingType
 
 from .generators import clear_academic_calendar, term_around, Event2019Factory, LocationFactory, UserFactory
@@ -44,8 +46,8 @@ class CalendarTests(ViewTestCase):
         CalendarNote.objects.create(title='No classes', start=today, end=today, audience='members')
 
     def show(self, name, **values):
-        return Event2019Factory.create(**dict(dict(event_name=name, state=State.CONFIRMED, datetime_start=self.start,
-                                                   datetime_end=self.start + 2 * HOUR), **values))
+        return Event2019Factory.create(**{'event_name': name, 'state': State.CONFIRMED, 'datetime_start': self.start,
+                                          'datetime_end': self.start + 2 * HOUR, **values})
 
     def allow(self, *codenames):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
@@ -131,7 +133,6 @@ class CalendarTests(ViewTestCase):
 
     def test_every_feed_entry_has_its_link_in_the_description(self):
         """Most calendars hide the URL field, so a subscriber only sees the link if the description has it (#602)."""
-        import icalendar
         feed = icalendar.Calendar.from_ical(self.client.get(reverse('cal:feed')).content)
         entries_found = feed.walk('VEVENT')
         self.assertTrue(entries_found)
@@ -184,7 +185,7 @@ class CalendarTests(ViewTestCase):
         self.assertEqual([entry.start.astimezone(eastern).strftime('%a %b %d') for entry in found],
                          ['Mon Sep 28', 'Mon Oct 05', 'Tue Oct 20'])
 
-    def test_the_pages_json(self):
+    def test_the_calendar_json_has_what_members_see_and_office_hours_when_asked(self):
         self.allow('view_events')
         url = reverse('cal:api-everything')
         first, last = (self.start + datetime.timedelta(days=days) for days in (-1, 1))
@@ -308,7 +309,6 @@ class CalendarTests(ViewTestCase):
     def test_the_public_calendar_stops_at_confirmed(self):
         """Where an event is with its review and its bill is for members. The public calendar keeps it confirmed, and its
         parts with it."""
-        from finance.models import Billing
         self.allow('view_events')
         billed = self.show('Billed early', state=State.REVIEWED)
         Billing.objects.create(event=billed, amount=100, date_billed=timezone.localdate())
@@ -441,7 +441,6 @@ class CalendarTests(ViewTestCase):
 
     def billed(self, name, paid=None, no_bill=False, multi=False):
         """A reviewed event with one bill (paid or not) or a multi-bill, or a *No bill needed* record."""
-        from finance.models import Billing, MultiBilling, NoBillNeeded
         event = self.show(name, state=State.REVIEWED, datetime_start=self.start - 20 * DAY,
                           datetime_end=self.start - 20 * DAY + HOUR, visibility='members')
         if no_bill:
@@ -474,7 +473,8 @@ class CalendarTests(ViewTestCase):
                 self.assertEqual(self.client.get(address, dict(ask, **more)).status_code, 200)
             return len(asked)
         feed, listed = reverse('cal:api-everything'), reverse('events:list')
-        queries(feed), queries(listed, status='all')  # the first also fill the permission cache
+        queries(feed)  # the first of each also fills the permission cache
+        queries(listed, status='all')
         self.billed('Reviewed first', paid=timezone.localdate())
         before = queries(feed), queries(listed, status='all')
         self.billed('Owed', paid=False)

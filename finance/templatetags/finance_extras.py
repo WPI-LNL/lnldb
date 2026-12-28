@@ -335,8 +335,7 @@ def burndown_bar(spent, awarded):
             '<div class="progress-bar is-over" style="width:100%">'
             'Over by {}</div></div>', dollars(over), dollars(over))
 
-    spent_pct = int(round(spent / awarded * 100)) if awarded else 0
-    spent_pct = max(0, min(100, spent_pct))
+    spent_pct = percent_of(spent, awarded)
     return format_html(
         '<div class="progress fin-burndown" title="{} of {} spent">'
         '<div class="progress-bar is-spent" style="width:{}%"></div>'

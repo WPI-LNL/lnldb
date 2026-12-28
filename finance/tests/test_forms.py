@@ -9,13 +9,16 @@ from django.forms.renderers import DjangoTemplates, TemplatesSetting
 from django.test import TestCase
 
 from events.tests.generators import Event2019Factory
-from finance.forms import (QUICK_SELECTS, AllocationForm, EncumbranceForm, EncumbranceLineForm,
-                           EncumbranceLineFormSet, FRLineItemForm, ProjectTagForm, ReconcileForm, SplitFormSet,
-                           SplitLineForm)
+from finance.calculators import revenue_rows
+from finance.forms import (QUICK_SELECTS, AllocationForm, BulkActionForm, BulkReconcileForm, EncumbranceForm,
+                           EncumbranceLineForm, EncumbranceLineFormSet, FRLineItemForm, FRLineItemFormSet,
+                           ProjectTagForm, ReconcileForm, SplitFormSet, SplitLineForm)
 from finance.models import (DrawsOn, Encumbrance, FRLineItem, FundingRequest, FundSource, ParsedTransaction,
                             ProjectTag, SpendCategory, SuggestionRule, WorkdayTransaction,
                             fund_source_for_workday_fund, reset_finance_cache)
-from finance.suggestions import suggest_spend_category, unmapped_spend_categories
+from finance.suggestions import (AWARD, DEFAULT, EXPORT, GUESS, MEDIUM, MEMO, funding_request_references,
+                                 suggest_all, suggest_description, suggest_funding_request, suggest_spend_category,
+                                 unmapped_spend_categories)
 from finance.tests.util import category, fund
 
 
@@ -269,7 +272,6 @@ class ProjectDropdownIndentationTests(TestCase):
                         [i for i, l in enumerate(labels) if '└' in l][0])
 
     def test_bulk_action_project_picker_is_indented(self):
-        from finance.forms import BulkActionForm
         labels = self._labels(BulkActionForm().fields['project_tag'])
         self.assertTrue(any('└' in label for label in labels))
 
@@ -302,7 +304,6 @@ class FundingRequestLineDropdownTests(TestCase):
             lnl_spend_category=category('equipment_noncapital'), fr_line_target=line)
 
     def _forms(self):
-        from finance.forms import BulkReconcileForm
         return [
             ('ReconcileForm', ReconcileForm(parent_transaction=self.txn, prefix='t')),
             ('AllocationForm', AllocationForm(instance=self._entry(self.mains),
@@ -369,7 +370,6 @@ class FundingRequestLineDropdownTests(TestCase):
         self.assertNotIn('fr_request', SplitLineForm(parent_transaction=credit, prefix='s').fields)
 
     def test_the_bulk_bar_refuses_a_line_from_another_request(self):
-        from finance.forms import BulkReconcileForm
         form = BulkReconcileForm({'selected': str(self.txn.pk),
                                   'fund_source': str(fund('sga_fr').pk),
                                   'fr_request': str(self.speakers.pk),
@@ -378,7 +378,6 @@ class FundingRequestLineDropdownTests(TestCase):
         self.assertIn('F.26.6', str(form.errors['fr_line_target']))
 
     def test_the_bulk_bar_takes_a_line_with_its_own_request(self):
-        from finance.forms import BulkReconcileForm
         form = BulkReconcileForm({'selected': str(self.txn.pk),
                                   'fund_source': str(fund('sga_fr').pk),
                                   'fr_request': str(self.films.pk),
@@ -390,7 +389,6 @@ class FundingRequestLineTests(TestCase):
     """ Line items carry a description and are not capped at three. """
 
     def _post(self, rows, fr=None):
-        from finance.forms import FRLineItemFormSet
         data = {
             'line_items-TOTAL_FORMS': str(len(rows)),
             'line_items-INITIAL_FORMS': str(fr.line_items.count() if fr else 0),
@@ -407,7 +405,6 @@ class FundingRequestLineTests(TestCase):
 
     def test_a_line_with_spending_cannot_be_deleted(self):
         """ The spending is held to it by the database, which raised a server error. """
-        from finance.models import FundingRequest
         fr = FundingRequest.objects.create(name='NEL26 Grant')
         line = FRLineItem.objects.create(funding_request=fr, name='Fixtures',
                                          amount_awarded=Decimal('1000.00'))
@@ -421,7 +418,6 @@ class FundingRequestLineTests(TestCase):
         self.assertIn('Move them to another line first', str(formset.non_form_errors()))
 
     def test_a_line_with_no_spending_can_be_deleted(self):
-        from finance.models import FundingRequest
         fr = FundingRequest.objects.create(name='NEL26 Grant')
         line = FRLineItem.objects.create(funding_request=fr, name='Fixtures',
                                          amount_awarded=Decimal('1000.00'))
@@ -432,13 +428,11 @@ class FundingRequestLineTests(TestCase):
         self.assertFalse(FRLineItem.objects.filter(pk=line.pk).exists())
 
     def test_description_is_optional(self):
-        from finance.models import FundingRequest
         fr = FundingRequest.objects.create(name='NEL26 Grant')
         formset = self._post([{'name': 'Fixtures', 'amount_awarded': '1000.00'}], fr=fr)
         self.assertTrue(formset.is_valid(), formset.errors)
 
     def test_description_is_saved(self):
-        from finance.models import FundingRequest
         fr = FundingRequest.objects.create(name='NEL26 Grant')
         formset = self._post([{
             'name': 'Fixtures', 'amount_awarded': '9000.00',
@@ -452,7 +446,6 @@ class FundingRequestLineTests(TestCase):
 
     def test_more_than_three_lines_can_be_submitted(self):
         """ The old form rendered three blanks; nothing should cap the count. """
-        from finance.models import FundingRequest
         fr = FundingRequest.objects.create(name='Big Grant')
         rows = [{'name': 'Line %s' % n, 'amount_awarded': '100.00',
                  'description': 'Covers item %s' % n} for n in range(7)]
@@ -463,7 +456,6 @@ class FundingRequestLineTests(TestCase):
         self.assertEqual(fr.total_awarded, Decimal('700.00'))
 
     def test_blank_rows_are_ignored(self):
-        from finance.models import FundingRequest
         fr = FundingRequest.objects.create(name='Sparse Grant')
         formset = self._post([
             {'name': 'Real line', 'amount_awarded': '50.00'},
@@ -476,7 +468,6 @@ class FundingRequestLineTests(TestCase):
 
     def test_order_is_assigned_from_row_position(self):
         """ Nobody should have to hand-number lines to save them. """
-        from finance.models import FundingRequest
         fr = FundingRequest.objects.create(name='Ordered Grant')
         formset = self._post([
             {'name': 'First', 'amount_awarded': '10.00'},
@@ -490,7 +481,6 @@ class FundingRequestLineTests(TestCase):
             [('First', 0), ('Second', 1), ('Third', 2)])
 
     def test_an_explicit_order_is_respected(self):
-        from finance.models import FundingRequest
         fr = FundingRequest.objects.create(name='Manual Order')
         formset = self._post([
             {'name': 'Last', 'amount_awarded': '10.00', 'sort_order': '9'},
@@ -697,8 +687,8 @@ class RefundGuardTests(TestCase):
 
 class EventLinkedExpenseTests(TestCase):
     """
-    Sub-rentals: a cost hired for one show and passed straight through to it.
-    linked_event used to be revenue-only, so there was nowhere to say that.
+    Sub-rentals: a cost hired for one show and passed straight through to it,
+    named with linked_event as revenue is.
     """
 
     def setUp(self):
@@ -776,7 +766,6 @@ class EventLinkedExpenseTests(TestCase):
 
     def test_the_category_is_found_by_flag_not_by_name(self):
         """ Renaming or retiring it in the admin must not break the fill-in. """
-        from finance.models import reset_finance_cache
         SpendCategory.objects.filter(is_event_passthrough=True).update(
             name='Passed Through', is_event_passthrough=False)
         replacement = SpendCategory.objects.create(
@@ -790,7 +779,6 @@ class EventLinkedExpenseTests(TestCase):
 
     def test_event_linked_expenses_stay_out_of_the_revenue_charts(self):
         """ A cost billed to an event is not income from it. """
-        from finance.calculators import revenue_rows
         form = self._form()
         self.assertTrue(form.is_valid(), form.errors)
         form.save()
@@ -813,7 +801,6 @@ class FundingRequestFromMemoTests(TestCase):
         return bank(op=op, amount='-1100.00', line_memo=memo)
 
     def test_the_reference_is_found_in_the_memo(self):
-        from finance.suggestions import funding_request_references
         self.assertEqual(funding_request_references('Lantern Show Film Rights (F.26.6)'),
                          ['F.26.6'])
         self.assertEqual(funding_request_references('A.26.115 Club Jackets'), ['A.26.115'])
@@ -821,18 +808,15 @@ class FundingRequestFromMemoTests(TestCase):
                          ['F.25.33'])
 
     def test_a_version_number_is_not_a_reference(self):
-        from finance.suggestions import funding_request_references
         self.assertEqual(funding_request_references('Invoice 4.5.6'), [])
         self.assertEqual(funding_request_references('no reference here'), [])
 
     def test_the_request_is_matched(self):
-        from finance.suggestions import suggest_funding_request
         found, line = suggest_funding_request(self._txn('Lantern Show Film Rights (F.26.6)'))
         self.assertEqual(found, self.fr)
         self.assertEqual(line, self.line)
 
     def test_the_line_is_only_offered_when_unambiguous(self):
-        from finance.suggestions import suggest_funding_request
         FRLineItem.objects.create(funding_request=self.fr, name='Publicity',
                                   amount_awarded=Decimal('500.00'))
         found, line = suggest_funding_request(self._txn('Lantern Show (F.26.6)'))
@@ -840,25 +824,21 @@ class FundingRequestFromMemoTests(TestCase):
         self.assertIsNone(line, "nothing in the memo says which of two lines it is")
 
     def test_an_unknown_reference_matches_nothing(self):
-        from finance.suggestions import suggest_funding_request
         found, line = suggest_funding_request(self._txn('Rights (F.26.999)'))
         self.assertIsNone(found)
 
     def test_a_closed_request_is_not_offered(self):
-        from finance.suggestions import suggest_funding_request
         FundingRequest.objects.filter(pk=self.fr.pk).update(closed=True)
         found, _ = suggest_funding_request(self._txn('Rights (F.26.6)'))
         self.assertIsNone(found)
 
     def test_the_match_drives_the_fund_source(self):
-        from finance.suggestions import suggest_all
         payload = suggest_all(self._txn('Lantern Show Film Rights (F.26.6)'))
         self.assertEqual(payload['fund_source'].value, fund('sga_fr').pk)
         self.assertEqual(payload['fund_source'].confidence, 'high')
         self.assertIn('F.26.6', payload['fund_source'].reason)
 
     def test_the_match_drives_the_fr_line(self):
-        from finance.suggestions import suggest_all
         payload = suggest_all(self._txn('Lantern Show Film Rights (F.26.6)'))
         self.assertEqual(payload['fr_line_target'].value, self.line.pk)
         self.assertEqual(payload['fr_line_target'].confidence, 'high')
@@ -869,7 +849,6 @@ class FundingRequestFromMemoTests(TestCase):
         to draw on one, the honest answer is nothing: answering with the
         account's own money would charge the club for money SGA granted.
         """
-        from finance.suggestions import suggest_all
         FundSource.objects.filter(draws_on=DrawsOn.REQUEST).update(is_active=False)
         payload = suggest_all(self._txn('Lantern Show Film Rights (F.26.6)'))
         self.assertIsNone(payload['fund_source'])
@@ -882,7 +861,6 @@ class FundingRequestFromMemoTests(TestCase):
         so: ``source`` is 'default', not 'export', and the reason never quotes
         the worktag.
         """
-        from finance.suggestions import DEFAULT, suggest_all
         txn = bank(op='OT-NOFR', amount='-50.00', line_memo='Gaff tape')
         txn.worktags_json['fund'] = '810-FD Agency'
         payload = suggest_all(txn)
@@ -896,8 +874,6 @@ class FundingRequestFromMemoTests(TestCase):
         Both fallbacks are LNL's convention, not this module's. Hold no fund in
         the account and untick the default, and the box goes back to blank.
         """
-        from finance.models import reset_finance_cache
-        from finance.suggestions import suggest_all
         FundSource.objects.update(is_default=False, account=None)
         reset_finance_cache('default_fund', 'own_funds')
         self.addCleanup(reset_finance_cache, 'default_fund', 'own_funds')
@@ -913,7 +889,6 @@ class FundingRequestFromMemoTests(TestCase):
         both matter. The fund is still known (every SGA number is a funding
         request) so it is filled in, and the request line is what is asked.
         """
-        from finance.suggestions import MEMO, suggest_all
         txn = bank(op='OT-GHOST', amount='-50.00', line_memo='Lamps (F.26.999)',
                    worktags={'fund': '810-FD Agency'})
         payload = suggest_all(txn)
@@ -950,7 +925,6 @@ class HouseFormatMemoTests(TestCase):
                     worktags={'fund': '810-FD Agency'})
 
     def _payload(self, memo, op='OT-HF1'):
-        from finance.suggestions import suggest_all
         return suggest_all(self._txn(memo, op=op))
 
     def test_the_named_line_is_picked_out_of_several(self):
@@ -971,7 +945,6 @@ class HouseFormatMemoTests(TestCase):
         answers the spend category, because somebody answered it when the award
         was entered. Asking again is double entry.
         """
-        from finance.suggestions import AWARD
         payload = self._payload('Velcro restock, consumables, (A.27.16)')
         self.assertEqual(payload['spend_category'].value, category('consumables').pk)
         self.assertEqual(payload['spend_category'].source, AWARD)
@@ -1031,7 +1004,6 @@ class HouseFormatMemoTests(TestCase):
         Half the format is still worth reading: no request number, but the
         middle field names one of LNL's own categories.
         """
-        from finance.suggestions import MEMO
         payload = self._payload('Crew pizza, food', op='OT-HF7')
         self.assertEqual(payload['spend_category'].value, category('food').pk)
         self.assertEqual(payload['spend_category'].source, MEMO)
@@ -1065,7 +1037,6 @@ class HouseFormatMemoTests(TestCase):
         line and then its category is the same one query however many lines
         the award has.
         """
-        from finance.suggestions import suggest_funding_request, suggest_spend_category
         txn = self._txn('Velcro restock, consumables, (A.27.16)', op='OT-HF12')
         with self.assertNumQueries(2):          # the requests, then their lines
             found, line = suggest_funding_request(txn)
@@ -1139,10 +1110,10 @@ class MemoRequestBeatsWorkdayTests(TestCase):
 
     In the shapes of real rows (invented here): ``Acoustic foam, foam, (F.26.82)``,
     ``LED batten 48" RGBA, Fixtures, (F.26.82)``, ``10 foot square truss sticks,
-    Truss, F.26.105``. Workday called them "Supplies" or "Audio Visual Equipment", and
-    the queue used to believe it over the memo: filling Consumables in on a
-    request awarded only for capital equipment, and leaving the request itself
-    blank because the line could not be told.
+    Truss, F.26.105``. Workday calls them "Supplies" or "Audio Visual Equipment".
+    Believing Workday over the memo would fill Consumables in on a request
+    awarded only for capital equipment, and leave the request itself blank
+    because the line could not be told.
     """
 
     def setUp(self):
@@ -1177,12 +1148,10 @@ class MemoRequestBeatsWorkdayTests(TestCase):
                     worktags={'fund': '810-FD Agency', 'spend_category': workday})
 
     def _payload(self, memo, op, workday='Supplies'):
-        from finance.suggestions import suggest_all
         return suggest_all(self._txn(memo, op, workday))
 
     def test_the_request_is_filled_when_the_line_cannot_be(self):
         """ The number is the Treasurer's answer, whatever the middle field says. """
-        from finance.suggestions import MEMO
         payload = self._payload('Acoustic foam, foam, (F.26.82)', 'OT-MR1')
         self.assertEqual(payload['fr_request'].value, self.speakers.pk)
         self.assertEqual(payload['fr_request'].source, MEMO)
@@ -1191,7 +1160,6 @@ class MemoRequestBeatsWorkdayTests(TestCase):
 
     def test_the_requests_award_beats_workdays_category(self):
         """ Every line is capital equipment, so the foam is, whatever Workday says. """
-        from finance.suggestions import AWARD
         payload = self._payload('Acoustic foam, foam, (F.26.82)', 'OT-MR2')
         self.assertEqual(payload['spend_category'].value, category('equipment_capital').pk)
         self.assertEqual(payload['spend_category'].source, AWARD)
@@ -1206,7 +1174,6 @@ class MemoRequestBeatsWorkdayTests(TestCase):
 
     def test_the_memos_wording_picks_the_line(self):
         """ "10 foot" and "10ft Truss" share the 10; the 5ft line does not. """
-        from finance.suggestions import MEDIUM, MEMO
         payload = self._payload('10 foot square truss sticks, Truss, F.26.105', 'OT-MR4')
         self.assertEqual(payload['fr_line_target'].value, self.ten_foot.pk)
         self.assertEqual(payload['fr_line_target'].source, MEMO)
@@ -1227,7 +1194,6 @@ class MemoRequestBeatsWorkdayTests(TestCase):
         - Office" maps to Club Operations, which contradicts the memo. Picking
         the line fills the category in instead.
         """
-        from finance.suggestions import GUESS, suggest_all
         txn = self._txn('Foam, foam, (A.26.16)', 'OT-MR7', workday='Supplies - Office')
         payload = suggest_all(txn)
         self.assertEqual(payload['spend_category'].source, GUESS)
@@ -1236,7 +1202,6 @@ class MemoRequestBeatsWorkdayTests(TestCase):
         self.assertNotIn('lnl_spend_category', form.autofilled)
 
     def test_a_workday_category_the_request_was_awarded_for_still_fills(self):
-        from finance.suggestions import EXPORT
         payload = self._payload('Foam, foam, (A.26.16)', 'OT-MR8')
         self.assertEqual(payload['spend_category'].value, category('consumables').pk)
         self.assertEqual(payload['spend_category'].source, EXPORT)
@@ -1294,17 +1259,14 @@ class DescriptionFromMemoTests(TestCase):
     """
 
     def test_the_first_field_of_the_memo(self):
-        from finance.suggestions import suggest_description
         txn = bank(op='OT-D1', line_memo='Velcro restock, consumables, (A.27.16)')
         self.assertEqual(suggest_description(txn), 'Velcro restock')
 
     def test_a_memo_with_no_format_comes_through_whole(self):
-        from finance.suggestions import suggest_description
         txn = bank(op='OT-D2', line_memo='11x17 posters for LNL')
         self.assertEqual(suggest_description(txn), '11x17 posters for LNL')
 
     def test_no_memo_means_no_description(self):
-        from finance.suggestions import suggest_description
         txn = bank(op='OT-D3', line_memo='')
         self.assertEqual(suggest_description(txn), '')
 
@@ -1329,24 +1291,20 @@ class VendorGuessworkRemovedTests(TestCase):
     """
 
     def test_no_supplier_or_memo_rules_are_seeded(self):
-        from finance.models import SuggestionRule
         self.assertEqual(
             list(SuggestionRule.objects.filter(match_field__in=('supplier', 'memo'))), [])
 
     def test_the_accounting_code_rules_remain(self):
-        from finance.models import SuggestionRule
         self.assertTrue(SuggestionRule.objects.filter(match_field='ledger_account').exists())
         self.assertTrue(SuggestionRule.objects.filter(match_field='spend_category').exists())
 
     def test_a_known_supplier_no_longer_decides_the_category(self):
-        from finance.suggestions import suggest_spend_category
         txn = bank(op='OT-BARB', amount='-100.00', line_memo='')
         txn.supplier = 'Stagecraft Lighting'
         txn.worktags_json = {}
         self.assertIsNone(suggest_spend_category(txn))
 
     def test_the_ledger_account_still_does(self):
-        from finance.suggestions import suggest_spend_category
         txn = bank(op='OT-GL', amount='-100.00', line_memo='')
         txn.supplier = 'Anyone At All'
         txn.worktags_json = {'ledger_account': '74100:Repairs & Maintenance'}
@@ -1354,8 +1312,6 @@ class VendorGuessworkRemovedTests(TestCase):
 
     def test_a_treasurer_may_still_add_one_deliberately(self):
         """ The capability stays; only the shipped guesses are gone. """
-        from finance.models import SuggestionRule
-        from finance.suggestions import suggest_spend_category
         SuggestionRule.objects.create(
             match_field='supplier', match_mode='contains', pattern='stagecraft',
             spend_category=category('consumables'), confidence='high', priority=1)
@@ -1411,7 +1367,7 @@ class InternalServiceDeliveryPayeeTests(TestCase):
 
 class MatchModeTests(TestCase):
     """
-    A rule now states how it compares, which is what separates "the export says
+    A rule states how it compares, which is what separates "the export says
     so" from "a word turned up in some prose".
     """
 
@@ -1527,8 +1483,8 @@ class WholeWordRuleTests(TestCase):
 
 class WorkdayFundCodeTests(TestCase):
     """
-    Which Workday Fund code means which LNL bucket used to be an ``if '810' in
-    fund``. It is WPI's numbering and LNL's convention, so it is admin data.
+    Which Workday Fund code means which LNL bucket is WPI's numbering and
+    LNL's convention, so it is admin data rather than code.
     """
 
     def tearDown(self):
@@ -1603,7 +1559,6 @@ class AutofillFromExportTests(TestCase):
         default, which is a different claim, and the caption makes it: the
         source is 'default', so the row never pretends the export answered.
         """
-        from finance.suggestions import DEFAULT
         form = self.form()
         self.assertEqual(form.initial['fund_source'], fund('legacy').pk)
         self.assertEqual(form.autofilled['fund_source'].source, DEFAULT)
@@ -1618,8 +1573,6 @@ class AutofillFromExportTests(TestCase):
         220-FD code, so with the shipped configuration the two passes agree
         and the assertion would hold whichever one ran.
         """
-        from finance.models import reset_finance_cache
-        from finance.suggestions import EXPORT
         FundSource.objects.update(is_default=False)
         FundSource.objects.filter(slug='sga_budget').update(is_default=True)
         reset_finance_cache('default_fund')
@@ -1830,7 +1783,6 @@ class PartitionDefaultOnFormsTests(TestCase):
                          "it is a starting position, not a lock")
 
     def test_a_split_slice_inherits_the_side_it_was_never_asked_about(self):
-        from finance.forms import SplitFormSet
         parent = self._projection_line()
         data = {
             'slices-TOTAL_FORMS': '1', 'slices-INITIAL_FORMS': '0',

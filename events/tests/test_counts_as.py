@@ -13,8 +13,8 @@ from django.urls import reverse
 from data.tests.util import ViewTestCase
 from events.models import BaseEvent, ClientCategory, Organization
 from events.tests.generators import Event2019Factory, OrgFactory
-from finance.models import (ClientType, client_type_answer, client_type_for, client_type_for_multibill,
-                            reset_finance_cache)
+from finance.models import (ClientType, MultiBilling, client_type_answer, client_type_for,
+                            client_type_for_multibill, reset_finance_cache)
 
 
 class CountsAsTests(ViewTestCase):
@@ -64,7 +64,6 @@ class CountsAsTests(ViewTestCase):
         self.assertEqual((self.lnl.name, self.lnl.counts_as), ('LNL itself', 'internal'))
 
     def test_a_multi_bill_goes_by_the_category_of_who_it_is_billed_to(self):
-        from finance.models import MultiBilling
         self.org.category = self.department
         self.assertEqual(client_type_for_multibill(MultiBilling(org=self.org)), ClientType.DEPARTMENT)
 

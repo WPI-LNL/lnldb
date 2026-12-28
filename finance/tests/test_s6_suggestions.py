@@ -2,9 +2,9 @@
 Edge cases of the suggesters, the checks, the filter bar and the multi-bill invoice.
 
 Each test here is for a case nothing else reached: a request with several
-lines and one approved, a budget line whose name has no letters, more open
-encumbrances than the picker used to hold, a save pressed twice, a year too
-long to be a number, memos nobody would write on purpose, and a multi-bill
+lines and one approved, a budget line whose name has no letters, more than
+eight open encumbrances in the picker, a save pressed twice, a year too long
+to be a number, memos nobody would write on purpose, and a multi-bill
 with every kind of charge at once.
 """
 import datetime

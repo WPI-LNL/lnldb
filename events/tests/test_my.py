@@ -3,18 +3,21 @@ a crew chief's hours and report pages, a client's files and request for a new cl
 requester has for their event."""
 import datetime
 import logging
+from decimal import Decimal
 from unittest import mock
 
 from django.urls import reverse
 from django.utils import timezone
 from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.template.loader import render_to_string
 
 from data.tests.util import ViewTestCase
+from ..crew import Turnout
 from ..models import (BaseEvent, Category, EventKind, Hours, Lighting, OfficeHour, OrganizationTransfer, ServiceInstance, Term)
 from ..states import State
 from .generators import mark, UserFactory, EventFactory, OrgFactory, LeadFactory, Event2019Factory, ServiceFactory, \
-    LocationFactory, clear_academic_calendar, term_around
+    LocationFactory, clear_academic_calendar, crew_row, term_around
 
 logging.disable(logging.WARNING)
 
@@ -29,33 +32,29 @@ class MyViewTest(ViewTestCase):
         self.org2 = OrgFactory.create()
         self.org2.associated_users.add(self.user)
 
-    def test_my_wo_with_nothing_to_list(self):
+    def test_my_requests_with_nothing_to_list(self):
         page = self.client.get(reverse("my:requests"))
         self.assertContains(page, '<p class="lnl-empty">None yet.</p>', html=True)
         self.assertNotContains(page, '<thead')
 
-    def test_my_wo_blank(self):
-        response = self.client.get(reverse("my:requests"))
-        self.assertNotContains(response, self.e.event_name)
-        # check that it starts with no events
+    def test_my_requests_leaves_out_an_event_with_no_tie_to_me(self):
+        self.assertNotContains(self.client.get(reverse("my:requests")), self.e.event_name)
 
-    def test_my_wo_owner(self):
+    def test_my_requests_lists_a_client_i_own(self):
         self.e.org.add(self.org)
         self.e.save()
 
         response = self.client.get(reverse("my:requests"))
         self.assertContains(response, self.e.event_name)
-        # I am an org owner. I see my org's events
 
-    def test_my_wo_assoc(self):
+    def test_my_requests_lists_a_client_i_belong_to(self):
         self.e.org.add(self.org2)
         self.e.save()
 
         response = self.client.get(reverse("my:requests"))
         self.assertContains(response, self.e.event_name)
-        # I am an org associate member. I see my org's events.
 
-    def test_my_wo_submitted(self):
+    def test_my_requests_and_my_events_list_what_a_member_submitted(self):
         """ The events I submitted, while I am a member. """
         self.e.submitted_by = self.user
         self.e.save()
@@ -68,7 +67,7 @@ class MyViewTest(ViewTestCase):
     def join(self):
         Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)
 
-    def test_my_wo_a_page_at_a_time(self):
+    def test_my_requests_a_page_at_a_time(self):
         """ The pages run over every event, and a client with nothing on this one is left out. """
         now = timezone.now()
         for number in range(51):
@@ -84,7 +83,7 @@ class MyViewTest(ViewTestCase):
         self.assertContains(last, 'Show 50.')
         self.assertContains(last, self.e.event_name)
 
-    def test_my_wo_reads_every_clients_events_at_once(self):
+    def test_my_requests_reads_every_clients_events_at_once(self):
         both = OrgFactory.create(name='Both hats', user_in_charge=self.user)
         both.associated_users.add(self.user)
 
@@ -97,13 +96,13 @@ class MyViewTest(ViewTestCase):
         self.assertEqual(len(listed['Both hats']), 5)
         self.assertEqual(sorted(len(events) for name, events in listed.items() if name != 'Both hats'), [0, 0, 0] + [1] * 5)
 
-    def test_my_wo_requested(self):
+    def test_my_requests_lists_an_event_i_asked_for(self):
         """ An officer enters it, and the client is who asked for it. """
         self.e.contact = self.user
         self.e.save()
         self.assertContains(self.client.get(reverse("my:requests")), self.e.event_name)
 
-    def test_my_wo_says_which_day_the_event_is(self):
+    def test_my_requests_says_which_day_the_event_is(self):
         start = timezone.make_aware(datetime.datetime(2025, 3, 1, 19))
         Event2019Factory.create(contact=self.user, datetime_start=start, datetime_end=start + datetime.timedelta(hours=2))
         self.assertContains(self.client.get(reverse("my:requests")), 'data-label="Date">Sat, Mar 1, 2025</td>')
@@ -126,7 +125,6 @@ class MyViewTest(ViewTestCase):
 
         response = self.client.get(reverse("my:events"))
         self.assertContains(response, self.e.event_name)
-        # I can see events I've been involved with
 
     def test_my_events_totals_hours_to_the_quarter_hour(self):
         for event, hours in ((self.e, '1.25'), (self.e2, '1.00')):
@@ -160,7 +158,7 @@ class MyViewTest(ViewTestCase):
         self.assertRedirects(self.client.get(reverse("my:event-files", args=[self.e.pk])),
                              reverse('events:detail', args=[self.e.pk]) + '#files')
 
-    def test_hours_list(self):
+    def test_a_crew_chief_opens_the_hours_list(self):
         LeadFactory.create(crew_chief=self.user, event=self.e)
 
         self.assertOk(self.client.get(reverse("my:hours-list", args=[self.e.pk])))
@@ -202,7 +200,7 @@ class MyViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("my:hours-new", args=[self.e.pk]), valid_data),
                              reverse("my:hours-list", args=[self.e.pk]))
 
-        # Handle new 2019 events
+        # A 2019 event's hours are typed on the form for many people
         self.assertRedirects(self.client.get(reverse("my:hours-new", args=[self.e3.pk])),
                              reverse("my:hours-bulk", args=[self.e3.pk]))
 
@@ -288,17 +286,7 @@ class MyViewTest(ViewTestCase):
             "save": "Save Changes"
         }
 
-        event2019_data = {
-            "hours-TOTAL_FORMS": 1,
-            "hours-INITIAL_FORMS": 0,
-            "hours-MIN_NUM_FORMS": 0,
-            "hours-MAX_NUM_FORMS": 1000,
-            "hours-0-user": str(self.user.pk),
-            "hours-0-hours": 5.00,
-            "hours-0-category": str(category.pk),
-            "hours-0-service": "",
-            "save": "Save Changes"
-        }
+        event2019_data = dict(event_data, **{"hours-0-category": str(category.pk), "hours-0-service": ""})
 
         self.assertRedirects(self.client.post(reverse("my:hours-bulk", args=[self.e.pk]), event_data),
                              reverse("my:hours-list", args=[self.e.pk]))
@@ -358,18 +346,15 @@ class MyViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("my:event-attach", args=[self.e.pk]), valid_data),
                              reverse("my:requests"))
 
-    def test_orgs(self):
-        # I see both orgs that I own and orgs I am a member of in My organizations
+    def test_my_orgs_lists_the_clients_i_own_and_belong_to(self):
         response = self.client.get(reverse("my:orgs"))
         self.assertContains(response, self.org.name)
         self.assertContains(response, self.org2.name)
 
-    def test_org_req_blank(self):
-        # check that the request form shows a valid page
+    def test_the_client_request_form_opens(self):
         self.assertOk(self.client.get(reverse("my:org-request")))
 
-    def test_org_req_filled(self):
-        # check that the request data can be submitted properly
+    def test_a_client_request_is_sent_or_given_back(self):
         data = {
             "client_name": "LNL",
             "email": "lnl@wpi.edu",
@@ -416,7 +401,7 @@ class MyViewTest(ViewTestCase):
         self.org.refresh_from_db()
         self.assertEqual(self.org.user_in_charge, self.user)
 
-        # Now check that we get message when already completed
+        # A transfer that is done says so
         self.assertContains(self.client.get(reverse("my:org-accept", args=[transfer.uuid])), "Already completed")
 
     def test_the_survey_thanks_page_leaves_by_a_link(self):
@@ -430,9 +415,7 @@ class MyViewTest(ViewTestCase):
         self.assertContains(page, 'New owner')
         self.assertNotContains(page, 'user in charge')
 
-    def test_orgedit(self):
-        self.org.user_in_charge = self.user
-
+    def test_the_owner_edits_their_client(self):
         self.assertOk(self.client.get(reverse("my:org-edit", args=[self.org.pk])))
 
         invalid_data = {
@@ -448,29 +431,21 @@ class MyViewTest(ViewTestCase):
         # Test invalid worktag
         self.assertOk(self.client.post(reverse("my:org-edit", args=[self.org.pk]), invalid_data))
 
-        valid_data = {
-            "exec_email": "lnl@wpi.edu",
-            "address": "142 West Street",
-            "phone": "(123) 456 7890",
-            "associated_users": [str(self.user.pk)],
-            "workday_fund": 810,
-            "worktag": "1234-AB",
-            "save": "Save Changes"
-        }
+        valid_data = dict(invalid_data, worktag="1234-AB")
 
         self.assertRedirects(self.client.post(reverse("my:org-edit", args=[self.org.pk]), valid_data),
                              reverse("orgs:detail", args=[self.org.pk]))
 
-    def test_cc_report_blank(self):
+    def test_a_crew_chief_opens_the_report_form(self):
         LeadFactory.create(event=self.e, crew_chief=self.user)
         self.assertOk(self.client.get(reverse("my:report", args=[self.e.pk])))
 
-    def test_cc_report_error_post(self):
+    def test_an_empty_report_saves_nothing(self):
         LeadFactory.create(event=self.e, crew_chief=self.user)
         self.assertOk(self.client.post(reverse("my:report", args=[self.e.pk]),))
         self.assertEqual(list(self.e.ccreport_set.filter(crew_chief=self.user)), [])
 
-    def test_cc_report_post(self):
+    def test_a_report_is_saved(self):
         LeadFactory.create(event=self.e, crew_chief=self.user)
         self.assertRedirects(self.client.post(
             reverse("my:report", args=[self.e.pk]),
@@ -550,11 +525,10 @@ class MyViewTest(ViewTestCase):
         clear_academic_calendar(self)
         self.assertContains(self.client.get(reverse("my:office-hours")), "No current or next term")
 
-    def test_get_day(self):
+    def test_an_office_hour_names_its_day(self):
         location = LocationFactory.create(setup_only=True)
         hour = OfficeHour.objects.create(officer=self.user, day=3, location=location, hour_start=timezone.now().time(),
                                          hour_end=timezone.now().time())
-        hour.save()
         self.assertEqual(hour.get_day, "Wednesday")
 
 
@@ -575,8 +549,6 @@ class CrowdedListTests(ViewTestCase):
         self.assertEqual((len(page.context['owed']), page.context['led'].paginator.count), (1, 0))
 
     def test_reports_owed_come_first_and_the_rest_are_quiet(self):
-        from events.states import State
-        from events.tests.generators import crew_row
         end = timezone.now() - timezone.timedelta(days=2)
         owed = Event2019Factory.create(event_name='Owed Show', state=State.HAPPENED, datetime_start=end - timezone.timedelta(hours=3),
                                        datetime_end=end)
@@ -592,8 +564,6 @@ class CrowdedListTests(ViewTestCase):
         self.assertEqual(page.context['led'].paginator.count, 1)
 
     def test_open_positions_have_no_blue_button_until_one_is_opened(self):
-        from events.states import State
-        from events.tests.generators import crew_row
         self.user.is_superuser = True
         self.user.save()
         later = timezone.now() + timezone.timedelta(days=9)
@@ -611,7 +581,6 @@ class RequesterPagesTests(ViewTestCase):
 
     def setUp(self):
         super().setUp()
-        from django.contrib.auth.models import Group
         self.officer = UserFactory.create(is_superuser=False, first_name='Robin', last_name='Example')
         self.officer.groups.add(Group.objects.get_or_create(name='Active')[0])
         self.event = Event2019Factory.create(event_name='Requested Show', contact=self.user,
@@ -648,8 +617,6 @@ class RequesterPagesTests(ViewTestCase):
         self.assertContains(self.client.get(self.link), '<a href="%s">' % self.profile)
 
     def test_the_names_ask_the_database_no_more_as_the_crew_grows(self):
-        from django.contrib.auth.models import Group
-        from .generators import crew_row
         self.user.user_permissions.add(Permission.objects.get(codename='view_member'))
         active = Group.objects.get(name='Active')
 
@@ -663,7 +630,6 @@ class RequesterPagesTests(ViewTestCase):
     def test_the_lists_link_only_the_profiles_that_open(self):
         """ The event list, a client's page and Home link a member and not someone who isn't one, and ask the database no
         more as the names grow. """
-        from .generators import crew_row
         self.user.user_permissions.add(*Permission.objects.filter(
             codename__in=('view_member', 'view_events', 'view_org', 'list_org_members')))
         active = Group.objects.get_or_create(name='Active')[0]
@@ -694,9 +660,6 @@ class RequesterPagesTests(ViewTestCase):
         self.assertQueriesHold(client, lambda n: [org.associated_users.add(UserFactory.create()) for _ in range(n)])
 
     def test_came_says_one_hour_not_one_hours(self):
-        from decimal import Decimal
-        from django.template.loader import render_to_string
-        from events.crew import Turnout
         for hours, words in ((Decimal('1.00'), 'Came, 1 hour<'), (Decimal('1.50'), 'Came, 1.50 hours<')):
             self.assertIn(words, render_to_string('partials/_crew_came.html', {
                 'came': Turnout(person=self.user, who='assigned', state='done', hours=hours)}))

@@ -8,6 +8,7 @@ as CSV. The Funding Request Report Form also answers as the PDF SGA asks for,
 made by :mod:`finance.frrf`; the Budget Report Form as one PDF a line item,
 or all of them in a zip, made by :mod:`finance.brf`.
 """
+import reversion
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
@@ -313,8 +314,6 @@ def budget_report_save(request, pk):
     Save the undergraduates typed on the Budget Report Form for each line,
     recorded in each line's history.
     """
-    import reversion
-
     budget = get_object_or_404(FundingRequest.objects.budgets(), pk=pk)
     with reversion.create_revision():
         reversion.set_user(request.user)

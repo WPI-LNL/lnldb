@@ -149,7 +149,7 @@ class EditAndConfirmTests(Stale):
         page = dict(filled(self.client.get(url)), description='Once')
         self.assertEqual(self.client.post(url, page).status_code, 302)
         self.assertEqual(self.client.post(url, page).status_code, 302)
-        for opened in ('', 'nonsense', '[]', '3', '{"description": 4}'[:8], '[' * 100000):
+        for opened in ('', 'nonsense', '[]', '3', '{"descri', '[' * 100000):  # the fifth is JSON cut short
             BaseEvent.objects.filter(pk=self.event.pk).update(description='Theirs')
             self.assertEqual(self.client.post(url, dict(page, opened=opened)).status_code, 302)
             self.assertEqual(self.fresh().description, 'Once')
@@ -260,7 +260,7 @@ class EditAndConfirmTests(Stale):
         self.held_back(answer, 'Theirs')
         self.assertNotContains(answer, 'Between ourselves', status_code=409)
 
-    def test_a_2012_event(self):
+    def test_a_2012_events_edit_holds_back_only_the_box_both_changed(self):
         self.event = EventFactory.create(state=State.CONFIRMED, description='Old')
         url = reverse('events:edit', args=[self.event.pk])
         page = filled(self.client.get(url))
@@ -278,7 +278,7 @@ class EditAndConfirmTests(Stale):
 
 
 class ReviewAndReportTests(Stale):
-    def test_review(self):
+    def test_review_holds_back_over_any_change(self):
         self.event = event_at(State.HAPPENED, over=True, internal_notes='Old')
         self.event.org.add(OrgFactory.create())
         url = reverse('events:review', args=[self.event.pk])

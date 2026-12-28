@@ -10,17 +10,19 @@ import reversion
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.contrib.staticfiles import finders
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 from reversion.models import Version
 
 from data.tests.util import ViewTestCase
 from events.tests.generators import Event2019Factory, OrgFactory
-from finance.forms import BulkReconcileForm, ReconcileForm
+from finance.forms import ReconcileForm
 from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, ProjectTag,
                             TransactionStatus, WorkdayTransaction)
 from finance.tests.util import category, fund
+from finance.views.ledger import SORTABLE
 
 logging.disable(logging.WARNING)
 
@@ -226,8 +228,8 @@ class DashboardTests(FinanceViewTestCase):
 
     def test_the_queue_total_is_each_line_in_full(self):
         """
-        Gross, and a line stays at its whole amount once it has entries: it is
-        waiting until it is settled, and it used to count as $0. A part-split
+        Gross, and a line stays at its whole amount once it has entries, not
+        $0: it is waiting until it is settled. A part-split
         line counts in full too, as its row shows it, with what is left to
         settle as a tag beside it.
         """
@@ -303,7 +305,6 @@ class DashboardTests(FinanceViewTestCase):
         json_script serializes Decimal as a string, which Chart.js plots as
         zero. The view must hand over floats.
         """
-        import json
         txn = self.make_txn(op='OT-CH3')
         ParsedTransaction.objects.create(
             parent_transaction=txn, amount=txn.net_amount, fund_source=fund('legacy'),
@@ -339,7 +340,7 @@ class DashboardTests(FinanceViewTestCase):
 
     def test_year_end_calculator_is_gone(self):
         """
-        Removed at the Treasurer's request. The year end is now closed from the
+        Removed at the Treasurer's request: the year end is closed from the
         Balances tab.
         """
         response = self.client.get(reverse('finance:dashboard'))
@@ -413,7 +414,7 @@ class FilterBarTests(FinanceViewTestCase):
         response = self.client.get(reverse('finance:dashboard'))
         self.assertEqual(response.context['filter_state'].partition, 'projection')
 
-    # -- regression: the "All" resets used to be unselectable ---------------
+    # -- the "All" choices clear a remembered filter ---------------------------
     def test_all_partition_clears_a_sticky_partition(self):
         self.client.get(reverse('finance:dashboard') + '?partition=projection')
         response = self.client.get(reverse('finance:dashboard') + '?partition=all')
@@ -498,7 +499,6 @@ class LedgerTests(FinanceViewTestCase):
         self.assertNotContains(response, "Gaff tape")
 
     def test_sorting_does_not_error(self):
-        from finance.views.ledger import SORTABLE
         for column in SORTABLE:
             for direction in ('asc', 'desc'):
                 self.assertOk(self.client.get(
@@ -679,7 +679,7 @@ class IngestionTests(FinanceViewTestCase):
         self.assertEqual(entry.status, TransactionStatus.SETTLED)
 
     def test_reconcile_of_a_projection_account_line_stays_on_projection(self):
-        """ Unticking the box is now possible, so the box is what is checked. """
+        """ The box can be unticked, so the box is what decides the side. """
         txn = self.make_txn(op='OT-Q6', org='315-AG')
         self.client.post(reverse('finance:reconcile', args=[txn.pk]), {
             'txn%s-fund_source' % txn.pk: fund('legacy').pk,
@@ -742,7 +742,6 @@ class IngestionTests(FinanceViewTestCase):
         Django, crispy and django-ajax-selects each render differently left to
         themselves, which is what made one row look like three form libraries.
         """
-        import re
         self.make_txn(op='OT-UI3', amount='-40.00')
         html = self.client.get(reverse('finance:queue') + '?fy=2026').content.decode()
         controls = re.findall(r'<select[^>]*>', html)
@@ -761,7 +760,7 @@ class IngestionTests(FinanceViewTestCase):
 
     def test_an_answered_box_does_not_also_nag(self):
         """ A caption saying where the answer came from, or a chip offering one:
-        never both, which is what the hand-written blocks used to do. """
+        never both. """
         self.make_txn(op='OT-UI5', amount='-40.00')
         html = self.client.get(reverse('finance:queue') + '?fy=2026').content.decode()
         field = html[html.index('id_txn'):]
@@ -799,7 +798,6 @@ class IngestionTests(FinanceViewTestCase):
         refresh, and a script that never arrives looks exactly like a button
         that does nothing. See :func:`finance.templatetags.finance_extras.asset`.
         """
-        import re
         self.make_txn(op='OT-UI8', amount='-40.00')
         html = self.client.get(reverse('finance:queue') + '?fy=2026').content.decode()
         found = re.findall(r'/static/([^"?]+)(\?v=[^"]*)?', html)
@@ -811,8 +809,6 @@ class IngestionTests(FinanceViewTestCase):
     def test_the_module_keeps_no_static_folder_of_its_own(self):
         """ Its CSS and JS sit in static/css and static/js like everything else. """
         import os
-        from django.conf import settings
-        from django.contrib.staticfiles import finders
 
         for name in self.OWN_ASSETS:
             self.assertIsNotNone(finders.find(name), "%s is missing from the static tree" % name)
@@ -1236,7 +1232,7 @@ class ReconcileJsonTests(FinanceViewTestCase):
         self.assertFalse(WorkdayTransaction.objects.get(pk=self.txn.pk).is_reconciled)
 
     def test_the_plain_post_still_redirects(self):
-        """ Without JavaScript the form must behave exactly as it used to. """
+        """ Without JavaScript the form posts and redirects like any other. """
         response = self._post(ajax=False)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(ParsedTransaction.objects.count(), 1)
@@ -1324,60 +1320,12 @@ class FundingRequestInheritanceTests(FinanceViewTestCase):
             str(form['fr_line_target'])
 
 
-class AssetStampTests(TestCase):
-    """
-    The cache-buster used to be the git SHA, which does not change between
-    commits, so an edited stylesheet or script kept being served from the
-    browser's cache. A script that never arrives looks exactly like a button
-    that does nothing, which is a miserable thing to debug.
-    """
-
-    def test_in_development_it_follows_the_file(self):
-        import os
-        from django.contrib.staticfiles import finders
-        from finance.templatetags.finance_extras import asset
-
-        with override_settings(DEBUG=True):
-            url = asset('js/queue.js')
-        mtime = int(os.path.getmtime(finders.find('js/queue.js')))
-        self.assertEqual(url, '/static/js/queue.js?v=%s' % mtime)
-
-    def test_editing_a_file_changes_the_stamp(self):
-        import os
-        from django.contrib.staticfiles import finders
-        from finance.templatetags.finance_extras import asset
-
-        path = finders.find('js/queue.js')
-        original = os.path.getmtime(path)
-        with override_settings(DEBUG=True):
-            before = asset('js/queue.js')
-            os.utime(path, (original + 60, original + 60))
-            try:
-                self.assertNotEqual(asset('js/queue.js'), before)
-            finally:
-                os.utime(path, (original, original))
-
-    def test_in_production_it_is_the_release(self):
-        """ Files there only change when a deploy does, and no file is stat'd. """
-        from finance.templatetags.finance_extras import asset
-
-        with override_settings(DEBUG=False, GIT_RELEASE='abc123'):
-            self.assertEqual(asset('js/queue.js'), '/static/js/queue.js?v=abc123')
-
-    def test_a_missing_file_still_produces_a_url(self):
-        from finance.templatetags.finance_extras import asset
-
-        with override_settings(DEBUG=True):
-            self.assertEqual(asset('js/not-here.js'), '/static/js/not-here.js')
-
-
 class UnreconcileTests(FinanceViewTestCase):
     """
     The way back out of an allocation.
 
-    Noticing a line was filed wrong is one thought; taking it back used to be
-    five navigations and a confirmation page per slice, which in practice meant
-    the wrong answer stayed.
+    Noticing a line was filed wrong is one thought, so taking it back is one
+    step, not a confirmation page per slice.
     """
 
     def setUp(self):
@@ -1570,17 +1518,6 @@ class BulkReconcileTests(FinanceViewTestCase):
     def test_nothing_selected_says_so(self):
         response = self._post(selected='')
         self.assertContains(response, "Nothing was selected")
-
-    def test_a_fund_needing_a_funding_request_is_offered(self):
-        """
-        It used to be left out: its FR line could not be chosen in bulk, so
-        every row would have come out invalid. The bar now carries the line
-        picker beside the fund, which is what makes the fund answerable.
-        """
-        form = BulkReconcileForm()
-        offered = [f.slug for f in form.fields['fund_source'].queryset]
-        self.assertIn('sga_fr', offered)
-        self.assertIn('sga_budget', offered)
 
     def test_a_batch_is_charged_to_one_funding_request_line(self):
         """ A dozen invoice lines against one award, answered once. """

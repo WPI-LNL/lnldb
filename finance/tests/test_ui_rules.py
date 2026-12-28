@@ -10,6 +10,8 @@ import re
 
 from django.conf import settings
 from django.test import SimpleTestCase
+from finance import billing_forms
+from finance.forms import FRLineItemForm
 
 TEMPLATES = os.path.join(str(settings.TEMPLATES[0]['DIRS'][0]), 'finance')
 
@@ -68,7 +70,6 @@ class FormFootTests(SimpleTestCase):
             self.assertNotRegex(self.BLOCK.sub('', text), r'>Cancel</(?:a|button)>', path)
 
     def test_the_bills_own_forms_put_cancel_last_too(self):
-        from finance import billing_forms
         with io.open(billing_forms.__file__, encoding='utf-8') as source:
             text = source.read()
         feet = re.findall(r'FormActions\((.*?)\n            \)', text, re.S)
@@ -161,7 +162,6 @@ class ReachTests(SimpleTestCase):
                 self.assertEqual(style, 'btn-outline-primary', path)
 
     def test_the_funding_lines_dropdowns_are_the_sites(self):
-        from finance.forms import FRLineItemForm
         self.assertIn('form-select', FRLineItemForm.Meta.widgets['lnl_spend_category'].attrs['class'])
         self.assertIn('class="form-select fin-line-move"', dict(templates())['partials/_fr_line_row.html'])
         self.assertIn('#fin-fr-lines .form-select', stylesheet())

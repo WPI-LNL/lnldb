@@ -57,7 +57,4 @@ class OptimizedEventManager(PolymorphicManager):
     """``Event.objects``: loads the three 2012 service levels in the same query."""
 
     def get_queryset(self):
-        return super().get_queryset()\
-                                                 .select_related('lighting')\
-                                                 .select_related('sound')\
-                                                 .select_related('projection')
+        return super().get_queryset().select_related('lighting', 'sound', 'projection')

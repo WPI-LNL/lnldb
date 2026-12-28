@@ -57,6 +57,11 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.functional import cached_property
 
+from events.models import BaseEvent, StatusChange
+from finance.activity import Prices
+from finance.billing import STAGES, stage_of
+from finance.calculators import (_event_queryset, event_billed, latest_bill, latest_bills, multibill_income,
+                                 multibill_owed, payer_of, price_multibilled)
 from finance.models import (ZERO, BalanceCheckpoint, FiscalYearClose, FundBehaviour, local_day, started_between,
                             FundSource, FundTransfer, MultiBilling, NoBillNeeded, ParsedTransaction, PartitionCode,
                             TransactionStatus, WorkdayTransaction, account_own_funds, books_start_date,
@@ -90,14 +95,12 @@ class UnpaidBill:
         Where the bill stands, as the Billing page says it. Worked out only when
         shown: the dashboard reads the same statement and never shows it.
         """
-        from finance.billing import STAGES, stage_of
         stage = stage_of(self.event, self.bill)
         return STAGES[stage] if stage else ''
 
     @property
     def client(self):
         """ Who the bill is to (a multi-bill's *Bill to*, else the event's client), or ``''``. """
-        from finance.calculators import payer_of
         org = payer_of(self.event)
         return org.retname if org else ''
 
@@ -115,9 +118,6 @@ def event_paid_days(event_ids, latest=None):
     event never waits at all. ``latest`` is their :func:`~finance.calculators.latest_bills`,
     when the caller has it.
     """
-    from events.models import BaseEvent, StatusChange
-    from finance.calculators import latest_bills
-
     ids = list(event_ids)
     if not ids:
         return {}
@@ -268,7 +268,7 @@ class Books:
         paid = self.paid_on.get(event)
         return paid is None or paid > day
 
-    # -- cash -----------------------------------------------------------------
+    # Cash
     def anchor(self, code):
         """ The checkpoint the account's cash is counted from: its earliest. """
         points = self.checkpoints.get(code)
@@ -295,7 +295,7 @@ class Books:
                 total -= amount
         return total
 
-    # -- funds ----------------------------------------------------------------
+    # Funds
     def _transfer_date(self, transfer):
         """
         When a transfer counts. An opening split counts the night before the
@@ -424,13 +424,10 @@ class Books:
         source = self.funds.get(fund)
         return source is not None and source.account is not None and source.account.code == code
 
-    # -- bills ----------------------------------------------------------------
+    # Bills
     @cached_property
     def _bills(self):
         """ ``({event pk: its latest bill}, {event pk: the day it stopped waiting})`` for :meth:`billed_events`. """
-        from events.models import BaseEvent
-        from finance.calculators import latest_bills
-
         ids = list(BaseEvent.objects
                    .filter(Q(billings__isnull=False) | Q(multibillings__isnull=False),
                            # A canceled event whose costs were billed is owed for like any other.
@@ -454,10 +451,6 @@ class Books:
         canceled ones, unless their costs were billed, and events before the
         books start, whose payments were never imported.
         """
-        from finance.activity import Prices
-        from finance.calculators import (_event_queryset, event_billed, latest_bill, multibill_income,
-                                         price_multibilled)
-
         if self.start is None:
             return []
         latest, stopped = self._bills
@@ -503,8 +496,6 @@ class Books:
         """
         if code != self.billing_account:
             return []
-        from finance.calculators import multibill_owed
-
         items = [item for item in self.billed_events(day) if item.billed is not None]
         shared = multibill_owed({item.bill.pk: item.bill for item in items if isinstance(item.bill, MultiBilling)}.values(),
                                 {} if self.prices is None else {'prices': self.prices}, day)
@@ -727,7 +718,7 @@ class WaitingRow(FundRow):
     def __init__(self, opening, received, spent, transferred, closing, encumbered, year_over,
                  events):
         super().__init__(None, opening, received, spent, transferred, closing,
-                                         encumbered, is_own=False, year_over=year_over)
+                         encumbered, is_own=False, year_over=year_over)
         self.events = events
 
     @property
@@ -939,14 +930,12 @@ def _row_order(row):
             fund.sort_order if fund else 999, row.name)
 
 
-def _waiting_row(waits, opening, moved, closing, reserved, year_over):
+def _waiting_row(waits, opening, moved, closing, encumbered, year_over):
     """
     The account's row of event costs awaiting payment, or ``None`` when nothing
     waits or waited. Takes its figures out of the funds' dicts as it goes.
     ``waits`` is :meth:`Books.waiting_events` at the end of the period.
     """
-    from events.models import BaseEvent
-
     movement = moved.pop(WAITING, None) or _nothing_moved()
     waiting = {pk: amount for pk, amount in waits.items() if amount}
     names = BaseEvent.objects.non_polymorphic().in_bulk(list(waiting))
@@ -954,7 +943,7 @@ def _waiting_row(waits, opening, moved, closing, reserved, year_over):
                     key=lambda pair: (pair[0].datetime_start, pair[0].pk))
     row = WaitingRow(opening.pop(WAITING, ZERO), movement['received'], movement['spent'],
                      movement['transferred'], closing.pop(WAITING, ZERO),
-                     reserved.pop(WAITING, ZERO), year_over, events)
+                     encumbered.pop(WAITING, ZERO), year_over, events)
     return None if row.is_empty else row
 
 
@@ -970,7 +959,7 @@ def _unpaid_bills(books, code, day, waits):
     return unpaid, sum((waits.get(bill.event.pk, ZERO) for bill in unpaid), ZERO)
 
 
-def _fund_rows(books, fund_ids, own_id, opening, moved, closing, reserved, cash_known, year_over):
+def _fund_rows(books, fund_ids, own_id, opening, moved, closing, encumbered, cash_known, year_over):
     """
     A :class:`FundRow` for each of an account's funds, from its figures at each end of the period
     (:meth:`Books.positions`), what moved between them and what is encumbered, each keyed by fund.
@@ -990,7 +979,7 @@ def _fund_rows(books, fund_ids, own_id, opening, moved, closing, reserved, cash_
             continue
         rows.append(FundRow(books.funds.get(fund_id), row_opening, movement['received'], movement['spent'],
                             movement['transferred'], row_closing,
-                            reserved.get(fund_id, ZERO), is_own, year_over))
+                            encumbered.get(fund_id, ZERO), is_own, year_over))
     return rows
 
 
@@ -1004,15 +993,15 @@ def _account_statement(books, account, first, last, year_end, year_over):
     opening, unfiled_opening, opening_cash = books.positions(code, first - ONE_DAY)
     closing, unfiled_closing, _ = books.positions(code, last)
     moved = books.movements(code, first, last)
-    reserved = books.encumbered(code, last)
+    encumbered = books.encumbered(code, last)
     waits = books.waiting_events(code, last)
-    waiting = _waiting_row(waits, opening, moved, closing, reserved, year_over)
+    waiting = _waiting_row(waits, opening, moved, closing, encumbered, year_over)
 
     held_here = {pk for pk, fund in books.funds.items()
                  if fund.account_id == account.pk and fund.is_active}
-    fund_ids = set(opening) | set(closing) | set(moved) | set(reserved) | held_here
+    fund_ids = set(opening) | set(closing) | set(moved) | set(encumbered) | held_here
     rows = [waiting] if waiting is not None else []
-    rows += _fund_rows(books, fund_ids, own_id, opening, moved, closing, reserved,
+    rows += _fund_rows(books, fund_ids, own_id, opening, moved, closing, encumbered,
                        cash_known=opening_cash is not None, year_over=year_over)
     rows.sort(key=_row_order)
 

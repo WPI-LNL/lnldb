@@ -205,9 +205,7 @@ def parse_decimal(raw):
     cents, ``1.234,50`` included: taken for dollars it would be $1.23
     (:data:`_NOT_DOLLARS`).
     """
-    if raw is None:
-        return None
-    if isinstance(raw, bool):
+    if raw is None or isinstance(raw, bool):
         return None
     if isinstance(raw, (int, Decimal)):
         return _cents(Decimal(raw))
@@ -307,7 +305,6 @@ class ImportResult:
     """
 
     def __init__(self, filename=''):
-        """ Start an empty tally for one uploaded file. """
         self.filename = filename
         self.rows = []
         self.headers = []
@@ -316,7 +313,6 @@ class ImportResult:
         self.books_start = None
 
     def add(self, row_result):
-        """ Record the outcome of one more row. """
         self.rows.append(row_result)
 
     def _count(self, status):
@@ -1097,7 +1093,7 @@ def purge_stale_staged(now=None):
     now = now or timezone.now()
     try:
         _dirs, files = private_storage().listdir(STAGING_DIR)
-    except (OSError, NotImplementedError, FileNotFoundError):
+    except (OSError, NotImplementedError):
         return
     for name in files:
         path = '%s/%s' % (STAGING_DIR, name)

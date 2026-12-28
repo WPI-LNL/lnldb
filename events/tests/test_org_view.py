@@ -7,7 +7,7 @@ from django.test import override_settings
 from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 
 from .. import models
 from ..states import State
@@ -135,37 +135,25 @@ class OrgViewTest(ViewTestCase):
         super().setUp()
         self.o1 = OrgFactory.create(name="ababab")
 
+    def allow(self, *codenames):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
+
     def test_list(self):
-        # Should not have permission by default
         self.assertOk(self.client.get(reverse("orgs:list")), 403)
-
-        permission = Permission.objects.get(codename="view_org")
-        self.user.user_permissions.add(permission)
-
-        response = self.client.get(reverse("orgs:list"))
-        self.assertContains(response, self.o1.name)
+        self.allow("view_org")
+        self.assertContains(self.client.get(reverse("orgs:list")), self.o1.name)
 
     def test_detail(self):
-        # Set up an event to be displayed on the detail page
-        event = Event2019Factory(event_name="Test Event")
-        self.o1.events.add(event)
-
-        # Should not have permission by default
-        self.assertOk(self.client.get(reverse("orgs:detail", args=[self.o1.pk])), 403)
-
-        permission = Permission.objects.get(codename="view_org")
-        self.user.user_permissions.add(permission)
-
-        # Make sure everything loads ok
-        response = self.client.get(reverse("orgs:detail", args=[self.o1.pk]))
+        self.o1.events.add(Event2019Factory(event_name="Test Event"))
+        url = reverse("orgs:detail", args=[self.o1.pk])
+        self.assertOk(self.client.get(url), 403)
+        self.allow("view_org")
+        response = self.client.get(url)
         self.assertContains(response, self.o1.name)
         self.assertNotContains(response, "Test Event")
-
         # The client's own people see its events, with no permission
         self.o1.associated_users.add(self.user)
-
-        response = self.client.get(reverse("orgs:detail", args=[self.o1.pk]))
-        self.assertContains(response, "Test Event")
+        self.assertContains(self.client.get(url), "Test Event")
 
     def test_an_empty_client_has_no_table_headings_over_nothing(self):
         self.o1.associated_users.add(self.user)
@@ -235,64 +223,29 @@ class OrgViewTest(ViewTestCase):
         self.assertContains(first, "?page=2")
 
     def test_add_org(self):
-        # Should not have permission by default
-        self.assertOk(self.client.get(reverse("orgs:add")), 403)
-
-        permission = Permission.objects.get(codename="view_org")
-        self.user.user_permissions.add(permission)
-
-        # Will need transfer_org_ownership, list_org_members, and edit_org permissions
-        permission = Permission.objects.get(codename="transfer_org_ownership")
-        self.user.user_permissions.add(permission)
-
-        permission = Permission.objects.get(codename="list_org_members")
-        self.user.user_permissions.add(permission)
-
-        permission = Permission.objects.get(codename="edit_org")
-        self.user.user_permissions.add(permission)
-
-        # Show and edit org billing permissions are required to update workday info
-        permission = Permission.objects.get(codename="edit_org_billing")
-        self.user.user_permissions.add(permission)
-
-        permission = Permission.objects.get(codename="show_org_billing")
-        self.user.user_permissions.add(permission)
-
-        self.assertOk(self.client.get(reverse("orgs:add")))
-
-        self.assertOk(self.client.post(reverse("orgs:add")))
-        # ie. with invalid data, it still reports the errors back with a valid page.
-
-        # Test invalid worktag
+        url = reverse("orgs:add")
+        self.assertOk(self.client.get(url), 403)
+        # The billing permissions open the Workday boxes
+        self.allow("view_org", "transfer_org_ownership", "list_org_members", "edit_org", "edit_org_billing",
+                   "show_org_billing")
+        self.assertOk(self.client.get(url))
+        self.assertOk(self.client.post(url))  # the errors come back on the page
         sample_data = {'name': "SAMPLE",
                        "user_in_charge": str(self.user.pk),
                        "phone": "(800) 123-4567",
                        'exec_email': 'lnl-w@wpi.edu',
                        "worktag": "test"}
-        self.assertOk(self.client.post(reverse("orgs:add"), sample_data))
-
+        self.assertOk(self.client.post(url, sample_data))  # not a worktag
         sample_data['worktag'] = "1234-AB"
-        self.assertRedirects(self.client.post(reverse("orgs:add"), sample_data), reverse("orgs:detail", args=[2]))
-        # ie. it is valid and redirects to the detail page
-
+        self.assertRedirects(self.client.post(url, sample_data), reverse("orgs:detail", args=[2]))
         self.assertTrue(models.Organization.objects.filter(**sample_data).exists())
-        # successfully created it
 
     def test_edit_org(self):
-        # Should not have permission by default
-        self.assertOk(self.client.get(reverse("orgs:edit", args=[self.o1.pk])), 403)
-
-        permission = Permission.objects.get(codename="view_org")
-        self.user.user_permissions.add(permission)
-
+        url = reverse("orgs:edit", args=[self.o1.pk])
+        self.assertOk(self.client.get(url), 403)
         # Editing takes edit_org as well. transfer_org_ownership only opens the owner box.
-        permission = Permission.objects.get(codename="edit_org")
-        self.user.user_permissions.add(permission)
-
-        permission = Permission.objects.get(codename="transfer_org_ownership")
-        self.user.user_permissions.add(permission)
-
-        self.assertOk(self.client.get(reverse("orgs:edit", args=[self.o1.pk])))
+        self.allow("view_org", "edit_org", "transfer_org_ownership")
+        self.assertOk(self.client.get(url))
 
         invalid_data = {
             "name": "",
@@ -300,19 +253,12 @@ class OrgViewTest(ViewTestCase):
             "phone": "(800) 123-4567",
             "exec_email": "",
         }
-        page = self.client.post(reverse("orgs:edit", args=[self.o1.pk]), invalid_data)
+        # The page says at its top that nothing was saved, and where the errors are
+        page = self.client.post(url, invalid_data)
         self.assertContains(page, "The client isn't saved yet.")
         self.assertContains(page, '<a href="#contact" class="alert-link">Contact</a>')
-        # ie. with invalid data, it says at its top that nothing was saved and where the errors are.
-
-        # Show and edit org billing permissions are required to update workday info
-        permission = Permission.objects.get(codename="edit_org_billing")
-        self.user.user_permissions.add(permission)
-
-        permission = Permission.objects.get(codename="show_org_billing")
-        self.user.user_permissions.add(permission)
-
-        # Test with invalid worktag
+        # The billing permissions open the Workday boxes
+        self.allow("edit_org_billing", "show_org_billing")
         invalid_data = {
             "name": "SAMPLE",
             "user_in_charge": str(self.user.pk),
@@ -321,22 +267,17 @@ class OrgViewTest(ViewTestCase):
             "worktag": "test"
         }
 
-        self.assertOk(self.client.post(reverse("orgs:edit", args=[self.o1.pk]), invalid_data))
+        self.assertOk(self.client.post(url, invalid_data))  # not a worktag
 
         sample_data = {'name': "SAMPLE",
                        "user_in_charge": str(self.user.pk),
                        "phone": "(800) 123-4567",
                        'exec_email': 'lnl-w@wpi.edu',
                        "worktag": "1234-AB"}
-        self.assertRedirects(self.client.post(reverse("orgs:edit", args=[self.o1.pk]), sample_data),
-                             reverse("orgs:detail", args=[self.o1.pk]))
-        # ie. it is valid and redirects to the detail page
-
-        self.assertEqual(models.Organization.objects.filter(pk=self.o1.pk).first().name, "SAMPLE")
-        # successfully edited it
+        self.assertRedirects(self.client.post(url, sample_data), reverse("orgs:detail", args=[self.o1.pk]))
+        self.assertEqual(models.Organization.objects.get(pk=self.o1.pk).name, "SAMPLE")
 
     def test_the_forms_ask_the_database_no_more_as_the_people_grow(self):
-        from django.contrib.auth.models import Group
         active = Group.objects.get_or_create(name='Active')[0]
         self.user.user_permissions.add(*Permission.objects.filter(
             codename__in=('view_org', 'edit_org', 'transfer_org_ownership', 'list_org_members')))
@@ -364,17 +305,11 @@ class OrgViewTest(ViewTestCase):
                          ('ababab', self.o1.user_in_charge, 'club@example.com'))
 
     def test_verify(self):
-        # Should not have permission by default
-        self.assertOk(self.client.get(reverse("orgs:verify", args=[self.o1.pk])), 403)
-
-        permission = Permission.objects.get(codename="create_verifications")
-        self.user.user_permissions.add(permission)
-
-        # Will also need view_org permission for redirect
-        permission = Permission.objects.get(codename="view_org")
-        self.user.user_permissions.add(permission)
-
-        self.assertOk(self.client.get(reverse("orgs:verify", args=[self.o1.pk])))
+        url = reverse("orgs:verify", args=[self.o1.pk])
+        self.assertOk(self.client.get(url), 403)
+        # view_org opens the page it goes back to
+        self.allow("create_verifications", "view_org")
+        self.assertOk(self.client.get(url))
 
         valid_data = {
             "date": timezone.localdate(),
@@ -383,12 +318,10 @@ class OrgViewTest(ViewTestCase):
             "save": "Verify"
         }
 
-        self.assertRedirects(self.client.post(reverse("orgs:verify", args=[self.o1.pk]), valid_data),
-                             reverse("orgs:detail", args=[self.o1.pk]))
+        self.assertRedirects(self.client.post(url, valid_data), reverse("orgs:detail", args=[self.o1.pk]))
 
     def start_transfer(self, **data):
-        self.user.user_permissions.add(Permission.objects.get(codename="transfer_org_ownership"))
-        self.user.user_permissions.add(Permission.objects.get(codename="view_org"))
+        self.allow("transfer_org_ownership", "view_org")
         self.o1.associated_users.add(self.user)
         return self.client.post(reverse("my:org-transfer", args=[self.o1.pk]), data, follow=True)
 
@@ -425,19 +358,10 @@ class OrgViewTest(ViewTestCase):
         self.assertFalse(models.OrganizationTransfer.objects.exists())
 
     def test_org_mkxfer(self):
-        # By default, should not have permission
-        self.assertOk(self.client.get(reverse("my:org-transfer", args=[self.o1.pk])), 403)
-
-        permission = Permission.objects.get(codename="transfer_org_ownership")
-        self.user.user_permissions.add(permission)
-
-        self.assertOk(self.client.get(reverse("my:org-transfer", args=[self.o1.pk])))
-
+        url = reverse("my:org-transfer", args=[self.o1.pk])
+        self.assertOk(self.client.get(url), 403)
+        self.allow("transfer_org_ownership")
+        self.assertOk(self.client.get(url))
         self.o1.associated_users.add(self.user)
-        valid_data = {
-            "new_user_in_charge": self.user.pk,
-            "save": "Submit Transfer"
-        }
-
-        self.assertRedirects(self.client.post(reverse("my:org-transfer", args=[self.o1.pk]), valid_data),
+        self.assertRedirects(self.client.post(url, {"new_user_in_charge": self.user.pk, "save": "Submit Transfer"}),
                              reverse("orgs:detail", args=[self.o1.pk]))

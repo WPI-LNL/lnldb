@@ -27,16 +27,10 @@ class GroupedModelChoiceField(forms.ModelChoiceField):
     """A model choice field whose options are grouped under headings, for example locations by building."""
 
     def __init__(self, queryset, group_by_field, group_label=None, *args, **kwargs):
-        """
-        group_by_field is the name of a field on the model
-        group_label is a function to return a label for each choice group
-        """
+        """``group_by_field`` names the model's field to group by, and ``group_label`` makes a heading from its value."""
         super().__init__(queryset, *args, **kwargs)
         self.group_by_field = group_by_field
-        if group_label is None:
-            self.group_label = lambda group: group
-        else:
-            self.group_label = group_label
+        self.group_label = group_label or (lambda group: group)
 
     def _get_choices(self):
         """The same as ModelChoiceField's, except that it yields the choices in groups."""

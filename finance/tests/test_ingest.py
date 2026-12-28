@@ -21,21 +21,24 @@ from django.contrib.auth.models import Permission
 from django.contrib.messages import constants as message_levels
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, connection
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from reversion.models import Version
 
+from data.storage import private_storage
 from finance.forms import EncumbranceForm
+from finance.importers import STAGING_DIR, purge_stale_staged, read_staged
 from finance.models import (Encumbrance, FRLineItem, FundingRequest, ParsedTransaction,
                             SpendCategory, SuggestionRule, TransactionStatus, WorkdayTransaction,
                             fiscal_year_for)
-from finance.suggestions import (encumbrance_match_label, encumbrance_match_options,
-                                 suggest_all, suggest_encumbrance_matches)
+from finance.suggestions import (encumbrance_match_label, encumbrance_match_options, suggest_all,
+                                 suggest_encumbrance_matches, suggest_refund_targets)
 from finance.tests.test_views import CSV_HEADER, CSV_ROW, FinanceViewTestCase
 from finance.tests.util import category, encumbrance, fund, revenue_source
 from finance.views.detail import _audit_trail
+from finance.views.ingest import STAGED_SESSION_KEY
 
 
 class ImportReportingTests(FinanceViewTestCase):
@@ -260,11 +263,9 @@ class StagedImportTests(FinanceViewTestCase):
         return self.client.post(reverse('finance:upload'), {'csv_file': upload}, follow=True)
 
     def _staged_token(self):
-        from finance.views.ingest import STAGED_SESSION_KEY
         return (self.client.session.get(STAGED_SESSION_KEY) or {}).get('token')
 
     def test_choosing_a_file_stages_it(self):
-        from data.storage import private_storage
         self._choose()
         token = self._staged_token()
         self.assertTrue(token)
@@ -272,7 +273,6 @@ class StagedImportTests(FinanceViewTestCase):
         self.addCleanup(private_storage().delete, token)
 
     def test_confirming_consumes_the_staged_file(self):
-        from data.storage import private_storage
         self._choose()
         token = self._staged_token()
         self.client.post(reverse('finance:upload-confirm'), {}, follow=True)
@@ -280,7 +280,6 @@ class StagedImportTests(FinanceViewTestCase):
         self.assertIsNone(self._staged_token())
 
     def test_canceling_deletes_it(self):
-        from data.storage import private_storage
         self._choose()
         token = self._staged_token()
         self.client.post(reverse('finance:upload-confirm'), {'cancel': '1'}, follow=True)
@@ -289,7 +288,6 @@ class StagedImportTests(FinanceViewTestCase):
 
     def test_choosing_a_second_file_replaces_the_first(self):
         """ Otherwise an abandoned choice sits in the store until it expires. """
-        from data.storage import private_storage
         self._choose()
         first = self._staged_token()
         self._choose()
@@ -303,7 +301,6 @@ class StagedImportTests(FinanceViewTestCase):
         The token names a path in the file store, so it is checked rather than
         trusted; otherwise it would read any file the store can reach.
         """
-        from finance.importers import read_staged
         self.assertIsNone(read_staged('finance/receipts/2025/09/someone-elses.pdf'))
         self.assertIsNone(read_staged('../../secrets'))
         self.assertIsNone(read_staged(''))
@@ -314,7 +311,6 @@ class StagedImportTests(FinanceViewTestCase):
         self.assertContains(response, 'no longer waiting')
 
     def test_a_staged_file_that_has_gone_missing_says_so(self):
-        from data.storage import private_storage
         self._choose()
         private_storage().delete(self._staged_token())
         response = self.client.post(reverse('finance:upload-confirm'), {}, follow=True)
@@ -326,7 +322,6 @@ class StagedImportTests(FinanceViewTestCase):
         so in a parallel run it would take the uploads other tests are still confirming."""
         import shutil
         import tempfile
-        from django.test import override_settings
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, True)
         moved = override_settings(MEDIA_ROOT=folder, PRIVATE_MEDIA_ROOT=folder)
@@ -335,9 +330,6 @@ class StagedImportTests(FinanceViewTestCase):
 
     def test_stale_staged_files_are_purged_by_the_next_upload(self):
         import datetime as dt
-        from data.storage import private_storage
-        from django.utils import timezone
-        from finance.importers import STAGING_DIR, purge_stale_staged
 
         self._own_store()
         private_storage().save('%s/leftover' % STAGING_DIR, io.BytesIO(b'old'))
@@ -345,10 +337,6 @@ class StagedImportTests(FinanceViewTestCase):
         self.assertFalse(private_storage().exists('%s/leftover' % STAGING_DIR))
 
     def test_a_recent_staged_file_is_left_alone(self):
-        from data.storage import private_storage
-        from django.utils import timezone
-        from finance.importers import STAGING_DIR, purge_stale_staged
-
         self._own_store()
         name = private_storage().save('%s/fresh' % STAGING_DIR, io.BytesIO(b'new'))
         self.addCleanup(private_storage().delete, name)
@@ -357,14 +345,11 @@ class StagedImportTests(FinanceViewTestCase):
 
     def test_purging_an_empty_store_is_not_an_error(self):
         """ Runs before the first ever import, when the directory does not exist. """
-        from finance.importers import purge_stale_staged
         purge_stale_staged()
 
     def test_a_staged_file_too_old_to_confirm_is_not_read(self):
         """ It was only purged when the next upload started, so it was still read until then. """
         import datetime as dt
-        from data.storage import private_storage
-        from finance.importers import read_staged
         self._choose()
         token = self._staged_token()
         self.assertIsNotNone(read_staged(token, now=timezone.now() + dt.timedelta(hours=5)))
@@ -374,7 +359,6 @@ class StagedImportTests(FinanceViewTestCase):
     def test_a_confirmation_left_open_overnight_imports_nothing(self):
         import os
         import time
-        from data.storage import private_storage
         self._choose()
         token = self._staged_token()
         yesterday = time.time() - 20 * 3600
@@ -554,7 +538,7 @@ class EncumbranceViewTests(FinanceViewTestCase):
         self.assertEqual(ParsedTransaction.objects.get().created_by, self.user)
 
     def test_a_matched_line_is_not_on_the_edit_form(self):
-        """ It is an entry on a bank line now, changed from its own page. """
+        """ Once matched it is an entry on a bank line, changed from that line's page. """
         self._post(reverse('finance:encumbrance-new'))
         header = Encumbrance.objects.get()
         txn = self.make_txn(op='OT-EN1', amount='-75.00')
@@ -883,7 +867,6 @@ class QueueRefundTests(FinanceViewTestCase):
         to different awards, the wrong one gets its money back. The picker
         still lists both.
         """
-        from finance.suggestions import suggest_refund_targets
         twin_txn = self.make_txn(op='OT-RF6', amount='-21.50',
                                  date=datetime.date(2025, 9, 16))
         twin = ParsedTransaction.objects.create(
@@ -945,13 +928,10 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
     """
     Closing an encumbrance against the bank line that turned out to be it.
 
-    The half of the encumbrance story that used to be missing. Three places in
-    the UI said an encumbrance "stays Pending until it is matched to an
-    imported transaction" and nothing could do the matching, so the only way
-    through was to reconcile the imported line the ordinary way, which writes
-    a *second* entry and charges the funding request both the estimate and the
-    actual. :meth:`test_matching_charges_the_award_once` is the test that
-    exists because of that.
+    Without matching, the only way through is to reconcile the imported line
+    the ordinary way, which writes a *second* entry and charges the funding
+    request both the estimate and the actual.
+    :meth:`test_matching_charges_the_award_once` checks that it does not.
     """
 
     def setUp(self):
@@ -993,8 +973,8 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
     # -- the point of the whole feature ------------------------------------
     def test_matching_charges_the_award_once(self):
         """
-        The bug this exists to stop: an encumbrance and a reconciliation for
-        one purchase, both burning down the same funding request line.
+        An encumbrance and a reconciliation for one purchase must not both
+        burn down the same funding request line.
         """
         txn = self.make_txn(op='OT-ENC1', amount='-203.55')
         entry = self.encumber('-200.00')
@@ -1282,10 +1262,9 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
 
     def test_the_reconcile_form_stays_identifiable(self):
         """
-        ``queue.js`` builds the Undo URL from the reconcile form's action, and
-        used to find it with ``.find('form')``: the first form in the row.
-        The encumbrance picker now sits above it, so the class is what keeps
-        Undo pointed at the right endpoint.
+        ``queue.js`` builds the Undo URL from the reconcile form's action. The
+        encumbrance picker sits above that form in the row, so the class, not
+        "the first form", is what keeps Undo pointed at the right endpoint.
         """
         self.make_txn(op='OT-ENC23', amount='-203.55')
         self.encumber('-200.00')

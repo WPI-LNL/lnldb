@@ -95,7 +95,6 @@ class Suggestion:
     """
 
     def __init__(self, value, confidence, reason, label='', source=GUESS):
-        """ Hold the proposed ``value`` together with where it came from. """
         self.value = value
         self.confidence = confidence
         self.reason = reason
@@ -425,9 +424,6 @@ def match_fr_line(funding_request, hint, fields=None):
     that line whatever the hint said: there is nowhere else the money could
     have come from.
     """
-    # ``.all()`` rather than a fresh ``select_related``, so a caller that
-    # prefetched the lines (:func:`suggest_funding_request` does, once per
-    # row of a queue page) gets to use what it fetched.
     lines = chargeable_lines(funding_request)
     if not lines:
         return None

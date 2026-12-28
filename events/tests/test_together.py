@@ -13,7 +13,7 @@ from django.utils import timezone
 from lxml import html
 
 from data.tests.util import ViewTestCase
-from events import invites, jobs
+from events import groups, invites, jobs
 from events.models import (BaseEvent, Category, CCReport, CrewAttendanceRecord, CrewInvite, Event2019, EventGroup, EventOccurrence, Hours,
                            Position, Program)
 from events.states import State
@@ -232,9 +232,9 @@ class ProgramAndGroupsTests(Together):
         self.assertEqual([fresh(e).program for e in (friday, saturday)], [None, None])
         self.assertNotIn('Spring Carnival</a>', self.page('events:detail', friday.pk))
 
-    def test_crew_from_a_deleted_group_stays_on_its_events(self):
-        """The group's crew rows were copied onto its events. Once the crew is taken off the group and it is deleted,
-        the events' copies: are they kept, or taken too?"""
+    def test_crew_taken_off_a_group_comes_off_its_events_too(self):
+        """The group's crew rows are copied onto its events. Removing one from the group removes its copies, and the
+        group can then be deleted."""
         group = self.make_group('Main Stage')
         friday = self.night('Carnival Friday', 10)
         self.add(group, friday)
@@ -312,7 +312,7 @@ class AWeekendTests(Together):
         self.assertEqual(sorted(p.start for p in fresh(friday).occurrences.all()), [day(12, 14), day(13, 9)])
         self.assertEqual(Position.objects.get(pk=own.pk).call_time, call + datetime.timedelta(days=1))
         sent = self.invites_sent()
-        self.assertTrue(any(s.startswith('Canceled') for _, s in sent) or any(s.startswith('Changed') for _, s in sent))
+        self.assertTrue(any(s.startswith(('Canceled', 'Changed')) for _, s in sent))
         self.assertTrue(all('Friday' in s for _, s in sent), sent)
         schedule = self.page('events:group', self.group.pk)
         self.assertIn('Carnival Friday</a>: Strike', schedule)
@@ -349,7 +349,6 @@ class AWeekendTests(Together):
         self.assertEqual(fresh(saturday).billing_org, self.org)
         # Its crew isn't brought back in line with the group's: it keeps the chief it had, and the page says so
         self.assertIn("differ from its group", self.page('events:detail', saturday.pk))
-        # Its crew isn't brought back in line with the group's: it keeps the chief it had, who now writes for it alone
         self.assertEqual(fresh(saturday).positions.get(tier='chief').person, self.chief)
         self.assertIn('3 confirmed', self.page('events:group', self.group.pk))
         self.assertTrue(self.invites_sent())
@@ -380,7 +379,7 @@ class AWeekendTests(Together):
         self.group_crew(self.group, ('chief', self.vp, 'LD'))
         self.assertEqual([fresh(e).positions.get().person for e in (thursday, friday)], [self.vp, self.member])
 
-    def test_the_whole_group_moves_only_one_event_at_a_time(self):
+    def test_each_event_of_a_group_moves_on_its_own_edit(self):
         """Nothing moves a whole group's dates: each event is moved on its own Edit. The group page then shows each."""
         for event in self.nights:
             self.move_by_edit(fresh(event), 7)
@@ -419,7 +418,7 @@ class AWeekendTests(Together):
         answer = self.client.post(url, {'hours_%d' % self.lighting.pk: total})
         self.assertEqual(answer.status_code, 302, answer.context and answer.context['form'].errors)
         self.assertEqual(Hours.objects.get(user=self.member).event_id, thursday.pk)
-        # The group page's Crew tab, for the chief, shows who came on each night
+        # Thursday's page shows who came
         self.as_(self.vp)
         self.assertIn('Milo Brandt', self.page('events:detail', thursday.pk))
 
@@ -481,9 +480,7 @@ class AWeekendTests(Together):
         self.assertEqual({fresh(e).state for e in self.nights}, {State.REVIEWED})
         page = self.page('events:group', self.group.pk)
         self.assertIn('Add group bill', page)
-        address = EventGroup.objects.get(pk=self.group.pk)
-        from events.groups import bill_address
-        address = bill_address(address)
+        address = groups.bill_address(EventGroup.objects.get(pk=self.group.pk))
         for event in self.nights:
             self.assertIn('events=%d' % event.pk, address)
 
@@ -492,11 +489,11 @@ class AWeekendTests(Together):
         page = self.add(self.group, late)
         self.assertIn('Review it again', page)
         self.assertIn('survey went out already', page)
-        self.assertIsNone(bill_address(EventGroup.objects.get(pk=self.group.pk)))
+        self.assertIsNone(groups.bill_address(EventGroup.objects.get(pk=self.group.pk)))
         self.client.post(reverse('events:group-leave', args=[late.pk]))
         self.assertIsNone(EventGroup.objects.get(pk=self.group.pk).reviewed_on)  # still has to be reviewed again
         self.client.post(url, {'note': 'Again without the encore'})
-        address = bill_address(EventGroup.objects.get(pk=self.group.pk))
+        address = groups.bill_address(EventGroup.objects.get(pk=self.group.pk))
 
         # The Treasurer makes the multi-bill the group page led to
         self.as_(self.treasurer)

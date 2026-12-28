@@ -38,9 +38,8 @@ def person(**values):
 
 def on_now(**values):
     now = timezone.now()
-    return Event2019Factory.create(**dict(dict(
-        event_name='Spring Gala', state=State.CONFIRMED, datetime_start=now - 3 * HOUR,
-        datetime_end=now + 2 * HOUR), **values))
+    return Event2019Factory.create(**{'event_name': 'Spring Gala', 'state': State.CONFIRMED,
+                                      'datetime_start': now - 3 * HOUR, 'datetime_end': now + 2 * HOUR, **values})
 
 
 class Categories:
@@ -524,7 +523,7 @@ class PositionPageTests(Categories, ViewTestCase):
         self.assertEqual(self.client.post(self.url, data).status_code, 302)
         self.assertCountEqual([position.person for position in self.event.positions.all()], [former, new])
 
-    def test_a_group(self):
+    def test_a_groups_crew_is_copied_to_its_events(self):
         self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
         group = EventGroup.objects.create(name='NSO', payer=OrgFactory.create())
         groups.join(self.event, group, self.user)
@@ -690,7 +689,7 @@ class CheckInTests(Categories, ViewTestCase):
         self.assertRedirects(self.client.get(self.checkout), reverse('events:crew-tracker'))
         self.assertContains(self.client.get(reverse('events:crew-tracker')), "You aren't checked in to anything")
 
-    def test_what_is_offered(self):
+    def test_check_in_offers_only_events_they_can_see(self):
         BaseEvent.objects.filter(pk=self.event.pk).update(visibility='members')
         self.assertContains(self.client.get(self.checkin), 'No events are open for check-in')
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
@@ -741,7 +740,7 @@ class CheckInTests(Categories, ViewTestCase):
         crew.file_hours(self.event, self.user, self.sound, 2)
         self.assertEqual([(row.category, row.hours) for row in Hours.objects.all()], [(self.sound, 2)])
 
-    def test_impossible_times(self):
+    def test_check_out_refuses_impossible_times(self):
         self.check_in()
         later = timezone.localtime() + HOUR
         earlier = later - 5 * HOUR
@@ -840,7 +839,6 @@ class ForgottenTests(Categories, ViewTestCase):
         self.assertFalse(Hours.objects.exists())
 
     def test_still_open_when_the_question_cant_be_sent(self):
-        from data.jobs import SomeFailed
         with mock.patch('events.tell._email', side_effect=OSError), self.assertRaises(SomeFailed):
             jobs.close_check_ins()
         self.record.refresh_from_db()
@@ -848,8 +846,6 @@ class ForgottenTests(Categories, ViewTestCase):
         self.assertEqual(jobs.close_check_ins(), '1 check-in closed.')
 
     def test_someone_asked_on_slack_is_not_asked_again_when_the_email_fails(self):
-        from accounts.models import UserPreferences
-        from data.jobs import SomeFailed
         UserPreferences.objects.update_or_create(user=self.user, defaults={'cc_add_subscriptions': ['email', 'slack']})
         with mock.patch('events.tell._email', side_effect=OSError), mock.patch('events.tell.slack') as slack:
             with self.assertRaises(SomeFailed):
@@ -860,8 +856,6 @@ class ForgottenTests(Categories, ViewTestCase):
         self.assertEqual((self.record.active, self.record.forgot), (False, True))
 
     def test_someone_slack_cant_find_is_asked_again_when_the_email_fails(self):
-        from accounts.models import UserPreferences
-        from data.jobs import SomeFailed
         UserPreferences.objects.update_or_create(user=self.user, defaults={'cc_add_subscriptions': ['slack']})
         with mock.patch('events.tell._email', side_effect=OSError), mock.patch('events.tell.slack', return_value=False):
             with self.assertRaises(SomeFailed):
@@ -915,7 +909,7 @@ class ForgottenTests(Categories, ViewTestCase):
         self.fix()
         self.assertEqual([(row.user, row.hours, row.typed_by) for row in Hours.objects.all()], [(helper, 4, self.user)])
 
-    def test_review_only_warns(self):
+    def test_a_forgotten_check_out_only_warns_at_review(self):
         BaseEvent.objects.filter(pk=self.event.pk).update(state=State.HAPPENED)
         event = BaseEvent.objects.get(pk=self.event.pk)
         texts = [caution.text for caution in workflow.warnings_for(event, State.REVIEWED)]
@@ -973,7 +967,7 @@ class TypedHoursTests(Categories, ViewTestCase):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'edit_event_hours')))
 
         def add(n):
-            for number in range(n):
+            for _ in range(n):
                 department = Category.objects.create(name='Department %d' % Category.objects.count())
                 event.serviceinstance_set.create(service=ServiceFactory.create(category=department))
                 Hours.objects.create(event=event, user=person(), category=department, hours=2)
@@ -1080,11 +1074,12 @@ class NoLeadJobTests(TestCase):
         mail.outbox = []
         self.assertEqual(jobs.no_lead(), '2 events missing a crew chief.')
         sent = {tuple(message.to + message.bcc): message.body for message in mail.outbox}
-        self.assertEqual(set(sent), {(ClubDetails().hp_email,), (ClubDetails().vp_list_email,)})
-        self.assertIn('A showing', sent[ClubDetails().hp_email,])
-        self.assertNotIn('A concert', sent[ClubDetails().hp_email,])
-        self.assertIn('A concert', sent[ClubDetails().vp_list_email,])
-        self.assertNotIn('A showing', sent[ClubDetails().vp_list_email,])
+        hp, vp = (ClubDetails().hp_email,), (ClubDetails().vp_list_email,)
+        self.assertEqual(set(sent), {hp, vp})
+        self.assertIn('A showing', sent[hp])
+        self.assertNotIn('A concert', sent[hp])
+        self.assertIn('A concert', sent[vp])
+        self.assertNotIn('A showing', sent[vp])
 
 
 class CheckOutStepsTests(Categories, ViewTestCase):
@@ -1207,17 +1202,17 @@ class OldCallTimeTests(TestCase):
         from django.core.management import call_command
         from reversion.models import Version
         now, day = timezone.now(), datetime.timedelta(days=1)
-        person, called = UserFactory.create(), now + 3 * day
+        someone, called = UserFactory.create(), now + 3 * day
         past = Event2019Factory.create(datetime_start=now - 2 * day, datetime_end=now - day)
         coming = Event2019Factory.create(datetime_start=now + 2 * day, datetime_end=now + 3 * day)
         group = EventGroup.objects.create(name='Spring Weekend', payer=OrgFactory.create())
         later = Event2019Factory.create(datetime_start=now + 5 * day, datetime_end=now + 6 * day)
-        groups.join(later, group, person)
+        groups.join(later, group, someone)
         done = EventGroup.objects.create(name='Fall Weekend', payer=OrgFactory.create())
-        groups.join(Event2019Factory.create(datetime_start=now - 9 * day, datetime_end=now - 8 * day), done, person)
-        kept = [crew_row(event=past, person=person, call_time=called), crew_row(group=done, call_time=called),
-                crew_row(event=coming, person=person)]
-        cleared = [crew_row(event=coming, tier='chief', person=person, call_time=called),
+        groups.join(Event2019Factory.create(datetime_start=now - 9 * day, datetime_end=now - 8 * day), done, someone)
+        kept = [crew_row(event=past, person=someone, call_time=called), crew_row(group=done, call_time=called),
+                crew_row(event=coming, person=someone)]
+        cleared = [crew_row(event=coming, tier='chief', person=someone, call_time=called),
                    crew_row(group=group, call_time=called)]
         mail.outbox = []
         out = StringIO()

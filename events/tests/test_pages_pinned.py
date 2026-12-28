@@ -34,8 +34,8 @@ class Pinned(ViewTestCase):
 
     def event(self, state=State.CONFIRMED, over=False, **values):
         start = timezone.now() + (-20 * HOUR if over else 24 * HOUR)
-        return Event2019Factory.create(**dict(dict(
-            event_name='Spring Concert', state=state, datetime_start=start, datetime_end=start + 2 * HOUR), **values))
+        return Event2019Factory.create(**(dict(
+            event_name='Spring Concert', state=state, datetime_start=start, datetime_end=start + 2 * HOUR) | values))
 
 
 class MoreMenuTests(Pinned):
@@ -127,7 +127,7 @@ class ConfirmAndReviewWordsTests(Pinned):
                      'datetime_end_0': end.date(), 'datetime_end_1': end.time()}, **extra)
 
     def test_confirming(self):
-        event, url = self.event(State.REQUESTED), None
+        event = self.event(State.REQUESTED)
         event.org.add(OrgFactory.create())
         url = reverse('events:approve', args=[event.pk])
         answer = self.client.post(url, self.confirm_data(event, org=event.org.get().pk, datetime_start_0='nonsense'))

@@ -75,10 +75,10 @@ class ListTests(ViewTestCase):
         self.assertContains(self.client.get(page), 'Get bills')
 
     def test_dates_that_make_no_sense(self):
-        for address, ask in ((reverse('cal:api-everything'), {}), (reverse('cal:api-public'), {})):
+        for address in (reverse('cal:api-everything'), reverse('cal:api-public')):
             for start in ('yesterday', '1' * 40, '2026-13-45', ''):
-                self.assertEqual(self.client.get(address, dict(ask, start=start, end=start)).status_code, 200,
-                                 (address, ask, start))
+                self.assertEqual(self.client.get(address, {'start': start, 'end': start}).status_code, 200,
+                                 (address, start))
         self.assertEqual(self.client.get(reverse('events:list'), {'status': 'all', 'from': '2026-02-31'}).status_code, 200)
 
     def test_the_last_day_counts(self):

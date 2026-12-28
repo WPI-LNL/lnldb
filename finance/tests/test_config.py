@@ -7,12 +7,16 @@ point of the exercise: a value nothing reads is not configuration.
 import datetime
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.test import TestCase
 
+from events.tests.generators import CategoryFactory, Event2019Factory, OrgFactory
 from finance.importers import import_workday_export, normalize_header
-from finance.models import (ColumnAlias, FinanceSettings, ServiceColor, WorkdayFund, WorkdayTransaction,
-                            current_fiscal_year, fiscal_year_bounds, fiscal_year_choices,
-                            fiscal_year_for, is_student_org_fund, reset_finance_cache)
+from finance.models import (ClientType, ColumnAlias, FinanceSettings, ParsedTransaction, ServiceColor, WorkdayFund,
+                            WorkdayTransaction, client_type_for, current_fiscal_year, fiscal_year_bounds,
+                            fiscal_year_choices, fiscal_year_for, is_student_org_fund, reset_finance_cache,
+                            service_colors)
 
 
 class FinanceSettingsTests(TestCase):
@@ -29,7 +33,6 @@ class FinanceSettingsTests(TestCase):
         self.assertEqual(FinanceSettings.load().fiscal_year_start_month, 3)
 
     def test_it_cannot_be_deleted(self):
-        from django.core.exceptions import ValidationError
         with self.assertRaises(ValidationError):
             FinanceSettings.load().delete()
 
@@ -74,9 +77,6 @@ class FinanceSettingsTests(TestCase):
         self.assertEqual((is_student_org_fund(810), is_student_org_fund(999)), (False, True))
 
     def test_client_type_follows_the_setting(self):
-        from events.tests.generators import Event2019Factory, OrgFactory
-        from finance.models import ClientType, client_type_for
-
         event = Event2019Factory.create(billing_org=OrgFactory.create(workday_fund=810))
         self.assertEqual(client_type_for(event), ClientType.STUDENT_ORG)
 
@@ -85,19 +85,10 @@ class FinanceSettingsTests(TestCase):
 
     def test_the_slice_and_the_dashboard_agree_on_client_type(self):
         """
-        One rule, asked from both directions.
-
-        The classification used to be implemented twice (once as a property
-        on the slice, once as a private helper in the calculators) so the
-        ledger and the dashboard could in principle disagree about who paid
-        for a show. They now share :func:`finance.models.client_type_for`, and
-        this is what says so.
+        One rule, asked from both directions: the slice and the calculators
+        both use :func:`finance.models.client_type_for`, so the ledger and the
+        dashboard agree about who paid for a show.
         """
-        import datetime
-        from decimal import Decimal
-
-        from events.tests.generators import Event2019Factory, OrgFactory
-        from finance.models import ParsedTransaction, WorkdayTransaction, client_type_for
 
         event = Event2019Factory.create(billing_org=OrgFactory.create(workday_fund=810))
         txn = WorkdayTransaction(operational_transaction='CT-1',
@@ -119,9 +110,6 @@ class ServiceColorTests(TestCase):
         reset_finance_cache()
 
     def test_a_color_can_be_assigned_to_any_category(self):
-        from events.tests.generators import CategoryFactory
-        from finance.models import service_colors
-
         category = CategoryFactory.create(name='Video')
         self.assertNotIn('Video', service_colors())
 
@@ -129,31 +117,20 @@ class ServiceColorTests(TestCase):
         self.assertEqual(service_colors()['Video'], '#123456')
 
     def test_a_category_with_no_row_has_no_color_of_its_own(self):
-        from events.tests.generators import CategoryFactory
-        from finance.models import service_colors
-
         CategoryFactory.create(name='Sound')
         self.assertNotIn('Sound', service_colors())
 
     def test_a_new_install_gets_the_familiar_three(self):
-        from django.core.management import call_command
-        from finance.models import service_colors
-
         call_command('loaddata', 'fixtures/services.json', verbosity=0)
         self.assertEqual(service_colors(), {'Lighting': '#EDC948', 'Sound': '#4E79A7', 'Projection': '#B07AA1'})
 
     def test_a_row_is_the_color(self):
-        from events.tests.generators import CategoryFactory
-        from finance.models import service_colors
-
         ServiceColor.objects.create(category=CategoryFactory.create(name='Sound'),
                                     color='#000000')
         self.assertEqual(service_colors()['Sound'], '#000000')
 
     def test_renaming_a_category_keeps_its_color(self):
         """ The old dict was keyed by name, so a rename silently lost the color. """
-        from events.tests.generators import CategoryFactory
-        from finance.models import service_colors
 
         category = CategoryFactory.create(name='Sound')
         ServiceColor.objects.create(category=category, color='#4E79A7')

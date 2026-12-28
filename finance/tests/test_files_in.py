@@ -5,7 +5,6 @@ books, a receipt is judged by the name it will be kept under, and a dump of even
 the events anyone may see. Also here: a receipt's file name is for whoever may view receipts, and a reason written on an
 encumbrance is on the Overrides report once its charge is matched.
 """
-import csv
 import datetime
 import io
 import json
@@ -192,10 +191,6 @@ class StagedUploadTests(OwnStore, SimpleTestCase):
 
 
 # -- the books file ------------------------------------------------------------------------------------------------------
-
-def sheet_rows(books, name):
-    return list(csv.DictReader(io.StringIO(zipfile.ZipFile(books).read(name).decode('utf-8'))))
-
 
 class BooksFileBringsOnlyTheBooksTests(ImportFixture, TestCase):
 

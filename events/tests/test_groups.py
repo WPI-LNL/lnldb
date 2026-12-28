@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from data.models import ClubDetails
 from data.tests.util import ViewTestCase
-from events import groups, jobs
+from events import copying, groups, jobs
 from events.models import (BaseEvent, EventAttachment, EventGroup, EventKind, EventLocation, Event2019, LocationRole,
                            Program, PullItem, StatusChange)
 from events.places import call_rain_plan
@@ -28,8 +28,8 @@ HOUR = datetime.timedelta(hours=1)
 def show(name='Session 1', state=State.HAPPENED, cost=100, over=True, **values):
     now = timezone.now()
     start = now - 20 * HOUR if over else now + 48 * HOUR
-    event = Event2019Factory.create(**dict(dict(event_name=name, state=state, datetime_start=start,
-                                                datetime_end=start + HOUR), **values))
+    event = Event2019Factory.create(event_name=name, state=state, datetime_start=start, datetime_end=start + HOUR,
+                                    **values)
     if cost:
         ServiceInstanceFactory.create(event=event, service__base_cost=cost)
     return event
@@ -111,7 +111,7 @@ class GroupTests(InAGroup, TestCase):
         self.assertEqual((event.lnl_own, event.billing_org, event.billed_in_bulk), (True, None, False))
         self.assertTrue(NoBillNeeded.objects.filter(event=event).exists())
 
-    def test_summary(self):
+    def test_summary_counts_the_events_by_status(self):
         self.put(show(), show(state=State.CONFIRMED), show(state=State.CONFIRMED))
         self.assertEqual(groups.summary(self.group.events.all()), '2 confirmed, 1 happened')
         self.assertEqual(groups.summary([]), 'no events')
@@ -299,7 +299,6 @@ class GroupPageTests(ViewTestCase):
         self.assertFalse(PullItem.objects.filter(event__isnull=False).exists())
 
     def test_duplicating_a_group_copies_its_own_files_and_gear(self):
-        from events import copying
         self.put(show())
         EventAttachment.objects.create(group=self.group, link='https://example.com/plot')
         PullItem.objects.create(group=self.group, item='Truss', pulled=True)
@@ -313,16 +312,14 @@ class GroupPageTests(ViewTestCase):
         self.assertFalse(copy.one_survey)  # unticked on purpose stays unticked
 
     def test_its_own_files_and_pull_list_keep_it_from_being_deleted(self):
-        from events.groups import why_not_delete
-        self.assertIsNone(why_not_delete(self.group))
+        self.assertIsNone(groups.why_not_delete(self.group))
         PullItem.objects.create(group=self.group, item='Truss')
-        self.assertIn('a pull list', why_not_delete(self.group))
+        self.assertIn('a pull list', groups.why_not_delete(self.group))
 
     def test_schedule_leaves_out_what_was_called_off(self):
-        from events.groups import schedule
         kept, off = show('Kept Session'), show('Off Session')
         off.state = State.CANCELLED
-        self.assertEqual([part.event for day in schedule([kept, off]) for part in day['parts']], [kept])
+        self.assertEqual([part.event for day in groups.schedule([kept, off]) for part in day['parts']], [kept])
 
     def test_its_tabs_ask_no_more_as_the_group_grows(self):
         self.allow('event_view_sensitive', 'view_event_billing', 'view_event_reports')
@@ -472,7 +469,8 @@ class GroupPageTests(ViewTestCase):
 
     def test_adding_says_when_the_list_is_cut_short(self):
         self.allow('edit_event_groups')
-        show('First Session', cost=0), show('Second Session', cost=0)
+        show('First Session', cost=0)
+        show('Second Session', cost=0)
         add = reverse('events:group-add', args=[self.group.pk])
         for most, said in ((2, False), (1, True)):
             with mock.patch('events.views.groups.MOST', most):
@@ -541,7 +539,7 @@ class GroupPageTests(ViewTestCase):
         self.assertEqual([entry.linked_event.pk for entry in page.context['costs']], [seen.pk])
         self.assertNotContains(page, 'Secret Session')
 
-    def test_review_page(self):
+    def test_reviewing_on_the_groups_review_page(self):
         self.put(show('Session 1'), show('Session 2', State.CONFIRMED, over=False))
         url = reverse('events:group-review', args=[self.group.pk])
         self.assertEqual(self.client.get(url).status_code, 403)
@@ -576,7 +574,7 @@ class GroupPageTests(ViewTestCase):
                              reverse('events:group', args=[self.group.pk]))
         self.assertNotContains(self.client.get(reverse('events:detail', args=[event.pk])), 'Add bill')
 
-    def test_event_form(self):
+    def test_the_event_form_leaves_the_payer_to_the_group(self):
         """ The group's payer isn't offered on its events, and a new event can start in a group. """
         self.allow('edit_event_groups', 'edit_event_text', 'edit_event_fund', 'view_event_billing', 'add_raw_event')
         event = show()

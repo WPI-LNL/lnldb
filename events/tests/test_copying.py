@@ -44,10 +44,10 @@ class CopyTests(ViewTestCase):
         mail.outbox = []
 
     def show(self, start, **values):
-        event = Event2019Factory.create(**dict(dict(
+        event = Event2019Factory.create(**(dict(
             event_name='Gala', state=State.HAPPENED, pricelist=self.old, uses_new_discounts=True, location=self.place,
-            datetime_start=start, datetime_end=start + datetime.timedelta(hours=3), internal_notes='Mind the piano'),
-            **values))
+            datetime_start=start, datetime_end=start + datetime.timedelta(hours=3),
+            internal_notes='Mind the piano') | values))
         event.org.add(OrgFactory.create())
         line = ServiceInstance.objects.create(event=event, service=self.service, detail='Quiet')
         prompt = ServicePrompt.objects.get_or_create(service=self.service, question='How many microphones?')[0]
@@ -56,8 +56,7 @@ class CopyTests(ViewTestCase):
         EventArbitrary.objects.create(event=event, key_name='Tape', key_value=5)
         EventLocation.objects.create(event=event, location=self.rain, role=LocationRole.objects.get(purpose='rain'))
         setup = event.occurrences.create(name='Setup', start=start - datetime.timedelta(hours=5), end=start)
-        position = crew_row(event=event, tier='chief', person=self.chief,
-                                           call_time=start - datetime.timedelta(hours=5))
+        position = crew_row(event=event, tier='chief', person=self.chief, call_time=start - datetime.timedelta(hours=5))
         position.occurrences.add(setup)
         Hours.objects.create(event=event, user=self.chief, hours=3)
         pricing.freeze(event)

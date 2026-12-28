@@ -220,7 +220,7 @@ class ScriptTests(SimpleTestCase):
         self.assertNotIn("prop('disabled', !sum", text)
 
     def test_a_source_with_no_fund_of_its_own_gives_the_filled_in_fund_back(self):
-        """ Donations picked after SGA Budget emptied the box; now the account's own fund comes back. """
+        """ Picking Donations after SGA Budget puts the account's own fund back in the box, not an empty one. """
         text = self.script('routing.js')
         self.assertIn("attr('data-credits-fund') || f.fund.data('fin-own-fund') || ''", text)
         # Kept only when the fund didn't come from a source filled in beside it.

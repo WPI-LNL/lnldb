@@ -310,10 +310,7 @@ class OrgVerificationCreate(SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, C
     perms = ('events.create_verifications',)
 
     def get_form_kwargs(self):
-        kwargs = super().get_form_kwargs()
-        org = get_object_or_404(Organization, pk=self.kwargs['org_id'])
-        kwargs['org'] = org
-        return kwargs
+        return {**super().get_form_kwargs(), 'org': get_object_or_404(Organization, pk=self.kwargs['org_id'])}
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

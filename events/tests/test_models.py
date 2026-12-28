@@ -7,7 +7,7 @@ from .. import models
 
 
 class Event2019PropertyTests(TestCase):
-    def setup(self):
+    def setUp(self):
         self.event = Event2019Factory.create(event_name="2019 Test Event")
         self.category = models.Category.objects.create(name="test category")
         self.lighting = models.Category.objects.create(name="Lighting", purpose="lighting")
@@ -23,7 +23,6 @@ class Event2019PropertyTests(TestCase):
         models.ServicePrice.objects.create(service=self.service, pricelist=self.pricelist, cost=100.11)
     
     def test_has_projection(self):
-        self.setup()
         
         self.assertFalse(self.event.has_projection)
         # Booking projection doesn't make an event projection; only being a film does
@@ -33,13 +32,11 @@ class Event2019PropertyTests(TestCase):
         self.assertTrue(self.event.has_projection)
     
     def test_event_services(self):
-        self.setup()
         self.assertEqual(list(self.event.eventservices), [])
         ServiceInstanceFactory(service=self.service, event=self.event)
         self.assertEqual(list(self.event.eventservices), [self.service])
     
     def test_service_categories(self):
-        self.setup()
         self.assertEqual(self.event.service_categories, "")
         # Two services in one category name it once, and categories come in their own order, not the booking order
         ServiceInstanceFactory(service=self.service, event=self.event)
@@ -52,12 +49,10 @@ class Event2019PropertyTests(TestCase):
                          "Projection, test category")
 
     def test_service_categories_of_a_2012_event(self):
-        lighting = models.Lighting.objects.create(longname="Big lighting", base_cost=1, addtl_cost=1,
-                                                  category=models.Category.objects.create(name="Lighting", purpose="lighting"))
+        lighting = models.Lighting.objects.create(longname="Big lighting", base_cost=1, addtl_cost=1, category=self.lighting)
         self.assertEqual(EventFactory.create(lighting=lighting).service_categories, "Lighting")
     
     def test_event_count(self):
-        self.setup()
         self.assertEqual(self.event.eventcount, 0)
         
         # even though they are associated with categories, extras don't count towards this
@@ -70,8 +65,7 @@ class Event2019PropertyTests(TestCase):
         self.assertEqual(self.event.eventcount, 2)
     
     def test_pricelist(self):
-        self.setup()
-        pricelist2  = models.Pricelist.objects.create(name="test pricelist 2")
+        pricelist2 = models.Pricelist.objects.create(name="test pricelist 2")
         self.pricelist.is_default_pricelist = True
         self.pricelist.save()
         self.pricelist.refresh_from_db()
@@ -85,7 +79,6 @@ class Event2019PropertyTests(TestCase):
         self.assertFalse(self.pricelist.is_default_pricelist)
         
     def test_services_total(self):
-        self.setup()
         self.assertEqual(self.event.services_total, 0)
         ServiceInstanceFactory(service=self.service, event=self.event)
         self.assertEqual(self.event.services_total, Decimal('10.01'))
@@ -98,24 +91,22 @@ class Event2019PropertyTests(TestCase):
         models.ServicePrice.objects.create(service=self.service2, pricelist=self.pricelist, cost=200.22)
         self.assertEqual(self.event.services_total, Decimal('300.33'))
 
-        # extras shouldn't effect services total
+        # extras don't change services total
         models.ExtraInstance.objects.create(event=self.event, extra=self.extra, quant=2)
         self.assertEqual(self.event.services_total, Decimal('300.33'))
     
     def test_extras_total(self):
-        self.setup()
         self.assertEqual(self.event.extras_total, 0)
         models.ExtraInstance.objects.create(event=self.event, extra=self.extra, quant=2)
         self.assertEqual(self.event.extras_total, Decimal('9001.98'))
         models.ExtraInstance.objects.create(event=self.event, extra=self.extra2, quant=1)
         self.assertEqual(self.event.extras_total, Decimal('9003.97'))
 
-        # services shouldn't effect extras total
+        # services don't change extras total
         ServiceInstanceFactory(service=self.service, event=self.event)
         self.assertEqual(self.event.extras_total, Decimal('9003.97'))
     
     def test_cost_total_pre_discount(self):
-        self.setup()
         self.assertEqual(self.event.cost_total_pre_discount, 0)
         ServiceInstanceFactory(service=self.service, event=self.event)
         self.assertEqual(self.event.cost_total_pre_discount, Decimal('10.01'))
@@ -129,7 +120,6 @@ class Event2019PropertyTests(TestCase):
         self.assertEqual(self.event.cost_total_pre_discount, Decimal('155.03'))
     
     def test_discount_applied(self):
-        self.setup()
         self.assertFalse(self.event.discount_applied)
         
         sound_service = ServiceFactory(category=self.sound)
@@ -145,7 +135,6 @@ class Event2019PropertyTests(TestCase):
         self.assertTrue(self.event.discount_applied)
     
     def test_discount_value_and_cost_total(self):
-        self.setup()
         self.assertEqual(self.event.discount_value, 0)
         self.assertEqual(self.event.cost_total, 0)
         
@@ -188,8 +177,6 @@ class Event2019PropertyTests(TestCase):
         self.assertEqual(self.event.cost_total, Decimal('175.02'))
 
     def test_new_combo_discount(self):
-        self.setup()
-
         rigging = models.Category.objects.create(name="Rigging", purpose="rigging")
         power = models.Category.objects.create(name="Power", purpose="power")
 
@@ -262,8 +249,6 @@ class Event2019PropertyTests(TestCase):
         self.assertEqual(self.event.cost_total, Decimal('11662.84'))
     
     def test_fees(self):
-        self.setup()
-
         test_fee = models.Fee.objects.create(name="Test Fee")
         test_fee.categories.add(self.lighting)
 
@@ -318,8 +303,6 @@ class Event2019PropertyTests(TestCase):
         self.assertEqual(self.event.cost_total, Decimal('1212.36'))
 
     def test_rentals(self):
-        self.setup()
-
         self.assertEqual(self.event.rental_fee_total, 0)
         self.assertEqual(self.event.rentals_total, 0)
 

@@ -41,8 +41,7 @@ def file_name(day=None):
 class Writer:
     """One export under way: the links it has met, and the figures it is adding up as it writes."""
 
-    def __init__(self, with_files, with_history=True):
-        self.with_files = with_files
+    def __init__(self, with_history=True):
         self.with_history = with_history
         self.events, self.clients, self.users, self.files = set(), set(), set(), []
         self.usernames = dict(User.objects.values_list('pk', 'username'))
@@ -50,11 +49,11 @@ class Writer:
         self.keys = {}
         for sheet in fmt.SHEETS:
             if sheet.key and sheet.model is not None:
-                field = sheet.model._meta.get_field(sheet.key)
                 if sheet.key == 'category':
                     self.keys[sheet.name] = {pk: self.categories.get(cat) for pk, cat in
                                              sheet.model._base_manager.values_list('pk', 'category_id')}
                 else:
+                    field = sheet.model._meta.get_field(sheet.key)
                     self.keys[sheet.name] = dict(sheet.model._base_manager.values_list('pk', field.attname))
         self.records = {ct.pk: (fmt.BY_MODEL[ct.model_class()].name if ct.model_class() in fmt.BY_MODEL
                                 else '%s.%s' % (ct.app_label, ct.model))
@@ -304,7 +303,7 @@ def stored_files(files):
         try:
             with field.storage.open(path, 'rb') as f:
                 stored.append((path, f.read()))
-        except (FileNotFoundError, OSError):
+        except OSError:
             missing.append(path)
     return stored, missing
 
@@ -313,7 +312,7 @@ def write_books(out, by=None, with_files=True, name=None, with_history=True):
     """
     Write the books file to ``out`` (a binary file open for writing and reading), log it, and return the log row.
     """
-    writer = Writer(with_files, with_history)
+    writer = Writer(with_history)
     writer.run()
     name = name or file_name()
     stored, missing = stored_files(writer.files) if with_files else ([], [])

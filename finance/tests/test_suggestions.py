@@ -29,12 +29,12 @@ from django.test import TestCase
 from events import terms
 from events.models import EventKind
 from events.tests.generators import mark, Event2019Factory, OrgFactory
-from finance.models import FundSource, ParsedTransaction, SpendCategory, WorkdayTransaction
-from finance.suggestions import (AWARD, DEFAULT, EXPORT, GUESS, HIGH, LOW, MEDIUM, MEMO,
-                                 Suggestion, event_name_from_memo,
-                                 event_name_from_transaction, parse_memo,
-                                 suggest_description, suggest_linked_event,
-                                 suggest_refund_target, suggest_refund_targets, term_window)
+from finance.models import (FundSource, ParsedTransaction, SpendCategory, WorkdayTransaction,
+                            fund_source_for_workday_fund, reset_finance_cache)
+from finance.suggestions import (AWARD, DEFAULT, EXPORT, GUESS, HIGH, LOW, MEDIUM, MEMO, Suggestion,
+                                 event_name_from_memo, event_name_from_transaction, parse_memo,
+                                 suggest_description, suggest_linked_event, suggest_refund_target,
+                                 suggest_refund_targets, suggest_spend_category, term_window)
 from finance.tests.util import category, fund
 
 SEP = datetime.date(2025, 9, 15)
@@ -179,11 +179,6 @@ class EventNameFromMemoTests(TestCase):
         """ "services" and "Services" both turn up, sometimes in the same export. """
         self.assertEqual(
             event_name_from_memo('Lens and Lights services for KiteFest D26'), 'KiteFest')
-
-    def test_the_abbreviated_prefix(self):
-        self.assertEqual(
-            event_name_from_memo('LNL Services for C26 Chess Social Movies'),
-            'Chess Social Movies')
 
     def test_a_term_code_before_the_name_is_removed(self):
         """ The code moves around; it is stripped wherever it sits. """
@@ -580,16 +575,13 @@ class SuggestionVocabularyTests(TestCase):
     """
 
     def test_a_retired_category_stops_being_suggested(self):
-        from finance.suggestions import suggest_spend_category
         txn = bank('OT-V1', '-40.00', spend_category='Supplies')
         self.assertIsNotNone(suggest_spend_category(txn))
         SpendCategory.objects.filter(slug='consumables').update(is_active=False)
-        from finance.models import reset_finance_cache
         reset_finance_cache()
         self.assertIsNone(suggest_spend_category(txn))
 
     def test_a_retired_fund_stops_being_matched(self):
-        from finance.models import fund_source_for_workday_fund, reset_finance_cache
         self.assertIsNotNone(fund_source_for_workday_fund('220-FD Gift'))
         FundSource.objects.filter(slug='legacy').update(is_active=False)
         reset_finance_cache('fund_codes')

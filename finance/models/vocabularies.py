@@ -146,10 +146,7 @@ def line_charge_problem(fund, line, paying_back=False):
     draws = fund.draws_on if fund is not None else DrawsOn.NOTHING
     if line is None:
         if draws and not paying_back:
-            if draws == DrawsOn.BUDGET:
-                return ("%s money normally names the budget line it comes out of." % fund)
-            return ("%s money normally names the funding request line it comes out of."
-                    % fund)
+            return "%s money normally names the %s it comes out of." % (fund, LINE_WORDS[draws])
         return None
     kind = line.funding_request.kind
     if draws == kind:

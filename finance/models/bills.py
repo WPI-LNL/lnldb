@@ -387,7 +387,7 @@ class MultiBillingEmail(models.Model):
     def __str__(self):
         return 'MultiBilling email sent %s for %s' % (
             self.sent_at if self.sent_at is not None else 'never',
-            ', '.join(map(lambda event: event.event_name, self.multibilling.events.all())))
+            ', '.join(event.event_name for event in self.multibilling.events.all()))
 
     class Meta:
         db_table = 'events_multibillingemail'

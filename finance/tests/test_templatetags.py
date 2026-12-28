@@ -12,17 +12,20 @@ import datetime
 import os
 from decimal import Decimal
 
+from django.contrib.staticfiles import finders
 from django.core.paginator import Paginator
 from django.template import Context, Template
 from django.template.base import TextNode
 from django.template.defaulttags import ForNode
+from django.template.loader import get_template, render_to_string
 from django.test import RequestFactory, TestCase, override_settings
 
-from finance.models import ParsedTransaction, TransactionStatus, WorkdayTransaction
-from finance.templatetags.finance_extras import (abs_value, asset, burndown_bar, entry_badge, filter_url,
-                                                 indent_px, money, money_class, or_dash,
-                                                 pager, percent_of, sort_indicator, sort_url,
-                                                 status_badge)
+from finance.filters import get_filter_state
+from finance.models import ParsedTransaction, RevenueSource, TransactionStatus, WorkdayTransaction
+from finance.reports import Column, Stat
+from finance.templatetags.finance_extras import (Lean, abs_value, asset, burndown_bar, entry_badge, filter_url,
+                                                 indent_px, money, money_class, or_dash, pager, percent_of,
+                                                 sort_indicator, sort_url, status_badge)
 from finance.tests.util import category, fund
 
 
@@ -176,7 +179,6 @@ class BadgeTests(TestCase):
         self.assertIn('lnl-tag-info', entry_badge(refund))
 
     def test_revenue_is_green(self):
-        from finance.models import RevenueSource
         income_txn = WorkdayTransaction.objects.create(
             operational_transaction='OT-T3', accounting_date=datetime.date(2025, 9, 20),
             net_amount=Decimal('500.00'))
@@ -197,9 +199,7 @@ class BadgeTests(TestCase):
 class StatTileTests(TestCase):
     def test_only_a_count_gets_commas(self):
         """A Request ID is a name, even when it is all digits."""
-        from django.template.loader import render_to_string
 
-        from finance.reports import Column, Stat
         tiles = render_to_string('partials/_stats.html', {'stats': [
             Stat('Request ID', '4521', kind=Column.TEXT), Stat('Events', 1234, kind=Column.NUMBER)]})
         self.assertIn('4521', tiles)
@@ -232,11 +232,21 @@ class AssetStampTests(TestCase):
     """
 
     def test_in_development_it_follows_the_file(self):
-        from django.contrib.staticfiles import finders
         with override_settings(DEBUG=True):
             url = asset('js/queue.js')
         mtime = int(os.path.getmtime(finders.find('js/queue.js')))
         self.assertEqual(url, '/static/js/queue.js?v=%s' % mtime)
+
+    def test_editing_a_file_changes_the_stamp(self):
+        path = finders.find('js/queue.js')
+        original = os.path.getmtime(path)
+        with override_settings(DEBUG=True):
+            before = asset('js/queue.js')
+            os.utime(path, (original + 60, original + 60))
+            try:
+                self.assertNotEqual(asset('js/queue.js'), before)
+            finally:
+                os.utime(path, (original, original))
 
     def test_in_production_it_is_the_release(self):
         """ Files only change when a deploy does, so no file is stat'd. """
@@ -261,7 +271,6 @@ class FilterUrlTests(TestCase):
         self.assertEqual(filter_url({}), '?')
 
     def _state(self, query='?fy=2026&partition=projection'):
-        from finance.filters import get_filter_state
         request = RequestFactory().get('/' + query)
         request.session = {}
         return get_filter_state(request)
@@ -279,8 +288,8 @@ class FilterUrlTests(TestCase):
     def test_an_unknown_filter_name_is_refused_rather_than_ignored(self):
         """
         ``fy=`` is the querystring name and ``fiscal_year=`` is the keyword. A
-        template reaching for the wrong one used to render a link that looked
-        right, went somewhere real, and changed nothing.
+        template reaching for the wrong one would render a link that looks
+        right, goes somewhere real, and changes nothing.
         """
         with self.assertRaises(TypeError) as caught:
             filter_url({'filter_state': self._state()}, fy=2025)
@@ -426,9 +435,7 @@ class LeanTests(TestCase):
         was indentation. And the rows of every report, finance's and
         analytics': three quarters of the Events report.
         """
-        from django.template.loader import get_template
 
-        from finance.templatetags.finance_extras import Lean
         for name in ('finance/ledger', 'finance/event_pnl', 'finance/billing', 'partials/_report_tables'):
             with self.subTest(page=name):
                 template = get_template('%s.html' % name).template

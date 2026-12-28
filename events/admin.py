@@ -32,8 +32,8 @@ from .making import default_pricelist, prepare, settle
 
 class Rows(PicksMixin, admin.TabularInline):
     """Rows under an event or a price list. What a row's ``menus`` offer is read once for the page, not once a row, and
-    what a row is ``named_after`` (the fields its ``__str__`` reads) comes with the rows. Each row
-    asked the database several times, so an event with a long crew took seconds to open."""
+    what a row is ``named_after`` (the fields its ``__str__`` reads) comes with the rows, so an event with a long crew
+    still opens quickly."""
     extra = 0
     menus = ()
     named_after = ()

@@ -55,7 +55,6 @@ class LineRemoval:
         self.entries = list(txn.slices.select_related('encumbrance', 'fund_source', 'fr_line_target')
                             .order_by('pk'))
         self.settled = [entry for entry in self.entries if entry.status == TransactionStatus.SETTLED]
-        self.from_encumbrances = [entry for entry in self.entries if entry.encumbrance_id]
         self.closed_year = bool(_closed_years([txn.fiscal_year]))
         self.blocked = self._why_not(user)
 

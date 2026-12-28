@@ -41,7 +41,7 @@ REPORTS = Column('num_crew_needing_reports', 'Missing reports', figure=True)
 CHIEF_COUNT = Column('num_ccs', 'Crew chiefs so far', sortable=False, figure=True)
 #: Whether its chief gaps are posted on Crew wanted, with a Post button (``events.interest.mark_postings``).
 POSTED = Column('posting', 'Crew wanted', sortable=False)
-TASKS, CONFIRMED = Column('tasks', 'Tasks', sortable=False), Column('approval', 'Confirmed', sortable=False)
+TASKS = Column('tasks', 'Tasks', sortable=False)
 TERM = Column('term', 'Term', sortable=False)
 
 #: What most lists show.
