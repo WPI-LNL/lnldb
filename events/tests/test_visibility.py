@@ -311,6 +311,20 @@ class KindFormTests(ViewTestCase):
         training = EventSubtype.objects.get(name='Training')
         self.assertContains(self.post(kind=kind('Film').pk, subtype=training.pk), "a sort of Film", status_code=400)
 
+    def test_a_kind_can_need_a_subtype(self):
+        """Internal needs one, so a film shown for members isn't saved as Internal. An event that already is keeps
+        saving without one, and an admin can untick the box."""
+        self.allow('edit_event_flags')
+        self.assertTrue(kind('Internal').subtype_required)  # ticked by events 0120
+        page = self.post(kind=kind('Internal').pk)
+        self.assertContains(page, "Choose what sort of Internal event this is. A film shown for members is a Film.",
+                            status_code=400)
+        Event2019.objects.filter(pk=self.event.pk).update(kind=kind('Internal'))
+        self.assertEqual(self.post(kind=kind('Internal').pk).status_code, 302)
+        EventKind.objects.filter(name='Internal').update(subtype_required=False)
+        Event2019.objects.filter(pk=self.event.pk).update(kind=kind('Event'))
+        self.assertEqual(self.post(kind=kind('Internal').pk).status_code, 302)
+
 
 class CalendarNoteTests(ViewTestCase):
     """ Notes show on calendars, to their audience, and nowhere else. """

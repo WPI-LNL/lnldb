@@ -705,6 +705,11 @@ class KindAndVisibility:
         kind, subtype = self.cleaned_data.get('kind'), self.cleaned_data.get('subtype')
         if kind and subtype and subtype.kind_id != kind.pk:
             self.add_error('subtype', "%s isn't a sort of %s." % (subtype, kind))
+        elif kind and kind.subtype_required and not subtype and 'subtype' in self.fields \
+                and (self.instance.pk is None or kind.pk != self.before[0]):
+            film = EventKind.for_purpose(EventKind.Purpose.FILM)
+            self.add_error('subtype', "Choose what sort of %s event this is.%s" % (
+                kind, " A film shown for members is a %s." % film if film and film != kind else ''))
         return cleaned
 
     def _post_clean(self):

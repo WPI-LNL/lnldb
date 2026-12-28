@@ -839,6 +839,11 @@ admin. Code reads a kind's boxes, never its name:
      - No services: priced from its pull list, and no crew, reports, files or survey (see "Renting LNL's gear out")
    * - ``quote_terms``
      - Printed under the total on its estimates, quotes and bills
+   * - ``subtype_required``
+     - The event form refuses a new event of this kind, or one changed to it, with no sub-type, and names the Film
+       kind, so a film shown for members isn't saved as Internal (ticked for Internal by migration 0120). Events
+       saved before keep saving without one. Untick it to let one through. The services page also warns when
+       something that isn't a film books projection.
    * - ``default_visibility``
      - Who can see one once it is confirmed; a sub-type can have its own
    * - ``default_location``, ``default_start``, ``default_end``, ``default_payer``, ``default_lnl_own``,

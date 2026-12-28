@@ -148,6 +148,11 @@ class EventKind(models.Model):
         help_text="No services: each line of its pull list has a price, which is what it is quoted and billed for, and "
                   "is ticked Out and Back. Its page has no Crew, Reports, Resources or Survey tabs, and no survey is "
                   "sent.")
+    subtype_required = models.BooleanField(
+        default=False, verbose_name="Needs a sub-type",
+        help_text="A new event of this kind, or one changed to it, must choose one of its sub-types, so something that "
+                  "fits none of them (a film shown for members) goes under another kind. Events saved before keep "
+                  "saving without one.")
     quote_terms = models.TextField(
         blank=True, verbose_name="terms on quotes and bills",
         help_text="Printed under the total on every estimate, quote and bill for this kind, such as who answers for "

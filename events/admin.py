@@ -548,7 +548,7 @@ class EventKindAdmin(KeepsPurposeMixin, VersionAdmin):
                 'description': "Each purpose belongs to one kind. Choosing one here takes it from the kind that had it."}),
         ('What events of this kind can do', {'fields': (
             'billable', 'client_facing', 'needs_crew', 'checkin_allowed', 'needs_cc_report', 'times_required',
-            'counts_for_activity', 'counts_in_stats', 'priced_by_gear')}),
+            'counts_for_activity', 'counts_in_stats', 'priced_by_gear', 'subtype_required')}),
         ('On quotes and bills', {'fields': ('quote_terms',)}),
         ('Filled in on a new one', {'fields': (
             'default_visibility', 'default_location', 'default_start', 'default_end', 'default_lnl_contact_position',
