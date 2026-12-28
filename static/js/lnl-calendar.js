@@ -11,7 +11,7 @@
    what it shows keeps the week at the top where it was, though rows above it grow or shrink. The address keeps the day
    and the view as you move and scroll (?date= and ?calview=), and it opens at them, so a reload, the back button or a
    filter link brings you back where you were. It says a view only once somebody has picked one, so a phone opens on its
-   list whenever nobody has. A list opened with no day in the address goes down to today.
+   list whenever nobody has. A list opened with no day in the address goes down to today, and so does its Today button.
 
    Every change is drawn at once. The feed is asked for a month at a time, with every kind and stage the reader may see,
    and kept; the months either side are asked for ahead. The month the page opens at and the one either side come with
@@ -285,6 +285,7 @@
             for (var i = 0; i < cells.length && !cell; i++) {
                 if (cells[i].getAttribute('data-date') >= held.date) { cell = cells[i]; }
             }
+            if (!cell && held.find) { cell = cells[cells.length - 1]; }  // nothing on from today: the list's last day
             var scroller = cell && cell.closest('.fc-scroller');
             if (!scroller) { return; }
             if (held.find && inSight(cell)) { return; }
@@ -420,6 +421,18 @@
             aspectRatio: 3,
             height: inList ? 'auto' : undefined,  // a list runs its full length on the page (viewDidMount keeps it so)
             customButtons: {
+                // FullCalendar's own Today only changes the range, which leaves a list at the 1st (or, already on this
+                // month, nowhere), so a list goes down to today as it does when opened.
+                todayButton: {text: 'Today', click: function () {
+                    find = inList;
+                    calendar.today();
+                    window.requestAnimationFrame(function () {
+                        if (!find) { return; }  // datesSet took it: a new range
+                        held = {date: today(), at: 80, find: true};
+                        find = false;
+                        restore();
+                    });
+                }},
                 listButton: {text: 'List', click: function () { window.location.href = list; }},
                 subscribeButton: {text: 'Subscribe', click: function (e, button) {
                     var box = document.getElementById('calInfoModal');
@@ -428,7 +441,7 @@
                 }}
             },
             headerToolbar: {
-                left: 'prev,next today',
+                left: 'prev,next todayButton',
                 center: 'title',
                 // Subscribe only where the page has the feed's address to give (the Calendar page)
                 right: ('timeGridWeek,dayGridMonth,dayGridYear' + (phone ? ',listMonth ' : ' ') + [list && !phone ? 'listButton' : '',

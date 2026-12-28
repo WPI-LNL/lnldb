@@ -33,7 +33,7 @@ the day you are looking at: today if it is in sight, or else the first week in s
 week, and scrolling `Year` to April then pressing `Month` gives April. `Week` comes back at the hour you left it, and
 keeps it as you go from week to week. The address remembers the day, the view and what is ticked, so reloading or
 sharing the link opens the same place. On a phone it opens as a list until you pick `Week`,
-`Month` or `Year`. Your ticks are also remembered in this browser, so opening `Calendar` again
+`Month` or `Year`. The list opens at today, and `Today` brings you back to it. Your ticks are also remembered in this browser, so opening `Calendar` again
 comes back to them; another computer or phone starts from the usual ticks.
 
 The public calendar has a shorter `Show`: `Events`, `Meetings` (from today on) and `Academic dates`. Every kind of
