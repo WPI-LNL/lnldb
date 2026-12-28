@@ -15,9 +15,9 @@ from data.search import Events
 from data.tests.util import ViewTestCase
 from events import lookups, pricing
 from events.models import (Category, ClientCategory, Event2019, Event, ExtraInstance, Lighting, LocationRole, Sound)
-from events.tests.generators import CategoryFactory, OrgFactory, ServiceFactory, UserFactory
+from events.tests.generators import OrgFactory, ServiceFactory, UserFactory
 from finance.activity import load_work
-from finance.models import ServiceColor, _services_of, reset_finance_cache, service_colors
+from finance.models import _services_of, reset_finance_cache
 from finance.tests.test_activity import TODAY, Catalog, EventFactory, show, when
 from projection.models import PITLevel, PitInstance, Projectionist, grid_levels, holding
 
@@ -34,7 +34,7 @@ class RenamedCategoryTests(Catalog, TestCase):
         reset_finance_cache()
         self.build_catalog()
         self.old = self.book(show('Gala', when(2026, 3, 1)), self.l2, self.s2, self.dp, self.pd, haze=2)
-        stage = {'longname': 'Level', 'base_cost': Decimal('200.00'), 'addtl_cost': 0}
+        stage = {'longname': 'Level', 'base_cost': Decimal('200.00')}
         self.ancient = show('Battle of the Bands', when(2015, 3, 1), model=EventFactory,
                             lighting=Lighting.objects.create(category=self.lighting, **stage),
                             sound=Sound.objects.create(category=self.sound, **stage))
@@ -71,13 +71,10 @@ class RenamedCategoryTests(Catalog, TestCase):
             self.assertEqual({event.pk for event in events}, found)
 
     def test_finance_calls_an_old_events_services_what_they_are_called_now(self):
-        ServiceColor.objects.create(category=self.sound, color='#123456')
         self.assertEqual(_services_of(self.ancient), ['Lighting', 'Sound'])
-        self.assertEqual(service_colors()['Sound'], '#123456')
         self.sound.name = 'Audio'
         self.sound.save()
         self.assertEqual(_services_of(self.ancient), ['Lighting', 'Audio'])
-        self.assertEqual(service_colors(), {'Audio': '#123456'})
 
 
 class PurposeGuardTests(ViewTestCase):
@@ -169,10 +166,3 @@ class FillTests(TestCase):
         self.fill('projection.migrations.0020_pitlevel_purpose')
         self.assertEqual(dict(PITLevel.objects.values_list('name_short', 'purpose')),
                          {'P1': '', 'P': '', 'PP': 'practical', 'L': 'license'})
-
-    def test_a_color_somebody_chose_stays(self):
-        lighting, sound, video = (CategoryFactory.create(name=name) for name in ('Lighting', 'Sound', 'Video'))
-        ServiceColor.objects.create(category=sound, color='#000000')
-        self.fill('finance.migrations.0026_service_colors')
-        self.assertEqual(dict(ServiceColor.objects.values_list('category', 'color')),
-                         {lighting.pk: '#EDC948', sound.pk: '#000000'})

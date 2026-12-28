@@ -92,7 +92,7 @@ class PdfViewTest(TestCase):
 
         self.category = Category.objects.create(name="Lighting", purpose="lighting")
         lighting = Lighting.objects.create(longname="Basic Lighting", base_cost=10.00,
-                                           addtl_cost=5.00, category=self.category)
+                                           category=self.category)
         self.lighting = ServiceInstance.objects.create(service=lighting, event=self.e3)
         self.extra = Extra.objects.create(name="Test Extra", cost=10.00, desc="A test extra", category=self.category)
         self.extra_instance = ExtraInstance.objects.create(event=self.e4, extra=self.extra, quant=1)

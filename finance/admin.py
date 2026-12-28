@@ -37,7 +37,7 @@ from finance.locks import locks_books
 from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCategory, ColumnAlias, FinanceSettings,
                             FiscalYearClose, FRLineItem, FundingRequest, FundSource, FundTransfer, MultiBilling,
                             MultiBillingCharge, KeptReport, ParsedTransaction, PartitionCode, ProjectTag, RevenueSource,
-                            RuleOverride, ServiceColor, SpendCategory, SpendingTarget, SuggestionRule, WorkdayFund,
+                            RuleOverride, SpendCategory, SpendingTarget, SuggestionRule, WorkdayFund,
                             WorkdayTransaction, check_request_ids, fiscal_year_for)
 from helpers.admin import KeepsMixin, OneRowMixin, ReadOnlyAdmin, SuperuserRepairs, VersionAdmin, cannot_open
 
@@ -609,23 +609,6 @@ class FinanceSettingsAdmin(OneRowMixin, SaysWhatMoves, VersionAdmin):
         return () if request.user.is_superuser else ('fiscal_year_start_month',)
 
 
-@admin.register(ServiceColor)
-class ServiceColorAdmin(admin.ModelAdmin):
-    """
-    Chart colors for the events app's service categories. Unused: nothing draws
-    with them (``ServiceColor``).
-    """
-    list_display = ('category', 'swatch', 'color')
-    list_select_related = ('category',)
-
-    @admin.display(description="Color")
-    def swatch(self, obj):
-        """ Preview the color this service will chart in. """
-        return format_html(
-            '<span style="display:inline-block;width:34px;height:14px;border-radius:3px;'
-            'border:1px solid rgba(0,0,0,.2);background:{};"></span>', obj.color)
-
-
 @admin.register(ColumnAlias)
 class ColumnAliasAdmin(VersionAdmin):
     """
@@ -914,8 +897,7 @@ class BooksTransferAdmin(ReadOnlyAdmin):
 
 class BooksImportForm(forms.Form):
     """
-    The choices on the check page: what to do with people this database does not have, replacing the books, and
-    taking the file's billing.
+    The choices on the check page: what to do with people this database does not have, and replacing the books.
     """
     people = forms.ChoiceField(
         label="People this database does not have", initial='stop', widget=forms.RadioSelect,
@@ -923,10 +905,6 @@ class BooksImportForm(forms.Form):
                  ('credit', "Credit those rows to the username below")))
     credit_to = forms.CharField(label="Username to credit", required=False)
     replace = forms.BooleanField(label="Replace the books that are here", required=False)
-    take_billing = forms.BooleanField(
-        label="Take the file's billing", required=False,
-        help_text="Write its bills, multi-bills, No bill needed and what billing wrote on events over the ones here. "
-                  "For the move off the Treasurer's laptop, with billing stopped here.")
     confirm = forms.CharField(label="To replace them, type the words shown", required=False)
 
     def __init__(self, *args, importing=False, **kwargs):
@@ -945,8 +923,7 @@ class BooksImportForm(forms.Form):
     def options(self):
         from finance.books.load import Options
         data = self.cleaned_data
-        return Options(people=data['people'], credit_to=data.get('credit_to', ''), replace=bool(data.get('replace')),
-                       take_billing=bool(data.get('take_billing')))
+        return Options(people=data['people'], credit_to=data.get('credit_to', ''), replace=bool(data.get('replace')))
 
 
 class KeptCopyAdmin(VersionAdmin):

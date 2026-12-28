@@ -46,7 +46,6 @@ class FinanceConfig(AppConfig):
             finance_models.PartitionCode: ('codes', 'own_funds'),
             finance_models.FinanceSettings: ('config',),
             finance_models.WorkdayFund: ('workday_funds',),
-            finance_models.ServiceColor: ('service_colors',),
             finance_models.ColumnAlias: ('column_aliases',),
             finance_models.SpendCategory: ('event_passthrough', 'category_names'),
             # A source names the fund it pays into, and a renamed or retired
@@ -55,8 +54,8 @@ class FinanceConfig(AppConfig):
                                         'revenue_by_fund'),
             finance_models.RevenueSource: ('revenue_by_fund',),
             ClientCategory: ('client_categories',),
-            # Colors and a 2012 event's services go by the category's name.
-            Category: ('service_colors', 'service_levels'),
+            # A 2012 event's services go by the category's name.
+            Category: ('service_levels',),
         }
 
         for model, cache_keys in cached_models.items():

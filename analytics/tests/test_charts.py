@@ -160,7 +160,7 @@ class OverTimeTests(Shows, TestCase):
     def test_an_event_under_two_services_added_up_as_other_is_one_event(self):
         from events.models import Service
         from events.tests.generators import CategoryFactory
-        extra = [Service.objects.create(longname='Thing %d' % n, base_cost=10, addtl_cost=0,
+        extra = [Service.objects.create(longname='Thing %d' % n, base_cost=10,
                                         category=CategoryFactory.create(name='Category %d' % n)) for n in range(5)]
         self.book(show('Everything', when(2026, 2, 11), self.student), *extra)  # C26, the third column
         answer = self.answer('over-time', split='service')

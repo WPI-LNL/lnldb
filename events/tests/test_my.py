@@ -167,7 +167,7 @@ class MyViewTest(ViewTestCase):
         LeadFactory.create(crew_chief=self.user, event=self.e)
         LeadFactory.create(crew_chief=self.user, event=self.e3)
         category = Category.objects.create(name="Lighting")
-        l1 = Lighting.objects.create(longname="Lighting", base_cost=1000.00, addtl_cost=1.00,
+        l1 = Lighting.objects.create(longname="Lighting", base_cost=1000.00,
                                      category=category)
 
         # Check that lateness doesn't matter
@@ -208,7 +208,7 @@ class MyViewTest(ViewTestCase):
         LeadFactory.create(crew_chief=self.user, event=self.e)
         Hours.objects.create(event=self.e, user=self.user, hours=2.00)
         category = Category.objects.create(name="Lighting")
-        l1 = Lighting.objects.create(longname="More Lighting", base_cost=1000.00, addtl_cost=1.00,
+        l1 = Lighting.objects.create(longname="More Lighting", base_cost=1000.00,
                                      category=category)
 
         # Check that lateness doesn't matter
@@ -256,7 +256,7 @@ class MyViewTest(ViewTestCase):
         LeadFactory.create(crew_chief=self.user, event=self.e)
         LeadFactory.create(crew_chief=self.user, event=self.e3)
         category = Category.objects.create(name="Lighting")
-        l1 = Lighting.objects.create(longname="A bit of lighting", base_cost=1000.00, addtl_cost=1.00,
+        l1 = Lighting.objects.create(longname="A bit of lighting", base_cost=1000.00,
                                      category=category)
         l2 = ServiceFactory.create(category=category)
         ServiceInstance.objects.create(service=l2, event=self.e3)
@@ -326,7 +326,7 @@ class MyViewTest(ViewTestCase):
 
         lighting = Category.objects.create(name="Lighting")
         l1 = Lighting.objects.create(category=lighting, longname="Big Lighting",
-                                     base_cost=1.00, addtl_cost=1.00)
+                                     base_cost=1.00)
         self.e.lighting = l1
         self.e.save()
         LeadFactory(crew_chief=self.user, event=self.e)

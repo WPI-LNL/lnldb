@@ -889,35 +889,6 @@ def partition_worktag_keys():
     return keys or [DEFAULT_PARTITION_WORKTAG]
 
 
-class ServiceColor(models.Model):
-    """
-    The color a service category is drawn in. Unused: the chart that read it
-    left the dashboard for analytics, which has colors of its own.
-    """
-    category = models.OneToOneField('events.Category', on_delete=models.CASCADE,
-                                    related_name='finance_color')
-    color = models.CharField(
-        max_length=7, verbose_name="Chart color",
-        validators=[RegexValidator(r'^#[0-9A-Fa-f]{6}$', "Use a hex color such as #4E79A7.")],
-        help_text="Hex, e.g. #4E79A7.")
-
-    class Meta:
-        ordering = ('category__name',)
-        verbose_name = "service color"
-
-    def __str__(self):
-        return "%s → %s" % (self.category, self.color)
-
-
-def service_colors():
-    """
-    ``{category name: hex}``, of the categories that have a color. Unused, as
-    :class:`ServiceColor` is.
-    """
-    return _cached('service_colors', lambda: {
-        row.category.name: row.color for row in ServiceColor.objects.select_related('category')}, {})
-
-
 @reversion.register()
 class ColumnAlias(models.Model):
     """

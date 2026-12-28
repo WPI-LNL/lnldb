@@ -20,7 +20,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 
 from accounts.models import User
-from events.models import (BaseEvent, Category, EventDiscount, EventFee, ExtraInstance, Organization, ServiceInstance,
+from events.models import (BaseEvent, EventDiscount, EventFee, ExtraInstance, Organization, ServiceInstance,
                            StatusChange)
 from events.states import State
 from finance import balances
@@ -45,16 +45,11 @@ class Writer:
         self.with_history = with_history
         self.events, self.clients, self.users, self.files = set(), set(), set(), []
         self.usernames = dict(User.objects.values_list('pk', 'username'))
-        self.categories = dict(Category.objects.values_list('pk', 'name'))
         self.keys = {}
         for sheet in fmt.SHEETS:
             if sheet.key and sheet.model is not None:
-                if sheet.key == 'category':
-                    self.keys[sheet.name] = {pk: self.categories.get(cat) for pk, cat in
-                                             sheet.model._base_manager.values_list('pk', 'category_id')}
-                else:
-                    field = sheet.model._meta.get_field(sheet.key)
-                    self.keys[sheet.name] = dict(sheet.model._base_manager.values_list('pk', field.attname))
+                field = sheet.model._meta.get_field(sheet.key)
+                self.keys[sheet.name] = dict(sheet.model._base_manager.values_list('pk', field.attname))
         self.records = {ct.pk: (fmt.BY_MODEL[ct.model_class()].name if ct.model_class() in fmt.BY_MODEL
                                 else '%s.%s' % (ct.app_label, ct.model))
                         for ct in ContentType.objects.all()}
@@ -83,8 +78,6 @@ class Writer:
         if col.how == 'user':
             self.users.add(value)
             return self.usernames[value]
-        if col.how == 'category':
-            return self.categories[value]
         if col.how == 'record':
             return self.records[value]
         if col.how == 'file':

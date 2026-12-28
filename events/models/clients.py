@@ -110,7 +110,6 @@ class Organization(models.Model):
                        ('edit_org_billing', 'Modify an Org\'s account and billing info'),
                        ('list_org_members', 'View who is in an Org'),
                        ('edit_org_members', 'Edit who is in an Org'),
-                       ('create_org_event', 'Create an event in an Org\'s name'),
                        ('view_verifications', 'Show proofs of Org account ownership'),
                        ('create_verifications', 'Create proofs of Org account ownership'),
                        ('transfer_org_ownership', 'Give an Org a new owner'),

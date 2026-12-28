@@ -51,7 +51,7 @@ class ServicesTests(Shows, TestCase):
         self.assertNotIn('Rental fee', self.figures(self.answer('made-of', fee='without')))
 
     def test_an_event_counts_once_under_each_service_of_the_category_picked(self):
-        other = Service.objects.create(longname='S9: Example Sound', base_cost=10, addtl_cost=0, category=self.sound)
+        other = Service.objects.create(longname='S9: Example Sound', base_cost=10, category=self.sound)
         self.on_the_list(self.s2, self.s2, other)
         answer = self.answer('booked', picks={'booked': str(self.sound.pk), 'per': 'year'})
         self.assertEqual(self.figures(answer), {'S2: Basic Sound Event': [0, 2, 2], 'S9: Example Sound': [0, 0, 1]})
@@ -63,7 +63,7 @@ class ServicesTests(Shows, TestCase):
         self.assertEqual({label: values[0][0] for label, values in answer.rows() if values[0][0]}, {'A25': 1, 'A26 so far': 1})
 
     def test_the_smallest_services_are_added_up_without_counting_an_event_twice(self):
-        many = [Service.objects.create(longname='Example %d' % number, base_cost=1, addtl_cost=0, category=self.sound)
+        many = [Service.objects.create(longname='Example %d' % number, base_cost=1, category=self.sound)
                 for number in range(7)]
         self.on_the_list(*many)
         answer = self.answer('booked', picks={'booked': str(self.sound.pk), 'per': 'year'})
@@ -86,7 +86,7 @@ class ServicesTests(Shows, TestCase):
         self.assertEqual(event.cost_total, 500 + 350 - 35 + 100)
 
     def test_each_service_has_its_price_on_every_list_that_has_it(self):
-        new = Service.objects.create(longname='Example Uplight', base_cost=1, addtl_cost=0, category=self.lighting)
+        new = Service.objects.create(longname='Example Uplight', base_cost=1, category=self.lighting)
         ServicePrice.objects.create(service=new, pricelist=self.list, cost=0)
         answer = self.answer('prices')
         self.assertEqual(answer.labels, ['Example Uplight', 'L2: Basic Dynamic Lighting'])

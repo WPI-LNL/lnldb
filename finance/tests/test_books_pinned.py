@@ -17,13 +17,10 @@ from unittest import mock
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 
-from events.models import Category, Event2019
-from events.tests.generators import Event2019Factory
-from events.workflow import Refused
 from finance.books import format as fmt
 from finance.books import load
-from finance.models import (Billing, BooksTransfer, FRLineItem, FundingRequest, ParsedTransaction, ProjectTag,
-                            RuleOverride, ServiceColor, current_fiscal_year)
+from finance.models import (BooksTransfer, FRLineItem, FundingRequest, ParsedTransaction, ProjectTag, RuleOverride,
+                            current_fiscal_year)
 from finance.tests import test_books_import as base
 
 
@@ -174,17 +171,6 @@ class OlderFileTests(Fixture, TestCase):
 
 class WordsTests(Fixture, TestCase):
 
-    def test_a_color_for_a_category_that_is_here_is_set_to_the_files(self):
-        lasers = Category.objects.create(name='Lasers')
-        ServiceColor.objects.create(category=lasers, color='#123456')
-        books = base.exported()
-        ServiceColor.objects.filter(category=lasers).update(color='#654321')
-        base.emptied()
-        self.new_store()
-        report, _ = load.load(books, load.Options())
-        self.assertTrue(report.ok, report.as_json())
-        self.assertEqual([color.color for color in ServiceColor.objects.filter(category=lasers)], ['#123456'])
-
     def test_cells_that_do_not_read_are_counted_for_each_column(self):
         books = base.edited(base.exported(), {
             'entries.csv': lambda rows: [dict(r, amount='forty', id='') for r in rows]})
@@ -194,59 +180,12 @@ class WordsTests(Fixture, TestCase):
             "entries.csv: '' under id on row 2 can't be read, nor can 2 more in that column.",
             "entries.csv: 'forty' under amount on row 2 can't be read, nor can 2 more in that column."])
 
-    def test_a_color_for_a_category_that_is_not_here_is_left_out_and_an_override_of_no_record_too(self):
+    def test_an_override_of_no_record_is_left_out(self):
         books = base.edited(base.exported(), {
-            'service_colours.csv': lambda rows: rows + [dict.fromkeys(
-                fmt.BY_NAME['service_colours.csv'].columns, '') | {'category': 'Pyro', 'color': '#123456'}],
             'overrides.csv': lambda rows: [dict(r, record_file='nothing.csv') for r in rows]})
         base.emptied()
         self.new_store()
         report, _ = load.load(books, load.Options())
         self.assertTrue(report.ok, report.as_json())
-        self.assertIn("No service category here is called 'Pyro', so its color was left out.", report.warnings)
         self.assertIn("An override on nothing.csv %s was left out: that record is not imported yet." % self.cost.pk,
                       report.warnings)
-
-
-class TakeBillingWordsTests(base.ImportFixture, TestCase):
-    """The file's billing over a copy from before: one event to close, one whose status is not billing's to change."""
-
-    def setUp(self):
-        self.build()
-        self.other = Event2019Factory.create(event_name='Fall Concert', state='reviewed')
-        Billing.objects.create(event=self.other, amount=Decimal('50.00'), date_billed=datetime.date(2026, 10, 3))
-        self.books = base.exported()
-        Event2019.objects.filter(pk=self.event.pk).update(state='reviewed', worktag='')
-        Event2019.objects.filter(pk=self.other.pk).update(state='approved')
-        base.emptied()
-        self.new_store()
-
-    def test_what_it_says_it_did_to_the_events(self):
-        report, _ = load.load(self.books, load.Options(take_billing=True))
-        self.assertTrue(report.ok, report.as_json())
-        self.assertIn("Events: 1 had billing's fields set to the file's, 1 were closed or reopened as the file has "
-                      "them.", report.notes)
-        self.assertIn("These events' status differs from the file's in a way that is not billing's, and was left: "
-                      "%s (approved here, reviewed in the file)." % self.other.pk, report.warnings)
-        self.assertEqual([Event2019.objects.get(pk=pk).state for pk in (self.event.pk, self.other.pk)],
-                         ['closed', 'approved'])
-
-    def test_a_field_empty_here_and_in_the_file_is_no_difference(self):
-        """Nothing where the file has an empty cell: the event is not counted as changed, and keeps what it has."""
-        Event2019.objects.filter(pk=self.other.pk).update(workday_form_comments='')
-        report, _ = load.load(self.books, load.Options(take_billing=True))
-        self.assertTrue(report.ok, report.as_json())
-        self.assertIn("Events: 1 had billing's fields set to the file's, 1 were closed or reopened as the file has "
-                      "them.", report.notes)
-        self.assertEqual(Event2019.objects.get(pk=self.other.pk).workday_form_comments, '')
-
-    def test_a_move_refused_without_a_reason_is_listed_and_not_counted(self):
-        with mock.patch('events.workflow.move', side_effect=Refused('')):
-            report, _ = load.load(self.books, load.Options(take_billing=True))
-        self.assertTrue(report.ok, report.as_json())
-        self.assertIn("Events: 1 had billing's fields set to the file's, 0 were closed or reopened as the file has "
-                      "them.", report.notes)
-        self.assertIn("These events' status differs from the file's in a way that is not billing's, and was left: "
-                      "%s (), %s (approved here, reviewed in the file)." % (self.event.pk, self.other.pk),
-                      report.warnings)
-        self.assertEqual(Event2019.objects.get(pk=self.event.pk).state, 'reviewed')

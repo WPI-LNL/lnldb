@@ -19,9 +19,9 @@ from decimal import Decimal
 from django.db import OperationalError
 from django.test import TestCase
 
-from events.tests.generators import CategoryFactory, Event2019Factory, OrgFactory
+from events.tests.generators import Event2019Factory, OrgFactory
 from finance.models import (_CACHE, ClientType, ColumnAlias, FinanceSettings, FRLineItem, FundingRequest,
-                            ParsedTransaction, PartitionCode, ProjectTag, RevenueSource, ServiceColor,
+                            ParsedTransaction, PartitionCode, ProjectTag, RevenueSource,
                             SuggestionRule, WorkdayTransaction, _cached, fiscal_year_bounds, fiscal_year_for,
                             money, partition_codes, reset_finance_cache)
 from finance.tests.util import category, fund
@@ -178,12 +178,6 @@ class LabelTests(TestCase):
                                            alias='Student Org Code')
         self.assertIn('Student Org Code', str(alias))
         self.assertIn('student_organization', str(alias))
-
-    def test_a_service_color_names_its_category(self):
-        color = ServiceColor.objects.create(category=CategoryFactory(name='Lighting'),
-                                             color='#4E79A7')
-        self.assertIn('Lighting', str(color))
-        self.assertIn('#4E79A7', str(color))
 
     def test_a_suggestion_rule_reads_as_the_sentence_it_is(self):
         rule = SuggestionRule.objects.create(

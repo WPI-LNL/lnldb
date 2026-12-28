@@ -108,7 +108,6 @@ class ServiceFactory(DjangoModelFactory):
         model = Service
     longname = Faker('company')
     base_cost = 100000.00
-    addtl_cost = 1.00
     category = SubFactory(CategoryFactory)
 
 

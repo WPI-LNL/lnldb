@@ -24,13 +24,13 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from events.models import Category, Event2019, EventFee, Fee, ServiceInstance, StatusChange
-from events.tests.generators import Event2019Factory, OrgFactory, ServiceFactory, UserFactory
+from events.models import Event2019, EventFee, Fee
+from events.tests.generators import Event2019Factory, OrgFactory, UserFactory
 from finance.books import format as fmt
 from finance.books import load
 from finance.books.export import write_books
-from finance.models import (Billing, BooksTransfer, MultiBilling, MultiBillingCharge, NoBillNeeded,
-                            ParsedTransaction, RuleOverride, SpendCategory, SpendingTarget, WorkdayTransaction)
+from finance.models import (Billing, BooksTransfer, MultiBilling, NoBillNeeded, ParsedTransaction, RuleOverride,
+                            SpendCategory, SpendingTarget, WorkdayTransaction)
 from finance.tests.test_books_export import BooksFixture
 
 KEPT = os.path.join(os.path.dirname(__file__), 'books')
@@ -569,8 +569,8 @@ class CommandTests(ImportFixture, TestCase):
         self.assertEqual(BooksTransfer.objects.get(direction='import').by, self.treasurer)
 
 
-class TakeBillingTests(ImportFixture, TestCase):
-    """The move off the Treasurer's laptop: production is a copy of it from before, and the laptop's billing wins."""
+class BillingLeftAloneTests(ImportFixture, TestCase):
+    """The move off the Treasurer's laptop: production is a copy of it from before, and keeps its own billing."""
 
     def setUp(self):
         self.build()
@@ -584,90 +584,20 @@ class TakeBillingTests(ImportFixture, TestCase):
             self.bill.save()
         self.books = exported()
         # Production, as it was before the laptop went on: the bill not paid yet, the event only reviewed, its
-        # Workday fields not filled in, no No bill needed, a charge since dropped, and its own history of the bill.
+        # Workday fields not filled in, no No bill needed and its own history of the bill.
         Billing.objects.filter(pk=self.bill.pk).update(date_paid=None, amount=Decimal('100.00'))
         Event2019.objects.filter(pk=self.event.pk).update(state='reviewed', worktag='', entered_into_workday=False)
         EventFee.objects.filter(pk=self.fee.pk).update(frozen_percent=Decimal('5.00'))
         NoBillNeeded.objects.all().delete()
-        self.dropped = MultiBillingCharge.objects.create(multibilling=self.multibill, kind='flat', description='Old',
-                                                        quantity=1, unit_price=Decimal('5.00'))
-        self.only_here = Billing.objects.create(event=Event2019Factory.create(event_name='Late Show'),
-                                                amount=Decimal('80.00'), date_billed=datetime.date(2026, 12, 1))
         emptied()
         self.new_store()
 
-    def take(self, **options):
-        report, log = load.load(self.books, load.Options(take_billing=True, **options))
-        self.assertTrue(report.ok, report.as_json())
-        return report, log
-
-    def test_the_files_billing_is_written_over_this(self):
-        report, log = self.take()
-        bill = Billing.objects.get(pk=self.bill.pk)
-        self.assertEqual((bill.amount, bill.date_paid), (Decimal('120.00'), datetime.date(2026, 10, 20)))
-        event = Event2019.objects.get(pk=self.event.pk)
-        self.assertEqual((event.state, event.worktag, event.entered_into_workday), ('closed', '1234-GF', True))
-        first, last = StatusChange.objects.filter(event=self.event).order_by('pk')
-        self.assertEqual((last.to_state, last.at, last.by), ('closed', first.at, self.treasurer))
-        self.assertEqual(EventFee.objects.get(pk=self.fee.pk).frozen_percent, Decimal('10.00'))
-        self.assertEqual(NoBillNeeded.objects.get().event_id, self.free.pk)
-        self.assertFalse(MultiBillingCharge.objects.filter(pk=self.dropped.pk).exists())
-        self.assertTrue(log.decisions['take_billing'])
-        # What production made since the copy is kept, and said.
-        self.assertTrue(Billing.objects.filter(pk=self.only_here.pk).exists())
-        self.assertTrue(any('not in the file' in w for w in report.warnings), report.warnings)
-        self.assertFalse(any('are left out' in n for n in report.notes), report.notes)
-
-    def test_the_categories_frozen_with_a_price_come_too(self):
-        lights, power = Category.objects.create(name='Lanterns'), Category.objects.create(name='Hoists')
-        line = ServiceInstance.objects.create(event=self.event, service=ServiceFactory.create(category=power),
-                                              frozen_unit_price=Decimal('40.00'), frozen_category=lights)
-        covers = {str(lights.pk): 'Lanterns'}
-        lines, fees = ServiceInstance.objects.filter(pk=line.pk), EventFee.objects.filter(pk=self.fee.pk)
-        fees.update(frozen_categories=covers)
-        self.books = exported()
-
-        def here():
-            return lines.get().frozen_category, fees.get().frozen_categories
-        lines.update(frozen_category=None)
-        fees.update(frozen_categories=None)
-        self.take()
-        self.assertEqual(here(), (lights, covers))
-        # A file from before categories were frozen says nothing about them.
-        emptied()
-        name = 'event_frozen_prices.csv'
-        self.books = edited(self.books, {name: lambda rows: [
-            {key: value for key, value in row.items() if key != 'categories'} for row in rows]})
-        self.take()
-        self.assertEqual(here(), (lights, covers))
-
-    def test_a_bills_history_is_the_files_and_not_doubled(self):
-        from reversion.models import Version
-        self.take()
-        versions = Version.objects.get_for_object(Billing.objects.get(pk=self.bill.pk))
-        self.assertEqual([v.revision.comment for v in versions], ['Imported from books.zip', 'Paid'])
-
-    def test_a_bill_for_another_event_here_stops_it(self):
-        Billing.objects.filter(pk=self.bill.pk).update(event=Event2019Factory.create(event_name='Other'))
-        report, log = load.load(self.books, load.Options(take_billing=True))
-        self.assertIsNone(log)
-        self.assertIn('another event', ' '.join(report.problems))
-        self.assertIsNone(Billing.objects.get(pk=self.bill.pk).date_paid)
-
-    def test_without_it_billing_here_is_left_alone(self):
+    def test_billing_here_is_left_alone(self):
         report, _ = load.load(self.books, load.Options())
         self.assertTrue(report.ok, report.as_json())
+        self.assertTrue(any('are left out' in n for n in report.notes), report.notes)
         self.assertIsNone(Billing.objects.get(pk=self.bill.pk).date_paid)
         self.assertEqual(Event2019.objects.get(pk=self.event.pk).state, 'reviewed')
-
-    def test_the_command_takes_it(self):
-        folder = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, folder, True)
-        path = os.path.join(folder, 'books.zip')
-        with open(path, 'wb') as out:
-            out.write(self.books.getvalue())
-        call_command('finance_books', 'import', path, '--take-billing', stdout=io.StringIO())
-        self.assertEqual(Billing.objects.get(pk=self.bill.pk).amount, Decimal('120.00'))
 
 
 class StagingTests(TestCase):

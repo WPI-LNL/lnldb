@@ -596,7 +596,7 @@ class SensitiveEventsInNoticesTest(ViewTestCase):
             meeting=self.meeting, subject="Hi", message="x",
             email_to=models.TargetEmailList.objects.create(name="Test", email="test@wpi.edu"))
         lighting = eventmodels.Lighting.objects.create(
-            longname="Basic Lighting", base_cost=10, addtl_cost=5,
+            longname="Basic Lighting", base_cost=10,
             category=eventmodels.Category.objects.create(name="Lighting"))
 
         def add(n):

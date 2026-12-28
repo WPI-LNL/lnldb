@@ -9,8 +9,7 @@ and listed. The plan is
 
 It loads settings, reference data, projects, funding requests and budgets, the ledger, overrides and their history.
 Bills, multi-bills and what billing wrote on events are left out and the target keeps its own, with an entry's
-multi-bill one the target already has, unless ``Options.take_billing`` writes the file's over them: the cut-over of the
-one move off the Treasurer's laptop, whose database is a copy of production.
+multi-bill one the target already has.
 """
 import csv
 import datetime
@@ -35,8 +34,7 @@ from django.utils.crypto import get_random_string
 
 from accounts.models import User
 from data.storage import private_storage
-from events.models import (BaseEvent, Category, Event2019, EventDiscount, EventFee, ExtraInstance, Organization,
-                           ServiceInstance, StatusChange)
+from events.models import BaseEvent, Event2019, EventFee, Organization, StatusChange
 from finance import balances
 from finance import models as finance
 from finance.books import format as fmt
@@ -57,26 +55,16 @@ LOADED = ['projects.csv', 'funding_requests.csv', 'budget_categories.csv', 'fund
           'workday_lines.csv', 'purchase_orders.csv', 'purchase_order_lines.csv', 'encumbrances.csv', 'entries.csv',
           'checkpoints.csv', 'year_closes.csv', 'transfers.csv', 'overrides.csv']
 REFERENCE = ['settings.csv', 'workday_funds.csv', 'accounts.csv', 'spend_categories.csv', 'funds.csv', 'revenue_sources.csv',
-             'service_colours.csv', 'column_aliases.csv', 'suggestion_rules.csv', 'spending_targets.csv']
+             'column_aliases.csv', 'suggestion_rules.csv', 'spending_targets.csv']
 #: Reference data with no slug or code: the fields that say a row here is the one in the file.
 MATCHED = {'suggestion_rules.csv': ('match_field', 'match_mode', 'pattern', 'spend_category_id'),
            'spending_targets.csv': ('fiscal_year', 'spend_category_id')}
-#: Read, so a file that has them is a whole file, and left alone unless ``Options.take_billing``.
+#: Read, so a file that has them is a whole file, and left alone.
 BILLING = ['bills.csv', 'multibills.csv', 'multibill_events.csv', 'multibill_charges.csv', 'bill_emails.csv',
            'bill_email_people.csv', 'bill_email_clients.csv', 'multibill_emails.csv', 'multibill_email_people.csv',
            'multibill_email_clients.csv', 'no_bill_needed.csv', 'event_billing.csv', 'event_frozen_prices.csv']
 
-#: Billing written over the target's with ``Options.take_billing``, in this order, before the ledger: entries link to
-#: multi-bills, and MySQL checks each link as it is written.
-TAKEN = ['multibills.csv', 'multibill_charges.csv', 'bills.csv', 'bill_emails.csv', 'multibill_emails.csv',
-         'no_bill_needed.csv']
-TAKEN_LINKS = {'multibill_events.csv': ('multibill', 'multibills.csv'),
-               'bill_email_people.csv': ('bill_email', 'bill_emails.csv'),
-               'bill_email_clients.csv': ('bill_email', 'bill_emails.csv'),
-               'multibill_email_people.csv': ('multibill_email', 'multibill_emails.csv'),
-               'multibill_email_clients.csv': ('multibill_email', 'multibill_emails.csv')}
-
-#: The history of these comes in only with ``Options.take_billing``.
+#: Billing whose history is in the file and left out with it.
 BILLING_HISTORY = ['bills.csv', 'multibills.csv', 'multibill_charges.csv', 'no_bill_needed.csv']
 
 #: The words that must be typed to replace books that are not empty.
@@ -105,19 +93,16 @@ class Options:
     """
     The choices on the check page. ``people`` is what to do with a username the target does not have: ``stop``,
     ``blank`` (leave those rows with no one) or ``credit`` (give them to ``credit_to``). ``replace`` clears the
-    target's ledger first. ``take_billing`` writes the file's billing over the target's: the cut-over of the one move
-    off the Treasurer's laptop, a copy of production, so the ids are the same (see ``take_billing``).
+    target's ledger first.
     """
 
-    def __init__(self, people='stop', credit_to='', replace=False, take_billing=False):
+    def __init__(self, people='stop', credit_to='', replace=False):
         self.people = people
         self.credit_to = credit_to
         self.replace = replace
-        self.take_billing = take_billing
 
     def as_json(self):
-        return {'people': self.people, 'credit_to': self.credit_to, 'replace': self.replace,
-                'take_billing': self.take_billing}
+        return {'people': self.people, 'credit_to': self.credit_to, 'replace': self.replace}
 
 
 class Report:
@@ -286,14 +271,14 @@ class Loader:
         self.web_pages = []
         self.write_files = False
         self.keep = None
-        self.loaded = LOADED + (TAKEN if options.take_billing else [])
+        self.loaded = LOADED
 
     # -- before anything is written -----------------------------------------------------------------------------------
     def check_cells(self):
         """Every cell that holds more than text (a number, an amount, a date, true or false) must read as one: a file
         saved again by a spreadsheet can have them written another way. One problem for each column, naming the first."""
         for name, column, field in _typed_columns():
-            if name in BILLING and not self.options.take_billing:
+            if name in BILLING:
                 continue
             bad = self.unreadable(name, column, field)
             if bad:
@@ -427,8 +412,7 @@ class Loader:
 
     def match_multibills(self):
         """
-        The multi-bills entries link to, found among the target's own (unless the file's billing is taken): the same
-        id with the same name, date and amount.
+        The multi-bills entries link to, found among the target's own: the same id with the same name, date and amount.
         """
         wanted = {_int(r['multibill']) for r in self.books.sheets['entries.csv'] if r.get('multibill')}
         rows = {_int(r['id']): r for r in self.books.sheets['multibills.csv']}
@@ -460,8 +444,6 @@ class Loader:
             for row in self.books.sheets[name]:
                 key = row.get(sheet.key, '')
                 obj = self.reference_row(sheet, row, key)
-                if obj is None:
-                    continue
                 made += obj.pk is None
                 taken += obj.pk is not None
                 try:
@@ -489,18 +471,9 @@ class Loader:
 
     def reference_row(self, sheet, row, key):
         """The row here that one row of reference data is for, with the file's values and not yet saved: the one with
-        its slug or code, or a new one. None, with a warning, for a service color whose category is not here."""
-        if sheet.key != 'category':
-            obj = sheet.model._base_manager.filter(**{sheet.key: key}).first() or sheet.model()
-            self.fill(obj, sheet, row, skip=('id',))
-            return obj
-        category = Category.objects.filter(name=key).first()
-        if category is None:
-            self.report.warnings.append("No service category here is called %r, so its color was "
-                                        "left out." % key)
-            return None
-        obj = sheet.model._base_manager.filter(category=category).first() or sheet.model(category=category)
-        self.fill(obj, sheet, row, skip=('category', 'id'))
+        its slug or code, or a new one."""
+        obj = sheet.model._base_manager.filter(**{sheet.key: key}).first() or sheet.model()
+        self.fill(obj, sheet, row, skip=('id',))
         return obj
 
     def load_matched(self, name):
@@ -714,218 +687,6 @@ class Loader:
             finance.ProjectTag.objects.rebuild()
         self.report.counts[sheet.name] = len(rows)
 
-    # -- the cut-over: the file's billing over the target's ---------------------------------------------------------------
-    def take_billing(self):
-        """
-        Write the file's bills, multi-bills, their charges and emails, No bill needed, what billing wrote on events and
-        frozen prices over the target's. For the one move off the Treasurer's laptop: its database is a copy of
-        production, so a bill has the same id on both, and billing is frozen in production for the move, so the file is
-        right. Bills and multi-bills the target has and the file does not (made in production since the copy) are kept,
-        and counted in a warning; a charge only the target has on one of the file's multi-bills is removed, and the
-        links of the file's multi-bills and emails (events, people, clients) are replaced by the file's. Written with
-        ``update`` and ``bulk_create``, so no signal freezes prices or sends anything; the frozen prices come from the
-        file.
-        """
-        for name in TAKEN:
-            if name == 'no_bill_needed.csv':
-                self.take_no_bill_needed()
-            else:
-                self.upsert(name)
-        for name, (column, parent) in TAKEN_LINKS.items():
-            sheet = fmt.BY_NAME[name]
-            parents = list(self.ids[parent].values())
-            owner = sheet.model._meta.get_field(next(c.field for c in sheet.cols if c.name == column)).attname
-            sheet.model._base_manager.filter(**{owner + '__in': parents}).delete()
-            objs = []
-            for row in self.books.sheets[name]:
-                obj = sheet.model()
-                self.fill(obj, sheet, row)
-                if all(getattr(obj, f.attname) is not None for f in sheet.model._meta.concrete_fields if not f.primary_key):
-                    objs.append(obj)
-            sheet.model._base_manager.bulk_create(objs, batch_size=500)
-            self.report.counts[name] = len(objs)
-        charges = fmt.BY_NAME['multibill_charges.csv']
-        gone = finance.MultiBillingCharge._base_manager.filter(
-            multibilling_id__in=list(self.ids['multibills.csv'].values())).exclude(
-            pk__in=list(self.ids[charges.name].values()))
-        if gone.exists():
-            self.report.notes.append("%s charges on those multi-bills were only here, and were removed." % gone.count())
-            gone.delete()
-        self.take_event_billing()
-        self.take_frozen_prices()
-        if self.books.sheets['history.csv']:
-            # The file's history of these records is the whole of it (the laptop's copy started as production's), so
-            # what the target has of them goes, or each version from before the copy would be there twice.
-            from reversion.models import Version
-            for name in TAKEN:
-                model = fmt.BY_NAME[name].model
-                Version.objects.filter(content_type=ContentType.objects.get_for_model(model, for_concrete_model=False),
-                                       object_id__in=[str(pk) for pk in self.ids[name].values()]).delete()
-
-    def upsert(self, name):
-        """A sheet's rows written over the target's rows with the same id, and made where there is none."""
-        sheet = fmt.BY_NAME[name]
-        rows = self.books.sheets[name]
-        for row in rows:
-            self.ids[name][_int(row['id'])] = _int(row['id'])
-        here = {obj.pk: obj for obj in sheet.model._base_manager.filter(pk__in=list(self.ids[name]))}
-        fields = [f for f in sheet.model._meta.concrete_fields if not f.primary_key]
-        made, changed = [], 0
-        for row in rows:
-            obj = sheet.model()
-            self.fill(obj, sheet, row)
-            same = here.get(obj.pk)
-            if name == 'bills.csv' and same is not None and same.event_id != obj.event_id:
-                self.report.problems.append("Bill %s is for another event here than in the file, so this database is "
-                                            "not a copy of the one exported." % obj.pk)
-                continue
-            if same is None:
-                made.append(obj)
-                continue
-            values = {f.attname: getattr(obj, f.attname) for f in fields}
-            if any(getattr(same, k) != v for k, v in values.items()):
-                sheet.model._base_manager.filter(pk=obj.pk).update(**values)
-                changed += 1
-        sheet.model._base_manager.bulk_create(made, batch_size=500)
-        self.report.counts[name] = len(rows)
-        only_here = sheet.model._base_manager.exclude(pk__in=list(self.ids[name])).count()
-        if made or changed:
-            self.report.notes.append("%s: %s made, %s changed to the file's." % (name, len(made), changed))
-        if only_here and name in ('bills.csv', 'multibills.csv'):
-            self.report.warnings.append("%s %s here are not in the file (made here since the copy?), and were kept: "
-                                        "check them." % (only_here, sheet.model._meta.verbose_name_plural))
-
-    def take_no_bill_needed(self):
-        """No bill needed, one per event: the target's row for an event takes the file's values."""
-        sheet = fmt.BY_NAME['no_bill_needed.csv']
-        rows = self.books.sheets[sheet.name]
-        taken = set(finance.NoBillNeeded._base_manager.values_list('pk', flat=True))
-        following = max(taken | {_int(r['id']) or 0 for r in rows} | {0}) + 1
-        fields = [f for f in finance.NoBillNeeded._meta.concrete_fields if not f.primary_key]
-        for row in rows:
-            event = self.events.get(_int(row['event']))
-            same = finance.NoBillNeeded._base_manager.filter(event_id=event).first()
-            old = _int(row['id'])
-            if same is not None:
-                self.ids[sheet.name][old] = same.pk
-            elif old in taken:
-                self.ids[sheet.name][old], following = following, following + 1
-            else:
-                self.ids[sheet.name][old] = old
-            obj = finance.NoBillNeeded()
-            self.fill(obj, sheet, row)
-            if same is None:
-                finance.NoBillNeeded._base_manager.bulk_create([obj])
-            else:
-                finance.NoBillNeeded._base_manager.filter(pk=same.pk).update(
-                    **{f.attname: getattr(obj, f.attname) for f in fields})
-        self.report.counts[sheet.name] = len(rows)
-
-    def take_event_billing(self):
-        """
-        What billing wrote on each event: its Workday fields, *LNL's own event*, SGA-funded and when its prices froze,
-        as the file has them; and closed or reopened as the file has it, through ``events.workflow.move``, telling
-        nobody. Any other difference of status is the events app's, and only listed.
-        """
-        changed, moved, other = 0, 0, []
-        for row in self.books.sheets['event_billing.csv']:
-            pk = self.events.get(_int(row['event']))
-            event = BaseEvent.objects.filter(pk=pk).first()
-            if event is None:
-                continue
-            changed += self.set_billing_fields(event, row)
-            wanted, now = row.get('status'), event.state
-            if wanted == now or not wanted:
-                continue
-            event.refresh_from_db()
-            refused = self.close_or_reopen(event, row, now, wanted)
-            if refused is not None:
-                other.append('%s (%s)' % (pk, refused))
-            else:
-                moved += 1
-        if changed or moved:
-            self.report.notes.append("Events: %s had billing's fields set to the file's, %s were closed or reopened as "
-                                     "the file has them." % (changed, moved))
-        if other:
-            self.report.warnings.append("These events' status differs from the file's in a way that is not billing's, "
-                                        "and was left: %s." % ', '.join(other))
-
-    def set_billing_fields(self, event, row):
-        """Set billing's fields on one event to what its row of the file has. Says whether any of them differed."""
-        fields = ['worktag', 'workday_fund', 'workday_form_comments', 'entered_into_workday', 'is_sga_funded',
-                  'prices_frozen_on', 'frozen_rental_fee_percent']
-        values = {}
-        if isinstance(event, Event2019):
-            for name in fields:
-                if name in row:
-                    values[name] = fmt.decode(Event2019._meta.get_field(name), row[name])
-            if 'workday_entered_by' in row:
-                values['workday_entered_by_id'] = self.person('event_billing.csv', row['workday_entered_by'])
-        if 'lnl_own' in row:
-            values['lnl_own'] = fmt.decode(BaseEvent._meta.get_field('lnl_own'), row['lnl_own'])
-        values = {k: v for k, v in values.items() if not (v in ('', None) and getattr(event, k) in ('', None))}
-        if not any(getattr(event, k) != v for k, v in values.items()):
-            return False
-        own = {'lnl_own': values.pop('lnl_own')} if 'lnl_own' in values else {}
-        if values:
-            Event2019._base_manager.filter(pk=event.pk).update(**values)
-        if own:
-            BaseEvent._base_manager.filter(pk=event.pk).update(**own)
-        return True
-
-    def close_or_reopen(self, event, row, now, wanted):
-        """Move an event from the status it has (``now``) to the file's (``wanted``) when that is closing or reopening
-        it, on the day the file says it closed. Returns why not, in words, when it was left as it is, and None when
-        it moved."""
-        from events.states import State
-        from events.workflow import Refused, move
-        to = {(State.REVIEWED, State.CLOSED): State.CLOSED, (State.CLOSED, State.REVIEWED): State.REVIEWED}.get(
-            (now, wanted))
-        if to is None:
-            return '%s here, %s in the file' % (now, wanted)
-        by = User.objects.filter(pk=self.person('event_billing.csv', row.get('closed_by'))).first()
-        try:
-            move(event, to, user=by, note="As on the Treasurer's books, moved here with them.", quiet=True)
-        except Refused as error:
-            return str(error)
-        if to == State.CLOSED and row.get('closed_on'):
-            last = StatusChange.objects.filter(event_id=event.pk).order_by('-pk').first()
-            StatusChange.objects.filter(pk=last.pk).update(
-                at=fmt.decode(StatusChange._meta.get_field('at'), row['closed_on']))
-        return None
-
-    def take_frozen_prices(self):
-        """
-        Each frozen line's price or percentage, and its categories, as the file has them, on the same line here. A file
-        from before categories were frozen leaves them as they are.
-        """
-        kinds = {'service': (ServiceInstance, 'frozen_unit_price'), 'extra': (ExtraInstance, 'frozen_unit_price'),
-                 'fee': (EventFee, 'frozen_percent'), 'discount': (EventDiscount, 'frozen_percent')}
-        has_categories = 'categories' in self.books.headers['event_frozen_prices.csv']
-        here, missing = set(Category.objects.values_list('pk', flat=True)), 0
-        for row in self.books.sheets['event_frozen_prices.csv']:
-            model, field = kinds.get(row.get('kind'), (None, None))
-            event = self.events.get(_int(row['event']))
-            if model is None or event is None:
-                missing += 1
-                continue
-            values = {field: fmt.decode(model._meta.get_field(field), row.get('frozen', ''))}
-            if has_categories:
-                categories = fmt.decode(EventFee._meta.get_field('frozen_categories'), row['categories'] or '')
-                numbers = [_int(pk) for pk in categories] if isinstance(categories, dict) else []
-                if categories is not None and (not isinstance(categories, dict) or not here.issuperset(numbers)):
-                    missing += 1
-                    continue
-                if field == 'frozen_percent':
-                    values['frozen_categories'] = categories
-                else:
-                    values['frozen_category'] = numbers[0] if numbers else None
-            if not model._base_manager.filter(pk=_int(row['line_id']), event_id=event).update(**values):
-                missing += 1
-        if missing:
-            self.report.warnings.append("%s frozen prices are for lines or categories that are not here, and were "
-                                        "left out: those events' bills stand as what was charged." % missing)
-
     # -- history --------------------------------------------------------------------------------------------------------
     def load_history(self):
         """
@@ -942,8 +703,8 @@ class Loader:
                   if _int(r.get('id'))}
         if self.options.replace:
             # A project that was here is kept when the books are replaced, so the file's history of it takes the place
-            # of what is here, as ``take_billing`` does for a bill. Added to it, every version was there twice after a
-            # second import. A project the file has no history of keeps its own.
+            # of what is here. Added to it, every version was there twice after a second import. A project the file has
+            # no history of keeps its own.
             told = {self.ids['projects.csv'].get(_int(v['record_id'])) for v in history
                     if v['record_file'] == 'projects.csv'}
             Version.objects.filter(
@@ -1151,19 +912,12 @@ class Loader:
         self.match_people()
         self.match_events()
         self.match_clients()
-        if self.options.take_billing:
-            self.multibills = {_int(r['id']): _int(r['id']) for r in self.books.sheets['multibills.csv']}
-        else:
-            self.match_multibills()
+        self.match_multibills()
         if not self.report.ok:
             return
         self.load_reference()
         if not self.report.ok:
             return
-        if self.options.take_billing:
-            self.take_billing()
-            if not self.report.ok:
-                return
         self.load_rows()
         if not self.report.ok:
             return
@@ -1171,9 +925,9 @@ class Loader:
         self.check_figures()
         if self.keep is not None and self.report.ok:
             self.import_revision()
-        if not self.options.take_billing and any(self.books.sheets[name] for name in BILLING):
+        if any(self.books.sheets[name] for name in BILLING):
             self.report.notes.append("Bills, multi-bills and what billing wrote on events are left out; the ones "
-                                     "here are kept as they are. Take the file's billing to write them over these.")
+                                     "here are kept as they are.")
 
 
 def _typed_columns():

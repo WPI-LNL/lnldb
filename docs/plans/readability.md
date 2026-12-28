@@ -35,11 +35,11 @@ About 330 fixes in 131 files: 711 lines added, 1,440 taken out. The whole suite 
 
 Each would change behavior, needs a migration, or touches a rule.
 
-1. **Word lists written in code,** against "no hardcoded vocabularies": `finance/suggestions.py` (`FR_LINE_STOPWORDS`, `EVENT_NAME_STOPWORDS`, `WPI_TERM_MONTHS`) and `finance/purchase_orders.py` (`COMMON_WORDS`, mostly the first again). An admin list, or at least one shared list?
+1. ~~**Word lists written in code,** against "no hardcoded vocabularies": `finance/suggestions.py` (`FR_LINE_STOPWORDS`, `EVENT_NAME_STOPWORDS`, `WPI_TERM_MONTHS`) and `finance/purchase_orders.py` (`COMMON_WORDS`, mostly the first again). An admin list, or at least one shared list?~~ Answered 2026-12-28: they stay in code, since they tune matching and nobody would edit them. The words all three share are one list, `suggestions.FILLER_WORDS`, that the others start from; each list holds the same words as before.
 2. **Chart colors written in code:** `finance/calculators.py` (`SERIES_COLORS`, `FALLBACK_COLOR`, `EVENT_BILLING_COLOR`), when spend categories and services take theirs from the admin.
-3. **`--take-billing` in the books move** (`finance/books/load.py`, about 200 lines, and `finance_books`): the move was decided without it (2026-12-17). Delete it and its tests?
-4. **2012 events in the projection clean-up list:** `events/management/commands/projection_cleanup.py`, `services_of`, tells the two event models apart by `serviceinstance_set`, which both have, so a 2012 event's services column is empty. Fix: `isinstance(event, Event2019)`.
-5. **Unused fields and permissions** that need a migration to go: `Service.addtl_cost`, `Event.ccs_needed`, `finance.ServiceColor` (and its admin), and the permissions `events.event_images` and `events.create_org_event`, which are granted but never checked.
+3. ~~**`--take-billing` in the books move** (`finance/books/load.py`, about 200 lines, and `finance_books`): the move was decided without it (2026-12-17). Delete it and its tests?~~ Answered 2026-12-28: deleted, with its 11 tests.
+4. ~~**2012 events in the projection clean-up list:** `events/management/commands/projection_cleanup.py`, `services_of`, tells the two event models apart by `serviceinstance_set`, which both have, so a 2012 event's services column is empty. Fix: `isinstance(event, Event2019)`.~~ Answered 2026-12-28: fixed, with a test.
+5. ~~**Unused fields and permissions** that need a migration to go: `Service.addtl_cost`, `Event.ccs_needed`, `finance.ServiceColor` (and its admin), and the permissions `events.event_images` and `events.create_org_event`, which are granted but never checked.~~ Answered 2026-12-28: all removed (events 0127 and 0128, finance 0033 and 0034). The books file no longer has `service_colours.csv`; an older file that has it still loads, and the sheet is passed over.
 6. **`UserLimitedOrgLookup`** (`events/lookups.py`): no form uses it, but it is registered in settings and tested. Delete it?
 7. **The watson search registrations** (`events/apps.py`) run on every save and nothing reads them. `dead-code-cleanup.md` has them for a later phase.
 8. **`events/signals.py`'s `__all__`** names only `tell_position`, so the docs leave out four documented functions. Delete it?
@@ -66,3 +66,4 @@ These are readability only, but move code between files or add a small helper.
 
 - 2026-12-28: `finance/models.py` split (8a649e78), `finance/forms.py` (4e71db05), `events/models.py` and `events/forms.py` (76a0ba04).
 - 2026-12-28: phase 1 built by eight reviewers and merged in one uncommitted diff. Two of their claims checked by hand: the bill pages' removed checks never ran, and the 2012 price properties give the same sums. A quantity of 0 on a multi-bill charge, thought to get through, is refused by `clean()`; the line that tried to set the minimum does nothing and stays for now.
+- 2026-12-28: open items 3, 4 and 5 answered and built. Each migration checked forward and back on SQLite, a copy of real rows and MariaDB; the rows go in migrations of their own, before the tables.

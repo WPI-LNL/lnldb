@@ -135,11 +135,6 @@ class BadFileTests(ImportFixture, TestCase):
             with self.assertLogs('finance.books.load', 'ERROR'):
                 self.refused(edited(books, change), "met something in the file it can't use")
 
-    def test_a_multibill_a_row_names_that_multibills_csv_lost_stops_it(self):
-        books = edited(self.books, {'multibill_events.csv': lambda rows: [dict(row, multibill='99999') for row in rows]})
-        self.refused(books, 'multibill_events.csv names multi-bill 99999, which is not in multibills.csv',
-                     options=load.Options(take_billing=True))
-
     def test_a_sheet_without_its_first_column_is_named(self):
         def no_id(rows):
             return [{k: v for k, v in row.items() if k != 'id'} for row in rows]
@@ -162,16 +157,11 @@ class BadFileTests(ImportFixture, TestCase):
         report = self.refused(books, "names 'ttreasurer', which is not in people.csv")
         self.assertEqual(len([p for p in report.problems if 'workday_lines.csv names' in p]), 1)
 
-    def test_a_person_only_the_history_or_a_closed_event_names_stops_it_too(self):
+    def test_a_person_only_the_history_names_stops_it_too(self):
         def by_someone(column):
             return lambda rows: [dict(row, **{column: 'gone'}) for row in rows]
         self.refused(edited(self.books, {'revisions.csv': by_someone('by')}),
                      "revisions.csv names 'gone', which is not in people.csv")
-        type(self.event).objects.filter(pk=self.event.pk).update(state='reviewed')
-        for column in ('closed_by', 'workday_entered_by'):
-            self.refused(edited(self.books, {'event_billing.csv': by_someone(column)}),
-                         "event_billing.csv names 'gone', which is not in people.csv",
-                         options=load.Options(take_billing=True))
 
     def test_past_versions_whose_change_the_file_lost_are_said(self):
         books = edited(self.books, {'revisions.csv': lambda rows: [dict(row, id='99999') for row in rows]})
@@ -179,11 +169,6 @@ class BadFileTests(ImportFixture, TestCase):
         self.assertIsNotNone(log)
         self.assertIn('1 past versions are of a change that is not in revisions.csv, and were left out.',
                       report.warnings)
-
-    def test_a_client_a_multibill_names_that_clients_csv_lost_stops_it(self):
-        books = edited(self.books, {'clients.csv': without('id', str(self.client_org.pk))})
-        self.refused(books, 'multibills.csv names client %s, which is not in clients.csv' % self.client_org.pk,
-                     options=load.Options(take_billing=True))
 
     def test_totals_with_a_short_row_are_still_checked(self):
         totals = zipfile.ZipFile(self.books).read(fmt.TOTALS) + b'rows\r\n'

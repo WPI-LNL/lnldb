@@ -978,7 +978,7 @@ class FilmsTests(ViewTestCase):
         old = EventFactory.create(event_name='Old Film', approved=True, kind=EventKind.for_purpose(EventKind.Purpose.FILM),
                                   datetime_start=timezone.now() - datetime.timedelta(days=900),
                                   datetime_end=timezone.now() - datetime.timedelta(days=899))
-        old.projection = Projection.objects.create(longname='Digital', base_cost=1, addtl_cost=1,
+        old.projection = Projection.objects.create(longname='Digital', base_cost=1,
                                                    category=self.film.category)
         old.save()
         old.crew_chief.add(self.user)
@@ -1007,7 +1007,7 @@ class FilmsTests(ViewTestCase):
     def test_more_films_take_no_more_queries(self):
         """ Coming up or past, with their crew chiefs, and the pre-2019 films with theirs. """
         self.allow('view_events', 'view_member')
-        old_kind = Projection.objects.create(longname='Digital', base_cost=1, addtl_cost=1, category=self.film.category)
+        old_kind = Projection.objects.create(longname='Digital', base_cost=1, category=self.film.category)
 
         def add(n):
             for number in range(n):

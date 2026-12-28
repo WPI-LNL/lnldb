@@ -226,8 +226,6 @@ class Service(models.Model):
     """
     longname = models.CharField("name", max_length=64)
     base_cost = models.DecimalField("price with no price list", max_digits=8, decimal_places=2, default=0, help_text=NO_LIST)
-    #: Unused.
-    addtl_cost = models.DecimalField("Additional cost", max_digits=8, decimal_places=2, default=0)
     category = models.ForeignKey('Category', models.PROTECT)
 
     # What the service includes, shown under it on the services page and the event's page.

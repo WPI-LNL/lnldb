@@ -967,9 +967,9 @@ class AccountsTestCase(ViewTestCase):
                     for i in range(3)]
         pit1 = PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=0)
         pit2 = PITLevel.objects.create(name_short="P2", name_long="PIT2", ordering=1)
-        service = Service.objects.create(longname="Lighting", base_cost=1, addtl_cost=1,
+        service = Service.objects.create(longname="Lighting", base_cost=1,
                                          category=Category.objects.create(name="Lighting"))
-        service2 = Service.objects.create(longname="Sound", base_cost=1, addtl_cost=1,
+        service2 = Service.objects.create(longname="Sound", base_cost=1,
                                           category=Category.objects.create(name="Sound"))
 
         def associate(name, n_events, pit=None, pit_valid=True):

@@ -366,7 +366,7 @@ class EventForm(forms.ModelForm):
             'reference_code': "Reference code", 'event_id': "Event ID", 'submitted_by': "Entered by",
             'cancelled_reason': "Why it was canceled", 'uses_new_discounts': "Discounts from its price list",
             'lighting_reqs': "Lighting details", 'sound_reqs': "Sound details", 'proj_reqs': "Projection details",
-            'otherservices': "Other services", 'otherservice_reqs': "Other details", 'ccs_needed': "Crew chiefs needed",
+            'otherservices': "Other services", 'otherservice_reqs': "Other details",
             'datetime_setup_start': "Setup starts", 'crew_chief': "Crew chiefs",
         }
 
@@ -406,7 +406,7 @@ class EventAdmin(AnyEventAdmin):
         ('Services', {'fields': (
             'lighting', 'lighting_reqs', 'sound', 'sound_reqs', 'projection', 'proj_reqs', 'otherservices',
             'otherservice_reqs')}),
-        ('Crew', {'fields': ('ccs_needed', 'crew_chief', 'crew')}),
+        ('Crew', {'fields': ('crew_chief', 'crew')}),
         ('Billing', {'fields': ('lnl_own', 'billed_in_bulk', 'payment_amount')}),
         AnyEventAdmin.WHO, AnyEventAdmin.PART_OF, AnyEventAdmin.RECORD)
 

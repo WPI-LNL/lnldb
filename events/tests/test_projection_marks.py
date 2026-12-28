@@ -45,7 +45,7 @@ class ProjectionMarksTests(ViewTestCase):
     def test_only_films_count_whatever_their_services(self):
         old = EventFactory.create(event_name='Old Film', kind=EventKind.for_purpose(EventKind.Purpose.FILM))
         talk = EventFactory.create(event_name='Old Talk')  # a 2012 event that booked a projector
-        talk.projection = Projection.objects.create(longname='Digital', base_cost=1, addtl_cost=1,
+        talk.projection = Projection.objects.create(longname='Digital', base_cost=1,
                                                     category=self.film_service.category)
         talk.save()
         ids = [self.film.pk, self.mixed.pk, self.concert.pk, old.pk, talk.pk]

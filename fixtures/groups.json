@@ -816,26 +816,6 @@
         "columnalias"
       ],
       [
-        "add_servicecolor",
-        "finance",
-        "servicecolor"
-      ],
-      [
-        "change_servicecolor",
-        "finance",
-        "servicecolor"
-      ],
-      [
-        "delete_servicecolor",
-        "finance",
-        "servicecolor"
-      ],
-      [
-        "view_servicecolor",
-        "finance",
-        "servicecolor"
-      ],
-      [
         "delete_pitlevel",
         "projection",
         "pitlevel"
@@ -1251,11 +1231,6 @@
         "baseevent"
       ],
       [
-        "event_images",
-        "events",
-        "baseevent"
-      ],
-      [
         "event_view_debug",
         "events",
         "baseevent"
@@ -1367,11 +1342,6 @@
       ],
       [
         "change_organization",
-        "events",
-        "organization"
-      ],
-      [
-        "create_org_event",
         "events",
         "organization"
       ],
@@ -2479,11 +2449,6 @@
         "baseevent"
       ],
       [
-        "event_images",
-        "events",
-        "baseevent"
-      ],
-      [
         "view_events",
         "events",
         "baseevent"
@@ -2630,11 +2595,6 @@
         "search",
         "data",
         "globalperms"
-      ],
-      [
-        "event_images",
-        "events",
-        "baseevent"
       ],
       [
         "view_events",

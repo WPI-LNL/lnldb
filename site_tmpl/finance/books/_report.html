@@ -25,8 +25,7 @@
 {% endif %}
 {% if report.multibills %}
   <h2>Multi-bills not found here ({{ report.multibills|length }})</h2>
-  <p>Entries link to these multi-bills, which must already be here, with the same id, name, date and amount, unless
-    the file's billing is taken.</p>
+  <p>Entries link to these multi-bills, which must already be here, with the same id, name, date and amount.</p>
   <ul>{% for bill in report.multibills %}<li>{{ bill.id }}: {{ bill.name }}</li>{% endfor %}</ul>
 {% endif %}
 {% if report.figures %}

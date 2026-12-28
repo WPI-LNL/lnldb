@@ -47,7 +47,7 @@ class SeasonFixture:
 
     def build(self):
         self.lighting = CategoryFactory.create(name='Lighting')
-        self.service = Service.objects.create(longname='L1', base_cost=Decimal('100.00'), addtl_cost=0,
+        self.service = Service.objects.create(longname='L1', base_cost=Decimal('100.00'),
                                               category=self.lighting)
         self.request = FundingRequest.objects.create(name='Spring gear', fiscal_year=2026, reference='F.26.1')
 

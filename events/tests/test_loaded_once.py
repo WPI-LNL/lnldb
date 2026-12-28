@@ -76,7 +76,7 @@ class LoadedOnce(GrowingPages):
         kept = BaseEvent.objects.get(pk=event.pk)
         with self.assertNumQueries(1):  # the crew
             self.assertEqual([[chiefs.has_perm(who, perm, kept) for perm in chiefs.perms]
-                              for who in (lead, other, member)], [[True] * 12, [False] * 12, [False] * 12])
+                              for who in (lead, other, member)], [[True] * 11, [False] * 11, [False] * 11])
         with self.assertNumQueries(2):  # its clients, and their people
             self.assertEqual([[bool(members.has_perm(who, perm, kept)) for perm in members.perms]
                               for who in (member, lead)], [[True] * len(members.perms), [False] * len(members.perms)])

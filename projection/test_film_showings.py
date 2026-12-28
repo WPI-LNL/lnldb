@@ -42,7 +42,7 @@ def billed(event):
 def fmt(name):
     """One of the four Projection services a film can be shown in, made with the others if they aren't yet."""
     category, _ = Category.objects.get_or_create(name='Projection', defaults={'is_projection': True})
-    made = {n: Service.objects.get_or_create(longname=n, category=category, defaults={'base_cost': 10, 'addtl_cost': 0})[0]
+    made = {n: Service.objects.get_or_create(longname=n, category=category, defaults={'base_cost': 10})[0]
             for n in ('16mm', '35mm', '70mm', 'Digital Projection')}
     return made[name]
 
@@ -627,7 +627,7 @@ class BulkFilmTests(ViewTestCase):
     def test_the_format_is_chosen_from_the_projection_services(self):
         from projection.forms import FilmShowingForm
         fmt('35mm')
-        Service.objects.create(longname='Flown Projector', category=fmt('35mm').category, base_cost=1, addtl_cost=0,
+        Service.objects.create(longname='Flown Projector', category=fmt('35mm').category, base_cost=1,
                                enabled_event2019=False)
         self.assertEqual([str(s) for s in FilmShowingForm().fields['format'].queryset],
                          ['16mm', '35mm', '70mm', 'Digital Projection'])

@@ -559,7 +559,9 @@ class OfficerPermissionsTests(TestCase):
         later |= {'%s_spendingtarget' % action for action in ('add', 'change', 'delete', 'view')}
         lists = importlib.import_module('data.migrations.0033_officers_edit_every_list')
         later |= {'%s_%s' % (action, model) for model, actions in lists.OFFICER['finance'].items() for action in actions}
-        self.assertEqual(finance, {codename for codename, _ in self.migration.OFFICER_PERMISSIONS} | later | avp)
+        # finance 0033 took the service colors' away with their table.
+        gone = {'%s_servicecolor' % action for action in ('add', 'change', 'delete', 'view')}
+        self.assertEqual(finance, ({codename for codename, _ in self.migration.OFFICER_PERMISSIONS} | later | avp) - gone)
 
     def test_the_funds_migration_grants_a_group_that_is_there(self):
         funds = importlib.import_module('finance.migrations.0027_workday_funds')

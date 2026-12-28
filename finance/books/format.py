@@ -16,7 +16,6 @@ How a link is written depends on what it points at (``Col.how``):
   it is the same one.
 - ``user``: a username, listed in ``people.csv``. Nothing else about a person is in the file.
 - ``file``: a stored file's name, kept under ``files/`` in the zip at that name.
-- ``category``: one of the events app's service categories, by its name.
 - ``record``: the record an override is on, by the name of the file its row is in.
 """
 import datetime
@@ -112,9 +111,6 @@ SHEETS = [
         Col('slug'), Col('name'), Col('sort_order'), Col('is_active'), Col('description'),
         Col('credits_fund', how='key', to='funds.csv'), _old_id(),
     ], "Kinds of income that is not for an event.", key='slug', order=('slug',)),
-    Sheet('service_colours.csv', finance.ServiceColor, [
-        Col('category', how='category', about="The events app's service category, by name."), Col('color'), _old_id(),
-    ], "The color each service category has on finance's charts.", key='category', order=('category__name',)),
     Sheet('column_aliases.csv', finance.ColumnAlias, [
         Col('alias'), Col('canonical'), Col('notes'), _old_id(),
     ], "Other names a Workday export's columns go by.", key='alias', order=('alias',)),

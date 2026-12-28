@@ -40,7 +40,7 @@ from finance.models import (ZERO, Encumbrance, FiscalYearClose, FRLineItem, Fund
                             TransactionStatus, WorkdayTransaction, dollars, fiscal_year_bounds,
                             fiscal_year_for, identity_text, line_charge_problem, money,
                             normalize_term)
-from finance.suggestions import (EXPORT, HIGH, KEPT, Suggestion, _close_enough, _encumbrance_gap,
+from finance.suggestions import (EXPORT, FR_LINE_STOPWORDS, HIGH, KEPT, Suggestion, _close_enough, _encumbrance_gap,
                                  _line_words, _refund_range, _same_word, _uncredited,
                                  active_suggestion_rules, suggest_all, suggest_description)
 
@@ -348,9 +348,8 @@ SECTIONS = (
 ADOPT_TOLERANCE = Decimal('0.25')
 
 #: Words too common in memos and descriptions to say two of them are the same order.
-COMMON_WORDS = frozenset((
-    'and', 'for', 'the', 'with', 'from', 'new', 'replacement', 'replacements', 'restock',
-    'order', 'orders', 'lnl', 'wpi', 'maintenance', 'repair', 'consumables', 'legacy',
+COMMON_WORDS = FR_LINE_STOPWORDS | frozenset((
+    'order', 'orders', 'maintenance', 'repair', 'consumables', 'legacy',
     'equipment', 'rental', 'rentals', 'shipping', 'misc', 'parts', 'supplies', 'case', 'cases',
 ))
 

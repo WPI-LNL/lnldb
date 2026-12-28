@@ -19,13 +19,13 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from events.tests.generators import CategoryFactory, Event2019Factory, OrgFactory
+from events.tests.generators import Event2019Factory, OrgFactory
 from finance import models as finance_models
 from finance.admin import ColumnAliasAdmin, VocabularyAdmin
 from finance.importers import COLUMN_ALIASES
 from finance.models import (BalanceCheckpoint, Billing, ColumnAlias, FinanceSettings, FiscalYearClose, FRLineItem,
                             FundingRequest, FundSource, FundTransfer, MultiBilling, MultiBillingCharge,
-                            ParsedTransaction, PartitionCode, RevenueSource, RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayFund,
+                            ParsedTransaction, PartitionCode, RevenueSource, RuleOverride, SpendCategory, SuggestionRule, WorkdayFund,
                             WorkdayTransaction, reset_finance_cache)
 from finance.templatetags.finance_extras import guarded_accounts
 from finance.tests.util import category, fund
@@ -54,7 +54,7 @@ class AdminSmokeTests(TestCase):
             self.assertEqual(response.status_code, 200, model.__name__)
 
     def test_the_add_pages_load_where_adding_is_allowed(self):
-        for model in (SpendCategory, SuggestionRule, PartitionCode, ColumnAlias, ServiceColor, WorkdayFund, Billing,
+        for model in (SpendCategory, SuggestionRule, PartitionCode, ColumnAlias, WorkdayFund, Billing,
                       MultiBilling, FundTransfer, BalanceCheckpoint, ParsedTransaction, FundingRequest):
             url = reverse('admin:%s_%s_add' % (model._meta.app_label, model._meta.model_name))
             self.assertEqual(self.client.get(url).status_code, 200, model.__name__)
@@ -354,12 +354,6 @@ class ColumnAliasAdminTests(TestCase):
         field = self.admin.formfield_for_dbfield(
             ColumnAlias._meta.get_field('alias'), self.request)
         self.assertFalse(hasattr(field, 'choices') and field.choices)
-
-
-class ServiceColorAdminTests(TestCase):
-    def test_the_swatch_shows_the_configured_color(self):
-        color = ServiceColor.objects.create(category=CategoryFactory(), color='#4E79A7')
-        self.assertIn('#4E79A7', site._registry[ServiceColor].swatch(color))
 
 
 class AdminTestCase(TestCase):

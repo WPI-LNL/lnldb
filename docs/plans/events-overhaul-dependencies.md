@@ -23,7 +23,6 @@ Eight relations in `finance/models/` (`bills.py`, `ledger.py` and `vocabularies.
 | `BillingEmail`, `MultiBillingEmail` | `email_to_orgs` (M2M) | `events.Organization` | — | Record of every bill email. |
 | `ParsedTransaction` (ledger entry) | `linked_event` | `events.BaseEvent` | **PROTECT** | `related_name="subledger_entries"`. Ties Workday money to a show. An event with a ledger entry cannot be deleted. |
 | `NoBillNeeded` | `event` (one-to-one) | `events.BaseEvent` | CASCADE | `related_name="no_bill_needed"`. |
-| `ServiceColor` | `category` (one-to-one) | `events.Category` | CASCADE | Chart color per service category. |
 
 Finance migrations also depend on events migrations: `finance 0001` and `finance 0002` on `events 0017`, and `finance 0003` and the squashed `0004` on `events 0019`. Finance `0003` relabels the bill models' content types from `events` to `finance`.
 

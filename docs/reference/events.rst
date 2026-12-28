@@ -1202,8 +1202,8 @@ SharePoint or Google Drive instead of a file, and a note. Files tagged before wi
 (``for_service``) keep the tags, but the Edit files page no longer asks, and nothing shows them on the event page.
 
 A copy of an event made with its files gets copies of all of them, so deleting one event's leaves the other's.
-``events.event_images`` is a permission from before, given to crew and clients on their own events, and nothing checks
-it now. Nothing checks ``events.view_test_event``, ``events.event_view_debug`` or ``events.view_verifications`` either.
+Nothing checks ``events.view_test_event``, ``events.event_view_debug`` or ``events.view_verifications``; they are
+permissions from before.
 
 The pull list (``PullItem``) is the gear to bring, a line for each thing, and anyone on the crew keeps it
 (``crew.on_crew``, which also lets whoever can change the crew or the charges) until the event is closed. On a kind

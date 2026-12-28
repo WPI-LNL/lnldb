@@ -331,12 +331,14 @@ def _named_category(line):
     return normalize_term(category.name) if category is not None else ''
 
 
+#: Words in nearly every memo, line, order and event name, so matching on one says nothing. The lists of words skipped
+#: below start from it. They stay in code, not the admin: they tune how matching works, and nobody running the club
+#: would edit them (the maintainer, 2026-12-28).
+FILLER_WORDS = frozenset(('and', 'for', 'the', 'with', 'from', 'lnl', 'wpi'))
+
 #: Words a memo shares with half the lines LNL is ever awarded, so finding one
 #: in both says nothing about which line was meant.
-FR_LINE_STOPWORDS = frozenset((
-    'and', 'for', 'the', 'with', 'from', 'new', 'replacement', 'replacements', 'restock',
-    'lnl', 'wpi',
-))
+FR_LINE_STOPWORDS = FILLER_WORDS | {'new', 'replacement', 'replacements', 'restock'}
 
 
 def _line_words(text):
@@ -1575,8 +1577,8 @@ EXPENSE_EVENT_RENTAL_TOLERANCE = Decimal('0.10')
 
 #: Words a rental memo shares with half the events in lnldb, so finding one in
 #: both says nothing about which show it was.
-EVENT_NAME_STOPWORDS = frozenset((
-    'and', 'for', 'the', 'with', 'from', 'wpi', 'lnl', 'lens', 'lights', 'light',
+EVENT_NAME_STOPWORDS = FILLER_WORDS | frozenset((
+    'lens', 'lights', 'light',
     'services', 'service', 'rental', 'rentals', 'rent', 'hire', 'equipment', 'gear',
     'lighting', 'sound', 'audio', 'video', 'stage', 'staging', 'projector',
     'projection', 'invoice', 'event', 'events', 'show', 'expenses', 'expense',

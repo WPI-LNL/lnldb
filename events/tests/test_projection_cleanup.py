@@ -13,9 +13,11 @@ from django.test import TestCase
 from django.utils import timezone
 from reversion.models import Version
 
-from events.models import Category, EventKind, EventSubtype, ServiceInstance
+from events.models import Category, EventKind, EventSubtype, Lighting, ServiceInstance
 
-from .generators import Event2019Factory, OrgFactory, ServiceFactory
+from events.management.commands.projection_cleanup import services_of
+
+from .generators import Event2019Factory, EventFactory, OrgFactory, ServiceFactory
 
 
 class ProjectionCleanupTests(TestCase):
@@ -108,3 +110,8 @@ class ProjectionCleanupTests(TestCase):
         self.run_command('move', self.file, '--yes')
         self.talk.refresh_from_db()
         self.assertEqual(self.talk.kind, self.film)
+
+    def test_a_2012_event_lists_the_kinds_of_service_it_books(self):
+        lighting = Category.objects.create(name="Lighting")
+        level = Lighting.objects.create(longname="Big lighting", base_cost=1, category=lighting)
+        self.assertEqual(services_of(EventFactory.create(lighting=level)), "Lighting")

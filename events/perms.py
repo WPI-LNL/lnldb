@@ -29,8 +29,6 @@ Who gets what on an event (``BaseEvent``):
   nothing. ``edit_org_billing`` is listed for them too, but it is a client's permission, so an event's rule is never
   asked about it and they don't get it.
 
-``event_images`` comes with several of these and is unused: nothing checks it.
-
 On a client, its associated people can view it, its events, members and billing, and start a transfer; its owner can
 also edit it, its billing and its people. A report's author can change or delete it. A crew chief can
 see the survey results of their events (``events.surveys.may_see_results``). ``PERMISSION_LOGICS`` at the bottom is the
@@ -158,7 +156,7 @@ class _PositionPermLogic(PermissionLogic):
 class CrewChiefPermLogic(_PositionPermLogic):
     """The event's crew chiefs. They see the charges and don't change them: officers do (the maintainer, 2026-12-28)."""
     which = {'tier': Position.CHIEF}
-    perms = ('events.view_events', 'events.event_images',
+    perms = ('events.view_events',
              'events.event_attachments', 'events.edit_event_times',
              'events.add_event_report', 'events.edit_event_text',
              'events.view_hidden_event', 'events.edit_event_fund',
@@ -168,13 +166,13 @@ class CrewChiefPermLogic(_PositionPermLogic):
 
 class PositionPermLogic(_PositionPermLogic):
     """Everyone on the crew, assigned crew included, sees the event and nothing more."""
-    perms = ('events.view_events', 'events.view_hidden_event', 'events.event_images')
+    perms = ('events.view_events', 'events.view_hidden_event')
 
 
 class EventContactPermLogic(AssocUsersCustomPermissionLogic):
     """The requester: the one person LNL talks to about the event."""
     field_name = 'contact'
-    perms = ('events.view_events', 'events.event_images',
+    perms = ('events.view_events',
              'events.event_attachments', 'events.edit_event_times',
              'events.edit_event_text',
              'events.view_hidden_event', 'events.edit_event_fund',
@@ -185,7 +183,7 @@ class EventCreatorPermLogic(AssocUsersCustomPermissionLogic):
     """Whoever submitted it, while they are a member of LNL (``User.is_lnl``). Someone who has left has no tie to it
     through this."""
     field_name = 'submitted_by'
-    perms = ('events.view_events', 'events.event_images',
+    perms = ('events.view_events',
              'events.event_attachments', 'events.edit_event_times',
              'events.edit_event_text',
              'events.view_hidden_event', 'events.edit_event_fund',
@@ -198,7 +196,7 @@ class EventCreatorPermLogic(AssocUsersCustomPermissionLogic):
 class EventOrgMemberPermLogic(AssocUsersCustomPermissionLogic):
     """The people of the event's clients."""
     field_name = 'org__associated_users'
-    perms = ('events.view_events', 'events.event_images',
+    perms = ('events.view_events',
              'events.event_attachments', 'events.edit_event_times',
              'events.edit_event_text',
              'events.view_hidden_event', 'events.edit_event_fund',
@@ -220,13 +218,13 @@ class LNLContactPermLogic(AssocUsersCustomPermissionLogic):
 class WorkedAtEventPermLogic(AssocUsersCustomPermissionLogic):
     """Anyone with hours on it, so they can always find what they worked."""
     field_name = 'hours__user'
-    perms = ('events.view_events', 'events.event_images')
+    perms = ('events.view_events',)
 
 
 class OrgMemberPermLogic(AssocUsersCustomPermissionLogic):
-    """A client's people. ``events.create_org_event`` is unused: nothing checks it."""
+    """A client's people."""
     field_name = 'associated_users'
-    perms = ('events.view_org', 'events.list_org_events', 'events.list_org_members', 'events.create_org_event',
+    perms = ('events.view_org', 'events.list_org_events', 'events.list_org_members', 
              'events.show_org_billing', 'events.transfer_org_ownership')
 
 

@@ -495,7 +495,6 @@ class BaseEvent(PolymorphicModel):
         permissions = (
             ("view_events", "Show an event that isn't hidden"),
             ("add_raw_event", "Use the editor to create an event"),
-            ("event_images", "Upload images to an event"),
             ("view_hidden_event", "Show hidden events"),
             ("edit_event_visibility", "Choose who can see an event"),
             ("cancel_event", "Declare an event to be canceled"),
@@ -613,18 +612,6 @@ class Event(BaseEvent):
     # Crew, before positions and Hours took over.
     crew_chief = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='crewchiefx')
     crew = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='crewx')
-    # How many services the event has, stored on save. Unused: nothing reads it any more.
-    ccs_needed = models.PositiveIntegerField(default=0, db_index=True)
-
-    def save(self, force_insert=False, force_update=False, using=None,
-             update_fields=None):
-        """Store ``ccs_needed`` (the number of services) before saving."""
-        self.ccs_needed = self.eventcount
-        if update_fields is not None:
-            update_fields = {*update_fields, 'ccs_needed'}
-        super().save(force_insert=force_insert, force_update=force_update, using=using,
-                                update_fields=update_fields)
-
     @property
     def eventcount(self):
         """How many services are booked."""

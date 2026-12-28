@@ -49,7 +49,7 @@ class Event2019PropertyTests(TestCase):
                          "Projection, test category")
 
     def test_service_categories_of_a_2012_event(self):
-        lighting = models.Lighting.objects.create(longname="Big lighting", base_cost=1, addtl_cost=1, category=self.lighting)
+        lighting = models.Lighting.objects.create(longname="Big lighting", base_cost=1, category=self.lighting)
         self.assertEqual(EventFactory.create(lighting=lighting).service_categories, "Lighting")
     
     def test_event_count(self):

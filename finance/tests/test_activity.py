@@ -52,16 +52,16 @@ class Catalog:
         self.projection = CategoryFactory.create(name='Projection', is_projection=True)
         self.power = CategoryFactory.create(name='Power')
         self.l2 = Service.objects.create(longname='L2: Basic Dynamic Lighting',
-                                         base_cost=Decimal('400.00'), addtl_cost=0,
+                                         base_cost=Decimal('400.00'),
                                          category=self.lighting)
         self.s2 = Service.objects.create(longname='S2: Basic Sound Event',
-                                         base_cost=Decimal('300.00'), addtl_cost=0,
+                                         base_cost=Decimal('300.00'),
                                          category=self.sound)
         self.dp = Service.objects.create(longname='Digital Projection',
-                                         base_cost=Decimal('100.00'), addtl_cost=0,
+                                         base_cost=Decimal('100.00'),
                                          category=self.projection)
         self.pd = Service.objects.create(longname='Power Distribution',
-                                         base_cost=Decimal('50.00'), addtl_cost=0,
+                                         base_cost=Decimal('50.00'),
                                          category=self.power)
         self.haze = Extra.objects.create(name='Hazer', cost=Decimal('25.00'), desc='Haze',
                                          category=self.lighting)
@@ -181,9 +181,9 @@ class PricingTests(Catalog, TestCase):
 
     def test_a_2012_event(self):
         legacy_l = Lighting.objects.create(longname='L2', base_cost=Decimal('200'),
-                                           addtl_cost=0, category=self.lighting)
+                                           category=self.lighting)
         legacy_s = Sound.objects.create(longname='S2', base_cost=Decimal('100'),
-                                        addtl_cost=0, category=self.sound)
+                                        category=self.sound)
         event = show('Old Gala', when(2026, 3, 1), model=EventFactory, lighting=legacy_l,
                      sound=legacy_s)
         event.otherservices.set([self.dp])
@@ -299,9 +299,9 @@ class EventPriceTests(Catalog, TestCase):
 
     def test_a_2012_event(self):
         legacy_l = Lighting.objects.create(longname='L2', base_cost=Decimal('200.03'),
-                                           addtl_cost=0, category=self.lighting)
+                                           category=self.lighting)
         legacy_s = Sound.objects.create(longname='S2', base_cost=Decimal('100'),
-                                        addtl_cost=0, category=self.sound)
+                                        category=self.sound)
         event = show('Old Gala', when(2026, 3, 1), model=EventFactory, lighting=legacy_l,
                      sound=legacy_s)
         event.otherservices.set([self.dp])
@@ -450,7 +450,7 @@ class LoadWorkTests(Catalog, TestCase):
         """ A 2019 event and a 2012 one, each with services and extras, and with a client but nobody to bill. """
         self.book(self.ran, self.l2, self.s2, haze=1)
         booked = self.book(show('Nobody To Bill', when(2026, 3, 2), None), self.dp, haze=2)
-        level = Lighting.objects.create(longname='L2', base_cost=Decimal('200.03'), addtl_cost=0, category=self.lighting)
+        level = Lighting.objects.create(longname='L2', base_cost=Decimal('200.03'), category=self.lighting)
         old = show('Old Gala', when(2026, 3, 3), None, model=EventFactory, lighting=level)
         old.otherservices.set([self.dp])
         uncounted = Extra.objects.create(name='Cable', cost=Decimal('9.00'), desc='', category=self.power)

@@ -156,8 +156,8 @@ class OldBillTests(Bills):
         self.assertIn('-$626.88', html)
 
     def test_a_2012_bill_is_its_lines_less_15_percent_of_lighting_and_sound(self):
-        lights = Lighting.objects.create(longname='Example Lighting', base_cost=D('400.00'), addtl_cost=0, category=self.lighting)
-        sound = Sound.objects.create(longname='Example Sound', base_cost=D('300.00'), addtl_cost=0, category=self.sound)
+        lights = Lighting.objects.create(longname='Example Lighting', base_cost=D('400.00'), category=self.lighting)
+        sound = Sound.objects.create(longname='Example Sound', base_cost=D('300.00'), category=self.sound)
         event = EventFactory.create(event_name='Example Show', lighting=lights, sound=sound)
         ExtraInstance.objects.create(event=event, extra=self.cable, quant=3)
         event.arbitraryfees.create(key_name='Tape', key_value=D('20.00'), key_quantity=2)

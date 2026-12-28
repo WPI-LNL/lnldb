@@ -257,7 +257,7 @@ class EventBasicViewTest(ViewTestCase):
 
         category = models.Category.objects.create(name="Projection", is_projection=True)
         proj = models.Projection.objects.create(longname="Digital Projection", base_cost=100.00,
-                                                addtl_cost=5.00, category=category)
+                                                category=category)
         self.e.projection = proj
         mark(self.e, reviewed=True)
         self.e.save()
@@ -702,7 +702,7 @@ class EventBasicViewTest(ViewTestCase):
 
         proj = models.Category.objects.create(name="Projection", is_projection=True)
         dp = models.Projection.objects.create(category=proj, longname="Digital Projection",
-                                              base_cost=1.00, addtl_cost=1.00)
+                                              base_cost=1.00)
         self.e.projection = dp
         self.e.save()
         LeadFactory(crew_chief=self.user, event=self.e)

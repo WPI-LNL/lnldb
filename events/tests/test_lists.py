@@ -143,7 +143,7 @@ class QueryTests(ViewTestCase):
                 event.org.add(self.client_of_all)
                 LeadFactory.create(event=event, crew_chief=UserFactory.create(), departments=[self.sound])
                 if factory is EventFactory:
-                    event.sound = Sound.objects.create(longname='S1', base_cost=1, addtl_cost=1, category=self.sound)
+                    event.sound = Sound.objects.create(longname='S1', base_cost=1, category=self.sound)
                     event.save()
                     event.otherservices.add(ServiceFactory.create(category=self.sound))
                 else:

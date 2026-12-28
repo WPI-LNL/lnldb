@@ -8,15 +8,13 @@ import datetime
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.core.management import call_command
 from django.test import TestCase
 
-from events.tests.generators import CategoryFactory, Event2019Factory, OrgFactory
+from events.tests.generators import Event2019Factory, OrgFactory
 from finance.importers import import_workday_export, normalize_header
-from finance.models import (ClientType, ColumnAlias, FinanceSettings, ParsedTransaction, ServiceColor, WorkdayFund,
+from finance.models import (ClientType, ColumnAlias, FinanceSettings, ParsedTransaction, WorkdayFund,
                             WorkdayTransaction, client_type_for, current_fiscal_year, fiscal_year_bounds,
-                            fiscal_year_choices, fiscal_year_for, is_student_org_fund, reset_finance_cache,
-                            service_colors)
+                            fiscal_year_choices, fiscal_year_for, is_student_org_fund, reset_finance_cache)
 
 
 class FinanceSettingsTests(TestCase):
@@ -103,41 +101,6 @@ class FinanceSettingsTests(TestCase):
 
         self.unmark(810)
         self.assertEqual(entry.client_type, client_type_for(event))
-
-
-class ServiceColorTests(TestCase):
-    def tearDown(self):
-        reset_finance_cache()
-
-    def test_a_color_can_be_assigned_to_any_category(self):
-        category = CategoryFactory.create(name='Video')
-        self.assertNotIn('Video', service_colors())
-
-        ServiceColor.objects.create(category=category, color='#123456')
-        self.assertEqual(service_colors()['Video'], '#123456')
-
-    def test_a_category_with_no_row_has_no_color_of_its_own(self):
-        CategoryFactory.create(name='Sound')
-        self.assertNotIn('Sound', service_colors())
-
-    def test_a_new_install_gets_the_familiar_three(self):
-        call_command('loaddata', 'fixtures/services.json', verbosity=0)
-        self.assertEqual(service_colors(), {'Lighting': '#EDC948', 'Sound': '#4E79A7', 'Projection': '#B07AA1'})
-
-    def test_a_row_is_the_color(self):
-        ServiceColor.objects.create(category=CategoryFactory.create(name='Sound'),
-                                    color='#000000')
-        self.assertEqual(service_colors()['Sound'], '#000000')
-
-    def test_renaming_a_category_keeps_its_color(self):
-        """ The old dict was keyed by name, so a rename silently lost the color. """
-
-        category = CategoryFactory.create(name='Sound')
-        ServiceColor.objects.create(category=category, color='#4E79A7')
-        category.name = 'Audio'
-        category.save()
-        reset_finance_cache()
-        self.assertEqual(service_colors()['Audio'], '#4E79A7')
 
 
 HEADER = ("Accounting Date,Debit Amount,Credit Amount,Credit Minus Debit,Operational Transaction,"

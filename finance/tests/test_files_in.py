@@ -36,8 +36,7 @@ from finance.books import format as fmt
 from finance.books import load
 from finance.importers import ImportError_
 from finance.encumbrances import draw_from_encumbrance
-from finance.models import (RECEIPT_REFUSED_EXTENSIONS, MultiBillingEmail, ParsedTransaction, RuleOverride,
-                            TransactionStatus)
+from finance.models import RECEIPT_REFUSED_EXTENSIONS, ParsedTransaction, RuleOverride, TransactionStatus
 from finance.reports import budget_report_form, fr_report_form
 from finance.tests import test_brf
 from finance.tests.test_books_import import ImportFixture, edited, emptied, exported
@@ -301,22 +300,6 @@ class BooksFileBringsOnlyTheBooksTests(ImportFixture, TestCase):
         report, log = load.load(self.books, load.Options())
         self.assertIsNotNone(log)
         self.assertFalse(any('totals.csv' in w for w in report.warnings), report.warnings)
-
-
-class KeptInvoiceLeftOutTests(ImportFixture, TestCase):
-
-    def test_taking_billing_from_a_file_without_its_kept_invoices_says_so(self):
-        """As a receipt left out is said: the email comes in with no invoice, and the report lists it."""
-        self.build()
-        sent = MultiBillingEmail.objects.create(multibilling=self.multibill, subject='Bill', message='Your bill')
-        sent.invoice.save('bill.pdf', ContentFile(b'%PDF invoice'))
-        books = exported(with_files=False)
-        emptied()
-        self.new_store()
-        report, log = load.load(books, load.Options(take_billing=True))
-        self.assertIsNotNone(log, report.as_json())
-        self.assertTrue(any('not in the file' in w and sent.invoice.name in w for w in report.warnings), report.warnings)
-        self.assertFalse(MultiBillingEmail.objects.get(pk=sent.pk).invoice)
 
 
 # -- events for a development database -------------------------------------------------------------------------------------

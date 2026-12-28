@@ -92,7 +92,6 @@ SECTIONS = (
         'finance.SuggestionRule',
         'finance.PartitionCode',
         'finance.ColumnAlias',
-        'finance.ServiceColor',
     )),
     ('Finance records', (
         'finance.BooksTransfer',

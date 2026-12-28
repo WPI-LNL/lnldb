@@ -485,6 +485,9 @@ Migration                                   What it does
                                             the admin and shown by analytics
 ``0032_officer_spending_targets``           Lets the Officer group set those, on a database that
                                             already has the group
+``0033_drop_service_color_permissions``     The service colors' permissions go, and every grant of
+                                            them
+``0034_no_service_colors``                  The service colors' table goes: nothing drew with it
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on
@@ -3709,8 +3712,6 @@ Table                Holds
                      the filter bar offers, how near an encumbrance must be
                      to warn and how far one stretches, and the billing
                      digest's two limits
-``ServiceColor``     Unused since December 2026, when the service-mix chart it
-                     colored left the dashboard. Analytics has colors of its own
 ``ColumnAlias``      Extra spellings of Workday CSV columns, for when Workday
                      relabels one
 ===================  ==========================================================
@@ -4044,10 +4045,9 @@ Nothing is guessed:
 * **An event, a client or a person** a row names that the file's own list of them
   has lost (a line deleted by hand) stops the import, whatever the check page says.
 * **A multi-bill** an entry is linked to must already be the target's, with the
-  same id, name, date and amount, unless the import takes the file's billing
-  (below).
-* **Reference data** is matched by its slug or code (a service color by its
-  category's name, a suggestion rule by what it matches and suggests). A matched
+  same id, name, date and amount.
+* **Reference data** is matched by its slug or code (a suggestion rule by
+  what it matches and suggests). A matched
   row takes the file's values, a missing one is made, and the target's other
   rows are left. Projects are matched by name under the same parent.
 * **Every other row keeps its id** where that is free here, and takes the next
@@ -4056,7 +4056,7 @@ Nothing is guessed:
   override, and ``created_on`` and the like keep their values. An override on a
   row the import doesn't write is left out with a warning. One on a row the file
   doesn't have, as a removed Workday line leaves behind, is quoted with its
-  reason. One on a bill, when the file's billing isn't taken, is only named. A refund is
+  reason. One on a bill is only named. A refund is
   written after what it refunds, since MySQL checks each row's links as it goes.
   The project tree is rebuilt afterwards.
 * **Receipts** come from ``files/`` in the zip, checked against the manifest, and
@@ -4087,39 +4087,15 @@ counted over the rows the import wrote, must equal ``totals.csv``, or the import
 rolls back. A ``totals.csv`` that is missing or empty, or has no count of rows
 for a sheet the import loads, can't be checked against, and the report warns
 of it. Balances are compared and listed but never stop it: they depend on
-which events are paid, and without the file's billing the bills are the
-target's own. Workday
+which events are paid, and the bills are the target's own. Workday
 lines whose fingerprint differs under this lnldb's rules are counted in a
 warning, because uploading a Workday export with them again would not skip them.
 
-**Taking the file's billing** (*Take the file's billing* on the check page,
-``--take-billing`` on the command line) is the cut-over of the move off the
-Treasurer's laptop. That database is a copy of production, so a bill or a
-multi-bill has the same id on both, and billing is stopped in production for the
-day, so the file is right. ``Loader.take_billing`` writes, before the ledger
-(entries link to multi-bills):
-
-* bills, multi-bills, their charges and the emails that sent them, with who and
-  which clients each went to and the kept invoices, over the rows with the same
-  id here, and made where there are none. A charge on one of those multi-bills
-  that the file does not have is removed. A bill here for another event than the
-  file's stops the import, since then this is not a copy. Bills and multi-bills
-  only here (made since the copy) are kept, and counted in a warning;
-* *No bill needed*, matched by event;
-* what billing wrote on each event (worktag, fund, Workday form, who filled it
-  in, *entered into Workday*, *LNL's own event*, SGA-funded, when its prices
-  froze), and its status: an event closed in the file and reviewed here is
-  closed, and one reopened in the file is reopened, through
-  ``events.workflow.move`` with nobody told, the close dated as in the file.
-  Any other difference of status is the events app's, and only listed;
-* each frozen price and its categories, on the same line of the same event. A
-  file from before categories were frozen leaves those as they are;
-* the history of those records, replacing what this database has of them, since
-  the laptop's history started as production's.
-
-Rows go in by ``update`` and ``bulk_create``, so no signal freezes prices again
-or sends anything. Their counts and sums are checked against ``totals.csv`` with
-the rest.
+**The file's billing is left out.** Its bills, multi-bills, their charges and
+emails, *No bill needed*, what billing wrote on events and frozen prices are read,
+so the file is whole, but never written: the bills here stay as they are, and the
+report says so. The one move off the Treasurer's laptop works this way, since
+production's bills are the right ones (decided 2026-12-17).
 
 ``finance/tests/books/v1/`` is a books file kept from format version 1, made of
 invented data. ``test_books_import.py`` imports it on every run: that test is the

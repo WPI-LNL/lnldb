@@ -69,7 +69,7 @@ from django.db import connection, transaction  # noqa: E402
 from events.models import BaseEvent  # noqa: E402
 
 NOT_MOVED = {'finance.billing', 'finance.multibilling', 'finance.multibillingcharge',
-             'finance.billingemail', 'finance.multibillingemail', 'finance.servicecolor'}
+             'finance.billingemail', 'finance.multibillingemail'}
 MARKER = re.compile(r'\[lnldb-import:real-events\] id=(\d+)')
 User = get_user_model()
 
