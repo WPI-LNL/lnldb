@@ -161,22 +161,6 @@ class WorkdayFormTests(ViewTestCase):
         self.assertContains(page, 'filled out by someone.')
 
 
-class WorkorderButtonTests(ViewTestCase):
-    def test_only_whoever_can_open_the_workorder_has_a_button_for_it(self):
-        """ My workorders has none for anyone, and a former member's My events none to a page that refuses them. """
-        event = event_at(State.CONFIRMED, contact=self.user)
-        LeadFactory.create(event=event, crew_chief=self.user)
-        workorder = reverse('events:pdf', args=[event.pk])
-        for page in (reverse('my:workorders'), reverse('my:events')):
-            response = self.client.get(page)
-            self.assertContains(response, event.event_name)
-            self.assertNotContains(response, workorder)
-        self.assertEqual(self.client.get(workorder).status_code, 403)
-        self.user.user_permissions.add(Permission.objects.get(codename='view_event_reports'))
-        self.assertContains(self.client.get(reverse('my:events')), workorder)
-        self.assertNotContains(self.client.get(reverse('my:workorders')), workorder)
-
-
 class QuoteAcceptedTests(ViewTestCase):
     def test_only_an_event_still_to_confirm_asks_to_be_confirmed(self):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=(

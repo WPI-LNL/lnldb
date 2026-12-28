@@ -84,7 +84,6 @@ class TimeOfDayTests(TestCase):
         self.assertEqual(crew.on_the_day(event, datetime.time(19, 0)), start - DAY / 24)
 
 
-@mock.patch('events.reminders.generate_pdfs_standalone', return_value=b'%PDF')
 class ReminderWithNoWayToGoTests(TestCase):
     """Slack is off in the tests, so nobody is on it unless the test says so."""
 
@@ -97,38 +96,38 @@ class ReminderWithNoWayToGoTests(TestCase):
     def wants(self, ways):
         UserPreferences.objects.update_or_create(user=self.chief, defaults={'cc_report_reminders': ways})
 
-    def test_slack_alone_and_not_on_slack_is_not_called_sent(self, pdf):
+    def test_slack_alone_and_not_on_slack_is_not_called_sent(self):
         self.wants('slack')
         with self.assertRaises(reminders.Unreachable):
             reminders.remind(self.chief, event=self.event)
         self.assertEqual((ReportReminder.objects.count(), mail.outbox), (0, []))
 
-    def test_slack_alone_and_on_slack_gets_no_email(self, pdf):
+    def test_slack_alone_and_on_slack_gets_no_email(self):
         self.wants('slack')
         with mock.patch('slack.api.lookup_user', return_value='U1'), \
                 mock.patch('slack.api.slack_post', return_value={'ok': True}) as post:
             self.assertTrue(reminders.remind(self.chief, event=self.event))
         self.assertEqual((post.call_count, mail.outbox), (1, []))
 
-    def test_both_ways_send_one_email(self, pdf):
+    def test_both_ways_send_one_email(self):
         self.wants('all')
         self.assertTrue(reminders.remind(self.chief, event=self.event))
         self.assertEqual(len(mail.outbox), 1)
 
-    def test_slack_failing_after_the_email_went_does_not_send_it_again(self, pdf):
+    def test_slack_failing_after_the_email_went_does_not_send_it_again(self):
         self.wants('all')
         with mock.patch('events.reminders.slack', side_effect=ValueError), self.assertLogs('events.reminders', 'ERROR'):
             self.assertEqual([jobs.report_reminders(), jobs.report_reminders()], ['1 reminder sent.', ''])
         self.assertEqual(len(mail.outbox), 1)
 
-    def test_nobody_to_send_to_is_said_and_tried_again(self, pdf):
+    def test_nobody_to_send_to_is_said_and_tried_again(self):
         get_user_model().objects.filter(pk=self.chief.pk).update(email='')
         self.chief.refresh_from_db()
         with self.assertRaises(reminders.Unreachable):
             reminders.remind(self.chief, event=self.event)
         self.assertFalse(ReportReminder.objects.exists())
 
-    def test_the_job_goes_on_past_them_and_counts_only_what_went(self, pdf):
+    def test_the_job_goes_on_past_them_and_counts_only_what_went(self):
         get_user_model().objects.filter(pk=self.chief.pk).update(email='')
         crew_row(tier='chief', person=person(email='other@example.com'), event=self.event)
         self.assertEqual(jobs.report_reminders(), '1 reminder sent.')
@@ -182,9 +181,8 @@ class ThatWeekTests(TestCase):
         self.assertEqual(sorted(signup.event.event_name for signup in row['coming']), ['Coming on 13', 'Coming on 7'])
 
 
-@mock.patch('events.signals.generate_pdfs_standalone', return_value=b'%PDF')
 class InviteOfANewEventTests(TestCase):
-    def test_its_times_are_in_utc(self, pdf):
+    def test_its_times_are_in_utc(self):
         """A new event still has the form's local times when it takes its group's crew. Written that way, the file would
         name a time zone it doesn't describe."""
         group = EventGroup.objects.create(name='Spring Weekend')

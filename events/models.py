@@ -1035,31 +1035,6 @@ class Event(BaseEvent):
         return self.cost_projection_total + self.cost_lighting_total \
             - self.discount_value + self.cost_sound_total + self.extras_total + self.oneoff_total
 
-    # Whether an attachment is tagged for each service, so a page can mark that service "file available".
-    @property
-    def attachment_for_lighting(self):
-        if self.lighting:
-            for a in self.attachments.all():
-                if self.lighting.service_ptr in a.for_service.all():
-                    return True
-        return False
-
-    @property
-    def attachment_for_sound(self):
-        if self.sound:
-            for a in self.attachments.all():
-                if self.sound.service_ptr in a.for_service.all():
-                    return True
-        return False
-
-    @property
-    def attachment_for_projection(self):
-        if self.projection:
-            for a in self.attachments.all():
-                if self.projection.service_ptr in a.for_service.all():
-                    return True
-        return False
-
     @property
     def categories(self):
         return {service.category for service in self.eventservices}
@@ -1620,7 +1595,7 @@ class Rental(models.Model):
 class Category(models.Model):
     """A kind of service: Lighting, Sound, Projection, Rigging, Power, Misc. Edited in the admin.
 
-    Code reads ``purpose``, never the name: the old 15% discount, what a 2012 event's extras are for, the workorder, and
+    Code reads ``purpose``, never the name: the old 15% discount, what a 2012 event's extras are for, and
     search on old events. Several may have the same one, so a category can be split without changing what an old event
     came to.
     """

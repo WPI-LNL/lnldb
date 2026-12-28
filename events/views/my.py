@@ -1,4 +1,4 @@
-"""The "My" pages (``/my/...``): a person's own workorders, events, clients, the hours of events they chief, office
+"""The "My" pages (``/my/...``): a person's own requests, events, clients, the hours of events they chief, office
 hours and the client's post-event survey. Their crew chief reports are in ``reports.py`` and their calls in ``crew.py``.
 
 Crew chief pages here check that the person is a crew chief of the event (``crew.chief_event``) rather than a permission, so a
@@ -44,8 +44,8 @@ def _led_by(user, eventid):
 
 
 @login_required
-def mywo(request):
-    """A client's workorders: the events of every client the person owns or is associated with, and the events
+def my_requests(request):
+    """A client's requests: the events of every client the person owns or is associated with, and the events
     they asked for or entered themselves. The latest come first, a page at a time over all of them, and each page sorts
     its own under the client's name. With more than one page, a client with nothing on this one is left out."""
     user = request.user
@@ -65,11 +65,11 @@ def mywo(request):
             mine.append(event)
     if page.has_other_pages():
         events = {name: rows for name, rows in events.items() if rows}
-    return render(request, 'mywo.html', {'events': events, 'page': page})
+    return render(request, 'my_requests.html', {'events': events, 'page': page})
 
 
 def _asked_or_entered(user):
-    """Which events someone asked for or entered themselves, for My workorders and My events, which list the same ones.
+    """Which events someone asked for or entered themselves, for My requests and My events, which list the same ones.
     Entering one counts only while they are a member (``perms.EventCreatorPermLogic``)."""
     return Q(submitted_by=user) | Q(contact=user) if user.is_lnl else Q(contact=user)
 
@@ -112,7 +112,7 @@ def myorgform(request):
 @login_required
 def myevents(request):
     """My events: what the person chiefed, the events of their clients, what they asked for or entered
-    (the same events as My workorders lists), and their hours. Reports
+    (the same events as My requests lists), and their hours. Reports
     still owed come first, by the same rule as Home's, each with its one gold button; the rest of what they chiefed is a
     quiet list. It, the hours and what they asked for are each a page at a time (``?page=``, ``?hours=``, ``?entered=``),
     and each client shows its newest events, with the rest on its own page."""

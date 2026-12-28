@@ -1098,7 +1098,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(response, '/login/?next=%s' % url, fetch_redirect_response=False)
         self.assertEqual([str(message) for message in get_messages(response.wsgi_request)], [])
         self.client.force_login(self.user)
-        self.assertNotContains(self.client.get(reverse("my:workorders")), 'Pat Example')
+        self.assertNotContains(self.client.get(reverse("my:requests")), 'Pat Example')
         # The emailed link still opens it, and says who filled it in
         self.assertContains(self.client.get(url, {'verification': event.workday_form_hash}), 'Pat Example')
 
@@ -1298,7 +1298,7 @@ class EventBasicViewTest(ViewTestCase):
         self.user.user_permissions.clear()
         self.e3.refresh_from_db()
         link = '%s?verification=%s' % (reverse("events:worktag-form", args=[self.e3.pk]), self.e3.workday_form_hash)
-        self.assertRedirects(self.client.post(link, dict(revised_data, worktag="1111-AB")), reverse("my:workorders"))
+        self.assertRedirects(self.client.post(link, dict(revised_data, worktag="1111-AB")), reverse("my:requests"))
 
 
 class EventListBasicViewTest(ViewTestCase):
@@ -1848,7 +1848,7 @@ class EventPageWordsTests(ViewTestCase):
         url = reverse('events:detail', args=[Event2019Factory.create(event_name="Spring Gala", approved=True).pk])
         self.assertNotContains(self.client.get(url), 'dropdown-toggle" type="button" data-bs-toggle="dropdown" '
                                                      'aria-expanded="false">More</button>')
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('add_raw_event', 'view_event_reports')))
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('add_raw_event', 'change_filmshowing')))
         self.assertContains(self.client.get(url), 'aria-expanded="false">More</button>')
 
     def test_the_requesters_phone_number_can_be_pressed(self):

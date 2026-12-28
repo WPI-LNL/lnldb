@@ -68,6 +68,12 @@ class ListTests(ViewTestCase):
         self.assertEqual({view.query['status']: view.perm for view in EVENT_VIEWS},
                          {status: which.perm for status, which in LISTS.items()})
 
+    def test_bills_are_offered_only_to_whoever_may_see_them(self):
+        page = reverse('events:list')
+        self.assertNotContains(self.client.get(page), 'eventselect')
+        self.user.user_permissions.add(Permission.objects.get(codename='view_event_billing'))
+        self.assertContains(self.client.get(page), 'Get bills')
+
     def test_dates_that_make_no_sense(self):
         for address, ask in ((reverse('cal:api-everything'), {}), (reverse('cal:api-public'), {})):
             for start in ('yesterday', '1' * 40, '2026-13-45', ''):

@@ -1,4 +1,4 @@
-"""Tests of a person's own pages under ``/my/``: My events, My calls, My organizations and the transfer of one, My workorders,
+"""Tests of a person's own pages under ``/my/``: My events, My calls, My organizations and the transfer of one, My requests,
 a crew chief's hours and report pages, a client's files and request for a new client, office hours, and the pages a
 requester has for their event."""
 import datetime
@@ -30,12 +30,12 @@ class MyViewTest(ViewTestCase):
         self.org2.associated_users.add(self.user)
 
     def test_my_wo_with_nothing_to_list(self):
-        page = self.client.get(reverse("my:workorders"))
+        page = self.client.get(reverse("my:requests"))
         self.assertContains(page, '<p class="lnl-empty">None yet.</p>', html=True)
         self.assertNotContains(page, '<thead')
 
     def test_my_wo_blank(self):
-        response = self.client.get(reverse("my:workorders"))
+        response = self.client.get(reverse("my:requests"))
         self.assertNotContains(response, self.e.event_name)
         # check that it starts with no events
 
@@ -43,7 +43,7 @@ class MyViewTest(ViewTestCase):
         self.e.org.add(self.org)
         self.e.save()
 
-        response = self.client.get(reverse("my:workorders"))
+        response = self.client.get(reverse("my:requests"))
         self.assertContains(response, self.e.event_name)
         # I am an org owner. I see my org's events
 
@@ -51,7 +51,7 @@ class MyViewTest(ViewTestCase):
         self.e.org.add(self.org2)
         self.e.save()
 
-        response = self.client.get(reverse("my:workorders"))
+        response = self.client.get(reverse("my:requests"))
         self.assertContains(response, self.e.event_name)
         # I am an org associate member. I see my org's events.
 
@@ -59,10 +59,10 @@ class MyViewTest(ViewTestCase):
         """ The events I submitted, while I am a member. """
         self.e.submitted_by = self.user
         self.e.save()
-        for page in ("my:workorders", "my:events"):
+        for page in ("my:requests", "my:events"):
             self.assertNotContains(self.client.get(reverse(page)), self.e.event_name)
         self.join()
-        for page in ("my:workorders", "my:events"):
+        for page in ("my:requests", "my:events"):
             self.assertContains(self.client.get(reverse(page)), self.e.event_name)
 
     def join(self):
@@ -76,14 +76,13 @@ class MyViewTest(ViewTestCase):
                 .org.add(self.org)
         self.e.org.add(self.org2)
         BaseEvent.objects.filter(pk=self.e.pk).update(datetime_start=now - timezone.timedelta(days=99))
-        first, last = (self.client.get(reverse("my:workorders"), {'page': number}) for number in (1, 2))
+        first, last = (self.client.get(reverse("my:requests"), {'page': number}) for number in (1, 2))
         self.assertContains(first, 'Show 49.')
         self.assertNotContains(first, 'Show 50.')
         self.assertContains(first, '?page=2')
         self.assertEqual(list(first.context['events']), [self.org.name])
         self.assertContains(last, 'Show 50.')
         self.assertContains(last, self.e.event_name)
-        self.assertNotContains(first, reverse('events:pdf', args=[first.context['page'][0].pk]))
 
     def test_my_wo_reads_every_clients_events_at_once(self):
         both = OrgFactory.create(name='Both hats', user_in_charge=self.user)
@@ -93,8 +92,8 @@ class MyViewTest(ViewTestCase):
             for _ in range(n):
                 client = OrgFactory.create(user_in_charge=self.user)
                 Event2019Factory.create(event_name='Shared show').org.add(client, both)
-        self.assertQueriesHold(reverse("my:workorders"), add)
-        listed = self.client.get(reverse("my:workorders")).context['events']
+        self.assertQueriesHold(reverse("my:requests"), add)
+        listed = self.client.get(reverse("my:requests")).context['events']
         self.assertEqual(len(listed['Both hats']), 5)
         self.assertEqual(sorted(len(events) for name, events in listed.items() if name != 'Both hats'), [0, 0, 0] + [1] * 5)
 
@@ -102,12 +101,12 @@ class MyViewTest(ViewTestCase):
         """ An officer enters it, and the client is who asked for it. """
         self.e.contact = self.user
         self.e.save()
-        self.assertContains(self.client.get(reverse("my:workorders")), self.e.event_name)
+        self.assertContains(self.client.get(reverse("my:requests")), self.e.event_name)
 
     def test_my_wo_says_which_day_the_event_is(self):
         start = timezone.make_aware(datetime.datetime(2025, 3, 1, 19))
         Event2019Factory.create(contact=self.user, datetime_start=start, datetime_end=start + datetime.timedelta(hours=2))
-        self.assertContains(self.client.get(reverse("my:workorders")), 'data-label="Date">Sat, Mar 1, 2025</td>')
+        self.assertContains(self.client.get(reverse("my:requests")), 'data-label="Date">Sat, Mar 1, 2025</td>')
 
     def test_my_calls_marks_the_films(self):
         kinds = EventKind.Purpose
@@ -357,7 +356,7 @@ class MyViewTest(ViewTestCase):
 
         # Check that we can add attachment ok
         self.assertRedirects(self.client.post(reverse("my:event-attach", args=[self.e.pk]), valid_data),
-                             reverse("my:workorders"))
+                             reverse("my:requests"))
 
     def test_orgs(self):
         # I see both orgs that I own and orgs I am a member of in My organizations
@@ -625,8 +624,8 @@ class RequesterPagesTests(ViewTestCase):
         self.assertContains(page, 'Events you requested or entered')
         self.assertContains(page, '<a href="%s">Requested Show</a>' % self.link)
 
-    def test_my_workorders_links_each_event(self):
-        self.assertContains(self.client.get(reverse('my:workorders')), '<a href="%s">Requested Show</a>' % self.link)
+    def test_my_requests_links_each_event(self):
+        self.assertContains(self.client.get(reverse('my:requests')), '<a href="%s">Requested Show</a>' % self.link)
 
     def test_the_event_page_links_no_profile_that_would_refuse_the_reader(self):
         """ A member's profile needs ``accounts.view_member``, which a client doesn't hold. """

@@ -31,8 +31,8 @@ Choose the crew chiefs
 
 Click the number of answers beside the call on `Crew wanted`. A call whose events are over is under `All calls`. For each
 department you see who ticked it, how many they ticked in all, what they wrote, how often they've been its crew chief,
-their trainings, and what else they're on that week. Pick one and click `Make crew chief`. For a group, they go on every event in it. Nobody is told unless you tick
-`Tell them now`, and the workorder isn't sent later either.
+their trainings, and what else they're on that week. Pick one and click `Make crew chief`. For a group, they go on every event in it. Nobody is told, then or later, unless
+you tick `Tell them now`.
 
 Make the slides for a meeting
 -----------------------------

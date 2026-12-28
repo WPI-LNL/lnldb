@@ -14,8 +14,11 @@ from .generators import Event2019Factory, OrgFactory, UserFactory, mark
 
 
 class ClientFilesPageTests(ViewTestCase):
+    def test_the_old_address_still_opens_it(self):
+        self.assertRedirects(self.client.get('/my/workorders/?page=2'), reverse('my:requests') + '?page=2', status_code=301)
+
     def test_a_client_file_is_marked_and_nobody_is_emailed(self):
-        """A file added from My workorders counts as the client's, goes back to My workorders and emails nobody, whoever
+        """A file added from My requests counts as the client's, goes back to My requests and emails nobody, whoever
         adds it. The event page's own files page emails the VP."""
         event = Event2019Factory.create(event_name="Spring concert", submitted_by=self.user)
         self.user.user_permissions.add(Permission.objects.get(codename='event_attachments'),
@@ -28,7 +31,7 @@ class ClientFilesPageTests(ViewTestCase):
                     'attachments-MAX_NUM_FORMS': 1000, 'attachments-0-for_service': '', 'attachments-0-note': '',
                     'attachments-0-attachment': SimpleUploadedFile('plot.txt', b'a stage plot')})
 
-        self.assertRedirects(post('my:event-attach'), reverse('my:workorders'))
+        self.assertRedirects(post('my:event-attach'), reverse('my:requests'))
         self.assertTrue(EventAttachment.objects.get(event=event).externally_uploaded)
         self.assertEqual(mail.outbox, [])
 

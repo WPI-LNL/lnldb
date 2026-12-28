@@ -234,7 +234,7 @@ AREAS = [
         Tab('My calls', 'my:calls', paths=('/my/calls/',) + CHECK_IN_PATHS),
         Tab('My events', 'my:events', paths=('/my/events/',)),
         Tab('My organizations', 'my:orgs', paths=('/my/orgs/',)),
-        Tab('My workorders', 'my:workorders', paths=('/my/workorders/',)),
+        Tab('My requests', 'my:requests', paths=('/my/requests/',)),
     ]),
     Area('events', 'Events', paths=('/db/events/', '/db/clients/', '/db/survey-dashboard/'), tabs=[
         Tab('Events', views=EVENT_VIEWS, carry=('from', 'to', 'projection'),

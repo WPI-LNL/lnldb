@@ -32,7 +32,7 @@ class HeaderTests(ViewTestCase):
         client, chief = someone(), someone()
         event.org.add(OrgFactory.create(user_in_charge=client))
         LeadFactory.create(event=event, crew_chief=chief)
-        self.assertContains(self.page(client, event), '&larr; My workorders')
+        self.assertContains(self.page(client, event), '&larr; My requests')
         self.assertContains(self.page(chief, event), '&larr; My events')
         self.assertNotContains(self.page(someone('view_events'), event), '&larr; My ')
 

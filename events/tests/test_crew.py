@@ -166,18 +166,6 @@ class PositionTests(Categories, TestCase):
         super().setUp()
         self.event = on_now()
 
-    def test_the_workorder_is_made_once_for_everyone_put_on_in_one_save(self):
-        people = [person(), person()]
-        for someone in people:
-            UserPreferences.objects.update_or_create(user=someone, defaults={'cc_add_subscriptions': ['email']})
-        with mock.patch('events.signals.generate_pdfs_standalone', return_value=b'%PDF') as made, \
-                self.captureOnCommitCallbacks(execute=True):
-            for someone in people:
-                crew_row(event=self.event, person=someone)
-        made.assert_called_once_with([self.event.pk])
-        self.assertEqual(sorted(message.to[0] for message in mail.outbox), sorted(p.email for p in people))
-        self.assertTrue(all(message.attachments[0][1] == b'%PDF' for message in mail.outbox))
-
     def test_the_events_chiefs(self):
         first, second = person(), person()
         position = crew_row(event=self.event, tier='chief', departments=[self.lighting])
@@ -265,7 +253,7 @@ class PositionTests(Categories, TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             crew_row(event=self.event, tier='chief', person=chief, leads=[self.lighting])
         self.assertEqual([(m.to, m.subject) for m in mail.outbox], [(['cc@example.com'], "You're a crew chief")])
-        self.assertEqual(len(mail.outbox[0].attachments), 2)  # the workorder and the calendar invite
+        self.assertEqual(len(mail.outbox[0].attachments), 1)  # the calendar invite
         self.assertIn('in charge of Lighting (lead)', mail.outbox[0].body)
         chief.preferences.cc_add_subscriptions = []
         chief.preferences.save()
@@ -279,12 +267,12 @@ class PositionTests(Categories, TestCase):
                 crew_row(event=self.event, tier='chief', person=person(email='cc@example.com'))
         self.assertEqual(len(self.event.chiefs), 1)
 
-    def test_assigned_crew_get_the_workorder_too(self):
+    def test_assigned_crew_get_an_invite_too(self):
         mail.outbox = []
         with self.captureOnCommitCallbacks(execute=True):
             position = crew_row(event=self.event, roles=['A1'], person=person(email='a1@example.com'))
         self.assertEqual([(m.to, m.subject) for m in mail.outbox], [(['a1@example.com'], "You're on the crew: A1")])
-        self.assertEqual(len(mail.outbox[0].attachments), 2)
+        self.assertEqual(len(mail.outbox[0].attachments), 1)
         self.assertNotIn('crew chief report', mail.outbox[0].body)
         position.call_time = self.event.datetime_start
         with self.captureOnCommitCallbacks(execute=True):

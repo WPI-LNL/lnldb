@@ -163,7 +163,7 @@ def event_list(request):
         'h2': which.title, 'cols': which.columns, 'hidden_cols': which.hidden, 'list_key': key,
         'terms': terms.all_terms(), 'term': request.GET.get('term', '').strip().upper() if term else '',
         'events': page,
-        'pdfurl_workorders': reverse('events:pdf-multi'), 'pdfurl_bills': reverse('events:bill-pdf-multi')}))
+        'pdfurl_bills': reverse('events:bill-pdf-multi') if request.user.has_perm('events.view_event_billing') else ''}))
 
 
 def old_list(status, calendar=False):

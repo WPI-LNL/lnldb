@@ -5,16 +5,13 @@
         }
         // Nothing to get until something is ticked. Asked again as the boxes open: back from a PDF, they are still ticked.
         function offer() {
-            $("#submitselect-workorders, #submitselect-bills").prop("disabled", !ticked());
+            $("#submitselect-bills").prop("disabled", !ticked());
         }
         $("#showselect").click(function(){
             $(".eventselect").toggleClass("d-none");
             offer();
         });
         $("input.eventselect").on("change", offer);
-        $("#submitselect-workorders").click(function(){
-            window.location.href = "{{pdfurl_workorders}}" + ticked() + "/";
-        });
         $("#submitselect-bills").click(function(){
             window.location.href = "{{pdfurl_bills}}" + ticked() + "/";
         });

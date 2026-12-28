@@ -10,7 +10,7 @@ names can only be measured against real names. Matching is
 deliberately ``iexact`` with nothing fuzzy about it (a filled box is the one
 nobody re-reads), so the interesting cases are all the ways a Treasurer writes
 a show's name into Workday that is not character-for-character what the
-workorder called it. Those cases cannot be invented; they have to be imported.
+event is called here. Those cases cannot be invented; they have to be imported.
 
 Where the data comes from
 -------------------------

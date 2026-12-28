@@ -67,8 +67,8 @@ class HomeTests(TestCase):
     def test_client_sees_only_their_requests(self):
         client = UserFactory.create(password='x', is_superuser=False)
         self.assertEqual(_keys(client), ['requests'])
-        # It opens their workorders, and nothing there asks for a new event
-        self.assertEqual(home.build(client)[0].more_label, 'My workorders')
+        # It opens their requests, and nothing there asks for a new event
+        self.assertEqual(home.build(client)[0].more_label, 'My requests')
 
     def test_a_client_sees_what_they_asked_for_and_what_their_client_has(self):
         client, org = UserFactory.create(password='x', is_superuser=False), OrgFactory.create()

@@ -215,7 +215,7 @@ class OrgViewTest(ViewTestCase):
         Event2019Factory(event_name="Off Show", state=State.CANCELLED).org.add(self.o1)
         Event2019Factory(event_name="On Show").org.add(self.o1)
         self.o1.associated_users.add(self.user)
-        for url in (reverse("orgs:detail", args=[self.o1.pk]), reverse("my:workorders"), reverse("my:events")):
+        for url in (reverse("orgs:detail", args=[self.o1.pk]), reverse("my:requests"), reverse("my:events")):
             page = self.client.get(url)
             self.assertContains(page, 'lnl-stack-table event-list', msg_prefix=url)
             # Its name is struck through by the row's class and the name's column (local_styles.css)

@@ -401,8 +401,7 @@ class EventPageQueryTests(ViewTestCase):
                 extra = Extra.objects.create(name='Hazer', cost=1, desc='', category=service.category)
                 event.extrainstance_set.create(extra=extra, quant=1)
                 LeadFactory.create(event=event, crew_chief=UserFactory.create(), departments=[service.category])
-        for url in (event.get_absolute_url(), reverse('events:services', args=[event.pk]),
-                    reverse('events:pdf', args=[event.pk]) + '?raw=1'):
+        for url in (event.get_absolute_url(), reverse('events:services', args=[event.pk])):
             with self.subTest(url=url):
                 self.assertQueriesHold(url, add)
 

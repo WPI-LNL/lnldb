@@ -2,14 +2,11 @@
 say. An officer can send one by hand, and a scheduled job sends them after each event (``events/jobs.py``)."""
 import logging
 
-from django.utils.text import slugify
-
 from accounts.models import UserPreferences
 from emails.generators import ReportReminderEmailGenerator
 from events.models import ReportReminder, get_host
 from events.reports import write_url
 from events.tell import slack
-from pdfs.views import generate_pdfs_standalone
 from slack.views import cc_report_reminder
 
 logger = logging.getLogger(__name__)
@@ -45,9 +42,7 @@ def _send(reminder, ways, report, hours):
     about = event or group
     emailed = on_slack = False
     if ways in ('email', 'all') and person.email:
-        attachments = [{'file_handle': generate_pdfs_standalone([event.pk]),
-                        'name': '%s.workorder.pdf' % slugify(event.event_name)}] if event is not None else []
-        ReportReminderEmailGenerator(reminder=reminder, attachments=attachments, context={
+        ReportReminderEmailGenerator(reminder=reminder, context={
             'about': about, 'event': event, 'report': report, 'hours': hours and event is not None,
             'write_url': write_url(event, group)}).send()
         emailed = True

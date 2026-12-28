@@ -64,7 +64,7 @@ Club details
 What the club is called on by the outside, and by the site's own mail, is one row in the admin (*Club details*,
 ``ClubDetails``): the club's address and each officer's, the lists the site emails, the phone, the street address, the
 links to the wiki, the website, the photos and Slack, and what Campus Police are asked to do on the authorization page.
-Bills, quotes, group documents, multi-bills, the BRF and FRRF PDFs, workorders, emails and pages all read it. A PDF
+Bills, quotes, group documents, multi-bills, the BRF and FRRF PDFs, emails and pages all read it. A PDF
 already kept is not drawn again.
 
 Python reads it with ``ClubDetails.load()`` and a template with ``{% club_details as club %}`` (``lnldb_tags``). Never type

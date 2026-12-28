@@ -11,7 +11,6 @@
 <p style="margin:0 0 16px;">{% if report %}Nobody's hours are in yet either.{% else %}Nobody's hours are in yet for <strong>{{ about }}</strong>.{% endif %} <a href="{{ base }}{% url 'my:hours-list' event.id %}">Enter your crew's hours</a>. They count towards being an active member.</p>
 {% endif %}
 {% if event %}
-<p style="margin:0 0 16px;">The event's workorder is attached.</p>
 {% include "emails/parts/event.html" %}
 {% endif %}
 {% endblock %}

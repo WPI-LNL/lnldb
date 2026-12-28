@@ -84,5 +84,5 @@ Everything `claudes-plan` adds, changes and removes compared with `master`, in s
 ## Removed
 - The old equipment inventory, Snipe checkout pages, MDM and software inventory
 - Workshops, Spotify requests, the Messages page and texts, Slack message reports
-- Everything that talked to RT, the workorder wizard and the API's token sign-in
+- Everything that talked to RT, the workorder wizard, workorder PDFs and the API's token sign-in
 - The public pages kept in the database, which are on the static website now

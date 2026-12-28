@@ -8,7 +8,6 @@ from unittest import mock
 from django.apps import apps
 from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
-from django.template.loader import render_to_string
 from django.test import TestCase
 from django.urls import reverse
 
@@ -70,15 +69,6 @@ class RenamedCategoryTests(Catalog, TestCase):
         for category, found in ((self.lighting, {self.old.pk, self.ancient.pk}), (self.power, {self.old.pk})):
             events = Events().apply_filters(Events().model().objects.all(), {'service': category.name})
             self.assertEqual({event.pk for event in events}, found)
-
-    def test_the_workorder_still_says_what_an_old_event_asked_for(self):
-        self.ancient.lighting_reqs = 'Two washes, please'
-        rename_every_category()
-        self.lighting.refresh_from_db()
-        page = render_to_string('pdf_templates/event-body.html', {
-            'event': self.ancient, 'service': Lighting.objects.get(pk=self.ancient.lighting_id)})
-        self.assertIn('Two washes, please', page)
-        self.assertIn('Hazer (x2)', page)
 
     def test_finance_calls_an_old_events_services_what_they_are_called_now(self):
         ServiceColor.objects.create(category=self.sound, color='#123456')

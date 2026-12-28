@@ -672,5 +672,5 @@ def _for_clients(user, now, allowed):
         requests = with_bills(BaseEvent.objects.filter(theirs, NOT_OFF, datetime_end__gte=now)).distinct()\
             .select_related('location').order_by('datetime_start')
         yield Section('requests', 'Your upcoming requests', requests[:10], total=requests.count(),
-                      more_url=reverse('my:workorders'), more_label='My workorders',
+                      more_url=reverse('my:requests'), more_label='My requests',
                       empty='You have no upcoming events with LNL.')

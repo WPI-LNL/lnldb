@@ -66,11 +66,8 @@ urlpatterns = [
     # Actual event pages
 
     re_path(r'^view/(?P<id>[0-9]+)/$', flow_views.viewevent, name="detail"),
-    re_path(r'^pdf/(?P<ids>\d+(,\d+)*)?/?$', pdf_views.generate_event_pdf_multi,
-        name="pdf-multi"),
     re_path(r'^bills-pdf/(?P<ids>\d+(,\d+)*)?/?$', pdf_views.generate_event_bill_pdf_multi,
         name="bill-pdf-multi"),
-    re_path(r'^view/(?P<id>[0-9]+)/pdf/$', pdf_views.generate_event_pdf, name="pdf"),
     re_path(r'^quote/(?P<id>[0-9]+)/$', pdf_views.view_quote, name="view-quote"),
     re_path(r'^new/$', mkedrm_views.eventnew, name="new"),
     re_path(r'^mk/$', RedirectView.as_view(pattern_name='events:new', permanent=True, query_string=True)),  # its address until 2026-12-17

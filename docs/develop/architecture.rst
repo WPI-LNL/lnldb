@@ -52,7 +52,7 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
      - Building and sending emails (``generators.py``), the letters officers edit on the site (``letters.py``), the
        preview of every email, and web versions of meeting notices.
    * - ``pdfs``
-     - Workorder, quote and bill PDFs.
+     - Quote, estimate and bill PDFs, and the projectionist list.
    * - ``slack``
      - Posting to Slack and the endpoint Slack calls.
    * - ``api``
@@ -77,7 +77,7 @@ From address to page
 
 - ``/db/...`` is the members' side: ``/db/events/``, ``/db/clients/``, ``/db/meetings/``, ``/db/finance/``, ``/db/analytics/``,
   ``/db/members/`` and so on. ``/db/`` itself is Home.
-- ``/my/...`` is a person's own pages (their events, workorders, Preferences).
+- ``/my/...`` is a person's own pages (their events, requests, Preferences).
 - ``/list/`` is the calendars, ``/films/`` the public films page, ``/api/`` the public API, ``/admin/`` Django's admin.
   Every API answer to a ``GET`` carries an ``ETag`` and ``Cache-Control: no-cache``, and a caller that sends the
   ``ETag`` back in ``If-None-Match`` gets a ``304`` with no body while the answer is the same and would be a ``200`` or

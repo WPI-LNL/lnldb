@@ -13,7 +13,7 @@ Words used here
 - **Client**: who the event is for. In code and URLs, an ``Organization`` (or org).
 - **Service**: something LNL charges for, at a level. Services belong to a **category** (Lighting, Sound, Projection,
   Rigging, Power, Misc). Categories are edited in the admin and can be called anything: what code needs to know about one is
-  its ``purpose`` (``Category.Purpose``), which the old discount, a 2012 event's extras, the workorder, and search on old
+  its ``purpose`` (``Category.Purpose``), which the old discount, a 2012 event's extras, and search on old
   events read. Migration 0104 filled it in from the names code used to look for. Several categories may have one purpose, so one can be split
   without changing what an old event came to. The last with a purpose keeps it, and one with a purpose can't be deleted.
 - **Extra**: an add-on to a service, such as a mirror ball, charged per item.
@@ -91,7 +91,7 @@ scheduled jobs and finance depend on exactly these.
 **Every change goes through** ``events.workflow.move``, which checks the move exists and writes a ``StatusChange`` (who,
 when, from, to, why). Each move has its own permission; ``workflow.MOVES`` is the table. ``events/views/steps.py`` has
 the pages, and ``steps.buttons`` decides what the event page offers: the likely next step as a button, and the unusual
-ones (Reopen, Cancel, going back a step) under *More*, with the workorder PDF, 25Live, the picture for calls and slides,
+ones (Reopen, Cancel, going back a step) under *More*, with 25Live, the picture for calls and slides,
 attaching it to a film showing or making one from it, and Duplicate. Someone *More*
 would hold nothing for is not shown it (``_more_links`` in ``views.flow`` and ``steps.buttons``). Warnings (no payer and no client, a missing report,
 an event that isn't over, a bill that isn't paid) never stop a move. Some ask for a reason. An empty payer means the
@@ -242,7 +242,7 @@ against trainings. Code reads the tier and the department, never a role.
 
 - Officers and any of the event's chiefs change the whole crew (``events.assign_positions``), on the *Edit crew* page.
 - A chief can be ticked as the **lead** of their row's department. It is only a label, shown on the Crew tab, the
-  event list, the meeting page and the workorder, to say who is in charge of that department. There is no limit, but
+  event list and the meeting page, to say who is in charge of that department. There is no limit, but
   saving warns when a department has two leads (``crew.double_leads``).
 - A new row starts as a crew chief.
 - *Needs a chief* (``crew.chief_gaps``, ``lists.needs_chief``) means the event has no chief, books a department no chief
@@ -250,7 +250,7 @@ against trainings. Code reads the tier and the department, never a role.
   (``crew.coming_chiefs``), so the event needs one again. The event page, the list and the daily email all use it.
 - The crew of a group is copied to each of its events. A later change to the group's person follows to the events that
   still had the old one and aren't closed, canceled or declined. Someone already in that department of an event's own crew keeps their own row there.
-- Being put on an event's crew sends chiefs and assigned crew alike an email with the workorder and a calendar invite, a
+- Being put on an event's crew sends chiefs and assigned crew alike an email with a calendar invite, a
   Slack message, or both, as their preferences say (``events/signals.py``). A place on a group's crew is one short
   message. A second row for the same person (another department) sends nothing more.
 
@@ -440,7 +440,7 @@ When, where and who
 
 **Times.** Every event has a date. While *Time not known yet* is ticked (``time_unknown``), the stored start and end are
 the whole day, so the date and times can't disagree and every filter by date still finds the event. Pages say "time
-TBD" (``BaseEvent.datetime_nice``), and so do emails, workorders and bills; calendars and feeds show it all day, and the
+TBD" (``BaseEvent.datetime_nice``), and so do emails and bills; calendars and feeds show it all day, and the
 website's API says ``time_unknown``.
 *Setup complete by* is optional, for when a client gives a real deadline. LNL's own setup is an occurrence.
 
@@ -554,7 +554,7 @@ loaded isn't read again, so nothing that goes on to change an event's lines may 
 **The services page** (``views/lines.services``, ``forms.ServicesForm``, ``docs/plans/services-editor.md``) edits an
 event's services, the answers to each one's questions (``ServicePrompt``, ``ServiceAnswer``) and its extras in one
 place, a card for each category the price list offers something in or the event has something booked in. A card has the services booked in it, dragged into
-order (``static/js/line_order.js`` fills hidden order boxes, kept on save; quotes, bills and workorders follow
+order (``static/js/line_order.js`` fills hidden order boxes, kept on save; quotes and bills follow
 ``ServiceInstance.order``), a button that adds a service in that category, and the category's extras
 (``Extra.category``) folded away. The cards are listed at the left like the event form's parts (``ServicesForm.parts``
 counts each one's boxes that need fixing), and a booked service is taken off with the X at its end (``formset_rows.js``,
@@ -669,10 +669,10 @@ interactive quote, may come later.
 Services, sub-rentals and costs
 -------------------------------
 
-Services are dragged into order on the services page; quotes, bills and workorders follow it. A service can have
+Services are dragged into order on the services page; quotes and bills follow it. A service can have
 questions for the client (``ServicePrompt``, edited on the service in the admin), answered on the services page with a
 box for notes. The notes are drawn with the ``notes`` markdown style (``MARKDOWN_DEUX_STYLES`` in settings), where a new
-line is kept and a bare link is clickable, on the event page and the workorder. Sub-rentals (gear LNL hires in) don't record
+line is kept and a bare link is clickable, on the event page. Sub-rentals (gear LNL hires in) don't record
 which company they come from: the vendor list was removed (migration 0084).
 
 Officers who can see billing see *Costs from finance* on a group's page, and on an event's when they can't open the subledger: what has
@@ -925,8 +925,7 @@ list, calendar, feeds and API, and stays on members' pages and calendar, marked 
 ``visible_to(user, events)`` filters a list (only the Public ones for someone without ``events.view_events``),
 ``public(events)`` is what a page with no login may show, and
 ``can_view(user, event)`` is the rule for one event's page, and for anything that shows the same details, such as
-its calendar file and its workorder PDF (which also takes ``events.view_event_reports``;
-``pdfs.views.check_can_view_workorder``). A permission to change events works on
+its calendar file. A permission to change events works on
 the ones the person can see, so a view that changes one asks both, and so do its bill, quotes and estimates. Changing a
 group or its crew, reviewing it, duplicating it or sending its documents takes seeing every event in it
 (``groups.sees_all``).
@@ -999,7 +998,7 @@ Pages
      - Clients: list, page, forms, transfers, billing checks
      - ``views/orgs.py``
    * - ``/my/...``
-     - A person's own events, workorders, clients, reports, hours, office hours, and the client's survey
+     - A person's own events, requests, clients, reports, hours, office hours, and the client's survey
      - ``views/my.py``, ``views/reports.py``, ``views/orgs.py``
    * - ``/list/``
      - The public event list, the ``.ics`` feed, and the calendar JSON
@@ -1091,8 +1090,7 @@ An event's files (``EventAttachment``) are private. They are stored under a rand
 (``data/storage.py``), and ``flow.download_attachment`` sends one, under the name it was uploaded with, to anyone who
 can see the event. Deleting or replacing a file removes it from the server too. A row can hold a link to something kept in
 SharePoint or Google Drive instead of a file, and a note. Files tagged before with the services they are for
-(``for_service``) keep the tags, and the workorder still says "file available" under those services, but the Edit
-files page no longer asks, and nothing shows them on the event page.
+(``for_service``) keep the tags, but the Edit files page no longer asks, and nothing shows them on the event page.
 
 A copy of an event made with its files gets copies of all of them, so deleting one event's leaves the other's.
 ``events.event_images`` is a permission from before, given to crew and clients on their own events, and nothing checks
@@ -1113,8 +1111,7 @@ the ticks of saved ones but never changes them, so saving it can't undo a tick m
 way says "Not saved yet" on its line; one that fails or takes over 15 seconds goes back. While the phone is offline, or
 a fetch fails, a warning over the list says ticks may not save and the list may be out of date, until a fetch works
 again. Ticking is not kept in the event's history, because it changes so much while the crew pulls; editing the whole
-list (``files.edit_pull_list``) is. The list is on the last page of the workorder PDF, split the same way, with the
-schedule and who does what. A duplicate gets the list, unticked, and `Copy from another event`
+list (``files.edit_pull_list``) is. A duplicate gets the list, unticked, and `Copy from another event`
 (``files.copy_pull_list``, ``copying.copy_pull_list``) adds any event's list the person can see to this one's, unticked,
 after the lines it has.
 

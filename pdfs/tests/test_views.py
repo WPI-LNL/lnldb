@@ -1,4 +1,4 @@
-"""The PDF pages: workorders, bills, quotes and credits, alone and several in one file, who may open them, which
+"""The PDF pages: bills, quotes and credits, alone and several in one file, who may open them, which
 files a page may pull in, and how many queries they take."""
 import contextlib
 import datetime
@@ -37,7 +37,6 @@ class CreditTests(TestCase):
         self.assertIn('-$25.00', html)
         self.assertNotIn('$-', html)
 
-
     def test_it_names_the_requester_the_worktag_and_who_made_it(self):
         """#754. Only an officer's name is printed as its maker, never the client reading it."""
         requester = UserFactory.create(first_name='Riley', last_name='Requester')
@@ -52,10 +51,6 @@ class CreditTests(TestCase):
 class LinkTests(TestCase):
     """ The pictures a PDF may hold: the site's own files, and nothing someone typed a link to. """
 
-    def test_a_picture_from_elsewhere_is_left_out_of_the_workorder(self):
-        event = Event2019Factory.create(event_name='Show', description='![plot](http://example.invalid/plot.png)')
-        self.assertTrue(views.generate_pdfs_standalone([event.pk]).startswith(b'%PDF'))
-
     def test_only_files_of_the_site_are_found(self):
         self.assertTrue(views.link_callback('/static/img/pdf-lnl-logo.png', ''))
         upload = settings.MEDIA_URL + default_storage.save('photo.png', ContentFile(b'picture'))
@@ -66,10 +61,9 @@ class LinkTests(TestCase):
 
     def test_a_file_is_not_found_by_where_it_is_on_the_server(self):
         """ Only ``/static/`` addresses are drawn: a path beside the site's code is not one. """
-        for description, pictures in (('/static/img/pdf-lnl-logo.png', 1), ('static/img/pdf-lnl-logo.png', 0)):
-            event = Event2019Factory.create(event_name='Show', description='![logo](%s)' % description)
-            pdf = PdfReader(BytesIO(views.generate_pdfs_standalone([event.pk])))
-            self.assertEqual(sum(len(page.images) for page in pdf.pages), pictures, description)
+        for address, pictures in (('/static/img/pdf-lnl-logo.png', 1), ('static/img/pdf-lnl-logo.png', 0)):
+            pdf = PdfReader(views._xhtml2pdf('<p>Logo <img src="%s"></p>' % address))
+            self.assertEqual(sum(len(page.images) for page in pdf.pages), pictures, address)
 
     def test_a_picture_is_drawn_wherever_the_site_was_started_from(self):
         with tempfile.TemporaryDirectory() as elsewhere, contextlib.chdir(elsewhere):
@@ -132,33 +126,6 @@ class PdfViewTest(TestCase):
         Rental.objects.create(event=self.e5, name="rental lights", cost=43, quantity=4, rental_fee_applied=True)
         Rental.objects.create(event=self.e5, name="rental transportation", cost=72, quantity=1, rental_fee_applied=False)
 
-
-    def test_get_category_data(self):
-        event_data = {
-            'event': self.e,
-            'is_event2019': False,
-            'has_crew_sheet': False,
-            'pull_places': [],
-        }
-        response = views.get_category_data(self.e)
-        self.assertEqual(response, event_data)
-
-        # New events
-        event_data = {
-            'event': self.e3,
-            'is_event2019': True,
-            'has_crew_sheet': False,
-            'pull_places': [],
-            'categories_data': [
-                {
-                    'category': self.category,
-                    'serviceinstances_data': [{'attachment': False, 'serviceinstance': self.lighting}]
-                }
-            ]
-        }
-        response = views.get_category_data(self.e3)
-        self.assertEqual(response, event_data)
-
     def test_get_extras(self):
         event_data = {
             'event': self.e,
@@ -178,23 +145,6 @@ class PdfViewTest(TestCase):
 
         response = views.get_quote_data(self.e4)
         self.assertEqual(list(response['extras'][self.category]), [self.extra_instance])
-
-    def test_event_pdf(self):
-        response = self.client.get(reverse('events:pdf', args=[self.e.pk]))
-        self.assertEqual(response.status_code, 200)
-
-        # Test with new "2019" Events
-        response = self.client.get(reverse('events:pdf', args=[self.e3.pk]))
-        self.assertEqual(response.status_code, 200)
-
-        # If passed "raw" parameter, display as HTML
-        html_response = self.client.get(reverse('events:pdf', args=[self.e.pk]), {'raw': True})
-        self.assertEqual(html_response.status_code, 200)
-        self.assertContains(html_response, "WPI Lens and Lights Workorder")
-
-    def test_a_workorder_with_nothing_booked_has_no_empty_event_type(self):
-        self.assertContains(self.client.get(reverse('events:pdf', args=[self.e3.pk]), {'raw': True}), '>\n                        Service\n')
-        self.assertNotContains(self.client.get(reverse('events:pdf', args=[self.e4.pk]), {'raw': True}), '>\n                        Service\n')
 
     def test_an_old_style_bill_has_no_heading_over_nothing(self):
         """A client reads it: no None for a worktag nobody gave, and no Overview with nothing under it."""
@@ -271,22 +221,6 @@ class PdfViewTest(TestCase):
         # test with the new template
         self.assertIsNotNone(views.generate_event_bill_pdf_standalone(event=self.e5))
 
-    def test_pdf_multi(self):
-        response = self.client.get(reverse('events:pdf-multi', args=["%s,%s" % (self.e.pk, self.e2.pk)]))
-        self.assertEqual(response.status_code, 200)
-
-        # Test with no ids
-        response = self.client.get(reverse('events:pdf-multi'))
-        self.assertEqual(response.content, b"Should probably give some ids to return pdfs for.")
-
-        # Test with "2019" event
-        response = self.client.get(reverse('events:pdf-multi', args=["%s,%s" % (self.e3.pk, self.e4.pk)]))
-        self.assertEqual(response.status_code, 200)
-
-        # A number too long to be an event's
-        response = self.client.get(reverse('events:pdf-multi', args=['9' * 30]))
-        self.assertEqual(response.status_code, 404)
-
     def test_an_old_invoice_made_without_a_request_has_the_sites_address(self):
         """ As when it is attached to an email. """
         self.e4.state = 'reviewed'
@@ -303,11 +237,15 @@ class PdfViewTest(TestCase):
         response = self.client.get(reverse('events:bill-pdf-multi'))
         self.assertEqual(response.content, b"Should probably give some ids to return pdfs for.")
 
+        # A number too long to be an event's
+        response = self.client.get(reverse('events:bill-pdf-multi', args=['9' * 30]))
+        self.assertEqual(response.status_code, 404)
+
         # Test with "2019" event
         response = self.client.get(reverse('events:bill-pdf-multi', args=["%s,%s" % (self.e3.pk, self.e4.pk)]))
         self.assertEqual(response.status_code, 200)
 
-        # The bills of both looks in one PDF, then the workorders of the same events
+        # The bills of both looks in one PDF
         every = ["%s,%s,%s,%s,%s" % (self.e.pk, self.e2.pk, self.e3.pk, self.e4.pk, self.e5.pk)]
         drawn = []
 
@@ -322,17 +260,6 @@ class PdfViewTest(TestCase):
         for event in (self.e, self.e2, self.e3, self.e4):
             self.assertIn(event.event_name, text)
         self.assertEqual((len(drawn), self.e5.event_name in drawn[0]), (1, True))
-        response = self.client.get(reverse('events:pdf-multi', args=every))
-        self.assertEqual(response.status_code, 200)
-
-        pdf = PdfReader(BytesIO(response.content))
-        text = ''.join(page.extract_text() for page in pdf.pages)
-        self.assertTrue("First Test Event" in text)
-        self.assertTrue("Other Test Event" in text)
-        self.assertTrue("First 2019 Test Event" in text)
-        self.assertTrue("Another 2019 Test Event" in text)
-        self.assertTrue("New Discounts Test" in text)
-
     def test_a_rental_with_no_fee_is_still_on_the_bill(self):
         url = reverse('events:bills:pdf', args=[self.e5.pk]) + '?raw=1'
         for percent, charged in ((10, True), (0, False)):
@@ -369,45 +296,22 @@ class PdfViewTest(TestCase):
 
     def test_multi_pdfs_need_a_login(self):
         self.client.logout()
-        for name in ('events:pdf-multi', 'events:bill-pdf-multi'):
-            url = reverse(name, args=[str(self.e.pk)])
-            response = self.client.get(url)
-            self.assertEqual(response.status_code, 302)
-            self.assertIn('login', response.url)
+        response = self.client.get(reverse('events:bill-pdf-multi', args=[str(self.e.pk)]))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('login', response.url)
 
     def test_multi_pdfs_with_no_such_event(self):
-        for name in ('events:pdf-multi', 'events:bill-pdf-multi'):
-            self.assertEqual(self.client.get(reverse(name, args=['999998,999999'])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('events:bill-pdf-multi', args=['999998,999999'])).status_code, 404)
 
     def test_multi_pdfs_take_so_many_events(self):
         """ As many as the event list shows on a page, and some over. The same event twice counts once. """
         many = ','.join(str(self.e3.pk + n) for n in range(views.MOST_AT_ONCE + 1))
-        for name in ('events:pdf-multi', 'events:bill-pdf-multi'):
-            self.assertEqual(self.client.get(reverse(name, args=[many])).status_code, 400)
+        self.assertEqual(self.client.get(reverse('events:bill-pdf-multi', args=[many])).status_code, 400)
         again = ','.join([str(self.e3.pk)] * (views.MOST_AT_ONCE + 1))
-        self.assertEqual(self.client.get(reverse('events:pdf-multi', args=[again])).status_code, 200)
-
-    def test_pdf_multi_asks_what_each_workorder_asks(self):
-        url = reverse('events:pdf-multi', args=["%s,%s" % (self.e3.pk, self.e4.pk)])
-        type(self.e3).objects.filter(pk__in=[self.e3.pk, self.e4.pk]).update(visibility='members')
-        self.log_in_with('view_event')
-        self.assertEqual(self.client.get(url).status_code, 403)
-        self.log_in_with('view_events', 'view_event_reports')
-        self.assertEqual(self.client.get(url).status_code, 200)
-
-    def test_a_hidden_events_workorder_is_only_for_those_who_may_see_the_event(self):
-        """A member may read the workorders of listed events, but a hidden event's only with ``view_hidden_event``."""
-        type(self.e3).objects.filter(pk=self.e3.pk).update(visibility='officers')
-        url = reverse('events:pdf', args=[self.e3.pk])
-        self.log_in_with('view_events', 'view_event_reports')
-        self.assertEqual(self.client.get(url).status_code, 403)
-        multi = reverse('events:pdf-multi', args=["%s,%s" % (self.e3.pk, self.e4.pk)])
-        self.assertEqual(self.client.get(multi).status_code, 403)
-        self.log_in_with('view_events', 'view_event_reports', 'view_hidden_event')
-        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.get(reverse('events:bill-pdf-multi', args=[again])).status_code, 200)
 
     def test_a_hidden_events_bill_is_only_for_those_who_may_see_the_event(self):
-        """ The same goes for its bill, and the quotes that were kept. """
+        """ Its bill, and the quotes that were kept, need ``view_hidden_event`` too. """
         type(self.e3).objects.filter(pk=self.e3.pk).update(visibility='officers')
         document = documents.keep(self.e3, Document.Kind.QUOTE, b'%PDF-1.4', 10)
         pages = [reverse('events:bills:pdf', args=[self.e3.pk]), reverse('events:bill-pdf-multi', args=[str(self.e3.pk)]),
@@ -513,30 +417,6 @@ class QueryTests(ViewTestCase):
         self.assertContains(page, 'Pat Current (license expired)')
         self.assertContains(page, 'Pat Retired')
         self.assertNotContains(page, 'Pat Retired (license')
-
-    def test_workorders_in_one_pdf(self):
-        """Each with a service, a crew chief in a department, a pull list line and a client."""
-        from events.models import Position, PositionArea, PullItem
-        service, client = ServiceFactory(longname='Test Service'), OrgFactory.create()
-
-        def workorder():
-            event = Event2019Factory.create(contact=self.user)
-            event.org.add(client)
-            ServiceInstance.objects.create(service=service, event=event)
-            chief = Position.objects.create(event=event, person=UserFactory.create(), tier=Position.CHIEF)
-            PositionArea.objects.create(position=chief, category=service.category)
-            PullItem.objects.create(event=event, item='Cable', quantity=2)
-            return str(event.pk)
-
-        def count(ids):
-            with CaptureQueriesContext(connection) as queries:
-                response = self.client.get(reverse('events:pdf-multi', args=[','.join(ids)]), {'raw': 1})
-                self.assertEqual(response.status_code, 200)
-            self.assertContains(response, 'Cable', count=len(ids))
-            return len(queries)
-        ids = [workorder() for _ in range(5)]
-        count(ids[:2])  # the first look fills Django's own caches
-        self.assertEqual(count(ids), count(ids[:2]))
 
     def test_the_projectionist_list_leaves_out_a_deactivated_account(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))

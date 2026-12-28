@@ -1,5 +1,5 @@
-"""Files on an event: links, who may change which, the pull list and copying one, the workorder that ends with it,
-and what a copy of the event keeps."""
+"""Files on an event: links, who may change which, the pull list and copying one, and
+what a copy of the event keeps."""
 import io
 from unittest import mock
 
@@ -8,7 +8,6 @@ from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from PIL import Image
-from pypdf import PdfReader
 
 from data.tests.util import ViewTestCase
 from events import copying
@@ -237,30 +236,6 @@ class FileTests(ViewTestCase):
         row = PullItem.objects.get()
         self.assertEqual(self.client.post(reverse('events:pull-list-pulled', args=[self.event.pk, row.pk]),
                                           {'pulled': '1'}).status_code, 403)
-
-    def test_the_workorder_ends_with_them(self):
-        self.user.is_superuser = True
-        self.user.save()
-        workorder = reverse('events:pdf', args=[self.event.pk]) + '?raw=1'
-        self.assertNotContains(self.client.get(workorder), 'Pull list')
-        PullItem.objects.create(event=self.event, quantity=4, item='XLR, 25 ft')
-        crew_row(event=self.event, roles=['A1'])
-        self.event.occurrences.create(name='Strike', start=self.event.datetime_end, end=self.event.datetime_end)
-        page = self.client.get(workorder)
-        for words in ('XLR, 25 ft', 'A1', 'Wanted', 'Strike'):
-            self.assertContains(page, words)
-        drawn = PdfReader(io.BytesIO(self.client.get(reverse('events:pdf', args=[self.event.pk])).content))
-        self.assertIn('XLR, 25 ft', drawn.pages[-1].extract_text())
-
-    def test_a_workorder_for_an_event_with_no_times(self):
-        self.user.is_superuser = True
-        self.user.save()
-        self.event.time_unknown = True
-        self.event.save()
-        page = self.client.get(reverse('events:pdf', args=[self.event.pk]) + '?raw=1')
-        self.assertContains(page, 'time TBD')
-        self.assertNotContains(page, 'midnight')
-        self.assertNotContains(page, '11:59')
 
     def test_copied_with_the_files(self):
         PullItem.objects.create(event=self.event, item='Lift', pulled=True)

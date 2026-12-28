@@ -6,7 +6,7 @@
 
 {% block title %}{{event}} | Lens and Lights at WPI{% endblock %}
 {% block page_head_class %}lnl-event-head{% endblock %}
-{% block page_back %}{% if perms.events.view_events %}{% back_to_tab %}{% elif as_client %}<a class="lnl-page-back" href="{% url 'my:workorders' %}">&larr; My workorders</a>{% else %}<a class="lnl-page-back" href="{% url 'my:events' %}">&larr; My events</a>{% endif %}{% endblock %}
+{% block page_back %}{% if perms.events.view_events %}{% back_to_tab %}{% elif as_client %}<a class="lnl-page-back" href="{% url 'my:requests' %}">&larr; My requests</a>{% else %}<a class="lnl-page-back" href="{% url 'my:events' %}">&larr; My events</a>{% endif %}{% endblock %}
 {% block page_title %}
     {% if event.icon %}<span class="bi bi-{{ event.icon }} me-2" aria-hidden="true"></span>{% endif %}{{ event }}
     <span class="lnl-status lnl-status-{{ next_step.0 }}">{% if event.cancelled %}<span class="bi bi-slash-circle" aria-hidden="true"></span>{% endif %}{% if event.costs_billed %}Canceled · {% endif %}{{ event.status }}</span>

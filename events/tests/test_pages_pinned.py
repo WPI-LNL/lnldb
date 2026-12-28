@@ -51,8 +51,6 @@ class MoreMenuTests(Pinned):
         event = self.event(event_id=4242)
         self.assertHTMLEqual(self.menu(event), '''
             <ul class="dropdown-menu dropdown-menu-end">
-            <li><a class="dropdown-item" href="/db/events/view/{pk}/pdf/">
-                <i class="bi bi-file-earmark-pdf me-2" aria-hidden="true"></i>Workorder PDF</a></li>
             <li><a class="dropdown-item" target="_blank" rel="noopener"
                    href="https://25live.collegenet.com/pro/wpi#!/home/event/4242/details">
                 <i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>Open in 25Live

@@ -19,7 +19,7 @@ Each area of the site is its own Django app:
 | `access` | Card access: who holds which level and until when, temp IDs and cards, and the lockbox's key rings |
 | `meetings` | Meetings, attendance, minutes, meeting notices and crew lists |
 | `projection` | Projectionists, their licenses, and film showings |
-| `emails`, `pdfs`, `slack` | Sending emails, drawing PDFs (workorders, quotes, bills) and posting to Slack |
+| `emails`, `pdfs`, `slack` | Sending emails, drawing PDFs (quotes, bills) and posting to Slack |
 | `api` | Public, read-only data for the club's website |
 | `devices` | Shared laptop passwords and who looked them up |
 | `data`, `helpers` | What the whole site shares: menus, search, template tags, scheduled jobs, file storage, test helpers |

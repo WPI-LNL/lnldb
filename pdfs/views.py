@@ -1,8 +1,8 @@
-"""PDFs: event workorders, estimates, quotes and bills, and the projectionist list.
+"""PDFs: estimates, quotes and bills, and the projectionist list.
 
-Two engines draw them. xhtml2pdf draws workorders, the projectionist list and old-style bills. WeasyPrint draws bills
-on the new discount system (the 2025 invoice), the first page of a group's estimate or quote, and finance's multi-bills
-through ``write_weasyprint_pdf``. An event's estimate or quote is drawn like its bill, on the same engine. Most tests
+Two engines draw them. xhtml2pdf draws the projectionist list and old-style bills. WeasyPrint draws bills on the new
+discount system (the 2025 invoice), the first page of a group's estimate or quote, and finance's multi-bills through
+``write_weasyprint_pdf``. An event's estimate or quote is drawn like its bill, on the same engine. Most tests
 mock WeasyPrint, which needs cairo and pango; two of this app's own draw with it, and pass only where it works (CI).
 """
 import datetime
@@ -32,8 +32,8 @@ except ModuleNotFoundError:
     from weasyprint.fonts import FontConfiguration
 from pypdf import PdfWriter
 
-from events import crew, pricing
-from events.models import BaseEvent, Event2019, EventRules, Quote, rows_of, with_2012
+from events import pricing
+from events.models import BaseEvent, Event2019, EventRules, Quote, rows_of
 from events.visibility import can_view
 from helpers.challenges import still_here
 from helpers.util import row_ids
@@ -102,35 +102,6 @@ def generate_pdf(context, template, request):
         return HttpResponse(html)
 
     return HttpResponse(_xhtml2pdf(html).getvalue(), content_type='application/pdf')
-
-
-def workorders_data(events):
-    """``get_category_data`` for several events, with everything their workorders draw loaded at once."""
-    events = with_2012(events)
-    prefetch_related_objects(
-        events, 'location__building', 'contact', 'org__user_in_charge', 'attachments__for_service', 'pull_list__source',
-        'occurrences__location', 'positions__person', 'positions__areas__category', 'extrainstance_set__extra__category',
-        'serviceinstance_set__service__category', 'serviceinstance_set__answers__prompt')
-    return [get_category_data(event) for event in events]
-
-
-def get_category_data(event):
-    """What an event's PDF draws: its services grouped by category, whether it has a crew sheet, and its pull list by
-    place."""
-    is_event2019 = isinstance(event, Event2019)
-    event_data = {
-        'event': event,
-        'is_event2019': is_event2019,
-        'has_crew_sheet': any(rows.exists() for rows in (event.positions, event.occurrences, event.pull_list)),
-        'pull_places': crew.pull_list_by_place(event),
-    }
-    if is_event2019:
-        attached = {service.pk for attachment in event.attachments.all() for service in attachment.for_service.all()}
-        event_data['categories_data'] = [{'category': category, 'serviceinstances_data': [
-            {'serviceinstance': line, 'attachment': line.service_id in attached}
-            for line in event.serviceinstance_set.all() if line.service.category_id == category.pk]}
-            for category in crew.booked(event)]
-    return event_data
 
 
 def _category_shares(categories, of):
@@ -211,13 +182,6 @@ def generate_projection_pdf(request):
     return generate_pdf(data, 'pdf_templates/projection.html', request)
 
 
-def check_can_view_workorder(user, event):
-    """Refuse (403) anyone who may not see this event's workorder: it shows what the event's page shows, so a hidden
-    event's needs ``view_hidden_event`` or a tie to it too (``events.visibility.can_view``)."""
-    if not user.has_perm('events.view_event_reports', event) or not can_view(user, event):
-        raise PermissionDenied
-
-
 def check_can_view_bill(user, event):
     """Refuse (403) anyone who may not see this event, or its bill. Before approval that takes ``events.bill_event`` too."""
     if not user.has_perm('events.view_event_billing', event) or not can_view(user, event):
@@ -236,19 +200,6 @@ def get_events_or_404(ids):
     if not events:
         raise Http404("Could not find any matching events.")
     return events
-
-
-@login_required
-def generate_event_pdf(request, id):
-    """An event's workorder as a PDF, for the crew: a page for each category of service with its details and requests, then
-    one with the schedule, who does what and the pull list, if it has any."""
-    event = get_object_or_404(BaseEvent, pk=id)
-    check_can_view_workorder(request.user, event)
-    data = {'events_data': workorders_data([event])}
-
-    resp = generate_pdf(data, 'pdf_templates/events.html', request)
-    resp['Content-Disposition'] = 'inline; filename="%s.pdf"' % slugify(event.event_name)
-    return resp
 
 
 def document_word(event, estimate=False):
@@ -401,31 +352,6 @@ def generate_event_bill_pdf_standalone(event, request=None, return_stream=False)
     """An event's bill as PDF bytes, without a response."""
     pdf_file = _event_pdf(event, request=request)
     return pdf_file if return_stream else pdf_file.getvalue()
-
-
-def generate_pdfs_standalone(ids=None):
-    """The workorder PDF of one or more events as bytes, to attach to an email."""
-    data = {'events_data': workorders_data(BaseEvent.objects.filter(pk__in=ids or []))}
-    return _xhtml2pdf(render_to_string('pdf_templates/events.html', context=data)).getvalue()
-
-
-@login_required
-def generate_event_pdf_multi(request, ids=None):
-    """Workorders for several events in one PDF (``ids`` is a comma-separated list).
-
-    Each event needs the permission its own workorder needs, and one refusal refuses them all.
-    """
-    if not ids:
-        return HttpResponse("Should probably give some ids to return pdfs for.")
-    events = get_events_or_404(ids)
-    for event in events:
-        check_can_view_workorder(request.user, event)
-
-    data = {'events_data': workorders_data(events)}
-
-    resp = generate_pdf(data, 'pdf_templates/events.html', request)
-    resp['Content-Disposition'] = 'inline; filename="events.pdf"'
-    return resp
 
 
 @login_required

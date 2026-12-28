@@ -13,7 +13,7 @@ Add a file or a link
 3. Add a note saying what it is, such as "Stage plot" or "Rider, final".
 4. Click `Save changes`.
 
-Deleting a file here deletes it for good. Clients can add files to their own requests from `My workorders`.
+Deleting a file here deletes it for good. Clients can add files to their own requests from `My requests`.
 
 Pull list
 ---------

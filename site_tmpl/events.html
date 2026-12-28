@@ -5,14 +5,13 @@
 {% load permissionif %}
 {% load projection_marks %}
 {% block extras %}
-{% include 'js_event_checkboxes.tmpl' %}
+{% if pdfurl_bills %}{% include 'js_event_checkboxes.tmpl' %}{% endif %}
 {% endblock %}
 {% block title %}{{h2}} | Lens and Lights at WPI{% endblock %}
 {% block page_sub %}<span class="d-none d-print-inline">{% if events.paginator %}{{ events.paginator.count }} event{{ events.paginator.count|pluralize }}{% endif %}</span>{% endblock %}
 {% block page_actions %}
-    {% if events %}
+    {% if events and pdfurl_bills %}
     <button type="button" class="btn btn-outline-secondary" id="showselect"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Select for PDF</button>
-    <button type="button" class="btn d-none btn-outline-secondary eventselect" id="submitselect-workorders" disabled><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Get workorders</button>
     <button type="button" class="btn d-none btn-outline-secondary eventselect" id="submitselect-bills" disabled><i class="bi bi-receipt" aria-hidden="true"></i> Get bills</button>
     {% endif %}
 {% endblock %}
@@ -76,7 +75,7 @@
         <table class="table table-hover lnl-table lnl-stack-table event-list" id="event-table">
             <thead>
             <tr>
-                <th scope="col" class="d-none eventselect"><span class="visually-hidden">Select</span></th>
+                {% if pdfurl_bills %}<th scope="col" class="d-none eventselect"><span class="visually-hidden">Select</span></th>{% endif %}
                 {% for field in cols %}
                     {% with down='-'|add:field.name %}
                     <th scope="col" data-col="{{ field.name }}"{% if field.figure %} class="lnl-num"{% endif %}{% if request.GET.sort == field.name %} aria-sort="ascending"{% elif request.GET.sort == down %} aria-sort="descending"{% endif %}>
@@ -93,10 +92,10 @@
             {% projection_rows events as films %}
             {% for event in events %}
                 <tr class="event-status-{{ event.status | slugify }} {{ event|projection_class:films }}">
-                        <td class="d-none eventselect" data-col="tick">
+                        {% if pdfurl_bills %}<td class="d-none eventselect" data-col="tick">
                             <input type="checkbox" class="d-none eventselect" title="Select {{ event.event_name }}"
                                    value="{{ event.id }}">
-                        </td>
+                        </td>{% endif %}
                     {% for field in cols %}
                         {% if field.name == 'event_name' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-name"><a

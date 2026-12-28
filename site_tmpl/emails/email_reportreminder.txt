@@ -7,7 +7,5 @@ Write the report: {{ base }}{{ write_url }}
 {% endif %}{% if hours %}{% if report %}Nobody's hours are in yet either.{% else %}Nobody's hours are in yet for {{ about }}.{% endif %} Enter your crew's hours at {{ base }}{% url 'my:hours-list' event.id %}
 They count towards being an active member.
 
-{% endif %}{% if event %}The event's workorder is attached.
-
-{% include "emails/parts/event.txt" %}
+{% endif %}{% if event %}{% include "emails/parts/event.txt" %}
 {% endif %}{% endautoescape %}

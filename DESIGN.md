@@ -302,7 +302,7 @@ Neither can read the site's stylesheets, so each family has one base that holds 
 | Family | Base | For |
 |---|---|---|
 | Invoices, quotes, estimates and a group's document | `site_tmpl/pdf_templates/invoice-2025-style.html`, included by each | Clients |
-| Workorders, older bills, the projectionist list | `site_tmpl/pdf_templates/pdf_base.html` | Crew, and clients for the older bills |
+| Older bills, the projectionist list | `site_tmpl/pdf_templates/pdf_base.html` | Clients for the older bills, and members |
 | SGA's report forms | `site_tmpl/finance/frrf_pdf.html` and `site_tmpl/finance/brf_pdf.html`, which share `site_tmpl/finance/partials/_report_form_style_pdf.html` | SGA |
 
 The LNL logo is on every bill and report form. Light gray fills the box around *INVOICE* and every second row, and green italics mark what SGA pays for, with the words beside it. Nothing else is colored. Invoices write a credit as `-$25.00`, and SGA's forms show positive figures, as SGA's own do; the parentheses finance uses are for its pages only.

@@ -14,7 +14,7 @@ Customer Resources
 .. toctree::
     :maxdepth: 1
 
-    clients/workorder-wizard
+    clients/request-event
     clients/new-organization
     clients/organization-transfer
     Add Files to Your Event <events/event-attachments>

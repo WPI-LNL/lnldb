@@ -77,6 +77,6 @@ What the client needs
 ---------------------
 
 `Edit services`, on the `Services` tab, has the questions for each service, such as how many microphones, and its notes.
-They print on the workorder. In the notes, a new line shows as a new line and a pasted link can be clicked. Markdown
+In the notes, a new line shows as a new line and a pasted link can be clicked. Markdown
 works too, so `[the plot](https://example.com)` gives a link its own words. On that page, drag the services in a
 category by the handle to change the order they're listed in.

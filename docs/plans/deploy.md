@@ -32,7 +32,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
   - Notifications: the words in emails and Slack, and how the settings work across the site.
   - The wording on *Open positions*.
   - Onboarding.
-  - Workorder PDFs: the design review went over them, so say whether anything else is needed.
+  - ~~Workorder PDFs~~: removed on 2026-12-27.
 - [ ] **Test events that belong together:** programs, groups and an event's occurrences.
 - [ ] **A last look at the pages and the permissions,** only for what is new since the last ones.
 - [ ] **The Treasurer looks over** *Profit and loss* and *Balance sheet* (`analytics-before-snipe.md`), and says whether services at $0 on the FY27 list are meant to be free.

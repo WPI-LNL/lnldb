@@ -156,7 +156,7 @@ def assignattach(request, id):
 
 @login_required
 def assignattach_external(request, id):
-    """ Update attachments for an event (client-view): only the files that came from clients, from My workorders and
+    """ Update attachments for an event (client-view): only the files that came from clients, from My requests and
     back to it, and nobody is emailed. """
     return _edit_files(request, id, as_client=True)
 
@@ -184,7 +184,7 @@ def _edit_files(request, id, as_client=False):
                     externally_uploaded=True)
             event.save()  # saving the event gives the change a revision in its history
             if as_client:
-                return HttpResponseRedirect(reverse('my:workorders'))
+                return HttpResponseRedirect(reverse('my:requests'))
             if formset.has_changed() and not event.is_test:
                 tell_of_files(event, request.user)
             return HttpResponseRedirect(event.get_absolute_url() + '#files')
@@ -419,9 +419,6 @@ def _more_links(user, event):
     """The links that head the event page's More menu, for this person: each a dict of ``label``, ``url``, ``icon`` and
     ``new_tab``. The unusual steps (``steps.buttons``) go under them, and with neither the menu is left out."""
     links = []
-    if user.has_perm('events.view_event_reports', event):
-        links.append({'label': "Workorder PDF", 'url': reverse('events:pdf', args=[event.pk]),
-                      'icon': 'file-earmark-pdf'})
     if getattr(event, 'event_id', None):  # only a 2019 event has one, once 25Live knows it
         links.append({'label': "Open in 25Live", 'icon': 'box-arrow-up-right', 'new_tab': True,
                       'url': 'https://25live.collegenet.com/pro/wpi#!/home/event/%s/details' % event.event_id})
@@ -863,4 +860,4 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
 
     def get_success_url(self):
         """The event, or a page of their own for whoever was passed the link and can't open the event."""
-        return self.object.get_absolute_url() if can_view(self.request.user, self.object) else reverse('my:workorders')
+        return self.object.get_absolute_url() if can_view(self.request.user, self.object) else reverse('my:requests')

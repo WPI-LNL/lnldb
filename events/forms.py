@@ -2152,7 +2152,7 @@ class RepriceForm(forms.Form):
 
 class AttachmentForm(forms.ModelForm):
     """One file on an event, or a link to one, with a note. The services a file is for are not asked any more; the ones
-    tagged before stay, and the workorder still marks them."""
+    tagged before stay."""
 
     def __init__(self, event, *args, **kwargs):
         self.event = event

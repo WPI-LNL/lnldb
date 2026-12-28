@@ -34,6 +34,7 @@ Asked 2026-12-24 and 25, while the agent files were checked against the code. St
 - **A multi-day event is usually a group billed on one multi-bill,** but a group can also have several bills, for different clients. Don't assume one bill per group.
 - **Setup and Strike stay public** once confirmed, as they are set. Links on the public calendar stay, though they lead a visitor to the login page. Keep.
 - **The Workorder PDF button on My workorders goes.** *Change:* a client is offered it and refused.
+- **Workorder PDFs go everywhere** (2026-12-27). The crew's emails and report reminders carry the link to the event, and the crew's keep the calendar invite. *My workorders* is *My requests*. The survey's old answers about the workorder form stay.
 - **The calendar's box says *Canceled*,** not *Canceled or declined*. *Change.*
 
 ## Finance

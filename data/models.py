@@ -261,7 +261,7 @@ class ClubDetails(SettingsRow):
     The addresses the site sends *from* stay settings (``DEFAULT_FROM_ADDR``), because the mail server only takes the ones
     it knows. So does ``WEBMASTER_EMAIL``, where errors are emailed: that has to work when the database doesn't."""
     email = models.EmailField(default='lnl@wpi.edu', verbose_name='Club',
-                              help_text="On bills, quotes and workorders, and the Contact us link of every email.")
+                              help_text="On bills and quotes, and the Contact us link of every email.")
     president_email = models.EmailField(default='lnl-p@wpi.edu', verbose_name='President',
                                         help_text='Told about keys and physical temp IDs.')
     vp_email = models.EmailField(default='lnl-vp@wpi.edu', verbose_name='Vice President',
@@ -284,9 +284,9 @@ class ClubDetails(SettingsRow):
         max_length=200, default='gr-lnl-needcc and lnl-active', verbose_name='Crew chiefs needed lists',
         help_text='The mailing lists Preferences says those alerts go to.')
 
-    phone = models.CharField(max_length=30, blank=True, default='508-831-5595', help_text='On workorders. Blank for none.')
+    phone = models.CharField(max_length=30, blank=True, default='508-831-5595', help_text='On old bills and the projectionist list. Blank for none.')
     care_of = models.CharField(max_length=100, blank=True, default='Student Activities Office',
-                               help_text="The office on workorders' and old bills' address. Blank for none.")
+                               help_text="The office in the address on old bills and the projectionist list. Blank for none.")
     street = models.CharField(max_length=100, default='100 Institute Road')
     city = models.CharField(max_length=100, default='Worcester, MA', verbose_name='City and state')
     zip_code = models.CharField(max_length=10, default='01609-2280', verbose_name='ZIP code',

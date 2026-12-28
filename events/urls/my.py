@@ -1,4 +1,4 @@
-"""A person's own pages, under ``/my/``: calls, workorders, events, crew chief reports, hours, clients, office hours
+"""A person's own pages, under ``/my/``: calls, requests, events, crew chief reports, hours, clients, office hours
 and the post-event survey."""
 from django.views.generic import RedirectView
 from django.conf.urls import include
@@ -11,8 +11,9 @@ app_name = 'lnldb'
 # prefix: /my/
 urlpatterns = [
     re_path(r'^calls/$', views.crew.my_calls, name="calls"),
-    re_path(r'^workorders/$', views.my.mywo, name="workorders"),
-    re_path(r'^workorders/attach/(?P<id>[0-9]+)/$', views.flow.assignattach_external, name="event-attach"),
+    re_path(r'^requests/$', views.my.my_requests, name="requests"),
+    re_path(r'^workorders/$', RedirectView.as_view(pattern_name='my:requests', permanent=True, query_string=True)),  # its address until 2026-12-27
+    re_path(r'^requests/attach/(?P<id>[0-9]+)/$', views.flow.assignattach_external, name="event-attach"),
 
     re_path(r'^office-hours/$', views.my.office_hours, name="office-hours"),
 
