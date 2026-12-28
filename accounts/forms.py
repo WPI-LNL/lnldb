@@ -497,8 +497,6 @@ class UserPreferencesForm(forms.ModelForm):
             'event_edited_field_subscriptions': [f for f in (prefs.event_edited_field_subscriptions or [])
                                                  if f not in EVENT_FIELDS_ALWAYS],
         })
-        if prefs.pk and not prefs.meeting_invites:
-            self.initial['meeting_invite_subscriptions'] = []
         if self.is_bound and self.data.get(self.add_prefix('meeting_invites_all')):
             # The page locks the kinds while every kind is ticked, so none were sent; drawn again after an error,
             # they show the saved ones, which unticking every kind brings back
@@ -529,7 +527,7 @@ class UserPreferencesForm(forms.ModelForm):
     def saved_kinds(self):
         """The meeting kinds the person has saved, kept while every kind is ticked."""
         prefs = self.instance
-        if not (prefs.pk and prefs.meeting_invites):
+        if not prefs.pk:
             return []
         return list(prefs.meeting_invite_subscriptions.values_list('pk', flat=True))
 
@@ -546,7 +544,6 @@ class UserPreferencesForm(forms.ModelForm):
         prefs.cc_report_reminders = self._method(data['cc_report_email'], data['cc_report_slack'])
         prefs.event_edited_notification_methods = self._method(data['event_edit_email'], data['event_edit_slack'])
         prefs.event_edited_field_subscriptions = list(data['event_edited_field_subscriptions']) + EVENT_FIELDS_ALWAYS
-        prefs.meeting_invites = bool(data['meeting_invite_subscriptions']) or data['meeting_invites_all']
         if commit:
             prefs.save()
             self.save_m2m()

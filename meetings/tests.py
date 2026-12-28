@@ -395,7 +395,7 @@ class MeetingsViewTest(ViewTestCase):
         UserFactory()
 
         # Create calendar invite subscription
-        prefs, created = UserPreferences.objects.get_or_create(user=self.user, meeting_invites=True)
+        prefs, created = UserPreferences.objects.get_or_create(user=self.user)
         prefs.meeting_invite_subscriptions.add(self.meeting_type1)
 
         # User should not have permission to create meetings by default
@@ -622,7 +622,7 @@ class MeetingPageFixesTest(ViewTestCase):
 
     def subscribe(self):
         prefs, _ = UserPreferences.objects.get_or_create(user=self.user)
-        prefs.meeting_invites = prefs.meeting_invites_all = True
+        prefs.meeting_invites_all = True
         prefs.save()
 
     def test_a_room_and_a_kind_no_longer_offered_stay_on_the_meeting(self):
@@ -775,7 +775,6 @@ class MeetingFormTest(ViewTestCase):
     def test_invites_that_fail_still_save_and_go_on_to_the_meetings(self):
         from unittest import mock
         prefs, _ = UserPreferences.objects.get_or_create(user=self.user)
-        prefs.meeting_invites = True
         prefs.save()
         prefs.meeting_invite_subscriptions.add(self.gbm)
         days = [timezone.localdate() + datetime.timedelta(days=7 * n) for n in (1, 2, 3)]  # one that is over sends none
@@ -880,7 +879,6 @@ class MeetingEmailTest(ViewTestCase):
     def subscribe(self, *users):
         for u in users:
             prefs, _ = UserPreferences.objects.get_or_create(user=u)
-            prefs.meeting_invites = True
             prefs.save()
             prefs.meeting_invite_subscriptions.add(self.gbm)
 
@@ -995,7 +993,7 @@ class MeetingEmailTest(ViewTestCase):
     def test_every_kind_takes_in_a_kind_made_later(self):
         from meetings.views import send_invite
         prefs, _ = UserPreferences.objects.get_or_create(user=self.ann)
-        prefs.meeting_invites = prefs.meeting_invites_all = True
+        prefs.meeting_invites_all = True
         prefs.save()
         UserPreferences.objects.get_or_create(user=self.bob)  # off, as everyone starts
         later = models.Meeting.objects.create(meeting_type=models.MeetingType.objects.create(name='Retreat'),

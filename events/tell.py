@@ -4,8 +4,9 @@
 can't be sent is logged, and never undoes the change or breaks the page. ``tell_now``, ``tell_exec_now`` and ``tell_hp_now`` are for scheduled jobs,
 which send at once and want to know when it fails, so they can try again.
 
-Who hears about a change of status is the list in ``events/notices.py``. The workorder and invite sent to someone put
-on a crew, chief or assigned, are in ``events/signals.py``.
+Someone who asked only for Slack gets the email when Slack can't find them. Who hears about a change of status is the
+list in ``events/notices.py``. The email sent to someone put on a crew, chief or assigned, is in ``events/signals.py``,
+and their calendar invites in ``events/invites.py``.
 """
 from django.db import transaction
 
@@ -78,9 +79,11 @@ def tell_now(people, subject, body):
         if addresses:
             _email(addresses, subject, body)
     finally:  # Slack still gets it when the mail server doesn't
-        for person, wants in people.items():
-            if 'slack' in wants:
-                slack(person, body)
+        # Someone who asked only for Slack, and Slack doesn't know their address, gets the email instead of nothing
+        missed = sorted(person.email for person, wants in people.items()
+                        if 'slack' in wants and not slack(person, body) and 'email' not in wants and person.email)
+        if missed:
+            _email(missed, subject, body)
 
 
 def tell_exec(subject, body):

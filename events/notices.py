@@ -12,6 +12,7 @@ from collections import namedtuple
 from django.utils import timezone
 from django.utils.formats import date_format
 
+from events.crew import coming_chiefs
 from events.states import OFF, PATH, UNDECIDED, State
 from events.tell import following, later, link_to, tell, tell_exec_now, tell_now
 from events.visibility import is_hidden
@@ -54,8 +55,8 @@ NOTICES = [
     Notice(EXEC, _called_off, 'Event canceled: {event}', '{by} canceled "{event}", on {when}.\n{reason}'),
     Notice(CREW, _back_on, 'Event back on: {event}',
            '"{event}", on {when}, is back on. You are still assigned to it.'),
-    # Everyone in a position who asked in their preferences to hear about the status. The crew hear of an event called
-    # off or back on anyway.
+    # The crew chiefs who asked in their preferences to hear about the status, as with any edit (edits.py). The whole
+    # crew hears of an event called off or back on anyway.
     Notice(FOLLOWERS, lambda change: change.to not in OFF and not _back_on(change),
            '{event} is {status}', '"{event}", on {when}, is now {status}.'),
 ]
@@ -83,8 +84,8 @@ def _send(notice, change):
     elif notice.to == CREW:
         tell_now(crew_of(event), subject, linked)
     else:
-        tell_now({position.person: following(position.person, change.by, ['event_status'])
-                  for position in event.positions.filter(person__isnull=False).select_related('person')}, subject, linked)
+        tell_now({chief.person: following(chief.person, change.by, ['event_status'])
+                  for chief in coming_chiefs(event)}, subject, linked)
 
 
 def crew_of(event):

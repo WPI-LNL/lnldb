@@ -100,7 +100,7 @@ class ChangedTypeTests(MeetingCase):
         super().setUp()
         for name, kinds in (('old', [self.general]), ('new', [self.other]), ('both', [self.general, self.other])):
             person = UserFactory.create(email='%s@example.com' % name)
-            prefs = UserPreferences.objects.update_or_create(user=person, defaults={'meeting_invites': True})[0]
+            prefs = UserPreferences.objects.get_or_create(user=person)[0]
             prefs.meeting_invite_subscriptions.set(kinds)
 
     def sent(self):

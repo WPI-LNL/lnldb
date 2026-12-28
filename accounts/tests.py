@@ -1234,12 +1234,12 @@ class AccountsTestCase(ViewTestCase):
         MeetingType.objects.update(public_calendar=False)
         MeetingType.objects.create(name='Example Board', public_calendar=False)
         prefs = models.UserPreferences.objects.get_or_create(user=self.user)[0]
-        prefs.meeting_invites, prefs.meeting_invites_all = True, True
+        prefs.meeting_invites_all = True
         prefs.save()
         self.assertRedirects(self.client.post(reverse("accounts:preferences"), {
             'cc_report_email': 'on', 'event_edit_email': 'on'}), reverse("accounts:preferences"))
         prefs.refresh_from_db()
-        self.assertEqual((prefs.meeting_invites_all, prefs.meeting_invites), (True, True))
+        self.assertTrue(prefs.meeting_invites_all)
 
     def test_user_preferences(self):
         self.setup()
@@ -1304,18 +1304,16 @@ class AccountsTestCase(ViewTestCase):
         data = {'cc_report_email': 'on', 'event_edit_email': 'on', 'meeting_invite_subscriptions': [general.pk]}
         self.client.post(reverse("accounts:preferences"), data)
         prefs = models.UserPreferences.objects.get(user=self.user)
-        self.assertTrue(prefs.meeting_invites)
         self.assertEqual(list(prefs.meeting_invite_subscriptions.all()), [general])
         # A kind archived since is kept, though the page no longer offers it
         MeetingType.objects.filter(pk=general.pk).update(archived=True)
         del data['meeting_invite_subscriptions']
         self.client.post(reverse("accounts:preferences"), data)
         prefs.refresh_from_db()
-        self.assertEqual((prefs.meeting_invites, list(prefs.meeting_invite_subscriptions.all())), (True, [general]))
+        self.assertEqual(list(prefs.meeting_invite_subscriptions.all()), [general])
         MeetingType.objects.filter(pk=general.pk).update(archived=False)
         self.client.post(reverse("accounts:preferences"), data)
         prefs.refresh_from_db()
-        self.assertFalse(prefs.meeting_invites)
         self.assertEqual(prefs.meeting_invite_subscriptions.count(), 0)
 
     def test_every_kind_of_meeting_is_off_at_first_and_keeps_the_ticked_kinds(self):
@@ -1333,7 +1331,7 @@ class AccountsTestCase(ViewTestCase):
         del data['meeting_invite_subscriptions']  # the page locks the kinds, so none are sent
         self.client.post(reverse("accounts:preferences"), data)
         prefs = models.UserPreferences.objects.get(user=self.user)
-        self.assertTrue(prefs.meeting_invites and prefs.meeting_invites_all)
+        self.assertTrue(prefs.meeting_invites_all)
         self.assertEqual(list(prefs.meeting_invite_subscriptions.all()), [general])  # kept for when it is unticked
         page = self.client.get(reverse("accounts:preferences"))
         self.assertContains(page, 'id="id_meeting_invites_all" checked')

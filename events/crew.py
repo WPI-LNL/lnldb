@@ -26,7 +26,7 @@ from events import checkin
 from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, Event, Event2019, Hours, Position,
                            PositionArea, ServiceInstance, get_host, has_row, rows_of)
 from events.states import REVIEWABLE, SETTLED, TO_COME
-from events.tell import tell
+from events.tell import tell, ways
 from events.visibility import Visibility, can_view
 from events.workflow import Refused
 from helpers.challenges import Role, has_role, still_here, with_role
@@ -518,7 +518,8 @@ def leave_unanswered(record, send):
     if not CrewAttendanceRecord.objects.filter(pk=record.pk, active=True).update(active=False, forgot=True):
         return False
     if record.event is not None:
-        send([record.user], "You didn't check out of %s" % record.event.event_name,
+        # Not crew news, and their hours hang on it: email when they asked for neither way
+        send({record.user: ways(record.user) or ['email']}, "You didn't check out of %s" % record.event.event_name,
              'You checked in to "%s" and never checked out, so your hours are missing. When did you leave?\n\n%s%s' % (
                  record.event.event_name, get_host(), reverse('events:fix-checkout', args=[record.pk])))
     return True

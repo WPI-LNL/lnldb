@@ -108,7 +108,7 @@ nothing recorded the day, ``StatusChange.known`` is false.
 **Who is told** is a list, ``events/notices.py``: for each change, who hears and what they are told. ``move`` hands it
 every change, and the messages go once the change is saved, so one that fails never undoes it. The VP's list hears of a
 confirmation and of a cancellation; the crew, and anyone signed up, hear when it is canceled,
-declined or back on; and anyone on the crew who picked *Status* in their preferences hears of every other change, but
+declined or back on; and each crew chief who picked *Status* in their preferences hears of every other change, as with any edit, but
 not of the review of a canceled event's costs being undone. The
 client is never told by the site. The crew and those following hear by email, Slack or both, as they prefer. A test
 tells nobody, and neither does making many events at once.

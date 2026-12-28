@@ -22,13 +22,15 @@ __all__ = [
 
 
 def tell_crew_member(position):
-    """Tell someone they are on an event's crew: an email with the workorder and a calendar invite, Slack, or both.
-    Nobody is told through a deactivated account."""
+    """Tell someone they are on an event's crew: an email with the workorder, Slack, or both. Someone who asked only for
+    Slack gets the email when Slack can't find them. Nobody is told through a deactivated account."""
     event, person = position.event, position.person
     if not person.is_active:
         return
     wants = ways(person)
-    if 'email' in wants and person.email:
+    on_slack = 'slack' in wants and slack(person, "You've been added as %s for the event %s." % (
+        'a crew chief' if position.is_chief else position.job, event.event_name), content=cc_add_notification(position))
+    if ('email' in wants or 'slack' in wants and not on_slack) and person.email:
         # Made once for everyone put on the event in one save: a crew form's rows share the event they are on.
         pdf = getattr(event, '_workorder_pdf', None) or generate_pdfs_standalone([event.id])
         event._workorder_pdf = pdf
@@ -40,15 +42,12 @@ def tell_crew_member(position):
         context = {"is_new_cc": first, "invites": preferences_of([person])[person].crew_invites,
                    "confirmed": event.state == State.CONFIRMED}
         CcAddEmailGenerator(position=position, attachments=attachments, context=context).send()
-    if 'slack' in wants:
-        slack(person, "You've been added as %s for the event %s." % (
-            'a crew chief' if position.is_chief else position.job, event.event_name), content=cc_add_notification(position))
 
 
 @receiver(pre_save, sender=Position)
 def remember_who_had_it(sender, instance, raw=False, **kwargs):
     """Notice whether a position is about to go to someone new. Someone who already has another row on the same event or
-    group (another department) has had the workorder and invite, so they aren't told again."""
+    group (another department) has had the email, so they aren't told again."""
     before = None if instance.pk is None else sender.objects.filter(pk=instance.pk).values_list('person', flat=True).first()
     instance._new_person = not raw and instance.person_id is not None and instance.person_id != before
     if instance._new_person:
