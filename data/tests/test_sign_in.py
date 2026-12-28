@@ -1,6 +1,5 @@
 """The settings and backends behind signing in and staying signed in (``lnldb/settings.py``, ``data/backends.py``)."""
 import importlib
-import logging
 import os
 import subprocess
 import sys
@@ -17,8 +16,6 @@ from data.backends import TRIES, WAIT
 from events.models import get_host
 
 from .util import ViewTestCase
-
-logging.disable(logging.WARNING)
 
 
 class TriesTests(ViewTestCase):

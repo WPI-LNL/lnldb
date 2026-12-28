@@ -7,7 +7,6 @@ import subprocess
 import sys
 import time
 import zoneinfo
-import logging
 from http.client import BadStatusLine, IncompleteRead
 from unittest import mock
 
@@ -22,8 +21,6 @@ from events.models import ServiceInstance
 from . import api, views
 from .templatetags import slack
 
-
-logging.disable(logging.WARNING)
 
 
 SECRET = 'test-signing-secret'

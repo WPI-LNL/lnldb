@@ -34,7 +34,6 @@ also edit it, its billing and its people. A report's author can change or delete
 see the survey results of their events (``events.surveys.may_see_results``). ``PERMISSION_LOGICS`` at the bottom is the
 registry django-permission reads.
 """
-import logging
 
 from django.apps import apps
 from django.core.exceptions import PermissionDenied
@@ -44,7 +43,6 @@ from permission.logics import PermissionLogic
 from data.backends import in_order
 from events.models import Position, loaded
 
-logger = logging.getLogger(__name__)
 
 #: How many events rows this process has saved or deleted. What ``_kept`` keeps is read again once it has gone up.
 _changes = 0
@@ -115,29 +113,18 @@ class AssocUsersCustomPermissionLogic(PermissionLogic):
     denied = []
 
     def has_perm(self, user_obj, perm, obj=None):
-        if not user_obj.is_authenticated:
-            logger.debug("%s not signed in" % user_obj)
-            return False
-        # Only the permissions this logic knows about.
-        if perm not in self.perms and perm not in self.denied:
-            logger.debug("%s - permission not recognized" % perm)
-            return False
         # A global permission check (no object) is for Django's own backend, not this one.
-        if obj is None:
-            logger.debug("%s - has_perm called without model instance; denying permission" % perm)
+        if not user_obj.is_authenticated or not user_obj.is_active or obj is None:
             return False
-        if not user_obj.is_active:
-            logger.debug("%s is not an active user" % user_obj)
+        if perm not in self.perms and perm not in self.denied:
             return False
-        if isinstance(self.field_name, str):
-            self.field_name = [self.field_name]
-        for lookup in self.field_name:
+        lookups = [self.field_name] if isinstance(self.field_name, str) else self.field_name
+        for lookup in lookups:
             if _leads_to(obj, lookup, user_obj):
                 if perm in self.denied:
-                    logger.debug("%s - DENIED for %s in lookup '%s'" % (perm, user_obj, lookup))
                     raise PermissionDenied()
-                logger.debug("%s - GRANTED for %s in lookup '%s'" % (perm, user_obj, lookup))
                 return True
+        return False
 
 
 class _PositionPermLogic(PermissionLogic):

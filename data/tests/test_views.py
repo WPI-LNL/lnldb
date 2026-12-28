@@ -5,7 +5,6 @@ from django.core.cache import cache
 from django.http import HttpResponse
 from django.test import Client, RequestFactory, TestCase
 from django.views.csrf import csrf_failure
-import logging
 import re
 import time
 from django.shortcuts import reverse
@@ -15,8 +14,6 @@ from events import terms
 from events.tests.generators import UserFactory
 from finance import models as finance_models
 
-
-logging.disable(logging.WARNING)
 
 
 class DataViewsTestCase(ViewTestCase):

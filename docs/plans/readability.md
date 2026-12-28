@@ -1,6 +1,6 @@
 # Readability review
 
-Status: **phase 1 (events and finance) built 2026-12-28, waiting for review.** Asked for by the maintainer: review the code so it is readable by a person, since much of it was written by agents. Events and finance go first, as the biggest and most read.
+Status: **phase 1 (events and finance) built 2026-12-28, and its questions answered the same day.** Phase 2 (the bigger fixes) and phase 3 (the other apps) are next. Asked for by the maintainer: review the code so it is readable by a person, since much of it was written by agents. Events and finance go first, as the biggest and most read.
 
 ## What is looked for
 
@@ -36,19 +36,19 @@ About 330 fixes in 131 files: 711 lines added, 1,440 taken out. The whole suite 
 Each would change behavior, needs a migration, or touches a rule.
 
 1. ~~**Word lists written in code,** against "no hardcoded vocabularies": `finance/suggestions.py` (`FR_LINE_STOPWORDS`, `EVENT_NAME_STOPWORDS`, `WPI_TERM_MONTHS`) and `finance/purchase_orders.py` (`COMMON_WORDS`, mostly the first again). An admin list, or at least one shared list?~~ Answered 2026-12-28: they stay in code, since they tune matching and nobody would edit them. The words all three share are one list, `suggestions.FILLER_WORDS`, that the others start from; each list holds the same words as before.
-2. **Chart colors written in code:** `finance/calculators.py` (`SERIES_COLORS`, `FALLBACK_COLOR`, `EVENT_BILLING_COLOR`), when spend categories and services take theirs from the admin.
+2. ~~**Chart colors written in code:** `finance/calculators.py` (`SERIES_COLORS`, `FALLBACK_COLOR`, `EVENT_BILLING_COLOR`), when spend categories and services take theirs from the admin.~~ Answered 2026-12-28: they stay in code, as the charts' design; a comment in `finance/calculators.py` says why.
 3. ~~**`--take-billing` in the books move** (`finance/books/load.py`, about 200 lines, and `finance_books`): the move was decided without it (2026-12-17). Delete it and its tests?~~ Answered 2026-12-28: deleted, with its 11 tests.
 4. ~~**2012 events in the projection clean-up list:** `events/management/commands/projection_cleanup.py`, `services_of`, tells the two event models apart by `serviceinstance_set`, which both have, so a 2012 event's services column is empty. Fix: `isinstance(event, Event2019)`.~~ Answered 2026-12-28: fixed, with a test.
 5. ~~**Unused fields and permissions** that need a migration to go: `Service.addtl_cost`, `Event.ccs_needed`, `finance.ServiceColor` (and its admin), and the permissions `events.event_images` and `events.create_org_event`, which are granted but never checked.~~ Answered 2026-12-28: all removed (events 0127 and 0128, finance 0033 and 0034). The books file no longer has `service_colours.csv`; an older file that has it still loads, and the sheet is passed over.
-6. **`UserLimitedOrgLookup`** (`events/lookups.py`): no form uses it, but it is registered in settings and tested. Delete it?
-7. **The watson search registrations** (`events/apps.py`) run on every save and nothing reads them. `dead-code-cleanup.md` has them for a later phase.
-8. **`events/signals.py`'s `__all__`** names only `tell_position`, so the docs leave out four documented functions. Delete it?
-9. **`AssocUsersCustomPermissionLogic.has_perm`** (`events/perms.py`) answers `None` rather than `False` when nothing matches (the same to every caller), and its debug logging fills the test log.
-10. **An unknown status in a step's address** answers 403, not 404 (`events/views/steps.py`).
-11. **The onboarding redirect** works by setting `last_login` back a minute (`events/views/indices.py`). A session flag would be plainer.
-12. **The `reserved` key** in three finance report columns (`finance/reports.py`): kept reports may have stored it, so renaming it could break them.
-13. **`suggestions_json`** (`finance/views/ingest.py`) is only for debugging suggestions. Keep it?
-14. **`logging.disable(logging.WARNING)` at import** in three events test files turns warnings off for the whole worker, so a later `assertLogs` passes or fails by test order.
+6. ~~**`UserLimitedOrgLookup`** (`events/lookups.py`): no form uses it, but it is registered in settings and tested. Delete it?~~ Answered 2026-12-28: deleted, with its settings line and its tests.
+7. ~~**The watson search registrations** (`events/apps.py`) run on every save and nothing reads them. `dead-code-cleanup.md` has them for a later phase.~~ Answered 2026-12-28: they go after the deploy, as decided on 2026-12-16: production drops watson's tables (`migrate watson zero`) before the package is uninstalled (`dead-code-cleanup.md`, Phase 4).
+8. ~~**`events/signals.py`'s `__all__`** names only `tell_position`, so the docs leave out four documented functions. Delete it?~~ Answered 2026-12-28: deleted, so the docs list all five.
+9. ~~**`AssocUsersCustomPermissionLogic.has_perm`** (`events/perms.py`) answers `None` rather than `False` when nothing matches (the same to every caller), and its debug logging fills the test log.~~ Answered 2026-12-28: it answers `False`, no longer changes `field_name` on the class while answering, and writes no debug lines.
+10. ~~**An unknown status in a step's address** answers 403, not 404 (`events/views/steps.py`).~~ Answered 2026-12-28: it answers 404 now, with a test.
+11. ~~**The onboarding redirect** works by setting `last_login` back a minute (`events/views/indices.py`). A session flag would be plainer.~~ Answered 2026-12-28: the session remembers which login the welcome was shown on, and `last_login` is left as it was, with a test.
+12. ~~**The `reserved` key** in three finance report columns (`finance/reports.py`): kept reports may have stored it, so renaming it could break them.~~ Answered 2026-12-28: left as it is: a key nobody sees, and the page says encumbered.
+13. ~~**`suggestions_json`** (`finance/views/ingest.py`) is only for debugging suggestions. Keep it?~~ Answered 2026-12-28: kept, as the quickest way to see what the suggesters make of a line.
+14. ~~**`logging.disable(logging.WARNING)` at import** in three events test files turns warnings off for the whole worker, so a later `assertLogs` passes or fails by test order.~~ Answered 2026-12-28: it was in 13 test files, not three, so removing three changed nothing. Warnings are switched off once, in the settings when testing, and every copy is gone; a test that checks a warning turns them on for itself.
 
 ## Open: safe, but bigger than phase 1 allowed
 
@@ -67,3 +67,5 @@ These are readability only, but move code between files or add a small helper.
 - 2026-12-28: `finance/models.py` split (8a649e78), `finance/forms.py` (4e71db05), `events/models.py` and `events/forms.py` (76a0ba04).
 - 2026-12-28: phase 1 built by eight reviewers and merged in one uncommitted diff. Two of their claims checked by hand: the bill pages' removed checks never ran, and the 2012 price properties give the same sums. A quantity of 0 on a multi-bill charge, thought to get through, is refused by `clean()`; the line that tried to set the minimum does nothing and stays for now.
 - 2026-12-28: open items 3, 4 and 5 answered and built. Each migration checked forward and back on SQLite, a copy of real rows and MariaDB; the rows go in migrations of their own, before the tables.
+- 2026-12-28: open items 6, 8, 10, 11, 13 and 14 answered and built.
+- 2026-12-28: the rest of the open items answered: 2, 7, 9 and 12. Nothing in "Open: needs the maintainer" is left.

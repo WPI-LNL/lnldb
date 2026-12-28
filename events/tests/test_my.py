@@ -2,7 +2,6 @@
 a crew chief's hours and report pages, a client's files and request for a new client, office hours, and the pages a
 requester has for their event."""
 import datetime
-import logging
 from decimal import Decimal
 from unittest import mock
 
@@ -18,8 +17,6 @@ from ..models import (BaseEvent, Category, EventKind, Hours, Lighting, OfficeHou
 from ..states import State
 from .generators import mark, UserFactory, EventFactory, OrgFactory, LeadFactory, Event2019Factory, ServiceFactory, \
     LocationFactory, clear_academic_calendar, crew_row, term_around
-
-logging.disable(logging.WARNING)
 
 
 class MyViewTest(ViewTestCase):

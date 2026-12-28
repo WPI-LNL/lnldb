@@ -17,7 +17,6 @@ from accounts.models import MembershipSettings, User
 from events.models import Category
 from events.tests.generators import Event2019Factory
 from finance.models import Billing
-import logging
 import pathlib
 import re
 from types import SimpleNamespace
@@ -25,8 +24,6 @@ from unittest import mock
 
 from . import letters, previews
 
-
-logging.disable(logging.WARNING)
 
 
 class BodyTests(ViewTestCase):

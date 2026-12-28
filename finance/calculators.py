@@ -38,7 +38,9 @@ logger = logging.getLogger(__name__)
 # and projects cycle through it by rank. Spend categories carry their own color on
 # the SpendCategory row so the Treasurer can recolor a slice from the admin,
 # and it stays the same slice on every chart. No purple: it means Projection
-# (DESIGN.md, "The two sides").
+# (DESIGN.md, "The two sides"). The ramp, the gray and the billing green stay
+# in code: they are the charts' design, as the CSS tokens are the site's, and
+# nobody running the club would change them (the maintainer, 2026-12-28).
 # ---------------------------------------------------------------------------
 
 SERIES_COLORS = (

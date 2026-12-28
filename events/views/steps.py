@@ -12,7 +12,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import prefetch_related_objects
-from django.http import HttpResponseRedirect
+from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
@@ -367,7 +367,7 @@ def step(request, id, to):
     """Any other move: a page with what it does, the warnings and a box for a note."""
     event = get_object_or_404(BaseEvent, pk=id)
     if to not in State.values:
-        raise PermissionDenied
+        raise Http404
     to = State(to)
     permission = workflow.moves(event).get(to)
     if permission is None:

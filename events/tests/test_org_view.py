@@ -13,10 +13,7 @@ from .. import models
 from ..states import State
 from .generators import OrgFactory, Event2019Factory, UserFactory
 from data.tests.util import ViewTestCase
-import logging
 
-
-logging.disable(logging.WARNING)
 
 
 class HiddenEventTests(ViewTestCase):

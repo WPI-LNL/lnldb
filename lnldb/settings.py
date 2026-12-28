@@ -69,6 +69,10 @@ TESTING = sys.argv[1:2] == ['test']
 if TESTING:
     # The real hasher takes over a second a password, and the test factories set one for every user they make.
     PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
+    # Pages refused or not found on purpose log a warning each, thousands a run. Switched off here, once, so every test
+    # runs alike whatever ran before it; a test that checks a warning turns them on again for itself
+    # (data/tests/test_form_sections.py).
+    logging.disable(logging.WARNING)
 
 DEBUG = env.bool("DEBUG", default=True)
 
@@ -444,7 +448,6 @@ AJAX_LOOKUP_CHANNELS = {
     'Users': ('accounts.lookups', 'UserLookup'),
     'Attendees': ('accounts.lookups', 'AttendeeLookup'),
     'Orgs': ('events.lookups', 'OrgLookup'),
-    'UserLimitedOrgs': ('events.lookups', 'UserLimitedOrgLookup'),
     'Officers': ('accounts.lookups', 'OfficerLookup'),
     'Members': ('accounts.lookups', 'MemberLookup'),
     'AssocMembers': ('accounts.lookups', 'AssocMemberLookup'),

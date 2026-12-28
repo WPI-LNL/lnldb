@@ -2,7 +2,6 @@
 reports, the client's Workday form, the event lists and their feeds, Home, the survey results, the template tags, the
 lookups and the event form's fields."""
 import datetime
-import logging
 from unittest import mock
 
 from django.urls import reverse
@@ -28,8 +27,6 @@ from .. import models, lookups, cal
 from ..states import State
 from ..templatetags import append_get, gpa_scale_emoji
 
-
-logging.disable(logging.WARNING)
 
 
 class EventBasicViewTest(ViewTestCase):
@@ -1221,6 +1218,12 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(link, dict(revised_data, worktag="1111-AB")), reverse("my:requests"))
 
 
+class StepAddressTests(ViewTestCase):
+    def test_a_status_that_doesnt_exist_is_not_found(self):
+        event = Event2019Factory.create(event_name="Example step")
+        self.assertEqual(self.client.get(reverse('events:step', args=[event.pk, 'banana'])).status_code, 404)
+
+
 class EventListBasicViewTest(ViewTestCase):
     def setUp(self):
         super().setUp()
@@ -1586,15 +1589,6 @@ class EventTemplateTags(TestCase):
 
 
 class LookupTests(ViewTestCase):
-    def test_a_persons_own_clients_are_listed_once_and_not_once_archived(self):
-        drama, old = OrgFactory.create(name='Drama', user_in_charge=self.user), OrgFactory.create(
-            name='Drama of old', user_in_charge=self.user, archived=True)
-        for org in (drama, old):
-            org.associated_users.add(self.user, UserFactory.create())
-        drama.associated_orgs.add(*(OrgFactory.create(name=name, user_in_charge=self.user) for name in ('One', 'Two')))
-        self.assertEqual([org.name for org in lookups.UserLimitedOrgLookup().get_query('drama', mock.Mock(user=self.user))],
-                         ['Drama'])
-
     def test_org_lookup(self):
         org = OrgFactory.create(name="Lens & Lights", shortname="LNL")
 
@@ -1602,54 +1596,39 @@ class LookupTests(ViewTestCase):
         request = request_factory.get("/", {'term': 'test'})
         request.user = self.user
         lookup = lookups.OrgLookup()
-        lookup_limited = lookups.UserLimitedOrgLookup()
         # Allowed means "doesn't raise": ajax_select ignores what check_auth returns.
         self.assertRaises(PermissionDenied, lookup.check_auth, request)
         self.user.user_permissions.add(Permission.objects.get(codename='view_org'))
         request.user = get_user_model().objects.get(pk=self.user.pk)
         self.assertIsNone(lookup.check_auth(request))
-        self.assertIsNone(lookup_limited.check_auth(request))
 
         # Test get_query with bogus query
         self.assertEqual(list(lookup.get_query('1234', request)), [])
-        self.assertEqual(list(lookup_limited.get_query('1234', request)), [])
-
-        # Test that if user is not associated with org, it does not appear in limited lookup
-        self.assertEqual(list(lookup_limited.get_query('LNL', request)), [])
-
-        org.user_in_charge = self.user
-        org.save()
 
         self.assertIn(org, list(lookup.get_query('LNL', request)))
-        self.assertIn(org, list(lookup_limited.get_query('LNL', request)))
 
         # Test format_match with default user
         self.assertEqual(lookup.format_match(org), "&nbsp;<strong>Lens &amp; Lights</strong>")
-        self.assertEqual(lookup_limited.format_match(org), "&nbsp;<strong>Lens &amp; Lights</strong>")
 
     def test_a_client_picker_waits_for_two_letters_and_answers_with_thirty_clients_at_most(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_org'))
         for number in range(lookups.LIMIT + 5):
             OrgFactory.create(name='Quokka Society %02d' % number, user_in_charge=self.user)
-        for channel in ('Orgs', 'UserLimitedOrgs'):
-            with self.subTest(channel=channel):
-                address = '/db/lookups/ajax_lookup/%s' % channel
-                self.assertEqual(self.client.get(address, {'term': 'q'}).json(), [])
-                found = self.client.get(address, {'term': 'qu'}).json()
-                self.assertEqual(len(found), lookups.LIMIT)
-                self.assertEqual(found[0]['value'], 'Quokka Society 00')  # by name, so the cut is the same each time
-                found = self.client.get(address, {'term': 'quokka society 33'}).json()
-                self.assertEqual([org['value'] for org in found], ['Quokka Society 33'])
+        address = '/db/lookups/ajax_lookup/Orgs'
+        self.assertEqual(self.client.get(address, {'term': 'q'}).json(), [])
+        found = self.client.get(address, {'term': 'qu'}).json()
+        self.assertEqual(len(found), lookups.LIMIT)
+        self.assertEqual(found[0]['value'], 'Quokka Society 00')  # by name, so the cut is the same each time
+        found = self.client.get(address, {'term': 'quokka society 33'}).json()
+        self.assertEqual([org['value'] for org in found], ['Quokka Society 33'])
 
     def test_client_lookups_refuse_anyone_signed_out(self):
         # Over HTTP, because ajax_select discards check_auth's return value: only a raise refuses.
         OrgFactory.create(name="Quokka Society", shortname="QS")
         self.client.logout()
-        for channel in ('Orgs', 'UserLimitedOrgs'):
-            with self.subTest(channel=channel):
-                response = self.client.get('/db/lookups/ajax_lookup/%s' % channel, {'term': 'Quokka'})
-                self.assertEqual(response.status_code, 403)
-                self.assertNotIn(b'Quokka', response.content)
+        response = self.client.get('/db/lookups/ajax_lookup/Orgs', {'term': 'Quokka'})
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn(b'Quokka', response.content)
 
 
 class OneEventListTests(ViewTestCase):

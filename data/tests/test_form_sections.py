@@ -51,8 +51,8 @@ class SectionTests(SimpleTestCase):
     def test_a_removed_field_draws_nothing_and_the_rest_of_its_part_stays(self):
         form = PartsForm()
         del form.fields['email']
-        # crispy warns on the root logger when it is handed a field the form lacks. Other test modules switch warnings
-        # off for the whole run, so they are on again for this test, or it could never fail.
+        # crispy warns on the root logger when it is handed a field the form lacks. The settings switch warnings off for
+        # every test, so they are on again for this one, or it could never fail.
         self.addCleanup(logging.disable, logging.root.manager.disable)
         logging.disable(logging.NOTSET)
         with self.assertNoLogs(level='WARNING'):

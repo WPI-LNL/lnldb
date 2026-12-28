@@ -18,10 +18,7 @@ from events.tests.generators import UserFactory, Event2019Factory, term_around
 from events.models import OfficeHour, Building, Location, Term
 from data.models import Notification, ResizedRedirect
 import zoneinfo
-import logging
 
-
-logging.disable(logging.WARNING)
 
 
 class APIViewTest(ViewTestCase):

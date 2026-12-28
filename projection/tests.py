@@ -14,12 +14,10 @@ from events.models import (Organization, Program, Event2019, EventKind, Pricelis
 from django.utils import timezone
 from . import models, forms, views
 import datetime
-import logging
 from urllib.parse import urlencode
 
 
 # Disable annoying permission warnings
-logging.disable(logging.WARNING)
 
 
 class ProjectionistModelTests(TestCase):

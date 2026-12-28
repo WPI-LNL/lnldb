@@ -1,7 +1,6 @@
 """The finance pages, their permissions, and the flows that span several requests."""
 import datetime
 import json
-import logging
 import re
 from decimal import Decimal
 from unittest import mock
@@ -23,8 +22,6 @@ from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, Proje
                             TransactionStatus, WorkdayTransaction)
 from finance.tests.util import category, fund
 from finance.views.ledger import SORTABLE
-
-logging.disable(logging.WARNING)
 
 CSV_HEADER = ("Accounting Date,Debit Amount,Credit Amount,Credit Minus Debit,"
               "Operational Transaction,Supplier,Employee,Journal,Journal Line Memo,Header Memo,"

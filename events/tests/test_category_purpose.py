@@ -3,7 +3,6 @@ no price, page or list, and one the site needs can't be deleted."""
 import datetime
 from decimal import Decimal
 from importlib import import_module
-from unittest import mock
 
 from django.apps import apps
 from django.contrib.messages import get_messages
@@ -13,9 +12,9 @@ from django.urls import reverse
 
 from data.search import Events
 from data.tests.util import ViewTestCase
-from events import lookups, pricing
-from events.models import (Category, ClientCategory, Event2019, Event, ExtraInstance, Lighting, LocationRole, Sound)
-from events.tests.generators import OrgFactory, ServiceFactory, UserFactory
+from events import pricing
+from events.models import (Category, Event2019, Event, ExtraInstance, Lighting, LocationRole, Sound)
+from events.tests.generators import ServiceFactory, UserFactory
 from finance.activity import load_work
 from finance.models import _services_of, reset_finance_cache
 from finance.tests.test_activity import TODAY, Catalog, EventFactory, show, when
@@ -137,15 +136,6 @@ class PitLevelPurposeTests(TestCase):
         self.assertEqual(list(holding(Projectionist.objects.all(), PITLevel.Purpose.PRACTICAL)), [])
         PitInstance.objects.create(projectionist=person, pit_level=practical, created_on=datetime.date(2026, 1, 5))
         self.assertEqual(list(holding(Projectionist.objects.all(), *PITLevel.Purpose)), [person])
-
-
-class OwnClientTests(TestCase):
-    def test_anyone_may_pick_lnl_itself_whatever_its_short_name(self):
-        own = ClientCategory.objects.get(counts_as='internal')
-        lnl = OrgFactory.create(name='Example Lights', shortname='LX', category=own)
-        OrgFactory.create(name='Example Players', shortname='nl')
-        found = lookups.UserLimitedOrgLookup().get_query('example', mock.Mock(user=UserFactory.create()))
-        self.assertEqual(list(found), [lnl])
 
 
 class FillTests(TestCase):

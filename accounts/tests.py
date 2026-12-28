@@ -25,11 +25,9 @@ from events.models import Category, EventKind, Service
 from helpers import challenges
 from helpers.challenges import is_officer
 from . import forms, graph, ldap, models, lookups, onboarding, perms, radios
-import csv, datetime, importlib, os, logging
+import csv, datetime, importlib, os
 from unittest import mock
 
-
-logging.disable(logging.WARNING)
 
 
 class AccountsTestCase(ViewTestCase):
@@ -1861,9 +1859,6 @@ class OfficerImgTestCase(test.TestCase):
 
 class OfficerImgViewTestCase(ViewTestCase):
     def test_officer_photos(self):
-        # Turn off annoying debug messages when testing permission denied
-        logging.disable(logging.WARNING)
-
         # General members should not have access to these pages
         self.assertOk(self.client.get(reverse("accounts:officer-photo", args=[self.user.pk])), 403)
 
@@ -2379,6 +2374,16 @@ class OnboardingTestCase(ViewTestCase):
 
         # Repeating this should now redirect to the actual home page (this should only be displayed once upon login)
         self.assertOk(self.client.get(reverse("home")))
+
+    def test_the_welcome_comes_back_at_the_next_login_and_leaves_last_login_as_it_was(self):
+        Group.objects.create(name="Associate").user_set.add(self.user)
+        self.assertRedirects(self.client.get(reverse("home")), reverse('accounts:new-member'))
+        logged_in = type(self.user).objects.get(pk=self.user.pk).last_login
+        self.assertOk(self.client.get(reverse("home")))
+        self.assertEqual(type(self.user).objects.get(pk=self.user.pk).last_login, logged_in)
+        self.client.logout()
+        self.client.force_login(self.user)
+        self.assertRedirects(self.client.get(reverse("home")), reverse('accounts:new-member'))
 
     def test_the_wizard_is_for_members(self):
         """A client is sent Home and nothing is saved: class year, WPI ID and the guidelines are a member's."""

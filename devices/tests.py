@@ -1,6 +1,5 @@
 """The laptop pages: who may open the list, the passwords and the log, and that each look at a password is logged."""
 import importlib
-import logging
 from io import StringIO
 
 from django.apps import apps
@@ -12,8 +11,6 @@ from data.tests.util import ViewTestCase
 from events.tests.generators import UserFactory
 from . import models
 
-
-logging.disable(logging.WARNING)
 
 
 class LaptopTestCase(ViewTestCase):

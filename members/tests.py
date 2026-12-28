@@ -1,6 +1,5 @@
 """Trainings: who sees and changes what, each person's own expiry, the record that counts, the trainer check, revoking
 and restoring, and the CPD authorization page."""
-import logging
 from datetime import date, datetime, timedelta, timezone as dt_timezone
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -14,8 +13,6 @@ from django.utils.dateformat import format
 
 from . import models
 
-
-logging.disable(logging.WARNING)
 
 
 class TrainingTests(ViewTestCase):

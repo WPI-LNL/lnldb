@@ -25,20 +25,17 @@ def admin(request):
     """Home, the first page after login.
 
     A new LNL member who hasn't been onboarded is sent to the new-member welcome page on the first visit after each
-    login, until they finish. The minute test below stops it repeating within one session. The page leads to the
-    profile wizard (``accounts/onboarding.py``).
+    login, until they finish. The session remembers which login it was sent on, so it doesn't repeat. The page leads to
+    the profile wizard (``accounts/onboarding.py``).
     """
     context = {}
     prefetch_related_objects([request.user], 'groups')  # asked about below, and by the menus, again and again
 
-    if not request.user.last_login:
-        request.user.last_login = timezone.now()
-        request.user.save()
-    if request.user.is_lnl and not request.user.onboarded and \
-            request.user.last_login > timezone.now() + datetime.timedelta(minutes=-1):
-        request.user.last_login = timezone.now() + datetime.timedelta(minutes=-1)
-        request.user.save()
-        return HttpResponseRedirect(reverse("accounts:new-member"))
+    if request.user.is_lnl and not request.user.onboarded:
+        this_login = str(request.user.last_login)
+        if request.session.get('welcomed_on_login') != this_login:
+            request.session['welcomed_on_login'] = this_login
+            return HttpResponseRedirect(reverse("accounts:new-member"))
 
     # What this person can act on: see events/home.py for who sees what, and why,
     # and the admin's Home sections (data.HomeSection) for what is switched off or limited.

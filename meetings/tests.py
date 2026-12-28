@@ -17,9 +17,6 @@ from events.tests.generators import (Event2019Factory, LeadFactory, LocationFact
                                      ServiceInstanceFactory, UserFactory)
 from accounts.models import UserPreferences
 from django.urls.base import reverse
-import logging
-
-logging.disable(logging.WARNING)
 
 
 class MeetingsModelTest(TestCase):

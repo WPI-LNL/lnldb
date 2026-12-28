@@ -14,10 +14,6 @@ from events.states import State
 from events.tell import later, link_to, preferences_of, slack, tell, ways
 from slack.views import cc_add_notification
 
-__all__ = [
-    'tell_position',
-]
-
 
 def tell_crew_member(position):
     """Tell someone they are on an event's crew: an email, Slack, or both. Someone who asked only for Slack gets the
