@@ -24,6 +24,7 @@ from finance.models import Billing
 from helpers.admin import (KEPT_FILES, CopiesMixin, KeepsMixin, KeepsPurposeMixin, OldRecordAdmin, OneRowMixin, PicksMixin, ReadOnlyAdmin,
                            VersionAdmin, cannot_open, flag_action, last_of, titled)
 from . import models, term_import
+from .groups import KEPT_BY
 from .fields import WorkdayFundField, keep_fund
 from .making import default_pricelist, prepare, settle
 
@@ -589,7 +590,7 @@ class ProgramAdmin(GroupAdmin):
 
 class EventGroupAdmin(KeepsMixin, GroupAdmin):
     instead = "Take its events out of it and leave it."
-    kept_by = {'ccreport': "a crew chief report", 'positions': "crew", 'documents': "a quote or another document"}
+    kept_by = dict(KEPT_BY)  # the group page's Delete refuses the same
     list_display = ('name', 'program', 'payer', 'location', 'lnl_own', 'event_count', 'created_on')
     list_filter = ('lnl_own', 'program')
     list_select_related = ('program', 'payer', 'location')

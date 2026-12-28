@@ -496,6 +496,14 @@ plan is called off. When a group's crew chief changes, so do the copies on its e
 already, the old one's row goes. Neither level has a status; their pages say where their events stand. A page shows only
 the events its reader can see. It opens for whoever can see one of them, or has ``events.edit_event_groups``.
 
+With ``events.edit_event_groups``, *Take out* on a program's page takes a group, with its events, or an event outside a
+group out of the program (``groups.leave_program``); an event in a group goes with its group. *Delete* at the foot of the
+Edit form deletes either level and never an event. A program's groups and events stay, on their own
+(``groups.delete_program``). A group's events are taken out first, as *Take out* on its page does, and stay in its
+program (``groups.delete_group``). A group with a bill, crew, a crew chief report, a quote or a card in a crew chief
+call can't be deleted until those are gone (``groups.why_not_delete``, which the admin's delete shares), and neither
+can one with a closed event. Both take seeing every event under it.
+
 A group is **reviewed in one step** with its events (``groups.review``). Events still to come are reviewed early, with a
 reason. One that isn't confirmed yet holds it up, and canceled, declined and *Not ours* ones are left out. Until the
 whole group is reviewed, finance doesn't list any of its events as ready. Its bill is then a multi-bill over them, and

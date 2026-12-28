@@ -99,9 +99,12 @@ def group(request, id):
 
 
 def _edit(request, form, title, item, back, thing):
-    """The one page both forms use. ``thing`` names what is being saved, for the red summary."""
+    """The one page both forms use. ``thing`` names what is being saved, for the red summary. One being changed can
+    be deleted from its foot, which only takes what was under it out."""
     return render(request, 'event_group_form.html', {
         'form': form, 'title': title, 'item': item, 'thing': thing,
+        'delete_url': reverse(back + '-delete', args=[item.pk]) if item else None,
+        'delete_what': thing.split()[-1],
         'back_url': reverse(back, args=[item.pk]) if item else reverse('events:programs')})
 
 
@@ -198,6 +201,53 @@ def leave_group(request, id):
     except Refused as refusal:
         messages.error(request, str(refusal))
     return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
+
+
+@login_required
+@permission_required('events.edit_event_groups', raise_exception=True)
+@require_POST
+def delete_group(request, id):
+    """Delete a group, taking its events out first, by someone who can see them all."""
+    item = get_object_or_404(EventGroup, pk=id)
+    back = item.program.get_absolute_url() if item.program else reverse('events:programs')
+    if not groups.sees_all(request.user, item):
+        raise PermissionDenied
+    try:
+        groups.delete_group(item, request.user)
+    except Refused as refusal:
+        messages.error(request, str(refusal))
+        return HttpResponseRedirect(item.get_absolute_url())
+    messages.success(request, 'Deleted the group "%s". Its events are still there%s.' % (item, ', in the program' if item.program else ''))
+    return HttpResponseRedirect(back)
+
+
+@login_required
+@permission_required('events.edit_event_groups', raise_exception=True)
+@require_POST
+def delete_program(request, id):
+    """Delete a program. Its groups and events stay, on their own."""
+    item = get_object_or_404(Program, pk=id)
+    if not groups.sees_all(request.user, item):
+        raise PermissionDenied
+    groups.delete_program(item)
+    messages.success(request, 'Deleted the program "%s". Its groups and events are still there, on their own.' % item)
+    return HttpResponseRedirect(reverse('events:programs'))
+
+
+@login_required
+@permission_required('events.edit_event_groups', raise_exception=True)
+@require_POST
+def leave_program(request, kind, id):
+    """Take a group, with its events, or an event outside a group out of its program."""
+    item = get_object_or_404(EventGroup if kind == 'group' else BaseEvent, pk=id)
+    program = item.program
+    seen = groups.sees_all(request.user, item) if kind == 'group' else can_view(request.user, item)
+    if program is None or not seen or (kind == 'event' and item.group_id):
+        raise PermissionDenied
+    set_revision_comment('Taken out of the program "%s"' % program, None)
+    groups.leave_program(item)
+    messages.info(request, 'Took %s out of "%s".' % (item, program))
+    return HttpResponseRedirect(program.get_absolute_url())
 
 
 @login_required

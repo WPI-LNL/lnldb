@@ -24,6 +24,18 @@ under the program.
 Setup and strike that several shows share are events of their own: make them as *Internal* events, with the sub-type
 *Setup* or *Strike*, inside the group. Crew check in to them like any other event.
 
+Taking out and deleting
+-----------------------
+
+On a group's page, `Take out` on an event's row takes it out of the group. It keeps its payer and location. On a
+program's page, `Take out` beside a group takes the group and its events out of the program, and on an event outside a
+group takes that event out.
+
+To delete a program or a group, click `Edit` and then `Delete program` or `Delete group` at the bottom. Its events are
+never deleted: a deleted group's events stay in its program, and a deleted program's groups and events stay on their
+own. A group with a bill, crew, a crew chief report, a quote or a card in a crew chief call can't be deleted until those
+are removed.
+
 One event or a group?
 ---------------------
 

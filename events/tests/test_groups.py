@@ -274,6 +274,58 @@ class GroupPageTests(ViewTestCase):
         self.assertContains(page, 'It keeps its place and payer.')
         self.assertIsNone(again(event).group)
 
+    def test_deleting_a_group_takes_its_events_out_first(self):
+        self.allow('edit_event_groups')
+        event = show()
+        self.put(event)
+        self.assertContains(self.client.get(reverse('events:group-edit', args=[self.group.pk])), 'Delete group')
+        crew = LeadFactory.create(event=None, group=self.group, crew_chief=self.user)
+        delete = reverse('events:group-delete', args=[self.group.pk])
+        self.assertContains(self.client.post(delete, follow=True), 'has crew. Remove it first.')
+        self.assertIsNotNone(again(event).group)
+        crew.delete()
+        page = self.client.post(delete, follow=True)
+        self.assertRedirects(page, reverse('events:program', args=[self.program.pk]))
+        self.assertFalse(EventGroup.objects.exists())
+        self.assertEqual((again(event).group, again(event).program), (None, self.program))  # still in the program
+
+    def test_deleting_a_program_keeps_what_was_under_it(self):
+        self.allow('edit_event_groups')
+        loose, grouped = show('Loose Session'), show()
+        loose.program = self.program
+        loose.save()
+        self.put(grouped)
+        self.assertContains(self.client.get(reverse('events:program-edit', args=[self.program.pk])), 'Delete program')
+        self.client.post(reverse('events:program-delete', args=[self.program.pk]))
+        self.assertFalse(Program.objects.exists())
+        self.assertIsNone(EventGroup.objects.get().program)
+        self.assertEqual((again(loose).program, again(grouped).program, again(grouped).group), (None, None, self.group))
+
+    def test_taking_a_group_or_an_event_out_of_a_program(self):
+        self.allow('edit_event_groups')
+        loose, grouped = show('Loose Session'), show()
+        loose.program = self.program
+        loose.save()
+        self.put(grouped)
+        page = self.client.get(reverse('events:program', args=[self.program.pk]))
+        self.assertContains(page, reverse('events:program-leave', args=['group', self.group.pk]))
+        self.assertContains(page, reverse('events:program-leave', args=['event', loose.pk]))
+        self.assertNotContains(page, reverse('events:program-leave', args=['event', grouped.pk]))
+        # An event in a group goes with its group
+        self.assertEqual(self.client.post(reverse('events:program-leave', args=['event', grouped.pk])).status_code, 403)
+        self.client.post(reverse('events:program-leave', args=['event', loose.pk]))
+        self.assertIsNone(again(loose).program)
+        self.client.post(reverse('events:program-leave', args=['group', self.group.pk]))
+        self.assertIsNone(EventGroup.objects.get().program)
+        self.assertEqual((again(grouped).program, again(grouped).group), (None, self.group))
+
+    def test_deleting_and_taking_out_take_the_permission(self):
+        for url in (reverse('events:group-delete', args=[self.group.pk]),
+                    reverse('events:program-delete', args=[self.program.pk]),
+                    reverse('events:program-leave', args=['group', self.group.pk])):
+            self.assertEqual(self.client.post(url).status_code, 403)
+        self.assertTrue(EventGroup.objects.filter(program=self.program).exists())
+
     def test_adding_says_when_the_list_is_cut_short(self):
         self.allow('edit_event_groups')
         show('First Session', cost=0), show('Second Session', cost=0)

@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from events import pricing
 from events.crew import join_group
-from events.models import BaseEvent, LocationRole, with_bills
+from events.models import BaseEvent, EventGroup, LocationRole, with_bills
 from events.reports import WHO_OWES
 from events.states import OFF, REVIEWABLE, SETTLED, State
 from events.visibility import can_view, visible_to
@@ -90,6 +90,50 @@ def join(event, group, user, keep_place=False, take_crew=True):
     if group is not None and take_crew:
         join_group(event)
     sync_lnl_own(event, user)
+
+
+#: What deleting a Group would take with it, so it has to go first: the relation's name in a filter, and the words.
+KEPT_BY = (('positions', 'crew'), ('ccreport', 'a crew chief report'), ('documents', 'a quote or another document'),
+           ('call_options', 'a card in a crew chief call'))
+
+
+def why_not_delete(group):
+    """Why a Group can't be deleted, as a sentence, or None. Its events only leave it, but its crew, reports, quotes
+    and call cards would go with it."""
+    if group.is_billed:
+        return "%s has its bill." % group
+    rows = type(group).objects.filter(pk=group.pk)
+    kept = [words for relation, words in KEPT_BY if rows.filter(**{relation + '__isnull': False}).exists()]
+    return "%s has %s. Remove %s first." % (group, ' and '.join(kept), 'them' if len(kept) > 1 else 'it') if kept else None
+
+
+def delete_group(group, user):
+    """Take every event out of a Group (``join``) and delete it. They stay in its Program. Changes nothing if one
+    can't leave."""
+    refusal = why_not_delete(group)
+    if refusal:
+        raise Refused(refusal)
+    with transaction.atomic():
+        for event in group.events.all():
+            join(event, None, user)
+        group.delete()
+
+
+def leave_program(item):
+    """Take a Group, with its events, or an event outside a group out of its Program. An event in a group goes with
+    its group (``BaseEvent.save``)."""
+    item.program = None
+    item.save()
+    if isinstance(item, EventGroup):
+        item.events.update(program=None)
+
+
+def delete_program(program):
+    """Delete a Program. Its groups and events stay, on their own."""
+    with transaction.atomic():
+        program.events.update(program=None)
+        program.groups.update(program=None)
+        program.delete()
 
 
 def share_payment(event, group):

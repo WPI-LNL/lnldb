@@ -1,6 +1,6 @@
 {% comment %}
     A short table of events for a program or group page: when, what, where it stands. Pass events, and leave=True to
-    offer taking each out of its group.
+    offer taking each out of its group, or with leave_program, out of that program.
 {% endcomment %}
 {% load lnldb_tags projection_marks status_marks %}
 {% if not events %}
@@ -25,8 +25,10 @@
                 <td data-col="state" data-label="Status">{{ event|off_mark }}{{ event.status }}</td>
                 {% if leave %}
                     <td class="text-end" data-col="actions">
-                        <form method="post" action="{% url 'events:group-leave' event.pk %}">{% csrf_token %}
-                            <button class="btn btn-link text-danger px-0" type="submit" data-confirm-danger data-confirm="Take {{ event.event_name }} out of the group? It keeps its payer and location.">Take out</button></form>
+                        {% if leave_program %}<form method="post" action="{% url 'events:program-leave' 'event' event.pk %}">{% csrf_token %}
+                            <button class="btn btn-link text-danger px-0" type="submit" data-confirm-danger data-confirm="Take {{ event.event_name }} out of {{ leave_program }}?" data-confirm-button="Take out">Take out</button></form>
+                        {% else %}<form method="post" action="{% url 'events:group-leave' event.pk %}">{% csrf_token %}
+                            <button class="btn btn-link text-danger px-0" type="submit" data-confirm-danger data-confirm="Take {{ event.event_name }} out of the group? It keeps its payer and location.">Take out</button></form>{% endif %}
                     </td>
                 {% endif %}
             </tr>
