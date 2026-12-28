@@ -50,13 +50,13 @@ class RulesTests(TestCase):
         self.assertEqual([span(days) for days in (1, 3, 7, 10, 14, 21)],
                          ['day', 'three days', 'week', '10 days', 'two weeks', 'three weeks'])
 
-    def test_surveys(self):
+    def test_surveys_go_by_the_rules_days(self):
         event = event_in(-12)
         self.assertEqual((surveys.due().count(), surveys.is_open(event)), (1, True))
         set_rules(survey_send_days=5, survey_open_days=11)
         self.assertEqual((surveys.due().count(), surveys.is_open(event), surveys.plan(event)), (0, False, 'Will not be sent'))
 
-    def test_check_in(self):
+    def test_check_in_closes_after_the_rules_hours(self):
         event = event_in(-0.25)  # over for four hours
         self.assertTrue(checkin.open_events().filter(pk=event.pk).exists())
         set_rules(check_in_hours=2)
@@ -64,7 +64,7 @@ class RulesTests(TestCase):
         self.assertFalse(checkin.not_over(Event2019.objects.all()).exists())
         self.assertEqual(checkin.closes_at(event), event.datetime_end + datetime.timedelta(hours=2))
 
-    def test_report_reminders(self):
+    def test_report_reminders_go_on_the_rules_days(self):
         LeadFactory.create(event=event_in(-3), crew_chief=UserFactory.create(email='chief@example.com'))
         set_rules(report_reminder_days='4, 9')
         self.assertEqual(jobs.report_reminders(), '')
@@ -72,14 +72,14 @@ class RulesTests(TestCase):
         self.assertEqual([jobs.report_reminders(), jobs.report_reminders()], ['1 reminder sent.', ''])
         self.assertEqual(ReportReminder.objects.count(), 1)
 
-    def test_missing_payers(self):
+    def test_missing_payers_look_as_far_ahead_as_the_rules_say(self):
         event_in(25)
         self.assertEqual(jobs.missing_payers(), '')
         set_rules(missing_payer_days=28)
         self.assertEqual(jobs.missing_payers(), '1 event with no payer.')
         self.assertIn('happen in the next four weeks, but', mail.outbox[0].body)
 
-    def test_missing_chiefs(self):
+    def test_missing_chiefs_look_as_far_ahead_as_the_rules_say(self):
         event_in(9)
         self.assertEqual(jobs.no_lead(), '')
         set_rules(missing_chief_days=10)
@@ -87,7 +87,7 @@ class RulesTests(TestCase):
         self.assertEqual(mail.outbox[0].subject, '1 event in the next 10 days missing a crew chief')
         self.assertIn('These events are 10 days away or less and', mail.outbox[0].body)
 
-    def test_quotes(self):
+    def test_a_quote_says_the_rules_note_and_expiry(self):
         set_rules(quote_days=30, quote_note='Prices <b>may</b> change.\nAsk us.')
         for new in (True, False):
             html = _event_html(event_in(9, uses_new_discounts=new))

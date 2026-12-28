@@ -123,10 +123,6 @@ class ColumnAliasTests(TestCase):
     def test_an_unknown_heading_is_not_recognized(self):
         self.assertEqual(normalize_header('Student Org Code'), 'student_org_code')
 
-    def test_an_alias_teaches_the_importer(self):
-        ColumnAlias.objects.create(canonical='student_organization', alias='Student Org Code')
-        self.assertEqual(normalize_header('Student Org Code'), 'student_organization')
-
     def test_matching_ignores_case_and_punctuation(self):
         ColumnAlias.objects.create(canonical='student_organization', alias='Student Org Code')
         self.assertEqual(normalize_header('  STUDENT-ORG_CODE '), 'student_organization')

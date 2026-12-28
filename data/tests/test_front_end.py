@@ -809,8 +809,8 @@ class ShellTests(TestCase):
     def test_a_week_of_films_is_a_card_on_a_phone(self):
         """ Its days were off the side of the screen. Each box says its day, and the film's box says Film. """
         from django.forms import formset_factory
-        from projection.forms import DateEntryFormSetBase
-        weeks = formset_factory(DateEntryFormSetBase, extra=0, can_delete=True)(initial=[{'date': datetime.date(2027, 1, 16)}])
+        from projection.forms import WeekForm
+        weeks = formset_factory(WeekForm, extra=0, can_delete=True)(initial=[{'date': datetime.date(2027, 1, 16)}])
         page = render_to_string('formset_crispy_generic.html', {'formset': weeks})
         self.assertIn('lnl-weeks', page)
         self.assertEqual(re.findall(r'<td data-label="(\w+)" data-col="day">', page), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])

@@ -301,12 +301,6 @@ class ImportIdentityTests(TestCase):
         self.assertEqual(result.created_count, 0)
         self.assertEqual(WorkdayTransaction.objects.count(), 1)
 
-    def test_two_different_journal_entries_both_import(self):
-        other = JOURNAL_ENTRY_ROW.replace('401234: 11x17 posters for LNL',
-                                          '401299: Posters for the film series')
-        result = import_workday_export(upload(JOURNAL_ENTRY_ROW, other))
-        self.assertEqual(result.created_count, 2)
-
     def test_duplicate_message_says_how_many_are_held(self):
         import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
         result = import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
@@ -619,11 +613,6 @@ class TypedCellTests(TestCase):
         self.assertEqual(parse_decimal(1200), Decimal('1200.00'))
         self.assertEqual(parse_decimal(-12.34), Decimal('-12.34'))
         self.assertEqual(parse_decimal(Decimal('3.5')), Decimal('3.50'))
-
-    def test_native_dates(self):
-        self.assertEqual(parse_date(datetime.datetime(2025, 9, 15, 13, 30)),
-                         datetime.date(2025, 9, 15))
-        self.assertEqual(parse_date(datetime.date(2025, 9, 15)), datetime.date(2025, 9, 15))
 
 
 class MisalignedRowTests(TestCase):

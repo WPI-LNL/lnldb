@@ -152,6 +152,9 @@ class FieldAccessForm(forms.ModelForm):
         return [name for name in super().changed_data if not self.fields[name].disabled]
 
     def _clean_fields(self):
+        # Kept instead of Django's own, which cleans a locked field from its saved value: that crashes on a new record's
+        # many-to-many fields, refuses the client picker's saved object, and runs clean_<name> and model checks on boxes
+        # the person can't change. Tried and taken back 2026-12-28.
         for name, field in self.fields.items():
             # A read-only field is skipped: what the browser sent for it is ignored.
             if field.disabled:

@@ -73,22 +73,18 @@ def event_name_from_transaction(txn):
     """
     The event name a bank line names, in either ISD memo shape, or ``''``.
 
-    Two shapes turn up in practice, and they need different amounts of care:
+    Two shapes:
 
     1. The house format, ``"Lens and Lights services for <event> <term>"``. The
-       preamble is itself the evidence that what follows is an event, so this
-       is read off any line that carries it.
+       preamble says what follows is an event, so this is read off any line.
 
-    2. The event alone, ``"Winter Carnival C26"``. There is nothing in the text
-       to distinguish that from any other short memo: "Lighting console
-       software" is the same shape and is not an event, so it is only read
-       off a document Workday calls an Internal Service Delivery, which is LNL
-       invoicing somebody and is therefore about work LNL did.
+    2. The event alone, ``"Winter Carnival C26"``. Nothing tells that from any
+       other short memo ("Lighting console software" has the same shape), so
+       it is read only off a document Workday calls an Internal Service
+       Delivery, which is LNL invoicing for its own work.
 
-    Neither shape is trusted on its own. Both hand back a name that
-    :func:`suggest_linked_event` still has to match exactly against the events
-    table, and that exact match is what makes shape 2 safe: a memo naming
-    software matches no event and fills nothing in.
+    Either name fills a box only when :func:`suggest_linked_event` matches it
+    exactly to an event, so a memo naming software fills nothing in.
     """
     return _collapse(WPI_TERM_CODE.sub(' ', _event_text_of_transaction(txn)))
 
@@ -127,17 +123,14 @@ def suggest_linked_event(txn, candidates=None):
     """
     The event an ISD memo names, matched against lnldb by name.
 
-    The memo is not evidence *about* which event this is; it is somebody
-    writing down which event this is, at the time they raised the invoice.
-    Matching it is reading their answer, the same as reading a funding request
-    number out of an expense memo.
+    The memo is whoever raised the invoice writing down which event it is for,
+    so matching it reads their answer, as reading a funding request number out
+    of an expense memo does.
 
-    Matching is exact on the name, case-insensitively. Nothing fuzzy: a filled
-    box is the one nobody re-reads, so a near-miss that silently attributes
-    thousands of dollars of revenue to the wrong show is far worse than an
-    empty box the Treasurer fills in by hand. When the same event name has run
-    in several years, the one nearest the accounting date wins and the reason
-    names its date so the year can be checked at a glance.
+    Exact on the name, case aside, never fuzzy: a filled box is not re-read,
+    and revenue put on the wrong show is worse than an empty box. When the
+    name has run in several years, the one nearest the accounting date wins,
+    and the reason gives its date so the year can be checked.
 
     Returns a :class:`Suggestion` or ``None``.
     """
@@ -180,14 +173,15 @@ def suggest_linked_event(txn, candidates=None):
         str(event), source=EXPORT)
 
 
-# -- the bill an ISD pays, by its number ---------------------------------------
+# ---------------------------------------------------------------------------
+# The bill an ISD pays, by its number
+# ---------------------------------------------------------------------------
 #
-# When the Treasurer creates an ISD they record the number Workday gives it on
-# the bill. The payment that arrives later names the same ISD in its
-# Operational Transaction ("Internal Service Delivery: 25000001-ISD") so
-# finding the bill it pays is a lookup of the Treasurer's own record, exact in
-# a way no reading of the memo can be. It is tried first. The memo's event name
-# stays as the fallback, for bills whose ISD number was never recorded.
+# The Treasurer records the number Workday gives an ISD on its bill. The
+# payment names the same ISD in its Operational Transaction ("Internal Service
+# Delivery: 25000001-ISD"), so finding the bill is an exact lookup of that
+# record, and is tried first. The memo's event name is the fallback, for bills
+# whose ISD number was never recorded.
 
 def isd_number_of(txn):
     """ The ISD number a bank line's Operational Transaction names, or ``''``. """
@@ -227,7 +221,9 @@ def suggest_bill_by_isd(txn, candidates=None):
             'reason': 'ISD number recorded on the %s (%s)' % (kind, number)}
 
 
-# -- the same question asked of a cost ----------------------------------------
+# ---------------------------------------------------------------------------
+# The event a cost was for
+# ---------------------------------------------------------------------------
 #
 # A sub-rental hired for one show is that show's cost, and the memo usually
 # says which show, but not in a house format. Rental invoices are written by
@@ -370,7 +366,7 @@ def suggest_expense_event(txn, spend_category=None, candidates=None):
     """
     The event a cost was incurred for, when the memo says so.
 
-    Two answers, and they are not the same kind of thing:
+    Two kinds of answer:
 
     * **An exact name.** A bracketed segment, the description, or the memo
       whole matching an event's name outright, case-insensitively, with or without
@@ -379,10 +375,9 @@ def suggest_expense_event(txn, spend_category=None, candidates=None):
     * **A resemblance.** On a line that looks like an event cost (filed to the
       pass-through category, or a memo that says "rental") the events either
       side of the date whose names share a distinctive word with the memo. One
-      chip at most, and only when one event leads outright: several guesses are
-      a puzzle rather than a shortcut. An event that billed its client for
-      hired-in gear scores higher, and higher again when that gear was billed
-      at about this price, because a pass-through is exactly that.
+      chip at most, and only when one event leads outright. An event that
+      billed its client for hired-in gear scores higher, and higher again when
+      that gear was billed at about this price, as a pass-through would be.
 
     ``spend_category`` is the category suggestion already worked out for this
     line, if any; it decides whether guessing is worth doing at all.
@@ -477,9 +472,8 @@ def _needs_event(spend_category, linked_event):
     """
     Whether a cost is filed as passed through to an event without naming one.
 
-    The pass-through category exists to say "this was one show's cost", so a
-    line headed there with no event filled in is a line whose most useful
-    answer is still missing, and the event P&L cannot see it.
+    The pass-through category means one show's cost, so without an event the
+    event P&L cannot see the line.
     """
     passthrough = event_passthrough_category()
     if passthrough is None or spend_category is None:

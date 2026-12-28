@@ -1,14 +1,13 @@
 """
 The *Queue* tab, where bank lines become ledger entries.
 
-This is the busiest module in the app because it owns the whole intake path:
-uploading a Workday export, confirming it, settling a line (singly or in
-bulk), undoing that, logging an encumbrance and settling it
-against the line that arrives, checking what a Purchase Order Status report
-would encumber, and a JSON view of one line's suggestions.
-What settling does to an encumbrance is in :mod:`finance.encumbrances`.
-Uploads are two-step by design: the file is parsed and staged first so the
-confirmation page can report an exact row count before anything is written.
+Uploading a Workday export and confirming it, settling a line (singly or in
+bulk) and undoing that, logging an encumbrance and settling it against the
+line that arrives, checking what a Purchase Order Status report would
+encumber, and a JSON view of one line's suggestions. What settling does to an
+encumbrance is in :mod:`finance.encumbrances`. An upload is parsed and staged
+first, so the confirmation page can give the exact row count before anything
+is written.
 """
 from decimal import Decimal
 
@@ -143,7 +142,7 @@ def queue(request):
             'ready': ready,
             'bill_offer': _bill_offer(txn, suggestions) if can_bill and txn.net_amount > 0 else None,
             # A cost filed as passed through to a show without saying which
-            # show; see finance.suggestions._needs_event.
+            # show; see finance.suggestions.events._needs_event.
             'needs_event': suggestions.get('needs_event', False),
             # The seldom-used fields are folded away so a row reads as two
             # boxes and a button. Unfolded again for the lines that actually

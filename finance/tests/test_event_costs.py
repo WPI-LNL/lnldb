@@ -30,8 +30,7 @@ from finance.calculators import (event_billed, event_financials, event_pnl_rows,
 from finance.models import Billing, MultiBilling, ParsedTransaction, TransactionStatus, WorkdayTransaction
 from finance.suggestions import (EXPORT, GUESS, HIGH, MEMO, Suggestion, lookups_for_form,
                                  suggest_all, suggest_expense_event)
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund
+from finance.tests.util import FinanceViewTestCase, category, fund
 
 FY26 = 2026
 

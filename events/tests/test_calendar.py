@@ -11,6 +11,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from django.test import TestCase
 
 from data.tests.util import ViewTestCase
 from events import cal, entries, terms
@@ -22,6 +23,7 @@ from finance.models import Billing, MultiBilling, NoBillNeeded
 from meetings.models import Meeting, MeetingType
 
 from .generators import clear_academic_calendar, term_around, Event2019Factory, LocationFactory, UserFactory
+from .util import EventViewTestCase
 
 HOUR = datetime.timedelta(hours=1)
 DAY = datetime.timedelta(days=1)
@@ -520,15 +522,12 @@ class CalendarTests(ViewTestCase):
         self.assertEqual(rows['Movie night']['groupName'], 'Spring Weekend')
 
 
-class CalendarNotePageTests(ViewTestCase):
+class CalendarNotePageTests(EventViewTestCase):
     """Adding, changing and deleting calendar notes from the Calendar page."""
 
     def setUp(self):
         super().setUp()
         clear_academic_calendar(self)
-
-    def allow(self, *codenames):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
 
     def rows(self, *rows):
         data = {'notes-TOTAL_FORMS': len(rows), 'notes-INITIAL_FORMS': 0}
@@ -602,3 +601,14 @@ class CalendarNotePageTests(ViewTestCase):
         feed = reverse('cal:api-everything') + '?start=2027-03-01&end=2027-03-31'
         rows = {row['title']: row for row in json.loads(self.client.get(feed).content)}
         self.assertEqual(set(rows['Spring recess']['className'].split()), {'cal-note', 'cal-kind-academic'})
+
+
+class CalledOffNeedsNoChiefTests(TestCase):
+    def test_the_calendar_does_not_ask_for_one(self):
+        for state, costs_billed, asks in ((State.CONFIRMED, False, True), (State.CANCELLED, False, False),
+                                          (State.REVIEWED, True, False)):
+            with self.subTest(state=state):
+                event = Event2019Factory.create(state=state, costs_billed=costs_billed)
+                event.parts_shown = 0
+                drawn, = cal._fields([event], chiefs=True)
+                self.assertEqual('needsChief' in drawn, asks)

@@ -52,9 +52,8 @@ class SplitLineForm(RowSinceOpened, BaseAllocationForm):
 
         ``effective_date`` carries a ``default=timezone.localdate``, so a slice
         built by this form is never missing one: it silently has *today's*,
-        which can be a whole fiscal year after the purchase. The date is not a
-        preference here, it is a property of the purchase, so it is taken
-        outright rather than filled in only when blank.
+        which can be a whole fiscal year after the purchase. The date belongs
+        to the purchase, so it is always taken, not only when blank.
         """
         parent = self._parent()
         if parent is not None:
@@ -162,9 +161,8 @@ class SplitLineForm(RowSinceOpened, BaseAllocationForm):
 
 class BaseSplitFormSet(LinesInlineFormSet):
     """
-    Enforces the split-purchase mandate: the slices must add up to the bank
-    line to the cent. This is the formset-level guard behind the disabled
-    'Save' button in the UI.
+    The slices must add up to the bank line to the cent: the server's check
+    behind the page's disabled Save button.
     """
     def __init__(self, *args, **kwargs):
         """

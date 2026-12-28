@@ -176,7 +176,9 @@ class Command(BaseCommand):
                 transaction.set_rollback(True)
                 self.stdout.write(self.style.WARNING('Dry run: nothing was written.'))
 
-    # -- sources ------------------------------------------------------------
+    # -----------------------------------------------------------------------
+    # Sources
+    # -----------------------------------------------------------------------
     def _collect(self, options):
         """ Normalized event dicts from whichever source was asked for. """
         if options['file']:
@@ -352,7 +354,9 @@ class Command(BaseCommand):
                 'Skipped %d event(s) that are not public, or are tests.' % skipped_sensitive))
         return rows
 
-    # -- import -------------------------------------------------------------
+    # -----------------------------------------------------------------------
+    # Import
+    # -----------------------------------------------------------------------
     def _import(self, rows, options, dry_run):
         """ Write one event per source row, skipping any already imported. """
         usable = [row for row in rows
@@ -478,7 +482,9 @@ class Command(BaseCommand):
             org.save(update_fields=['workday_fund'])
         return org
 
-    # -- removal ------------------------------------------------------------
+    # -----------------------------------------------------------------------
+    # Removal
+    # -----------------------------------------------------------------------
     def _clear(self, dry_run):
         """
         Delete every row a previous run created, except those now in use.
@@ -529,7 +535,9 @@ class Command(BaseCommand):
                 'Kept %d event(s) that reconciled transactions still point at.'
                 % len(linked)))
 
-    # -- reporting ----------------------------------------------------------
+    # -----------------------------------------------------------------------
+    # Reporting
+    # -----------------------------------------------------------------------
     def _report_match_rate(self):
         """
         How many revenue memos now name an event that exists.

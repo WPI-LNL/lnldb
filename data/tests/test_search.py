@@ -3,7 +3,7 @@ import datetime
 import json
 from unittest import mock
 
-from django.contrib.auth.models import Group, Permission
+from django.contrib.auth.models import Group
 from django.db import connection
 from django.test import Client, SimpleTestCase
 from django.test.utils import CaptureQueriesContext
@@ -16,12 +16,7 @@ from events.tests.generators import (Event2019Factory, EventFactory, LeadFactory
                                      UserFactory)
 from meetings.models import Meeting, MeetingType
 
-from .util import ViewTestCase
-
-
-def perms(user, *codenames):
-    for codename in codenames:
-        user.user_permissions.add(Permission.objects.get(codename=codename))
+from .util import ViewTestCase, grant
 
 
 class MatchingTests(SimpleTestCase):
@@ -104,7 +99,7 @@ class SearchEngineTests(ViewTestCase):
         LeadFactory.create(event=self.event, crew_chief=self.chief)
         self.secret = Event2019Factory.create(event_name='Secret Fling', sensitive=True)
         self.test = Event2019Factory.create(event_name='Test Fling', test_event=True)
-        perms(self.user, 'view_events', 'search')
+        grant(self.user, 'view_events', 'search')
 
     def keys(self, q, scope='all', params=None, user=None):
         return {s.key: [h.pk for h in s.hits] for s in engine.run(user or self.user, q, scope, params)}
@@ -115,7 +110,7 @@ class SearchEngineTests(ViewTestCase):
 
     def test_sensitive_and_test_events_need_permission(self):
         self.assertEqual(self.keys('fling')['events'], [self.event.pk])
-        perms(self.user, 'view_hidden_event', 'view_test_event')
+        grant(self.user, 'view_hidden_event', 'view_test_event')
         self.user = type(self.user).objects.get(pk=self.user.pk)
         self.assertEqual(set(self.keys('fling')['events']), {self.event.pk, self.secret.pk, self.test.pk})
 
@@ -147,7 +142,7 @@ class SearchEngineTests(ViewTestCase):
 
     def test_people_need_permission_and_filter_by_group_and_class(self):
         self.assertNotIn('people', self.keys('priya'))
-        perms(self.user, 'view_member', 'view_user')
+        grant(self.user, 'view_member', 'view_user')
         self.user = type(self.user).objects.get(pk=self.user.pk)
         self.assertEqual(self.keys('priya')['people'], [self.chief.pk])
         self.assertEqual(self.keys('pirya')['people'], [self.chief.pk])
@@ -165,7 +160,7 @@ class SearchEngineTests(ViewTestCase):
         self.assertIn('people', self.keys('priya', 'people', {'student': '1'}))
 
     def test_meetings_by_type_date_and_agenda(self):
-        perms(self.user, 'view_mtg_attendance')
+        grant(self.user, 'view_mtg_attendance')
         gbm = MeetingType.objects.create(name='GBM')
         m = Meeting.objects.create(meeting_type=gbm, datetime=timezone.make_aware(datetime.datetime(2024, 3, 6, 19)),
                                    agenda='Vote on the new console')
@@ -179,7 +174,7 @@ class SearchEngineTests(ViewTestCase):
         return Meeting.objects.create(meeting_type=gbm, datetime=timezone.now(), **text)
 
     def test_open_minutes_are_searched_and_say_where(self):
-        perms(self.user, 'view_mtg_attendance')
+        grant(self.user, 'view_mtg_attendance')
         m = self.meeting(minutes='We agreed to buy a **hazer** for the spring show.')
         section = engine.run(self.user, 'hazer')[0]
         self.assertEqual([h.pk for h in section.hits], [m.pk])
@@ -189,14 +184,14 @@ class SearchEngineTests(ViewTestCase):
         self.assertIn(('hazer', True), hit.excerpt)
 
     def test_a_word_in_the_name_and_another_in_the_text(self):
-        perms(self.user, 'view_mtg_attendance')
+        grant(self.user, 'view_mtg_attendance')
         m = self.meeting(minutes='We talked about elections.', minutes_private='And the budget.')
         self.meeting(minutes='Nothing much.')
         self.assertEqual(self.keys('gbm elections')['meetings'], [m.pk])
         self.assertNotIn('meetings', self.keys('gbm budget'))  # closed minutes stay closed
 
     def test_a_whole_email_address(self):
-        perms(self.user, 'view_member', 'view_user', 'view_org')
+        grant(self.user, 'view_member', 'view_user', 'view_org')
         person = UserFactory.create(password='x', username='jsmith7', email='jsmith7@wpi.edu')
         self.club.exec_email = 'chess@wpi.edu'
         self.club.save()
@@ -204,10 +199,10 @@ class SearchEngineTests(ViewTestCase):
         self.assertEqual(self.keys('chess@wpi.edu')['clients'], [self.club.pk])
 
     def test_closed_minutes_need_permission(self):
-        perms(self.user, 'view_mtg_attendance')
+        grant(self.user, 'view_mtg_attendance')
         m = self.meeting(minutes_private='Discussed the fog machine budget in private.')
         self.assertNotIn('meetings', self.keys('fog machine'))
-        perms(self.user, 'view_mtg_closed')
+        grant(self.user, 'view_mtg_closed')
         self.user = type(self.user).objects.get(pk=self.user.pk)
         section = engine.run(self.user, 'fog machine')[0]
         self.assertEqual([h.pk for h in section.hits], [m.pk])
@@ -219,7 +214,7 @@ class SearchEngineTests(ViewTestCase):
 
     def test_meeting_attachments_by_name_and_closed_ones_need_permission(self):
         from meetings.models import MtgAttachment
-        perms(self.user, 'view_mtg_attendance')
+        grant(self.user, 'view_mtg_attendance')
         m = self.meeting()
         MtgAttachment.objects.create(meeting=m, name='Stage plot', author=self.chief, file='x.pdf')
         MtgAttachment.objects.create(meeting=m, name='Hiring shortlist', author=self.chief, file='y.pdf', private=True)
@@ -230,7 +225,7 @@ class SearchEngineTests(ViewTestCase):
         report = CCReport.objects.create(event=self.event, crew_chief=self.chief,
                                          report='The left truss motor stalled during load-in.')
         self.assertNotIn('reports', self.keys('truss motor'))
-        perms(self.user, 'view_event_reports')
+        grant(self.user, 'view_event_reports')
         self.user = type(self.user).objects.get(pk=self.user.pk)
         self.assertEqual(self.keys('truss motor')['reports'], [report.pk])
         self.assertEqual(self.keys('raman')['reports'], [report.pk])
@@ -248,24 +243,24 @@ class SearchEngineTests(ViewTestCase):
         old = EventFactory.create(event_name='Old Show', lighting_reqs='Two followspots on the balcony.')
         self.assertEqual(self.keys('followspots')['events'], [old.pk])
         self.assertNotIn('events', self.keys('gobo order'))
-        perms(self.user, 'event_view_sensitive')
+        grant(self.user, 'event_view_sensitive')
         self.user = type(self.user).objects.get(pk=self.user.pk)
         self.assertEqual(self.keys('gobo order')['events'], [self.event.pk])
 
     def test_client_address_and_notes(self):
-        perms(self.user, 'view_org')
+        grant(self.user, 'view_org')
         self.club.address = 'Box 42, Campus Center'
         self.club.notes = 'Always pays late.'
         self.club.save()
         self.assertEqual(self.keys('campus center')['clients'], [self.club.pk])
         self.assertNotIn('clients', self.keys('pays late'))
-        perms(self.user, 'view_org_notes')
+        grant(self.user, 'view_org_notes')
         self.user = type(self.user).objects.get(pk=self.user.pk)
         self.assertEqual(self.keys('pays late')['clients'], [self.club.pk])
 
     def test_pages_follow_the_menus(self):
         self.assertNotIn('pages', self.keys('bills'))        # no billing permission
-        perms(self.user, 'bill_event')
+        grant(self.user, 'bill_event')
         self.user = type(self.user).objects.get(pk=self.user.pk)
         pages = engine.run(self.user, 'bills')[0]
         self.assertEqual(pages.key, 'pages')
@@ -291,7 +286,7 @@ class SearchEngineTests(ViewTestCase):
 class SearchPageTests(ViewTestCase):
     def setUp(self):
         super().setUp()
-        perms(self.user, 'view_events', 'view_org', 'search')
+        grant(self.user, 'view_events', 'view_org', 'search')
         self.event = Event2019Factory.create(event_name='Spring Fling')
         self.archived = OrgFactory.create(name='Fling Society', archived=True)
 
@@ -329,7 +324,7 @@ class SearchPageTests(ViewTestCase):
         self.assertEqual(response.context['scope'], 'all')
 
     def test_a_match_in_closed_minutes_shows_where_and_links_to_its_tab(self):
-        perms(self.user, 'view_mtg_attendance', 'view_mtg_closed')
+        grant(self.user, 'view_mtg_attendance', 'view_mtg_closed')
         m = Meeting.objects.create(meeting_type=MeetingType.objects.create(name='Officer'), datetime=timezone.now(),
                                    minutes_private='We talked about the <b>hazer</b> purchase.')
         response = self.client.get(reverse('search'), {'q': 'hazer'})
@@ -339,7 +334,7 @@ class SearchPageTests(ViewTestCase):
         self.assertNotContains(response, '<b>hazer')                  # the record's own markup is not passed through
 
     def test_cc_reports_are_listed(self):
-        perms(self.user, 'view_event_reports')
+        grant(self.user, 'view_event_reports')
         chief = UserFactory.create(password='x', first_name='Priya', last_name='Raman')
         CCReport.objects.create(event=self.event, crew_chief=chief, report='Fling went fine, one dead cable.')
         response = self.client.get(reverse('search'), {'q': 'dead cable', 'in': 'reports'})
@@ -380,7 +375,7 @@ class SearchPageTests(ViewTestCase):
     def test_kept_names_are_one_persons_and_go_when_a_record_is_saved(self):
         secret = Event2019Factory.create(event_name='Secret Fling', sensitive=True)
         officer = UserFactory.create(password='x')
-        perms(officer, 'view_events', 'view_hidden_event')
+        grant(officer, 'view_events', 'view_hidden_event')
         found = [h.pk for s in engine.run(officer, 'secret') for h in s.hits if s.key == 'events']
         self.assertEqual(found, [secret.pk])
         self.assertEqual(engine.run(self.user, 'secret'), [])  # not what the officer's search kept
@@ -404,9 +399,9 @@ class SearchPageTests(ViewTestCase):
 
     def test_what_is_shown_is_what_the_person_may_see_now(self):
         """ The names kept between searches may be behind; the results shown are asked of the database each time. """
-        perms(self.user, 'view_event_reports', 'view_member')
+        grant(self.user, 'view_event_reports', 'view_member')
         officer = UserFactory.create(password='x', is_superuser=False)
-        perms(officer, 'view_events', 'view_hidden_event', 'view_event_reports', 'search')
+        grant(officer, 'view_events', 'view_hidden_event', 'view_event_reports', 'search')
         person = UserFactory.create(password='x', first_name='Fling', last_name='Okafor')
         person.groups.add(Group.objects.get_or_create(name='Active')[0])
         CCReport.objects.create(event=self.event, crew_chief=officer, report='One dead cable.')
@@ -458,7 +453,7 @@ class SearchPageTests(ViewTestCase):
 class QuickSearchTests(ViewTestCase):
     def setUp(self):
         super().setUp()
-        perms(self.user, 'search')
+        grant(self.user, 'search')
 
     def test_searching_takes_the_search_permission(self):
         for name in ('search', 'search-quick'):
@@ -468,7 +463,7 @@ class QuickSearchTests(ViewTestCase):
             self.assertEqual(self.client.get(reverse(name), {'q': 'fling'}).status_code, 403)
 
     def test_only_the_first_ten_words_are_looked_for(self):
-        perms(self.user, 'view_events', 'list_mtgs', 'view_mtg_attendance')
+        grant(self.user, 'view_events', 'list_mtgs', 'view_mtg_attendance')
         Event2019Factory.create(event_name='Spring Fling')
         data = self.client.get(reverse('search-quick'), {'q': 'spring fling ' * 40}).json()
         self.assertEqual([hit['label'] for hit in data['records']], ['Spring Fling'])
@@ -487,7 +482,7 @@ class QuickSearchTests(ViewTestCase):
                          [('Zebra Musical', group.get_absolute_url() + '#reports')])
 
     def test_pages_and_records_as_json(self):
-        perms(self.user, 'view_events', 'list_mtgs')
+        grant(self.user, 'view_events', 'list_mtgs')
         event = Event2019Factory.create(event_name='Spring Fling')
         data = json.loads(self.client.get(reverse('search-quick'), {'q': 'fling'}).content)
         self.assertEqual(data['records'][0]['label'], 'Spring Fling')
@@ -507,7 +502,7 @@ class QuickSearchTests(ViewTestCase):
         self.assertEqual([hit['kind'] for hit in found], ['event', 'event', 'client'] + ['event'] * 4)
 
     def test_says_where_a_text_match_was_found(self):
-        perms(self.user, 'view_mtg_attendance')
+        grant(self.user, 'view_mtg_attendance')
         m = Meeting.objects.create(meeting_type=MeetingType.objects.create(name='GBM'), datetime=timezone.now(),
                                    agenda='Elect a new hazer steward')
         data = json.loads(self.client.get(reverse('search-quick'), {'q': 'steward'}).content)

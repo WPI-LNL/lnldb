@@ -1,18 +1,15 @@
 """
 Every form the finance pages put in front of a Treasurer.
 
-The organizing idea is Poka-Yoke: wherever a rule can be enforced by the
-form not *having* a field, it is enforced that way rather than by
-validating one. :class:`BaseAllocationForm` removes expense routing from a
-revenue form outright, so a revenue entry cannot carry a spend category even
-if the client-side JS is bypassed, which matters, because the database
-has a constraint saying the same thing and a stray value would surface as
+Where a rule can be kept by the form not having a field, it is kept that way
+rather than by validating one. :class:`BaseAllocationForm` removes expense
+routing from a revenue form, so a revenue entry cannot carry a spend category
+even with the browser's script bypassed. The database refuses one too, but as
 an IntegrityError rather than a field error.
 
-The custom fields in ``fields.py`` exist for a related reason. A dropdown is a
-place to make a quiet mistake, so each one is labeled with whatever makes
-the wrong option obviously wrong: the year a funding request belongs to,
-how much of a line is left, which purchase a refund is against.
+The pickers in ``fields.py`` label each option with what makes the wrong one
+look wrong: the year a funding request belongs to, how much of a line is
+left, which purchase a refund is against.
 
 The package is split by subject, and this file brings every name back
 together, so ``from finance.forms import X`` works for all of them:

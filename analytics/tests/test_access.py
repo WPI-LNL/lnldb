@@ -113,6 +113,15 @@ class LoadedRuleTests(ViewTestCase):
                 call_command('load_analytics_choices', path, stdout=io.StringIO())
         self.assertFalse(ChargeRule.objects.filter(pattern__startswith='example').exists())
 
+    def test_an_older_files_kind_is_found_by_purpose_even_when_renamed(self):
+        ChargeKind.objects.filter(purpose=ChargeKind.Purpose.HIRED).update(name='Gear rented for a show')
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'choices.json')
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump({'client_types': [], 'rules': [{'pattern': 'example truss', 'kind': 'Hired in'}]}, f)
+            call_command('load_analytics_choices', path, stdout=io.StringIO())
+        self.assertEqual(ChargeRule.objects.get(pattern='example truss').kind.purpose, ChargeKind.Purpose.HIRED)
+
     def test_a_file_that_cant_be_followed_says_why(self):
         ClientCategory.objects.filter(counts_as='external').update(counts_as='')
         external = {'client': 'Example Theater', 'type': 'External'}

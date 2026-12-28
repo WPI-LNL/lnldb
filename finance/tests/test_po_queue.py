@@ -25,8 +25,7 @@ from finance.models import (Encumbrance, FRLineItem, FundingRequest, ParsedTrans
 from finance.purchase_orders import (POLineIndex, give_back_to_encumbrance, ledger_charges, over_order_warning,
                                      suggest_po_refund_target)
 from finance.suggestions import suggest_all
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, clear_caches, fund, revenue_source
+from finance.tests.util import FinanceViewTestCase, category, clear_caches, fund, revenue_source
 
 MEMO = 'Border lenses, Lenses, (F.27.82)'
 

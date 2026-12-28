@@ -35,7 +35,8 @@ class AccessReasonAdmin(KeepsMixin, VersionAdmin):
     search_fields = ('name',)
 
     def kept(self, rows):
-        return [*('%s: the temp ID settings name it' % reason for reason in rows if reason == TempIDSettings.load().reason),
+        named = TempIDSettings.load().reason
+        return [*('%s: the temp ID settings name it' % reason for reason in rows if reason == named),
                 *('%s: somebody\'s access is held for it' % reason
                   for reason in rows if Access.objects.filter(reasons=reason).exists())]
 

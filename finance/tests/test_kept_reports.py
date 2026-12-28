@@ -10,7 +10,7 @@ from events.tests.generators import UserFactory
 from finance import kept
 from finance.models import KeptReport
 from finance.reports import Column, Report, Row, Section, as_csv
-from finance.tests.test_views import FinanceViewTestCase
+from finance.tests.util import FinanceViewTestCase
 
 
 class TableTests(SimpleTestCase):

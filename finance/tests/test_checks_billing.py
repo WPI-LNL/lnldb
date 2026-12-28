@@ -23,12 +23,11 @@ from finance.purchase_orders import twin_encumbrance
 from finance.suggestions import suggest_all
 from finance.tests.test_balances import LedgerFixture, account
 from finance.tests.test_billing import blank_page, multibill as priced_multibill, priced_event
-from finance.tests.test_billing_page import TODAY, bill, days_ago, multibill, setUpModule, show  # noqa: F401
 from finance.tests.test_bill_payments import payment
 from finance.tests.test_budgets import workday
 from finance.tests.test_checks import EntryWorld
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund
+from finance.tests.util import FinanceViewTestCase, TODAY, bill, category, days_ago, fund, multibill, show
+from finance.tests.util import setUpModule  # noqa: F401
 from events.tests.generators import OrgFactory
 
 TOMORROW = TODAY + datetime.timedelta(days=1)

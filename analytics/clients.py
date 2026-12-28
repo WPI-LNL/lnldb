@@ -109,7 +109,8 @@ def regulars(work, ask):
                   whole=lambda year, _: whole.get(year), whole_words="that year's events for clients")
 
 
-def _building(item):
+def building_of(item):
+    """The name of the building an event is in, or ``NO_BUILDING``."""
     location = item.event.location
     return location.building.name if location is not None and location.building is not None else NO_BUILDING
 
@@ -117,7 +118,7 @@ def _building(item):
 def buildings(work, ask):
     """Where the events are: this fiscal year, beside the same days of last year."""
     this, last = ask.this_year, ask.last_year
-    now, then = (Counter(_building(item) for item in during(work, period)) for period in (this, last))
+    now, then = (Counter(building_of(item) for item in during(work, period)) for period in (this, last))
     ranked = sorted({*now, *then}, key=lambda name: (-now[name], -then[name], name))
     top = [name for name in ranked if ask.shows('buildings', name)][:TOP_BUILDINGS]
     whole = {this.label: sum(now.values()), last.label: sum(then.values())}
@@ -133,7 +134,7 @@ def building_services(work, ask):
     shows = in_years(work, ask)
     totals, grid = Counter(), Counter()
     for item in shows:
-        name = _building(item)
+        name = building_of(item)
         totals[name] += 1
         for service in item.booked:
             grid[name, service] += 1
@@ -242,5 +243,5 @@ def tiles(work, ask):
         held = during(work, period)
         clients = {item.client.pk for item in served(held)}
         figures.append((len(clients), sum(1 for pk in clients if first.get(pk) == year),
-                        len({_building(item) for item in held} - {NO_BUILDING})))
+                        len({building_of(item) for item in held} - {NO_BUILDING})))
     return [tile(ask, label, now, then) for label, now, then in zip(('Clients', 'New clients', 'Buildings'), *figures)]

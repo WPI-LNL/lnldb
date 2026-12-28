@@ -77,7 +77,20 @@ def require_member(request):
     raise PermissionDenied
 
 
-class UserLookup(LookupChannel):
+class ShownByName:
+    """What the Users and Members pickers share: a match is shown as the box shows a picked person
+    (``format_item_display``)."""
+
+    def get_result(self, obj):
+        """What the box shows while the arrow keys are on a name: plain text, which the picker puts in as text, so a
+        nickname's quotes aren't shown as &quot;."""
+        return shown_name(obj)
+
+    def format_match(self, obj):
+        return self.format_item_display(obj)
+
+
+class UserLookup(ShownByName, LookupChannel):
     """``Users``: anyone, by username, first name, nickname or last name, Active members first. If nobody matches,
     it searches WPI's directory and makes accounts for who it finds. Members, and whoever is in charge of a client (``check_auth``)."""
     model = get_user_model()
@@ -121,14 +134,6 @@ class UserLookup(LookupChannel):
         prefetch_related_objects(people, 'groups')  # each one picked is shown with their groups
         return people
 
-    def get_result(self, obj):
-        """What the box shows while the arrow keys are on a name: plain text, which the picker puts in as text, so a
-        nickname's quotes aren't shown as &quot;."""
-        return shown_name(obj)
-
-    def format_match(self, obj):
-        return self.format_item_display(obj)
-
     def format_item_display(self, obj):
         groups = ", ".join(map(str, obj.groups.all()))
         if groups:
@@ -164,7 +169,7 @@ class AttendeeLookup(UserLookup):
         return tell_apart(results) if results else super().get_query(q, request, search_ldap)
 
 
-class MemberLookup(LookupChannel):
+class MemberLookup(ShownByName, LookupChannel):
     """``Members``: Active members, officers and alumni, by every word typed, Active members first. The pickers below
     it look for other ``roles``."""
     model = get_user_model()
@@ -185,14 +190,6 @@ class MemberLookup(LookupChannel):
         active = Group.objects.filter(user=OuterRef('pk'), roles__role=Role.ACTIVE)
         return tell_apart(text_matches(people, terms, NAME_FIELDS).annotate(is_prioritized=Exists(active)).order_by(
             '-is_prioritized', 'last_name', 'first_name', 'class_year')[:LIMIT])
-
-    def get_result(self, obj):
-        """What the box shows while the arrow keys are on a name: plain text, which the picker puts in as text, so a
-        nickname's quotes aren't shown as &quot;."""
-        return shown_name(obj)
-
-    def format_match(self, obj):
-        return self.format_item_display(obj)
 
     def format_item_display(self, obj):
         return format_html('&nbsp;<strong>{}</strong>', shown_name(obj))

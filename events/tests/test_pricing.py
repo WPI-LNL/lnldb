@@ -116,7 +116,7 @@ class FreezingTests(Priced, TestCase):
         self.assertComesTo(self.TOTAL)
         self.assertNotEqual(self.fresh(self.booked()).cost_total, self.TOTAL)
 
-    def test_billing_freezes(self):
+    def test_a_bill_or_a_multi_bill_freezes_the_price(self):
         Billing.objects.create(event=self.event, amount=1, date_billed=datetime.date(2027, 1, 1))
         other = self.booked()
         bill = MultiBilling.objects.create(date_billed=datetime.date(2027, 1, 1), amount=1, org=OrgFactory.create())
@@ -194,7 +194,7 @@ class FreezingTests(Priced, TestCase):
         extra.save()
         self.assertEqual(extra.priced_category, self.sound)
 
-    def test_repricing(self):
+    def test_repricing_unfreezes_at_todays_prices(self):
         pricing.freeze(self.event)
         ServicePrice.objects.filter(pk=self.lights_price.pk).update(cost=200)
         # 100 more lighting, less 20% and plus 10% of it
@@ -414,7 +414,7 @@ class DocumentTests(Priced, ViewTestCase):
         self.make()
         self.assertFalse(Document.objects.exists())
 
-    def test_a_group(self):
+    def test_a_groups_quote_covers_its_events_and_accepting_it_accepts_theirs(self):
         self.allow()
         group = EventGroup.objects.create(name='NSO', payer=self.payer)
         other = self.booked()
@@ -568,3 +568,13 @@ class LineTests(Priced, ViewTestCase):
         page = self.client.get(reverse('events:detail', args=[self.event.pk]))
         self.assertContains(page, 'Costs from finance')
         self.assertContains(page, 'Film rights')
+
+
+class QuoteAcceptedEmailTests(TestCase):
+    def test_exec_are_told_nothing_is_confirmed_only_while_it_is_not(self):
+        for state, waits in ((State.ACCEPTED, True), (State.CONFIRMED, False)):
+            with self.subTest(state=state), mock.patch('events.documents.tell_exec') as tell:
+                quote = Document.objects.create(event=Event2019Factory.create(state=state), kind=Document.Kind.QUOTE,
+                                                version=1, total=10)
+                documents.accept(quote, 'Sam')
+                self.assertEqual('Nothing is confirmed' in tell.call_args[0][1], waits)

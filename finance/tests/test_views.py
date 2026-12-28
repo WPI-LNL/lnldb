@@ -15,12 +15,11 @@ from django.test import TestCase
 from django.urls import reverse
 from reversion.models import Version
 
-from data.tests.util import ViewTestCase
 from events.tests.generators import Event2019Factory, OrgFactory
 from finance.forms import ReconcileForm
 from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, ProjectTag,
                             TransactionStatus, WorkdayTransaction)
-from finance.tests.util import category, fund
+from finance.tests.util import FinanceViewTestCase, category, fund
 from finance.views.ledger import SORTABLE
 
 CSV_HEADER = ("Accounting Date,Debit Amount,Credit Amount,Credit Minus Debit,"
@@ -29,36 +28,6 @@ CSV_HEADER = ("Accounting Date,Debit Amount,Credit Amount,Credit Minus Debit,"
               "Student Organization,Program")
 CSV_ROW = ('09/15/2025,1200.00,0.00,"(1,200.00)",OT-9001,B&H Photo,,JRN-1,Lighting order,,'
            '110-FD,CC-1,310-AG,Supplies,,,,Ops')
-
-
-class FinanceViewTestCase(ViewTestCase):
-    """ Base with helpers for granting the module's permissions. """
-
-    def grant(self, *codenames):
-        for codename in codenames:
-            self.user.user_permissions.add(Permission.objects.get(codename=codename))
-        # Permission caching is per-instance; drop it so the next check re-reads.
-        self.user = type(self.user).objects.get(pk=self.user.pk)
-        self.client.force_login(self.user)
-
-    def revoke(self, *codenames):
-        for codename in codenames:
-            self.user.user_permissions.remove(Permission.objects.get(codename=codename))
-        self.user = type(self.user).objects.get(pk=self.user.pk)
-        self.client.force_login(self.user)
-
-    def make_txn(self, op='OT-1', amount='-1200.00', org=None, date=None, memo='Test line'):
-        """ ``org`` is the Student Organization worktag, which drives the partition. """
-        worktags = {'ledger_account': '71100:Supplies', 'spend_category': 'Supplies'}
-        if org:
-            worktags['student_organization'] = org
-        return WorkdayTransaction.objects.create(
-            operational_transaction=op,
-            accounting_date=date or datetime.date(2025, 9, 15),
-            net_amount=Decimal(amount),
-            supplier='B&H Photo',
-            memo=memo,
-            worktags_json=worktags)
 
 
 class TemplateHygieneTests(TestCase):

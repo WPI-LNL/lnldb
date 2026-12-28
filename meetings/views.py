@@ -59,17 +59,24 @@ def _parts(form):
     return {'sections': sections, **what_to_fix(sections)}
 
 
-@login_required
-def download_att(request, mtg_id, att_id):
-    """Download a meeting's attachment."""
+def _attachment_for(request, mtg_id, att_id, perm):
+    """A meeting and one of its files, for someone who holds ``perm`` on the meeting. Anyone else, a file of another
+    meeting, or a closed file for someone who may not see closed minutes, is refused."""
     mtg = get_object_or_404(Meeting, pk=mtg_id)
-    if not request.user.has_perm('meetings.view_mtg', mtg):
+    if not request.user.has_perm(perm, mtg):
         raise PermissionDenied
     att = get_object_or_404(MtgAttachment, pk=att_id)
     if att.meeting_id != mtg.pk:
         raise PermissionDenied
-    elif att.private and not request.user.has_perm('meetings.view_mtg_closed', mtg):
+    if att.private and not request.user.has_perm('meetings.view_mtg_closed', mtg):
         raise PermissionDenied
+    return mtg, att
+
+
+@login_required
+def download_att(request, mtg_id, att_id):
+    """Download a meeting's attachment."""
+    mtg, att = _attachment_for(request, mtg_id, att_id, 'meetings.view_mtg')
     return serve_file(request, att.file, forced_name=att.file_name)
 
 
@@ -77,14 +84,7 @@ def download_att(request, mtg_id, att_id):
 @require_POST
 def rm_att(request, mtg_id, att_id):
     """Remove an attachment from a meeting, and delete its file."""
-    mtg = get_object_or_404(Meeting, pk=mtg_id)
-    if not request.user.has_perm('meetings.edit_mtg', mtg):
-        raise PermissionDenied
-    att = get_object_or_404(MtgAttachment, pk=att_id)
-    if att.meeting_id != mtg.pk:
-        raise PermissionDenied
-    if att.private and not request.user.has_perm('meetings.view_mtg_closed', mtg):
-        raise PermissionDenied
+    mtg, att = _attachment_for(request, mtg_id, att_id, 'meetings.edit_mtg')
     att.delete()
     return HttpResponseRedirect(reverse('meetings:detail', args=(mtg.pk,)))
 
@@ -92,12 +92,7 @@ def rm_att(request, mtg_id, att_id):
 @login_required
 def modify_att(request, mtg_id, att_id):
     """Edit a meeting's attachment."""
-    mtg = get_object_or_404(Meeting, pk=mtg_id)
-    att = get_object_or_404(MtgAttachment, pk=att_id)
-    if not (request.user.has_perm('meetings.edit_mtg', mtg) and att.meeting_id == mtg.pk):
-        raise PermissionDenied
-    if att.private and not request.user.has_perm('meetings.view_mtg_closed', mtg):
-        raise PermissionDenied
+    mtg, att = _attachment_for(request, mtg_id, att_id, 'meetings.edit_mtg')
 
     changed_since = None
     if request.method == 'POST':
@@ -118,7 +113,7 @@ def modify_att(request, mtg_id, att_id):
 
 
 @login_required
-def viewattendance(request, mtg_id):
+def meeting_detail(request, mtg_id):
     """ A meeting's page: who came, its agenda and minutes, files, notices and the events around it """
     context = {}
     perms = ('meetings.view_mtg_attendance',)
@@ -173,7 +168,7 @@ def viewattendance(request, mtg_id):
 
 
 @login_required
-def editattendance(request, mtg_id):
+def meeting_edit(request, mtg_id):
     """ Edit a meeting: its details, attendance, minutes and files. Whoever subscribed is sent a moved meeting's update """
     context = {}
     perms = ('meetings.edit_mtg',)
@@ -280,7 +275,7 @@ def autosave(request, mtg_id):
 
 @login_required
 @permission_required('meetings.list_mtgs', raise_exception=True)
-def listattendance(request, page=1):
+def meeting_list(request, page=1):
     """ List all meetings: every one under way or to come, then past ones ten to a page """
     context = {}
     now = timezone.now()
@@ -304,7 +299,7 @@ def listattendance(request, page=1):
 
 @login_required
 @permission_required('meetings.create_mtg', raise_exception=True)
-def newattendance(request):
+def meeting_new(request):
     """
     Create a meeting, or a run of them: with Repeat, one meeting per date from
     the first to "until", less any dates unticked on the page (#994). Each gets

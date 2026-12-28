@@ -54,19 +54,17 @@ def join_channel(channel):
     return _call('conversations_join', channel=channel)
 
 
-def slack_post(channel, thread=None, text=None, content=None, username=None, icon_url=None):
+def slack_post(channel, text=None, content=None):
     """
-    Post a message on Slack. ``channel`` is the conversation's ID, ``thread`` the timestamp of a message to reply to,
-    ``text`` the message as plain words, shown as they are typed, and ``content`` a list of blocks
-    (https://api.slack.com/block-kit), for anything with links or formatting. Give ``text`` even with ``content``, as a
-    fallback. ``username`` and ``icon_url`` set the name and picture the bot posts as. Returns Slack's response.
+    Post a message on Slack. ``channel`` is the conversation's ID, ``text`` the message as plain words, shown as they
+    are typed, and ``content`` a list of blocks (https://api.slack.com/block-kit), for anything with links or
+    formatting. Give ``text`` even with ``content``, as a fallback. Returns Slack's response.
     """
     if text:
         text = typed(text)
     if not content and not text:
         return {'ok': False, 'error': 'no_text'}
-    sender = {'username': username, 'icon_url': icon_url} if username else {}
-    return _call('chat_postMessage', channel=channel, thread_ts=thread, blocks=content or None, text=text, **sender)
+    return _call('chat_postMessage', channel=channel, blocks=content or None, text=text)
 
 
 def user_add(channel, users):

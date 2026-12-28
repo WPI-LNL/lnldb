@@ -491,7 +491,7 @@ class KeptRowsTests(ViewTestCase):
                 self.assertFalse(self.delete(last, several))
                 other = model.objects.create(**only, name='Another')
 
-    def test_survey_answers(self):
+    def test_survey_answers_cant_be_deleted(self):
         response = SurveyResponse.objects.create(event=Event2019Factory.create(event_name='Gala'), person=self.user)
         self.assertEqual(self.client.get(reverse('admin:events_surveyresponse_delete', args=[response.pk])).status_code, 403)
         self.assertFalse(self.delete(response))

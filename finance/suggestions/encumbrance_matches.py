@@ -13,8 +13,8 @@ from finance.models import ZERO, ParsedTransaction, TransactionStatus, dollars, 
 #: How far either side of the accounting date an encumbrance may sit and still
 #: be offered. Wide on the earlier side, since an encumbrance is made before
 #: the charge (gear ordered in June can clear in September) and narrow on
-#: the later side, where the only honest case is someone logging the purchase a
-#: few days after it already went through.
+#: the later side, where the only case is someone logging the purchase a few
+#: days after it went through.
 ENCUMBRANCE_LOOKBACK_DAYS = 365
 ENCUMBRANCE_LOOKAHEAD_DAYS = 30
 
@@ -23,10 +23,10 @@ def encumbrance_close_enough():
     """
     Within this fraction of the bank amount, an encumbrance is close enough to
     be worth warning about on the row itself. Everything inside the date window
-    is still offered in the picker (a badly estimated match is still a match,
-    and only a person can tell) but a $900 encumbrance and a $12 charge should
-    not put a warning on each other, or the warning stops being read. A quarter
-    to start, set in Finance configuration.
+    is still offered in the picker, since only a person can tell a badly
+    estimated match; the limit keeps a $900 encumbrance and a $12 charge from
+    warning about each other, so the warning stays worth reading. A quarter to
+    start, set in Finance configuration.
     """
     return Decimal(finance_settings().encumbrance_close_percent) / 100
 
@@ -45,27 +45,23 @@ def encumbrance_match_score(entry, txn):
     """
     How well one pending encumbrance fits a bank line. Lower sorts first.
 
-    Deliberately **not** symmetric about the line's amount, because the two
-    directions mean opposite things. An encumbrance smaller than the charge has
-    failed to cover it and something else will have to; an encumbrance larger
-    than the charge is the ordinary shape of the whole feature (one
-    encumbrance written for a job that Workday delivers as ten invoice lines)
-    and penalizing it by the difference would bury a $1,000 encumbrance under
-    every $80 stray on an $80 line, which is exactly the case a Treasurer opens
-    this picker to find.
+    Not symmetric about the line's amount. An encumbrance smaller than the
+    charge fails to cover it. One larger is the ordinary case (one encumbrance
+    for a job Workday delivers as ten invoice lines), so the difference is not
+    held against it, or a $1,000 encumbrance would sort below every $80 stray
+    on an $80 line.
 
-    So the signals, in the order a person weighs them:
+    The signals, in order:
 
     1. **What it fails to cover**, ignoring a shortfall small enough that the
-       encumbrance will stretch over it; see
-       :func:`finance.encumbrances.draw_from_encumbrance`, which does the
-       stretching, and :func:`encumbrance_stretch`, which bounds it.
+       encumbrance stretches over it
+       (:func:`finance.encumbrances.draw_from_encumbrance` stretches it, and
+       :func:`encumbrance_stretch` bounds it).
     2. **Whether the payee is named** in what somebody typed.
-    3. **How much would be left over**, so the tightest sufficient encumbrance
-       is offered ahead of a larger one that would also do.
+    3. **How much would be left over**, so the tightest encumbrance that
+       covers the line comes before a larger one.
     4. **How far apart the dates are**, last: an encumbrance is written weeks
-       before the charge by definition, so this separates near-ties and nothing
-       more.
+       before the charge, so this only separates near-ties.
     """
     target = abs(money(txn.net_amount))
     reserved = abs(money(entry.amount))
@@ -98,18 +94,14 @@ def open_encumbrances():
 
 def suggest_encumbrance_matches(txn, limit=8, encumbrances=None):
     """
-    Pending encumbrances that this bank line might be the arrival of.
+    Pending encumbrances this bank line might settle.
 
-    An encumbrance is money set aside before the purchase reaches Workday, so
-    the line that eventually settles it has to be recognized by resemblance:
-    there is no shared identifier, and there cannot be one; the encumbrance
-    was written before Workday had ever heard of the charge.
-
-    Deliberately a shortlist, not an answer. Nothing here is auto-applied and
-    nothing is pre-selected: getting this wrong files a purchase against the
-    wrong budget line and marks a genuine commitment as spent, and neither is
-    visible afterwards. The filters are only what would be *wrong* to offer
-    (revenue, already-matched, absurd dates); everything else is ranking.
+    An encumbrance is written before Workday knows of the charge, so they
+    share no identifier and the line is found by resemblance. A shortlist,
+    never applied or pre-selected: a wrong match files the purchase against
+    the wrong budget line and marks a real commitment spent, and neither shows
+    afterwards. Only what would be wrong to offer is left out (revenue, lines
+    already matched, dates outside the window); the rest is ranked.
 
     ``encumbrances`` is :func:`open_encumbrances`, when the caller has it for
     a page of lines.
@@ -139,10 +131,8 @@ def encumbrance_match_label(entry, txn):
     """
     One encumbrance as it reads in the picker.
 
-    The gap against the bank line is on the label because it is the thing that
-    decides whether this is the right row, and working it out in your head from
-    two numbers on opposite sides of a dropdown is exactly the sort of small
-    arithmetic that gets skipped.
+    The gap against the bank line is on the label, since it decides whether
+    this is the right row and nobody works it out from two numbers.
     """
     return "%s — %s encumbered %s · %s" % (
         entry.encumbrance_label, dollars(abs(money(entry.amount))),

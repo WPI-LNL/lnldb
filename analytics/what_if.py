@@ -19,11 +19,11 @@ from finance import activity
 from finance.models import ZERO, ClientType, dollars
 from finance.reports import Column, Report, Row, Section, Stat, percent, plural
 
-from .charts import COUNTED_NOTE, NO_CLIENT, Number, Select, client_group, find_visible
+from .charts import COUNTED_NOTE, NO_CLIENT, RENTAL_FEE, Number, Select, client_group, find_visible
+from .clients import building_of
 
 #: How many events are listed under *Largest changes*.
 LARGEST = 20
-RENTAL_FEE, NO_PLACE = 'Rental fee', 'No place given'
 #: The bands *How far each event moves* puts the size of a change in: its lowest, in dollars, and its words.
 BANDS = ((250, 'by $250 or more'), (100, 'by $100 to $250'), (25, 'by $25 to $100'), (0, 'by less than $25'))
 NO_CHANGE = 'No change'
@@ -211,7 +211,7 @@ def report(period, ask):
         section('By funding', 'Funding', _by(priced, lambda item: 'SGA-funded' if item.is_sga_funded else 'Not SGA-funded')),
         section('By service', 'Service', _by_service(priced)),
         section('By kind', 'Kind', _by(priced, lambda item: item.event.kind.name)),
-        section('By building', 'Building', _by(priced, _building)),
+        section('By building', 'Building', _by(priced, building_of)),
         Section('How far each event moves', _bands(priced), columns=[
             Column('name', 'Change'), Column('events', 'Events', Column.NUMBER),
             Column('change', 'Comes to', Column.MONEY, signed=True)], empty='No events'),
@@ -234,8 +234,3 @@ def report(period, ask):
              Stat('Change for clients', every.cells['clients'], 'the change on events a client pays for')]
     return Report('what-if', 'What if', covers, period.dates,
                   '%s-on-%s' % (period.file_part, slugify(name)), sections[0].columns, sections, stats, NOTES, warnings)
-
-
-def _building(item):
-    place = item.event.location
-    return place.building.name if place is not None and place.building is not None else NO_PLACE

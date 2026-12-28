@@ -67,6 +67,8 @@ BETWEEN, NO_PART, SHARE = '|', 'none', 'percent'
 FEWEST_PARTS, MOST_PARTS = 3, 60
 #: The groups too small to name, added up.
 OTHER = 'Other'
+#: LNL's fee on sub-rentals, which belongs to no service.
+RENTAL_FEE = 'Rental fee'
 #: A chart has at most this many series, but for a heatmap. The smallest are added up as one, such as Other.
 MOST = 6
 

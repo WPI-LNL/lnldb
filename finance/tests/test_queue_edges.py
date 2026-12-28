@@ -20,8 +20,7 @@ from reversion.models import Version
 from finance.encumbrances import guarding_match
 from finance.models import ParsedTransaction, TransactionStatus, WorkdayTransaction
 from finance.tests.test_po_keep_in_step import MEMO, KeepInStepTestCase, road_case, with_row
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund, revenue_source
+from finance.tests.util import FinanceViewTestCase, category, fund, revenue_source
 
 #: Longer than any id, and longer than Python will read as a number at all.
 TOO_LONG = ('9' * 26, '9' * 5000)

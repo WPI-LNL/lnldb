@@ -1,8 +1,16 @@
-"""The test case every app's view tests are built on (docs/develop/contribute.rst, "Views")."""
+"""The test case every app's view tests are built on (docs/develop/contribute.rst, "Views"), and ``grant`` to give
+a user permissions."""
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
+
+
+def grant(user, *codenames):
+    """Gives ``user`` these permissions, by codename. A codename no model has, or two have, fails the test."""
+    for codename in codenames:
+        user.user_permissions.add(Permission.objects.get(codename=codename))
 
 
 class ViewTestCase(TestCase):

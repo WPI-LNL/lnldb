@@ -16,7 +16,7 @@ from django.utils import timezone
 from django.shortcuts import reverse
 
 from emails.models import Letter
-from events.tests.generators import LeadFactory, Event2019Factory, LocationFactory, CategoryFactory, ServiceFactory
+from events.tests.generators import OrgFactory, LeadFactory, Event2019Factory, LocationFactory, CategoryFactory, ServiceFactory
 from events.models import ServiceInstance
 from . import api, views
 from .templatetags import slack
@@ -53,20 +53,6 @@ class SlackAPITests(ViewTestCase):
             str(resp.content, 'utf-8'),
             {"challenge": "3wXyza4bCd5eFgHIJklM6789N0OP1qrsTUVWxYzaBC23dEFGHI4J"}
         )
-
-    def test_a_new_member_joining_is_answered(self):
-        event_info = {
-            "type": "event_callback",
-            "event": {
-                "type": "team_join",
-                "user": {
-                    "id": "UABCD1234",
-                    "username": "lnl"
-                }
-            }
-        }
-
-        self.assertOk(signed_post(self.client, event_info))
 
     def test_the_welcome_says_what_officers_wrote(self):
         kinds = [block['type'] for block in views.welcome_message()]
@@ -374,8 +360,7 @@ class SlackViews(ViewTestCase):
                 "text": {
                     "type": "mrkdwn",
                     "text": "*Fields changed*: location, description\n\n> *Test Event*\n> _Quad_\n"
-                            "> *Start*: Wed, Jan 1, 2020 \u00b7 1:00\u00a0AM\n> *End*: Wed, Jan 1, 2020 \u00b7 1:00\u00a0AM\n> *Services*: Lighting\n"
-                            "> *Client*: None"
+                            "> *Start*: Wed, Jan 1, 2020 \u00b7 1:00\u00a0AM\n> *End*: Wed, Jan 1, 2020 \u00b7 1:00\u00a0AM\n> *Services*: Lighting"
                 }
             },
             {
@@ -398,3 +383,8 @@ class SlackViews(ViewTestCase):
 
         self.event.refresh_from_db()  # as stored, in UTC
         self.assertEqual(expected, views.event_edited_notification(self.event, self.user, ['location', 'description']))
+
+    def test_an_edit_message_names_the_client_only_when_there_is_one(self):
+        self.event.billing_org = OrgFactory.create(name="Example Club")
+        text = views.event_edited_notification(self.event, self.user, ['location'])[1]['text']['text']
+        self.assertTrue(text.endswith("\n> *Client*: Example Club"))

@@ -17,7 +17,9 @@ from events.progress import next_step
 from events.states import State
 from events.templatetags.status_marks import off_mark
 from events.tests.generators import Event2019Factory
+from events.lists import LISTS
 from meetings.models import Meeting, MeetingType
+from .util import DAY
 
 
 class OffMarkTests(TestCase):
@@ -75,3 +77,27 @@ class OffPageTests(ViewTestCase):
         self.assertContains(self.client.get(reverse('projection:films') + '?when=past'), words)
         meeting = Meeting.objects.create(datetime=event.datetime_start, meeting_type=MeetingType.objects.create(name='General'))
         self.assertContains(self.client.get(reverse('meetings:detail', args=[meeting.pk])), words)
+
+
+class CanceledWithCostsBilledTests(TestCase):
+    def setUp(self):
+        start = timezone.now() + 7 * DAY
+        self.event = Event2019Factory.create(state=State.REVIEWED, costs_billed=True, datetime_start=start,
+                                             datetime_end=start + DAY / 8)
+
+    def test_it_is_among_the_called_off_and_not_the_upcoming(self):
+        self.assertIn(self.event, LISTS['called-off'].events())
+        self.assertNotIn(self.event, LISTS['upcoming'].events())
+
+    def test_canceled_is_said_beside_its_status(self):
+        drawn = Template('{% load status_marks %}{{ event|off_mark }}{{ event.status }}').render(
+            Context({'event': self.event}))
+        self.assertIn('bi-slash-circle', drawn)
+        self.assertTrue(drawn.endswith('Canceled · To be billed'), drawn)
+        self.assertEqual(next_step(self.event), ('attention', 'Canceled. Reviewed. Not billed yet.'))
+
+    def test_with_nothing_to_bill_it_can_close_before_its_date(self):
+        """As the job that closes them does (``jobs.close_unbilled``)."""
+        self.event.kind = EventKind.for_purpose(EventKind.Purpose.TEST)
+        self.event.kind.billable = False
+        self.assertEqual(next_step(self.event)[1], 'Canceled. Reviewed. No bill needed; ready to close.')

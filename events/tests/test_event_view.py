@@ -30,16 +30,15 @@ from ..templatetags import append_get, gpa_scale_emoji
 
 
 class EventBasicViewTest(ViewTestCase):
-    def setup(self):
+    def setUp(self):
+        super().setUp()
         self.e = EventFactory.create(event_name="Test Event")
         self.e2 = EventFactory.create(event_name="Other Test Event")
         self.e3 = Event2019Factory.create(event_name="2019 Test Event")
         self.report = CCReportFactory.create(event=self.e)
         self.org = OrgFactory.create(name="Test Org")
 
-    def test_detail(self):
-        self.setup()
-
+    def test_the_event_page_takes_permission_to_see_it_and_opens_with_survey_answers(self):
         self.e2.set_visibility('involved')
         self.e2.save()
 
@@ -73,7 +72,6 @@ class EventBasicViewTest(ViewTestCase):
         self.assertOk(self.client.get(reverse("events:detail", args=[self.e2.pk])))
 
     def test_billing_tab_of_a_billed_event_entered_after_it_started(self):
-        self.setup()
         self.user.is_superuser = True
         self.user.save()
         mark(self.e3, approved=True, reviewed=True)
@@ -97,8 +95,7 @@ class EventBasicViewTest(ViewTestCase):
         Billing.objects.create(event=self.e3, date_billed=timezone.now().date(), amount=24000)
         self.assertContains(self.client.get(address), new_bill % 'btn-outline-secondary', html=True)
 
-    def test_new_event(self):
-        self.setup()
+    def test_adding_an_event_takes_permission_and_goes_on_to_its_services(self):
         Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)  # who enters one sees it while a member
         pricelist1 = models.Pricelist.objects.create(name="FY26")
         pricelist2 = models.Pricelist.objects.create(name="FY27")
@@ -162,7 +159,6 @@ class EventBasicViewTest(ViewTestCase):
         self.assertFalse(made.serviceinstance_set.exists())
 
     def test_automatic_combo_discount(self):
-        self.setup()
         Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)  # who enters one sees it while a member
         self.assertOk(self.client.get(reverse("events:new")), 403)
 
@@ -249,9 +245,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertEqual(event.serviceinstance_set.count(), 2)
         self.assertTrue(event.applied_discounts.contains(combo_discount))
 
-    def test_edit(self):
-        self.setup()
-
+    def test_editing_an_old_event_takes_permission_and_saves_it(self):
         category = models.Category.objects.create(name="Projection", is_projection=True)
         proj = models.Projection.objects.create(longname="Digital Projection", base_cost=100.00,
                                                 category=category)
@@ -296,9 +290,7 @@ class EventBasicViewTest(ViewTestCase):
         self.e.refresh_from_db()
         self.assertEqual(self.e.event_name, "Edited event")
 
-    def test_edit_2019(self):
-        self.setup()
-
+    def test_editing_an_event_saves_its_details_but_not_its_price_list(self):
         pricelist1 = models.Pricelist.objects.create(name="FY26")
         pricelist2 = models.Pricelist.objects.create(name="FY27")
         pricelist1.is_default_pricelist = True
@@ -370,7 +362,6 @@ class EventBasicViewTest(ViewTestCase):
 
     def test_the_edit_page_leaves_services_alone(self):
         """ Services have their own page: the edit page neither shows nor changes them. """
-        self.setup()
         service = ServiceFactory.create()
         booked = models.ServiceInstance.objects.create(event=self.e3, service=service, detail="As asked")
         data = {
@@ -390,7 +381,6 @@ class EventBasicViewTest(ViewTestCase):
         self.assertEqual(booked.detail, "As asked")
 
     def test_edit_page_hides_a_hidden_event(self):
-        self.setup()
         self.e3.set_visibility('involved')
         self.e3.save()
         self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
@@ -398,9 +388,7 @@ class EventBasicViewTest(ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename="view_hidden_event"))
         self.assertOk(self.client.get(reverse('events:edit', args=[self.e3.pk])))
 
-    def test_duplicate_event(self):
-        self.setup()
-
+    def test_duplicate_takes_permission_and_refuses_old_and_hidden_events(self):
         # someone without the permission is refused
         self.assertOk(self.client.get(reverse('events:duplicate', args=[self.e.pk])), 403)
 
@@ -417,7 +405,6 @@ class EventBasicViewTest(ViewTestCase):
 
     def test_approve_does_not_name_sensitive_unbilled_events(self):
         """ The approval page warns about a client's unpaid bills without naming hidden events (#426). """
-        self.setup()
         self.e3.org.add(self.org)
         for event, sensitive in ((self.e, False), (self.e2, True)):
             event.set_visibility('involved' if sensitive else 'public')
@@ -437,7 +424,6 @@ class EventBasicViewTest(ViewTestCase):
         self.assertIn("Other Test Event", page)
 
     def test_approve_warns_about_2019_events_with_unpaid_bills(self):
-        self.setup()
         unpaid = Event2019Factory.create(event_name="Unpaid 2019 Show")
         paid = Event2019Factory.create(event_name="Settled 2019 Show")
         for event in (self.e3, unpaid, paid):
@@ -452,9 +438,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertContains(page, "Unpaid 2019 Show")
         self.assertNotContains(page, "Settled 2019 Show")
 
-    def test_reviewremind(self):
-        self.setup()
-
+    def test_reminding_one_chief_takes_permission_and_reminds_only_a_chief(self):
         # By default, user should not have this power
         self.assertOk(self.client.post(reverse("events:remind", args=[self.e.pk, self.user.pk])), 403)
 
@@ -479,9 +463,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("events:remind", args=[self.e.pk, self.user.pk])),
                              reverse("events:review", args=[self.e.pk]))
 
-    def test_remindall(self):
-        self.setup()
-
+    def test_reminding_every_chief_takes_permission_and_follows_next(self):
         # By default, user should not have this power
         self.assertOk(self.client.post(reverse("events:remindall", args=[self.e.pk])), 403)
 
@@ -512,7 +494,6 @@ class EventBasicViewTest(ViewTestCase):
 
     def test_a_reminder_says_whether_it_was_sent(self):
         from accounts.models import UserPreferences
-        self.setup()
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('review_event', 'view_events')))
         mark(self.e, approved=True, reviewed=False)
         self.e.save()
@@ -538,16 +519,7 @@ class EventBasicViewTest(ViewTestCase):
             self.assertIn('1 reminder could not be sent. Try again.', said(reverse("events:remindall", args=[self.e.pk])))
         self.assertFalse(models.ReportReminder.objects.exists())
 
-    def test_an_address_that_isnt_an_events_number_is_not_found(self):
-        self.user.is_superuser = True
-        self.user.save()
-        for page in ('view/abc/', 'edit/abc/', 'view/abc/pdf/', 'abc/download/ics/', 'attachments/abc/'):
-            self.assertOk(self.client.get(reverse('events:list') + page), 404)
-        event = Event2019Factory.create(event_name='Show')
-        self.assertOk(self.client.post(reverse('events:pull-list-copy', args=[event.pk]), {'source': 'abc'}), 404)
-
     def test_following_a_link_reminds_and_removes_nobody(self):
-        self.setup()
         self.e.crew.add(self.user)
         self.user.user_permissions.add(*Permission.objects.filter(
             codename__in=("review_event", "view_events", "edit_event_hours")))
@@ -555,9 +527,7 @@ class EventBasicViewTest(ViewTestCase):
             self.assertOk(self.client.get(reverse("events:" + name, args=[self.e.pk, *args])), 405)
         self.assertTrue(self.e.crew.exists())
 
-    def test_rmcrew(self):
-        self.setup()
-
+    def test_removing_crew_from_an_old_event_takes_permission_and_refuses_a_closed_one(self):
         self.e.crew.add(self.user)
 
         # By default user should not have permission to do this
@@ -577,9 +547,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
-    def test_assigncrew(self):
-        self.setup()
-
+    def test_adding_crew_to_an_old_event_takes_permission_and_a_new_event_goes_to_its_crew_page(self):
         # By default user should not have permission to do this
         self.assertOk(self.client.get(reverse("events:add-crew", args=[self.e.pk])), 403)
 
@@ -613,9 +581,7 @@ class EventBasicViewTest(ViewTestCase):
 
         self.assertIn(self.user, self.e.crew.all())
 
-    def test_hours_bulk(self):
-        self.setup()
-
+    def test_a_crew_chief_adds_hours_after_the_event_is_over_and_closed(self):
         # By default, user should not have permission to access this page
         self.assertOk(self.client.get(reverse("events:add-bulk-crew", args=[self.e.pk])), 403)
 
@@ -657,14 +623,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("events:add-bulk-crew", args=[self.e.pk]), valid_data),
                              reverse("events:detail", args=[self.e.pk]) + '#reports')
 
-    def test_crew_tracker(self):
-        self.assertOk(self.client.get(reverse("events:crew-tracker")))
-
-        # Ensure POST is not permitted
-        self.assertOk(self.client.post(reverse("events:crew-tracker")), 405)
-
     def test_positions_page_on_a_closed_event(self):
-        self.setup()
         for codename in ("assign_positions", "view_events"):
             self.user.user_permissions.add(Permission.objects.get(codename=codename))
         for event in (self.e, self.e3):
@@ -674,9 +633,7 @@ class EventBasicViewTest(ViewTestCase):
             event.save()
             self.assertRedirects(self.client.get(url), reverse("events:detail", args=[event.pk]))
 
-    def test_assignattach(self):
-        self.setup()
-
+    def test_the_files_page_takes_permission_and_refuses_a_closed_event(self):
         # By default, should not have permission to modify attachments
         self.assertOk(self.client.get(reverse("events:files", args=[self.e.pk])), 403)
 
@@ -717,9 +674,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("events:files", args=[self.e.pk]), valid_data),
                              reverse("events:detail", args=[self.e.pk]) + '#files')
 
-    def test_extras(self):
-        self.setup()
-
+    def test_the_extras_page_takes_permission_and_saves_an_extra(self):
         category = models.Category.objects.create(name="Lighting")
         extra = models.Extra.objects.create(name="Mirror Ball", cost=4500.99, desc="A very nice mirror ball.",
                                             category=category)
@@ -762,9 +717,7 @@ class EventBasicViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("events:extras", args=[self.e.pk])))
 
-    def test_oneoff(self):
-        self.setup()
-
+    def test_the_one_off_charges_page_takes_permission_and_refuses_a_closed_event(self):
         # By default, user should not have permission to adjust one-offs
         self.assertOk(self.client.get(reverse("events:oneoffs", args=[self.e.pk])), 403)
 
@@ -798,9 +751,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("events:oneoffs", args=[self.e.pk]), valid_data),
                              reverse("events:detail", args=[self.e.pk]) + "#billing")
 
-    def test_rentals(self):
-        self.setup()
-
+    def test_the_sub_rentals_page_is_only_for_open_events_on_the_new_discounts(self):
         # By default, user should not have permission to adjust sub-rentals
         self.assertOk(self.client.get(reverse("events:rentals", args=[self.e3.pk])), 403)
 
@@ -843,9 +794,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("events:rentals", args=[self.e3.pk]), valid_data),
                              reverse("events:detail", args=[self.e3.pk]) + "#billing")
 
-    def test_occurrences(self):
-        self.setup()
-
+    def test_the_parts_page_takes_permission_and_saves_a_part(self):
         # By default, user should not have permission to adjust event occurrences
         self.assertOk(self.client.get(reverse("events:occurrences", args=[self.e3.pk])), 403)
 
@@ -881,9 +830,7 @@ class EventBasicViewTest(ViewTestCase):
                              reverse("events:detail", args=[self.e3.pk]) + "#schedule")
         self.assertTrue(models.EventOccurrence.objects.get(event=self.e3))
 
-    def test_ccr_add(self):
-        self.setup()
-
+    def test_add_report_goes_to_your_own_report_page(self):
         # By default user should not have permission to create a CC report
         self.assertOk(self.client.get(reverse("events:reports:new", args=[self.e.pk])), 403)
 
@@ -903,9 +850,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("my:report", args=[self.e.pk]), valid_data),
                              reverse("events:detail", args=[self.e.pk]) + "#reports")
 
-    def test_ccr_edit(self):
-        self.setup()
-
+    def test_editing_a_report_takes_permission(self):
         # By default user should not have permission to edit a cc report
         self.assertOk(self.client.get(reverse("events:reports:edit", args=[self.e.pk, self.report.pk])), 403)
 
@@ -925,9 +870,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("events:reports:edit", args=[self.e.pk, self.report.pk]),
                                               valid_data), reverse("events:detail", args=[self.e.pk]) + "#reports")
 
-    def test_ccr_delete(self):
-        self.setup()
-
+    def test_deleting_a_report_takes_permission_and_a_closed_event_keeps_it(self):
         # By default, user should not have permission to delete a cc report
         self.assertOk(self.client.get(reverse("events:reports:remove", args=[self.e.pk, self.report.pk])), 403)
 
@@ -951,9 +894,8 @@ class EventBasicViewTest(ViewTestCase):
                              reverse("events:detail", args=[self.e.pk]) + "#reports")
         self.assertFalse(models.CCReport.objects.filter(event=self.e.pk, crew_chief=self.user).exists())
 
-    def test_ccr_delete_asks_a_visitor_to_sign_in_first(self):
+    def test_deleting_a_report_asks_a_visitor_to_sign_in_first(self):
         """Someone who hasn't signed in is sent to sign in, whatever the event: open, closed or none at all."""
-        self.setup()
         self.client.logout()
         open_one = reverse("events:reports:remove", args=[self.e.pk, self.report.pk])
         mark(self.e, closed=True)
@@ -964,135 +906,7 @@ class EventBasicViewTest(ViewTestCase):
                                      fetch_redirect_response=False)
         self.assertTrue(models.CCReport.objects.filter(pk=self.report.pk).exists())
 
-    def _billed_for_worktag(self, **fields):
-        event = Event2019Factory.create(reviewed=True, **fields)
-        Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=500.00)
-        return event
-
-    def test_worktag_form_prefills_from_its_own_client_only(self):
-        # The pre-fill used to be written into the class's shared initial dict, so it reached the next client's form.
-        for codename in ('view_events', 'edit_org_billing'):
-            self.user.user_permissions.add(Permission.objects.get(codename=codename))
-        first = OrgFactory.create(name='Client A', workday_fund=810, worktag='1111-AG')
-        second = OrgFactory.create(name='Client B', workday_fund=110, worktag='2222-CC')
-        blank = self._billed_for_worktag(event_name='No fund yet', billing_org=first)
-        own = self._billed_for_worktag(event_name='Has its own', billing_org=second, workday_fund=110,
-                                       worktag='3333-GF')
-        form = self.client.get(reverse("events:worktag-form", args=[blank.pk])).context['form']
-        self.assertEqual((form['workday_fund'].value(), form['worktag'].value()), (810, '1111-AG'))
-        form = self.client.get(reverse("events:worktag-form", args=[own.pk])).context['form']
-        self.assertEqual((form['workday_fund'].value(), form['worktag'].value()), (110, '3333-GF'))
-
-    def test_worktag_form_for_an_event_with_no_client(self):
-        for codename in ('view_events', 'edit_org_billing'):
-            self.user.user_permissions.add(Permission.objects.get(codename=codename))
-        event = self._billed_for_worktag(event_name='Nobody to bill')
-        self.assertOk(self.client.get(reverse("events:worktag-form", args=[event.pk])))
-
-    def test_a_correction_bill_takes_a_worktag_after_the_first_was_paid(self):
-        for codename in ('view_events', 'edit_org_billing', 'bill_event'):
-            self.user.user_permissions.add(Permission.objects.get(codename=codename))
-        event = self._billed_for_worktag(event_name='Billed twice', entered_into_workday=True)
-        event.billings.update(date_paid=timezone.localdate(), isd_number='25000001-ISD')
-        url = reverse("events:worktag-form", args=[event.pk])
-        self.assertEqual(self.client.get(url).status_code, 302)
-        self.assertEqual(models.BaseEvent.objects.get(pk=event.pk).status, 'Paid')
-        second = Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=50)
-        self.assertOk(self.client.get(url))
-        event = models.BaseEvent.objects.get(pk=event.pk)  # Paid goes by the latest bill
-        self.assertEqual((event.status, event.last_bill), ('Awaiting payment', second))
-        second.date_paid = timezone.localdate()
-        second.save()
-        self.assertEqual(models.BaseEvent.objects.get(pk=event.pk).status, 'Paid')
-        second.isd_number = '25000002-ISD'
-        second.save()
-        self.assertEqual(self.client.get(url).status_code, 302)
-
-    def test_worktag_form_says_nothing_before_it_is_clear_who_is_asking(self):
-        sender = UserFactory.create(first_name='Pat', last_name='Example')
-        event = self._billed_for_worktag(event_name='Paid by Drama', billing_org=OrgFactory.create(), workday_fund=810,
-                                         worktag='1111-AG', workday_entered_by=sender)
-        url = reverse("events:worktag-form", args=[event.pk])
-        self.assertOk(self.client.get(url), 403)
-        self.client.logout()
-        response = self.client.get(url)
-        self.assertRedirects(response, '/login/?next=%s' % url, fetch_redirect_response=False)
-        self.assertEqual([str(message) for message in get_messages(response.wsgi_request)], [])
-        self.client.force_login(self.user)
-        self.assertNotContains(self.client.get(reverse("my:requests")), 'Pat Example')
-        # The emailed link still opens it, and says who filled it in
-        self.assertContains(self.client.get(url, {'verification': event.workday_form_hash}), 'Pat Example')
-
-    def test_the_worktag_form_says_it_was_filled_out_only_when_opened(self):
-        event = self._billed_for_worktag(event_name='Paid by Drama', billing_org=OrgFactory.create(), workday_fund=810,
-                                         worktag='1111-AG', workday_entered_by=self.user)
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'edit_org_billing')))
-        url = reverse("events:worktag-form", args=[event.pk])
-        self.assertContains(self.client.get(url), 'You are editing it')
-        page = self.client.post(url, {'workday_fund': 810, 'worktag': '2222-AG', 'workday_form_comments': ''}, follow=True)
-        self.assertContains(page, 'Billing info received')
-        self.assertNotContains(page, 'You are editing it')
-
-    def test_the_worktag_form_says_an_event_is_on_a_bill_with_others(self):
-        event = self._billed_for_worktag(event_name='Paid by Drama', billing_org=OrgFactory.create())
-        event.billings.all().delete()
-        bill = MultiBilling.objects.create(date_billed=timezone.localdate(), amount=10)
-        bill.events.add(event)
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'edit_org_billing')))
-        url = reverse("events:worktag-form", args=[event.pk])
-        self.assertContains(self.client.get(url, follow=True), 'on a bill with others')
-        bill.date_paid = timezone.localdate()
-        bill.save()
-        self.assertContains(self.client.get(url, follow=True), 'already paid')
-
-    def test_extras_with_no_services_are_on_the_services_tab(self):
-        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
-        event = Event2019Factory.create()
-        lighting = models.Category.objects.create(name='Lighting')
-        hazer = models.Extra.objects.create(name='Hazer', cost=10, desc='', category=lighting)
-        models.ExtraInstance.objects.create(event=event, extra=hazer, quant=2)
-        page = self.client.get(reverse('events:detail', args=[event.pk]))
-        self.assertContains(page, 'Hazer')
-        self.assertNotContains(page, 'No services yet')
-
-    def test_the_note_on_how_a_bill_was_sent_is_for_those_who_send_bills(self):
-        org = OrgFactory.create(user_in_charge=self.user)
-        event = Event2019Factory.create(event_name='Gala', reviewed=True, approved=True, billing_org=org)
-        event.org.add(org)
-        Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=50, sent_on=timezone.localdate(),
-                               sent_note='Handed to Sam')
-        page = reverse('events:detail', args=[event.pk])
-        self.assertContains(self.client.get(page), 'not by email')
-        self.assertNotContains(self.client.get(page), 'Handed to Sam')
-        self.user.user_permissions.add(Permission.objects.get(codename='bill_event'))
-        self.assertContains(self.client.get(page), 'not by email: Handed to Sam')
-
-    def test_the_treasurer_hears_of_charges_changed_after_the_review(self):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'adjust_event_charges')))
-        event = Event2019Factory.create(event_name='Gala', approved=True, uses_new_discounts=True)
-
-        def post(page, prefix, **fields):
-            mail.outbox = []
-            data = {'%s-0-%s' % (prefix, name): value for name, value in fields.items()}
-            with self.captureOnCommitCallbacks(execute=True):
-                self.assertEqual(self.client.post(reverse('events:' + page, args=[event.pk]), dict({
-                    prefix + '-TOTAL_FORMS': 1 if fields else 0, prefix + '-INITIAL_FORMS': 0}, **data)).status_code, 302)
-            return [(message.subject, ClubDetails().treasurer_email in message.bcc) for message in mail.outbox]
-
-        charge = {'key_name': 'Credit', 'key_value': '-45.00', 'key_quantity': 1}
-        self.assertEqual(post('oneoffs', 'arbitraryfees', **charge), [('Event charges changed', False)])
-        self.assertEqual(mail.outbox[0].to, [ClubDetails().vp_list_email])  # what it costs is a big change
-        mark(event, reviewed=True)
-        event.save()
-        told = [('Reviewed event edited', True)]
-        self.assertEqual(post('oneoffs', 'arbitraryfees', **charge), told)
-        self.assertIn('One-off charges', mail.outbox[0].body)
-        self.assertEqual(post('rentals', 'rentals', name='Truck', cost='80.00', quantity=1), told)
-        self.assertEqual(post('oneoffs', 'arbitraryfees'), [])  # nothing changed
-
-    def test_workday_entry(self):
-        self.setup()
-
+    def test_the_worktag_form_opens_only_for_a_billed_unpaid_event_and_tells_the_treasurer(self):
         self.e3.billing_org = self.org
         self.e3.save()
 
@@ -1218,6 +1032,150 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(link, dict(revised_data, worktag="1111-AB")), reverse("my:requests"))
 
 
+class WorktagFormTests(ViewTestCase):
+    def _billed_for_worktag(self, **fields):
+        event = Event2019Factory.create(reviewed=True, **fields)
+        Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=500.00)
+        return event
+
+    def test_worktag_form_prefills_from_its_own_client_only(self):
+        # The pre-fill used to be written into the class's shared initial dict, so it reached the next client's form.
+        for codename in ('view_events', 'edit_org_billing'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        first = OrgFactory.create(name='Client A', workday_fund=810, worktag='1111-AG')
+        second = OrgFactory.create(name='Client B', workday_fund=110, worktag='2222-CC')
+        blank = self._billed_for_worktag(event_name='No fund yet', billing_org=first)
+        own = self._billed_for_worktag(event_name='Has its own', billing_org=second, workday_fund=110,
+                                       worktag='3333-GF')
+        form = self.client.get(reverse("events:worktag-form", args=[blank.pk])).context['form']
+        self.assertEqual((form['workday_fund'].value(), form['worktag'].value()), (810, '1111-AG'))
+        form = self.client.get(reverse("events:worktag-form", args=[own.pk])).context['form']
+        self.assertEqual((form['workday_fund'].value(), form['worktag'].value()), (110, '3333-GF'))
+
+    def test_worktag_form_for_an_event_with_no_client(self):
+        for codename in ('view_events', 'edit_org_billing'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        event = self._billed_for_worktag(event_name='Nobody to bill')
+        self.assertOk(self.client.get(reverse("events:worktag-form", args=[event.pk])))
+
+    def test_a_correction_bill_takes_a_worktag_after_the_first_was_paid(self):
+        for codename in ('view_events', 'edit_org_billing', 'bill_event'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        event = self._billed_for_worktag(event_name='Billed twice', entered_into_workday=True)
+        event.billings.update(date_paid=timezone.localdate(), isd_number='25000001-ISD')
+        url = reverse("events:worktag-form", args=[event.pk])
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.assertEqual(models.BaseEvent.objects.get(pk=event.pk).status, 'Paid')
+        second = Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=50)
+        self.assertOk(self.client.get(url))
+        event = models.BaseEvent.objects.get(pk=event.pk)  # Paid goes by the latest bill
+        self.assertEqual((event.status, event.last_bill), ('Awaiting payment', second))
+        second.date_paid = timezone.localdate()
+        second.save()
+        self.assertEqual(models.BaseEvent.objects.get(pk=event.pk).status, 'Paid')
+        second.isd_number = '25000002-ISD'
+        second.save()
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+    def test_worktag_form_says_nothing_before_it_is_clear_who_is_asking(self):
+        sender = UserFactory.create(first_name='Pat', last_name='Example')
+        event = self._billed_for_worktag(event_name='Paid by Drama', billing_org=OrgFactory.create(), workday_fund=810,
+                                         worktag='1111-AG', workday_entered_by=sender)
+        url = reverse("events:worktag-form", args=[event.pk])
+        self.assertOk(self.client.get(url), 403)
+        self.client.logout()
+        response = self.client.get(url)
+        self.assertRedirects(response, '/login/?next=%s' % url, fetch_redirect_response=False)
+        self.assertEqual([str(message) for message in get_messages(response.wsgi_request)], [])
+        self.client.force_login(self.user)
+        self.assertNotContains(self.client.get(reverse("my:requests")), 'Pat Example')
+        # The emailed link still opens it, and says who filled it in
+        self.assertContains(self.client.get(url, {'verification': event.workday_form_hash}), 'Pat Example')
+
+    def test_the_worktag_form_says_it_was_filled_out_only_when_opened(self):
+        event = self._billed_for_worktag(event_name='Paid by Drama', billing_org=OrgFactory.create(), workday_fund=810,
+                                         worktag='1111-AG', workday_entered_by=self.user)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'edit_org_billing')))
+        url = reverse("events:worktag-form", args=[event.pk])
+        self.assertContains(self.client.get(url), 'You are editing it')
+        page = self.client.post(url, {'workday_fund': 810, 'worktag': '2222-AG', 'workday_form_comments': ''}, follow=True)
+        self.assertContains(page, 'Billing info received')
+        self.assertNotContains(page, 'You are editing it')
+
+    def test_the_worktag_form_says_an_event_is_on_a_bill_with_others(self):
+        event = self._billed_for_worktag(event_name='Paid by Drama', billing_org=OrgFactory.create())
+        event.billings.all().delete()
+        bill = MultiBilling.objects.create(date_billed=timezone.localdate(), amount=10)
+        bill.events.add(event)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'edit_org_billing')))
+        url = reverse("events:worktag-form", args=[event.pk])
+        self.assertContains(self.client.get(url, follow=True), 'on a bill with others')
+        bill.date_paid = timezone.localdate()
+        bill.save()
+        self.assertContains(self.client.get(url, follow=True), 'already paid')
+
+
+class EventPageTests(ViewTestCase):
+    def test_an_address_that_isnt_an_events_number_is_not_found(self):
+        self.user.is_superuser = True
+        self.user.save()
+        for page in ('view/abc/', 'edit/abc/', 'view/abc/pdf/', 'abc/download/ics/', 'attachments/abc/'):
+            self.assertOk(self.client.get(reverse('events:list') + page), 404)
+        event = Event2019Factory.create(event_name='Show')
+        self.assertOk(self.client.post(reverse('events:pull-list-copy', args=[event.pk]), {'source': 'abc'}), 404)
+
+    def test_the_crew_tracker_opens_and_refuses_a_post(self):
+        self.assertOk(self.client.get(reverse("events:crew-tracker")))
+
+        # Ensure POST is not permitted
+        self.assertOk(self.client.post(reverse("events:crew-tracker")), 405)
+
+    def test_extras_with_no_services_are_on_the_services_tab(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        event = Event2019Factory.create()
+        lighting = models.Category.objects.create(name='Lighting')
+        hazer = models.Extra.objects.create(name='Hazer', cost=10, desc='', category=lighting)
+        models.ExtraInstance.objects.create(event=event, extra=hazer, quant=2)
+        page = self.client.get(reverse('events:detail', args=[event.pk]))
+        self.assertContains(page, 'Hazer')
+        self.assertNotContains(page, 'No services yet')
+
+    def test_the_note_on_how_a_bill_was_sent_is_for_those_who_send_bills(self):
+        org = OrgFactory.create(user_in_charge=self.user)
+        event = Event2019Factory.create(event_name='Gala', reviewed=True, approved=True, billing_org=org)
+        event.org.add(org)
+        Billing.objects.create(event=event, date_billed=timezone.localdate(), amount=50, sent_on=timezone.localdate(),
+                               sent_note='Handed to Sam')
+        page = reverse('events:detail', args=[event.pk])
+        self.assertContains(self.client.get(page), 'not by email')
+        self.assertNotContains(self.client.get(page), 'Handed to Sam')
+        self.user.user_permissions.add(Permission.objects.get(codename='bill_event'))
+        self.assertContains(self.client.get(page), 'not by email: Handed to Sam')
+
+    def test_the_treasurer_hears_of_charges_changed_after_the_review(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'adjust_event_charges')))
+        event = Event2019Factory.create(event_name='Gala', approved=True, uses_new_discounts=True)
+
+        def post(page, prefix, **fields):
+            mail.outbox = []
+            data = {'%s-0-%s' % (prefix, name): value for name, value in fields.items()}
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(self.client.post(reverse('events:' + page, args=[event.pk]), dict({
+                    prefix + '-TOTAL_FORMS': 1 if fields else 0, prefix + '-INITIAL_FORMS': 0}, **data)).status_code, 302)
+            return [(message.subject, ClubDetails().treasurer_email in message.bcc) for message in mail.outbox]
+
+        charge = {'key_name': 'Credit', 'key_value': '-45.00', 'key_quantity': 1}
+        self.assertEqual(post('oneoffs', 'arbitraryfees', **charge), [('Event charges changed', False)])
+        self.assertEqual(mail.outbox[0].to, [ClubDetails().vp_list_email])  # what it costs is a big change
+        mark(event, reviewed=True)
+        event.save()
+        told = [('Reviewed event edited', True)]
+        self.assertEqual(post('oneoffs', 'arbitraryfees', **charge), told)
+        self.assertIn('One-off charges', mail.outbox[0].body)
+        self.assertEqual(post('rentals', 'rentals', name='Truck', cost='80.00', quantity=1), told)
+        self.assertEqual(post('oneoffs', 'arbitraryfees'), [])  # nothing changed
+
+
 class StepAddressTests(ViewTestCase):
     def test_a_status_that_doesnt_exist_is_not_found(self):
         event = Event2019Factory.create(event_name="Example step")
@@ -1321,7 +1279,7 @@ class EventListBasicViewTest(ViewTestCase):
             event.datetime_end = event.datetime_start + timezone.timedelta(hours=2)
             event.save()
 
-    def test_cal_feed(self):
+    def test_the_public_feed_has_only_public_events_and_their_parts(self):
         self.lately()
         response = self.client.get(reverse('cal:feed'))
         self.assertEqual(response.status_code, 200)
@@ -1336,7 +1294,7 @@ class EventListBasicViewTest(ViewTestCase):
         for old in ('/list/feed_full.ics', '/list/feed_light.ics'):
             self.assertEqual(self.client.get(old).status_code, 404)
 
-    def test_prospective(self):
+    def test_the_prospective_list_takes_approve_event_and_hides_hidden_events(self):
         # By default, user should not have permission to view this page
         self.assertOk(self.client.get(reverse('events:prospective')), 403)
 
@@ -1347,7 +1305,7 @@ class EventListBasicViewTest(ViewTestCase):
 
         self.generic_list('events:prospective')
 
-    def test_prospective_cal(self):
+    def test_the_old_prospective_calendar_takes_approve_event_and_view_events(self):
         # By default, should not have permission to view
         self.assertOk(self.client.get(reverse("events:prospective-cal")), 403)
 
@@ -1358,7 +1316,7 @@ class EventListBasicViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("events:prospective-cal")))
 
-    def test_chief_cal(self):
+    def test_the_old_needs_a_chief_calendar_takes_view_events(self):
         # By default, should not have permission to view
         self.assertOk(self.client.get(reverse("events:findchief-cal")), 403)
 
@@ -1366,7 +1324,7 @@ class EventListBasicViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("events:findchief-cal")))
 
-    def test_open(self):
+    def test_the_open_list_takes_view_events_and_hides_hidden_events(self):
         # By default, user should not have permission to view events
         self.assertOk(self.client.get(reverse('events:open')), 403)
 
@@ -1379,7 +1337,7 @@ class EventListBasicViewTest(ViewTestCase):
 
         self.generic_list('events:open')
 
-    def test_open_cal(self):
+    def test_the_old_open_calendar_takes_view_events(self):
         # By default, should not have permission to view
         self.assertOk(self.client.get(reverse("events:open-cal")), 403)
 
@@ -1387,7 +1345,7 @@ class EventListBasicViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("events:open-cal")))
 
-    def test_unreviewed(self):
+    def test_the_unreviewed_list_takes_review_event_and_hides_hidden_events(self):
         # By default, user should not have permission to view events
         self.assertOk(self.client.get(reverse('events:unreviewed')), 403)
 
@@ -1400,7 +1358,7 @@ class EventListBasicViewTest(ViewTestCase):
 
         self.generic_list('events:unreviewed')
 
-    def test_unreviewed_cal(self):
+    def test_the_old_unreviewed_calendar_takes_review_event_and_view_events(self):
         # By default, should not have permission to view
         self.assertOk(self.client.get(reverse("events:unreviewed-cal")), 403)
 
@@ -1424,7 +1382,7 @@ class EventListBasicViewTest(ViewTestCase):
                 self.assertRedirects(resp, '%s?stage=%s' % (billing, tab), fetch_redirect_response=False)
         self.assertOk(self.client.get(billing + '?stage=paid'))
 
-    def test_closed(self):
+    def test_the_closed_list_takes_view_events_and_hides_hidden_events(self):
         # By default, user should not have permission to view events
         self.assertOk(self.client.get(reverse('events:closed')), 403)
 
@@ -1439,7 +1397,7 @@ class EventListBasicViewTest(ViewTestCase):
 
         self.generic_list('events:closed')
 
-    def test_closed_cal(self):
+    def test_the_old_closed_calendar_takes_view_events(self):
         # By default, should not have permission to view
         self.assertOk(self.client.get(reverse("events:closed-cal")), 403)
 
@@ -1447,7 +1405,7 @@ class EventListBasicViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("events:closed-cal")))
 
-    def test_all(self):
+    def test_the_all_events_list_takes_view_events_and_hides_hidden_events(self):
         # By default, user should not have permission to view events
         self.assertOk(self.client.get(reverse('events:all')), 403)
 
@@ -1463,7 +1421,7 @@ class EventListBasicViewTest(ViewTestCase):
 
         self.generic_list('events:all')
 
-    def test_all_cal(self):
+    def test_the_old_all_events_calendar_takes_view_events(self):
         # By default, should not have permission to view
         self.assertOk(self.client.get(reverse("events:all-cal")), 403)
 
@@ -1472,7 +1430,7 @@ class EventListBasicViewTest(ViewTestCase):
         self.assertOk(self.client.get(reverse("events:all-cal")))
 
     @mock.patch('django.utils.timezone.now', return_value=timezone.now())
-    def test_ical_generation(self, now):  # the clock held, as each file carries the second it was made
+    def test_ics_published_requested_and_with_attendees(self, now):  # the clock held, as each file carries the second it was made
         # 11:59 and midnight in Worcester. In UTC, so the file names no time zone it would then have to describe
         start, end = b'20191231T165900Z', b'20200101T050000Z'
 
@@ -1526,7 +1484,7 @@ class EventIndices(ViewTestCase):
     def test_home_opens(self):
         self.assertOk(self.client.get(reverse("home")))
 
-    def test_survey_dashboard(self):
+    def test_the_survey_dashboard_takes_permission(self):
         event = EventFactory(event_name="An Event", datetime_start=timezone.now() + timezone.timedelta(days=-2),
                              datetime_end=timezone.now() + timezone.timedelta(minutes=-30), approved=True)
         second_event = Event2019Factory(event_name="Another Event", approved=True,
@@ -1552,7 +1510,7 @@ class EventIndices(ViewTestCase):
 
 
 class EventTemplateTags(TestCase):
-    def test_append_get(self):
+    def test_append_to_get_adds_and_drops_query_values(self):
         request = RequestFactory()
         get_dict = {'test': 'test-content'}
         request.GET = QueryDict('', mutable=True)
@@ -1589,7 +1547,7 @@ class EventTemplateTags(TestCase):
 
 
 class LookupTests(ViewTestCase):
-    def test_org_lookup(self):
+    def test_the_client_lookup_takes_view_org_and_finds_by_short_name(self):
         org = OrgFactory.create(name="Lens & Lights", shortname="LNL")
 
         request_factory = RequestFactory()

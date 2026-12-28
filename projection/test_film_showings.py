@@ -30,7 +30,7 @@ from events.tests.generators import Event2019Factory, LocationFactory, OrgFactor
 from events.visibility import Visibility
 from finance.models import Billing
 from projection import film_showings, films
-from projection.forms import BulkCreateForm, DateEntryFormSetBase, FilmShowingForm, term_buttons
+from projection.forms import BulkCreateForm, FilmShowingForm, WeekForm, term_buttons
 from projection.models import POSTER_MAX_BYTES, FilmShowing, Night
 
 
@@ -487,7 +487,7 @@ class BulkFilmTests(ViewTestCase):
         fmt('35mm')
 
     def week(self, name, day=datetime.date(2030, 1, 5), basics=None, **ticks):
-        form = DateEntryFormSetBase(data=dict({'date': day, 'name': name, 'saturday': True, 'sunday': True}, **ticks))
+        form = WeekForm(data=dict({'date': day, 'name': name, 'saturday': True, 'sunday': True}, **ticks))
         self.assertTrue(form.is_valid(), form.errors)
         return form.save_objects(self.user, dict({'showing': 'lnl', 'contact': self.user,
                                                   'location': LocationFactory(name='Test Auditorium')}, **(basics or {})),
@@ -501,8 +501,8 @@ class BulkFilmTests(ViewTestCase):
                           datetime.date(2030, 1, 6)])
         self.assertEqual({timezone.localtime(e.datetime_start).time() for e in (monday, wednesday, saturday, sunday)},
                          {timezone.localtime(saturday.datetime_start).time()})
-        self.assertTrue(all(DateEntryFormSetBase().fields[day].initial for day in ('friday', 'saturday', 'sunday')))
-        self.assertFalse(DateEntryFormSetBase().fields['monday'].initial)
+        self.assertTrue(all(WeekForm().fields[day].initial for day in ('friday', 'saturday', 'sunday')))
+        self.assertFalse(WeekForm().fields['monday'].initial)
 
     def test_a_new_run_starts_from_the_last_run_of_its_title(self):
         FilmShowing.objects.create(title='Jaws', year=1975, format=fmt('35mm'), blurb='A shark.', rating='PG', runtime=124)
@@ -638,8 +638,8 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual({e.night.film_showing for e in later}, {FilmShowing.objects.order_by('-pk').first()})
 
     def test_a_week_without_a_title_is_an_error_only_when_typed(self):
-        self.assertIn('name', DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': '#2'}).errors)
-        self.assertTrue(DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': ''}).is_valid())
+        self.assertIn('name', WeekForm(data={'date': datetime.date(2030, 1, 5), 'name': '#2'}).errors)
+        self.assertTrue(WeekForm(data={'date': datetime.date(2030, 1, 5), 'name': ''}).is_valid())
 
     def test_the_time_comes_from_step_one(self):
         made = self.week('Jaws', basics={'time': datetime.time(19)}, sunday=False)
@@ -888,7 +888,7 @@ class BulkFilmTests(ViewTestCase):
     def test_a_title_too_long_to_save_is_an_error_on_the_week(self):
         """ SQLite saves it anyway. MySQL refuses, which was an error page. """
         for name, said in (('x' * 200, 'Title: '), ('x' * 130 + ' presents: Jaws', 'Presents line: ')):
-            form = DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': name, 'saturday': True})
+            form = WeekForm(data={'date': datetime.date(2030, 1, 5), 'name': name, 'saturday': True})
             self.assertIn(said, str(form.errors.get('name')))
 
     def test_a_film_showing_started_from_a_tbd_week_takes_only_that_week(self):

@@ -9,17 +9,9 @@
     var $label = $('#fin-po-label');
     var $apply = $('#fin-po-apply');
 
-    /* Integer cents, as in encumbrance.js: 0.1 + 0.2 must add up. */
-    function cents(value) {
-        var n = parseFloat(value);
-        return isNaN(n) ? 0 : Math.abs(Math.round(n * 100));
-    }
+    var cents = window.lnlCents;
 
-    function dollars(sum) {
-        return sum ? '$' + (sum / 100).toLocaleString(undefined, {
-            minimumFractionDigits: 2, maximumFractionDigits: 2
-        }) : '$0';
-    }
+    function dollars(sum) { return window.lnlMoney(sum, {cents: true}); }
 
     /* The same words as purchase_orders.apply_label. With nothing ticked the
        button still saves the report, whose invoice numbers are what match the

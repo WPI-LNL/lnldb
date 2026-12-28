@@ -23,9 +23,7 @@ from finance.reports import (Period, as_csv, balance_sheet, event_report, fund_b
                              profit_and_loss)
 from finance.tests import test_reports as fixtures
 from finance.tests.test_balances import account, checkpoint, filed, line, row_for
-from finance.tests.test_revenue_sources import CacheResetMixin
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund, revenue_source
+from finance.tests.util import CacheResetMixin, FinanceViewTestCase, category, fund, revenue_source
 
 TODAY = datetime.date(2026, 10, 1)
 

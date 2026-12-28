@@ -2,6 +2,7 @@
 import csv
 import datetime
 import io
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -115,3 +116,15 @@ class ProjectionCleanupTests(TestCase):
         lighting = Category.objects.create(name="Lighting")
         level = Lighting.objects.create(longname="Big lighting", base_cost=1, category=lighting)
         self.assertEqual(services_of(EventFactory.create(lighting=level)), "Lighting")
+
+
+class ProjectionCleanupListTests(TestCase):
+    def test_a_name_the_machine_has_no_letters_for(self):
+        projector = ServiceFactory.create(category=Category.objects.create(name='Projection', is_projection=True))
+        event = Event2019Factory.create(event_name='Amélie 天気の子')
+        ServiceInstance.objects.create(event=event, service=projector)
+        with tempfile.TemporaryDirectory() as folder:
+            file = os.path.join(folder, 'events.csv')
+            call_command('projection_cleanup', 'list', file, stdout=io.StringIO())
+            with open(file, encoding='utf-8-sig', newline='') as given:
+                self.assertEqual([row['name'] for row in csv.DictReader(given)], ['Amélie 天気の子'])

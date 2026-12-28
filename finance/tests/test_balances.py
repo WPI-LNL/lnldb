@@ -42,8 +42,7 @@ from finance.reports import fund_balances
 from finance.suggestions import (DEFAULT, EXPORT, GUESS, MEMO, funding_request_references,
                                  near_miss_funding_request, suggest_all, suggest_fund_source)
 from finance.tests.test_revenue_sources import sga_line
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund, revenue_source
+from finance.tests.util import FinanceViewTestCase, category, fund, revenue_source
 
 MAIN = '226-AG Lens & Light Club'
 PROJECTION = '315-AG Projection'

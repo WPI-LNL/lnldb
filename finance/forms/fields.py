@@ -23,7 +23,7 @@ def finance_form_helper(**attrs):
     """
     The crispy helper every finance form uses, built in one place.
 
-    Two settings are the same on every one of them, and neither is a preference:
+    Two settings are the same on every one:
 
     ``form_tag = False``
         The finance templates write their own ``<form>``. A second one nested
@@ -37,8 +37,7 @@ def finance_form_helper(**attrs):
         ``partials/_vendor_assets.html``). Crispy's copy of the form media would
         load the script a second time and bind every event picker twice.
 
-    A form that misses these renders correctly right up until someone opens
-    the event picker on it, so every finance form gets its helper here.
+    A form without them looks right until someone opens its event picker.
 
     Anything else is passed as a keyword and set on the helper.
     """
@@ -87,7 +86,7 @@ class QuickSelects(TemplatesSetting):
     Draws a dropdown in Python, and everything else as the site does.
 
     A page of the queue is twenty-five forms and some 2,600 options, and
-    drawing those through the select template was a third of the page's time.
+    drawing those through the select template takes a third of the page's time.
     The markup is the template's, character for character:
     ``tests/test_forms.py`` holds it to what Django draws.
     """
@@ -177,9 +176,8 @@ class FRLineSelect(forms.Select):
 
     A funding request line was written for a purpose ("Consumables",
     "Software Licenses") and that purpose was already recorded when the award
-    was entered. Re-typing it on every transaction charged to the line is
-    exactly the double data entry this module exists to avoid, so the browser
-    fills it in from here.
+    was entered, so the browser fills it in from here rather than it being
+    typed again on every transaction charged to the line.
     """
 
     def create_option(self, name, value, *args, **kwargs):
@@ -242,7 +240,7 @@ class FRLineChoiceField(forms.ModelChoiceField):
     """
     Funding request lines, each indented under its request.
 
-    Labeled with the two things you can silently get wrong: the fiscal year
+    Labeled with the two things most easily got wrong: the fiscal year
     the request belongs to, which is on the request's heading, and how much of
     the line is left, which is on the line. See
     :attr:`finance.models.FRLineItem.nested_label`.
@@ -257,9 +255,8 @@ class FRLineChoiceField(forms.ModelChoiceField):
         """
         Start empty; the form narrows this to the relevant year itself.
 
-        An unfiltered default would offer every line ever awarded, which is
-        the mistake :meth:`BaseAllocationForm._narrow_fr_lines` exists to
-        prevent.
+        Unfiltered, it would offer every line ever awarded; see
+        :meth:`BaseAllocationForm._narrow_fr_lines`.
         """
         kwargs.setdefault('queryset', FRLineItem.objects.none())
         kwargs.setdefault('required', False)
@@ -512,8 +509,7 @@ class FundSourceSelect(forms.Select):
     """
     Tags each option with whose lines that fund is charged to, if any, so the
     browser can show or hide the line picker without a round trip. The server
-    re-checks regardless; this only saves the Treasurer from being offered a
-    field that shouldn't be filled in.
+    checks again; this only hides a box that shouldn't be filled in.
     """
 
     def create_option(self, name, value, *args, **kwargs):

@@ -13,9 +13,7 @@ from finance.models import FundTransfer, KeptReport
 from finance.reports import NO_DEPRECIATION, UNKNOWN, as_csv, balance_sheet, profit_and_loss
 from finance.tests.test_balances import PROJECTION, LedgerFixture, account, checkpoint, filed, line
 from finance.tests.test_reports import bill, cells, client, cost, income, section, show, when
-from finance.tests.test_revenue_sources import CacheResetMixin
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund, revenue_source
+from finance.tests.util import CacheResetMixin, FinanceViewTestCase, category, fund, revenue_source
 
 TODAY = datetime.date(2026, 10, 1)
 

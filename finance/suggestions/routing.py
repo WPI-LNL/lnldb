@@ -139,18 +139,14 @@ def suggest_spend_category(txn, rules=None, fr_line=None, fields=None, funding_r
     """
     Work out the LNL spend category, most specific evidence first.
 
-    Everything the memo says comes before anything Workday says, because the
-    memo is the Treasurer writing down the answer and Workday's category is
-    WPI's list, not LNL's: everything LNL buys arrives as "Supplies" or
-    "Audio Visual Equipment" whatever it was really for. So, in order:
+    The memo comes before Workday: the memo is the Treasurer's answer, and
+    Workday's category is WPI's list, where nearly everything LNL buys is
+    "Supplies" or "Audio Visual Equipment". In order:
 
-    1. **What the funding request line was awarded for.** If the memo named a
-       line and somebody recorded a category against that line when the award
-       was entered, that is the answer: it is the same question, asked once
-       already, by the person best placed to answer it.
+    1. **What the funding request line was awarded for**: the category
+       recorded on the line the memo names, when the award was entered.
     2. **What the memo says.** The middle field of the house format is usually
        an LNL category by name: ``Velcro restock, consumables, (A.27.16)``.
-       Matching it back to the row is reading the Treasurer's own answer.
     3. **What the request the memo quotes was awarded for**, when the line is
        not known but every line of the request is awarded for the same
        category: ``Acoustic foam, foam, (F.27.90)`` on a request whose three lines
@@ -218,15 +214,12 @@ def unmapped_spend_categories(transactions, rules=None):
     """
     Workday spend categories on these lines that no rule will fill a box from.
 
-    Every one of them is a category the Treasurer will have to pick by hand on
-    every line that carries it, so the importer reports them: one row in the
-    admin retires the question permanently.
+    The Treasurer picks each of these by hand on every line that carries it,
+    so the importer reports them; one row in the admin settles it.
 
-    A category matched only by a *wording* rule counts as unmapped here, which
-    is not a contradiction. Those rules offer a chip and fill nothing in (see
-    :attr:`finance.models.SuggestionRule.LOOKUP_MODES`) so the box is still
-    one the Treasurer answers by hand, and that is exactly what this list is
-    for. The chip is a convenience; a mapping is an answer.
+    A category matched only by a *wording* rule counts as unmapped: those
+    rules offer a chip and fill nothing in (see
+    :attr:`finance.models.SuggestionRule.LOOKUP_MODES`).
     """
     rules = [rule for rule in (active_suggestion_rules() if rules is None else rules)
              if rule.is_lookup]
@@ -247,7 +240,7 @@ def suggest_fund_source(txn, funding_request=None, reference=''):
     """
     Which pot of money this came out of, or, for money in, went into.
 
-    In descending order of evidence:
+    In this order, surest first:
 
     1. **A funding request number in the memo.** Every SGA number names a
        funding request (budgets and mandatory transfers have none) so the
@@ -259,12 +252,10 @@ def suggest_fund_source(txn, funding_request=None, reference=''):
     2. **The Tracking worktag**, which Workday exports from FY27 on and which
        names the pot in words: "SGA Budget", "Student Org Legacy Funds". Read
        through each fund's list in the admin.
-    3. **The Fund worktag**, through the code list on each :class:`FundSource`.
-       Which Workday code means which LNL bucket is WPI's numbering and LNL's
-       bookkeeping convention, so it is typed into the admin rather than
-       compiled in here. A fund with no codes configured is never chosen this
-       way, which matters, because 810-FD is the agency fund *all* of LNL's
-       spending comes out of and identifies nothing at all.
+    3. **The Fund worktag**, through the code list on each :class:`FundSource`
+       in the admin. A fund with no codes is never chosen this way, because
+       810-FD is the agency fund all of LNL's spending comes out of, and says
+       nothing.
     4. **The account's own money**: the carry-forward fund held in the account
        the line is on, so Legacy on 226-AG and the mandatory transfer on 315-AG.
        A line nothing else identifies is the account spending, or receiving,
@@ -272,10 +263,9 @@ def suggest_fund_source(txn, funding_request=None, reference=''):
     5. **The default**, if a Treasurer has named one, for a line on no account
        anyone has described.
 
-    The last two are stated rather than read, and the queue's caption says so
-    in those words: they do not claim the export answered. They fill the box
-    because fund is required on every line, and the fallback is the
-    Treasurer's own, written down in the admin.
+    The last two are not read from the export, and the queue's caption says
+    so. They fill the box because every line needs a fund, and the fallback
+    is the one set in the admin.
 
     ``reference`` is the request number the memo quotes, matched or not;
     ``funding_request`` is lnldb's request by that number, when there is one.
@@ -285,8 +275,8 @@ def suggest_fund_source(txn, funding_request=None, reference=''):
         source = FundSource.objects.filter(draws_on=DrawsOn.REQUEST, is_active=True).first()
         if source is None:
             # No fund is configured to draw on a request, so there is nothing
-            # right to offer, and falling through would be actively wrong:
-            # the memo has just said this is award money, and the passes below
+            # right to offer, and falling through would be wrong: the memo
+            # says this is award money, and the passes below
             # would answer with the account's own money.
             return None
         if funding_request is not None:

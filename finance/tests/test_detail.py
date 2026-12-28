@@ -26,8 +26,7 @@ from events.tests.generators import Event2019Factory
 from finance.forms import EncumbranceForm
 from finance.models import (Encumbrance, FundSource, ParsedTransaction, PartitionCode, ProjectTag, TransactionStatus,
                             WorkdayTransaction, reset_finance_cache)
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, encumbrance, fund, revenue_source
+from finance.tests.util import FinanceViewTestCase, category, encumbrance, fund, revenue_source
 
 
 class TransactionDetailTests(FinanceViewTestCase):

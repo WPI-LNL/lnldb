@@ -19,9 +19,7 @@
             said.textContent = words;
             said.classList.toggle('text-danger', !!warning);
         }
-        function at(when) {
-            return new Date(when).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
-        }
+        var at = window.lnlClockTime;
         function even(html) { return html.replace(/\s+/g, ' ').trim(); }
 
         function refresh() {

@@ -18,13 +18,8 @@
 
     var token = window.lnlCssVar;
 
-    /* As the site writes a figure: $0 for nothing, and parentheses below zero. */
-    function money(value) {
-        var n = Number(value);
-        if (!n) { return '$0'; }
-        var body = '$' + Math.abs(n).toLocaleString(undefined, {maximumFractionDigits: 0});
-        return n < 0 ? '(' + body + ')' : body;
-    }
+    /* In whole dollars. */
+    function money(value) { return window.lnlMoney(value, {whole: true}); }
 
     /* A line's points have a shape of their own, so a series is never told from another by its color alone. */
     var SHAPES = ['circle', 'triangle', 'rect', 'rectRot', 'star', 'cross', 'crossRot'];

@@ -10,9 +10,7 @@ site menu, where the events app's billing lists gave way to the page.
 """
 import datetime
 import re
-import unittest
 from decimal import Decimal
-from unittest import mock
 
 import reversion
 from django.contrib.auth.models import Permission
@@ -20,11 +18,10 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
 from reversion.models import Revision
 
 from data.tests.util import ViewTestCase
-from events.models import BaseEvent, Category, ClientCategory, EventKind, ServiceInstance, StatusChange
+from events.models import BaseEvent, Category, ClientCategory, EventKind, ServiceInstance
 from events.tests.generators import mark, Event2019Factory, OrgFactory, ServiceFactory, UserFactory
 from events.models import EventArbitrary
 from events.states import State
@@ -32,61 +29,11 @@ from finance import billing
 from finance.billing import billable_events
 from finance.calculators import event_financials
 from finance.models import Billing, BillingEmail, MultiBilling, MultiBillingEmail, NoBillNeeded, ParsedTransaction, TransactionStatus, fiscal_year_for
-
-TODAY = timezone.localdate()
-
-
-def days_ago(days):
-    return timezone.localdate() - datetime.timedelta(days=days)
-
-
-def evening(day):
-    """ 7pm on ``day``, local time, so it is that day wherever it is read. """
-    return timezone.make_aware(datetime.datetime(day.year, day.month, day.day, 19, 0))
-
-
-def setUpModule():
-    """ ``TODAY`` is read once, so it stays today for a run that goes past midnight. Modules using it import this. """
-    now, last = timezone.now, timezone.make_aware(datetime.datetime.combine(TODAY, datetime.time.max))
-    unittest.enterModuleContext(mock.patch('django.utils.timezone.now', lambda: min(now(), last)))
-
+from finance.tests.util import TODAY, bill, days_ago, evening, multibill, show
+from finance.tests.util import setUpModule  # noqa: F401
 
 def film_kind():
     return EventKind.for_purpose(EventKind.Purpose.FILM)
-
-
-def show(name, client=None, reviewed_days_ago=3, start=None, **extra):
-    """ An event reviewed for billing ``reviewed_days_ago`` days ago, booked by ``client``. """
-    event = Event2019Factory.create(event_name=name, reviewed=True, **extra)
-    StatusChange.objects.create(event=event, at=evening(days_ago(reviewed_days_ago)), from_state='happened',
-                                to_state='reviewed')
-    if start is not None:
-        event.datetime_start = evening(start)
-        event.datetime_end = evening(start) + datetime.timedelta(hours=3)
-        event.save()
-    if client is not None:
-        event.org.add(client)
-    return event
-
-
-def bill(event, amount='100.00', billed_days_ago=10, emailed_days_ago=None, paid_days_ago=None):
-    """ A bill for ``event``, emailed and paid that many days ago when given. """
-    made = Billing.objects.create(event=event, amount=Decimal(amount), date_billed=days_ago(billed_days_ago),
-                                  date_paid=days_ago(paid_days_ago) if paid_days_ago is not None else None)
-    if emailed_days_ago is not None:
-        BillingEmail.objects.create(billing=made, subject='Bill', message='Bill',
-                                    sent_at=evening(days_ago(emailed_days_ago)))
-    return made
-
-
-def multibill(events, org=None, emailed_days_ago=None, paid_days_ago=None, name='Fall films'):
-    made = MultiBilling.objects.create(name=name, org=org, amount=Decimal('300.00'), date_billed=days_ago(20),
-                                       date_paid=days_ago(paid_days_ago) if paid_days_ago is not None else None)
-    made.events.set(events)
-    if emailed_days_ago is not None:
-        MultiBillingEmail.objects.create(multibilling=made, subject='Bill', message='Bill',
-                                         sent_at=evening(days_ago(emailed_days_ago)))
-    return made
 
 
 def item(event):

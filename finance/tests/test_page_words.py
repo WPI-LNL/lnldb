@@ -22,8 +22,7 @@ from finance.models import BalanceCheckpoint, ParsedTransaction, RuleOverride, W
 from finance.templatetags.finance_extras import approved, figure, requested
 from finance.tests.test_balances import FY26, LedgerFixture, account
 from finance.tests.test_po_queue import POQueueTestCase
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, encumbrance, fund, revenue_source
+from finance.tests.util import FinanceViewTestCase, category, encumbrance, fund, revenue_source
 from finance.views.ingest import _line_answer
 
 XHR = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}

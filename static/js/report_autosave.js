@@ -34,9 +34,7 @@
         function text() {
             return editor() ? editor().getValue() : box.value;
         }
-        function at(when) {
-            return new Date(when).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
-        }
+        var at = window.lnlClockTime;
         // With the day too, unless it is today: a copy can be offered back days later
         function moment(when) {
             var day = new Date(when);

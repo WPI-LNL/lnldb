@@ -48,9 +48,9 @@ def encumbrance_draw(reserved, remaining, stretch=True):
     """
     How much of one encumbrance line this bank line takes, and whether that ends it.
 
-    Three shapes, and the arithmetic has to tell them apart because charging the
-    wrong one of them to a budget line is invisible afterwards. Everything here
-    is negative (money going out) so the comparisons are on magnitude.
+    Three shapes, told apart because a wrong charge to a budget line does not
+    show afterwards. Everything here is negative (money going out) so the
+    comparisons are on magnitude.
 
     * **The encumbrance is larger than the line.** One encumbrance covering ten
       invoice lines is the ordinary case: somebody encumbers what the whole job
@@ -61,9 +61,8 @@ def encumbrance_draw(reserved, remaining, stretch=True):
       estimate being an estimate. The encumbrance covers the line and closes.
     * **The line is larger by a lot.** A $200 encumbrance is not evidence about
       a $2,000 charge. It covers the $200 it was written for and the rest of the
-      line stays in the queue to be routed on its own: silently swallowing the
-      difference would charge the budget line $1,800 nobody encumbered, which is
-      the exact failure this whole feature exists to prevent.
+      line stays in the queue to be routed on its own: covering the difference
+      would charge the budget line $1,800 nobody encumbered.
 
     With ``stretch`` off, the second shape is treated as the third: the
     encumbrance covers what it says and no more. See
@@ -90,10 +89,9 @@ def _matched_description(txn):
     """
     What an encumbrance line reads as once it is an entry on ``txn``.
 
-    The Workday memo, the same way the queue's own form fills it in. The
-    encumbrance's name was how the Treasurer found it before the
-    charge existed; once it has cleared, the memo says what the money actually
-    bought, and the link back to the encumbrance is kept on the entry anyway.
+    The Workday memo, the same way the queue's own form fills it in: once the
+    charge has cleared, the memo says what the money bought, and the entry
+    keeps its link to the encumbrance.
     """
     return suggest_description(txn) or txn.description
 
@@ -103,13 +101,12 @@ def _slice_from_encumbrance(entry, txn, amount, user):
     One bank line's share of an encumbrance line, as its own ledger entry.
 
     Written when the encumbrance is bigger than the line and so survives it.
-    The routing is copied, since somebody already decided what this money
-    was for, but the receipt is not: it is evidence of
-    a purchase that has cleared, and what is left encumbered has not. Nor is the
+    The routing is copied. The receipt is not, since it belongs to a purchase
+    that has cleared and what is left encumbered has not, and nor is the
     description: the entry reads as the Workday line does.
 
-    ``created_by`` is the person settling, while the encumbrance keeps whoever
-    wrote it. The two are different facts and the ledger has room for both.
+    ``created_by`` is the person settling; the encumbrance keeps whoever wrote
+    it.
     """
     return ParsedTransaction(
         parent_transaction=txn,
@@ -135,12 +132,10 @@ def draw_from_encumbrance(entry, txn, user, stretch=True, limit=None):
     """
     Charge as much of ``entry`` as ``txn`` accounts for against ``txn``.
 
-    The encumbrance line is what persists. It keeps its primary key, its
-    author and its whole revision history across every line it pays for, and
-    shrinks as each one lands; only the line that finishes it off takes the row
-    itself. That is what lets ten Workday lines map to one encumbrance without
-    its identity churning underneath the Treasurer: it stays the
-    same row in the picker, reading down toward zero.
+    The encumbrance line keeps its primary key, its author and its revision
+    history across every line it pays for, and shrinks as each one lands; only
+    the line that finishes it takes the row itself. So it stays one row in the
+    picker, counting down toward zero.
 
     Raises ``ValidationError`` if the result would not be a legal entry, having
     written nothing: the caller runs inside an atomic revision.
@@ -366,9 +361,9 @@ def withdraw_entry(entry):
     Take ``entry`` off its bank line.
 
     An entry that came from an encumbrance goes back on it
-    (:func:`put_back_on_encumbrance`): deleting it would take the encumbrance
-    with it, and the money somebody set aside weeks ago didn't come from the
-    bank line. Any other entry is deleted, after a supplier's credit that had
+    (:func:`put_back_on_encumbrance`): deleting it would delete the
+    encumbrance, and the money set aside did not come from the bank line. Any
+    other entry is deleted, after a supplier's credit that had
     put money back on its bill's encumbrance has taken it off again.
 
     :returns: ``(put back, taken off, encumbrance)``: what is encumbered again,
@@ -416,7 +411,7 @@ def over_encumbered(needed, encumbered, left, entry):
     The warning for a line that needed more than was encumbered for it, or ``''``.
 
     Said for any amount over, however small: a charge the encumbrance stretched
-    over is still money nobody encumbered, and it should be seen every time.
+    over is still money nobody encumbered.
     ``left`` is what the line still has to settle afterwards: the part the
     encumbrance did not stretch over. ``entry`` is the line that took the
     stretch, for where the extra was charged.
@@ -439,11 +434,9 @@ def draw_message(txn, entry, reserved, drawn, exhausted, settled):
     """
     What one drawdown did, in a sentence, and whether it is a warning.
 
-    Says all three of what the line took, what the encumbrance has left, and
-    what the line still needs, because any of them can be non-obvious after a
-    draw: an encumbrance spanning ten lines is neither used up nor
-    untouched, and the Treasurer has no other way to see where it stands
-    without going and looking.
+    Says what the line took, what the encumbrance has left and what the line
+    still needs, since after a draw an encumbrance spanning ten lines is
+    neither used up nor untouched.
 
     :returns: ``(message, warn)``; ``warn`` when the line needed more than
         was encumbered; see :func:`over_encumbered`.

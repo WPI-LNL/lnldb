@@ -20,13 +20,9 @@ from events.states import State
 from finance.models import MultiBilling
 
 from .generators import CategoryFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceInstanceFactory, UserFactory
+from .util import day
 
 HOUR = datetime.timedelta(hours=1)
-
-
-def day(n, hour=0, minute=0):
-    """A local time ``n`` days from today."""
-    return (timezone.localtime() + datetime.timedelta(days=n)).replace(hour=hour, minute=minute, second=0, microsecond=0)
 
 
 def filled(page, having):

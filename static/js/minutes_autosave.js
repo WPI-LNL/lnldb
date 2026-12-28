@@ -24,9 +24,7 @@
             opened.value = JSON.stringify(marks);
         }
 
-        function at(when) {
-            return new Date(when).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
-        }
+        var at = window.lnlClockTime;
 
         function watch(area) {
             var box = {area: area, name: area.name, saved: area.value, tried: null, timer: null, stopped: false,

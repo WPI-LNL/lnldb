@@ -8,18 +8,20 @@ from django.contrib.auth.models import Permission
 from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
+from django.test import TestCase
 
 from data.models import ClubDetails
 from data.tests.util import ViewTestCase
-from events import copying, documents, pricing, surveys
+from events import copying, documents, pricing, surveys, progress
 from events.models import Event2019, EventArbitrary, EventKind, PullItem
 from events.states import State
 from events.views.mkedrm import _onward
 
 from .generators import Event2019Factory, LeadFactory, mark
+from .util import EventViewTestCase
 
 
-class RentalTests(ViewTestCase):
+class RentalTests(EventViewTestCase):
     def setUp(self):
         super().setUp()
         self.kind = EventKind.objects.get(name='Rental')
@@ -28,9 +30,6 @@ class RentalTests(ViewTestCase):
         self.event = Event2019Factory.create(event_name='Formal', kind=self.kind, state=State.CONFIRMED,
                                              uses_new_discounts=True, datetime_start=start,
                                              datetime_end=start + datetime.timedelta(days=9))
-
-    def allow(self, *codenames):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
 
     def line(self, **fields):
         return PullItem.objects.create(event=self.event, **dict({'item': 'Uplight'}, **fields))
@@ -348,3 +347,14 @@ class OutAndBackTests(ViewTestCase):
         again = Event2019Factory.create(event_name='Formal again', kind=self.event.kind)
         copying.copy_pull_list(self.event, again)
         self.assertEqual([(row.pulled, row.returned) for row in again.pull_list.all()], [(False, False)])
+
+
+class GearNotBackTests(TestCase):
+    def test_gear_not_back_is_flagged_until_the_rental_is_closed_or_called_off(self):
+        start = timezone.now() - datetime.timedelta(days=10)
+        for state, flagged in ((State.CONFIRMED, True), (State.HAPPENED, True), (State.REVIEWED, True),
+                               (State.CLOSED, False), (State.CANCELLED, False), (State.DECLINED, False)):
+            rental = Event2019Factory.create(kind=EventKind.objects.get(name='Rental'), state=state,
+                                             datetime_start=start, datetime_end=start + datetime.timedelta(days=7))
+            PullItem.objects.create(event=rental, quantity=4, item='Uplight', pulled=True)
+            self.assertEqual(progress.tab_flags(rental).get('gear'), '4 not back' if flagged else None, state)

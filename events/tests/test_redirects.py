@@ -16,6 +16,6 @@ class DeprecationTest(TestCase):
         response = self.client.get(url)
         return super().assertRedirects(response, expected_url, status_code, **kwargs)
 
-    def test_org_edit(self):
+    def test_the_old_client_edit_address_leads_to_the_edit_page(self):
         self.assertRedirects("/db/clients/edit/%d/" % self.o1.pk,
                              reverse("orgs:edit", args=(self.o1.pk,)))

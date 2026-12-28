@@ -1,6 +1,6 @@
 # Readability review
 
-Status: **phases 1, 2 and 3 built 2026-12-28; phase 3's findings wait for the maintainer.** What is left of phase 2 is finance's and events' tests. Asked for by the maintainer: review the code so it is readable by a person, since much of it was written by agents. Events and finance go first, as the biggest and most read.
+Status: **phases 1, 2 and 3 built 2026-12-28, and the maintainer's answers on phase 3's findings built the same day.** What is left is listed under "Still open". Asked for by the maintainer: review the code so it is readable by a person, since much of it was written by agents. Events and finance go first, as the biggest and most read.
 
 ## What is looked for
 
@@ -19,7 +19,7 @@ Status: **phases 1, 2 and 3 built 2026-12-28; phase 3's findings wait for the ma
 ## Phases
 
 1. **Events and finance, code and tests.** Built.
-2. **The bigger fixes** below. Built, but finance's and events' tests.
+2. **The bigger fixes** below. Built.
 3. **The other apps**, the same way: accounts, analytics, meetings, access, data, emails, projection, the rest; then `static/js/` and `tools/`. Built.
 
 ## Phase 1: what was fixed
@@ -59,8 +59,8 @@ These are readability only, but move code between files or add a small helper.
 - ~~**Hand-written forms of helpers that exist:** `date_format(x, 'M j, Y')` across finance's views (`finance.reports.date_words`), about 20 plurals built by hand (`counted`).~~ Built 2026-12-28.
 - ~~**Private names imported across modules:** `events/views/interest.py` and `list.py` (`_remember_projection`, `_remembered_projection`, `data.navigation._allowed`).~~ Built 2026-12-28.
 - ~~**Imports inside functions** in `finance/activity.py` and `finance/suggestions.py` that may not need to be there.~~ Built 2026-12-28.
-- **Tests:** shared builders that live in other test modules (`FinanceViewTestCase`, `CacheResetMixin`, the billing page's `bill` and `show`) belong in `finance/tests/util.py`; test modules named after a review sweep (`test_s6_*`, `test_structure`, `test_rules_structure`, `test_pages_pinned`) belong under their subjects; helpers redefined in each module (`bank()` six times, `_post` nine); about six pairs of duplicate tests that each keep one assertion of their own; `EventBasicViewTest.setup()` called by hand in 25 tests.
-- **Docstrings that argue rather than say the rule:** several in `finance/suggestions.py`, `finance/encumbrances.py` and finance's forms, and the module docstrings of `finance/views/ingest.py` and `dashboard.py`.
+- ~~**Tests:** shared builders that live in other test modules (`FinanceViewTestCase`, `CacheResetMixin`, the billing page's `bill` and `show`) belong in `finance/tests/util.py`; test modules named after a review sweep (`test_s6_*`, `test_structure`, `test_rules_structure`, `test_pages_pinned`) belong under their subjects; helpers redefined in each module (`bank()` six times, `_post` nine); about six pairs of duplicate tests that each keep one assertion of their own; `EventBasicViewTest.setup()` called by hand in 25 tests.~~ Built 2026-12-28.
+- ~~**Docstrings that argue rather than say the rule:** several in `finance/suggestions.py`, `finance/encumbrances.py` and finance's forms, and the module docstrings of `finance/views/ingest.py` and `dashboard.py`.~~ Built 2026-12-28.
 
 ## Phase 2: what was built
 
@@ -75,17 +75,19 @@ These are readability only, but move code between files or add a small helper.
 
 About 200 small fixes, the same kinds as phase 1, and about 80 tests renamed to say what they check. No dead code was found in accounts, analytics, meetings, access, data, lnldb, helpers or our JavaScript; the dead bits found were in emails (`build_html`), the API (`lookup_field`) and `data/search.py` (`url()`'s `**params`). One change was taken back: `Meeting.name` kept `astimezone`, since `localtime` refuses a time with no zone.
 
-## Open from phase 3: needs the maintainer
+## Phase 3's findings: what the maintainer decided (2026-12-28)
 
-Worst first in each area.
+- **Built:** an edited-event Slack message leaves out the Client line when there is none; `slack_post` lost `thread`, `username` and `icon_url`; the analytics loader finds older files' charge kinds by purpose; the PDF `sub` filter gives "" for values that aren't numbers; the old path in `lnldb/wsgi.py` is gone; the queue says "Couldn't save; try again" when nothing is highlighted.
+- **Built, shared:** the JavaScript money, cents, clock time, CSRF and shift-click helpers live once in `lnl.js` (`lnlMoney`, `lnlCents`, `lnlClockTime`, `lnlCsrf`, `lnlShiftRange`); meetings' three attachment views share `_attachment_for`; `Trainee.reads_every_why`; the pickers' `ShownByName`; analytics' `building_of`, `RENTAL_FEE`, `OTHER_TYPES` and `crew.whole_hours`. One change: someone without `edit_mtg` who opens the edit address of a file that doesn't exist gets 403, not 404, as the other two views already did.
+- **Renamed:** meetings' views (`meeting_detail`, `meeting_edit`, `meeting_new`, `meeting_list`) and projection's `WeekForm`. Addresses and URL names are the same.
+- **New code is modern JavaScript** (`const`, `let`, arrow functions), written in `docs/develop/front-end.rst`; old scripts change only when worked on. `lnl.js` stays one file, for one request per page.
+- **Tests:** finance's and events' shared builders moved to `finance/tests/util.py` and `events/tests/util.py`; the modules named after a review sweep are renamed or folded into their subjects; `grant(user, *codenames)` in `data/tests/util.py`; setup called by hand is a real `setUp` in events and accounts; long tests in projection and members split, one per thing; misplaced tests moved; 12 true duplicates deleted. 5,830 tests.
+- **Kept, with the reason written:** `FieldAccessForm._clean_fields`. Django's own handling of a locked field crashed Add Event and Add Client and refused the client picker, so the copy stays, with a comment and a test that a forged value is ignored. `MeetingNoticeMail` stays as old records. Chart colors stay in code.
 
-- **Seen by people:** a Slack event-edited message says `*Client*: None` when there is no client (`slack/views.py`); the crew invites preference's help text ends "(events.invites)" (`accounts/models.py`, a migration to fix); `slack/views.py` writes `https://lnl.wpi.edu` in code.
-- **Against a rule:** `analytics/load_analytics_choices.py` finds charge kinds by name, not purpose.
-- **Unused:** `MeetingNoticeMail` (`emails/models.py`), which nothing writes; `slack_post`'s `thread`, `username` and `icon_url`, unless kept for the Slack work; `assertOk(binary=)` in `data/tests/util.py`; `field.value` set in `data/forms.py`, read by one test; the `/home/lnl/lnldb` path in `lnldb/wsgi.py`; `"STATIC_ROOT" in locals()` in the settings, always true.
-- **Could mislead:** the `sub` template filter adds when it can't subtract (`pdfs`); a test in `analytics/tests/test_reports.py` (~583) sets visibility it never saves; `queue.js` says "check the highlighted fields" when none are; `FieldAccessForm._clean_fields` copies a private Django method.
-- **Near-copies:** the JavaScript money helpers (six, slightly different), the time formatter (three), shift-click selection (two), `csrfToken` (two); in analytics the building placeholder (three), `'Rental fee'` (three), the hour rounding (three), two `OTHER`s that mean different things; meetings' three attachment views; `perms()`/`give()`/`grant()` test helpers in data, events and access; `members/admin._reads_why` and `Trainee.tells_why`; `UserLookup` and `MemberLookup`.
-- **Names:** projection's `DateEntryFormSetBase` is one form; meetings' `viewattendance` and the rest are the meeting pages; JavaScript mixes `var` and `const` with no rule.
-- **Tests:** duplicates or near-duplicates in accounts (three), analytics (four empty-database tests), meetings (two pairs), projection, slack, pdfs, data and the API; `AccountsTestCase.setup()` called by hand in 41 tests; long tests that check many things (projection's bulk films, members' training tests); two `SuggestedEndTests` classes in access; tests in the wrong app (`emails/test_typed_values.py`, emails' PIT tests).
+## Still open
+
+- **Small, safe:** the per-class `grant()` copies left in `accounts/test_secretary.py`, `members/tests.py`, `projection/test_film_showings.py` and `test_pinned.py`, and events' `give`; `assertOk(binary=)`, still passed in events' and finance's tests; projection's `manage_pit_request` builds its email even when it isn't sent, and `settle_number`'s condition is hard to follow.
+- **For the maintainer:** a line for `grant` in `data/CLAUDE.md` ("What to reach for"); docstrings that argue in `finance/importers.py`, `finance/admin.py` and `finance/models/`.
 - **After the deploy:** watson in meetings and in `tools/` goes with the rest.
 
 ## Progress
@@ -96,3 +98,4 @@ Worst first in each area.
 - 2026-12-28: open items 6, 8, 10, 11, 13 and 14 answered and built.
 - 2026-12-28: the rest of the open items answered: 2, 7, 9 and 12. Nothing in "Open: needs the maintainer" is left.
 - 2026-12-28: phase 2 built, but the tests; phase 3 built across every other app, `static/js/` and `tools/`. 5,805 tests pass.
+- 2026-12-28: the maintainer's answers on phase 3's findings built, with finance's and events' tests and finance's docstrings. 5,830 tests pass.

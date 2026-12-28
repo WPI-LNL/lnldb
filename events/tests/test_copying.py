@@ -8,6 +8,7 @@ from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
+from django.test import TestCase
 
 from data.tests.util import ViewTestCase
 from events import copying, crew, groups, pricing
@@ -18,6 +19,8 @@ from events.places import call_rain_plan
 from events.states import State
 
 from .generators import crew_row, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory, UserFactory
+from .test_crew import on_now
+from .util import person
 
 EASTERN = zoneinfo.ZoneInfo('America/New_York')
 
@@ -268,3 +271,32 @@ class CopyTests(ViewTestCase):
         self.event.save()
         copy, = self.copy()
         self.assertEqual((copy.visibility, copy.visibility_by_hand), ('officers', False))
+
+
+class CopiedFilesTests(TestCase):
+    def test_a_link_comes_along_and_a_row_whose_file_is_gone_stays_behind(self):
+        user = person()
+        event = Event2019Factory.create(event_name='Gala', state=State.HAPPENED)
+        kept = EventAttachment.objects.create(event=event, attachment=SimpleUploadedFile('plot.txt', b'plot'), note='Stage')
+        EventAttachment.objects.create(event=event, link='https://example.com/rider')
+        gone = EventAttachment.objects.create(event=event, attachment=SimpleUploadedFile('lost.txt', b'lost'))
+        gone.attachment.storage.delete(gone.attachment.name)
+        copy = copying.copy_event(event, 7, copying.What(files=True, positions=''), user)
+        self.addCleanup(lambda: [row.attachment.delete(save=False) for row in (kept, *copy.attachments.all())
+                                 if row.attachment])
+        copies = sorted(copy.attachments.all(), key=lambda row: row.file_name)
+        self.assertEqual([(row.file_name, row.link, row.note) for row in copies],
+                         [('example.com', 'https://example.com/rider', ''), ('plot.txt', '', 'Stage')])
+        self.assertNotEqual(copies[1].attachment.name, kept.attachment.name)
+        with copies[1].attachment.open('rb') as stored:
+            self.assertEqual(stored.read(), b'plot')
+
+
+class CopiesToldTests(TestCase):
+    def test_one_message_counts_the_events(self):
+        one, two = (person(email='%s@example.com' % name) for name in ('one', 'two'))
+        shows = [on_now(event_name='Show %d' % number) for number in (1, 2)]
+        with self.captureOnCommitCallbacks(execute=True):
+            copying.tell({one: [('LD', shows[0])], two: [('LD', shows[0]), ('A1', shows[1])]})
+        self.assertEqual(sorted((message.subject, *message.to) for message in mail.outbox), [
+            ('You have a position on 1 event', 'one@example.com'), ('You have a position on 2 events', 'two@example.com')])

@@ -328,10 +328,6 @@ SGA_NOTES = (
 )
 
 
-def _whole(hours):
-    return int(Decimal(hours).quantize(Decimal('1')))
-
-
 def sga_report(period, ask):
     """What LNL did on SGA-funded events, on one page: how many, who for, what the work was worth, what the events were
     charged all the same, what was not, the gear hired in for them and the crew's hours. Whether an event is SGA-funded
@@ -355,7 +351,7 @@ def sga_report(period, ask):
 
     def row(key):
         url = events_address(period, client=key, funding='funded') if key not in (HIDDEN, None) else None
-        return Row({'client': name(key), **groups[key], 'hours': _whole(groups[key]['hours'])}, url=url,
+        return Row({'client': name(key), **groups[key], 'hours': crew.whole_hours(groups[key]['hours'])}, url=url,
                    tone='muted' if key == HIDDEN else '')
     total = _total(groups)
     columns = [Column('client', 'Client'), Column('events', 'Events', Column.NUMBER),
@@ -365,7 +361,7 @@ def sga_report(period, ask):
                Column('hired', 'Sub-rentals at cost', Column.MONEY), Column('hours', 'Crew-hours', Column.NUMBER)]
     order = sorted(groups, key=lambda key: (key == HIDDEN, -groups[key]['value'], name(key)))
     section = Section('By client', [row(key) for key in order],
-                      Row({'client': 'All SGA-funded events', **total, 'hours': _whole(total['hours'])}),
+                      Row({'client': 'All SGA-funded events', **total, 'hours': crew.whole_hours(total['hours'])}),
                       empty='No SGA-funded events')
     values = [item.value for item in work]
     stats = [Stat('SGA-funded events', len(work), kind=Column.NUMBER),
@@ -373,7 +369,7 @@ def sga_report(period, ask):
              Stat('Service value', total['value'] or ZERO, 'at full rates'),
              Stat('Not charged', total['left'] or ZERO, 'full price less what was charged'),
              Stat('Typical event', statistics.median(values) if values else ZERO, 'the middle service value'),
-             Stat('Crew-hours', _whole(total['hours']), kind=Column.NUMBER)]
+             Stat('Crew-hours', crew.whole_hours(total['hours']), kind=Column.NUMBER)]
     return Report('sga', 'SGA-funded work', period.label, period.dates, period.file_part, columns, [section], stats,
                   SGA_NOTES)
 

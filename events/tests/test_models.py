@@ -1,9 +1,12 @@
-"""Tests of what an event works out from its rows: its categories and each part of its price."""
+"""Tests of what an event works out from its rows: its categories and each part of its price. Also the helper that says
+whether a relation was loaded."""
 from django.test import TestCase
 from decimal import Decimal
 
+from data.tests.util import ViewTestCase
 from .generators import Event2019Factory, EventFactory, ServiceFactory, ServiceInstanceFactory
 from .. import models
+from ..models import BaseEvent, loaded
 
 
 class Event2019PropertyTests(TestCase):
@@ -22,7 +25,7 @@ class Event2019PropertyTests(TestCase):
         self.pricelist = models.Pricelist.objects.create(name="test pricelist")
         models.ServicePrice.objects.create(service=self.service, pricelist=self.pricelist, cost=100.11)
     
-    def test_has_projection(self):
+    def test_only_a_film_has_projection_whatever_it_books(self):
         
         self.assertFalse(self.event.has_projection)
         # Booking projection doesn't make an event projection; only being a film does
@@ -52,7 +55,7 @@ class Event2019PropertyTests(TestCase):
         lighting = models.Lighting.objects.create(longname="Big lighting", base_cost=1, category=self.lighting)
         self.assertEqual(EventFactory.create(lighting=lighting).service_categories, "Lighting")
     
-    def test_event_count(self):
+    def test_eventcount_counts_services_not_extras(self):
         self.assertEqual(self.event.eventcount, 0)
         
         # even though they are associated with categories, extras don't count towards this
@@ -64,7 +67,7 @@ class Event2019PropertyTests(TestCase):
         ServiceInstanceFactory(service=self.film_service, event=self.event)
         self.assertEqual(self.event.eventcount, 2)
     
-    def test_pricelist(self):
+    def test_one_price_list_is_the_default_at_a_time(self):
         pricelist2 = models.Pricelist.objects.create(name="test pricelist 2")
         self.pricelist.is_default_pricelist = True
         self.pricelist.save()
@@ -248,7 +251,7 @@ class Event2019PropertyTests(TestCase):
         self.assertEqual(sum(self.event.discount_values.values()), Decimal('2051.91'))
         self.assertEqual(self.event.cost_total, Decimal('11662.84'))
     
-    def test_fees(self):
+    def test_fees_go_by_category_and_price_list_and_add_to_discounts(self):
         test_fee = models.Fee.objects.create(name="Test Fee")
         test_fee.categories.add(self.lighting)
 
@@ -302,7 +305,7 @@ class Event2019PropertyTests(TestCase):
         models.ExtraPrice.objects.create(pricelist=self.pricelist, extra=self.extra, cost=123.45)
         self.assertEqual(self.event.cost_total, Decimal('1212.36'))
 
-    def test_rentals(self):
+    def test_rentals_and_their_fee_in_the_cost_total(self):
         self.assertEqual(self.event.rental_fee_total, 0)
         self.assertEqual(self.event.rentals_total, 0)
 
@@ -332,3 +335,12 @@ class Event2019PropertyTests(TestCase):
         self.assertEqual(self.event.cost_total, 0)
         models.EventArbitrary.objects.create(event=self.event, key_name="Gels", key_value=20, key_quantity=3)
         self.assertEqual(self.event.cost_total, Decimal("60"))
+
+
+class LoadedTests(ViewTestCase):
+    def test_none_until_the_page_loads_the_rows(self):
+        event = Event2019Factory.create(event_name="Winter show")
+        self.assertIsNone(loaded(event.hours))
+        event = BaseEvent.objects.prefetch_related('hours').get(pk=event.pk)
+        with self.assertNumQueries(0):
+            self.assertEqual(loaded(event.hours), [])

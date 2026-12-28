@@ -72,8 +72,13 @@ class Trainee(models.Model):
     def tells_why(self, viewer):
         """Whether ``viewer`` reads why it was revoked and the notes on the person: the person themselves, and whoever
         may revoke a training or edit the notes. Everyone else sees that it was revoked, when and by whom."""
-        return viewer.pk == self.person_id or viewer.has_perm('members.revoke_training') \
-            or viewer.has_perm('members.edit_trainee_notes')
+        return viewer.pk == self.person_id or self.reads_every_why(viewer)
+
+    @staticmethod
+    def reads_every_why(viewer):
+        """Whether ``viewer`` reads why and the notes on everyone's records: whoever may revoke a training or edit the
+        notes."""
+        return viewer.has_perm('members.revoke_training') or viewer.has_perm('members.edit_trainee_notes')
 
     def is_expired(self):
         """ Past this person's own expiry (the day of expiry itself still counts as valid) """

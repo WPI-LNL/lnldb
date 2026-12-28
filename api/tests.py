@@ -369,14 +369,9 @@ class AskingWronglyTests(ViewTestCase):
                 self.assertQueriesHold(address, officers)
 
     def test_more_events_take_no_more_queries(self):
-        def count():
-            with CaptureQueriesContext(connection) as queries:
-                self.assertOk(self.client.get('/api/v1/events', {'name': 'Show'}, follow=True))
-            return len(queries)
-        Event2019Factory.create(event_name='Show', state='confirmed')
-        one = count()
-        Event2019Factory.create_batch(3, event_name='Show', state='confirmed')
-        self.assertEqual(count(), one)
+        def shows(n):
+            Event2019Factory.create_batch(n, event_name='Show', state='confirmed')
+        self.assertQueriesHold('/api/v1/events?name=Show', shows)
 
     def test_one_answer_holds_at_most_the_first_events(self):
         from api import views

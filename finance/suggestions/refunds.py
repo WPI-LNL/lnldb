@@ -1,10 +1,9 @@
 """
 The earlier line a credit gives money back to.
 
-Workday does not say a line is a refund. What it does is emit the reversal
-the same way it emitted the charge (same memo, same spend category, same
-payee) with the sign turned round, and that is a good deal more than a
-resemblance: it is the original line, quoted back.
+Workday does not mark a refund. It emits the reversal as it emitted the charge
+(same memo, spend category and payee) with the sign turned round, so the
+original line can be found exactly.
 """
 from django.db.models import F, Q, Value
 from django.utils.formats import date_format
@@ -24,9 +23,8 @@ def _payees_agree(one, other):
     Whether two bank lines name the same counterparty.
 
     An Internal Service Delivery names neither side (both are WPI) so a
-    line with no payee at all does not disagree with anything. Its memo is
-    carrying the identity instead, and the memo has already had to match
-    exactly to get this far.
+    line with no payee at all does not disagree with anything. Its memo
+    carries the identity instead, and has already matched exactly.
     """
     left, right = _payee_of(one), _payee_of(other)
     if not left or not right:
@@ -47,28 +45,23 @@ def _uncredited(queryset):
 
 def suggest_refund_target(txn, candidates=None):
     """
-    The purchase a credit gives back, when the export quotes it back to us.
+    The purchase a credit gives back, when the export quotes it.
 
-    A reversal in Workday is the original line re-emitted with the sign turned
-    round: the same Journal Line Memo, the same Workday spend category, the
-    same supplier, the same amount. Four fields agreeing exactly is not a
-    resemblance between two purchases, it is one purchase described twice.
+    A reversal in Workday is the original line with the sign turned round: the
+    same Journal Line Memo, Workday spend category, supplier and amount. Four
+    fields agreeing exactly is one purchase described twice, so this fills the
+    box in, and the row says what it matched on. It fills nothing in:
 
-    So this fills the box in, and the row says what it matched on. Two things
-    it will not do:
+    * on a partial agreement: a credit for part of an order, a restocking fee,
+      a vendor who bills the same wording every month at a different price.
+      Only a person can tell which purchase those belong to, and a refund
+      filed against the wrong one gives the money back to a funding request
+      line nobody spent it from;
+    * when *two* earlier purchases reverse this line equally well, as when LNL
+      buys the same thing twice. If the two were charged to different awards,
+      picking one could give the wrong one its money back.
 
-    * fill it in on a partial agreement: a credit for part of an order, a
-      restocking fee, a vendor who bills the same wording every month at a
-      different price. Only a person can tell which purchase those belong to,
-      and filing a refund against the wrong one quietly hands the money back
-      to a funding request line nobody spent it from;
-    * fill it in when *two* earlier purchases reverse this line equally well,
-      which happens when LNL buys the same thing twice. Nothing distinguishes
-      them, so choosing one would be answering a question rather than reading
-      an answer, and if the two were charged to different awards, the wrong
-      one gets its money back.
-
-    The picker (:func:`suggest_refund_targets`) is still there for both.
+    The picker (:func:`suggest_refund_targets`) still offers both.
     """
     reversals = _exact_reversals(txn, limit=2, candidates=candidates)
     if len(reversals) != 1:
@@ -134,9 +127,8 @@ def suggest_refund_targets(txn, limit=8):
 
     Two pools, in order: the lines that reverse this one exactly (see
     :func:`_exact_reversals`), then earlier purchases from the same payee. The
-    second pool is a genuine shortlist rather than an answer (a partial
-    credit or a restocking fee has nothing in it that identifies which purchase
-    it belongs to) so it is offered and never applied.
+    second is offered and never applied: a partial credit or a restocking fee
+    carries nothing that says which purchase it belongs to.
     """
     if txn.net_amount <= 0:
         return []

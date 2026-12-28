@@ -105,3 +105,16 @@ class FieldAccessTests(TestCase):
         self.assertEqual(form.changed_data, ['name', 'url'])
         saved = form.save()
         self.assertEqual((saved.name, saved.order, saved.active), ('Docs', 3, True))
+
+    def test_a_real_form_keeps_what_is_saved_in_a_locked_field(self):
+        from accounts.forms import UserEditForm
+
+        person = get_user_model().objects.create(username='pat', first_name='Pat', last_name='Doe',
+                                                 email='pat@example.com')
+        sent = {'username': 'someone-else', 'first_name': 'Patricia', 'last_name': 'Doe', 'email': 'pat@example.com'}
+        form = UserEditForm(request_user=person, instance=person, data=sent)
+        self.assertIs(form.fields['username'].disabled, True)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        person.refresh_from_db()
+        self.assertEqual((person.username, person.first_name), ('pat', 'Patricia'))

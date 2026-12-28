@@ -1,4 +1,4 @@
-"""Filtering by day (``data/dates.py``)."""
+"""Filtering by day (``data/dates.py``), and the short dates of ``lnldb_tags`` that messages use."""
 import datetime
 import pathlib
 import re
@@ -10,6 +10,7 @@ from django.test import SimpleTestCase
 from django.utils import timezone
 
 from data.dates import day_end, midnight
+from data.templatetags.lnldb_tags import format_range, short_day, short_when
 
 
 class DayTests(SimpleTestCase):
@@ -37,3 +38,13 @@ class DayTests(SimpleTestCase):
         found = [str(model_admin) for model, model_admin in admin.site._registry.items() if model_admin.date_hierarchy
                  and isinstance(model._meta.get_field(model_admin.date_hierarchy), DateTimeField)]
         self.assertEqual(found, [])
+
+
+class ShortDateTests(SimpleTestCase):
+    def test_a_message_leaves_out_this_year_only(self):
+        now = timezone.localtime().replace(month=6, day=9, hour=13, minute=0)
+        later = now.replace(year=now.year + 1)
+        self.assertEqual(short_when(now), now.strftime('%a, %b 9 · 1:00\u00a0PM'))
+        self.assertEqual(short_day(now.date()), now.strftime('%a, %b 9'))
+        self.assertIn(str(later.year), short_when(later))
+        self.assertIn(str(later.year), format_range(now, later, short=True))  # one year shown means both are

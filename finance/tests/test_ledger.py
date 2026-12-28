@@ -22,8 +22,7 @@ from events.tests.generators import Event2019Factory, OrgFactory
 from finance.forms import BulkActionForm
 from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, ProjectTag, RevenueSource, RuleOverride,
                             TransactionStatus, WorkdayTransaction, reset_finance_cache)
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund
+from finance.tests.util import FinanceViewTestCase, category, fund
 
 
 class LedgerRowsTestCase(FinanceViewTestCase):

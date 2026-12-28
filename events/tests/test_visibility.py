@@ -22,6 +22,7 @@ from finance.tests.util import blank_page
 
 from .generators import (clear_academic_calendar, crew_row, LeadFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
                          ServiceInstanceFactory, UserFactory)
+from .util import EventViewTestCase
 
 
 def kind(name):
@@ -273,15 +274,12 @@ class KindBoxTests(TestCase):
             self.assertEqual(event.num_crew_needing_reports, owed, name)
 
 
-class KindFormTests(ViewTestCase):
+class KindFormTests(EventViewTestCase):
     def setUp(self):
         super().setUp()
         self.event = bare_event(state='confirmed', visibility='public')
         self.url = reverse('events:edit', args=[self.event.pk])
         self.allow('view_events', 'edit_event_text')
-
-    def allow(self, *codenames):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
 
     def post(self, **values):
         response = self.client.post(self.url, dict({
@@ -343,7 +341,7 @@ class CalendarNoteTests(ViewTestCase):
     def titles(self, url, **ask):
         return {row['title'] for row in json.loads(self.client.get(reverse(url), ask).content)}
 
-    def test_audiences(self):
+    def test_a_calendar_note_shows_to_its_audience(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
         self.assertEqual(self.titles('cal:api-everything', status='all'), {'public day', 'members day'})
         self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))

@@ -73,8 +73,7 @@ class DefaultLNLEmailGenerator:
             to_emails = ClubDetails.load().email
         if isinstance(to_emails, str):
             to_emails = [to_emails]
-        if context is None:
-            context = {}
+        context = dict(context or {})  # a copy, so the caller's dict isn't changed
         if attachments is None:
             attachments = []
         subject = one_line(subject)

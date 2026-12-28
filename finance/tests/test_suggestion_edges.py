@@ -23,8 +23,7 @@ from finance.suggestions import (GUESS, MemoFields, encumbrance_match_options, m
 from finance.tests.test_billing import charge, multibill, priced_event
 from finance.tests.test_budgets import BudgetWorld, workday
 from finance.tests.test_checks import edit_post
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund
+from finance.tests.util import FinanceViewTestCase, category, fund
 
 
 class OneApprovedLineTests(FinanceViewTestCase):

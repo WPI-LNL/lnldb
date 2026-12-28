@@ -47,7 +47,7 @@ FEWEST = 5
 TYPICAL = Choice('typical', 'Split by', (('client', 'Client type'), ('kind', 'Kind of event'), ('year', 'Fiscal year')))
 #: What the charges can be split by, and the types or kinds too small to name.
 SPENDING = Choice('charges', 'Split by', (('equipment', 'Equipment type'), ('kind', 'What it was for')))
-OTHER = 'Other types'
+OTHER_TYPES = 'Other types'
 
 
 class Loaded:
@@ -184,7 +184,7 @@ def _ranked(groups, menu=False):
     """The groups' names, the biggest first, with the one for the rest where the Show ``menu`` lists them."""
     totals = {name: sum(by_year.values(), ZERO) for name, by_year in groups.items()}
     ranked = sorted(groups, key=lambda name: (-totals[name], name))
-    return [*ranked, OTHER] if menu and len(ranked) > MOST else ranked
+    return [*ranked, OTHER_TYPES] if menu and len(ranked) > MOST else ranked
 
 
 def _grouped(ask, groups):
@@ -193,7 +193,7 @@ def _grouped(ask, groups):
     kept, rest, colors = picked(ask, 'charges', _ranked(groups))
     series = [Series(name, [groups[name][year] for year in years], colors[name]) for name in kept]
     if rest:
-        series.append(Series(OTHER, [sum((groups[name][year] for name in rest), ZERO) for year in years],
+        series.append(Series(OTHER_TYPES, [sum((groups[name][year] for name in rest), ZERO) for year in years],
                              colors[charts.OTHER]))
     return series
 

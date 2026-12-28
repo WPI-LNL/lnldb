@@ -1,31 +1,26 @@
-"""What some event pages say and do, written down before their views and templates were split into smaller pieces:
-the event page's More menu and its "who and when" rows, what confirming and reviewing say afterwards, starting a
-transfer of a client, and the two steps of checking out. Each of these passed on the code as it was, so a failure here
-means a restructuring changed what people see."""
+"""What some event pages say and do: the event page's More menu and its "who and when" rows, what confirming and
+reviewing say afterwards, starting a transfer of a client, and the two steps of checking out. They hold still what
+people see while the views and templates behind it are restructured."""
 import datetime
 from decimal import Decimal
 from unittest import mock
 
-from django.contrib.auth.models import Permission
 from django.contrib.messages import get_messages
 from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 
-from data.tests.util import ViewTestCase
 from events import workflow
 from events.models import BaseEvent, CrewAttendanceRecord, EventKind, Hours, OrganizationTransfer, StatusChange
 from events.states import State
 
 from .generators import Event2019Factory, LeadFactory, OrgFactory, ServiceInstanceFactory, UserFactory
+from .util import EventViewTestCase
 
 HOUR = datetime.timedelta(hours=1)
 
 
-class Pinned(ViewTestCase):
-    def allow(self, *codenames):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
-
+class Pinned(EventViewTestCase):
     def said(self, response):
         """What the answer says, read as the next page would show it, so the next answer starts with nothing said."""
         words = [str(message) for message in get_messages(response.wsgi_request)]

@@ -12,8 +12,8 @@ from finance.reports import Column, plural
 
 from . import charts
 from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, COUNTS, FEE, GRAY, LINES, MONEY, MOST, NO_CLIENT, NO_TERM, NOTHING,
-                     PER, PURPLE, STACKED, VALUE_NOTES, YEAR_BEFORE, YEARS, Answer, Chart, Choice, Select, Series, Switch,
-                     client_group, columns, counting_for, drop_empty_no_term, during, none_seen,
+                     OTHER, PER, PURPLE, RENTAL_FEE, STACKED, VALUE_NOTES, YEAR_BEFORE, YEARS, Answer, Chart, Choice, Select,
+                     Series, Switch, client_group, columns, counting_for, drop_empty_no_term, during, none_seen,
                      picked, served, started_terms, tile, with_other)
 
 TITLE = 'Overview'
@@ -26,10 +26,8 @@ NOTES = (
 )
 #: How many clients "Who we work for" names.
 TOP_CLIENTS = 10
-#: The first chart's groups for the ones too small to name, and for an event with no service.
-OTHER, NOTHING_BOOKED = charts.OTHER, 'Nothing booked'
-#: The first chart's group for LNL's fee on sub-rentals, which belongs to no service.
-RENTAL_FEE = 'Rental fee'
+#: The first chart's group for an event with no service.
+NOTHING_BOOKED = 'Nothing booked'
 #: The steps either side of a term's weeks.
 BEFORE_CLASSES, AFTER_CLASSES = 'Before classes', 'After classes'
 

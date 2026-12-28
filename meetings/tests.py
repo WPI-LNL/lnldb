@@ -65,7 +65,7 @@ class MeetingsModelTest(TestCase):
     def test_a_files_stored_name_is_random_under_its_meeting(self):
         f = "someFileName.png"
         # The stored name is random, so the address can't be guessed, and nothing of the uploaded name is kept
-        url = mtg_attachment_file_name(self, f)
+        url = mtg_attachment_file_name(models.MtgAttachment(meeting=self.meeting), f)
         self.assertRegex(url, r'^meeting_uploads/%d/[A-Za-z0-9]{32}$' % self.meeting.pk)
 
 
@@ -75,8 +75,7 @@ class MeetingsViewTest(ViewTestCase):
         self.meeting_type1 = models.MeetingType.objects.create(name='Exec')
         self.meeting = models.Meeting.objects.create(datetime=timezone.now(), meeting_type=self.meeting_type1)
         self.meeting2 = models.Meeting.objects.create(datetime=timezone.now(), meeting_type=self.meeting_type1)
-        path = models.mtg_attachment_file_name(self, "TotallyAFile.png")
-        f = SimpleUploadedFile(path, b"some content")
+        f = SimpleUploadedFile("TotallyAFile.png", b"some content")
         self.attachment = models.MtgAttachment.objects.create(name="Attachment1", file=f, author=self.user,
                                                               meeting=self.meeting)
 
@@ -147,8 +146,7 @@ class MeetingsViewTest(ViewTestCase):
         # A file of another meeting is refused
         self.assertOk(self.client.get(reverse("meetings:att-edit", args=[self.meeting2.pk, self.attachment.pk])), 403)
 
-        path = models.mtg_attachment_file_name(self, "TotallyAFile.png")
-        f = SimpleUploadedFile(path, b"some content")
+        f = SimpleUploadedFile("TotallyAFile.png", b"some content")
         valid_data = {
             "name": "Test File",
             "file": f,
@@ -298,8 +296,7 @@ class MeetingsViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("meetings:edit", args=[self.meeting.pk])))
 
-        path = models.mtg_attachment_file_name(self, "TotallyAFile.png")
-        f = SimpleUploadedFile(path, b"some content")
+        f = SimpleUploadedFile("TotallyAFile.png", b"some content")
         valid_data = {
             "meeting_type": str(self.meeting_type1.pk),
             "location": str(office.pk),

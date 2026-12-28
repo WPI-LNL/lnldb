@@ -28,12 +28,9 @@ from members.models import Trainee, Training, TrainingType
 
 from .generators import (crew_row, LeadFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
                          ServiceInstanceFactory, UserFactory)
+from .util import DAY, person
 
 HOUR = datetime.timedelta(hours=1)
-
-
-def person(**values):
-    return UserFactory.create(is_superuser=False, **values)
 
 
 def on_now(**values):
@@ -287,7 +284,7 @@ class PositionTests(Categories, TestCase):
             tell_crew(self.event, 'Off', 'It is off.')
         self.assertEqual(mail.outbox[0].bcc, ['A1@example.com', 'Cr@example.com', 'helper@example.com'])
 
-    def test_who_came(self):
+    def test_turnout_says_who_came_who_is_awaited_and_who_missed(self):
         chief, engineer, helper, stranger, absent = person(), person(), person(), person(), person()
         crew_row(event=self.event, tier='chief', person=chief)
         crew_row(event=self.event, roles=['A1'], person=engineer, call_time=None)  # a call time is optional
@@ -1225,3 +1222,49 @@ class OldCallTimeTests(TestCase):
         self.assertEqual([Position.objects.get(pk=row.pk).call_time for row in kept], [called, called, None])
         self.assertEqual(Version.objects.get_for_object(cleared[0]).first().revision.comment, 'Cleared an old call time')
         self.assertEqual(mail.outbox, [])
+
+
+class TimeOfDayTests(TestCase):
+    def test_a_part_that_ends_before_the_day_it_starts(self):
+        event = Event2019Factory.create()
+        start = timezone.make_aware(datetime.datetime(2027, 4, 5, 18, 0))
+        part = event.occurrences.create(name='Setup', start=start, end=start - DAY)
+        moment = crew.on_the_day(event, datetime.time(19, 0), [part])
+        self.assertEqual(timezone.localtime(moment), start + datetime.timedelta(hours=1))
+
+    def test_a_little_before_a_show_that_runs_past_midnight(self):
+        start = timezone.make_aware(datetime.datetime(2027, 4, 5, 20, 0))
+        event = Event2019Factory.create(datetime_start=start, datetime_end=start + DAY / 4)
+        self.assertEqual(crew.on_the_day(event, datetime.time(19, 0)), start - DAY / 24)
+
+
+class GroupWantedRowTests(Categories, TestCase):
+    def test_a_wanted_row_given_to_someone_already_in_the_department_stays_wanted_there(self):
+        """On the event where they have their own row in the department, the group's copy is left wanted. On the other
+        they get it."""
+        user, new = person(), person()
+        group = EventGroup.objects.create(name='NSO', payer=OrgFactory.create())
+        shows = [on_now(event_name='Show %d' % number) for number in (1, 2)]
+        position = crew_row(group=group, tier='chief', departments=[self.lighting])
+        for event in shows:
+            groups.join(event, group, user)
+        own = crew_row(event=shows[0], roles=['Spot op'], departments=[self.lighting], person=new)
+        position.person = new
+        position.save()
+        crew.save_group_position(position, old_person=None)
+        self.assertEqual([[(row.person, row.is_chief) for row in event.positions.all()] for event in shows],
+                         [[(None, True), (new, False)], [(new, True)]])
+        self.assertEqual(shows[0].positions.get(person=new), own)
+
+    def test_called_for_three_parts_at_once_is_a_sentence_for_each_pair(self):
+        event = on_now()
+        start = event.datetime_start
+        parts = [event.occurrences.create(name=name, start=start + number * datetime.timedelta(minutes=1),
+                                          end=start + datetime.timedelta(hours=1), location=LocationFactory.create())
+                 for number, name in enumerate(('Load-in', 'Sound check', 'Focus'))]
+        row = crew_row(event=event, roles=['LD'], person=person())
+        row.occurrences.add(*parts)
+        crew_row(event=event, roles=['A1']).occurrences.add(*parts)  # nobody in it yet, so nobody to warn about
+        self.assertEqual(crew.clashes(event.positions.all()), [
+            '%s is called for %s at the same time, in different places.' % (row.person, pair)
+            for pair in ('Load-in and Sound check', 'Load-in and Focus', 'Sound check and Focus')])

@@ -8,12 +8,8 @@
 
     var $total = $('#fin-encumbrance-total');
 
-    /* Integer cents, as in split.js: 0.1 + 0.2 must add up. Amounts are typed
-       unsigned and the server makes them money going out. */
-    function cents(value) {
-        var n = parseFloat(value);
-        return isNaN(n) ? 0 : Math.abs(Math.round(n * 100));
-    }
+    /* Amounts are typed unsigned and the server makes them money going out. */
+    var cents = window.lnlCents;
 
     function recalc() {
         var sum = 0;
@@ -22,9 +18,7 @@
             if ($del.length && $del.is(':checked')) { return; }
             sum += cents($(this).val());
         });
-        $total.text(sum ? '$' + (sum / 100).toLocaleString(undefined, {
-            minimumFractionDigits: 2, maximumFractionDigits: 2
-        }) : '$0');
+        $total.text(window.lnlMoney(sum, {cents: true}));
     }
 
     $form.on('input change', '.fin-line-amount, input[name$="-DELETE"]', recalc);

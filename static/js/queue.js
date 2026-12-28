@@ -148,7 +148,7 @@
             $.ajax({
                 url: undoUrl(pk),
                 method: 'POST',
-                data: {csrfmiddlewaretoken: csrfToken()},
+                data: {csrfmiddlewaretoken: window.lnlCsrf()},
                 headers: {'X-Requested-With': 'XMLHttpRequest'},
                 timeout: ANSWER_MS
             }).done(function (data) {
@@ -190,10 +190,6 @@
         // return that one and send every Undo to the wrong endpoint.
         return String($('#txn-' + pk).find('form.fin-reconcile-form').attr('action'))
             .replace(/reconcile\/$/, 'undo/');
-    }
-
-    function csrfToken() {
-        return $('input[name="csrfmiddlewaretoken"]').first().val();
     }
 
     function clearErrors($form) {
@@ -282,9 +278,7 @@
 
     /* As finance.models.dollars writes a figure that isn't below zero. */
     function dollars(sum) {
-        return sum > 0 ? '$' + (sum / 100).toLocaleString('en-US', {
-            minimumFractionDigits: 2, maximumFractionDigits: 2
-        }) : '$0';
+        return window.lnlMoney(Math.max(sum, 0), {cents: true, locale: 'en-US'});
     }
 
     /* What the row's Settle button would settle: all that is left on its line.
@@ -367,7 +361,8 @@
             } else if (data && data.checks) {
                 rowMessage($row, (data.reference || 'This line') + ': see the box above.', 'warning');
             } else if (data && data.errors) {
-                showErrors($form, data.errors, data.reference || 'This line');
+                // Refused with nothing to highlight.
+                rowMessage($row, "Couldn't save; try again.", 'error');
             } else if (!xhr.status) {
                 // Offline or too slow. Nothing typed in this row or the others is lost.
                 rowMessage($row, NO_ANSWER, 'error');
@@ -409,15 +404,7 @@
 
         $(document).on('click', '.fin-queue-check', function (e) {
             // Shift-click takes the run between the two, as the ledger does.
-            if (e.shiftKey && lastChecked && lastChecked !== this) {
-                var boxes = $('.fin-queue-check');
-                var start = boxes.index(lastChecked);
-                var end = boxes.index(this);
-                var state = this.checked;
-                boxes.slice(Math.min(start, end), Math.max(start, end) + 1)
-                     .prop('checked', state);
-            }
-            lastChecked = this;
+            lastChecked = window.lnlShiftRange($('.fin-queue-check'), lastChecked, this, e.shiftKey);
             refreshBulk();
         });
 

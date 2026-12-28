@@ -33,10 +33,8 @@ from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, Trans
 from finance.reports import Period, income_and_spending
 from finance.suggestions import Candidates, MemoFields, Suggestion, active_suggestion_rules, suggest_all
 from finance.tests.test_bill_payments import filed, payment, recorded
-from finance.tests.test_billing_page import bill, days_ago, multibill, show
-from finance.tests.test_revenue_sources import CacheResetMixin
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, encumbrance, fund
+from finance.tests.util import (CacheResetMixin, FinanceViewTestCase, bill, category, days_ago, encumbrance, fund,
+                                multibill, show)
 
 RAN = datetime.date(2025, 9, 10)
 PAID_IN = datetime.date(2025, 10, 15)

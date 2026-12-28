@@ -24,11 +24,11 @@ from events.tests.generators import EventFactory, OrgFactory
 from finance.models import (Billing, BudgetCategory, FRLineItem, FundingRequest, MultiBilling, MultiBillingCharge,
                             ParsedTransaction, ProjectTag, TransactionStatus)
 from finance.tests.test_bill_payments import filed, payment
-from finance.tests.test_billing_page import bill, days_ago, film_kind, multibill, show
+from finance.tests.test_billing_page import film_kind
 from finance.tests.test_budgets import make_budget, workday, year, yy
-from finance.tests.test_revenue_sources import CacheResetMixin, make_request, reimburse, spend, take_back
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund, revenue_source
+from finance.tests.test_revenue_sources import make_request, reimburse, spend, take_back
+from finance.tests.util import (CacheResetMixin, FinanceViewTestCase, bill, category, days_ago, fund, multibill,
+                                revenue_source, show)
 
 #: Longer than any id: SQLite can't be asked for one this big, and says so by stopping.
 TOO_LONG = '9' * 26

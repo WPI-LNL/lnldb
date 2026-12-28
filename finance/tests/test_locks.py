@@ -22,9 +22,7 @@ from finance.locks import locks_books
 from finance.models import (Billing, BalanceCheckpoint, FiscalYearClose, FundingRequest, FundTransfer,
                             MultiBilling, MultiBillingCharge, NoBillNeeded, ParsedTransaction, TransactionStatus)
 from finance.tests.test_billing import blank_page
-from finance.tests.test_billing_page import bill, multibill, show
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, encumbrance, fund
+from finance.tests.util import FinanceViewTestCase, bill, category, encumbrance, fund, multibill, show
 
 #: Pages that don't take the lock, and why they needn't.
 CHANGE_NO_FIGURES = {

@@ -7,6 +7,7 @@ from django.contrib.auth.models import Permission
 from django.contrib.messages import get_messages
 from django.urls import reverse
 from django.utils import timezone
+from django.contrib.auth import get_user_model
 
 from data.tests.util import ViewTestCase
 from events.models import CalendarNote, CrewAttendanceRecord, Document, Event2019, ExtraInstance, Organization, ServiceInstance
@@ -14,9 +15,10 @@ from events.states import State
 from finance.models import Billing
 
 from .generators import EventFactory, LeadFactory, OrgFactory, UserFactory
-from .test_crew import on_now, person
+from .test_crew import on_now
 from .test_services_page import ServicesPage
 from .test_workflow import event_at
+from .util import person
 
 
 class SwipeOddInputTests(ViewTestCase):
@@ -201,3 +203,13 @@ class OldEventFormTests(ViewTestCase):
         self.assertEqual(len(buttons), 2)
         for button in buttons:
             self.assertIn('"#%s"' % button, page)
+
+
+class CalendarNoteInTheLastYearTests(ViewTestCase):
+    def test_the_admin_refuses_it(self):
+        get_user_model().objects.filter(pk=self.user.pk).update(is_superuser=True)
+        for start in ('2027-03-01', '9999-12-31'):
+            response = self.client.post(reverse('admin:events_calendarnote_add'), {
+                'title': 'No classes', 'start': start, 'end': '9999-12-31', 'audience': 'public'})
+            self.assertContains(response, 'Check the year.')
+        self.assertFalse(CalendarNote.objects.filter(title='No classes').exists())

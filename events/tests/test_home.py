@@ -15,15 +15,17 @@ from django.utils import timezone
 from accounts.models import MembershipSettings, Officer
 from projection.models import FilmShowing, Night, PITLevel
 from data.models import HomeSection
-from events import home, terms
-from events.models import BaseEvent, CCReport, Category, CrewAttendanceRecord, EventKind, Hours, Term
+from events import home, terms, jobs, workflow
+from events.models import (BaseEvent, CCReport, Category, CrewAttendanceRecord, EventKind, Hours, Term, CrewSignup,
+                           Position)
 from events.states import State
 from events.visibility import Visibility
 from meetings.models import Meeting, MeetingAnnounce, MeetingType, TargetEmailList
 from events.progress import next_step, tab_flags
 from events.tests.generators import (crew_row, LeadFactory, Event2019Factory, OrgFactory, ServiceFactory,
                                      ServiceInstanceFactory, UserFactory)
-from events.lists import needs_chief
+from events.lists import needs_chief, LISTS
+from .util import DAY, over, person
 
 
 def _member(*perms):
@@ -733,7 +735,7 @@ class HiddenEventTests(TestCase):
             with self.subTest(section=key, allowed=True):
                 self.assertEqual(_section(self.user, key).total, 3)
 
-    def test_happening_soon(self):
+    def test_happening_soon_holds_what_is_on_now_and_only_what_they_may_see(self):
         self._three(approved=True, datetime_start=self.now + timedelta(hours=2),
                     datetime_end=self.now + timedelta(hours=4))
         self.assertEqual([e.event_name for e in _section(self.user, 'soon').rows], ['Plain'])
@@ -820,3 +822,65 @@ class NeedsChiefTests(TestCase):
         response = self.client.get(reverse('events:detail', args=[self.event.pk]))
         self.assertContains(response, '<span class="lnl-tag lnl-tag-warn">chief needed</span>', html=True)
         self.assertContains(response, 'lnl-next-step lnl-status-attention')
+
+
+class HoursOwedOnHomeTests(TestCase):
+    def test_only_for_a_kind_that_needs_crew_and_never_a_test(self):
+        chief = person()
+        no_crew = EventKind.objects.create(name='Loan', needs_crew=False, needs_cc_report=False)
+        events = [over(event_name='Gala'), over(event_name='Loan', kind=no_crew),
+                  over(event_name='Trial', kind=EventKind.for_purpose(EventKind.Purpose.TEST))]
+        for event in events:
+            crew_row(tier='chief', person=chief, event=event)
+        rows = home._owed_after_events(chief, timezone.now())
+        self.assertEqual([row['event'].event_name for row in rows if row['hours']], ['Gala'])
+
+    def test_the_job_and_home_ask_for_the_same_events(self):
+        chief, test = person(), EventKind.for_purpose(EventKind.Purpose.TEST)
+        EventKind.objects.filter(pk=test.pk).update(needs_crew=True, needs_cc_report=True)
+        test.refresh_from_db()
+        gala, _, _ = events = [over(), over(kind=test), over(state=State.REVIEWED, costs_billed=True)]
+        for event in events:
+            crew_row(tier='chief', person=chief, event=event)
+        Hours.objects.create(event=gala, user=person(), hours=0)  # a row with no hours in it isn't hours
+        self.assertEqual({owed.event for owed in jobs._owed(timezone.localdate() - 7 * DAY)}, {gala})
+        rows = home._owed_after_events(chief, timezone.now())
+        self.assertEqual([row['event'] for row in rows if row['hours']], [gala])
+
+
+class StrikeStillOnTests(TestCase):
+    def setUp(self):
+        now = timezone.now()
+        self.event = Event2019Factory.create(state=State.CONFIRMED, datetime_start=now - DAY / 8,
+                                             datetime_end=now - DAY / 72)
+        self.part = self.event.occurrences.create(name='Strike', start=now - DAY / 72, end=now + DAY / 12)
+        crew_row(event=self.event, person=person(), tier=Position.CHIEF)
+
+    def in_lists(self):
+        return {name for name in ('upcoming', 'pending-review') if self.event in LISTS[name].events()}
+
+    def test_it_is_not_over(self):
+        self.assertEqual(self.in_lists(), {'upcoming'})
+        self.assertTrue(next_step(self.event)[1].startswith('Confirmed. On now.'))
+        self.assertNotIn('reports', tab_flags(self.event))
+        self.assertIn("This event isn't over yet: its last occurrence is still to come or still going.",
+                      [caution.text for caution in workflow.warnings_for(self.event, State.REVIEWED)])
+
+    def test_it_is_once_the_strike_ends(self):
+        self.part.end = timezone.now() - DAY / 100
+        self.part.save()
+        self.assertEqual(self.in_lists(), {'pending-review'})
+        self.assertIn('Needs billing review.', next_step(self.event)[1])
+        self.assertEqual(tab_flags(self.event), {'reports': '1 due'})
+
+
+class StagehandsHomeTests(TestCase):
+    def test_what_they_signed_up_for_is_on_it(self):
+        user, now = person(), timezone.now()
+        event = Event2019Factory.create(state=State.CONFIRMED, datetime_start=now + DAY, datetime_end=now + 2 * DAY)
+        off = Event2019Factory.create(state=State.CANCELLED, datetime_start=now + DAY, datetime_end=now + 2 * DAY)
+        for one in (event, off):
+            CrewSignup.objects.create(event=one, person=user)
+        rows, total = home._my_next_events(user, now)
+        self.assertEqual([(row['event'], row['role']) for row in rows], [(event, 'Stagehand')])
+        self.assertEqual(total, 1)

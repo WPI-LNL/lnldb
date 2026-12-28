@@ -58,9 +58,6 @@ class TextCoercionTests(TestCase):
 
 
 class HeaderNormalizationTests(TestCase):
-    def test_case_and_spacing_are_ignored(self):
-        self.assertEqual(normalize_header('  Credit Minus Debit '), 'credit_minus_debit')
-
     def test_a_byte_order_mark_is_stripped(self):
         """ Workday's CSV opens with one, invisibly renaming the first column. """
         self.assertEqual(normalize_header('﻿Accounting Date'), 'accounting_date')

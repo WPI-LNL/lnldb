@@ -1,10 +1,9 @@
 """Projectionists and their licenses, PIT requests, the bulk film form, the films list and the admin pages."""
 from django.core import mail
 from django.db import connection
-from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from data.tests.util import ViewTestCase
+from data.tests.util import ViewTestCase, grant
 from django.contrib.auth.models import Group, Permission
 from django.forms.formsets import formset_factory
 from events.tests.generators import (CategoryFactory, LeadFactory, Event2019Factory, EventFactory, LocationFactory,
@@ -14,54 +13,11 @@ from events.crew import categories_on
 from events.models import (Organization, Program, Event2019, EventKind, Pricelist, Projection, ServicePrice, get_host,
                            events_with_projection)
 from django.utils import timezone
+from unittest import mock
 from . import models, forms, views
 import datetime
 from urllib.parse import urlencode
 
-
-
-class ProjectionistModelTests(TestCase):
-    def setUp(self):
-        self.user = UserFactory.create(password="123")
-        self.projectionist = models.Projectionist(user=self.user)
-        self.projectionist.save()
-
-    def test_a_license_is_expired_only_after_its_last_day(self):
-        today = timezone.localdate()
-        yesterday = today + timezone.timedelta(days=-1)
-        tomorrow = today + timezone.timedelta(days=1)
-
-        self.projectionist.license_expiry = today  # its last day still counts
-        self.projectionist.save()
-        self.assertFalse(self.projectionist.expired)
-        self.assertTrue(self.projectionist.expiring)
-
-        self.projectionist.license_expiry = yesterday
-        self.projectionist.save()
-        self.assertTrue(self.projectionist.expired)
-
-        self.projectionist.license_expiry = tomorrow
-        self.projectionist.save()
-        self.assertFalse(self.projectionist.expired)
-
-    def test_a_license_is_expiring_within_thirty_days_of_its_last(self):
-        today = timezone.localdate()
-        day_15 = today + timezone.timedelta(days=15)
-        day_30 = today + timezone.timedelta(days=30)
-        day_45 = today + timezone.timedelta(days=45)
-
-        self.projectionist.license_expiry = day_15
-        self.projectionist.save()
-        self.assertTrue(self.projectionist.expiring)
-
-        self.projectionist.license_expiry = day_45
-        self.projectionist.save()
-        self.assertFalse(self.projectionist.expiring)
-
-        # Assumes 30 day warning
-        self.projectionist.license_expiry = day_30
-        self.projectionist.save()
-        self.assertTrue(self.projectionist.expiring)
 
 
 class ProjViewTest(ViewTestCase):
@@ -311,180 +267,6 @@ class ProjViewTest(ViewTestCase):
         instances = models.PitInstance.objects.all()
         self.assertTrue(instances.filter(projectionist__user=self.user, pit_level=level).exists())
 
-    def test_bulk_films_make_a_weeks_events_and_confirm_them_only_when_asked_and_allowed(self):
-        # Refused without the permission
-        self.assertOk(self.client.get(reverse("projection:add-films")), 403)
-
-        permission = Permission.objects.get(codename='add_bulk_events')
-        self.user.user_permissions.add(permission)
-        self.assertContains(self.client.get(reverse("projection:add-films")), 'Bulk add films')  # the name its button has
-
-        invalid_details = {
-            'contact': '',
-            'billing': '',
-            'date_first': '',
-            'date_second': '',
-            'submit': 'Save Changes'
-        }
-
-        org = Organization.objects.create(name="LNL", email="test@test.com", phone="1234567890",
-                                          user_in_charge=self.user)
-        org.associated_users.add(self.user)
-
-        projection = CategoryFactory(name="Projection", is_projection=True)
-        screen = ServiceFactory(longname="Film Projection", category=projection)
-        sound = ServiceFactory(longname="Basic Sound", category=CategoryFactory(name="Sound"))
-        room = LocationFactory(name="Test Auditorium")
-        picks = "showing=client&location=%s&service=%s&days=saturday&days=sunday&time=20:00&" % (room.pk, screen.pk)
-
-        # Nothing to start from yet, and only projection services are offered.
-        first_form = forms.BulkCreateForm()
-        self.assertIsNone(first_form.fields['location'].initial)
-        self.assertNotIn(sound, first_form.fields['service'].queryset)
-
-        valid_details = {
-            'contact': str(self.user.pk),
-            'showing': 'client',
-            'billing': str(org.pk),
-            'location': str(room.pk),
-            'service': str(screen.pk),
-            'date_first': timezone.datetime.today().date(),
-            'date_second': timezone.datetime.today().date() + timezone.timedelta(days=14),
-            'days': ['saturday', 'sunday'],
-            'time': '20:00',
-            'submit': 'Save Changes'
-        }
-        # Should present errors on invalid data
-        again = self.client.get(reverse("projection:add-films"), invalid_details)
-        self.assertEqual(again.context['msg'], 'Bulk add films')  # the fields show the errors, not the title
-
-        first_form = forms.BulkCreateForm(data=invalid_details)
-        self.assertFalse(first_form.is_valid())
-
-        first_form = forms.BulkCreateForm(data=valid_details)
-        self.assertTrue(first_form.is_valid())
-
-        # Test DateEntryFormsetBase is valid / invalid
-        formset = formset_factory(forms.DateEntryFormSetBase, extra=0)
-
-        valid_data = {
-            'form-TOTAL_FORMS': 1,
-            'form-INITIAL_FORMS': 1,
-            'form-MIN_NUM_FORMS': 0,
-            'form-MAX_NUM_FORMS': 1000,
-            'form-0-date': datetime.date(2020, 1, 4),
-            'form-0-name': 'Test Film',
-            'form-0-friday': False,
-            'form-0-saturday': True,
-            'form-0-sunday': True,
-            'submit': 'Submit'
-        }
-
-        invalid_data = {
-            'form-TOTAL_FORMS': 1,
-            'form-INITIAL_FORMS': 1,
-            'form-MIN_NUM_FORMS': 0,
-            'form-MAX_NUM_FORMS': 1000,
-            'form-0-date': '',
-            'form-0-name': 'Test Film',
-            'form-0-friday': False,
-            'form-0-saturday': True,
-            'form-0-sunday': True,
-            'submit': 'Submit'
-        }
-        valid_form = formset(data=valid_data)
-        invalid_form = formset(data=invalid_data)
-
-        self.assertTrue(valid_form.is_valid())
-        self.assertFalse(invalid_form.is_valid())
-
-        # A week with no day ticked makes nothing (an empty film makes placeholders)
-        empty_data = {
-            'form-TOTAL_FORMS': 1,
-            'form-INITIAL_FORMS': 1,
-            'form-MIN_NUM_FORMS': 0,
-            'form-MAX_NUM_FORMS': 1000,
-            'form-0-date': datetime.date(2020, 1, 4),
-            'form-0-name': 'Test Film',
-            'form-0-friday': False,
-            'form-0-saturday': False,
-            'form-0-sunday': False,
-            'submit': 'Submit'
-        }
-        empty_formset = formset(data=empty_data)
-        for form in empty_formset:
-            output = form.save_objects(self.user, {'showing': 'client', 'contact': self.user, 'billing': org,
-                                                   'location': room, 'service': screen})
-            self.assertEqual(output, [])
-
-        # Give permissions to approve event
-        permission = Permission.objects.get(codename="approve_event")
-        self.user.user_permissions.add(permission)
-
-        # Test posting of data (invalid and valid)
-        resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
-                                (reverse("projection:add-films"), self.user.pk), invalid_data)
-        self.assertNotContains(resp, "Events added")
-        self.assertOk(resp)
-
-        resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
-                                (reverse("projection:add-films"), self.user.pk), valid_data, follow=True)
-        self.assertContains(resp, "Events added")
-        self.assertOk(resp)
-        made = Event2019.objects.count()
-        self.assertContains(self.client.get(resp.redirect_chain[-1][0]), "Test Film #2")  # opened again, it makes nothing
-        self.assertEqual(Event2019.objects.count(), made)
-
-        # Check that event was automatically approved
-        film = Event2019.objects.get(
-            event_name="LNL Presents: Test Film #1",
-            datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
-        )
-        self.assertTrue(film.approved)
-        self.assertEqual(film.location, room)
-        self.assertEqual([s.service for s in film.serviceinstance_set.all()], [screen])
-        self.assertEqual((film.kind.name, film.billing_org, film.lnl_own, film.is_sga_funded, film.billed_in_bulk),
-                         ('Film', org, False, False, True))
-
-        # The form now starts from that showing's place; the service starts empty.
-        first_form = forms.BulkCreateForm()
-        self.assertEqual(first_form.fields['location'].initial, room.pk)
-        self.assertIsNone(first_form.fields['service'].initial)
-        self.assertEqual(film.state, "confirmed")
-
-        # Check for both saturday and sunday events in output
-        self.assertTrue(Event2019.objects.filter(
-            event_name="LNL Presents: Test Film #2",
-            datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 5),
-                                                                         datetime.time(20)))).exists())
-
-        # test that events don't automatically get approved if we tell them not to
-        valid_data['form-0-name'] = "Test Film 3"
-        resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=False&save=Continue") %
-                                (reverse("projection:add-films"), self.user.pk), valid_data, follow=True)
-        self.assertContains(resp, "Events added")
-        self.assertOk(resp)
-        film = Event2019.objects.get(
-            event_name="LNL Presents: Test Film 3 #1",
-            datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
-        )
-        self.assertFalse(film.approved)
-        self.assertEqual(film.state, "requested")
-        
-        # test that events don't automatically get approved without the correct permissions
-        self.user.user_permissions.remove(permission)
-        valid_data['form-0-name'] = "Test Film 2"
-        resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
-                                (reverse("projection:add-films"), self.user.pk), valid_data, follow=True)
-        self.assertContains(resp, "Events added")
-        self.assertOk(resp)
-        film = Event2019.objects.get(
-            event_name="LNL Presents: Test Film 2 #1",
-            datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
-        )
-        self.assertFalse(film.approved)
-        self.assertEqual(film.state, "requested")
-
     def test_who_is_showing(self):
         """ LNL's own films bill nobody and book only their film's format (none here, as no format is typed); another
         organization needs a payer, and its service can wait. """
@@ -500,7 +282,7 @@ class ProjViewTest(ViewTestCase):
         week = {'date': timezone.localdate() + datetime.timedelta(days=300), 'name': 'Dune', 'saturday': True}
 
         def make(**basics):
-            return forms.DateEntryFormSetBase(data=week).save_objects(
+            return forms.WeekForm(data=week).save_objects(
                 self.user, dict({'contact': self.user, 'location': room}, **basics), ip='127.0.0.1')[0]
         own = make(showing='lnl')
         self.assertEqual((own.lnl_own, own.billing_org, own.billed_in_bulk, own.serviceinstance_set.count()),
@@ -565,7 +347,7 @@ class ProjViewTest(ViewTestCase):
         self.assertIn('rights_cost', forms.BulkCreateForm(data=dict(details, gets_rights='on')).errors)
         form = forms.BulkCreateForm(data=dict(details, gets_rights='on', rights_cost='450'))
         self.assertTrue(form.is_valid(), form.errors)
-        week = forms.DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': 'Dune', 'saturday': True,
+        week = forms.WeekForm(data={'date': datetime.date(2030, 1, 5), 'name': 'Dune', 'saturday': True,
                                                 'friday': True})
         friday, saturday = week.save_objects(self.user, form.cleaned_data, ip='127.0.0.1')
         self.assertLess(friday.datetime_start, saturday.datetime_start)
@@ -910,6 +692,199 @@ class ProjViewTest(ViewTestCase):
 
         self.assertFalse(models.PitRequest.objects.filter(pk=request.pk).exists())
         self.assertTrue(models.PitInstance.objects.filter(projectionist=projectionist).exists())
+
+
+class BulkFilmsTests(ViewTestCase):
+    """Bulk add films: its two steps, and the weeks of events it makes."""
+
+    INVALID_DETAILS = {
+        'contact': '',
+        'billing': '',
+        'date_first': '',
+        'date_second': '',
+        'submit': 'Save Changes'
+    }
+
+    def setUp(self):
+        super().setUp()
+        self.org = Organization.objects.create(name="LNL", email="test@test.com", phone="1234567890",
+                                               user_in_charge=self.user)
+        self.org.associated_users.add(self.user)
+
+        projection = CategoryFactory(name="Projection", is_projection=True)
+        self.screen = ServiceFactory(longname="Film Projection", category=projection)
+        self.sound = ServiceFactory(longname="Basic Sound", category=CategoryFactory(name="Sound"))
+        self.room = LocationFactory(name="Test Auditorium")
+        self.picks = "showing=client&location=%s&service=%s&days=saturday&days=sunday&time=20:00&" % (
+            self.room.pk, self.screen.pk)
+        self.valid_data = self.week(datetime.date(2020, 1, 4), saturday=True, sunday=True)
+        self.invalid_data = self.week('', saturday=True, sunday=True)
+
+    def week(self, date, saturday=False, sunday=False):
+        return {
+            'form-TOTAL_FORMS': 1,
+            'form-INITIAL_FORMS': 1,
+            'form-MIN_NUM_FORMS': 0,
+            'form-MAX_NUM_FORMS': 1000,
+            'form-0-date': date,
+            'form-0-name': 'Test Film',
+            'form-0-friday': False,
+            'form-0-saturday': saturday,
+            'form-0-sunday': sunday,
+            'submit': 'Submit'
+        }
+
+    def post(self, auto_approve, follow=False, data=None):
+        return self.client.post(("%s?" + self.picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=" + auto_approve + "&save=Continue") %
+                                (reverse("projection:add-films"), self.user.pk), data or self.valid_data, follow=follow)
+
+    def test_the_page_needs_add_bulk_events(self):
+        # Refused without the permission
+        self.assertOk(self.client.get(reverse("projection:add-films")), 403)
+
+        grant(self.user, 'add_bulk_events')
+        self.assertContains(self.client.get(reverse("projection:add-films")), 'Bulk add films')  # the name its button has
+
+    def test_step_one_starts_from_nothing_and_offers_only_projection_services(self):
+        # Nothing to start from yet, and only projection services are offered.
+        first_form = forms.BulkCreateForm()
+        self.assertIsNone(first_form.fields['location'].initial)
+        self.assertNotIn(self.sound, first_form.fields['service'].queryset)
+
+    def test_step_one_shows_its_errors_and_takes_whole_details(self):
+        grant(self.user, 'add_bulk_events')
+        valid_details = {
+            'contact': str(self.user.pk),
+            'showing': 'client',
+            'billing': str(self.org.pk),
+            'location': str(self.room.pk),
+            'service': str(self.screen.pk),
+            'date_first': timezone.datetime.today().date(),
+            'date_second': timezone.datetime.today().date() + timezone.timedelta(days=14),
+            'days': ['saturday', 'sunday'],
+            'time': '20:00',
+            'submit': 'Save Changes'
+        }
+        # Should present errors on invalid data
+        again = self.client.get(reverse("projection:add-films"), self.INVALID_DETAILS)
+        self.assertEqual(again.context['msg'], 'Bulk add films')  # the fields show the errors, not the title
+
+        first_form = forms.BulkCreateForm(data=self.INVALID_DETAILS)
+        self.assertFalse(first_form.is_valid())
+
+        first_form = forms.BulkCreateForm(data=valid_details)
+        self.assertTrue(first_form.is_valid())
+
+    def test_a_week_needs_its_date(self):
+        formset = formset_factory(forms.WeekForm, extra=0)
+        valid_form = formset(data=self.valid_data)
+        invalid_form = formset(data=self.invalid_data)
+
+        self.assertTrue(valid_form.is_valid())
+        self.assertFalse(invalid_form.is_valid())
+
+    def test_a_week_with_no_day_ticked_makes_nothing(self):
+        # An empty film makes placeholders, but no day ticked makes nothing
+        empty_formset = formset_factory(forms.WeekForm, extra=0)(data=self.week(datetime.date(2020, 1, 4)))
+        for form in empty_formset:
+            output = form.save_objects(self.user, {'showing': 'client', 'contact': self.user, 'billing': self.org,
+                                                   'location': self.room, 'service': self.screen})
+            self.assertEqual(output, [])
+
+    def test_saving_the_weeks_makes_their_events_and_confirms_them_when_asked(self):
+        grant(self.user, 'add_bulk_events', 'approve_event')
+
+        # Test posting of data (invalid and valid)
+        resp = self.post('True', data=self.invalid_data)
+        self.assertNotContains(resp, "Events added")
+        self.assertOk(resp)
+
+        resp = self.post('True', follow=True)
+        self.assertContains(resp, "Events added")
+        self.assertOk(resp)
+        made = Event2019.objects.count()
+        self.assertContains(self.client.get(resp.redirect_chain[-1][0]), "Test Film #2")  # opened again, it makes nothing
+        self.assertEqual(Event2019.objects.count(), made)
+
+        # Check that event was automatically approved
+        film = Event2019.objects.get(
+            event_name="LNL Presents: Test Film #1",
+            datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
+        )
+        self.assertTrue(film.approved)
+        self.assertEqual(film.location, self.room)
+        self.assertEqual([s.service for s in film.serviceinstance_set.all()], [self.screen])
+        self.assertEqual((film.kind.name, film.billing_org, film.lnl_own, film.is_sga_funded, film.billed_in_bulk),
+                         ('Film', self.org, False, False, True))
+        self.assertEqual(film.state, "confirmed")
+
+        # Check for both saturday and sunday events in output
+        self.assertTrue(Event2019.objects.filter(
+            event_name="LNL Presents: Test Film #2",
+            datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 5),
+                                                                         datetime.time(20)))).exists())
+
+    def test_step_one_then_starts_from_the_last_showings_place_and_no_service(self):
+        grant(self.user, 'add_bulk_events', 'approve_event')
+        self.post('True', follow=True)
+        first_form = forms.BulkCreateForm()
+        self.assertEqual(first_form.fields['location'].initial, self.room.pk)
+        self.assertIsNone(first_form.fields['service'].initial)
+
+    def test_weeks_are_not_confirmed_unless_asked(self):
+        grant(self.user, 'add_bulk_events', 'approve_event')
+        self.valid_data['form-0-name'] = "Test Film 3"
+        resp = self.post('False', follow=True)
+        self.assertContains(resp, "Events added")
+        self.assertOk(resp)
+        film = Event2019.objects.get(
+            event_name="LNL Presents: Test Film 3 #1",
+            datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
+        )
+        self.assertFalse(film.approved)
+        self.assertEqual(film.state, "requested")
+
+    def test_weeks_are_not_confirmed_without_approve_event(self):
+        grant(self.user, 'add_bulk_events')
+        self.valid_data['form-0-name'] = "Test Film 2"
+        resp = self.post('True', follow=True)
+        self.assertContains(resp, "Events added")
+        self.assertOk(resp)
+        film = Event2019.objects.get(
+            event_name="LNL Presents: Test Film 2 #1",
+            datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
+        )
+        self.assertFalse(film.approved)
+        self.assertEqual(film.state, "requested")
+
+
+class PitRequestMailTests(ViewTestCase):
+    """The emails a PIT request sends."""
+
+    def test_a_training_request_is_kept_when_the_mail_server_is_down(self):
+        for codename in ('view_pits', 'edit_pits'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        level = models.PITLevel.objects.create(name_short='P1', name_long='PIT1', ordering=1)
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')), \
+                self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(reverse('projection:pit-request'), {'level': level.pk}), reverse('projection:pit-request'))
+            asked = models.PitRequest.objects.get()
+            self.client.post(reverse('projection:manage-request', args=[asked.pk]), {
+                'main-level': level.pk, 'main-scheduled_for_0': '2030-01-05', 'main-scheduled_for_1': '20:00',
+                'main-scheduled_for': '2030-01-05 20:00', 'main-approved': 'on'})
+        asked.refresh_from_db()
+        self.assertTrue(asked.approved)
+
+    def test_a_training_request_keeps_its_links(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        self.user.first_name = '<i>Pat</i>'
+        self.user.save()
+        level = models.PITLevel.objects.create(name_short='P1', name_long='PIT1', ordering=1)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('projection:pit-request'), {'level': level.pk})
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn('Projectionist: &lt;i&gt;Pat&lt;/i&gt;', html)
+        self.assertIn('<a href="%s"' % (get_host() + reverse('projection:pit-schedule')), html)
 
 
 class FilmsTests(ViewTestCase):

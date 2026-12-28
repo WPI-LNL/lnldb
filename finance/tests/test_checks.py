@@ -26,8 +26,7 @@ from finance.models import (FRLineItem, FundingKind, FundingRequest, ParsedTrans
                             RuleOverride)
 from finance.suggestions import suggest_all
 from finance.tests.test_budgets import day, year, yy, BudgetWorld, charge, make_budget, workday
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund, revenue_source
+from finance.tests.util import FinanceViewTestCase, category, fund, revenue_source
 
 
 def checks_in(caught):

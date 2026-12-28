@@ -574,6 +574,7 @@ class PageTests(PageShows, ViewTestCase):
         self.allow('view_events')
         for event in (self.film, nobody):
             event.set_visibility('members')
+            event.save()
         response = self.get('checks')
         self.assertNotContains(response, 'Quiet Dinner')
         self.assertNotContains(response, 'A bill below zero')

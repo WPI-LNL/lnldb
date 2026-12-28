@@ -24,8 +24,7 @@ from finance.models import (FundTransfer, ParsedTransaction, WorkdayTransaction,
 from finance.reports import Period, _unfiled
 from finance.tests.test_balances import MAIN, account, checkpoint
 from finance.tests.test_revenue_sources import make_request
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund
+from finance.tests.util import FinanceViewTestCase, category, fund
 
 
 def old(day, amount, memo='', **worktags):

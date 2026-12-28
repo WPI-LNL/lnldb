@@ -21,6 +21,7 @@ from finance.billing import billable_events, billing_items
 from finance.models import MultiBilling, NoBillNeeded, ParsedTransaction
 
 from .generators import Event2019Factory, LeadFactory, LocationFactory, OrgFactory, ServiceInstanceFactory, UserFactory
+from .util import EventViewTestCase
 
 HOUR = datetime.timedelta(hours=1)
 
@@ -198,16 +199,13 @@ class ReviewTests(InAGroup, TestCase):
                 change()
 
 
-class GroupPageTests(ViewTestCase):
+class GroupPageTests(EventViewTestCase):
     def setUp(self):
         super().setUp()
         self.org = OrgFactory.create()
         self.program = Program.objects.create(name='NSO')
         self.group = EventGroup.objects.create(name='NSO in Harrington', program=self.program, payer=self.org)
         self.allow('view_events')
-
-    def allow(self, *codenames):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
 
     def put(self, *events):
         for event in events:

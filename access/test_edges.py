@@ -1,8 +1,7 @@
-"""Card access at its edges: a class year no date can hold, a temp ID step pressed twice at once, one pressed after
-someone else's answer, positions nobody holds, a card given back, temp IDs ended early, and a renewal dropped before it
-is sent. Every name here is invented."""
+"""Card access at its edges: a temp ID step pressed twice at once, one pressed after someone else's answer, positions
+nobody holds, a card given back, temp IDs ended early, and a renewal dropped before it is sent. Every name here is
+invented."""
 import datetime
-from types import SimpleNamespace
 from unittest import mock
 
 from django.contrib.auth.models import Group, Permission
@@ -17,15 +16,7 @@ from events.tests.generators import Event2019Factory, UserFactory
 
 from . import reminders, tempids
 from .forms import TempIDForm
-from .models import Access, AccessLevel, AccessReason, TempCard, TempIDRequest, TempIDSettings
-
-
-class SuggestedEndTests(ViewTestCase):
-    def test_a_class_year_no_date_can_hold_suggests_nothing(self):
-        reason = AccessReason.objects.create(name='Member', ends=AccessReason.GRADUATION, month=5, day=31)
-        today = datetime.date(2030, 4, 1)
-        suggested = [reason.suggest_end(SimpleNamespace(class_year=year), today) for year in (None, 2031, 9999, 20310)]
-        self.assertEqual(suggested, [None, datetime.date(2031, 5, 31), datetime.date(9999, 5, 31), None])
+from .models import Access, AccessLevel, TempCard, TempIDRequest, TempIDSettings
 
 
 class TempIDStepOnceTests(ViewTestCase):

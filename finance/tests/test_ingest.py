@@ -35,8 +35,8 @@ from finance.models import (Encumbrance, FRLineItem, FundingRequest, ParsedTrans
                             fiscal_year_for)
 from finance.suggestions import (encumbrance_match_label, encumbrance_match_options, suggest_all,
                                  suggest_encumbrance_matches, suggest_refund_targets)
-from finance.tests.test_views import CSV_HEADER, CSV_ROW, FinanceViewTestCase
-from finance.tests.util import category, encumbrance, fund, revenue_source
+from finance.tests.test_views import CSV_HEADER, CSV_ROW
+from finance.tests.util import FinanceViewTestCase, category, encumbrance, fund, revenue_source
 from finance.views.detail import _audit_trail
 from finance.views.ingest import STAGED_SESSION_KEY
 

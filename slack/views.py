@@ -104,10 +104,11 @@ def event_edited_notification(event, triggered_by, fields_changed):
 
     return [
         _section("%s edited this event" % typed(user)),
-        _section("*Fields changed*: %s\n\n> *%s*\n> _%s_\n> *Start*: %s\n> *End*: %s\n> *Services*: %s\n"
-                 "> *Client*: %s" % (typed(', '.join(fields_changed)), typed(event.event_name), typed(event.location),
-                                     short_when(event.datetime_start), short_when(event.datetime_end),
-                                     typed(event.service_categories), typed(event.org_to_be_billed))),
+        _section("*Fields changed*: %s\n\n> *%s*\n> _%s_\n> *Start*: %s\n> *End*: %s\n> *Services*: %s"
+                 % (typed(', '.join(fields_changed)), typed(event.event_name), typed(event.location),
+                    short_when(event.datetime_start), short_when(event.datetime_end), typed(event.service_categories))
+                 # An event with no client has no Client line.
+                 + ("\n> *Client*: %s" % typed(event.org_to_be_billed) if event.org_to_be_billed else "")),
         _buttons(_button("View event", reverse('events:detail', args=[event.pk]), "edited-event-%s" % event.pk,
                          primary=True)),
     ]

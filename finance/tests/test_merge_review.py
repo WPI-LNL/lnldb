@@ -44,10 +44,8 @@ from finance.models import (Billing, FinanceSettings, FRLineItem, FundingRequest
 from finance.reports import csv_cell
 from finance.suggestions import _event_label
 from finance.tests.test_billing import multibill, priced_event
-from finance.tests.test_billing_page import bill as make_bill
-from finance.tests.test_billing_page import show
-from finance.tests.test_views import CSV_HEADER, CSV_ROW, FinanceViewTestCase
-from finance.tests.util import category, encumbrance, fund, revenue_source
+from finance.tests.test_views import CSV_HEADER, CSV_ROW
+from finance.tests.util import FinanceViewTestCase, bill as make_bill, category, encumbrance, fund, revenue_source, show
 from finance import multibill_invoice
 
 SEP = datetime.date(2025, 9, 15)

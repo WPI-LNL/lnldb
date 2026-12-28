@@ -20,8 +20,8 @@ from data.models import ClubDetails
 from data.templatetags.lnldb_tags import form_sections, what_to_fix, when
 from helpers.challenges import still_here
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
-from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBase, ProjectionistForm,
-                              ProjectionistUpdateForm, PITRequestForm, PITRequestAdminForm, PITFormset)
+from projection.forms import (BulkCreateForm, BulkUpdateForm, ProjectionistForm,
+                              ProjectionistUpdateForm, PITRequestForm, PITRequestAdminForm, PITFormset, WeekForm)
 from projection.models import ALUMNI, PITLevel, Projectionist, PitRequest, grid_levels, holding
 from emails.generators import DefaultLNLEmailGenerator
 from events.models import BaseEvent, HAS_PROJECTION, Program, get_host
@@ -204,9 +204,9 @@ def bulk_projection(request):
     # the one after. A day starts ticked only when it is one of step one's days and within the dates.
     days, day = basicinfoform.cleaned_data['days'], datetime.timedelta(days=1)
     weeks = [dict({"date": date}, **{name: name in days and date_start <= date + offset * day <= date_end
-                                     for name, offset in DateEntryFormSetBase.days.items()})
+                                     for name, offset in WeekForm.days.items()})
              for date in get_saturdays_for_range(date_start - day, date_end + 5 * day)]
-    formset = formset_factory(DateEntryFormSetBase, extra=0, can_delete=True)  # the X removes a week
+    formset = formset_factory(WeekForm, extra=0, can_delete=True)  # the X removes a week
 
     filled = formset(request.POST or None, initial=weeks)
     if filled.is_valid():  # never before it is sent
@@ -235,7 +235,7 @@ def bulk_projection(request):
         context['msg'] = "Bulk add films: the weeks"
         context['intro'] = ("On the films page. Type the films you know, such as Jaws in 35mm; fill in the rest later "
                             "under Film showings. Skip a week with its ×. Every showing is at %s." % at)
-    context['helper'] = DateEntryFormSetBase().helper
+    context['helper'] = WeekForm().helper
     context['helper'].add_input(Submit('submit', 'Add the films'))
     return render(request, "form_crispy.html", context)
 

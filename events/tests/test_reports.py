@@ -1,7 +1,7 @@
 """Crew chief reports: who owes one, drafts, reports for a whole group, crew notes, reminders and the Hall of Shame."""
-import datetime
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.db import connection
@@ -11,25 +11,16 @@ from django.urls import reverse
 from django.utils import timezone
 from reversion.models import Version
 
+from accounts.models import UserPreferences
 from data.tests.util import ViewTestCase
-from events import crew, groups, home, jobs, reports
+from events import crew, groups, home, jobs, reports, reminders
 from events.models import (BaseEvent, Category, CCReport, CrewNote, EventGroup, EventKind, Hours, ReportPrompt, ReportReminder)
 from events.states import State
 
-from .generators import crew_row, CCReportFactory, Event2019Factory, EventFactory, OrgFactory, UserFactory
+from .generators import crew_row, CCReportFactory, EventFactory, OrgFactory
+from .util import DAY, over, person
 
-DAY = datetime.timedelta(days=1)
 WORDS = 'It all went very well, thank you.'
-
-
-def person(**values):
-    return UserFactory.create(is_superuser=False, **values)
-
-
-def over(days=1, **values):
-    end = timezone.localtime().replace(hour=12, minute=0, second=0, microsecond=0) - days * DAY
-    return Event2019Factory.create(**dict(dict(event_name='Spring Gala', state=State.HAPPENED,
-                                               datetime_start=end - DAY / 8, datetime_end=end), **values))
 
 
 def lead(someone, **where):
@@ -156,7 +147,7 @@ class HistoryTests(ViewTestCase):
         Version.objects.all().delete()
         return comments
 
-    def test_reports(self):
+    def test_handing_in_changing_and_deleting_a_report_is_in_the_history(self):
         name = "%s's crew chief report " % self.user
         url = reverse('my:report', args=[self.event.pk])
         self.client.post(url, {'report': 'Half a thought', 'autosave': '1'})
@@ -180,7 +171,7 @@ class HistoryTests(ViewTestCase):
         self.assertEqual([Version.objects.get_for_object(show).get().revision.comment for show in shows],
                          ["%s's crew chief report handed in" % self.user] * 2)
 
-    def test_typed_hours(self):
+    def test_typed_hours_are_in_the_history_only_when_some_are_saved(self):
         url = reverse('my:hours-bulk', args=[self.event.pk])
         data = {'hours-TOTAL_FORMS': 1, 'hours-INITIAL_FORMS': 0, 'hours-0-user': self.user.pk, 'hours-0-hours': '2.00'}
         self.client.post(url, data)
@@ -342,7 +333,7 @@ class WritingTests(ViewTestCase):
         self.client.post(self.url, {'report': WORDS, 'crew_chief': chief.pk})
         self.assertEqual([(r.crew_chief, r.report, r.draft) for r in CCReport.objects.all()], [(chief, WORDS, False)])
 
-    def test_never_locked(self):
+    def test_a_report_is_taken_however_long_ago_the_event_closed(self):
         lead(self.user, event=self.event)
         BaseEvent.objects.filter(pk=self.event.pk).update(
             state=State.CLOSED, datetime_end=timezone.now() - 900 * DAY)
@@ -399,7 +390,7 @@ class WritingTests(ViewTestCase):
         for page in pages:
             self.assertEqual(self.client.get(page).status_code, 403, page)
 
-    def test_crew_notes(self):
+    def test_the_crew_write_crew_notes_and_only_the_author_changes_one(self):
         url = reverse('events:note', args=[self.event.pk])
         self.assertEqual(self.client.get(url).status_code, 403)
         Hours.objects.create(event=self.event, user=self.user, hours=2)
@@ -438,7 +429,7 @@ class ReminderTests(TestCase):
         jobs.report_reminders()
         return [message.to[0] for message in mail.outbox]
 
-    def test_when(self):
+    def test_reminders_go_once_on_each_reminder_day(self):
         for days, sent in ((0, []), (1, ['cc@example.com']), (3, ['cc@example.com']), (8, ['cc@example.com']),
                            (22, ['cc@example.com']), (40, [])):
             event = over(days)
@@ -494,3 +485,65 @@ class ReminderTests(TestCase):
         asked, found = owed()
         add(3)
         self.assertEqual((found, owed()), (2, (asked, 5)))
+
+
+class ReminderWithNoWayToGoTests(TestCase):
+    """Slack is off in the tests, so nobody is on it unless the test says so."""
+
+    def setUp(self):
+        self.chief = person(email='cc@example.com')
+        self.event = over()
+        crew_row(tier='chief', person=self.chief, event=self.event)
+        mail.outbox = []
+
+    def wants(self, ways):
+        UserPreferences.objects.update_or_create(user=self.chief, defaults={'cc_report_reminders': ways})
+
+    def test_slack_alone_and_not_on_slack_is_emailed(self):
+        self.wants('slack')
+        self.assertTrue(reminders.remind(self.chief, event=self.event))
+        self.assertEqual([m.to for m in mail.outbox], [['cc@example.com']])
+
+    def test_slack_alone_not_on_slack_and_no_email_is_not_called_sent(self):
+        self.wants('slack')
+        type(self.chief).objects.filter(pk=self.chief.pk).update(email='')
+        self.chief.refresh_from_db()
+        with self.assertRaises(reminders.Unreachable):
+            reminders.remind(self.chief, event=self.event)
+        self.assertEqual((ReportReminder.objects.count(), mail.outbox), (0, []))
+
+    def test_slack_alone_and_on_slack_gets_no_email(self):
+        self.wants('slack')
+        with mock.patch('slack.api.lookup_user', return_value='U1'), \
+                mock.patch('slack.api.slack_post', return_value={'ok': True}) as post:
+            self.assertTrue(reminders.remind(self.chief, event=self.event))
+        self.assertEqual((post.call_count, mail.outbox), (1, []))
+
+    def test_both_ways_send_one_email(self):
+        self.wants('all')
+        self.assertTrue(reminders.remind(self.chief, event=self.event))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_slack_failing_after_the_email_went_does_not_send_it_again(self):
+        self.wants('all')
+        with mock.patch('events.reminders.slack', side_effect=ValueError), self.assertLogs('events.reminders', 'ERROR'):
+            self.assertEqual([jobs.report_reminders(), jobs.report_reminders()], ['1 reminder sent.', ''])
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_nobody_to_send_to_is_said_and_tried_again(self):
+        get_user_model().objects.filter(pk=self.chief.pk).update(email='')
+        self.chief.refresh_from_db()
+        with self.assertRaises(reminders.Unreachable):
+            reminders.remind(self.chief, event=self.event)
+        self.assertFalse(ReportReminder.objects.exists())
+
+    def test_the_job_goes_on_past_them_and_counts_only_what_went(self):
+        get_user_model().objects.filter(pk=self.chief.pk).update(email='')
+        crew_row(tier='chief', person=person(email='other@example.com'), event=self.event)
+        self.assertEqual(jobs.report_reminders(), '1 reminder sent.')
+        self.assertEqual([message.to for message in mail.outbox], [['other@example.com']])
+
+
+class FactoryTests(TestCase):
+    def test_a_report_made_with_no_event_gets_one(self):
+        self.assertIsNotNone(CCReportFactory.create().event.pk)

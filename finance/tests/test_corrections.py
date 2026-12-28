@@ -19,11 +19,8 @@ from finance.models import (FiscalYearClose, FRLineItem, FundingRequest, ParsedT
                             TransactionStatus, WorkdayTransaction)
 from finance.tests.test_balances import PROJECTION
 from finance.tests.test_bill_payments import filed
-from finance.tests.test_billing_page import bill, days_ago, show
 from finance.tests.test_budgets import day, year, yy, make_budget, workday
-from finance.tests.test_revenue_sources import CacheResetMixin
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, encumbrance, fund
+from finance.tests.util import CacheResetMixin, FinanceViewTestCase, bill, category, days_ago, encumbrance, fund, show
 
 
 def spend(txn, amount=None, **values):

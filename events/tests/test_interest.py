@@ -6,18 +6,19 @@ from django.core import mail
 from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
+from django.test import TestCase
 
-from data.tests.util import ViewTestCase
 from events import calls, copying, interest
 from events.models import CallChoice, Category, CrewCall, CrewSignup, EventGroup, EventKind, Position, PositionInterest
 from events.states import State
 
 from .generators import crew_row, Event2019Factory, ServiceFactory, ServiceInstanceFactory, UserFactory
+from .util import person, EventViewTestCase
 
 DAY = datetime.timedelta(days=1)
 
 
-class InterestTests(ViewTestCase):
+class InterestTests(EventViewTestCase):
     def setUp(self):
         super().setUp()
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
@@ -29,9 +30,6 @@ class InterestTests(ViewTestCase):
         start = timezone.now() + days * DAY
         return Event2019Factory.create(**dict(dict(
             event_name=name, state=State.CONFIRMED, datetime_start=start, datetime_end=start + DAY / 8), **values))
-
-    def allow(self, *codenames):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
 
     def offered(self):
         return [(item['event'].event_name, [opening.job for opening in item['openings']])
@@ -130,7 +128,7 @@ class InterestTests(ViewTestCase):
         self.client.post(url, {'withdraw': 1})
         self.assertFalse(PositionInterest.objects.exists())
 
-    def test_choosing(self):
+    def test_exec_choosing_sees_times_as_chief_that_week_and_warnings(self):
         self.allow('see_crew_interest', 'assign_positions')
         active, other = UserFactory.create(email='active@example.com', is_superuser=False), UserFactory.create()
         Group.objects.create(name='Active').user_set.add(active)
@@ -427,3 +425,21 @@ class InterestTests(ViewTestCase):
         self.assertEqual((own.tier, own.role), ('assigned', 'A2'))  # same department: theirs keeps its own role
         self.assertFalse(Position.objects.filter(pk=wanted.pk).exists())
         self.assertEqual(interest.assign(self.lead, engineer).tier, 'chief')
+
+
+class ThatWeekTests(TestCase):
+    def test_next_monday_at_midnight_is_next_week(self):
+        """An event whose times aren't known starts at midnight of its day."""
+        def on(day, **values):
+            start = timezone.make_aware(datetime.datetime(2031, 4, day))
+            return Event2019Factory.create(datetime_start=start, datetime_end=start + DAY / 2, approved=True, **values)
+
+        chooser, asking = UserFactory.create(), person()
+        wanted = Position.objects.create(event=on(9), role='Rigger')
+        wanted.interests.create(person=asking)
+        for day in (7, 13, 14):  # Monday, Sunday, the Monday after
+            crew_row(person=asking, event=on(day, event_name='Crew on %d' % day))
+            CrewSignup.objects.create(person=asking, event=on(day, event_name='Coming on %d' % day))
+        row, = interest.candidates(wanted, chooser)
+        self.assertEqual([other.event.event_name for other in row['week']], ['Crew on 7', 'Crew on 13'])
+        self.assertEqual(sorted(signup.event.event_name for signup in row['coming']), ['Coming on 13', 'Coming on 7'])

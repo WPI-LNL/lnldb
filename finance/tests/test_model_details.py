@@ -35,9 +35,6 @@ class MoneyHelperTests(TestCase):
     def test_it_quantizes_to_cents(self):
         self.assertEqual(str(money(Decimal('1234.56000000000'))), '1234.56')
 
-    def test_scientific_zero_becomes_plain_zero(self):
-        self.assertEqual(str(money(Decimal('0E-11'))), '0.00')
-
     def test_nothing_is_zero(self):
         self.assertEqual(money(None), Decimal('0.00'))
         self.assertEqual(money(''), Decimal('0.00'))

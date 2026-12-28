@@ -647,7 +647,7 @@ if not SAML2_AUTH.get('WANT_RESPONSE_SIGNED', True):
 SESSION_COOKIE_SECURE = globals().get('SESSION_COOKIE_SECURE', not DEBUG)
 CSRF_COOKIE_SECURE = globals().get('CSRF_COOKIE_SECURE', not DEBUG)
 
-if "STATIC_ROOT" in locals() and not os.path.exists(STATIC_ROOT):
+if not os.path.exists(STATIC_ROOT):
     os.makedirs(STATIC_ROOT)
 
 if "MEDIA_ROOT" in locals() and not os.path.exists(MEDIA_ROOT):

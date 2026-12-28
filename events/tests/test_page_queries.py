@@ -3,19 +3,18 @@ test beside their other tests. Each makes two rows, counts, makes three more and
 import datetime
 import itertools
 
-from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
-from data.tests.util import ViewTestCase
 from ..models import (Category, CrewAttendanceRecord, CrewCall, CrewNote, CrewSignup, Document, EventArbitrary, EventAttachment,
                       EventGroup, EventKind, Hours, Location, Pricelist, Program, PullItem,
                       SurveyAnswer, SurveyQuestion, SurveyResponse)
 from .. import calls
 from ..states import State
 from .generators import (Event2019Factory, EventFactory, LeadFactory, OrgFactory, ServiceFactory,
-                         ServiceInstanceFactory, UserFactory, crew_row)
+                         ServiceInstanceFactory, crew_row)
+from .util import person, EventViewTestCase
 
 HOUR = datetime.timedelta(hours=1)
 DAY = datetime.timedelta(days=1)
@@ -27,21 +26,13 @@ def org(**values):
     return OrgFactory.create(name='Client %d' % next(NAMES), **values)
 
 
-def person():
-    """Someone with no permissions of their own, as most people on a crew are."""
-    return UserFactory.create(is_superuser=False)
-
-
-class GrowingPages(ViewTestCase):
+class GrowingPages(EventViewTestCase):
     """What the tests below share: a department, a price list, and events that are coming up or over."""
 
     def setUp(self):
         super().setUp()
         self.sound = Category.objects.create(name='Sound')
         self.prices = Pricelist.objects.create(name='FY27')
-
-    def allow(self, *codenames):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
 
     def coming(self, **values):
         start = timezone.now() + 2 * DAY

@@ -33,6 +33,7 @@ from finance.models import Billing, ClientType, NoBillNeeded, client_type_for
 
 from .generators import (BuildingFactory, EventFactory, LeadFactory, Event2019Factory, LocationFactory, OrgFactory,
                          ServiceInstanceFactory, UserFactory)
+from .util import EventViewTestCase
 
 
 def local(*parts):
@@ -744,7 +745,7 @@ class RainPlanTests(ViewTestCase):
         self.assertFalse(self.event.places.exists())
 
 
-class LnlOwnTests(ViewTestCase):
+class LnlOwnTests(EventViewTestCase):
     """ LNL's own event bills nobody, whatever client it is on. """
 
     def setUp(self):
@@ -753,9 +754,6 @@ class LnlOwnTests(ViewTestCase):
         ServiceInstanceFactory.create(event=self.event)
         self.url = reverse('events:edit', args=[self.event.pk])
         self.allow('view_events', 'edit_event_flags')
-
-    def allow(self, *codenames):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
 
     def tick(self, on):
         response = self.client.post(self.url, {'lnl_own': 'on'} if on else {})
@@ -812,3 +810,32 @@ class LnlOwnTests(ViewTestCase):
 
         self.assertEqual(client_type_breakdown(rows=[
             {'event': Event2019Factory.create(lnl_own=True), 'amount': Decimal(10)}])[0]['label'], "LNL's own")
+
+
+class RainLocationCommandTests(TestCase):
+    def run_it(self, *args):
+        out = StringIO()
+        call_command('convert_rain_locations', *args, stdout=out)
+        return out.getvalue().splitlines()
+
+    def test_what_it_says_and_the_places_it_makes(self):
+        building = BuildingFactory.create(name='Campus')
+        quad, hall = (LocationFactory.create(name=name, building=building) for name in ('Quad', 'Alden Hall'))
+        made_up = LocationFactory.create(name='Quad (RAIN LOCATION: Alden Hall)', building=building)
+        LocationFactory.create(name='Moon (Rain Location Mars)', building=building)
+        event = Event2019Factory.create(location=made_up, state=State.CONFIRMED)
+
+        def places():
+            return [(place.location, place.role.purpose, place.active) for place in EventLocation.objects.filter(event=event)]
+
+        self.assertEqual(self.run_it('--dry-run'), [
+            'Fix by hand: "Moon (Rain Location Mars)" does not name two real locations.',
+            '"Quad (RAIN LOCATION: Alden Hall)": 1 events moved to Quad, with Alden Hall for rain.', 'Nothing was changed.'])
+        self.assertEqual((BaseEvent.objects.get(pk=event.pk).location, places()), (made_up, []))
+        self.assertEqual(len(self.run_it()), 2)
+        self.assertEqual(BaseEvent.objects.get(pk=event.pk).location, quad)
+        self.assertEqual(places(), [(quad, 'main', True), (hall, 'rain', False)])
+        self.assertEqual(self.run_it('--undo'), ['"Quad (RAIN LOCATION: Alden Hall)": 1 events put back.'])
+        self.assertEqual((BaseEvent.objects.get(pk=event.pk).location, places()), (made_up, []))
+        made_up.refresh_from_db()
+        self.assertTrue(made_up.show_in_wo_form)

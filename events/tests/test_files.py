@@ -3,18 +3,17 @@ what a copy of the event keeps."""
 import io
 from unittest import mock
 
-from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from PIL import Image
 
-from data.tests.util import ViewTestCase
 from events import copying
 from events.models import EventAttachment, PullItem
 from events.states import State
 
 from .generators import crew_row, Event2019Factory, LocationFactory, OrgFactory, UserFactory
+from .util import EventViewTestCase
 
 
 def picture(name='gala.png'):
@@ -23,14 +22,11 @@ def picture(name='gala.png'):
     return SimpleUploadedFile(name, out.getvalue(), content_type='image/png')
 
 
-class FileTests(ViewTestCase):
+class FileTests(EventViewTestCase):
     def setUp(self):
         super().setUp()
         self.event = Event2019Factory.create(event_name='Gala', state=State.CONFIRMED)
         self.page = reverse('events:detail', args=[self.event.pk])
-
-    def allow(self, *codenames):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
 
     def post_files(self, name='events:files', **row):
         data = {'attachments-TOTAL_FORMS': 1, 'attachments-INITIAL_FORMS': 0}

@@ -13,10 +13,6 @@ class TrainingTypeAdmin(VersionAdmin):
     search_fields = 'name', 'description'
 
 
-def _reads_why(request):
-    return request.user.has_perm('members.revoke_training') or request.user.has_perm('members.edit_trainee_notes')
-
-
 class TraineeInline(admin.StackedInline):
     model = models.Trainee
     extra = 0
@@ -25,7 +21,7 @@ class TraineeInline(admin.StackedInline):
 
     def get_fields(self, request, obj=None):
         """Why it was revoked and the notes, only for whoever may do either (``Trainee.tells_why``)."""
-        if _reads_why(request):
+        if models.Trainee.reads_every_why(request.user):
             return self.fields
         return [name for name in self.fields if name not in ('revoked_reason', 'notes')]
 
@@ -59,7 +55,7 @@ class TrainingAdmin(VersionAdmin):
 
     def go_back(self, request, version):
         """The people go back with their session, so only someone who may read why and the notes puts one back."""
-        if not _reads_why(request):
+        if not models.Trainee.reads_every_why(request.user):
             raise cannot_open("It would change notes you may not read.")
         super().go_back(request, version)
 

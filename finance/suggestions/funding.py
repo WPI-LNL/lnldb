@@ -92,18 +92,17 @@ def match_fr_line(funding_request, hint, fields=None):
     """
     The line of ``funding_request`` a memo names, or ``None``.
 
-    Tried in descending order of how sure it makes us:
+    Tried in this order, surest first:
 
     1. The line's own name, normalized: "Film Rights" for a line called
        ``Film Rights``.
-    2. The spend category that line was awarded for, because a memo written as
-       ``..., consumables, (A.27.16)`` is naming the category as often as the
-       line, and on a well-formed request those are the same thing anyway.
-       Only where one line is awarded for it: a film request's lines all are.
+    2. The spend category that line was awarded for, since a memo such as
+       ``..., consumables, (A.27.16)`` names the category as often as the
+       line. Only where one line is awarded for it: a film request's lines
+       all are.
     3. One containing the other, which catches "consumables" against a line
        called "Consumable Supplies", but only where exactly one line matches
-       that way. Two candidates is not a near miss, it is a question, and
-       picking one of them would answer it silently.
+       that way. Two is a question, so neither is picked.
     4. The memo's wording, when ``fields`` is given: the one line whose name
        shares the most words with the description and hint together. See
        :func:`_line_by_wording`.
@@ -121,10 +120,9 @@ def match_fr_line(funding_request, hint, fields=None):
 
     wanted = normalize_term(hint)
     if wanted:
-        # Three separate passes rather than three tests per line, so that the
-        # order above is the order that actually decides: a line *named*
-        # "Consumables" must beat one only awarded for consumables, whichever
-        # of the two the request happens to list first.
+        # Three passes, not three tests per line, so a line *named*
+        # "Consumables" beats one only awarded for consumables, whichever the
+        # request lists first.
         # In each, one line: several of a name, or awarded for one category, is a question.
         named = [line for line in lines if normalize_term(line.name) == wanted]
         if len(named) == 1:
@@ -146,11 +144,10 @@ def suggest_funding_request(txn, fields=None):
     """
     The funding request the memo quotes, and the line of it the memo names.
 
-    Workday memos routinely carry the SGA request the spending was approved
-    under, and LNL's house format carries the line as well; that is what the
-    middle field of ``Velcro restock, consumables, (A.27.16)`` is for. Both are
-    the Treasurer's own reference, written down at the time, so reading them
-    back is a lookup and not a guess.
+    The memo carries the SGA request the spending was approved under, and
+    LNL's house format the line as well: the middle field of ``Velcro restock,
+    consumables, (A.27.16)``. Both are the Treasurer's own reference, so this
+    is a lookup, not a guess.
 
     Returns ``(funding_request, line_or_None)``.
     """
@@ -184,11 +181,11 @@ def near_miss_funding_request(reference, include_closed=False):
     The open request numbered like ``reference`` in every part but the letter.
 
     SGA numbers each body's requests separately, so A.27.16 and F.27.16 are two
-    different requests and nothing here may treat them as one. But a memo whose
-    number lnldb lacks, while the same year and number exist under another
-    letter, is far more often a typo on one side than a coincidence. So the
-    request is offered as a chip, labeled as the question it is, and only a
-    person decides which side has the typo. A ``?``
+    different requests and nothing here may treat them as one. But when lnldb
+    lacks the memo's number and has the same year and number under another
+    letter, that is usually a typo on one side, so the request is offered as a
+    chip, labeled as a question, and a person decides which side is wrong. A
+    ``?``
     number is the same question from the other side: SGA left the letter out,
     and either side may since have put one in.
 
@@ -249,10 +246,9 @@ def suggest_fr_line(funding_request, line, fields):
     """
     The FR line picker's answer, as a :class:`Suggestion` or ``None``.
 
-    The caption says which way :func:`match_fr_line` found the line, because
-    they are not equally sure: the memo naming the line outright is the
-    Treasurer's answer read back, while a word the memo shares with the line's
-    name is a strong hint among the few lines of one request; filled in, but
+    The caption says which way :func:`match_fr_line` found the line, since
+    they are not equally sure: the memo naming the line is the Treasurer's
+    answer, while a word the memo shares with the line's name is filled in but
     worded as something to check.
     """
     if line is None:
@@ -283,12 +279,9 @@ def suggest_fr_request(funding_request, line, fields):
     """
     The funding request box on spending: the request the memo quotes.
 
-    Filled in whenever lnldb holds the request, whether or not the line could
-    be worked out too. The number in the memo is the Treasurer's own answer
-    about which award paid; which *line* of it is a second question, and not
-    being able to answer the second is no reason to hide the answer to the
-    first. The queue narrows the line picker to this request's lines, so the
-    line left open is a choice among a handful rather than a hunt.
+    Filled in whenever lnldb holds the request, even when the line can't be
+    worked out: the number is the Treasurer's answer about which award paid.
+    The queue narrows the line picker to this request's lines.
     """
     if funding_request is None:
         return None

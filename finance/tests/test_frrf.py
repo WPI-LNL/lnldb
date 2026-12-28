@@ -35,10 +35,8 @@ from finance.frrf import Purchase, Receipt, gather, receipt_pages, report_form_p
 from finance.models import (Encumbrance, FRLineItem, FundingRequest, ParsedTransaction,
                             TransactionStatus)
 from finance.reports import as_csv, fr_report_form
-from finance.tests.test_revenue_sources import (CacheResetMixin, reimburse, sga_line,
-                                                supplier_line)
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import WEASYPRINT_DRAWS, blank_page, category, fund
+from finance.tests.test_revenue_sources import reimburse, sga_line, supplier_line
+from finance.tests.util import CacheResetMixin, FinanceViewTestCase, WEASYPRINT_DRAWS, blank_page, category, fund
 
 
 def jpeg(size=(300, 500)):

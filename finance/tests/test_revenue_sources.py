@@ -33,12 +33,11 @@ from finance.calculators import (billing_receivables, event_billing_kept, event_
 from finance.forms import AllocationForm, ReconcileForm, SplitFormSet
 from finance.models import (Billing, FRLineItem, FundingRequest, MultiBilling, ParsedTransaction,
                             TransactionStatus,
-                            WorkdayTransaction, reimbursement_source, reset_finance_cache,
+                            WorkdayTransaction, reimbursement_source,
                             revenue_sources_by_fund)
 from finance.suggestions import (EXPORT, GUESS, MEMO, is_sga_transfer, suggest_all,
                                  suggest_multibill)
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund, revenue_source
+from finance.tests.util import CacheResetMixin, FinanceViewTestCase, category, fund, revenue_source
 
 MAIN = '226-AG Lens & Light Club'
 JOURNAL = '26060012-JE - Worcester Polytechnic Institute - WPI - 06/12/2026'
@@ -135,14 +134,6 @@ def event_income(event, amount, date=datetime.date(2026, 5, 15)):
     return ParsedTransaction.objects.create(
         parent_transaction=txn, amount=Decimal(amount), effective_date=date,
         status=TransactionStatus.SETTLED, linked_event=event, fund_source=fund('legacy'))
-
-
-class CacheResetMixin:
-    """ Cached table reads outlive a test's rollback; start each test clean. """
-
-    def setUp(self):
-        super().setUp()
-        reset_finance_cache()
 
 
 # ---------------------------------------------------------------------------

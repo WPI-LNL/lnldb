@@ -8,8 +8,7 @@ from decimal import Decimal
 from django.urls import reverse
 
 from finance.models import FRLineItem, FundingRequest, ParsedTransaction, ProjectTag, TransactionStatus
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, encumbrance, fund
+from finance.tests.util import FinanceViewTestCase, category, encumbrance, fund
 
 DAY = datetime.date(2025, 9, 1)
 

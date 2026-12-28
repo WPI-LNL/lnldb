@@ -31,9 +31,8 @@ class WorkdayCSVUploadForm(forms.Form):
 
     Takes a journal export, Workday's Purchase Order Status report, or one of
     each at once. Validation here is only what can be judged from the file
-    itself: extension and size. Whether the contents are really an export is
-    the importer's call, and it can say something far more useful about a file
-    that is not.
+    itself: extension and size. Whether the contents are an export is for the
+    importer, which can say more about a file that is not.
     """
     csv_file = MultipleFileField(
         label="Workday export",

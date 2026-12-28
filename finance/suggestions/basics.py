@@ -13,7 +13,7 @@ AWARD, MEMO, EXPORT, DEFAULT, GUESS = 'award', 'memo', 'export', 'default', 'gue
 KEPT = 'kept'
 
 #: The sources that entitle an answer to fill the form in rather than offer a
-#: chip. ``GUESS`` is deliberately the only one left out.
+#: chip. ``GUESS`` is the only one left out.
 FILLS_IN = (AWARD, MEMO, EXPORT, DEFAULT, KEPT)
 
 
@@ -33,10 +33,9 @@ class Suggestion:
     """
     One proposed value for one field, and why it is being proposed.
 
-    ``source`` is the interesting part; see the module docstring. It decides
-    whether the form pre-fills this or only offers it, and it decides what
-    the caption under the box says, which is what keeps a filled box from
-    claiming more certainty than it has.
+    ``source`` (see the package docstring) decides whether the form fills
+    this in or only offers it, and what the caption under the box says, so a
+    filled box never claims more certainty than it has.
     """
 
     def __init__(self, value, confidence, reason, label='', source=GUESS):

@@ -168,8 +168,7 @@ class FRLineItemForm(forms.ModelForm):
         self.kind = kwargs.pop('kind', None) or FundingKind.REQUEST
         super().__init__(*args, **kwargs)
         # sort_order carries a model default, but Django still renders it as
-        # mandatory, which meant no line could be saved without hand-typing a
-        # number. The formset fills it in from row position instead.
+        # mandatory. The formset fills it in from row position instead.
         self.fields['sort_order'].required = False
         self.fields['sort_order'].help_text = ""
         # The model refuses it too, but only after clean() has asked to save past a line overspent by it. No min on the

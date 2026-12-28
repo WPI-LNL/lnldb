@@ -33,10 +33,8 @@ from finance.reports import (AGE_BANDS, UNKNOWN, Column, Period, Report, Row, Se
                              age_band, as_csv, event_report, fund_balances,
                              income_and_spending, owed_to_lnl, parse_period)
 from finance.tests.test_balances import LedgerFixture, checkpoint, filed, line
-from finance.tests.test_revenue_sources import (CacheResetMixin, make_request, reimburse,
-                                                spend, take_back)
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund, revenue_source
+from finance.tests.test_revenue_sources import make_request, reimburse, spend, take_back
+from finance.tests.util import CacheResetMixin, FinanceViewTestCase, category, fund, revenue_source
 
 TODAY = datetime.date(2026, 10, 1)
 

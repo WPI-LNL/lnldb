@@ -177,6 +177,19 @@ Our own styles and scripts
     row of tabs to the open one; fetching a document just made; tags' notes; tooltips and popovers. The sections below say what a page has to
     write to use each.
 
+    It also holds the small helpers the page scripts share, set on ``window`` as soon as it runs: ``lnlMoney`` (a
+    figure as the site writes it, ``$0`` for nothing and parentheses below zero, with options for an amount in cents,
+    whole dollars and a fixed locale), ``lnlCents`` (an amount box's value in whole cents, without its sign),
+    ``lnlClockTime`` (a time of day, "3:05 PM"), ``lnlCsrf`` (the form token, for a request sent from a script) and
+    ``lnlShiftRange`` (a shift-click ticks the run of boxes in a list), beside ``lnlCssVar``. Use them rather than
+    writing another copy. A script that uses them loads after ``lnl.js``, which every page's deferred scripts do. A
+    form's own script (its media) may run before it, so it reads them only once the page has loaded.
+
+Writing a script
+    A new script is written in modern JavaScript: ``const`` and ``let``, not ``var``, and arrow functions. The older
+    scripts use ``var`` and ``function``; one changes to the new style only when someone is working on it for another
+    reason, never in a change of its own.
+
 
 Color modes
 ============

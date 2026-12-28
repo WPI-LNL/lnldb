@@ -1,22 +1,20 @@
 """
 Auto-suggest routing.
 
-Everything here is advisory: nothing is written without a human submitting the
-form. What the package decides is how much of that form is already filled in
-when the Treasurer gets to it, and how each answer explains itself.
-
-The design turns on where an answer came from, which :attr:`Suggestion.source`
-records:
+Everything here is advisory: nothing is written until a person submits the
+form. The package decides how much of the form is filled in, and how each
+answer explains itself. Each answer records where it came from in
+:attr:`Suggestion.source`:
 
 ``AWARD``
-    The funding request line the memo names was awarded for this. Somebody
-    entered that when the award was recorded, so re-asking is double entry.
+    The funding request line the memo names was awarded for this. That was
+    entered when the award was recorded, so asking again would be double entry.
 
 ``MEMO``
     The Treasurer wrote it into the Workday memo themselves. LNL's memos are
     written to a house format (``{description}, {FR line}, {FR code}``, as in
     ``Velcro restock, consumables, (A.27.16)``) so the memo carries the
-    routing outright and reading it back is reading their own answer.
+    routing.
 
 ``EXPORT``
     Workday stated it, through a table a Treasurer maintains: the ledger
@@ -34,15 +32,12 @@ One more is only used when a purchase order upload proposes encumbrances
 (:mod:`finance.purchase_orders`): ``KEPT``, the routing of the Treasurer's own
 encumbrance that a PO's lines are replacing.
 
-All but a guess fill the box in. A guess is offered as a chip to click and fills
-in nothing, because a pre-selected dropdown gets accepted without being read,
-and that is precisely the wrong thing to do with a guess.
+All but a guess fill the box in. A guess is a chip to click and fills in
+nothing, because a filled box gets accepted without being read.
 
-Filling a box in is not deciding anything. Every autofilled field renders with
-a caption saying which of the above answered it, the row still has to be
-submitted by a person, and changing any box is one click. What it buys is that
-the ordinary line (and on a house-format memo that is most of them) is read
-and confirmed rather than retyped.
+Every filled box has a caption saying which source answered it, and the row is
+still submitted by a person. So an ordinary line, which on a house-format memo
+is most of them, is read and confirmed rather than retyped.
 
 The package is split by subject, and this file brings every name back
 together, so ``from finance.suggestions import X`` works for all of them:

@@ -243,8 +243,9 @@ def _not_narrowed(ask):
     return ' Every event counts, whatever the menus at the top leave out.' if is_narrowed(ask) else ''
 
 
-def _whole(hours):
-    return int(hours.quantize(Decimal('1')))
+def whole_hours(hours):
+    """Hours rounded to a whole number, as the charts and reports show them."""
+    return int(Decimal(hours).quantize(Decimal('1')))
 
 
 def by_term(crew, ask):
@@ -283,7 +284,7 @@ def _department_series(ask, crew, column, width, of=lambda row: row.hours, shown
     """Hours in each of ``width`` columns: the departments with the most, the rest as one, and those under none. ``of``
     is a row's figure where it isn't its hours, and ``shown`` how a sum of them is rounded. Returns the series and the
     chart's ``Answer.parts``."""
-    shown = shown or _whole
+    shown = shown or whole_hours
     figures, totals = defaultdict(lambda: [ZERO] * width), Counter()
     for row in crew.worked:
         if column(row) is not None:
@@ -411,7 +412,7 @@ CHARTS = (
 def tiles(crew, ask):
     """This fiscal year so far beside the same days of last year: hours, people, and reports still missing."""
     def hours(period):
-        return _whole(sum((row.hours for row in during(crew.worked, period)), ZERO))
+        return whole_hours(sum((row.hours for row in during(crew.worked, period)), ZERO))
 
     def people(period):
         return len({each.person for each in during([*crew.worked, *crew.checkins], period)})

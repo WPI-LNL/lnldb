@@ -24,8 +24,7 @@ from finance.reports import _money_in
 from finance.suggestions import AWARD, EXPORT, HIGH, MEDIUM, MEMO, parse_memo, suggest_all
 from finance.templatetags.finance_extras import approved, requested
 from finance.tests.test_forms import bank
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, encumbrance, fund, revenue_source
+from finance.tests.util import FinanceViewTestCase, category, encumbrance, fund, revenue_source
 from finance.views.ledger import LEDGER_CSV_COLUMNS
 
 # These are functions, not constants, because the fiscal year is read from the database, which doesn't exist at import.

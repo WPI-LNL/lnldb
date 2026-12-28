@@ -1,4 +1,4 @@
-"""Who may open and do what on the pages added since the last review of every route: Crew wanted posting, a group's
+"""Who may open and do what on the newer pages: Crew wanted posting, a group's
 tabs, files, pull list and survey, Add to my calendar, crew chief calls and GBM slide decks, and group reports."""
 import datetime
 

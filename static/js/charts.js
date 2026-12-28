@@ -14,16 +14,7 @@
     var charts = [];
     var data = JSON.parse(payload.textContent);
 
-    /* As the finance pages write a figure: $0 for nothing, and parentheses
-       below zero. */
-    function money(value) {
-        var n = Number(value);
-        if (!n) { return '$0'; }
-        var body = '$' + Math.abs(n).toLocaleString(undefined, {
-            minimumFractionDigits: 2, maximumFractionDigits: 2
-        });
-        return n < 0 ? '(' + body + ')' : body;
-    }
+    var money = window.lnlMoney;
 
     function compact(value) {
         var n = Number(value);

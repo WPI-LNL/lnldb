@@ -7,7 +7,7 @@ from unittest import mock
 from django.db import connection
 from django.db.models.signals import m2m_changed, post_delete, post_save
 from django.dispatch.dispatcher import NONE_ID
-from django.test import RequestFactory
+from django.test import RequestFactory, TestCase
 from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
 
@@ -18,8 +18,9 @@ from ..edits import tell_of_edit
 from ..models import (BaseEvent, CrewSignup, Document, EventGroup, EventKind, Hours, Position, PositionInterest,
                       SurveyAnswer, SurveyQuestion, SurveyResponse)
 from ..states import State
-from .generators import LeadFactory, crew_row
-from .test_page_queries import GrowingPages, org, person
+from .generators import LeadFactory, crew_row, OrgFactory
+from .test_page_queries import GrowingPages, org
+from .util import person
 
 
 def asked(run):
@@ -268,3 +269,29 @@ class LoadedOnce(GrowingPages):
             self.chief(event)
         count()
         self.assertEqual(count(), two)
+
+
+class KeptOnAnObjectTests(TestCase):
+    """A rule that ends at a relation keeps its ids, and one that goes through it keeps its rows. Neither reads what
+    the other kept, whichever asks first."""
+
+    def test_the_ids_asked_first(self):
+        client, member = OrgFactory.create(), person()
+        client.associated_users.add(member)
+        self.assertTrue(perms._leads_to(client, 'associated_users', member))
+        self.assertEqual(perms._rows(client, 'associated_users'), [member])
+
+    def test_the_rows_asked_first(self):
+        client, member = OrgFactory.create(), person()
+        client.associated_users.add(member)
+        self.assertEqual(perms._rows(client, 'associated_users'), [member])
+        self.assertTrue(perms._leads_to(client, 'associated_users', member))
+        self.assertFalse(perms._leads_to(client, 'associated_users', person()))
+
+    def test_each_is_read_once(self):
+        client, member = OrgFactory.create(), person()
+        client.associated_users.add(member)
+        with self.assertNumQueries(2):
+            for _ in range(3):
+                perms._leads_to(client, 'associated_users', member)
+                perms._rows(client, 'associated_users')

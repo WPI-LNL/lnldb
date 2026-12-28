@@ -7,12 +7,12 @@ from . import views
 app_name = 'meetings'
 
 urlpatterns = [
-    re_path(r'^new/$', views.newattendance, name="new"),
-    re_path(r'^$', views.listattendance, name="list"),
-    re_path(r'^page/(?P<page>\d+)/$', views.listattendance, name="list_bypage"),
+    re_path(r'^new/$', views.meeting_new, name="new"),
+    re_path(r'^$', views.meeting_list, name="list"),
+    re_path(r'^page/(?P<page>\d+)/$', views.meeting_list, name="list_bypage"),
     re_path(r'^(?P<mtg_id>\d+)/', include([
-        re_path(r'^$', views.viewattendance, name="detail"),
-        re_path(r'^edit/$', views.editattendance, name="edit"),
+        re_path(r'^$', views.meeting_detail, name="detail"),
+        re_path(r'^edit/$', views.meeting_edit, name="edit"),
         re_path(r'^edit/autosave/$', views.autosave, name="autosave"),
         re_path(r'^notes/$', views.notes, name="notes"),
         re_path(r'^notice/new/$', views.mknotice, name="email"),

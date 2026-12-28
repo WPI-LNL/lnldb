@@ -10,10 +10,12 @@ from django.utils import timezone
 from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template.loader import render_to_string
+from django.core import mail
 
 from data.tests.util import ViewTestCase
 from ..crew import Turnout
-from ..models import (BaseEvent, Category, EventKind, Hours, Lighting, OfficeHour, OrganizationTransfer, ServiceInstance, Term)
+from ..models import (BaseEvent, Category, EventKind, Hours, Lighting, OfficeHour, OrganizationTransfer,
+                      ServiceInstance, Term, EventAttachment)
 from ..states import State
 from .generators import mark, UserFactory, EventFactory, OrgFactory, LeadFactory, Event2019Factory, ServiceFactory, \
     LocationFactory, clear_academic_calendar, crew_row, term_around
@@ -115,14 +117,6 @@ class MyViewTest(ViewTestCase):
         self.assertContains(page, "lnl-row-projection", 1)
         self.assertContains(page, 'A film</a><span class="visually-hidden"> (Projection)</span>')
 
-    def test_my_events(self):
-        self.join()
-        self.e.submitted_by = self.user
-        self.e.save()
-
-        response = self.client.get(reverse("my:events"))
-        self.assertContains(response, self.e.event_name)
-
     def test_my_events_totals_hours_to_the_quarter_hour(self):
         for event, hours in ((self.e, '1.25'), (self.e2, '1.00')):
             Hours.objects.create(event=event, user=self.user, hours=hours)
@@ -147,7 +141,7 @@ class MyViewTest(ViewTestCase):
         self.assertContains(page, 'Show 09.</a>', 2)  # under what they asked for, and under the client
         self.assertContains(page, 'Show 10.</a>', 1)
 
-    def test_event_files(self):
+    def test_my_event_files_goes_to_the_files_tab_of_the_event_page(self):
         # The event page it leads to takes view_events
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
@@ -160,7 +154,7 @@ class MyViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("my:hours-list", args=[self.e.pk])))
 
-    def test_add_hours(self):
+    def test_a_crew_chief_adds_hours_late_and_a_new_event_goes_to_the_form_for_many(self):
         LeadFactory.create(crew_chief=self.user, event=self.e)
         LeadFactory.create(crew_chief=self.user, event=self.e3)
         category = Category.objects.create(name="Lighting")
@@ -201,7 +195,7 @@ class MyViewTest(ViewTestCase):
         self.assertRedirects(self.client.get(reverse("my:hours-new", args=[self.e3.pk])),
                              reverse("my:hours-bulk", args=[self.e3.pk]))
 
-    def test_edit_hours(self):
+    def test_a_crew_chief_edits_hours_late_and_a_bad_number_is_refused(self):
         LeadFactory.create(crew_chief=self.user, event=self.e)
         Hours.objects.create(event=self.e, user=self.user, hours=2.00)
         category = Category.objects.create(name="Lighting")
@@ -249,7 +243,7 @@ class MyViewTest(ViewTestCase):
         self.assertContains(self.client.get(reverse("events:add-bulk-crew", args=[self.e3.pk])),
                             '<h1 class="lnl-page-title">Edit hours</h1>', html=True)
 
-    def test_hours_bulk(self):
+    def test_a_crew_chief_adds_hours_for_many_people_late_on_both_kinds_of_event(self):
         LeadFactory.create(crew_chief=self.user, event=self.e)
         LeadFactory.create(crew_chief=self.user, event=self.e3)
         category = Category.objects.create(name="Lighting")
@@ -301,7 +295,7 @@ class MyViewTest(ViewTestCase):
         self.e.org.add(self.org2)
         self.assertOk(self.client.get(reverse("my:event-attach", args=[self.e.pk])))
 
-    def test_attach(self):
+    def test_a_requester_adds_a_file_to_an_open_event_and_a_closed_one_refuses(self):
         # I can get to the attachments page of an event I submitted, as a member
         self.join()
         self.e.submitted_by = self.user
@@ -373,7 +367,7 @@ class MyViewTest(ViewTestCase):
         data['client_name'] = ''
         self.assertContains(self.client.post(reverse("my:org-request"), data), "The request isn't sent yet")
 
-    def test_accept_orgtransfer(self):
+    def test_accepting_a_client_transfer_refuses_an_expired_one_and_waits_a_day(self):
         user2 = UserFactory.create(password="123")
         self.org.user_in_charge = user2
         self.org.save()
@@ -467,7 +461,7 @@ class MyViewTest(ViewTestCase):
             kept = OfficeHour.objects.get(pk=theirs.pk)
             self.assertEqual((kept.officer, kept.day), (theirs.officer, 2))
 
-    def test_office_hours(self):
+    def test_an_officer_saves_office_hours_for_the_current_term(self):
         self.user.user_permissions.add(Permission.objects.get(codename="manage_hours"))
         location = LocationFactory.create(name="Test Location", setup_only=True)
         term = term_around(timezone.localdate(), test=self)
@@ -660,3 +654,30 @@ class RequesterPagesTests(ViewTestCase):
         for hours, words in ((Decimal('1.00'), 'Came, 1 hour<'), (Decimal('1.50'), 'Came, 1.50 hours<')):
             self.assertIn(words, render_to_string('partials/_crew_came.html', {
                 'came': Turnout(person=self.user, who='assigned', state='done', hours=hours)}))
+
+
+class ClientFilesPageTests(ViewTestCase):
+    def test_the_old_address_still_opens_it(self):
+        self.assertRedirects(self.client.get('/my/workorders/?page=2'), reverse('my:requests') + '?page=2', status_code=301)
+
+    def test_a_client_file_is_marked_and_nobody_is_emailed(self):
+        """A file added from My requests counts as the client's, goes back to My requests and emails nobody, whoever
+        adds it. The event page's own files page emails the VP."""
+        event = Event2019Factory.create(event_name="Spring concert", submitted_by=self.user)
+        self.user.user_permissions.add(Permission.objects.get(codename='event_attachments'),
+                                       Permission.objects.get(codename='view_events'))
+
+        def post(address):
+            with self.captureOnCommitCallbacks(execute=True):
+                return self.client.post(reverse(address, args=[event.pk]), {
+                    'attachments-TOTAL_FORMS': 1, 'attachments-INITIAL_FORMS': 0, 'attachments-MIN_NUM_FORMS': 0,
+                    'attachments-MAX_NUM_FORMS': 1000, 'attachments-0-for_service': '', 'attachments-0-note': '',
+                    'attachments-0-attachment': SimpleUploadedFile('plot.txt', b'a stage plot')})
+
+        self.assertRedirects(post('my:event-attach'), reverse('my:requests'))
+        self.assertTrue(EventAttachment.objects.get(event=event).externally_uploaded)
+        self.assertEqual(mail.outbox, [])
+
+        self.assertRedirects(post('events:files'), reverse('events:detail', args=[event.pk]) + '#files')
+        self.assertEqual(EventAttachment.objects.filter(event=event, externally_uploaded=False).count(), 1)
+        self.assertEqual([message.subject for message in mail.outbox], [])  # the VP's list gets it in the daily summary

@@ -42,9 +42,7 @@ from finance.tests import test_brf
 from finance.tests.test_books_import import ImportFixture, edited, emptied, exported
 from finance.tests.test_checks import workday
 from finance.tests.test_frrf import FormMixin
-from finance.tests.test_revenue_sources import CacheResetMixin
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, encumbrance, fund
+from finance.tests.util import CacheResetMixin, FinanceViewTestCase, category, encumbrance, fund
 
 
 def holding_more(raw, name, more=48 * 1024 * 1024):

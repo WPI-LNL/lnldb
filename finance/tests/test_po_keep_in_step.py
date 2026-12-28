@@ -16,8 +16,7 @@ from finance.models import Encumbrance, ParsedTransaction, TransactionStatus, Wo
 from finance.purchase_orders import CHANGED, RELEASE, apply_label
 from finance.tests import test_purchase_orders as base
 from finance.tests.test_purchase_orders import ROWS, PurchaseOrderTestCase, row
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund
+from finance.tests.util import FinanceViewTestCase, category, fund
 
 MEMO = 'Speaker road case, Road Case, (F.27.82)'
 

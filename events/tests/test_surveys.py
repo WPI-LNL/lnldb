@@ -17,11 +17,12 @@ from data.tests.util import ViewTestCase
 from events import jobs, surveys, workflow
 from events.live25 import LookupFailed
 from events.models import (Category, Event2019, EventGroup, EventKind, PostEventSurvey, SurveyAnswer, SurveyQuestion,
-                           SurveyResponse)
+                           SurveyResponse, BaseEvent)
 from events.states import State
 
-from .generators import (LeadFactory, Event2019Factory, OrgFactory, ServiceFactory, ServiceInstanceFactory,
-                         UserFactory)
+from .generators import (LeadFactory, Event2019Factory, OrgFactory, ServiceFactory, ServiceInstanceFactory, UserFactory,
+                         EventFactory)
+from .util import person
 
 DAY = datetime.timedelta(days=1)
 
@@ -124,7 +125,7 @@ class AnswerTests(ViewTestCase):
     def answers(self, score=3):
         return {'question_%d' % q.pk: score if q.is_rating else 'Thanks' for q in surveys.questions_for(self.event)}
 
-    def test_answering(self):
+    def test_answering_saves_each_answer_once(self):
         self.assertOk(self.client.get(self.url))
         self.assertContains(self.client.post(self.url, {}), 'required')
         self.assertRedirects(self.client.post(self.url, self.answers()), reverse('my:survey-success'))
@@ -176,7 +177,7 @@ class AnswerTests(ViewTestCase):
             self.assertContains(self.client.post(self.url, answers), 'already taken this survey')
         self.assertEqual(SurveyResponse.objects.count(), 1)
 
-    def test_who_may(self):
+    def test_the_requester_a_key_or_the_clients_people_may_answer(self):
         self.event.contact = UserFactory.create()
         self.event.save()
         self.assertEqual(self.client.get(self.url).status_code, 403)
@@ -195,7 +196,7 @@ class AnswerTests(ViewTestCase):
         self.client.post(self.url, self.answers())
         self.assertFalse(org.associated_users.exists())
 
-    def test_when(self):
+    def test_the_survey_opens_once_the_event_is_over_and_expires(self):
         for state, open_now in ((State.CLOSED, True), (State.REVIEWED, True), (State.CONFIRMED, False),
                                 (State.CANCELLED, False)):
             Event2019.objects.filter(pk=self.event.pk).update(state=state)
@@ -272,7 +273,7 @@ class ResultTests(ViewTestCase):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_posteventsurveyresults', 'view_events')))
         self.assertContains(self.client.get(reverse('survey-dashboard')), 'No survey answers in the past year.')
 
-    def test_dashboard(self):
+    def test_the_dashboard_counts_only_events_that_were_asked(self):
         past_event()
         # Never asked, so not in the response rate: the box is off, nobody to ask, canceled with its costs billed
         past_event(send_survey=False), past_event(contact=None), past_event(state=State.REVIEWED, costs_billed=True)
@@ -427,3 +428,58 @@ class OtherJobTests(TestCase):
         self.assertIn('Unpaid Gala', body)
         for other in ('Paid Gala,', 'Client Gala', 'Our Film', 'Far Gala', 'Asked Gala'):
             self.assertNotIn('- ' + other, body)
+
+
+class SurveyLastPageTests(ViewTestCase):
+    def test_thanks_and_a_way_out(self):
+        page = self.client.get(reverse('my:survey-success'))
+        self.assertContains(page, "Thank you!")
+        self.assertContains(page, 'href="mailto:lnl@wpi.edu"')
+
+
+class SurveyPlanTests(TestCase):
+    """What the event page says of the client's survey (``surveys.plan``), and that it agrees with the job that sends
+    it (``surveys.due``)."""
+
+    def kinds(self):
+        return EventKind.objects.get(name='Internal'), EventKind.objects.create(name='Gear hire', priced_by_gear=True)
+
+    def no_email(self):
+        """A requester with no address. A new account with none is given one, so it is taken away afterwards."""
+        requester = person()
+        requester.email = ''
+        requester.save()
+        return requester
+
+    def test_the_words(self):
+        internal, gear = self.kinds()
+        no_email = self.no_email()
+        for values, words in (
+                ({}, 'Will be sent'), ({'state': State.CONFIRMED}, 'Will be sent'), ({'days': 29}, 'Will be sent'),
+                ({'state': State.REVIEWED}, 'Will be sent'), ({'survey_sent': True}, 'Sent'),
+                ({'survey_sent': True, 'send_survey': False}, 'Sent'),
+                ({'state': State.CANCELLED}, 'Will not be sent'), ({'state': State.DECLINED}, 'Will not be sent'),
+                ({'state': State.REVIEWED, 'costs_billed': True}, 'Will not be sent'), ({'days': 31}, 'Will not be sent'),
+                ({'send_survey': False}, 'Will not be sent'), ({'lnl_own': True}, 'Will not be sent'),
+                ({'kind': internal}, 'Will not be sent'), ({'kind': gear}, 'Will not be sent'),
+                ({'kind': internal, 'contact': None}, 'Will not be sent'),
+                ({'contact': None}, 'Will not be sent: the requester has no email address'),
+                ({'contact': no_email}, 'Will not be sent: the requester has no email address')):
+            self.assertEqual(surveys.plan(past_event(**values)), words, values)
+        self.assertEqual(surveys.plan(EventFactory.create(event_name='An old show')), 'Will not be sent')
+
+    def test_it_says_will_be_sent_of_exactly_the_events_the_job_sends_to(self):
+        internal, gear = self.kinds()
+        no_email = self.no_email()
+        for values in ({}, {'days': 29}, {'days': 31}, {'state': State.REVIEWED}, {'state': State.CLOSED},
+                       {'state': State.CANCELLED}, {'state': State.DECLINED}, {'state': State.REVIEWED, 'costs_billed': True},
+                       {'send_survey': False}, {'survey_sent': True}, {'lnl_own': True}, {'kind': internal}, {'kind': gear},
+                       {'contact': None}, {'contact': no_email}):
+            event = past_event(**values)
+            self.assertEqual(surveys.plan(event) == 'Will be sent', surveys.due().filter(pk=event.pk).exists(), values)
+
+    def test_a_survey_that_is_switched_off_is_answered_without_reading_the_kind(self):
+        """The event page's own copy read the kind only for an event whose survey is on. This one keeps to that."""
+        event = BaseEvent.objects.get(pk=past_event(send_survey=False).pk)
+        with self.assertNumQueries(0):
+            self.assertEqual(surveys.plan(event), 'Will not be sent')

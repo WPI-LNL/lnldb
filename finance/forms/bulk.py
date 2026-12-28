@@ -42,21 +42,17 @@ class BulkSelectionForm(forms.Form):
     """
 
     # Optional so that submitting with nothing ticked reaches the view's
-    # "Nothing was selected" message. Required, it fails here instead and the
-    # Treasurer is told that a hidden field they have never seen is missing,
-    # and the view's own branch for it becomes unreachable.
+    # "Nothing was selected" message, not an error about a hidden field.
     selected = forms.CharField(widget=forms.HiddenInput, required=False)
 
     def __init__(self, *args, **kwargs):
         """
         Build the form, let the subclass finish it, then style what resulted.
 
-        The order is the point. :meth:`BulkReconcileForm.build_fields` swaps
-        the fund widget for a :class:`FundSourceSelect`, and a freshly
-        constructed widget carries none of the attributes set on the one it
-        replaced, so styling before that runs silently loses the class on the
-        one control that most needs it. Making it a hook means a subclass
-        cannot get that order wrong by forgetting to re-style.
+        Styling comes last because :meth:`BulkReconcileForm.build_fields`
+        swaps the fund widget for a :class:`FundSourceSelect`, and a new
+        widget has none of the old one's attributes. As a hook, a subclass
+        cannot get the order wrong.
         """
         super().__init__(*args, **kwargs)
         self.build_fields()
@@ -128,16 +124,13 @@ class BulkReconcileForm(BulkSelectionForm):
     """
     Reconcile a batch of queue rows that all take the same routing.
 
-    A monthly export arrives with a dozen Amazon supply orders on it, and every
-    one of them is Consumables out of Legacy. Answering the same
-    two questions twelve times is the work this page exists to remove, not the
-    work it exists to make.
+    Such as a dozen supply orders on one monthly export, every one Consumables
+    out of Legacy.
 
-    Deliberately expense-only. "The same settings" for money coming in means
-    "the same event", which is a different question with a different picker and
-    is rarely true of a batch; revenue rows in a selection are reported and left
-    alone rather than being quietly given expense routing that the database
-    would refuse anyway.
+    Expense only: the same routing for money coming in would mean the same
+    event, which is rarely true of a batch. Revenue rows in a selection are
+    reported and left alone, since the database would refuse expense routing
+    on them.
     """
     # Required for the same reason ReconcileForm requires it: an expense that
     # does not say where the money came from is not reconciled, it is filed.
@@ -186,11 +179,10 @@ class BulkReconcileForm(BulkSelectionForm):
         """
         Fund and FR line are a pair, and the bar has to say so itself.
 
-        The view validates every row it writes, so a mismatched pair would be
-        caught, but as the same refusal repeated once per selected line, with
-        the fix being a field on a bar that has already been dismissed. Said
-        here it is one error against the box to change, before anything is
-        written. The rules are ParsedTransaction.clean()'s, worded as
+        The view validates every row it writes, but would repeat the refusal
+        once per line; said here, it is one error against the box to change,
+        before anything is written. The rules are ParsedTransaction.clean()'s,
+        worded as
         BaseAllocationForm._check_fund_and_fr_line words them, and the line has
         to be on the request chosen beside it, as on a queue row.
         """
@@ -224,15 +216,12 @@ class BulkEncumbranceForm(BulkSelectionForm):
     """
     Draw one encumbrance down across a whole selection of queue rows.
 
-    The case this exists for: a single encumbrance is written for a job, and
-    Workday then delivers it as ten separate invoice lines. Matching them one
-    at a time works (the encumbrance survives each draw) but it is the same
-    ten-times-over interaction the bulk bar exists to remove, and the balance to
-    keep track of between clicks is the thing most likely to be got wrong.
+    For an encumbrance written for a job that Workday delivers as ten invoice
+    lines, which could also be matched one at a time (the encumbrance
+    survives each draw).
 
-    No routing fields, unlike :class:`BulkReconcileForm`: the answer to "where
-    does this money go" is already written on the encumbrance, and asking it
-    again here would let a bulk action contradict the thing it is drawing from.
+    No routing fields, unlike :class:`BulkReconcileForm`: the routing is on
+    the encumbrance, and asking again would let a bulk action contradict it.
     """
     encumbrance = OpenEncumbranceChoiceField(
         queryset=ParsedTransaction.objects.none(), required=False,

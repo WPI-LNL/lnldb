@@ -117,7 +117,7 @@ rather than alphabetically.
 ``test_books_import``
     Loading a books file: it comes back the same, into empty books only, and
     the file kept from each format version in ``tests/books/`` still loads.
-``test_books_pinned``
+``test_books_totals``
     What the export and import say and write that no other test read: every
     control figure in ``totals.csv``, the hash each logs, and the import's
     words for a file it can only partly take.
@@ -130,9 +130,19 @@ rather than alphabetically.
 
 **Edge cases, by area**
 
-``test_s6_books``, ``test_s6_figures``, ``test_s6_imports``, ``test_s6_purchase_orders``, ``test_s6_suggestions``
-    Damaged books files, figures that must agree between pages, Workday
-    exports, purchase orders and encumbrances, and the suggesters.
+``test_books_import_edges``
+    Damaged books files, history a second import must not double, and a time
+    written without its zone.
+``test_figures_agree``
+    Figures and names that have to agree from one finance page to the next.
+``test_importer_edges``
+    Workday exports at their edges: amounts, minus signs, the fiscal year's
+    last and first day, and who may take a line out again.
+``test_po_edges``
+    Purchase orders and encumbrances at their edges.
+``test_suggestion_edges``
+    The suggesters, the checks, the filter bar and the multi-bill invoice,
+    each in a case nothing else reached.
 ``test_billing_edges``, ``test_form_edges``, ``test_queue_edges``
     The billing pages, the forms and the queue given what nobody sends on
     purpose.
@@ -241,5 +251,7 @@ rather than alphabetically.
     handed ``None`` or a non-numeric value.
 
 ``util``
-    Shared fixtures and builders. Not a test module.
+    Shared fixtures and builders, among them ``FinanceViewTestCase``,
+    ``CacheResetMixin`` and the billing page's ``show``, ``bill`` and
+    ``multibill``. Not a test module.
 """

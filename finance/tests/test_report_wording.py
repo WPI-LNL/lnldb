@@ -20,8 +20,8 @@ from finance.reports import (Period, budget_report_form, event_report, fr_report
 from finance.tests import test_brf
 from finance.tests import test_reports as fixtures
 from finance.tests.test_balances import checkpoint, filed, line
-from finance.tests.test_revenue_sources import CacheResetMixin, make_request, reimburse, spend, take_back
-from finance.tests.util import category, fund
+from finance.tests.test_revenue_sources import make_request, reimburse, spend, take_back
+from finance.tests.util import CacheResetMixin, category, fund
 
 TODAY = datetime.date(2026, 10, 1)
 

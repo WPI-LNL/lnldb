@@ -1,4 +1,4 @@
-/* Site-wide behavior shared by every page. Each part has a heading below: color mode, chart colors, printing, tabs kept
+/* Site-wide behavior shared by every page. Each part has a heading below: color mode, chart colors, the helpers page scripts share, printing, tabs kept
    across reloads, the find box, search's drop-down, the Columns menu, menus of tick boxes, Markdown boxes, Cancel
    beside Save, phone numbers, pickers, dates and times, the confirmation dialog, a form sent once, forms in parts, a
    form sent back, an email's preview, a row of tabs that scrolls sideways, a document just made, a tag's note and names
@@ -62,6 +62,50 @@
         return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     }
     window.lnlCssVar = cssVar;
+
+    /* ---- Helpers the page scripts share ------------------------------------
+       Set as soon as this file runs, so a deferred page script after it can use them at once. A script that runs
+       before it (a form's media, drawn without defer) reads them only once the page is loaded. */
+
+    /* A figure as the site writes it: $0 for nothing, and parentheses below zero. cents: the amount is in cents.
+       whole: no cents shown. locale: toLocaleString's, the browser's when left out. */
+    window.lnlMoney = function (amount, options) {
+        var opts = options || {};
+        var n = Number(amount) / (opts.cents ? 100 : 1);
+        if (!n) { return '$0'; }
+        var body = '$' + Math.abs(n).toLocaleString(opts.locale, opts.whole ? {maximumFractionDigits: 0}
+            : {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        return n < 0 ? '(' + body + ')' : body;
+    };
+
+    /* What is typed in an amount box, in whole cents and without its sign, or 0 when it isn't a number. Integer
+       cents, so 0.1 + 0.2 adds up. */
+    window.lnlCents = function (value) {
+        var n = parseFloat(value);
+        return isNaN(n) ? 0 : Math.abs(Math.round(n * 100));
+    };
+
+    /* The time of day, as "3:05 PM". */
+    window.lnlClockTime = function (when) {
+        return new Date(when).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
+    };
+
+    /* The page's form token, for a request sent from a script. */
+    window.lnlCsrf = csrfToken;
+
+    /* A shift-click on a tick box in a list ticks or clears every box from the one clicked before to this one, as a
+       spreadsheet does. Gives back the box to remember as the one clicked before. */
+    window.lnlShiftRange = function (boxes, last, box, shift) {
+        if (shift && last && last !== box) {
+            var list = Array.prototype.slice.call(boxes);
+            var start = list.indexOf(last);
+            var end = list.indexOf(box);
+            list.slice(Math.min(start, end), Math.max(start, end) + 1).forEach(function (each) {
+                each.checked = box.checked;
+            });
+        }
+        return box;
+    };
 
     window.lnlThemeCharts = function () {
         if (!window.Chart) { return; }

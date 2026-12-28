@@ -17,7 +17,7 @@ from finance.importers import MONEY_LIMIT, import_workday_export, parse_decimal
 from finance.models import PurchaseOrderLine, WorkdayTransaction, fiscal_year_for
 from finance.tests.test_budgets import workday
 from finance.tests.test_importers import HEADER, upload
-from finance.tests.test_views import FinanceViewTestCase
+from finance.tests.util import FinanceViewTestCase
 
 ROW = ('%s,0.00,0.00,%s,Supplier Invoice: 27000001-SINV,Acme Stage Supply,,Journal 1,Gaff tape,,810-FD Agency,'
        '1125-CC Student Clubs,71100:Supplies,Supplies,,,226-AG Lens & Light Club,920 Agencies')

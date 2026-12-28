@@ -21,8 +21,7 @@ from finance.models import (BudgetCategory, FRLineItem, FundingKind, FundingRequ
                             ParsedTransaction, TransactionStatus, WorkdayTransaction)
 from finance.reports import REPORTS, as_csv, budget_report_form
 from finance.tests.test_frrf import attach, jpeg
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import WEASYPRINT_DRAWS, blank_page, category, fund
+from finance.tests.util import FinanceViewTestCase, WEASYPRINT_DRAWS, blank_page, category, fund
 
 MAIN = '226-AG Lens & Light Club'
 

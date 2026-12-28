@@ -27,11 +27,10 @@ from finance.models import (Billing, BudgetCategory, Encumbrance, FRLineItem, Fu
 from finance.reports import REPORTS
 from finance.tests.test_balances import account
 from finance.tests.test_billing import multibill as priced_multibill, priced_event
-from finance.tests.test_billing_page import bill, days_ago, multibill, show
 from finance.tests.test_bill_payments import payment
 from finance.tests.test_budgets import day, year, yy, make_budget, workday
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import blank_page, category, fund, revenue_source
+from finance.tests.util import (FinanceViewTestCase, bill, blank_page, category, days_ago, fund, multibill,
+                                revenue_source, show)
 
 TOMORROW = timezone.localdate() + datetime.timedelta(days=1)
 

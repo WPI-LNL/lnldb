@@ -277,7 +277,7 @@ class BulkCreateForm(forms.Form):
     auto_approve = forms.BooleanField(label="Confirm them now", initial=True, required=False)
 
 
-class DateEntryFormSetBase(forms.Form):
+class WeekForm(forms.Form):
     """Step two: one week, Monday to Sunday, by its Saturday. A film, read as ``projection.film_showings.new_run`` reads it, or
     nothing (or ``TBD``) for a title not known yet, and a tick for each day it is shown, the days chosen in step one
     that are within its dates to start."""

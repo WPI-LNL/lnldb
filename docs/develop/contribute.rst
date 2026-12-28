@@ -99,55 +99,46 @@ cases used to check a couple of our more typical views:
 
 .. code-block:: python
 
-    from data.tests.util import ViewTestCase
     from django.core.files.uploadedfile import SimpleUploadedFile
-    from django.contrib.auth.models import Permission
-    from django.urls.base import reverse
+    from django.urls import reverse
     from django.utils import timezone
+
+    from data.tests.util import ViewTestCase, grant
+
     from . import models
-    from meetings.models import mtg_attachment_file_name
+
 
     class MeetingsViewTest(ViewTestCase):
         def setUp(self):
-            super(MeetingsViewTest, self).setUp()  # Always include a call to super to take full advantage of the ViewTestCase class
+            super().setUp()  # signs in self.user, who has no permissions yet
             self.meeting_type1 = models.MeetingType.objects.create(name='Exec')
             self.meeting = models.Meeting.objects.create(datetime=timezone.now(), meeting_type=self.meeting_type1)
             self.meeting2 = models.Meeting.objects.create(datetime=timezone.now(), meeting_type=self.meeting_type1)
-            path = models.mtg_attachment_file_name(self, "TotallyAFile.png")
-            f = SimpleUploadedFile(path, b"some content")
-            self.attachment = models.MtgAttachment.objects.create(name="Attachment1", file=f, author=self.user, meeting=self.meeting)
+            f = SimpleUploadedFile("TotallyAFile.png", b"some content")
+            self.attachment = models.MtgAttachment.objects.create(name="Attachment1", file=f, author=self.user,
+                                                                  meeting=self.meeting)
 
-        def test_viewattendance(self):
-            # By default, should not have permission to view attendance
+        def test_the_meeting_page_takes_view_mtg_attendance(self):
             self.assertOk(self.client.get(reverse("meetings:detail", args=[self.meeting.pk])), 403)
 
-            permission = Permission.objects.get(codename="view_mtg_attendance")
-            self.user.user_permissions.add(permission)
+            grant(self.user, "view_mtg_attendance")
 
             self.assertOk(self.client.get(reverse("meetings:detail", args=[self.meeting.pk])))
 
-        def test_modify_att(self):
-            # By default, should not have permission to modify attachments
+        def test_editing_a_file_takes_edit_mtg(self):
             self.assertOk(self.client.get(reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk])), 403)
 
-            permission = Permission.objects.get(codename="edit_mtg")
-            self.user.user_permissions.add(permission)
-
             # The meeting's page, where it goes next, takes view_mtg_attendance
-            permission = Permission.objects.get(codename="view_mtg_attendance")
-            self.user.user_permissions.add(permission)
+            grant(self.user, "edit_mtg", "view_mtg_attendance")
 
             self.assertOk(self.client.get(reverse("meetings:att-edit", args=[self.meeting.pk, self.attachment.pk])))
 
             # A file of another meeting is refused
             self.assertOk(self.client.get(reverse("meetings:att-edit", args=[self.meeting2.pk, self.attachment.pk])), 403)
 
-            path = models.mtg_attachment_file_name(self, "TotallyAFile.png")
-            f = SimpleUploadedFile(path, b"some content")
             valid_data = {
                 "name": "Test File",
-                "file": f,
-                "private": True,
+                "file": SimpleUploadedFile("TotallyAFile.png", b"some content"),
                 "submit": "Submit"
             }
 
@@ -156,9 +147,9 @@ cases used to check a couple of our more typical views:
                 reverse("meetings:detail", args=[self.meeting.pk]) + "#attachments"
             )
 
-From the top: ``ViewTestCase`` is our test case for views, with shortcuts. ``SimpleUploadedFile`` stands in for an
-uploaded file. ``Permission`` lets a test check that only users with the right permission get in. Dates come from
-``timezone``, not ``datetime``, so none of them are naive.
+From the top: ``ViewTestCase`` is our test case for views, with shortcuts, and ``grant(user, *codenames)`` gives a user
+permissions by codename. ``SimpleUploadedFile`` stands in for an uploaded file. Dates come from ``timezone``, not
+``datetime``, so none of them are naive.
 
 ``setUp()`` makes the objects the tests share, and calls ``super()``: ``ViewTestCase.setUp()`` makes a user
 (``self.user``) and logs them in, which every permission test needs.
@@ -177,7 +168,7 @@ five rows than with two.
 .. code-block:: python
 
     def test_more_clients_take_no_more_queries(self):
-        self.user.user_permissions.add(Permission.objects.get(codename="view_org"))
+        grant(self.user, "view_org")
 
         def clients(n):
             for _ in range(n):

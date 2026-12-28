@@ -31,9 +31,7 @@ from events.tests.generators import OrgFactory
 from finance import billing
 from finance.models import FinanceSettings, NoBillNeeded, RuleOverride
 from finance.tests.test_bill_payments import filed, payment, recorded
-from finance.tests.test_billing_page import bill, days_ago, multibill, show
-from finance.tests.test_revenue_sources import CacheResetMixin
-from finance.tests.test_views import FinanceViewTestCase
+from finance.tests.util import CacheResetMixin, FinanceViewTestCase, bill, days_ago, multibill, show
 
 
 def waiting_on_approval(event, days, amount='500.00'):

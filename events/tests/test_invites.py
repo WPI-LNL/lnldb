@@ -1,5 +1,6 @@
 """A crew member's calendar entries (events.invites): each rule in docs/plans/crew-invites.md."""
 import datetime
+from email.message import Message
 from unittest import mock
 
 from django.contrib.auth.models import Permission
@@ -10,19 +11,15 @@ from django.utils import timezone
 
 from accounts.models import UserPreferences
 from data.tests.util import ViewTestCase
-from events import crew, groups, invites
+from events import crew, groups, invites, making
 from events.cal import generate_ics
 from events.models import BaseEvent, CalendarFollow, CrewInvite, EventGroup, EventOccurrence, EventRules
 from events.states import State
 
 from .generators import Event2019Factory, OrgFactory, UserFactory, crew_row
+from .util import DAY, day, person
 
 HOUR = datetime.timedelta(hours=1)
-
-
-def day(n, hour=0):
-    """A local time n days from now, on the hour."""
-    return (timezone.localtime() + datetime.timedelta(days=n)).replace(hour=hour, minute=0, second=0, microsecond=0)
 
 
 def not_the_first_run():
@@ -296,3 +293,21 @@ class FollowTests(ViewTestCase):
 
     def test_the_old_download_is_gone(self):
         self.assertEqual(self.client.get('/db/events/%d/download/ics/' % self.event.pk).status_code, 404)
+
+
+class InviteOfANewEventTests(TestCase):
+    def test_its_times_are_in_utc(self):
+        """A file written with local times would name a time zone it doesn't describe."""
+        CrewInvite.objects.create(person=UserFactory.create(), uid='old@lnldb', summary='Old', sent='',
+                                  start=timezone.now(), end=timezone.now())  # not the quiet first run
+        group = EventGroup.objects.create(name='Spring Weekend')
+        crew_row(group=group, person=person(email='crew@example.com'))
+        start = timezone.make_aware(datetime.datetime(2031, 7, 16, 17, 0))
+        event = Event2019Factory.create(datetime_start=start, datetime_end=start + DAY / 8, state='confirmed')
+        making.settle(event, UserFactory.create(), group)
+        mail.outbox = []
+        invites.send()
+        message, = mail.outbox
+        invite, = [part.get_payload(decode=True) for part in message.attachments if isinstance(part, Message)]
+        self.assertIn(b'DTSTART:20310716T210000Z', invite)
+        self.assertIn(b'DTEND:20310717T000000Z', invite)

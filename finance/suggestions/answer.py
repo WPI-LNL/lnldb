@@ -45,8 +45,7 @@ def suggest_all(txn, rules=None, candidates=None):
     """
     Everything the ingestion queue needs for one bank line, in one call.
 
-    The memo is parsed once here and handed down, because most of the
-    suggesters below read it and it is the same sentence every time.
+    The memo is parsed once here and handed to the suggesters that read it.
 
     ``rules`` lets the queue load the rule table once for the whole page
     instead of per row, and ``candidates`` (a :class:`Candidates` of the
@@ -76,9 +75,8 @@ def suggest_all(txn, rules=None, candidates=None):
     # and, through the line or the request's awards, the spend category.
     funding_request, fr_line = suggest_funding_request(txn, fields=fields)
 
-    # A number the memo quotes that lnldb has never heard of. Worth saying out
-    # loud: either the request has not been entered yet or the memo is wrong,
-    # and both are things to fix before this line is filed anywhere. When the
+    # A number the memo quotes that lnldb lacks: either the request has not
+    # been entered or the memo is wrong, so the row says so. When the
     # same number exists under another body's letter, that request is offered
     # as the likely typo, unless the number is a closed request's.
     unmatched = fields.reference if (fields.reference and funding_request is None) else ''
@@ -339,8 +337,8 @@ def lookups_for_form(suggestions):
     """
     ``{form field: Suggestion}`` for the answers a form may fill in.
 
-    This is the whole of what the reconciliation form is allowed to pre-select;
-    see the module docstring for why a guess is deliberately not here.
+    The only answers the reconciliation form fills in; a guess is never one
+    (see the package docstring).
     """
     out = {}
     for key in SUGGESTED_FIELDS:

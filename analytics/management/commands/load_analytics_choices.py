@@ -23,8 +23,10 @@ from events.models import ClientCategory, Organization
 #: What the file calls each type, and what a category counts as. The last says nothing, so its clients are left alone.
 TYPES = {'Student organization': 'student_org', 'Department': 'department', 'External': 'external',
          "LNL's own": 'internal', "Can't be placed": None}
-#: What older files call two kinds of charge.
-KINDS = {'Rented in': 'Sub-rentals', 'Hired in': 'Sub-rentals', 'LNL gear rented out': "LNL's gear rented out"}
+#: What older files call two kinds of charge, by the purpose of the kind they mean, so a kind renamed in the admin still
+#: matches. Any other kind is found by its name.
+KINDS = {'Rented in': ChargeKind.Purpose.HIRED, 'Hired in': ChargeKind.Purpose.HIRED,
+         'LNL gear rented out': ChargeKind.Purpose.OWN_GEAR}
 
 
 class Command(BaseCommand):
@@ -99,7 +101,10 @@ class Command(BaseCommand):
         column = 'event_pattern' if row.get('match_on') == 'event' else 'pattern'
         if ChargeRule.objects.filter(**{column: row['pattern']}).exists():
             return False
-        kind = ChargeKind.objects.filter(name=KINDS.get(row['kind'], row['kind'])).first()
+        if row['kind'] in KINDS:
+            kind = ChargeKind.objects.filter(purpose=KINDS[row['kind']]).first()
+        else:
+            kind = ChargeKind.objects.filter(name=row['kind']).first()
         if kind is None:
             raise CommandError('No such kind of charge: %s.' % row['kind'])
         rule = ChargeRule(order=row.get('priority', 100), kind=kind, notes=row.get('notes', '')[:200],

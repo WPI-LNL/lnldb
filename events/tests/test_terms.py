@@ -7,6 +7,7 @@ from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
+from django.test import TestCase
 
 from data.tests.util import ViewTestCase
 from events import terms
@@ -15,6 +16,7 @@ from events.models import Term
 from .generators import Event2019Factory
 
 D = datetime.date
+UTC = datetime.timezone.utc
 
 
 class TermTests(ViewTestCase):
@@ -155,3 +157,30 @@ class TermTests(ViewTestCase):
             for day in (D(2026, 10, 12), D(2027, 3, 8), D(2026, 12, 18)):
                 terms.term_for(day)
         self.assertLessEqual(worked.call_count, 1)
+
+
+class TermCodeTests(TestCase):
+    def setUp(self):
+        terms.forget()
+        self.addCleanup(terms.forget)
+
+    def test_a_term_row_and_its_period_are_written_the_same(self):
+        for letter, year, code in (('A', 2026, 'A26'), ('C', 2027, 'C27'), ('E1', 2027, 'E1-27'), ('E2', 2105, 'E2-05')):
+            self.assertEqual((Term(term=letter, year=year).code, terms.code_of(letter, year)), (code, code))
+        self.assertEqual([str(row) for row in Term.objects.all()], [period.code for period in terms.periods()])
+
+    def test_a_moment_counts_by_its_day_where_lnl_is(self):
+        """Migration 0079 seeds 2026 to 2027: 10 PM on New Year's Eve is still B-Term, though the stored time is the
+        next day's."""
+        self.assertEqual(terms.term_for(datetime.datetime(2027, 1, 1, 3, 0, tzinfo=UTC)).code, 'B26')
+        self.assertEqual(terms.term_for(datetime.datetime(2027, 1, 1, 6, 0, tzinfo=UTC)).code, 'C27')
+        self.assertEqual(terms.term_for(D(2027, 1, 1)).code, 'C27')
+
+    def test_a_code_and_the_year_before_find_the_same_periods(self):
+        b26 = terms.term_for(D(2026, 11, 2))
+        self.assertEqual(terms.days_of(' b26 '), (b26.first, b26.last))
+        self.assertEqual(terms.days_of('E1-27'), terms.days_of('E127'))
+        self.assertIsNone(terms.days_of('B25'))
+        self.assertIsNone(terms.days_of(None))
+        self.assertEqual(terms.year_before(terms.Period('B', 2027, D(2027, 10, 25), D(2027, 12, 31))), b26)
+        self.assertIsNone(terms.year_before(b26))

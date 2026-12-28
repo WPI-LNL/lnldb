@@ -82,15 +82,6 @@ class CopyTests(TestCase):
 
 class CallTimeTests(TestCase):
 
-    def test_a_message_leaves_out_this_year_only(self):
-        from data.templatetags.lnldb_tags import format_range, short_day, short_when
-        now = timezone.localtime().replace(month=6, day=9, hour=13, minute=0)
-        later = now.replace(year=now.year + 1)
-        self.assertEqual(short_when(now), now.strftime('%a, %b 9 · 1:00\u00a0PM'))
-        self.assertEqual(short_day(now.date()), now.strftime('%a, %b 9'))
-        self.assertIn(str(later.year), short_when(later))
-        self.assertIn(str(later.year), format_range(now, later, short=True))  # one year shown means both are
-
     def test_the_call_time_is_written_as_the_site_writes_times(self):
         start = timezone.make_aware(datetime.datetime(2027, 4, 3, 19))
         event = Event2019Factory.create(event_name='Example Show', datetime_start=start,

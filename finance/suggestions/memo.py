@@ -2,9 +2,8 @@
 Reading the Workday memo: the request number, the line and the description
 the Treasurer wrote into it.
 
-The single richest thing in a Workday export, because LNL writes it rather
-than Workday. Everything here is about getting the three fields back out of
-it without ever insisting they are there.
+LNL writes the memo, not Workday, so it says the most about a line. Nothing
+here insists the fields are there.
 """
 import re
 
@@ -122,9 +121,7 @@ def parse_memo(text):
 
         Velcro restock, consumables, (A.27.16)
 
-    Nothing insists on it, and the parser is written so that a memo which does
-    not follow it degrades to "the whole thing is the description" rather than
-    to nonsense. Three real shapes, all handled:
+    A memo that does not follow it is read as all description. Three shapes:
 
     * the full format above, which yields all three fields;
     * a description with the request number written into it
@@ -185,16 +182,13 @@ def suggest_description(txn):
     """
     What LNL said this line was for, in their own words, or ``''``.
 
-    The first field of the memo, which is what the house format puts first:
-    "Velcro restock", not "Velcro restock, consumables, (A.27.16)". The routing
-    that follows it is about to be recorded in its own columns, and repeating
-    it in prose is how a description column stops being read.
+    The first field of the memo: "Velcro restock", not "Velcro restock,
+    consumables, (A.27.16)". The routing after it is recorded in its own
+    columns.
 
-    Empty when the memo is empty, deliberately, and callers that need a label
-    whatever happens fall back themselves. Reaching for the payee here would
-    put "B&H Photo" in a Description column on a row that already says B&H
-    Photo, and, worse, would make a blank spare row on the split page look
-    like one somebody had filled in.
+    Empty when the memo is empty; a caller that needs a label falls back
+    itself. Not the payee: it is already on the row, and it would make a blank
+    spare row on the split page look filled in.
 
     Cut to the 255 characters a description holds: a memo can be longer, and
     the entry it is copied onto would be refused.

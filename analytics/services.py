@@ -15,13 +15,13 @@ from finance.models import ZERO, dollars, fiscal_year_for
 from finance.reports import Column, short_year
 
 from . import charts
-from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, FEE, HEAT, LINES, MONEY, MOST, NO_TERM, OTHER, PER, STACKED,
-                     VALUE_NOTES, YEARS, Answer, Chart, Choice, Select, Series, columns, counting_for, drop_empty_no_term,
+from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, FEE, HEAT, LINES, MONEY, MOST, NO_TERM, OTHER, PER, RENTAL_FEE,
+                     STACKED, VALUE_NOTES, YEARS, Answer, Chart, Choice, Select, Series, columns, counting_for, drop_empty_no_term,
                      during, in_years, picked, tile, with_other, year_labels, year_spans)
 
 TITLE = 'Services'
 #: The parts of a year's work that are no category's services.
-EXTRAS, RENTAL_FEE = 'Extras', 'Rental fee'
+EXTRAS = 'Extras'
 #: What the discount from before price lists had any is called. It is a rule in code and has no name on file.
 ORIGINAL = 'Original 15% discount'
 #: What *Fees and discounts* counts.

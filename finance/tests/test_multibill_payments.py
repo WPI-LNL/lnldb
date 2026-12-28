@@ -34,10 +34,7 @@ from finance.models import (Billing, FRLineItem, FundingRequest, MultiBilling, P
                             TransactionStatus)
 from finance.suggestions import EXPORT, GUESS, MEMO, suggest_all
 from finance.tests.test_bill_payments import filed, payment
-from finance.tests.test_billing_page import show
-from finance.tests.test_revenue_sources import CacheResetMixin
-from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import fund, revenue_source
+from finance.tests.util import CacheResetMixin, FinanceViewTestCase, fund, revenue_source, show
 
 PAID_IN = datetime.date(2025, 10, 15)
 

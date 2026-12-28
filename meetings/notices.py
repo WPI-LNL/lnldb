@@ -51,6 +51,7 @@ def already_out(user, meetings, says, link):
     for send in AnnounceSend.objects.filter(
             announce__meeting__in=[meeting for meeting in meetings if meeting.endtime >= timezone.now()],
             sent_success=True).select_related('announce__meeting__meeting_type', 'announce__email_to').order_by('pk'):
+        # A dict keyed by list name keeps each list once, in the order it was sent to.
         went.setdefault(send.announce.meeting, {})[send.announce.email_to.name] = True
     return [format_html(
         'The notice for the {} meeting on {} already went to {}. {}{}', meeting.meeting_type, day(meeting.datetime),

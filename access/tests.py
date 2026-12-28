@@ -2,6 +2,7 @@
 temp IDs and cards, and the lockbox. Every name, ID and ring here is invented."""
 import datetime
 import io
+from types import SimpleNamespace
 
 import openpyxl
 from django.contrib.auth.models import Group, Permission
@@ -13,7 +14,7 @@ from django.utils import timezone
 from reversion.models import Version
 
 from accounts.models import UserPreferences
-from data.tests.util import ViewTestCase
+from data.tests.util import ViewTestCase, grant
 from events.models import BaseEvent
 from events.states import State
 from events.tests.generators import Event2019Factory, LeadFactory, UserFactory
@@ -82,6 +83,12 @@ class SuggestedEndTests(TestCase):
         self.assertIsNone(suggest_end([self.graduation, self.never], self.student, TODAY))
         self.assertIsNone(suggest_end([self.typed], self.student, TODAY))
 
+    def test_a_class_year_no_date_can_hold_suggests_nothing(self):
+        member = reason('Member', AccessReason.GRADUATION, month=5, day=31)
+        today = datetime.date(2030, 4, 1)
+        suggested = [member.suggest_end(SimpleNamespace(class_year=year), today) for year in (None, 2031, 9999, 20310)]
+        self.assertEqual(suggested, [None, datetime.date(2031, 5, 31), datetime.date(9999, 5, 31), None])
+
 
 class AccessPageTests(ViewTestCase):
     def setUp(self):
@@ -95,10 +102,6 @@ class AccessPageTests(ViewTestCase):
         self.person = UserFactory.create(is_superuser=False, first_name='Pat', last_name='Example', class_year=2032,
                                          student_id=123456789)
 
-    def grant(self, *codenames):
-        self.user.user_permissions.add(*Permission.objects.filter(content_type__app_label='access',
-                                                                  codename__in=codenames))
-
     def add(self, level=None, reasons=None, ends='', **values):
         level = (level or self.board).pk
         data = {'person': self.person.pk, 'take_%d' % level: 'on', 'ends_%d' % level: ends,
@@ -110,43 +113,43 @@ class AccessPageTests(ViewTestCase):
     def test_the_list_needs_view_access_and_the_wpi_id_change_access(self):
         Access.objects.create(person=self.person, level=self.office, ends=TODAY)
         self.assertOk(self.client.get(reverse('access:list')), 403)
-        self.grant('view_access')
+        grant(self.user, 'view_access')
         page = self.client.get(reverse('access:list'))
         self.assertContains(page, 'Pat Example')
         self.assertNotContains(page, '123456789')
-        self.grant('change_access')
+        grant(self.user, 'change_access')
         self.assertContains(self.client.get(reverse('access:list')), '123456789')
 
     def test_adding_needs_add_access(self):
-        self.grant('view_access')
+        grant(self.user, 'view_access')
         self.assertOk(self.add(), 403)
         self.assertFalse(Access.objects.exists())
 
     def test_a_blank_end_date_is_suggested(self):
-        self.grant('view_access', 'add_access')
+        grant(self.user, 'view_access', 'add_access')
         self.assertEqual(self.add(reasons=[self.former]).status_code, 302)
         self.assertEqual(Access.objects.get().ends, datetime.date(2032, 5, 31))
 
     def test_a_reason_that_cant_suggest_needs_a_typed_date(self):
-        self.grant('view_access', 'add_access')
+        grant(self.user, 'view_access', 'add_access')
         page = self.add(reasons=[self.typed])
         self.assertContains(page, 'Type an end date')
         self.assertFalse(Access.objects.exists())
         self.assertEqual(self.add(reasons=[self.typed], ends='2030-06-01').status_code, 302)
 
     def test_only_a_reason_that_never_ends_leaves_it_blank(self):
-        self.grant('view_access', 'add_access')
+        grant(self.user, 'view_access', 'add_access')
         self.assertEqual(self.add(reasons=[self.never]).status_code, 302)
         self.assertIsNone(Access.objects.get().ends)
 
     def test_one_row_per_person_and_level(self):
-        self.grant('view_access', 'add_access')
+        grant(self.user, 'view_access', 'add_access')
         self.add(reasons=[self.former])
         self.assertEqual(self.add(reasons=[self.former]).status_code, 200)
         self.assertEqual(Access.objects.count(), 1)
 
     def test_first_whose_then_several_levels_at_once(self):
-        self.grant('view_access', 'add_access')
+        grant(self.user, 'view_access', 'add_access')
         self.assertContains(self.client.get(reverse('access:new')), 'value="Next"')
         for odd in ('abc', '²', ''):  # no one's number: asked again
             self.assertContains(self.client.get(reverse('access:new'), {'person': odd}), 'value="Next"')
@@ -166,19 +169,19 @@ class AccessPageTests(ViewTestCase):
         self.assertContains(self.client.get(reverse('access:new'), {'person': self.person.pk}), 'ended May 31, 2020')
 
     def test_with_no_levels_set_up_it_says_so(self):
-        self.grant('view_access', 'add_access')
+        grant(self.user, 'view_access', 'add_access')
         AccessLevel.objects.all().delete()
         url, link = '%s?person=%d' % (reverse('access:new'), self.person.pk), reverse('admin:access_accesslevel_add')
         page = self.client.get(url)
         self.assertContains(page, 'There are no access levels')
         self.assertNotContains(page, 'every level')
         self.assertNotContains(page, link)
-        self.grant('add_accesslevel')
+        grant(self.user, 'add_accesslevel')
         type(self.user).objects.filter(pk=self.user.pk).update(is_staff=True)
         self.assertContains(self.client.get(url), link)
 
     def test_more_levels_ask_the_database_no_more(self):
-        self.grant('view_access', 'add_access')
+        grant(self.user, 'view_access', 'add_access')
 
         def add(n):
             for _ in range(n):
@@ -192,7 +195,7 @@ class AccessPageTests(ViewTestCase):
                              ['Advisor', 'Current Exec', 'Former Exec', 'Interim'])
 
     def test_longer_lists_ask_the_database_no_more(self):
-        self.grant('view_access', 'change_access')
+        grant(self.user, 'view_access', 'change_access')
 
         def more(n):
             for _ in range(n):
@@ -207,7 +210,7 @@ class AccessPageTests(ViewTestCase):
                 self.assertQueriesHold(reverse('access:' + name), more)
 
     def test_the_temp_id_level_is_only_given_through_temp_ids(self):
-        self.grant('view_access', 'add_access')
+        grant(self.user, 'view_access', 'add_access')
         TempIDSettings.objects.update_or_create(pk=1, defaults={'level': self.office})
         page = self.client.get(reverse('access:new'), {'person': self.person.pk})
         self.assertEqual([row['level'] for row in page.context['form'].rows], [self.board])
@@ -215,7 +218,7 @@ class AccessPageTests(ViewTestCase):
         self.assertFalse(Access.objects.filter(level=self.office).exists())
 
     def test_an_unticked_level_with_a_reason_or_date_is_not_dropped_quietly(self):
-        self.grant('view_access', 'add_access')
+        grant(self.user, 'view_access', 'add_access')
         page = self.add(**{'ends_%d' % self.office.pk: '2031-01-01'})
         self.assertContains(page, 'Tick Office Group to add it')
         self.assertFalse(Access.objects.exists())
@@ -230,7 +233,7 @@ class AccessPageTests(ViewTestCase):
         """Requested isn't offered: a row added that way is on no request, so nothing could mark it done or refused."""
         from .forms import AddAccessForm
         self.assertEqual([status for status, _ in AddAccessForm.LEVEL_STATUSES], [Access.TO_REQUEST, Access.ACTIVE])
-        self.grant('view_access', 'add_access')
+        grant(self.user, 'view_access', 'add_access')
         page = self.add(status=Access.REQUESTED)  # refused: the page comes back and says so
         self.assertContains(page, 'Select a valid choice.')
         self.assertFalse(Access.objects.exists())
@@ -242,7 +245,7 @@ class AccessPageTests(ViewTestCase):
     def test_changing_keeps_the_person_level_and_status(self):
         access = Access.objects.create(person=self.person, level=self.office, ends=TODAY, status=Access.TO_REQUEST)
         access.reasons.add(self.former)
-        self.grant('view_access', 'change_access')
+        grant(self.user, 'view_access', 'change_access')
         other = UserFactory.create(is_superuser=False)
         self.client.post(reverse('access:edit', args=[access.pk]), {
             'person': other.pk, 'level': self.board.pk, 'reasons': [self.former.pk], 'ends': '2031-01-01',
@@ -255,7 +258,7 @@ class AccessPageTests(ViewTestCase):
         access = Access.objects.create(person=self.person, level=self.office, status=Access.ACTIVE,
                                        ends=datetime.date(2030, 5, 31), **fields)
         access.reasons.add(self.former)
-        self.grant('view_access', 'change_access')
+        grant(self.user, 'view_access', 'change_access')
         return access
 
     def _change(self, access, **data):
@@ -275,7 +278,7 @@ class AccessPageTests(ViewTestCase):
         access = Access.objects.create(person=self.person, level=self.office, ends=datetime.date(2030, 5, 31),
                                        status=Access.REQUESTED)
         access.reasons.add(self.former)
-        self.grant('view_access', 'change_access')
+        grant(self.user, 'view_access', 'change_access')
         self.assertContains(self.client.post(reverse('access:edit', args=[access.pk]), {
             'reasons': [self.former.pk], 'ends': '2033-01-01', 'note': ''}), 'Mark that request first')
         self.assertEqual(self._change(access, ends='2033-01-01').ends, datetime.date(2030, 5, 31))
@@ -344,7 +347,7 @@ class AccessPageTests(ViewTestCase):
         ended.person.first_name, ended.person.last_name = 'Ed', 'Ended'
         ended.person.save()
         self.assertTrue(ended.ended)
-        self.grant('view_access')
+        grant(self.user, 'view_access')
         page = self.client.get(reverse('access:list') + '?show=soon')
         self.assertContains(page, 'Pat Example')
         self.assertNotContains(page, 'Lee Later')
@@ -355,7 +358,7 @@ class AccessPageTests(ViewTestCase):
     def test_removed_early_is_ended_too(self):
         Access.objects.create(person=self.person, level=self.office, ends=timezone.localdate() + datetime.timedelta(
             days=300), status=Access.REMOVED)
-        self.grant('view_access')
+        grant(self.user, 'view_access')
         self.assertNotContains(self.client.get(reverse('access:list')), 'Pat Example')
         page = self.client.get(reverse('access:list') + '?show=ended')
         self.assertContains(page, 'Pat Example')
@@ -365,7 +368,7 @@ class AccessPageTests(ViewTestCase):
         self.assertContains(self.client.get(reverse('access:list')), 'Pat Example')
 
     def test_the_menu_marks_the_view_shown(self):
-        self.grant('view_access', 'change_access')  # one view alone is not drawn
+        grant(self.user, 'view_access', 'change_access')  # one view alone is not drawn
         for show, label in (('', 'Current'), ('soon', 'Ending soon'), ('ended', 'Ended')):
             page = self.client.get(reverse('access:list') + '?show=' + show).content.decode()
             menu = [line for line in page.splitlines() if 'aria-current="page"' in line and 'nav-link' in line]
@@ -396,8 +399,7 @@ class BulkRequestTests(ViewTestCase):
         self.add = Access.objects.create(person=self.pat, level=self.board, ends=datetime.date(2031, 2, 28))
         self.remove = Access.objects.create(person=self.sam, level=self.office, ends=datetime.date(2032, 5, 31),
                                             status=Access.TO_REMOVE)
-        self.user.user_permissions.add(*Permission.objects.filter(content_type__app_label='access',
-                                                                  codename__in=('view_access', 'change_access')))
+        grant(self.user, 'view_access', 'change_access')
 
     def send(self, *rows):
         return self.client.post(reverse('access:requests'), {'rows': [row.pk for row in rows]})
@@ -551,10 +553,6 @@ class TempIDTests(ViewTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             return self.client.post(reverse('access:temp-id-new'), data)
 
-    def grant(self, *codenames):
-        self.user.user_permissions.add(*Permission.objects.filter(content_type__app_label='access',
-                                                                  codename__in=codenames))
-
     def test_dates_are_suggested_from_the_occurrences(self):
         self.ask()
         made = TempIDRequest.objects.get()
@@ -608,7 +606,7 @@ class TempIDTests(ViewTestCase):
         self.ask()
         made = TempIDRequest.objects.get()
         self.assertOk(self.client.post(reverse('access:temp-id-step', args=[made.pk, 'approve'])), 403)
-        self.grant('approve_tempidrequest')
+        grant(self.user, 'approve_tempidrequest')
         mail.outbox.clear()
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(reverse('access:temp-id-step', args=[made.pk, 'approve']))
@@ -619,7 +617,7 @@ class TempIDTests(ViewTestCase):
     def test_decline_needs_why_and_tells_the_person(self):
         self.ask()
         made = TempIDRequest.objects.get()
-        self.grant('approve_tempidrequest')
+        grant(self.user, 'approve_tempidrequest')
         mail.outbox.clear()
         self.client.post(reverse('access:temp-id-decline', args=[made.pk]), {'because': ''})
         made.refresh_from_db()
@@ -633,7 +631,7 @@ class TempIDTests(ViewTestCase):
     def approved(self, **values):
         made = TempIDRequest.objects.create(person=self.user, asked_by=self.user, starts=datetime.date(2030, 4, 3),
                                             ends=datetime.date(2030, 4, 14), status=TempIDRequest.APPROVED, **values)
-        self.grant('put_in_tempidrequest')
+        grant(self.user, 'put_in_tempidrequest')
         return made
 
     def put_in(self, made):
@@ -684,7 +682,7 @@ class TempIDTests(ViewTestCase):
 
     def test_steps_only_from_the_status_they_follow(self):
         made = self.approved()
-        self.grant('approve_tempidrequest')
+        grant(self.user, 'approve_tempidrequest')
         self.assertRedirects(self.client.post(reverse('access:temp-id-step', args=[made.pk, 'approve'])),
                              made.get_absolute_url())
         made.refresh_from_db()
@@ -704,7 +702,7 @@ class TempIDTests(ViewTestCase):
         made = TempIDRequest.objects.create(person=other, asked_by=other, starts=TODAY, ends=TODAY)
         self.assertOk(self.client.get(made.get_absolute_url()), 403)
         self.assertNotContains(self.client.get(reverse('access:temp-ids')), str(other))
-        self.grant('approve_tempidrequest')
+        grant(self.user, 'approve_tempidrequest')
         self.assertOk(self.client.get(made.get_absolute_url()))
         self.assertContains(self.client.get(reverse('access:temp-ids')), 'Waiting for approval')
 
@@ -713,7 +711,7 @@ class TempIDTests(ViewTestCase):
         self.ask(person=other.pk)
         self.assertEqual(TempIDRequest.objects.get().person, self.user)  # the field isn't theirs
         TempIDRequest.objects.all().delete()
-        self.grant('approve_tempidrequest')
+        grant(self.user, 'approve_tempidrequest')
         self.ask(person=other.pk, events=[], starts='2030-01-01', ends='2030-01-02')
         self.assertFalse(TempIDRequest.objects.exists())  # someone in no group can't have one
         Group.objects.get_or_create(name='Active')[0].user_set.add(other)
@@ -871,9 +869,8 @@ class TempCardTests(ViewTestCase):
         self.card = TempCard.objects.create(label='Card 1')
         self.alum = UserFactory.create(is_superuser=False, email='alum@example.com')
         Group.objects.get_or_create(name='Alumni')[0].user_set.add(self.alum)
-        self.user.user_permissions.add(*Permission.objects.filter(
-            content_type__app_label='access', codename__in=('approve_tempidrequest', 'put_in_tempidrequest',
-                                                             'view_tempcard', 'add_tempcard', 'change_tempcard')))
+        grant(self.user, 'approve_tempidrequest', 'put_in_tempidrequest', 'view_tempcard', 'add_tempcard',
+              'change_tempcard')
 
     def approved(self, **values):
         values = {'person': self.alum, 'asked_by': self.alum, 'starts': datetime.date(2030, 4, 3),

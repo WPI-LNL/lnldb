@@ -32,6 +32,7 @@ class Command(BaseCommand):
             return
         if options['only'] and options['only'] not in names:
             raise CommandError('There is no job called %s. Try --list.' % options['only'])
+        # Opened by hand, not with ``with``, so that only opening the lock becomes a CommandError.
         try:
             lock = OneAtATime().__enter__()
         except OSError as error:

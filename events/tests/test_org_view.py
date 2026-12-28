@@ -8,11 +8,14 @@ from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 from django.contrib.auth.models import Group, Permission
+from django.contrib.auth import get_user_model
 
+from data.tests.util import ViewTestCase
+from events.models import OrganizationTransfer
 from .. import models
 from ..states import State
 from .generators import OrgFactory, Event2019Factory, UserFactory
-from data.tests.util import ViewTestCase
+from .util import EventViewTestCase
 
 
 
@@ -127,20 +130,17 @@ class TransferTests(ViewTestCase):
         self.assertOk(self.client.get('/my/orgs/transfer/1/accept/'), 404)
 
 
-class OrgViewTest(ViewTestCase):
+class OrgViewTest(EventViewTestCase):
     def setUp(self):
         super().setUp()
         self.o1 = OrgFactory.create(name="ababab")
 
-    def allow(self, *codenames):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
-
-    def test_list(self):
+    def test_the_client_list_takes_view_org(self):
         self.assertOk(self.client.get(reverse("orgs:list")), 403)
         self.allow("view_org")
         self.assertContains(self.client.get(reverse("orgs:list")), self.o1.name)
 
-    def test_detail(self):
+    def test_a_clients_page_takes_view_org_and_its_people_see_its_events(self):
         self.o1.events.add(Event2019Factory(event_name="Test Event"))
         url = reverse("orgs:detail", args=[self.o1.pk])
         self.assertOk(self.client.get(url), 403)
@@ -219,7 +219,7 @@ class OrgViewTest(ViewTestCase):
         self.assertFalse(shown[0] & shown[1])
         self.assertContains(first, "?page=2")
 
-    def test_add_org(self):
+    def test_adding_a_client_takes_permission_and_checks_the_worktag(self):
         url = reverse("orgs:add")
         self.assertOk(self.client.get(url), 403)
         # The billing permissions open the Workday boxes
@@ -237,7 +237,7 @@ class OrgViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(url, sample_data), reverse("orgs:detail", args=[2]))
         self.assertTrue(models.Organization.objects.filter(**sample_data).exists())
 
-    def test_edit_org(self):
+    def test_editing_a_client_takes_edit_org_and_says_what_wasnt_saved(self):
         url = reverse("orgs:edit", args=[self.o1.pk])
         self.assertOk(self.client.get(url), 403)
         # Editing takes edit_org as well. transfer_org_ownership only opens the owner box.
@@ -301,7 +301,7 @@ class OrgViewTest(ViewTestCase):
         self.assertEqual((org.name, org.user_in_charge, org.exec_email),
                          ('ababab', self.o1.user_in_charge, 'club@example.com'))
 
-    def test_verify(self):
+    def test_marking_billing_checked_takes_create_verifications(self):
         url = reverse("orgs:verify", args=[self.o1.pk])
         self.assertOk(self.client.get(url), 403)
         # view_org opens the page it goes back to
@@ -333,7 +333,7 @@ class OrgViewTest(ViewTestCase):
             self.assertNotContains(page, "<i>Crafts</i>")
 
     @override_settings(SEND_EMAIL_ORG_TRANSFER=False)
-    def test_org_mkxfer_with_email_off(self):
+    def test_starting_a_transfer_with_email_off(self):
         """ The transfer is still made, and the message doesn't claim a link was emailed. """
         response = self.start_transfer(new_user_in_charge=self.user.pk)
         self.assertContains(response, "email is off")
@@ -341,7 +341,7 @@ class OrgViewTest(ViewTestCase):
         self.assertTrue(models.OrganizationTransfer.objects.filter(org=self.o1).exists())
         self.assertEqual(mail.outbox, [])
 
-    def test_org_mkxfer_when_the_mail_server_is_down(self):
+    def test_starting_a_transfer_when_the_mail_server_is_down(self):
         """ The link is the only way to finish one, so none is left behind, and the form comes back to try again. """
         with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')):
             response = self.start_transfer(new_user_in_charge=self.user.pk)
@@ -349,12 +349,12 @@ class OrgViewTest(ViewTestCase):
         self.assertContains(response, 'name="new_user_in_charge"')
         self.assertFalse(models.OrganizationTransfer.objects.exists())
 
-    def test_org_mkxfer_refused_shows_the_form_again(self):
+    def test_starting_a_transfer_refused_shows_the_form_again(self):
         response = self.start_transfer(new_user_in_charge="")
         self.assertContains(response, "This field is required")
         self.assertFalse(models.OrganizationTransfer.objects.exists())
 
-    def test_org_mkxfer(self):
+    def test_starting_a_transfer_takes_transfer_org_ownership(self):
         url = reverse("my:org-transfer", args=[self.o1.pk])
         self.assertOk(self.client.get(url), 403)
         self.allow("transfer_org_ownership")
@@ -362,3 +362,14 @@ class OrgViewTest(ViewTestCase):
         self.o1.associated_users.add(self.user)
         self.assertRedirects(self.client.post(url, {"new_user_in_charge": self.user.pk, "save": "Submit Transfer"}),
                              reverse("orgs:detail", args=[self.o1.pk]))
+
+
+class TransferWithNoExpiryTests(ViewTestCase):
+    def test_it_has_run_out_and_the_admin_still_lists_it(self):
+        org = OrgFactory.create()
+        transfer = OrganizationTransfer.objects.create(
+            org=org, initiator=self.user, old_user_in_charge=org.user_in_charge, new_user_in_charge=self.user,
+            uuid=uuid.uuid4())
+        self.assertTrue(transfer.is_expired)
+        get_user_model().objects.filter(pk=self.user.pk).update(is_superuser=True)
+        self.assertOk(self.client.get(reverse('admin:events_organizationtransfer_changelist')))

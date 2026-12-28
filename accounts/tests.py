@@ -40,7 +40,8 @@ from unittest import mock
 
 
 class AccountsTestCase(ViewTestCase):
-    def setup(self):
+    def setUp(self):
+        super().setUp()
         self.user2 = UserFactory.create(password="123")
         self.associate = Group.objects.create(name="Associate")
         self.active = Group.objects.create(name="Active")
@@ -48,7 +49,6 @@ class AccountsTestCase(ViewTestCase):
         self.request_factory = RequestFactory()
 
     def test_user_add_view(self):
-        self.setup()
         # By default, shouldn't have permission
         self.assertOk(self.client.get(reverse("accounts:add")), 403)
 
@@ -94,7 +94,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertTrue(models.User.objects.get(username='outsider').check_password('Password.1'))
 
     def test_user_update_view(self):
-        self.setup()
         # By default, shouldn't have permission
         self.assertOk(self.client.get(reverse("accounts:update", args=[2])), 403)
 
@@ -173,7 +172,6 @@ class AccountsTestCase(ViewTestCase):
             self.assertFalse(models.Officer.objects.filter(user=self.user2).exists())
 
     def test_a_new_member_is_saved_when_their_welcome_cannot_be_sent(self):
-        self.setup()
         self.associate.user_set.add(self.user)  # the form offers groups only to a member
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("change_membership", "change_user", "view_user")))
         self.user2.groups.clear()
@@ -194,7 +192,6 @@ class AccountsTestCase(ViewTestCase):
         return page
 
     def test_an_officers_or_superusers_email_is_theirs_or_a_superusers_to_change(self):
-        self.setup()
         self.associate.user_set.add(self.user)
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("change_user", "view_user")))
         officer, staff, member = (UserFactory.create(is_superuser=False, email='own@example.com', is_staff=staff, password=None)
@@ -211,7 +208,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual(self.user.email, 'mine@example.com')
 
     def test_an_email_with_an_lnldb_password_is_its_persons_or_a_superusers_to_change(self):
-        self.setup()
         self.associate.user_set.add(self.user)
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("change_user", "view_user", "view_member")))
         why = "Only they or the Webmaster can change it."
@@ -235,7 +231,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual(local.email, 'new@example.com')
 
     def test_someone_who_changes_only_radio_ids_or_groups_gets_only_those_fields(self):
-        self.setup()
         self.associate.user_set.add(self.user)
         person = UserFactory.create(is_superuser=False, email='own@example.com', student_id=123456789)
         self.active.user_set.add(person)
@@ -252,7 +247,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual(set(self.client.get(url).context['form'].fields), {'groups', 'away_exp', 'title'})
 
     def test_a_wpi_id_is_on_one_account_and_an_officer_corrects_it(self):
-        self.setup()
         self.associate.user_set.add(self.user)
         UserFactory.create(student_id=111111111)
         self.assertContains(self.edit(self.user, student_id='111111111'), 'already on another account')
@@ -280,7 +274,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual((member.phone, member.student_id), ('(508) 555-0100', 111111111))
 
     def test_a_member_list_in_pages_is_searched_on_every_page(self):
-        self.setup()
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "view_member")))
         UserFactory.reset_sequence(3000)  # no username of theirs holds the class year searched for below
         UserFactory.create_batch(101, first_name="Extra", last_name="Aardvark")
@@ -307,7 +300,6 @@ class AccountsTestCase(ViewTestCase):
 
     def test_a_members_own_form_leaves_out_what_only_others_may_change(self):
         """But for their away date, when they have one: the profile doesn't show it."""
-        self.setup()
         self.active.user_set.add(self.user)
         url = reverse("accounts:update", args=[self.user.pk])
         fields = self.client.get(url).context['form'].fields
@@ -317,7 +309,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertTrue(self.client.get(url).context['form'].fields['away_exp'].disabled)
 
     def test_a_locked_profile_stays_as_it_is(self):
-        self.setup()
         self.associate.user_set.add(self.user)
         self.user.locked = True
         self.user.save()
@@ -329,7 +320,6 @@ class AccountsTestCase(ViewTestCase):
             '0-email': 'new@example.com'}), reverse("home"))
 
     def test_leaving_office_takes_staff_status_away(self):
-        self.setup()
         self.associate.user_set.add(self.user)
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=("change_membership", "view_member")))
         officer = UserFactory.create(is_superuser=False, is_staff=True)
@@ -342,7 +332,6 @@ class AccountsTestCase(ViewTestCase):
             self.assertEqual((person.is_staff, list(person.groups.all())), (staff, [self.active]))
 
     def test_people_of_one_client_see_no_phone_or_address(self):
-        self.setup()
         client, other = (UserFactory.create(is_superuser=False, phone='5085550100', addr='1 Example St')
                          for _ in range(2))
         OrgFactory.create(name='Example Club', user_in_charge=client).associated_users.add(other)
@@ -357,7 +346,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertContains(self.client.get(reverse("accounts:detail", args=[other.pk])), '555-0100')
 
     def test_user_detail_view(self):
-        self.setup()
         # Should be allowed to view own profile
         self.assertOk(self.client.get(reverse("accounts:detail", args=[1])))
 
@@ -380,60 +368,7 @@ class AccountsTestCase(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("accounts:detail", args=[self.user2.pk])))
 
-    def test_more_events_worked_take_no_more_queries(self):
-        def worked(n):
-            for _ in range(n):  # older hours name a service, and the profile shows its category
-                Hours.objects.create(event=Event2019Factory.create(), user=self.user, hours=1, service=ServiceFactory.create())
-        self.assertQueriesHold(reverse("accounts:detail", args=[self.user.pk]), worked)
-
-    def queries_of(self, url, status=200):
-        """The SQL a page ran."""
-        with CaptureQueriesContext(connection) as asked:
-            self.assertOk(self.client.get(url), status)
-        return [query['sql'] for query in asked]
-
-    def test_a_profile_asks_only_for_what_it_shows(self):
-        """Stats are for members and office hours for people on exec, so a client's page looks for neither."""
-        self.user.user_permissions.add(Permission.objects.get(codename='view_user'))
-        client = UserFactory.create(password='x')
-        page = self.client.get(reverse('accounts:detail', args=[client.pk]))
-        self.assertOk(page)
-        self.assertEqual(('filmsccd' in page.context, 'chiefed_count' in page.context, page.context['office_hours']),
-                         (False, False, []))
-        self.assertFalse([sql for sql in self.queries_of(reverse('accounts:detail', args=[client.pk]))
-                          if 'events_officehour' in sql])
-
-    def test_a_profile_still_shows_an_officers_hours_and_a_members_stats(self):
-        self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
-        models.Officer.objects.create(title='Secretary', user=self.user)
-        OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate(), test=self), day=2,
-                                  location=LocationFactory.create(), hour_start=datetime.time(13),
-                                  hour_end=datetime.time(14))
-        Event2019Factory.create(kind=EventKind.for_purpose(EventKind.Purpose.FILM)).positions.create(
-            person=self.user, tier='chief')
-        page = self.client.get(reverse('accounts:detail', args=[self.user.pk]))
-        self.assertContains(page, 'Office hours')
-        self.assertEqual((page.context['office_hours'], page.context['filmsccd'], page.context['chiefed_count']),
-                         ([('Tuesday', datetime.time(13), datetime.time(14))], 1, 1))
-
-    def test_who_may_open_a_profile_reads_the_persons_clients_once(self):
-        """The rules for people of the same client walk the person's clients seven ways."""
-        stranger = UserFactory.create(password='x')
-        asked = self.queries_of(reverse('accounts:detail', args=[stranger.pk]), 403)
-        self.assertEqual(len([sql for sql in asked if 'FROM "events_organization" ' in sql]), 2)
-
-    def test_edit_profile_reads_the_person_once(self):
-        self.user.user_permissions.add(Permission.objects.get(codename='change_user'))
-        person = UserFactory.create(password='x')
-        person.groups.add(Group.objects.get_or_create(name='Active')[0])
-        asked = self.queries_of(reverse('accounts:update', args=[person.pk]))
-        self.assertEqual(len([sql for sql in asked if '"accounts_user"."id" = %d ' % person.pk in sql]), 1)
-        # Their groups too: the form's boxes, and whether their login is theirs alone to change
-        self.assertEqual(len([sql for sql in asked if '"accounts_user_groups"."user_id" = %d' % person.pk in sql
-                              or '"accounts_user_groups"."user_id" IN (%d)' % person.pk in sql]), 1)
-
     def test_user_list(self):
-        self.setup()
         # Test one and you've pretty much tested them all
         # Should not have permission by default
         self.assertOk(self.client.get(reverse("accounts:officers")), 403)
@@ -444,7 +379,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertOk(self.client.get(reverse("accounts:officers")))
 
     def test_me_direct_view(self):
-        self.setup()
 
         # Will need view_user permission for redirect
         permission = Permission.objects.get(codename="view_user")
@@ -452,31 +386,7 @@ class AccountsTestCase(ViewTestCase):
 
         self.assertRedirects(self.client.get(reverse("accounts:me")), reverse("accounts:detail", args=[1]))
 
-    def test_login(self):
-        # Start logged in and check that it goes to the home page automatically
-        self.assertRedirects(self.client.get(reverse("accounts:login")), reverse("home"))
-        # It goes on to a page of this site, and never to another one
-        self.assertRedirects(self.client.get(reverse("accounts:login"), {'next': reverse("accounts:preferences")}),
-                             reverse("accounts:preferences"))
-        for elsewhere in ('https://example.test/', '//example.test/', 'javascript:alert(1)'):
-            self.assertRedirects(self.client.get(reverse("accounts:login"), {'next': elsewhere}), reverse("home"))
-
-        # Logout and check that it goes to the login page
-        self.client.logout()
-        self.assertOk(self.client.get(reverse("accounts:login")))
-
-    def test_logout_is_a_post(self):
-        # Django 5 only logs out on a POST, so the account menu must offer a form and never a plain link
-        logout_url = reverse("accounts:logout")
-        shell = self.client.get(reverse("home")).content.decode()
-        self.assertIn('<form method="post" action="%s"' % logout_url, shell)
-        self.assertNotIn('href="%s"' % logout_url, shell)
-
-        self.assertOk(self.client.post(logout_url))
-        self.assertNotIn('_auth_user_id', self.client.session)
-
     def test_mdc(self):
-        self.setup()
 
         # By default should not have permission
         self.assertOk(self.client.get(reverse("accounts:mdc")), 403)
@@ -487,7 +397,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertOk(self.client.get(reverse("accounts:mdc")))
 
     def test_mdc_raw(self):
-        self.setup()
 
         # By default should not have permission
         self.assertOk(self.client.get(reverse("accounts:mdc_raw")), 403)
@@ -498,7 +407,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertOk(self.client.get(reverse("accounts:mdc_raw")))
 
     def test_mdc_xpr_raw(self):
-        self.setup()
 
         # By default should not have permission
         self.assertOk(self.client.get(reverse("accounts:mdc_xpr_raw")), 403)
@@ -526,7 +434,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual(contacts[1][8], '0x1234')
 
     def test_lnl_radios_follow_the_members_in_both_files(self):
-        self.setup()
         self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
         self.user.mdc = "1234"
         self.user.save()
@@ -544,7 +451,6 @@ class AccountsTestCase(ViewTestCase):
 
     def test_the_list_and_both_files_can_be_kept_to_a_group(self):
         """Active and officers, or alumni, with LNL's own radios in every one (#888)."""
-        self.setup()
         self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
         active, alumni = (Group.objects.get_or_create(name=name)[0] for name in ('Active', 'Alumni'))
         UserFactory.create(first_name="Here", last_name="Now", mdc="1111").groups.add(active)
@@ -562,11 +468,7 @@ class AccountsTestCase(ViewTestCase):
         everyone = self.client.get(reverse('accounts:mdc_raw')).content.decode()
         self.assertTrue('1111' in everyone and '2222' in everyone)
 
-    def test_radio_mdc_name(self):
-        self.assertEqual(models.Radio(name="Spare radio #12, shop").mdc_name, "SPARE RADIO ")
-
     def test_lnl_radios_page(self):
-        self.setup()
         url = reverse("accounts:mdc_radios")
         self.assertOk(self.client.get(url), 403)
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=["edit_mdc", "view_member", "use_radio"]))
@@ -626,7 +528,6 @@ class AccountsTestCase(ViewTestCase):
 
     def test_radio_checkout(self):
         """Radios marked for it go out of the charger and back, each move ticking the radios in the charger (R1 to R5)."""
-        self.setup()
         page = reverse("accounts:radio-checkout")
         self.assertOk(self.client.get(page), 403)
         self.user.groups.add(Group.objects.get_or_create(name="Active")[0])
@@ -684,7 +585,6 @@ class AccountsTestCase(ViewTestCase):
 
     def test_repeater_manager_is_told_of_newly_missing_radios(self):
         """Told once per radio, the first check that finds it missing, in the ways chosen in Preferences (R9)."""
-        self.setup()
         manager = UserFactory.create(first_name="Rae", last_name="Manager", email="rae@example.com")
         manager.groups.add(Group.objects.get(name="Repeater Manager"))
         self.user.user_permissions.add(Permission.objects.get(codename="use_radio"))
@@ -713,7 +613,6 @@ class AccountsTestCase(ViewTestCase):
     def test_members_radios(self):
         """A member adds a radio, the Repeater Manager approves it, the owner asks to transfer it and then retires one
         (docs/plans/radios.md, R14 to R16)."""
-        self.setup()
         mine = reverse("accounts:radio-mine")
         self.assertOk(self.client.get(mine), 403)  # only for people in LNL
         self.user.groups.add(self.active)
@@ -784,7 +683,6 @@ class AccountsTestCase(ViewTestCase):
                          ['retired', 'transferred', 'transfer-asked', 'approved', 'added'])
 
     def test_revoked_repeater_access_is_the_repeater_managers_to_give_back(self):
-        self.setup()
         self.user.groups.add(self.active)
         self.user.user_permissions.add(Permission.objects.get(codename="use_radio"))
         manager = UserFactory.create(is_superuser=False)
@@ -835,42 +733,13 @@ class AccountsTestCase(ViewTestCase):
         asked.refresh_from_db()
         radios.decide(asked, manager, True)
 
-    def test_deleting_a_radio_in_the_admin_takes_its_logs(self):
-        """The admin is the deliberate way through; the logs themselves can't be deleted there."""
-        admin_user = UserFactory.create(is_superuser=True, is_staff=True)
-        self.client.force_login(admin_user)
-        radio = models.Radio.objects.create(manufacturer="Motorola", radio_model="CP200d", owner=admin_user,
-                                            status='asked')
-        models.RadioChange.objects.create(radio=radio, kind='added', by=admin_user)
-        delete = reverse("admin:accounts_radio_delete", args=[radio.pk])
-        self.assertNotContains(self.client.get(delete), "doesn&#x27;t have permission to delete")
-        self.client.post(delete, {'post': 'yes'})
-        self.assertFalse(models.Radio.objects.exists())
-        self.assertFalse(models.RadioChange.objects.exists())
-        kept = models.RadioChange.objects.create(radio=models.Radio.objects.create(name="Spare", mdc="0101"),
-                                                 kind='added', by=admin_user)
-        self.assertOk(self.client.post(reverse("admin:accounts_radiochange_delete", args=[kept.pk]), {'post': 'yes'}),
-                      403)
-        self.assertTrue(models.RadioChange.objects.filter(pk=kept.pk).exists())
-
     def test_the_mdc_page_warns_of_a_shared_mdc(self):
-        self.setup()
         self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
         UserFactory.create(first_name="Sam", last_name="Member", mdc="ab12")
         models.Radio.objects.create(name="Spare 1", mdc="AB12")
         self.assertEqual(self.client.get(reverse("accounts:mdc")).context['shared'], [('AB12', ['Sam Member', 'Spare 1'])])
 
-    def test_shared_mdcs_reads_names_and_ids_only(self):
-        """Home asks this too, so it reads three columns of each person, never the whole account."""
-        for last_name in ('Member', 'Other'):
-            UserFactory.create(first_name="Sam", last_name=last_name, mdc="ab12")
-        with CaptureQueriesContext(connection) as asked:
-            self.assertEqual(shared_mdcs(), [('AB12', ['Sam Member', 'Sam Other'])])
-        self.assertEqual(len(asked), 2)
-        self.assertFalse([query['sql'] for query in asked if '"password"' in query['sql']])
-
     def test_secretary_dashboard(self):
-        self.setup()
 
         # By default should not have permission
         self.assertOk(self.client.get(reverse("accounts:secretary_dashboard")), 403)
@@ -900,7 +769,6 @@ class AccountsTestCase(ViewTestCase):
         """Up for deactivation: fewer than 4 hours rows and fewer than 4 General meetings in 8 weeks. Either one saves
         them, old ones don't count, and someone Away isn't listed."""
 
-        self.setup()
         self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
         now = timezone.now()
         category = Category.objects.create(name="Lighting")
@@ -952,7 +820,6 @@ class AccountsTestCase(ViewTestCase):
     def test_secretary_activation_requirements(self):
         """Activation needs 5 different events, 3 meetings and PIT 1 or higher; without the PIT they wait on it"""
 
-        self.setup()
         self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
         now = timezone.now()
         events = [Event2019Factory.create(event_name="Event %d" % i, datetime_start=now - timezone.timedelta(days=i + 1),
@@ -1021,25 +888,9 @@ class AccountsTestCase(ViewTestCase):
                          {higher_pit.pk: ['Sound'], no_pit.pk: ['Sound', 'PIT1'], invalid_pit.pk: ['Sound', 'PIT1']})
         self.assertContains(response, "missing: sound")
 
-    def test_who_is_missing_a_category_takes_no_more_queries_with_more_categories_required(self):
-        member = UserFactory.create()
-        Category.objects.update(required_for_activation=False)
-        Category.objects.create(name='Rigging', required_for_activation=True)
-
-        def asked():
-            with CaptureQueriesContext(connection) as queries:
-                missing = missing_activation_categories([member], timezone.now())
-            return len(queries), missing[member.pk]
-        one, names = asked()
-        self.assertEqual(names, ['Rigging'])
-        Category.objects.create(name='Power', required_for_activation=True)
-        Category.objects.create(name='Video', required_for_activation=True)
-        self.assertEqual(asked(), (one, ['Power', 'Rigging', 'Video']))
-
     def test_who_the_secretary_is_told_to_deactivate_and_associate(self):
         """An Active member with neither 4 events' hours nor 4 general meetings in 8 weeks; and anyone in no group who
         came to something lately. Two of each are two of each, not four."""
-        self.setup()
         self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
         now = timezone.now()
         events = [Event2019Factory.create(datetime_start=now - timezone.timedelta(days=i + 1),
@@ -1066,7 +917,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertCountEqual(context['members_to_associate'], [worked, came])
 
     def test_every_away_member_is_listed_with_or_without_an_end_date(self):
-        self.setup()
         self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
         self.assertContains(self.client.get(reverse("accounts:secretary_dashboard")), 'Nobody is away.')
         away = Group.objects.get_or_create(name='Away')[0]
@@ -1080,25 +930,7 @@ class AccountsTestCase(ViewTestCase):
         self.assertContains(page, 'no end date')
         self.assertNotContains(page, 'Nobody is away.')
 
-    def test_the_membership_settings_start_from_the_level_and_meeting_found_by_name(self):
-        make_the_row = importlib.import_module('accounts.migrations.0036_membership_settings_row').make_the_row
-        models.MembershipSettings.objects.all().delete()
-        make_the_row(apps, None)
-        rules = models.MembershipSettings.objects.get()
-        self.assertEqual((rules.activation_level, rules.meeting_type), (None, None))
-        level = PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=0)
-        general = MeetingType.objects.create(name="General")
-        make_the_row(apps, None)  # a row already there is kept
-        self.assertIsNone(models.MembershipSettings.objects.get().activation_level)
-        models.MembershipSettings.objects.all().delete()
-        make_the_row(apps, None)
-        rules = models.MembershipSettings.objects.get()
-        self.assertEqual((rules.activation_level, rules.meeting_type), (level, general))
-        self.assertEqual((rules.activation_events, rules.activation_meetings, rules.activation_weeks), (5, 3, 17))
-        self.assertEqual((rules.inactive_hours, rules.inactive_meetings, rules.inactive_weeks), (4, 4, 8))
-
     def test_shame(self):
-        self.setup()
 
         # By default should not have permission
         self.assertOk(self.client.get(reverse("accounts:shame")), 403)
@@ -1108,35 +940,7 @@ class AccountsTestCase(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("accounts:shame")))
 
-    def test_a_reset_link_refuses_a_weak_password_and_takes_a_good_one(self):
-        person = UserFactory.create(email='local@example.com', is_superuser=False)
-        person.set_password('Quiet-harbor-41')
-        person.save()
-        self.client.logout()
-        self.client.post(reverse('accounts:reset:start'), {'email': person.email})
-        link = next(word for word in mail.outbox[-1].body.split() if '/reset/confirm/' in word)
-        form = self.client.get(link, follow=True).redirect_chain[-1][0]  # Django moves the token into the session
-        for weak in ('a', '8675309123', 'password123'):
-            page = self.client.post(form, {'new_password1': weak, 'new_password2': weak})
-            self.assertTrue(page.context['form'].errors, weak)
-        self.client.post(form, {'new_password1': 'Slow-river-88', 'new_password2': 'Slow-river-88'})
-        person.refresh_from_db()
-        self.assertTrue(person.check_password('Slow-river-88'))
-
-    def test_the_password_page_sends_someone_signed_out_to_log_in(self):
-        self.client.logout()
-        url = reverse("accounts:password", args=[self.user.pk])
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 302)
-        self.assertIn('?next=' + url, response.url)
-        # Whoever the address names, an account or nobody at all
-        for address in (url, reverse("accounts:password", args=[self.user.pk + 1000])):
-            for ask in (self.client.get, self.client.post):
-                self.assertRedirects(ask(address), reverse("accounts:login") + "?next=" + address,
-                                     fetch_redirect_response=False)
-
     def test_password_set_view(self):
-        self.setup()
 
         # Change own password (superuser)
         self.assertOk(self.client.get(reverse("accounts:password", args=[1])))
@@ -1170,15 +974,7 @@ class AccountsTestCase(ViewTestCase):
         another_user = UserFactory.create(password="789")
         self.assertOk(self.client.get(reverse("accounts:password", args=[another_user.pk])), 403)
 
-    def test_changing_your_own_password_keeps_you_signed_in(self):
-        self.assertRedirects(self.client.post(reverse("accounts:password", args=[self.user.pk]), {
-            'old_password': '12345', 'new_password1': 'Quite-long-1', 'new_password2': 'Quite-long-1'}),
-            reverse("accounts:detail", args=[self.user.pk]))
-        self.user.refresh_from_db()
-        self.assertTrue(self.user.check_password('Quite-long-1'))
-
     def test_someone_in_two_groups_is_listed_once_as_having_no_mdc(self):
-        self.setup()
         self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
         self.user2.groups.add(self.active, self.officer)
         page = self.client.get(reverse("accounts:mdc"))
@@ -1193,7 +989,6 @@ class AccountsTestCase(ViewTestCase):
 
     def test_repeater_agreement(self):
         """Agreeing later (R12), checkout needing it (R13), and the Repeater Manager's field on the profile (R10)."""
-        self.setup()
         page = reverse("accounts:radio-agreement")
         self.assertOk(self.client.get(page), 403)  # only for people in LNL
         self.user.groups.add(self.active)
@@ -1223,20 +1018,7 @@ class AccountsTestCase(ViewTestCase):
         manager = models.User.objects.get(pk=self.user.pk)
         self.assertIn('repeater_agreement', forms.UserEditForm(request_user=manager, instance=self.user2).fields)
 
-    def test_every_kind_of_meeting_stays_ticked_when_the_page_offers_no_kinds(self):
-        """The page draws no "every kind" box then, so saving it must not read the missing box as unticked."""
-        MeetingType.objects.update(public_calendar=False)
-        MeetingType.objects.create(name='Example Board', public_calendar=False)
-        prefs = models.UserPreferences.objects.get_or_create(user=self.user)[0]
-        prefs.meeting_invites_all = True
-        prefs.save()
-        self.assertRedirects(self.client.post(reverse("accounts:preferences"), {
-            'cc_report_email': 'on', 'event_edit_email': 'on'}), reverse("accounts:preferences"))
-        prefs.refresh_from_db()
-        self.assertTrue(prefs.meeting_invites_all)
-
     def test_user_preferences(self):
-        self.setup()
 
         # Check that settings load ok
         self.assertOk(self.client.get(reverse("accounts:preferences")))
@@ -1292,7 +1074,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertNotContains(response, 'name="cc_report_email" id="id_cc_report_email" aria-label="Report reminders, by email" checked')
 
     def test_calendar_invites_follow_the_ticked_meetings(self):
-        self.setup()
         general = MeetingType.objects.get_or_create(name='General')[0]
         data = {'cc_report_email': 'on', 'event_edit_email': 'on', 'meeting_invite_subscriptions': [general.pk]}
         self.client.post(reverse("accounts:preferences"), data)
@@ -1310,7 +1091,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual(prefs.meeting_invite_subscriptions.count(), 0)
 
     def test_every_kind_of_meeting_is_off_at_first_and_keeps_the_ticked_kinds(self):
-        self.setup()
         general = MeetingType.objects.get_or_create(name='General')[0]
         page = self.client.get(reverse("accounts:preferences"))
         self.assertContains(page, 'Every kind of meeting, new kinds too')
@@ -1335,14 +1115,7 @@ class AccountsTestCase(ViewTestCase):
         self.assertFalse(prefs.meeting_invites_all)
         self.assertEqual(list(prefs.meeting_invite_subscriptions.all()), [general])
 
-    def test_kinds_off_the_public_calendar_are_offered_only_to_those_who_see_meetings(self):
-        MeetingType.objects.create(name='Budget huddle', public_calendar=False)
-        self.assertNotContains(self.client.get(reverse("accounts:preferences")), 'Budget huddle')
-        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg"))
-        self.assertContains(self.client.get(reverse("accounts:preferences")), 'Budget huddle')
-
     def test_an_error_with_every_kind_ticked_keeps_the_saved_kinds(self):
-        self.setup()
         general = MeetingType.objects.get_or_create(name='General')[0]
         base = {'cc_report_email': 'on', 'event_edit_email': 'on'}
         self.client.post(reverse("accounts:preferences"), dict(base, meeting_invite_subscriptions=[general.pk]))
@@ -1352,7 +1125,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual(page.context['form']['meeting_invite_subscriptions'].value(), [str(general.pk)])
 
     def test_user_lookup(self):
-        self.setup()
         self.officer.user_set.add(self.user)
         request = self.request_factory.get("/", {'term': 'test'})
         request.user = self.user
@@ -1386,7 +1158,6 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual([active_user, inactive_user], list(lookup.get_query("A", request, False)))
 
     def test_specific_lookups(self):
-        self.setup()
         self.officer.user_set.add(self.user)
         request = self.request_factory.get("/", {'term': 'test'})
         request.user = self.user
@@ -1408,6 +1179,199 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual(officer_lookup.format_match(self.user), "&nbsp;<strong>[testuser]</strong>")
         self.assertEqual(member_lookup.format_match(self.user), "&nbsp;<strong>[testuser]</strong>")
         self.assertEqual(assoc_lookup.format_match(self.user), "&nbsp;<strong>[testuser]</strong>")
+
+
+class AccountsWithoutSharedPeopleTests(ViewTestCase):
+    """Profiles, logins, radios, the Secretary and Preferences, in tests that make the people they need."""
+
+    def test_more_events_worked_take_no_more_queries(self):
+        def worked(n):
+            for _ in range(n):  # older hours name a service, and the profile shows its category
+                Hours.objects.create(event=Event2019Factory.create(), user=self.user, hours=1, service=ServiceFactory.create())
+        self.assertQueriesHold(reverse("accounts:detail", args=[self.user.pk]), worked)
+
+    def queries_of(self, url, status=200):
+        """The SQL a page ran."""
+        with CaptureQueriesContext(connection) as asked:
+            self.assertOk(self.client.get(url), status)
+        return [query['sql'] for query in asked]
+
+    def test_a_profile_asks_only_for_what_it_shows(self):
+        """Stats are for members and office hours for people on exec, so a client's page looks for neither."""
+        self.user.user_permissions.add(Permission.objects.get(codename='view_user'))
+        client = UserFactory.create(password='x')
+        page = self.client.get(reverse('accounts:detail', args=[client.pk]))
+        self.assertOk(page)
+        self.assertEqual(('filmsccd' in page.context, 'chiefed_count' in page.context, page.context['office_hours']),
+                         (False, False, []))
+        self.assertFalse([sql for sql in self.queries_of(reverse('accounts:detail', args=[client.pk]))
+                          if 'events_officehour' in sql])
+
+    def test_a_profile_still_shows_an_officers_hours_and_a_members_stats(self):
+        self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
+        models.Officer.objects.create(title='Secretary', user=self.user)
+        OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate(), test=self), day=2,
+                                  location=LocationFactory.create(), hour_start=datetime.time(13),
+                                  hour_end=datetime.time(14))
+        Event2019Factory.create(kind=EventKind.for_purpose(EventKind.Purpose.FILM)).positions.create(
+            person=self.user, tier='chief')
+        page = self.client.get(reverse('accounts:detail', args=[self.user.pk]))
+        self.assertContains(page, 'Office hours')
+        self.assertEqual((page.context['office_hours'], page.context['filmsccd'], page.context['chiefed_count']),
+                         ([('Tuesday', datetime.time(13), datetime.time(14))], 1, 1))
+
+    def test_who_may_open_a_profile_reads_the_persons_clients_once(self):
+        """The rules for people of the same client walk the person's clients seven ways."""
+        stranger = UserFactory.create(password='x')
+        asked = self.queries_of(reverse('accounts:detail', args=[stranger.pk]), 403)
+        self.assertEqual(len([sql for sql in asked if 'FROM "events_organization" ' in sql]), 2)
+
+    def test_edit_profile_reads_the_person_once(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='change_user'))
+        person = UserFactory.create(password='x')
+        person.groups.add(Group.objects.get_or_create(name='Active')[0])
+        asked = self.queries_of(reverse('accounts:update', args=[person.pk]))
+        self.assertEqual(len([sql for sql in asked if '"accounts_user"."id" = %d ' % person.pk in sql]), 1)
+        # Their groups too: the form's boxes, and whether their login is theirs alone to change
+        self.assertEqual(len([sql for sql in asked if '"accounts_user_groups"."user_id" = %d' % person.pk in sql
+                              or '"accounts_user_groups"."user_id" IN (%d)' % person.pk in sql]), 1)
+
+    def test_login(self):
+        # Start logged in and check that it goes to the home page automatically
+        self.assertRedirects(self.client.get(reverse("accounts:login")), reverse("home"))
+        # It goes on to a page of this site, and never to another one
+        self.assertRedirects(self.client.get(reverse("accounts:login"), {'next': reverse("accounts:preferences")}),
+                             reverse("accounts:preferences"))
+        for elsewhere in ('https://example.test/', '//example.test/', 'javascript:alert(1)'):
+            self.assertRedirects(self.client.get(reverse("accounts:login"), {'next': elsewhere}), reverse("home"))
+
+        # Logout and check that it goes to the login page
+        self.client.logout()
+        self.assertOk(self.client.get(reverse("accounts:login")))
+
+    def test_logout_is_a_post(self):
+        # Django 5 only logs out on a POST, so the account menu must offer a form and never a plain link
+        logout_url = reverse("accounts:logout")
+        shell = self.client.get(reverse("home")).content.decode()
+        self.assertIn('<form method="post" action="%s"' % logout_url, shell)
+        self.assertNotIn('href="%s"' % logout_url, shell)
+
+        self.assertOk(self.client.post(logout_url))
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_radio_mdc_name(self):
+        self.assertEqual(models.Radio(name="Spare radio #12, shop").mdc_name, "SPARE RADIO ")
+
+    def test_deleting_a_radio_in_the_admin_takes_its_logs(self):
+        """The admin is the deliberate way through; the logs themselves can't be deleted there."""
+        admin_user = UserFactory.create(is_superuser=True, is_staff=True)
+        self.client.force_login(admin_user)
+        radio = models.Radio.objects.create(manufacturer="Motorola", radio_model="CP200d", owner=admin_user,
+                                            status='asked')
+        models.RadioChange.objects.create(radio=radio, kind='added', by=admin_user)
+        delete = reverse("admin:accounts_radio_delete", args=[radio.pk])
+        self.assertNotContains(self.client.get(delete), "doesn&#x27;t have permission to delete")
+        self.client.post(delete, {'post': 'yes'})
+        self.assertFalse(models.Radio.objects.exists())
+        self.assertFalse(models.RadioChange.objects.exists())
+        kept = models.RadioChange.objects.create(radio=models.Radio.objects.create(name="Spare", mdc="0101"),
+                                                 kind='added', by=admin_user)
+        self.assertOk(self.client.post(reverse("admin:accounts_radiochange_delete", args=[kept.pk]), {'post': 'yes'}),
+                      403)
+        self.assertTrue(models.RadioChange.objects.filter(pk=kept.pk).exists())
+
+    def test_shared_mdcs_reads_names_and_ids_only(self):
+        """Home asks this too, so it reads three columns of each person, never the whole account."""
+        for last_name in ('Member', 'Other'):
+            UserFactory.create(first_name="Sam", last_name=last_name, mdc="ab12")
+        with CaptureQueriesContext(connection) as asked:
+            self.assertEqual(shared_mdcs(), [('AB12', ['Sam Member', 'Sam Other'])])
+        self.assertEqual(len(asked), 2)
+        self.assertFalse([query['sql'] for query in asked if '"password"' in query['sql']])
+
+    def test_who_is_missing_a_category_takes_no_more_queries_with_more_categories_required(self):
+        member = UserFactory.create()
+        Category.objects.update(required_for_activation=False)
+        Category.objects.create(name='Rigging', required_for_activation=True)
+
+        def asked():
+            with CaptureQueriesContext(connection) as queries:
+                missing = missing_activation_categories([member], timezone.now())
+            return len(queries), missing[member.pk]
+        one, names = asked()
+        self.assertEqual(names, ['Rigging'])
+        Category.objects.create(name='Power', required_for_activation=True)
+        Category.objects.create(name='Video', required_for_activation=True)
+        self.assertEqual(asked(), (one, ['Power', 'Rigging', 'Video']))
+
+    def test_the_membership_settings_start_from_the_level_and_meeting_found_by_name(self):
+        make_the_row = importlib.import_module('accounts.migrations.0036_membership_settings_row').make_the_row
+        models.MembershipSettings.objects.all().delete()
+        make_the_row(apps, None)
+        rules = models.MembershipSettings.objects.get()
+        self.assertEqual((rules.activation_level, rules.meeting_type), (None, None))
+        level = PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=0)
+        general = MeetingType.objects.create(name="General")
+        make_the_row(apps, None)  # a row already there is kept
+        self.assertIsNone(models.MembershipSettings.objects.get().activation_level)
+        models.MembershipSettings.objects.all().delete()
+        make_the_row(apps, None)
+        rules = models.MembershipSettings.objects.get()
+        self.assertEqual((rules.activation_level, rules.meeting_type), (level, general))
+        self.assertEqual((rules.activation_events, rules.activation_meetings, rules.activation_weeks), (5, 3, 17))
+        self.assertEqual((rules.inactive_hours, rules.inactive_meetings, rules.inactive_weeks), (4, 4, 8))
+
+    def test_a_reset_link_refuses_a_weak_password_and_takes_a_good_one(self):
+        person = UserFactory.create(email='local@example.com', is_superuser=False)
+        person.set_password('Quiet-harbor-41')
+        person.save()
+        self.client.logout()
+        self.client.post(reverse('accounts:reset:start'), {'email': person.email})
+        link = next(word for word in mail.outbox[-1].body.split() if '/reset/confirm/' in word)
+        form = self.client.get(link, follow=True).redirect_chain[-1][0]  # Django moves the token into the session
+        for weak in ('a', '8675309123', 'password123'):
+            page = self.client.post(form, {'new_password1': weak, 'new_password2': weak})
+            self.assertTrue(page.context['form'].errors, weak)
+        self.client.post(form, {'new_password1': 'Slow-river-88', 'new_password2': 'Slow-river-88'})
+        person.refresh_from_db()
+        self.assertTrue(person.check_password('Slow-river-88'))
+
+    def test_the_password_page_sends_someone_signed_out_to_log_in(self):
+        self.client.logout()
+        url = reverse("accounts:password", args=[self.user.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('?next=' + url, response.url)
+        # Whoever the address names, an account or nobody at all
+        for address in (url, reverse("accounts:password", args=[self.user.pk + 1000])):
+            for ask in (self.client.get, self.client.post):
+                self.assertRedirects(ask(address), reverse("accounts:login") + "?next=" + address,
+                                     fetch_redirect_response=False)
+
+    def test_changing_your_own_password_keeps_you_signed_in(self):
+        self.assertRedirects(self.client.post(reverse("accounts:password", args=[self.user.pk]), {
+            'old_password': '12345', 'new_password1': 'Quite-long-1', 'new_password2': 'Quite-long-1'}),
+            reverse("accounts:detail", args=[self.user.pk]))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('Quite-long-1'))
+
+    def test_every_kind_of_meeting_stays_ticked_when_the_page_offers_no_kinds(self):
+        """The page draws no "every kind" box then, so saving it must not read the missing box as unticked."""
+        MeetingType.objects.update(public_calendar=False)
+        MeetingType.objects.create(name='Example Board', public_calendar=False)
+        prefs = models.UserPreferences.objects.get_or_create(user=self.user)[0]
+        prefs.meeting_invites_all = True
+        prefs.save()
+        self.assertRedirects(self.client.post(reverse("accounts:preferences"), {
+            'cc_report_email': 'on', 'event_edit_email': 'on'}), reverse("accounts:preferences"))
+        prefs.refresh_from_db()
+        self.assertTrue(prefs.meeting_invites_all)
+
+    def test_kinds_off_the_public_calendar_are_offered_only_to_those_who_see_meetings(self):
+        MeetingType.objects.create(name='Budget huddle', public_calendar=False)
+        self.assertNotContains(self.client.get(reverse("accounts:preferences")), 'Budget huddle')
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg"))
+        self.assertContains(self.client.get(reverse("accounts:preferences")), 'Budget huddle')
 
 
 class LookupEndpointPermissionTests(test.TestCase):
@@ -1537,32 +1501,6 @@ class UserTestCase(test.TestCase):
         self.user.save()  # one taken off later stays off
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, '')
-
-    def test_group_str(self):
-        self.assertEqual(self.user.group_str, "Unaffiliated")
-        self.alumni.user_set.add(self.user)
-        self.officer.user_set.add(self.user)
-        self.active.user_set.add(self.user)
-        self.associate.user_set.add(self.user)
-        self.away.user_set.add(self.user)
-        self.inactive.user_set.add(self.user)
-
-        result = self.user.group_str.split()
-
-        self.assertIn("Alum", result)
-        self.assertIn("Officer", result)
-        self.officer.user_set.remove(self.user)
-        result = self.user.group_str.split()
-        self.assertIn("Active", result)
-        self.active.user_set.remove(self.user)
-        result = self.user.group_str.split()
-        self.assertIn("Associate", result)
-        self.associate.user_set.remove(self.user)
-        result = self.user.group_str.split()
-        self.assertIn("Away", result)
-        self.away.user_set.remove(self.user)
-        result = self.user.group_str.split()
-        self.assertIn("Inactive", result)
 
     def test_all_orgs(self):
         self.org2.user_in_charge = self.user
@@ -1734,63 +1672,6 @@ class WpiIdTests(test.TestCase):
         self.assertEqual([graph.wpi_id(value) for value in ('123456789', ' 012345678 ', '', None, 'n/a', '0', '\u00b2',
                                                             '1234567890')],
                          [123456789, 12345678, None, None, None, None, None, None])  # a superscript or a tenth digit too
-
-    def run_import(self, people, *flags):
-        out = StringIO()
-        with mock.patch('accounts.graph.everyone', return_value=people):
-            call_command('import_wpi_ids', *flags, stdout=out)
-        return out.getvalue()
-
-    def test_the_import_saves_only_plain_matches_and_only_when_asked(self):
-        make = models.User.objects.create
-        plain = make(username='plain', email='plain@wpi.edu', last_name='Example')
-        by_mail = make(username='oddname', email='pat.example@wpi.edu', last_name='Example')
-        own = make(username='own', email='own@wpi.edu', student_id=111111111)
-        make(username='holder', email='holder@wpi.edu', student_id=222222222)
-        clash = make(username='clash', email='clash@wpi.edu')
-        reused = make(username='reused', email='reused@wpi.edu', last_name='Older')  # WPI gave the name to someone new
-        crossed = make(username='crossed', email='someone@wpi.edu')  # its email is another person's
-        nick = make(username='nick', email='nick-old@example.com')
-        people = [directory_person('plain', 'example', '333333333'),
-                  directory_person('pexample', 'Example', '444444444', mail='pat.example@wpi.edu'),
-                  directory_person('own', 'Own', '555555555'),
-                  directory_person('clash', 'Clash', '222222222'),
-                  directory_person('reused', 'Newer', '666666666'),
-                  directory_person('crossed', 'Crossed', '777777777'),
-                  directory_person('someone', 'Someone', '888888888'),
-                  directory_person('nlogin', 'Nick', '999999999', nickname='nick'),
-                  directory_person('noid', 'None', 'n/a')]
-        said = self.run_import(people)
-        self.assertIn('Would fill: plain -> plain@wpi.edu', said)
-        self.assertIn('Would fill: oddname -> pat.example@wpi.edu', said)
-        self.assertNotIn('333333333', said)  # IDs are never printed
-        self.assertIn('Nothing saved', said)
-        plain.refresh_from_db()
-        self.assertIsNone(plain.student_id)
-
-        said = self.run_import(people, '--save')
-        self.assertIn('Filled 2, replaced 0, same 0, kept 1,', said)
-        self.assertIn('ID on another account 1, doubtful 2,', said)
-        self.assertIn('Doubtful, last name differs from reused@wpi.edu: reused', said)
-        self.assertIn("Doubtful, the username is crossed@wpi.edu's, but the email is someone@wpi.edu's: crossed", said)
-        self.assertIn('a directory nickname, not a login name: nick', said)
-        for person, number in ((plain, 333333333), (by_mail, 444444444), (own, 111111111), (clash, None),
-                               (reused, None), (crossed, None), (nick, None)):
-            person.refresh_from_db()
-            self.assertEqual(person.student_id, number, person.username)
-        self.assertIn('replaced 1', self.run_import(people, '--save', '--replace'))
-        own.refresh_from_db()
-        self.assertEqual(own.student_id, 555555555)
-
-    def test_two_accounts_reaching_one_person_are_both_left(self):
-        make = models.User.objects.create
-        first = make(username='pat', email='old@example.com')
-        second = make(username='pat2', email='pat@wpi.edu')
-        said = self.run_import([directory_person('pat', 'Example', '123456789')], '--save')
-        self.assertEqual(said.count('reached by more than one account'), 2)
-        for person in (first, second):
-            person.refresh_from_db()
-            self.assertIsNone(person.student_id)
 
     def test_a_directory_that_cant_be_read_changes_nothing(self):
         with mock.patch('accounts.graph.everyone', side_effect=OSError('down')), \

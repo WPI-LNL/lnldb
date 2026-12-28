@@ -31,15 +31,7 @@
 
     $('.fin-row-check').on('click', function (e) {
         // Shift-click selects a contiguous range, like a real spreadsheet.
-        if (e.shiftKey && lastChecked && lastChecked !== this) {
-            var boxes = $('.fin-row-check');
-            var start = boxes.index(lastChecked);
-            var end = boxes.index(this);
-            var checked = this.checked;
-            boxes.slice(Math.min(start, end), Math.max(start, end) + 1)
-                 .prop('checked', checked);
-        }
-        lastChecked = this;
+        lastChecked = window.lnlShiftRange($('.fin-row-check'), lastChecked, this, e.shiftKey);
         refresh();
     });
 

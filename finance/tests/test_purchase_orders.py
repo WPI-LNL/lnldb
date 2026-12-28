@@ -23,8 +23,8 @@ from finance.models import (Encumbrance, FiscalYearClose, FRLineItem, FundingReq
                             WorkdayTransaction)
 from finance.purchase_orders import (ADOPT, CREDITED, NEEDS_YOU, NEW, apply_review, build_review, encumbrance_date,
                                      read_purchase_orders)
-from finance.tests.test_views import CSV_HEADER, CSV_ROW, FinanceViewTestCase
-from finance.tests.util import category, clear_caches, encumbrance, fund
+from finance.tests.test_views import CSV_HEADER, CSV_ROW
+from finance.tests.util import FinanceViewTestCase, category, clear_caches, encumbrance, fund
 from finance.views.ingest import _po_row_form
 
 HEADER = ['Total PO Amount', 'PO Line', 'Purchase Order', 'Item Description', 'PO Status',

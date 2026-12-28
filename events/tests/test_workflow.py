@@ -21,10 +21,12 @@ from events import entries, jobs, workflow
 from events.models import BaseEvent, Category, Event2019, EventKind, StatusChange
 from events.progress import next_step
 from events.states import State
+from events.views.steps import buttons
 from finance.models import Billing, MultiBilling, NoBillNeeded
 
-from .generators import (LeadFactory, CCReportFactory, Event2019Factory, OrgFactory,
-                         ServiceFactory, ServiceInstanceFactory, UserFactory)
+from .generators import (LeadFactory, CCReportFactory, Event2019Factory, OrgFactory, ServiceFactory,
+                         ServiceInstanceFactory, UserFactory, mark)
+from .util import EventViewTestCase
 
 HOUR = datetime.timedelta(hours=1)
 DAY = datetime.timedelta(days=1)
@@ -272,15 +274,12 @@ class JobTests(TestCase):
         self.assertEqual(BaseEvent.objects.get(pk=event.pk).state, S.CLOSED)
 
 
-class StepPageTests(ViewTestCase):
+class StepPageTests(EventViewTestCase):
     """ The pages behind the event page's buttons. """
 
     def setUp(self):
         super().setUp()
         self.allow('view_events', 'view_hidden_event')
-
-    def allow(self, *codenames):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
 
     def page(self, name, event, *args):
         return reverse('events:' + name, args=[event.pk, *args])
@@ -818,3 +817,49 @@ class ReviewJobQueryTests(TestCase):
         for _ in range(3):
             event_at(S.HAPPENED, over=True)
         self.assertEqual(asked(), two)
+
+
+class CreateBillButtonTests(ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.event = Event2019Factory.create(event_name="Fall show")
+        mark(self.event, approved=True, reviewed=True)
+        self.event.save()
+        BaseEvent.objects.filter(pk=self.event.pk).update(datetime_start=timezone.now() - timezone.timedelta(days=2))
+        self.event = BaseEvent.objects.get(pk=self.event.pk)
+
+    def treasurer(self):
+        person = UserFactory.create(is_superuser=False)
+        person.user_permissions.add(Permission.objects.get(codename='bill_event'))
+        return person
+
+    def labels(self, user):
+        return [step['label'] for step in buttons(user, self.event)['main']]
+
+    def test_only_for_the_site_wide_permission(self):
+        """Add bill is the last main step of a reviewed event, for someone who may bill any event. The payer's own
+        people, who hold the permission on their event alone, aren't offered it."""
+        self.event.billing_org = OrgFactory.create(user_in_charge=self.user)
+        self.event.save()
+        self.event = BaseEvent.objects.get(pk=self.event.pk)
+        self.assertTrue(self.user.has_perm('events.bill_event', self.event))
+        self.assertNotIn('Add bill', self.labels(self.user))
+        self.assertEqual(self.labels(self.treasurer())[-1], 'Add bill')
+
+    def test_not_before_review(self):
+        mark(self.event, approved=True, reviewed=False)
+        self.event.save()
+        self.assertNotIn('Add bill', self.labels(self.treasurer()))
+
+
+class CalledOffTests(TestCase):
+    def test_undoing_the_review_of_its_costs_is_not_calling_it_off(self):
+        client, officer = UserFactory.create(), UserFactory.create()
+        event = Event2019Factory.create(approved=True)
+        workflow.move(event, State.CANCELLED, client, note='The room fell through', called_off_by=StatusChange.CLIENT)
+        workflow.move(event, State.REVIEWED, officer, note='The truck was already hired',
+                      cautions=workflow.warnings_for(event, State.REVIEWED))
+        workflow.move(event, State.CANCELLED, officer, note='Nothing is owed after all')
+        event = Event2019.objects.get(pk=event.pk)
+        self.assertEqual((event.called_off_change.by, event.called_off_change.called_off_by), (client, StatusChange.CLIENT))
+        self.assertEqual(event.cancelled_reason, 'The room fell through')  # not why the review was undone

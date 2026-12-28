@@ -21,10 +21,8 @@ from finance.calculators import cash_flow_by_month, days_owed, split_by_price
 from finance.models import ZERO
 from finance.purchase_orders import _spread
 from finance.reports import Period, income_and_spending
-from finance.tests.test_billing_page import TODAY, bill, show
-from finance.tests.test_revenue_sources import (CacheResetMixin, make_request, reimburse, spend,
-                                                take_back)
-from finance.tests.test_views import FinanceViewTestCase
+from finance.tests.test_revenue_sources import make_request, reimburse, spend, take_back
+from finance.tests.util import CacheResetMixin, FinanceViewTestCase, TODAY, bill, show
 from events.tests.generators import OrgFactory
 
 #: A day well after the machine's, at noon so it is that day in any zone.
