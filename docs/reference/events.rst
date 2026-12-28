@@ -554,7 +554,8 @@ copied onto them (``events/groups.py``): an event's payer and program always mat
 its place is filled in when it joins, unless it was given one on purpose. An event that is closed, canceled or declined
 keeps the payer it had when the group's changes, and takes the group's when it is reopened after being called off
 (``groups.share_payment``). When a group moves, an event at its rain place goes back to the group's new place once the
-plan is called off. When a group's crew chief changes, so do the copies on its events that aren't closed or called off (an event that has left the group keeps its own); where the new one is in that department
+plan is called off. When a group's crew chief changes, so do the copies on its events that aren't closed or called off (an event that has left the group keeps its own; one
+reopened keeps what it had, and its Crew tab and Reopen warn that its crew differs from the group's, ``crew.out_of_step``); where the new one is in that department
 already, the old one's row goes. Neither level has a status; their pages say where their events stand. A page shows only
 the events its reader can see. It opens for whoever can see one of them, or has ``events.edit_event_groups``. It is in
 tabs drawn like an event page's, one partial each (``partials/_group_tab_*.html``): *Detail* (what the events share and
@@ -767,6 +768,11 @@ night stays off its copy. A crew row whose person can't have the job any more (t
 is no longer an active member, alumni or an officer) stays wanted, and each person is told once about everything they
 were put down for. ``BaseEvent.copied_from`` remembers the source. A copy of a canceled event can be marked
 ``rescheduled``, and each page then links to the other.
+
+A copy of one event in a group, once or as a series, goes into the same group while *Put the copies in <group>* is
+ticked, as it is at first. It is offered to whoever may edit groups (``events.edit_event_groups``), and not once the
+group is billed. The copies take the group's payer and crew, tied to the group's rows, and only the event's own crew
+rows are copied besides. Unticked, each copy is an event of its own, keeping the original's payer and program.
 
 *Who can see it* is for people with ``events.edit_event_visibility``: the kind's usual, or any visibility picked by
 hand. It starts at the original's if an officer had hidden the original, and a group's offers that for each of its

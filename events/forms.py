@@ -2156,6 +2156,11 @@ class CopyForm(forms.Form):
             self.fields['location'].initial = home
             if event.state != State.CANCELLED:
                 del self.fields['rescheduled']
+            group = event.group
+            if group is not None and user.has_perm('events.edit_event_groups') and not group.is_billed:
+                self.fields['in_group'] = forms.BooleanField(
+                    required=False, initial=True, label="Put the copies in %s" % group,
+                    help_text="They take its payer and crew and are billed with it. Untick for events of their own.")
         if not user.has_perm('events.assign_positions'):
             del self.fields['positions']
         self.helper = FormHelper()

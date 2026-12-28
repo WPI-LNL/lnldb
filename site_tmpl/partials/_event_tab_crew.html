@@ -15,6 +15,7 @@
             </div>{% endpermission %}
         {% endif %}
     </div>
+    {% if out_of_step %}<div class="alert alert-warning">{{ out_of_step_text }}</div>{% endif %}
     {% include 'partials/_crew_rows.html' with rows=chief_rows event=event perms=perms opens=opens checkin_open=checkin_open empty="No crew chief yet." only %}
     <div class="lnl-section-head"><h2 class="lnl-section-title">Assigned crew</h2></div>
     {% include 'partials/_crew_rows.html' with rows=assigned_rows event=event perms=perms opens=opens checkin_open=checkin_open empty="Nobody assigned yet." only %}

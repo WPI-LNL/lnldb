@@ -591,7 +591,8 @@ def _crew_tab(user, event):
         'walk_ups': [row for row in came.values() if row.who == 'walk-up'],
         'checkin_open': is_event2019 and checkin_rules.opens_at(event) <= timezone.now(),
         'can_sign_up': crew.can_sign_up(user, event),
-        'signed_up': any(signup.person_id == user.pk for signup in event.signups.all())}
+        'signed_up': any(signup.person_id == user.pk for signup in event.signups.all()),
+        'out_of_step': crew.out_of_step(event) if event.state not in SETTLED else [], 'out_of_step_text': crew.OUT_OF_STEP}
     if is_event2019:
         context['checked_in'] = event.crew_attendance.filter(active=True).select_related('user')
         context['forgotten'] = crew.forgotten(event)

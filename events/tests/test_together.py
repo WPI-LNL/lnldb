@@ -347,6 +347,8 @@ class AWeekendTests(Together):
             self.assertEqual(self.client.post(url, data).status_code, 302)
         self.assertEqual(fresh(saturday).state, State.CONFIRMED)
         self.assertEqual(fresh(saturday).billing_org, self.org)
+        # Its crew isn't brought back in line with the group's: it keeps the chief it had, and the page says so
+        self.assertIn("differ from its group", self.page('events:detail', saturday.pk))
         # Its crew isn't brought back in line with the group's: it keeps the chief it had, who now writes for it alone
         self.assertEqual(fresh(saturday).positions.get(tier='chief').person, self.chief)
         self.assertIn('3 confirmed', self.page('events:group', self.group.pk))
@@ -572,10 +574,19 @@ class DuplicateTests(Together):
         made = list(Event2019.objects.filter(copied_from=friday).order_by('datetime_start'))
         self.assertEqual([e.datetime_start for e in made], [day(17, 19), day(24, 19), day(31, 19)])
         self.assertEqual([e.occurrences.count() for e in made], [2, 2, 2])
-        # Each copy is on its own, outside the group, with the payer and program the original had
-        self.assertEqual({e.group_id for e in made}, {None})
+        # The box is ticked at first: each copy goes into the group, with its payer and its crew, tied to the group's row
+        self.assertEqual({e.group_id for e in made}, {self.group.pk})
         self.assertEqual({e.billing_org_id for e in made}, {self.org.pk})
-        self.assertEqual({e.billed_in_bulk for e in made}, {False})
         self.assertEqual([e.positions.get().person for e in made], [self.chief] * 3)
-        # The copies' crew rows aren't the group's any more
-        self.assertEqual({e.positions.get().from_group_id for e in made}, {None})
+        group_row = self.group.positions.get()
+        self.assertEqual({e.positions.get().from_group_id for e in made}, {group_row.pk})
+        # Unticked, a copy is on its own, outside the group, with the payer and program the original had
+        data.update({'date': [day(45).date().isoformat()], 'repeat': [''], 'count': ['']})
+        del data['in_group']
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        loose = Event2019.objects.filter(copied_from=friday).latest('datetime_start')
+        self.assertIsNone(loose.group_id)
+        self.assertEqual(loose.billing_org_id, self.org.pk)
+        self.assertFalse(loose.billed_in_bulk)
+        self.assertEqual(loose.positions.get().person, self.chief)
+        self.assertIsNone(loose.positions.get().from_group_id)

@@ -128,7 +128,9 @@ def copy_event(event, days, what, user, name=None, location=None, group=None, re
         if what.lines:
             _copy_lines(event, copy)
         if what.positions:
-            _copy_positions(event, copy, days, what, parts, positions_from or {})
+            # A copy joining the original's group takes the group's crew from it, so only the event's own rows come
+            _copy_positions(event, copy, days, what, parts, positions_from or {},
+                            own_only=group is not None and positions_from is None)
         if what.files or what.lines and event.kind.priced_by_gear:  # a rental's pull list is what is booked on it
             copy_pull_list(event, copy)
         if what.files:
@@ -195,9 +197,10 @@ def _kept_people(positions, what):
             for position in positions}
 
 
-def _copy_positions(event, copy, days, what, parts, positions_from):
-    """Its crew, wanted or with their people."""
-    positions = list(event.positions.select_related('person').prefetch_related('occurrences', 'areas__category'))
+def _copy_positions(event, copy, days, what, parts, positions_from, own_only=False):
+    """Its crew, wanted or with their people. ``own_only`` leaves out the rows that came from its group."""
+    positions = event.positions.select_related('person').prefetch_related('occurrences', 'areas__category')
+    positions = list(positions.filter(from_group__isnull=True) if own_only else positions)
     people = _kept_people(positions, what)
     for position in positions:
         person = people[position.pk]

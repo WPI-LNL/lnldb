@@ -19,7 +19,7 @@ from django.utils import timezone
 from reversion import create_revision
 
 from data.templatetags.lnldb_tags import form_sections, what_to_fix
-from events import clients, moving, pricing, workflow
+from events import clients, crew, moving, pricing, workflow
 from events.checkin import last_end
 from events.forms import CancelForm, EventApprovalForm, EventReviewForm, ReopenForm, StepForm
 from events.models import BaseEvent, Event2019, StatusChange
@@ -348,6 +348,8 @@ def reopen(request, id):
         cautions = workflow.warnings_for(event, form.cleaned_data['to'])
         if _move(request, event, form.cleaned_data['to'], note=form.cleaned_data['note'], cautions=cautions):
             messages.info(request, "Reopened. It is %s again." % event.get_state_display().lower())
+            if crew.out_of_step(event):
+                messages.warning(request, crew.OUT_OF_STEP)
         return _detail(event)
     return render(request, 'event_step.html', {
         'title': "Reopen event", 'event': event, 'form': form, 'button': "Reopen event",

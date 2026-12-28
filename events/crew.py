@@ -208,6 +208,18 @@ def save_group_position(position, old_person=None, new=False):
         _copy_shape(position, copy)
 
 
+#: What the event page and Reopen say of an event whose crew isn't its group's.
+OUT_OF_STEP = "Some of its crew differ from its group's crew, so it keeps them. Edit crew to match the group."
+
+
+def out_of_step(event):
+    """The event's rows copied from its group that no longer have the group's person or tier: changed on the event, or
+    kept while it was called off when the group's changed. Reads the rows loaded with ``from_group``."""
+    return [row for row in event.positions.all() if row.from_group_id and event.group_id
+            and row.from_group.group_id == event.group_id
+            and (row.person_id, row.tier) != (row.from_group.person_id, row.from_group.tier)]
+
+
 def drop_group_position(position, old_person=None):
     """Take a position off a group, and off its events that still had the same person and aren't closed, called off or out of the group."""
     position.copies.filter(person=old_person, event__group=position.group_id).exclude(event__state__in=SETTLED).delete()
