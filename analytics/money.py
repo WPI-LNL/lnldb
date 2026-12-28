@@ -154,7 +154,8 @@ def spending(loaded, ask):
         charge for charge in loaded.charges if charge.is_hired)
     groups = hired_by_type(loaded.charges)
     return Answer(year_labels(ask), _grouped(ask, groups), 'Fiscal year', unit=MONEY,
-                  shape=STACKED, parts=(('Equipment type', _ranked(groups, menu=True)),), covers=covers.strip(), spans=year_spans(ask), title='Sub-rentals', empty='No charges')
+                  shape=STACKED, parts=(('Equipment type', _ranked(groups, menu=True)),), covers=covers.strip(),
+                  spans=year_spans(ask), title='Sub-rentals', empty='No charges')
 
 
 def _by_kind(loaded, ask):

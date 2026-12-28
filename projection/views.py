@@ -17,7 +17,7 @@ from django.utils.formats import date_format
 
 from accounts.perms import open_profiles
 from data.models import ClubDetails
-from data.templatetags.lnldb_tags import form_sections, when
+from data.templatetags.lnldb_tags import form_sections, what_to_fix, when
 from helpers.challenges import still_here
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBase, ProjectionistForm,
@@ -192,10 +192,9 @@ def bulk_projection(request):
 
     basicinfoform = BulkCreateForm(request.GET or None, user=request.user)
     if not basicinfoform.is_valid():  # step one, or step one again with its errors
-        trouble = [part for part in form_sections(basicinfoform) if part['errors']]
         return render(request, "form_crispy.html", {
             'form': basicinfoform, 'msg': "Bulk add films", 'what': "This step", 'not_yet': "done",
-            'trouble': trouble, 'to_fix': sum(part['errors'] for part in trouble)})
+            **what_to_fix(form_sections(basicinfoform))})
 
     # Step two: one form per week in the range.
     date_start = basicinfoform.cleaned_data.get('date_first')

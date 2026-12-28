@@ -26,7 +26,7 @@ from django.conf import settings
 
 from helpers.challenges import Role, has_role, still_here, with_role
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
-from data.templatetags.lnldb_tags import day
+from data.templatetags.lnldb_tags import day, what_to_fix
 from data.views import serve_file
 from emails.generators import DefaultLNLEmailGenerator
 from events.crew import open_chiefs
@@ -53,8 +53,7 @@ def _back_to(meeting):
 def _parts(form):
     """The meeting form's sections for the list at its left, and what its red summary says of those with something wrong."""
     sections = form.sections()
-    trouble = [section for section in sections if section['errors']]
-    return {'sections': sections, 'trouble': trouble, 'to_fix': sum(section['errors'] for section in trouble)}
+    return {'sections': sections, **what_to_fix(sections)}
 
 
 @login_required

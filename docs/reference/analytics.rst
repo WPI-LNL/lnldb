@@ -6,8 +6,8 @@ events, when, who for and what they booked, and one term against another. *Timin
 ahead people ask. *Clients* has who comes back, where events are, and SGA-funded events beside the rest. *Services* has
 what the work was made of, what is booked, fees and discounts, and each service's price on every price list. *Money* has
 what the work was worth, what a typical event comes to, what sub-rentals cost and, for people who can see the books,
-what came in. *Crew* has the hours worked, who
-stays, and crew chiefs and their reports. *Reports* has tables to print or download. The plans and their decisions are in ``docs/plans/event-analytics.md`` and
+what came in. *Crew* has the hours worked, who stays, and crew chiefs and their reports. *Reports* has tables to print
+or download. The plans and their decisions are in ``docs/plans/event-analytics.md`` and
 ``docs/plans/analytics-before-snipe.md``.
 
 How it works
@@ -27,8 +27,9 @@ How it works
   the lists that sort charges, what somebody said a charge was for, what an hour of a volunteer's work is valued at,
   and the reports somebody kept a copy of.
 - A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``services.py``, ``money.py``, ``crew.py``) with a
-  ``TITLE``, ``selects``, a ``load``, its ``CHARTS``, ``tiles`` and ``NOTES``. ``analytics/charts.py`` says what each is, and has
-  what the tabs share. One view (``analytics.views.page``) and one template draw them all, from ``views.TABS``.
+  ``TITLE``, ``selects``, a ``load``, its ``CHARTS``, ``tiles`` and ``NOTES``. ``analytics/charts.py`` says what each
+  is, and has what the tabs share. One view (``analytics.views.page``) and one template draw them all, from
+  ``views.TABS``.
 - A tab loads what it reads once and hands it to every chart. For the tabs that read events that is
   ``analytics.charts.load``, which calls ``finance.activity.load_work`` without their bills or one-off charges. *Money*
   also loads the charges (``charges.for_page``). *Services* and *Money* read theirs when a chart first asks, so the file of
@@ -36,10 +37,10 @@ How it works
   its parts when a chart first asks for it, so one chart's file reads only what that chart draws.
 - Only the days a chart reads are loaded (``charts.stretches``): last fiscal year and this one, the older years asked
   for, and the two terms of *One term against another* where those are older still.
-- Prices are most of what a load costs, so a tab loads them only where a chart reads them: *Money* and *Services* for every event,
-  *Overview* for last fiscal year and this one, and for the older years only when its first chart counts service value.
-  *Timing* and *Clients* load none. An event loaded without them has ``lines`` of ``None``. ``Work.booked`` still says
-  what it booked where the tab asked for that.
+- Prices are most of what a load costs, so a tab loads them only where a chart reads them: *Money* and *Services* for
+  every event, *Overview* for last fiscal year and this one, and for the older years only when its first chart counts
+  service value. *Timing* and *Clients* load none. An event loaded without them has ``lines`` of ``None``.
+  ``Work.booked`` still says what it booked where the tab asked for that.
 - A chart's CSV loads the older years only for a chart marked ``all_years`` in ``CHARTS``, so mark a new chart that
   reads ``ask.years``.
 - Tests, called-off events and events still to come are left out, as in the reports, except where a chart shows what is
@@ -102,12 +103,13 @@ over. *Charges* has the menu too, and a report's link to *To check* or *Charges*
 *Years* is how many fiscal years are covered: 3, 5 or 10. It is at the top of every tab but *Overview*, where only the
 first chart reads it.
 
-*Service value* is at the top of *Overview* and *Money*, and on the one chart of *Services* that reads it. It adds LNL's fee on sub-rentals (``Work.rental_fee``) to
-service value or leaves it out (``?fee=without``). The page opens with it. The reports leave it out, so *Without rental
-fee* is the one to compare with them. Only an event that was charged the fee adds one: the original discount system
-(``uses_new_discounts`` off) never did. The gear's own cost is never counted. With the fee, service value is close to
-what gross profit would be if every client were charged: crew are volunteers, sub-rentals are passed on at cost and
-supplies are overhead. Only one-off charges and LNL's own gear rented out are missing from it.
+*Service value* is at the top of *Overview* and *Money*, and on the one chart of *Services* that reads it. It adds LNL's
+fee on sub-rentals (``Work.rental_fee``) to service value or leaves it out (``?fee=without``). The page opens with it.
+The reports leave it out, so *Without rental fee* is the one to compare with them. Only an event that was charged the
+fee adds one: the original discount system (``uses_new_discounts`` off) never did. The gear's own cost is never counted.
+With the fee, service value is close to what gross profit would be if every client were charged: crew are volunteers,
+sub-rentals are passed on at cost and supplies are overhead. Only one-off charges and LNL's own gear rented out are
+missing from it.
 
 What is on a chart, and percents
 --------------------------------
@@ -220,8 +222,8 @@ was spent, and only someone with ``finance.view_subledger`` has them.
   are *Charged*. Sub-rentals and one-off charges aren't in the bar, so the three parts always add up to the service
   value on the Overview tab. It is not ``Work.charged``, which has sub-rentals in it.
 - **The typical event.** For each client type, kind of event or fiscal year (*Split by*), over the years chosen, a bar
-  for the middle half of its events and a mark at the median. An event with nothing priced is left out and counted under the chart. A
-  group with fewer than five priced events (``money.FEWEST``) is in the table and has no bar.
+  for the middle half of its events and a mark at the median. An event with nothing priced is left out and counted under
+  the chart. A group with fewer than five priced events (``money.FEWEST``) is in the table and has no bar.
 - **Sub-rentals.** What it cost each year by equipment type, or every charge by what it was for, with LNL's rental
   fee beside them. Credits are only in the table.
 - **Buy or rent.** What hiring each type costs in an average year, over the whole fiscal years chosen. With a purchase
@@ -249,7 +251,8 @@ dashboard, and *Revenue by source* there links back.
   to one side, and the line under the chart says so.
 
 *Payments by client type*, *by service* and *by client* are what was paid for events, sub-rentals and one-off charges
-included, narrowed by every menu as the rest of the tab is. They are read once, when a chart first asks (``payments.Payments``).
+included, narrowed by every menu as the rest of the tab is. They are read once, when a chart first asks
+(``payments.Payments``).
 
 What charges are for
 --------------------
@@ -350,31 +353,32 @@ in, less the rows the Crew tab leaves out (``crew.hours_on``).
 on every service's and extra's price if one is typed. ``finance.activity.OtherList`` does the pricing: it puts the
 list's prices and rates where an event keeps its frozen ones, and hands the event to the code that prices every other
 one, so the two prices can differ only by the list. A test prices events on their own list and expects no change, and
-another picks the list on them and expects what the events app then charges. An event keeps what it booked, its discounts
-and its fees. What the list has no price for keeps the price it had, and is listed under *Prices to look at* with
-anything that costs something on only one of the two. Events on no price list (all from before FY26) are counted in a
-warning and left out. What is compared is service value and the rental fee, because sub-rentals and one-off charges cost
-the same on any list. *Change for clients* leaves out SGA-funded events and LNL's own, which pay nothing for the work. *Largest changes* names only
-events the reader may see. To try next year's prices, duplicate the price list in the admin and change the copy: a list
-nobody has ticked for new events prices nothing but this.
+another picks the list on them and expects what the events app then charges. An event keeps what it booked, its
+discounts and its fees. What the list has no price for keeps the price it had, and is listed under *Prices to look at*
+with anything that costs something on only one of the two. Events on no price list (all from before FY26) are counted in
+a warning and left out. What is compared is service value and the rental fee, because sub-rentals and one-off charges
+cost the same on any list. *Change for clients* leaves out SGA-funded events and LNL's own, which pay nothing for the
+work. *Largest changes* names only events the reader may see. To try next year's prices, duplicate the price list in the
+admin and change the copy: a list nobody has ticked for new events prices nothing but this.
 
-**A kept copy** (``analytics.models.KeptReport``, on the base finance's copies share, ``finance.kept.KeptCopy``) is a report's CSV as it was when somebody clicked `Keep a copy`
-(``report_views.keep``, a POST to ``keep/`` under the report's address, with the same choices), with who and when. Nothing reads one to work anything out.
-A report shows more to a reader who may see hidden events or events' billing, and a copy is what its keeper saw, so it
-is opened by its keeper or by somebody with both permissions (``KeptReport.may_read``), and deleted
-by its keeper or by a reader with ``delete_keptreport`` (``may_delete``). It keeps the tables, not the
-headline figures or the warnings. Its page is drawn from that CSV (``finance.kept.tables``) and says that it is saved
-and when, with a link to the report as it is today. In the admin a copy is given a note, which the list shows under its title, or
-deleted. Nothing else about it can be changed, its figures show there only to somebody who may read it on the site, and
-the admin's list can't be narrowed by them.
+**A kept copy** (``analytics.models.KeptReport``, on the base finance's copies share, ``finance.kept.KeptCopy``) is a
+report's CSV as it was when somebody clicked `Keep a copy` (``report_views.keep``, a POST to ``keep/`` under the
+report's address, with the same choices), with who and when. Nothing reads one to work anything out. A report shows more
+to a reader who may see hidden events or events' billing, and a copy is what its keeper saw, so it is opened by its
+keeper or by somebody with both permissions (``KeptReport.may_read``), and deleted by its keeper or by a reader with
+``delete_keptreport`` (``may_delete``). It keeps the tables, not the headline figures or the warnings. Its page is drawn
+from that CSV (``finance.kept.tables``) and says that it is saved and when, with a link to the report as it is today. In
+the admin a copy is given a note, which the list shows under its title, or deleted. Nothing else about it can be
+changed, its figures show there only to somebody who may read it on the site, and the admin's list can't be narrowed by
+them.
 
 *Events* is the list behind a figure (``reports.events_report``). It is the one report marked ``narrowed`` in
 ``REPORTS``: it takes the menus of a tab, by the same names in the address (``views.narrowed``), so it counts the events
 a chart did. A chart whose labels are years or terms (an ``Answer`` with ``spans``) links each to it: the label in the
-table under the chart, and the bar itself (``views._event_links``, and ``opens`` in ``analytics.js``). A chart the
-menus don't narrow says ``events=False`` in its row of ``CHARTS`` and has no links. A row of *Who the work was for*
-links there too, and so does a client's row of *SGA-funded work* (``reports.events_address``). To link another figure to its events, call ``events_address`` with the period
-and any of the choices a tab takes.
+table under the chart, and the bar itself (``views._event_links``, and ``opens`` in ``analytics.js``). A chart the menus
+don't narrow says ``events=False`` in its row of ``CHARTS`` and has no links. A row of *Who the work was for* links
+there too, and so does a client's row of *SGA-funded work* (``reports.events_address``). To link another figure to its
+events, call ``events_address`` with the period and any of the choices a tab takes.
 
 *To check* lists events that are over and that nobody confirmed, events held whose client nothing classifies, clients
 in no category, events held that needed crew and have nobody's hours in, rows of hours far longer than the event,
@@ -415,9 +419,9 @@ extras they apply to, rounded so that each service, each category and each show 
 
 **Who the work was for** is the client type the rest of the app uses (``finance.models.client_type_answer``). An event
 ticked LNL's own is LNL's own. Else it is what the category set on the event, or its client's, counts as. With no
-category that says, a Workday fund marked as student organizations' (810 to start), on the event or else its client, is a
-student organization, and any other fund is a department or an outside client billed at full rates. A show with none of these cannot be placed. It is listed, but
-left out of the percentage below.
+category that says, a Workday fund marked as student organizations' (810 to start), on the event or else its client, is
+a student organization, and any other fund is a department or an outside client billed at full rates. A show with none
+of these cannot be placed. It is listed, but left out of the percentage below.
 
 **The department and outside share** is the share of the value of LNL's work (and so of the wear on its gear) that
 went to clients billed at full rates:
@@ -534,10 +538,11 @@ Adding a report
 ---------------
 
 1. Write a function in ``analytics/reports.py`` that returns a ``Report``. One that covers the last few fiscal years
-   takes the ``Ask`` and goes in ``by_year``, which adds the *Years* and *Up to* menus. One of a fiscal year or any dates takes the
-   period and the ``Ask`` and goes in ``dated``, which adds the menu of years and reads the dates. Give ``dated`` a
-   second function for any ``menus`` that have to stay as they are when the year changes (*What if* has two). Any other takes the
-   ``Ask`` and returns an ``Opened``: the report, its menus and what was wrong with the dates asked for, if anything.
+   takes the ``Ask`` and goes in ``by_year``, which adds the *Years* and *Up to* menus. One of a fiscal year or any
+   dates takes the period and the ``Ask`` and goes in ``dated``, which adds the menu of years and reads the dates. Give
+   ``dated`` a second function for any ``menus`` that have to stay as they are when the year changes (*What if* has
+   two). Any other takes the ``Ask`` and returns an ``Opened``: the report, its menus and what was wrong with the dates
+   asked for, if anything.
 2. Add a ``Listed`` row to ``REPORTS``: its title, what it answers, what it covers and the function.
 
 ``analytics/tests/test_reports.py`` then checks that it is listed, opens, downloads, asks for the permission and makes

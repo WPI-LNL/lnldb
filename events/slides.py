@@ -20,6 +20,8 @@ PHOTO = 760  # the picture's width, at the right
 BLACK, YELLOW, WHITE, GRAY = '#1c1c1c', '#fff204', '#ffffff', '#b8b8b8'
 #: How small a too-full slide's type may get, as a share of its normal size: still read across a room.
 SCALES = (1, 0.9, 0.8, 0.7, 0.6)
+#: Seconds a drawn slide is kept, and whether one fits. A slide that says something new is drawn anew at once.
+KEEP_DRAWN, KEEP_FITS = 60 * 60, 24 * 60 * 60
 
 
 @functools.lru_cache
@@ -172,7 +174,7 @@ def for_page(slide, mark):
         else:
             _drawn(slide).save(buffer, 'PNG')
         kept = buffer.getvalue(), 'image/jpeg' if slide['picture'] else 'image/png'
-        _cache().set(mark, kept, 3600)
+        _cache().set(mark, kept, KEEP_DRAWN)
     return kept
 
 
@@ -180,7 +182,7 @@ def fits(slide, mark=None):
     """Whether everything on a slide fits at the smallest type ``draw`` uses. Lays it out once, without its picture's
     pixels, only the room it takes, and with its ``mark`` (``decks.fingerprint``) remembers the answer."""
     if mark:
-        return cache.get_or_set('slide-fits-' + mark, lambda: fits(slide), 86400)
+        return cache.get_or_set('slide-fits-' + mark, lambda: fits(slide), KEEP_FITS)
     room = Image.new('RGB', (PHOTO, HEIGHT)) if slide['picture'] else None
     return not _layout(slide, room, SCALES[-1])[1]
 

@@ -35,7 +35,8 @@ class MeetingTypeAdmin(KeepsMixin, VersionAdmin):
     public calendar has its meetings there."""
     list_display = ('name', 'public_name', 'public_order', 'public_calendar', 'notice_hours', 'archived')
     list_editable = ('public_order', 'public_calendar', 'notice_hours', 'archived')
-    instead = "Tick Archived instead, and it is no longer offered. If the membership settings name it, choose another there first."
+    instead = "Tick Archived instead, and it is no longer offered. If the membership settings name it, choose another " \
+              "there first."
     list_filter = ('archived',)
     search_fields = ('name', 'public_name')
 

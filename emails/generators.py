@@ -56,8 +56,8 @@ def generate_selfservice_notice_email(context):
 class DefaultLNLEmailGenerator:
     """An LNL email: a text part and (unless ``build_html`` is off) an HTML part, both from
     ``<template_basename>.txt`` and ``.html``. Attachments are dicts with ``name`` and ``file_handle`` (a PDF), or
-    ready-made MIME parts such as a calendar invite. With no ``to_emails`` it goes to the club. The subclasses below fill in the template and context for one
-    kind of email."""
+    ready-made MIME parts such as a calendar invite. With no ``to_emails`` it goes to the club. The subclasses below fill
+    in the template and context for one kind of email."""
 
     def __init__(self,
                  subject="LNL Notice",

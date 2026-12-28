@@ -116,8 +116,9 @@ def new_member_welcome(request):
 
 class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
     """The new member wizard: their details, their contact information, then the repeater guidelines, which someone
-    who has already agreed, or whose access was revoked, doesn't see. Someone whose profile is locked is sent back to Home, and so is anyone not in
-    LNL: the profile form keeps class year, WPI box and WPI ID to members, and the guidelines are theirs to answer."""
+    who has already agreed, or whose access was revoked, doesn't see. Someone whose profile is
+    locked is sent back to Home, and so is anyone not in LNL: the profile form keeps class year, WPI box and WPI ID to
+    members, and the guidelines are theirs to answer."""
     template_name = 'onboarding.html'
     form_list = [OnboardingUserInfoForm, OnboardingContactInfoForm, RepeaterAgreementForm]
     condition_dict = {'2': lambda wizard: not wizard.request.user.repeater_ok

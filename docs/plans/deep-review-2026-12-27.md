@@ -13,6 +13,7 @@ Six readers, one for each part of the code, in every sweep: crew chief calls, sl
 - Baseline (d9434e8b): 5,660 tests, with only the three that always fail on Windows (two need WeasyPrint, one is about path separators). `flake8 --select F,E722` and `makemigrations --check` clean.
 - Sweep 1, UI: done. 5,669 tests, the same three failing. No migration.
 - Sweep 2, speed: done. 5,679 tests, the same three failing. No migration. Measured on SQLite only.
+- Sweep 3, structure: done. 5,679 tests, the same three failing. No migration.
 
 ## Fixed
 
@@ -72,3 +73,16 @@ Every changed page was measured on a full-sized copy. Counts are database querie
 - Money and Services read events and charges only when a chart asks.
 
 **Left alone:** the event page of a multi-bill prices its events three times (144 queries at most); the admin form with 54 rows of hours takes 1.5 s, since each row draws its own service menu; the Money tab takes about 0.4 s; the icon stylesheet names every icon, since a quick link may use any.
+
+### Sweep 3: Structure
+
+Nothing people see or do changed. The call and slide pages (161 addresses and people) and 36 finance pages were compared before and after.
+
+- Crew chief calls and slides work out an event's dates, clients and status in one place (`calls.summary`, `item_of`, `events_in`, `span`), and their pages to add events share one form (`partials/_add_events.html`).
+- What a refused form's red summary counts was written in six views and is `lnldb_tags.what_to_fix`.
+- Which departments a fee or a discount covers is one function (`categories_covered`). Revoked repeater access is `radios.refused`.
+- The event page shares one set of prices between its finance panels: 141 queries to 105 on a multi-bill.
+- Unused and gone: `allservices` on both event models, and a tooltip on Billing that could never show.
+- Long lines and badly wrapped docstrings and docs reflowed.
+
+**Left alone:** `GENERAL_MEETING` in `events/decks.py` finds the next GBM by its meeting type's name (see Questions). The words of the partition switch are written in two places. `LooksLikeAnotherKind.WORDS` is a list in code. The two `Loaded` classes of analytics only look alike. `static/ccoffice.pdf` and `static/training_manual.pdf` are linked from nothing here, but something outside may use them.

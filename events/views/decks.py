@@ -72,7 +72,7 @@ def deck(request, id):
             notes = decks.warnings(slide, items) + stale
             if not drawing.fits(drawn, decks.fingerprint(drawn)):
                 notes.append("Doesn't fit, even with smaller type: the bottom is cut off. Leave something off.")
-            mark = _download_mark(item, slide, drawn)
+            mark = decks.download_mark(item, slide, drawn)
             changed += bool(mark)
             rows.append((slide, notes, mark, bool(stale)))
         gone = item.slides.filter(event__isnull=True, group__isnull=True)
@@ -81,24 +81,15 @@ def deck(request, id):
                                                'changed': changed})
 
 
-def _download_mark(deck, slide, drawn):
-    """Whether a slide members see differs from the last download: Changed, New, or nothing."""
-    if not deck.downloaded_on or not decks.members_see(decks.item_of(slide)):
-        return None
-    if not slide.downloaded:
-        return 'New since the download'
-    return 'Changed since the download' if decks.fingerprint(drawn) != slide.downloaded else None
-
-
 @login_required
 @permission_required(MAKES, raise_exception=True)
 def deck_add(request, id):
     """Put events and groups in a deck: anything still to come, single events of a group too."""
     item = get_object_or_404(SlideDeck, pk=id)
     events, group_choices = decks.to_come()
-    query = request.GET.get('q', '').strip()
-    if query:
-        events, group_choices = events.filter(event_name__icontains=query), group_choices.filter(name__icontains=query)
+    asked = request.GET.get('q', '').strip()
+    if asked:
+        events, group_choices = events.filter(event_name__icontains=asked), group_choices.filter(name__icontains=asked)
     if request.method == 'POST':
         added = 0
         for event in BaseEvent.objects.filter(pk__in=request.POST.getlist('events')):
@@ -112,7 +103,7 @@ def deck_add(request, id):
     taken = item.slides.values_list('event', 'group')
     return render(request, 'slide_deck_add.html', {
         'deck': item, 'events': events.select_related('location', 'group')[:MOST_LISTED], 'groups': group_choices,
-        'query': query, 'more': events.count() > MOST_LISTED,
+        'asked': asked, 'more': events.count() > MOST_LISTED,
         'taken_events': {event for event, _ in taken if event}, 'taken_groups': {group for _, group in taken if group},
         'listed': LISTED})
 
@@ -150,7 +141,7 @@ def deck_zip(request, id):
     numbered = [(number, slide, decks.slide(slide)) for number, slide in enumerate(
         [slide for slide in decks.shown(request.user, item) if decks.members_see(decks.item_of(slide))], start=1)]
     if request.GET.get('changed'):
-        numbered = [each for each in numbered if _download_mark(item, each[1], each[2])]
+        numbered = [each for each in numbered if decks.download_mark(item, each[1], each[2])]
     response = HttpResponse(drawing.deck([(number, drawn) for number, _, drawn in numbered]),
                             content_type='application/zip')
     decks.downloaded(item, [(slide, drawn) for _, slide, drawn in numbered])

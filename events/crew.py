@@ -99,10 +99,9 @@ CHIEF_ROLES = (Role.ACTIVE, Role.ALUMNI, Role.OFFICER)
 
 
 def may_be_chief(person):
-    """Whether ``person`` is someone who is usually a crew chief: an active member, alumni or an officer whose account isn't
-    deactivated. Putting anyone
-    else down as one is a warning, saved past with a tick. What fills a chief in by itself (``copying``) leaves them
-    out."""
+    """Whether ``person`` is someone who is usually a crew chief: an active member, alumni or an officer whose account
+    isn't deactivated. Putting anyone else down as one is a warning, saved past with a tick. What fills a chief in by
+    itself (``copying``) leaves them out."""
     return person.is_active and has_role(person, *CHIEF_ROLES)
 
 

@@ -808,7 +808,8 @@ def not_choices(picks, selects):
     found = []
     for select in selects:
         asked_for = picks.get(select.name)
-        if select.options and asked_for and asked_for not in select.quiet and asked_for not in [value for value, _ in select.options]:
+        if (select.options and asked_for and asked_for not in select.quiet
+                and asked_for not in [value for value, _ in select.options]):
             found.append('%s "%s" is not a choice here, so this shows %s.'
                          % (select.label, asked_for, dict(select.options)[select.chosen]))
     return found

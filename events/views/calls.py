@@ -11,7 +11,8 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from events import calls
-from events.forms import CallAnswerForm, CallChoiceFormSet, CallOptionForm, CallQuestionFormSet, CrewCallForm, OptionQuestionFormSet
+from events.forms import (CallAnswerForm, CallChoiceFormSet, CallOptionForm, CallQuestionFormSet, CrewCallForm,
+                          OptionQuestionFormSet)
 from events.models import CallAnswer, CallChoice, CallOption, CrewCall
 from events.states import AGREED
 from events.visibility import LISTED
@@ -54,8 +55,8 @@ def call(request, id):
     if not request.user.has_perm(MAKES):
         return HttpResponseRedirect(reverse('events:call-answer', args=[item.pk]))
     return render(request, 'crew_call.html', {
-        'call': item, 'cards': [calls.card(option) for option in calls.load(item.options.all())], 'moves': calls.MOVES[item.state],
-        'questions': item.questions.all(), 'answers': item.answers.count()})
+        'call': item, 'cards': [calls.card(option) for option in calls.load(item.options.all())],
+        'moves': calls.MOVES[item.state], 'questions': item.questions.all(), 'answers': item.answers.count()})
 
 
 @login_required
@@ -105,9 +106,8 @@ def option_edit(request, id):
     """One card: where it comes, its services and picture, what members tick, and its own questions."""
     option = get_object_or_404(CallOption.objects.select_related('call', 'event', 'group'), pk=id)
     data, files = (request.POST, request.FILES) if request.method == 'POST' else (None, None)
-    events = calls.events_of(option)
-    form = CallOptionForm(data, files, instance=option, events=events,
-                          item=events[0] if option.event_id else option.group)
+    item = calls.item_of(option)
+    form = CallOptionForm(data, files, instance=option, events=calls.events_in(item), item=item)
     choices = CallChoiceFormSet(data, instance=option, prefix='choices')
     questions = OptionQuestionFormSet(data, instance=option, prefix='questions')
     if request.method == 'POST' and form.is_valid() and choices.is_valid() and questions.is_valid():
@@ -190,6 +190,13 @@ def answer(request, id):
         'left_off': item.options.count() - len(options)})
 
 
+def _may_give(user, option):
+    """Whether someone may make a card's crew chiefs: on its event, or on any event for a group."""
+    if option.event_id:
+        return user.has_perm('events.assign_positions', option.event)
+    return user.has_perm('events.assign_positions')
+
+
 @login_required
 @permission_required('events.see_crew_interest', raise_exception=True)
 def answers(request, id):
@@ -200,9 +207,7 @@ def answers(request, id):
     if request.method == 'POST':
         choice = get_object_or_404(CallChoice.objects.select_related('option__event', 'option__group'),
                                    pk=request.POST.get('choice'), option__call=item)
-        event = choice.option.event
-        if not request.user.has_perm('events.assign_positions', event) if event else \
-                not request.user.has_perm('events.assign_positions'):
+        if not _may_give(request.user, choice.option):
             raise PermissionDenied
         person = next((answer.person for answer, _ in by_choice.get(choice.pk, [])
                        if str(answer.person.pk) == request.POST.get('person')), None)
@@ -223,7 +228,6 @@ def answers(request, id):
     for option in calls.load(item.options.all(), 'positions__person', 'positions__areas'):
         card = calls.card(option)
         card['picks'] = [(choice, by_choice.get(choice.pk, []), calls.holders(choice)) for choice in card['choices']]
-        card['gives'] = request.user.has_perm('events.assign_positions', option.event) if option.event_id \
-            else request.user.has_perm('events.assign_positions')
+        card['gives'] = _may_give(request.user, option)
         cards.append(card)
     return render(request, 'crew_call_answers.html', {'call': item, 'cards': cards, 'people': people})

@@ -19,8 +19,8 @@ out, except where a chart says it shows what is booked.
 How a Tab Works
 ---------------
 
-- **The figures at the top** (three, or four on *Services* and *Money*) are this fiscal year so far. Under each is the same figure
-  for the same dates last year.
+- **The figures at the top** (three, or four on *Services* and *Money*) are this fiscal year so far. Under each is the
+  same figure for the same dates last year.
 - **The menus at the top** change every chart on the tab. A menu on a chart changes only that chart. The page changes as
   soon as you pick something.
 - **Years** sets how many fiscal years are shown. On *Overview* it is on the first chart, the only one it changes.
@@ -111,9 +111,9 @@ charts are about those. If you can see the books in Finance, four more show what
 
 - **What the work was worth** splits each fiscal year into the part clients were charged, the part they weren't
   because SGA funds the event, and the work on LNL's own events.
-- **The typical event** shows what one event comes to for each client type, kind of event or fiscal year. The mark is the middle
-  event: half came to less and half to more. The bar around it is the middle half of the events, so a few very large
-  ones don't stretch it. The largest is under *Figures*.
+- **The typical event** shows what one event comes to for each client type, kind of event or fiscal year. The mark is
+  the middle event: half came to less and half to more. The bar around it is the middle half of the events, so a few
+  very large ones don't stretch it. The largest is under *Figures*.
 - **Sub-rentals** shows what they cost each year, by sort of gear. Set *Split by* to *What it was for* to see
   every charge that isn't a service.
 - **Buy or rent** shows what hiring each sort of gear costs in an average year. Once somebody types in what buying it
@@ -136,8 +136,8 @@ The last one is about spending:
   targets in the admin, under *Spending targets*: the fiscal year, the category and the amount. With no target for a year,
   the chart shows only the spending.
 
-**To say what a charge was for:** the site works out what a charge was for from its name. When it can't tell, or one charge was
-several sorts of gear, a person has to say.
+**To say what a charge was for:** the site works out what a charge was for from its name. When it can't tell, or one
+charge was several sorts of gear, a person has to say.
 
 #. On *Money*, click `What charges were for`. The list opens on the ones that need you. *Show* has every charge.
 #. Click `Change` on a charge.

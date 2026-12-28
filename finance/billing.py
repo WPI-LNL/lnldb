@@ -58,10 +58,9 @@ from events.models import HAS_PROJECTION, BaseEvent, Organization
 from events.visibility import visible_to
 from events.states import LOCKED, State
 from finance.calculators import EVENT_SPENDING, bill_payments, days_owed, latest_bill, latest_bills, received_by_event
-from finance.models import (ZERO, Billing, MultiBilling, books_start_date, client_of, dollars, finance_settings, held,
-                            local_day,
-                            NoBillNeeded, ParsedTransaction, RuleOverride, fiscal_year_bounds, fiscal_year_for, money,
-                            no_bill_needed_for)
+from finance.models import (ZERO, Billing, MultiBilling, NoBillNeeded, ParsedTransaction, RuleOverride, books_start_date,
+                            client_of, dollars, finance_settings, fiscal_year_bounds, fiscal_year_for, held, local_day,
+                            money, no_bill_needed_for)
 
 logger = logging.getLogger(__name__)
 

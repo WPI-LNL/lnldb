@@ -275,7 +275,7 @@
                             {% if can_close %}
                                 <td data-col="tick">
                                     {% if item.close_refusal %}
-                                        <input type="checkbox" class="form-check-input" disabled title="{% if item.owed and not item.not_over %}Closed on its own{% else %}Not closed here{% endif %}: {{ item.close_refusal }}" aria-label="{{ item.name }} cannot be ticked">
+                                        <input type="checkbox" class="form-check-input" disabled title="Not closed here: {{ item.close_refusal }}" aria-label="{{ item.name }} cannot be ticked">
                                     {% else %}
                                         <input type="checkbox" class="form-check-input" name="close" value="{{ item.key }}" form="fin-close-form" aria-label="Close {{ item.name }}">
                                     {% endif %}

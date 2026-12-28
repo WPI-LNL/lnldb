@@ -166,8 +166,9 @@ def across_lists(loaded, ask):
     """What each service of one category costs on every price list, the newest first. No event is read."""
     category = _category(loaded, ask, 'prices')
     lists = list(Pricelist.objects.order_by('-pk').values_list('pk', 'name')[:MOST])
-    prices = {(service, pricelist): cost for service, pricelist, cost in ServicePrice.objects.filter(
-        service__category=category, pricelist__in=[pk for pk, _ in lists]).values_list('service__longname', 'pricelist', 'cost')}
+    listed = ServicePrice.objects.filter(service__category=category, pricelist__in=[pk for pk, _ in lists])
+    prices = {(service, pricelist): cost for service, pricelist, cost in
+              listed.values_list('service__longname', 'pricelist', 'cost')}
     names = sorted({name for name, _ in prices})
     lists = [(pk, words) for pk, words in lists if any((name, pk) in prices for name in names)]
     return Answer(names, [Series(words, [prices.get((name, pk)) for name in names], color)

@@ -222,8 +222,8 @@ def _survey_notice(request, title, message, address, **more):
 @login_required
 def survey(request, eventid):
     """The post-event survey a client gets by email (``events/surveys.py``). Open once an event is over, closed or not,
-    for as long as the event rules say, once per person, to the requester, the client's people and anyone with the emailed link. The VP's list
-    is told of each answer."""
+    for as long as the event rules say, once per person, to the requester, the client's people and anyone with the emailed
+    link. The VP's list is told of each answer."""
     event = get_object_or_404(BaseEvent, pk=eventid, state__in=OVER)
     if not surveys.may_answer(request.user, event, request.GET.get('key', '')):
         raise PermissionDenied

@@ -2034,10 +2034,10 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
     .lnl-stack-table > tfoot > tr > * { padding: 0; border: 0; background: none; box-shadow: none; }
     .lnl-stack-table > tfoot > tr > :first-child { flex: 0 0 8.25rem; }
     .lnl-stack-table > tbody > tr:has(> td[data-col="tick"]:not(.d-none)) > td:is([data-col="title"], [data-col="event_name"]) { padding-right: 2rem; }
-    /* A list that opens with the status still begins each card with the event's name. */
     /* A table that opens with the date still begins each card with what the line is. */
     .lnl-stack-table > tbody > tr:has(> td[data-label="Date"]:first-child + td[data-col="title"]) { display: flex; flex-direction: column; }
     .lnl-stack-table > tbody > tr > td[data-label="Date"]:first-child + td[data-col="title"] { order: -1; }
+    /* A list that opens with the status still begins each card with the event's name. */
     .lnl-stack-table > tbody > tr:has(> td[data-col="state"] ~ td[data-col="event_name"]) { display: flex; flex-direction: column; }
     .lnl-stack-table > tbody > tr > td[data-col="event_name"] { order: -5; }
     /* An event's card says when, where and how it stands before the rest, whatever order the columns have. */

@@ -2,11 +2,11 @@
 Bulk requests to the Student Activities Office: making one from the access waiting to go in, writing it in the SAO's
 spreadsheet layout, and settling each line as WPI answers.
 
-The SAO's form has a row per person: WPI ID, names, end date, time period, the access level, then building, floor,
-room and reader columns, and Notes. LNL's levels are set up in WPI's system, so only the level is given; the building
-columns and the time period stay empty. A removal has no column of its own, so it is the same row with "Please remove
-this access level" in red in Notes, and the day the request is made as its end date. The file copies the form's look (column widths, the bold gray heading row, the
-narrow italic OR column, its date format), so it reads as the SAO's own.
+The SAO's form has a row per person: WPI ID, names, end date, time period, the access level, then building, floor, room
+and reader columns, and Notes. LNL's levels are set up in WPI's system, so only the level is given; the building columns
+and the time period stay empty. A removal has no column of its own, so it is the same row with "Please remove this
+access level" in red in Notes, and the day the request is made as its end date. The file copies the form's look (column
+widths, the bold gray heading row, the narrow italic OR column, its date format), so it reads as the SAO's own.
 """
 import io
 

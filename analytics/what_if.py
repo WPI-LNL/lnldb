@@ -116,7 +116,8 @@ def _by(priced, key):
 
 
 def _total(name, pairs):
-    return _row(name, len(pairs), sum((_part(pair.now) for pair in pairs), ZERO), sum((_part(pair.then) for pair in pairs), ZERO),
+    return _row(name, len(pairs), sum((_part(pair.now) for pair in pairs), ZERO),
+                sum((_part(pair.then) for pair in pairs), ZERO),
                 sum((pair.change for pair in pairs if pair.payer == CLIENT), ZERO))
 
 
@@ -192,10 +193,11 @@ def report(period, ask):
     work = [item for item in held if getattr(item.event, 'pricelist_id', None)] if pricelist is not None else []
     other = activity.OtherList(pricelist, on_top) if pricelist is not None else None
     priced = [Priced(item, other.priced(item)) for item in work]
-    name = pricelist.name if pricelist is not None else 'no price list'
     more = '%s %g%%' % ('plus' if on_top > 0 else 'less', abs(on_top)) if on_top else ''
-    covers = '%s on the %s price list%s' % (period.label, name, ', ' + more if more else '') if pricelist is not None else period.label
-    name = ' '.join(filter(None, (name, more)))
+    covers = period.label
+    if pricelist is not None:
+        covers += ' on the %s price list%s' % (pricelist.name, ', ' + more if more else '')
+    name = ' '.join(filter(None, (pricelist.name if pricelist is not None else 'no price list', more)))
     every = _total('All events', priced)
     now, then = every.cells['now'], every.cells['then']
 

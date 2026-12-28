@@ -123,6 +123,7 @@ class PitInstance(models.Model):
 
     class Meta:
         verbose_name = 'PIT record'
+
     def __str__(self):
         return '%s: %s' % (self.projectionist, self.pit_level)
 

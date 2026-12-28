@@ -144,9 +144,8 @@ def _category_shares(categories, of):
 
 def get_quote_data(event, document=None, by=None):
     """What a quote or bill template needs: the event, and its services, extras, discounts and fees by category
-    (new discount system) or its extras by category (old). ``EventRules`` says how long a quote
-    is good for and what it says under the total. ``by`` is the officer who made
-    it, printed beside the date."""
+    (new discount system) or its extras by category (old). ``EventRules`` says how long a quote is good for and what it
+    says under the total. ``by`` is the officer who made it, printed beside the date."""
     is_event2019, rules = isinstance(event, Event2019), EventRules.load()
     pricing.load([event])  # drawing it only reads the prices
     services, extras = {}, {}

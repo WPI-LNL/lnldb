@@ -26,7 +26,7 @@ from data.backends import WAIT, count_try, too_many_tries
 from data.forms import DangerSubmit, DeclineSubmit, form_footer
 from data.models import ClubDetails
 from data.search import text_matches
-from data.templatetags.lnldb_tags import form_sections
+from data.templatetags.lnldb_tags import form_sections, what_to_fix
 from emails import letters
 from events import office_hours, reports
 from events.crew import chiefs_of
@@ -89,9 +89,7 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        trouble = [part for part in form_sections(context['form']) if part['errors']]
-        context.update(msg="Edit profile", back_label=self.saved_name, trouble=trouble,
-                       to_fix=sum(part['errors'] for part in trouble))
+        context.update(what_to_fix(form_sections(context['form'])), msg="Edit profile", back_label=self.saved_name)
         return context
 
     def get_form(self, form_class=None):
@@ -416,7 +414,8 @@ def radio_checkout(request):
                   key=lambda row: (row[0].holder_id is None, not row[1]))  # out, then missing, then the rest
     log = RadioMove.objects.select_related('radio', 'by', 'to').prefetch_related('missing')
     log, narrowed = narrow_log(log, request, 'radio')
-    return render(request, 'users_radio_checkout.html', {'rows': rows, 'log': log, 'narrowed': narrowed})
+    return render(request, 'users_radio_checkout.html', {
+        'rows': rows, 'log': log, 'narrowed': narrowed, 'revoked': radio_moves.refused(request.user)})
 
 
 def _member_only(request):
@@ -433,14 +432,15 @@ def my_radios(request):
     log = RadioChange.objects.filter(Q(radio__owner=request.user) | Q(by=request.user) | Q(to=request.user))\
         .select_related('radio__owner', 'by', 'to').distinct()[:50]
     return render(request, 'users_my_radios.html', {'radios': mine, 'log': log, 'ACTIVE': Radio.ACTIVE,
-                                                    'ASKED': Radio.ASKED})
+                                                    'ASKED': Radio.ASKED,
+                                                    'revoked': radio_moves.refused(request.user)})
 
 
 @login_required
 def radio_add(request):
     """A member adding their own radio, for the Repeater Manager to approve."""
     _member_only(request)
-    if request.user.repeater_agreement == request.user.REVOKED:
+    if radio_moves.refused(request.user):
         messages.error(request, radio_moves.REVOKED)
         return HttpResponseRedirect(reverse('accounts:radio-mine'))
     form = forms.MemberRadioForm(request.POST or None)
@@ -525,7 +525,7 @@ def repeater_agreement(request):
     before it was asked (docs/plans/radios.md, R12)."""
     _member_only(request)
     user = request.user
-    if user.repeater_agreement == user.REVOKED:
+    if radio_moves.refused(user):
         messages.error(request, radio_moves.REVOKED)
         return HttpResponseRedirect(reverse('home'))
     answer = user.repeater_agreement if user.repeater_agreement in (user.AGREED, user.NOT_NOW) else None
@@ -548,7 +548,7 @@ def radio_move(request, pk, kind):
     """Check a radio out, in or hand it off, ticking the radios in the charger."""
     radio = get_object_or_404(Radio, pk=pk)
     back = reverse('accounts:radio-checkout')
-    if kind == RadioMove.OUT and request.user.repeater_agreement == request.user.REVOKED:
+    if kind == RadioMove.OUT and radio_moves.refused(request.user):
         messages.error(request, radio_moves.REVOKED)
         return HttpResponseRedirect(back)
     if kind == RadioMove.OUT and not request.user.repeater_ok:

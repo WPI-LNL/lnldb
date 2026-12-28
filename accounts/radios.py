@@ -29,10 +29,15 @@ def may_hold(user):
     return user.is_active and user.repeater_ok and user.has_perm('accounts.use_radio')
 
 
+def refused(user):
+    """What someone whose repeater access was revoked is told, or nothing for anyone else."""
+    return REVOKED if user.repeater_agreement == user.REVOKED else ''
+
+
 def record_agreement(user, answer):
     """Save someone's answer to the repeater guidelines: ``User.AGREED`` (dated today) or ``User.NOT_NOW``. Someone
     whose access was revoked can't answer again: the Repeater Manager gives it back on their profile."""
-    if user.repeater_agreement == user.REVOKED:
+    if refused(user):
         raise PermissionDenied(REVOKED)
     user.repeater_agreement = answer
     user.repeater_agreed_on = timezone.localdate() if answer == user.AGREED else None

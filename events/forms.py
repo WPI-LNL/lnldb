@@ -37,11 +37,12 @@ from data.since_opened import SinceOpened, mark
 from data.templatetags.lnldb_tags import format_range
 from events.fields import GroupedModelChoiceField, WorkdayFundField, keep_fund
 from events.models import (DAYS_OF_WEEK, BaseEvent, CalendarNote, CallChoice, CallOption, CallQuestion, Category, CCReport,
-                           ClientCategory, CrewNote, CrewSignup, Discount, Event, Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
-                           EventSubtype, Extra, ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour,
-                           Organization, OrganizationTransfer, OrgBillingVerificationEvent, Position,
-                           Program, PullItem, Rental, Service, ServiceAnswer, ServiceInstance, StatusChange,
-                           SurveyAnswer, SurveyResponse, Term, CrewCall, DeckSlide, SlideDeck, rows_of)
+                           ClientCategory, CrewNote, CrewSignup, Discount, Event, Event2019, EventAttachment,
+                           EventGroup, EventKind, EventLocation, EventOccurrence, EventSubtype, Extra, ExtraInstance,
+                           Fee, Hours, Location, LocationRole, OfficeHour, Organization, OrganizationTransfer,
+                           OrgBillingVerificationEvent, Position, Program, PullItem, Rental, Service, ServiceAnswer,
+                           ServiceInstance, StatusChange, SurveyAnswer, SurveyResponse, Term, CrewCall, DeckSlide,
+                           SlideDeck, rows_of)
 from events.states import UNDECIDED, State
 from events.visibility import Visibility
 from helpers.util import curry_class
@@ -2292,7 +2293,8 @@ class EventOccurrenceForm(forms.ModelForm):
     start = SplitDateTimeField()
     end = SplitDateTimeField()
     location = GroupedModelChoiceField(
-        queryset=Location.objects.all(), required=False, empty_label="The event's own", group_by_field="building", group_label=lambda group: group.name)
+        queryset=Location.objects.all(), required=False, empty_label="The event's own", group_by_field="building",
+        group_label=lambda group: group.name)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

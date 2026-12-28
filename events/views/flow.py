@@ -660,8 +660,10 @@ def _books(user, event):
     """What the subledger says this show brought in and cost: all of it for those who see the books, only the costs for
     those who see every event's billing. Imported here because finance imports the events models."""
     if user.has_perm('finance.view_subledger'):
+        from finance.activity import Prices
         from finance.calculators import event_entries, event_financials
-        return {'finance': event_financials(event), 'finance_entries': event_entries(event)}
+        prices = Prices()
+        return {'finance': event_financials(event, prices=prices), 'finance_entries': event_entries(event, prices)}
     if user.has_perm('events.view_event_billing'):
         from finance.calculators import costs_of
         return {'costs': costs_of([event])}
@@ -856,7 +858,8 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
                    'Delivery.\n\n'.format(self.request.user)
             body += '\n'.join('{}: {}'.format(form[name].label, shown(name, getattr(self.object, name)))
                               for name in WorkdayForm.Meta.fields)
-        later(EventEmailGenerator(event=self.object, subject=subject, to_emails=ClubDetails.load().treasurer_email, body=body).send)
+        later(EventEmailGenerator(event=self.object, subject=subject, body=body,
+                                  to_emails=ClubDetails.load().treasurer_email).send)
 
     def get_success_url(self):
         """The event, or a page of their own for whoever was passed the link and can't open the event."""

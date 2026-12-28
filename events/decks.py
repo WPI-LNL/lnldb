@@ -14,12 +14,13 @@ from django.db.models import Count, Q
 from django.utils import formats, timezone
 
 from events import calls, crew
-from events.models import BaseEvent, CallOption, Category, CrewCall, DeckSlide, EventGroup, Position
-from events.states import AGREED, OFF
+from events.calls import events_in, item_of
+from events.models import BaseEvent, CallOption, Category, CrewCall, DeckSlide, EventGroup, Position, SlideDeck
+from events.states import OFF
 from events.visibility import LISTED
 
 MAKES = 'events.make_slide_decks'
-GENERAL_MEETING = 'General'  # the meeting type of the GBM, as events/home.py reads it
+GENERAL_MEETING = 'General'  # the meeting type of the GBM
 
 
 def can_read(user, deck):
@@ -30,7 +31,6 @@ def can_read(user, deck):
 def readable_decks(user):
     """The decks someone finds in the list, newest first: every one for exec, each with how many ``pictures`` (slides) it
     has, and the shared ones for members."""
-    from events.models import SlideDeck
     if user.has_perm(MAKES):
         return SlideDeck.objects.annotate(pictures=Count('slides'))
     if not user.has_perm('events.view_events'):
@@ -61,22 +61,6 @@ def load(slides):
     return slides
 
 
-def item_of(slide):
-    """A slide's event (the 2019 event, which knows its services) or group, or None once it was deleted."""
-    if hasattr(slide, 'loaded_event'):
-        return slide.loaded_event
-    if slide.event_id:
-        return slide.event.get_real_instance()
-    return slide.group
-
-
-def events_in(item):
-    """The events a slide is about: its event, or its group's that aren't called off, soonest first."""
-    if isinstance(item, EventGroup):
-        return calls.group_events(item)
-    return [item] if item is not None else []
-
-
 def starts(item):
     """When an event or a group starts, for putting slides in date order."""
     events = events_in(item)
@@ -99,7 +83,7 @@ def shown(user, deck):
 def to_come():
     """What can be added to a deck: events still to come that need crew (not films), single events of a group too, and
     the groups."""
-    return calls._to_come().order_by('datetime_start'), calls.upcoming_groups()
+    return calls.to_come().order_by('datetime_start'), calls.upcoming_groups()
 
 
 @transaction.atomic
@@ -143,7 +127,6 @@ def move(slide, up):
 
 def from_call(user, call):
     """A new deck holding a call's events and groups that members see, in the call's order."""
-    from events.models import SlideDeck
     with transaction.atomic():
         deck = SlideDeck.objects.create(title=next_gbm_title() or call.title, made_by=user)
         options = calls.shown(calls.load(call.options.all()))
@@ -174,13 +157,6 @@ def warnings(slide, deck_items=()):
     return found
 
 
-def _chief_rows(item):
-    """The crew chief rows of an event, or of a group's own crew."""
-    if isinstance(item, EventGroup):
-        return Position.objects.filter(group=item, tier=Position.CHIEF)
-    return Position.objects.filter(event=item.pk, tier=Position.CHIEF)
-
-
 def _published_cards():
     """The cards in calls that were ever published, newest first."""
     return CallOption.objects.exclude(call__status=CrewCall.DRAFT).order_by('-call__made_on', '-pk')
@@ -199,16 +175,14 @@ def slide(row):
     ``picture`` and ``wanted`` (whether any department still wants a chief). Overrides on the row win."""
     item = item_of(row)
     events = events_in(item)
-    first, last = (min(e.datetime_start for e in events), max(e.datetime_end for e in events)) if events else (None, None)
-    clients = sorted({str(client) for event in events for client in event.org.all()})
-    place = item.location
+    about = calls.summary(events)
     shown = {
         'row': row, 'item': item,
         'title': row.title or str(item),
-        'when': row.when or (_span_days(first, last) if first else ''),
-        'where': row.where or ' · '.join([str(place)] * bool(place) + clients),
-        'confirmed': bool(events) and all(each.state in AGREED for each in events),
-        'off': not events or all(each.state in OFF for each in events),
+        'when': row.when or (calls.span(about['starts'], about['ends'], end_time=False) if events else ''),
+        'where': row.where or ' · '.join([str(item.location)] * bool(item.location) + about['clients']),
+        'confirmed': about['confirmed'],
+        'off': about['off'],
         'parts': calls.parts_of(item) if row.list_parts else [],
         'line': row.line,
         'picture': None if row.hide_picture else (row.picture or calls.picture_of(item)),
@@ -218,24 +192,14 @@ def slide(row):
     return shown
 
 
-def _span_days(first, last):
-    """When an event or group is: the start's day and time, and the last day when it runs past the first."""
-    starts, ends = timezone.localtime(first), timezone.localtime(last)
-    text = formats.date_format(starts, 'D, M j, g:i A')
-    return text + ' to ' + formats.date_format(ends, 'D, M j') if ends.date() != starts.date() else text
-
-
 def _departments(row, item, events):
     """Each department the event books or has a crew chief in, in the departments' order: one line per chief row (a
     split department has one per role), each with its chief, or wanted; the pitch of a line still wanting one; and the
     department's services on its first line."""
     by_department = {}
     for position in item.positions.all():  # crew chiefs first, in the order they were added
-        if position.tier != Position.CHIEF:
-            continue
-        department = position.department
-        if department is not None:
-            by_department.setdefault(department, []).append(position)
+        if position.is_chief and position.department is not None:
+            by_department.setdefault(position.department, []).append(position)
     booked = {}
     lines = [line for event in events for line in event.serviceinstance_set.all()]
     for line in sorted(lines, key=lambda line: line.service.longname.lower()):
@@ -274,7 +238,8 @@ def departments_of(row):
     """The departments a slide can show, for hiding them or writing their chief line by hand."""
     item = item_of(row)
     events = events_in(item)
-    found = set(Category.objects.filter(crew_areas__position__in=_chief_rows(item)))
+    chiefs = item.positions.filter(tier=Position.CHIEF)  # a group's own crew, or the event's
+    found = set(Category.objects.filter(crew_areas__position__in=chiefs))
     for event in events:
         found |= set(crew.booked(event))
     return sorted(found, key=lambda each: (each.order, each.name))
@@ -345,9 +310,17 @@ def fingerprint(shown):
     return hashlib.sha256(json.dumps(what, sort_keys=True, default=str).encode()).hexdigest()
 
 
+def download_mark(deck, row, shown):
+    """Whether a slide members see says something else than in the last download, for a tag: changed, new, or None."""
+    if not deck.downloaded_on or not members_see(item_of(row)):
+        return None
+    if not row.downloaded:
+        return 'New since the download'
+    return 'Changed since the download' if fingerprint(shown) != row.downloaded else None
+
+
 def downloaded(deck, pairs):
     """Remember what each slide said in a download, as (row, what ``slide`` gave), and when the deck was downloaded."""
     for row, shown in pairs:
         DeckSlide.objects.filter(pk=row.pk).update(downloaded=fingerprint(shown))
     type(deck).objects.filter(pk=deck.pk).update(downloaded_on=timezone.now())
-

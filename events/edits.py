@@ -26,7 +26,8 @@ from slack.views import event_edited_notification
 BIG = {'datetime_start', 'datetime_end', 'datetime_setup_complete', 'time_unknown', 'location',
        'services', 'charges', 'pricelist', 'applied_fees', 'applied_discounts', 'is_sga_funded', 'lnl_own',
        'lighting', 'sound', 'projection', 'otherservices'}
-#: How the history names the lists that are always big (one-off charges were *billing charges* until December 2026). The other edits it names start with one of ``SMALL``.
+#: How the history names the lists that are always big (one-off charges were *billing charges* until December 2026). The
+#: other edits it names start with one of ``SMALL``.
 BIG_LISTS = ('Edited services', 'Edited extras', 'Edited sub-rentals', 'Edited one-off charges',
              'Edited billing charges', 'Edited the gear and prices')
 SMALL = ('Edited', 'Changed with the group', 'Added to the group', 'Taken out of the group', 'Copied the pull list')

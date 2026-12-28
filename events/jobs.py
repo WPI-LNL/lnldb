@@ -87,7 +87,8 @@ def without_payer(now):
     both use it."""
     return BaseEvent.objects.filter(
         state=State.CONFIRMED, kind__billable=True, lnl_own=False, billing_org__isnull=True, org__isnull=True,
-        datetime_start__range=(now, now + datetime.timedelta(days=EventRules.load().missing_payer_days))).order_by('datetime_start')
+        datetime_start__range=(now, now + datetime.timedelta(days=EventRules.load().missing_payer_days))
+    ).order_by('datetime_start')
 
 
 @weekly('missing-payers', weekday=0, hour=8)

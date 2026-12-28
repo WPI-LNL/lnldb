@@ -146,9 +146,8 @@ def _needs_chief(user, now, ahead=CHIEF_HORIZON):
 
 def _missing_chief_soon(user, now, days):
     """ The VP's Needs a chief, limited to as many days as the daily email looks ahead (``EventRules``) and Event
-    Production's side: a film's chief is the Head
-    Projectionist's to find, and a film is one by its kind, so an event that books projection stays here. Each
-    event's ``gaps`` say what is missing. """
+    Production's side: a film's chief is the Head Projectionist's to find, and a film is one by its kind, so an event that
+    books projection stays here. Each event's ``gaps`` say what is missing. """
     from events.crew import CHIEFS_AND_SERVICES, chief_gaps
     events = list(_needs_chief(user, now, datetime.timedelta(days=days)).exclude(HAS_PROJECTION)
                   .prefetch_related(*CHIEFS_AND_SERVICES))

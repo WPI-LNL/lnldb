@@ -831,26 +831,30 @@ def _event_queryset(lists=False):
         'no_bill_needed')
 
 
-def event_financials(event, is_projection=None):
+def event_financials(event, is_projection=None, prices=None):
     """
     What one event was billed, brought in and cost, as a dict.
 
     Every linked entry counts whatever fiscal year it landed in; see the
     section comment above. ``is_projection`` narrows the entries to one side of
-    the partition, as the filter bar does everywhere else.
+    the partition, as the filter bar does everywhere else. ``prices`` is a
+    :class:`finance.activity.Prices` to share with the rest of the page.
     """
+    from finance.activity import Prices
+
+    prices = Prices() if prices is None else prices
     entries = ParsedTransaction.objects.all()
     if is_projection is not None:
         entries = entries.filter(is_projection=is_projection)
     sums = _event_sums(entries.filter(linked_event_id=event.pk))
-    for _, shown, share in multibill_income(entries.filter(linked_multibill__events=event)):
+    for _, shown, share in multibill_income(entries.filter(linked_multibill__events=event), prices):
         if shown.pk == event.pk:
             _add_multibill_income(sums, share)
     fresh = _event_queryset().filter(pk=event.pk).first() or event
-    return _event_figures(fresh, sums, books_start=books_start_date())
+    return _event_figures(fresh, sums, {'prices': prices}, books_start_date())
 
 
-def event_entries(event):
+def event_entries(event, prices=None):
     """
     ``[(entry, share)]``: the subledger entries an event's figures are built
     from, oldest first.
@@ -858,12 +862,12 @@ def event_entries(event):
     ``share`` is ``None`` for an entry linked to the event itself, and the
     event's share of the payment for one linked to a multi-bill it is on (see
     :func:`multibill_income`), so the list is what :func:`event_financials`
-    counts.
+    counts. ``prices`` is as there.
     """
     entries = ParsedTransaction.objects.select_related('parent_transaction', 'linked_multibill')
     rows = [(entry, None) for entry in entries.filter(linked_event_id=event.pk)]
     rows += [(entry, share) for entry, shown, share
-             in multibill_income(entries.filter(linked_multibill__events=event))
+             in multibill_income(entries.filter(linked_multibill__events=event), prices)
              if shown.pk == event.pk]
     return sorted(rows, key=lambda row: (row[0].effective_date or datetime.date.min, row[0].pk))
 

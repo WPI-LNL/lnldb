@@ -1,8 +1,8 @@
 """Telling people something about an event, by email, Slack or both, as each person's preferences say.
 
 ``tell``, ``tell_exec`` and ``tell_president`` send once the change that caused them is saved for good. A message that
-can't be sent is logged, and never undoes the change or breaks the page. ``tell_now``, ``tell_exec_now`` and ``tell_hp_now`` are for scheduled jobs,
-which send at once and want to know when it fails, so they can try again.
+can't be sent is logged, and never undoes the change or breaks the page. ``tell_now``, ``tell_exec_now`` and
+``tell_hp_now`` are for scheduled jobs, which send at once and want to know when it fails, so they can try again.
 
 Who hears about a change of status is the list in ``events/notices.py``. The workorder and invite sent to someone put
 on a crew, chief or assigned, are in ``events/signals.py``.

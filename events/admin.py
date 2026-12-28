@@ -427,9 +427,6 @@ class PaysFrom(forms.ModelForm):
 class Event2019Form(PaysFrom, EventForm):
     """A current event's page."""
 
-    class Meta(EventForm.Meta):
-        pass
-
 
 class Event2019Admin(AnyEventAdmin):
     """A current event. One added here starts as one added on the site does (``events/making.py``)."""

@@ -6,8 +6,10 @@ from django.utils.text import format_lazy
 from django.views.generic import RedirectView
 
 from ..lists import LISTS
-from ..views import list as list_views, groups as group_views, crew as crew_views, documents as document_views, files as file_views, flow as flow_views, interest as interest_views, calls as call_views, decks as deck_views, lines as line_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, copies as copy_views
-from ..views import notes as note_views
+from ..views import (calls as call_views, copies as copy_views, crew as crew_views, decks as deck_views,
+                     documents as document_views, files as file_views, flow as flow_views, groups as group_views,
+                     interest as interest_views, lines as line_views, list as list_views, mkedrm as mkedrm_views,
+                     notes as note_views, reports as report_views, steps as step_views)
 from pdfs import views as pdf_views
 
 

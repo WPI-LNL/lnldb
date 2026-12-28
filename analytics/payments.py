@@ -81,7 +81,8 @@ def _stacked(loaded, ask, key, what, found, covers, gray=None, empty='No payment
     series = [Series(name, figures(amounts[name]), colors[name]) for name in kept]
     if rest:
         # Not one Counter plus another, which would drop a year that came to less than nothing.
-        series.append(Series(OTHER, figures({year: sum(amounts[name][year] for name in rest) for year in ask.years}), colors[OTHER]))
+        others = {year: sum(amounts[name][year] for name in rest) for year in ask.years}
+        series.append(Series(OTHER, figures(others), colors[OTHER]))
     return Answer(year_labels(ask), series, 'Fiscal year', unit=MONEY, spans=year_spans(ask), empty=empty,
                   covers=covers + loaded.paid.starts, parts=((what, with_other(ranked)),), missing=NOT_STARTED)
 

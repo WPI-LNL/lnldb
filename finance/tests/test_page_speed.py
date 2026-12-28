@@ -22,7 +22,9 @@ from django.urls import reverse
 
 from events.models import BaseEvent, EventArbitrary, Rental, Service, ServiceInstance
 from events.tests.generators import CategoryFactory, OrgFactory
+from events.views.flow import _books
 from finance.billing import STAGES
+from finance import activity
 from finance.balances import Books
 from finance.calculators import billing_totals, event_pnl_rows, latest_bill, latest_bills
 from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, TransactionStatus, WorkdayTransaction,
@@ -154,6 +156,15 @@ class PageQueryTests(SeasonFixture, CacheResetMixin, FinanceViewTestCase):
         self.assertEqual(set(found[1]) - set(found[0]), {later.pk})
         self.assertTrue(found[3])
         self.assertEqual(len(captured), 0)
+
+    def test_an_event_page_prices_its_multibill_once(self):
+        """ Its figures and the list of entries under them share out the same payment. """
+        films = self.season(0)[3]
+        with mock.patch('finance.activity.priced_shows', wraps=activity.priced_shows) as priced:
+            shown = _books(self.user, films[0])
+        self.assertEqual(shown['finance']['received'], Decimal('50.00'))
+        self.assertEqual([share for _, share in shown['finance_entries']], [Decimal('50.00')])
+        self.assertEqual(priced.call_count, 1)
 
     def test_a_multibill_loads_its_events_once(self):
         shows = [self.priced('Film %s' % number) for number in range(5)]

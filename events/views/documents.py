@@ -135,7 +135,8 @@ def reprice(request, id):
         raise PermissionDenied
     back = reverse('events:detail', args=[event.pk]) + '#billing'
     if event.closed or event.prices_frozen_on is None:
-        messages.error(request, "This event is %s. An officer can reopen it." % event.get_state_display().lower() if event.closed else "This event's prices aren't fixed.")
+        messages.error(request, "This event is %s. An officer can reopen it." % event.get_state_display().lower()
+                       if event.closed else "This event's prices aren't fixed.")
         return HttpResponseRedirect(back)
     form = RepriceForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():

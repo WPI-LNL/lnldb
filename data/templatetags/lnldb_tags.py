@@ -397,6 +397,13 @@ def form_sections(form):
     return found
 
 
+def what_to_fix(parts):
+    """What a refused form's red summary (``partials/_form_refused.html``) says, from its ``form_sections``: the
+    ``trouble``, which is the parts with something wrong, and how many boxes are ``to_fix``."""
+    trouble = [part for part in parts if part['errors']]
+    return {'trouble': trouble, 'to_fix': sum(part['errors'] for part in trouble)}
+
+
 def record_url(obj):
     """ The page of a saved record, when it has one. A person has a page but no get_absolute_url. """
     if obj is None or not getattr(obj, 'pk', None):

@@ -104,7 +104,8 @@ class MeetingAdditionForm(SinceOpened, FieldAccessForm):
     minutes = forms.CharField(widget=EasyMDEEditor(), required=False, label="Open minutes")
     agenda = forms.CharField(widget=EasyMDEEditor(), required=False)
     minutes_private = forms.CharField(widget=EasyMDEEditor(), label="Closed minutes", required=False,
-                                      help_text="Seen only by those allowed to read closed minutes. A picture added here can be opened by anyone who has its address.")
+                                      help_text="Seen only by those allowed to read closed minutes. A picture added here can be "
+                                                "opened by anyone who has its address.")
 
     #: The page's sections, in order: its id, its title and the fields in it (``meeting_form.html`` lays them out).
     SECTIONS = (
@@ -124,8 +125,8 @@ class MeetingAdditionForm(SinceOpened, FieldAccessForm):
         hasperm = FieldAccessLevel(
             lambda user, instance: user.has_perm('meetings.edit_mtg', instance) or
                                    user.has_perm('meetings.create_mtg', instance),
-            enable=('meeting_type', 'tell_types', 'location', 'date', 'start', 'end', 'repeat', 'until', 'attendance', 'agenda',
-                    'minutes', 'attachments')
+            enable=('meeting_type', 'tell_types', 'location', 'date', 'start', 'end', 'repeat', 'until', 'attendance',
+                    'agenda', 'minutes', 'attachments')
         )
         edit_closed = FieldAccessLevel(
             lambda user, instance: user.has_perm('meetings.view_mtg_closed', instance),

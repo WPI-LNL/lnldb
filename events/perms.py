@@ -26,7 +26,8 @@ Who gets what on an event (``BaseEvent``):
 - the payer's people and its owner: view it, before it is confirmed too, with its billing details, quote and bill. Their
   ``bill_event`` on it only opens its bill and quote that early (``pdfs.views.check_can_view_bill``) and lists its
   older quotes and when each bill was sent on the Billing tab; sending a bill asks for it site-wide. They change
-  nothing. ``edit_org_billing`` is listed for them too, but it is a client's permission, so an event's rule is never asked about it and they don't get it.
+  nothing. ``edit_org_billing`` is listed for them too, but it is a client's permission, so an event's rule is never
+  asked about it and they don't get it.
 
 ``event_images`` comes with several of these and is unused: nothing checks it.
 

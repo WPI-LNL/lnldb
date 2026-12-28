@@ -2,8 +2,8 @@
    across reloads, the find box, search's drop-down, the Columns menu, menus of tick boxes, Markdown boxes, Cancel
    beside Save, phone numbers, pickers, dates and times, the confirmation dialog, a form sent once, forms in parts, a
    form sent back, an email's preview, a row of tabs that scrolls sideways, a document just made, a tag's note and names
-   for a screen reader. "On load" starts them,
-   with tooltips and popovers. After it, a menu that loads the page again as soon as it is picked from. */
+   for a screen reader. "On load" starts them, with tooltips and popovers. After it, a menu that loads the page again
+   as soon as it is picked from. */
 (function () {
     'use strict';
 

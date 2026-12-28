@@ -17,6 +17,7 @@ from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 
+from data.templatetags.lnldb_tags import what_to_fix
 from events import clients
 from events.edits import tell_of_edit
 from events.forms import AddToClientsForm, InternalEventForm, InternalEventForm2019
@@ -131,8 +132,7 @@ def _page(request, form, event=None, changed_since=None):
     if not is_event2019:
         return render(request, 'form_crispy_event.html', context, status=status)
     context['sections'] = _sections(form)
-    context['trouble'] = [section for section in context['sections'] if section['errors']]
-    context['to_fix'] = sum(section['errors'] for section in context['trouble'])
+    context.update(what_to_fix(context['sections']))
     if event:
         context['back_url'], context['back_label'] = event.get_absolute_url(), event.event_name
     else:

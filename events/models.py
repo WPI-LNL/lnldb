@@ -903,20 +903,6 @@ class Event(BaseEvent):
                                 update_fields=update_fields)
 
     @property
-    def allservices(self):
-        """A name for each kind of service booked, for templates."""
-        foo = []
-        if self.lighting_id:
-            foo.append({"title": "lighting"})
-        if self.sound_id:
-            foo.append({"title": "sound"})
-        if self.projection_id:
-            foo.append({"title": "projection"})
-        if self.otherservices.all():
-            foo.append({"title": "other services"})
-        return foo
-
-    @property
     def eventcount(self):
         """How many services are booked."""
         return len(self.eventservices)
@@ -1348,12 +1334,6 @@ class Event2019(BaseEvent):
             str(self.worktag)
         ).encode('utf-8')).hexdigest()
 
-    @property
-    def allservices(self):
-        """A name for each kind of service booked, for templates."""
-        return [{'title': category.name.lower()}
-                for category in sorted(self.categories, key=lambda c: (c.order, c.name))]
-
     class Meta:
         verbose_name = '2019 event'
 
@@ -1476,6 +1456,14 @@ def _on_list(event, prices, **item):
     return next((row for row in rows if getattr(row, field) == pk), None)
 
 
+def categories_covered(row):
+    """The categories an event's fee or discount is a percentage of, their names by their ids: the frozen ones, else the
+    ones it names today."""
+    if row.frozen_categories is not None:
+        return {int(pk): name for pk, name in row.frozen_categories.items()}
+    return {category.pk: category.name for category in row.item.categories.all()}
+
+
 class EventFee(models.Model):
     """A fee on an event, with its percentage and what it covers once the event's prices are frozen."""
     event = models.ForeignKey(Event2019, on_delete=models.CASCADE, db_column='event2019_id', related_name='fee_rows')
@@ -1501,12 +1489,7 @@ class EventFee(models.Model):
         return self.frozen_percent if self.frozen_percent is not None else getattr(
             _on_list(self.event, 'feeprice_set', fee_id=self.fee_id), 'percent', None)
 
-    @property
-    def covers(self):
-        """The categories it is a percentage of, their names by their ids: the frozen ones, else the ones it names today."""
-        if self.frozen_categories is not None:
-            return {int(pk): name for pk, name in self.frozen_categories.items()}
-        return {category.pk: category.name for category in self.fee.categories.all()}
+    covers = property(categories_covered)
 
 
 class EventDiscount(models.Model):
@@ -1537,12 +1520,7 @@ class EventDiscount(models.Model):
         return self.frozen_percent if self.frozen_percent is not None else getattr(
             _on_list(self.event, 'discountprice_set', discount_id=self.discount_id), 'percent', None)
 
-    @property
-    def covers(self):
-        """The categories it is a percentage of, their names by their ids: the frozen ones, else the ones it names today."""
-        if self.frozen_categories is not None:
-            return {int(pk): name for pk, name in self.frozen_categories.items()}
-        return {category.pk: category.name for category in self.discount.categories.all()}
+    covers = property(categories_covered)
 
 
 @reversion.register()
@@ -1700,7 +1678,8 @@ class Service(models.Model):
 
     # Which event models can book it.
     enabled_event2012 = models.BooleanField(default=False, verbose_name='offered on 2012 events')
-    enabled_event2019 = models.BooleanField(default=True, verbose_name='offered', help_text="Untick to retire it. Events that have it keep it.")
+    enabled_event2019 = models.BooleanField(default=True, verbose_name='offered',
+                                            help_text="Untick to retire it. Events that have it keep it.")
 
     def __str__(self):
         return self.longname
@@ -2050,6 +2029,7 @@ class CCReport(models.Model):
                 position__event=self.event_id, position__person=self.crew_chief_id, position__tier=Position.CHIEF
             ).select_related('category')))
 
+
 class CrewNote(models.Model):
     """Something a crew member wants remembered about an event: what broke, what to bring next time. Never required."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='crew_notes')
@@ -2249,11 +2229,12 @@ class Hours(models.Model):
 @reversion.register(follow=['areas'])
 class Position(models.Model):
     """One person in one department of an event's crew, or one still wanted (``events/crew.py``). A **crew chief** is in
-    charge: they owe a report and can change the event and its crew, and is usually an active member, alumni or an
-    officer (``crew.may_be_chief``): anyone else takes a tick to save. **Assigned crew** are anyone expected to show up for a job.
-    Each row covers exactly one department (its one ``PositionArea``), with a role typed as free text, and a chief can
-    be marked as the department's lead, which is only a label. Someone in two departments has two rows; one person has
-    one row per department, which the form and ``interest.assign`` keep, since the department is in a table of its own.
+    charge: they owe a report and can change the event and its crew. They are usually an active member, alumni or an
+    officer (``crew.may_be_chief``), and anyone else takes a tick to save. **Assigned crew** are anyone expected to show
+    up for a job. Each row covers exactly one department (its one ``PositionArea``), with a role typed as free text, and
+    a chief can be marked as the department's lead, which is only a label. Someone in two departments has two rows; one
+    person has one row per department, which the form and ``interest.assign`` keep, since the department is in a table of
+    its own.
     Stagehands have no row: they sign up (``CrewSignup``) or just check in.
 
     On a group instead of an event, it is copied onto each of the group's events, and ``from_group`` is what it was
@@ -2886,6 +2867,8 @@ class EventRules(SettingsRow):
     def remind_after(self):
         """The days of the report reminders, as numbers."""
         return [int(day) for day in self.report_reminder_days.split(',')]
+
+
 def call_picture_name(instance, filename):
     """Unused: where a card's picture was stored before pictures moved to the event (migration 0097 still names it)."""
     return '/'.join(['eventuploads', 'calls', str(instance.call_id), random_file_name(filename)])

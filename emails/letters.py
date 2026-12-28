@@ -1,4 +1,5 @@
-"""Letters: the emails, and the Slack welcome, whose words officers edit on the site (``emails.Letter``), and what code keeps for each.
+"""Letters: the emails, and the Slack welcome, whose words officers edit on the site (``emails.Letter``), and what code
+keeps for each.
 
 Code decides when a letter is sent, what it knows and who may edit it, so each kind is listed here with its
 placeholders and the wording a new install starts from. The words are data. A body is Markdown with placeholders such as

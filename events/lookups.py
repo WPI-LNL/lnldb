@@ -54,4 +54,5 @@ class UserLimitedOrgLookup(OrgLookup):
         user = request.user
         return Organization.objects.filter(
             Q(user_in_charge=user) | Q(associated_users=user) | Q(associated_orgs__user_in_charge=user)
-            | Q(category__counts_as=ClientCategory.CountsAs.INTERNAL)).filter(Q(name__icontains=q) | Q(shortname__icontains=q), archived=False).distinct()[:LIMIT]
+            | Q(category__counts_as=ClientCategory.CountsAs.INTERNAL)
+        ).filter(Q(name__icontains=q) | Q(shortname__icontains=q), archived=False).distinct()[:LIMIT]

@@ -18,7 +18,7 @@ from django.urls.base import reverse
 from django.utils import timezone
 from reversion import create_revision
 
-from data.templatetags.lnldb_tags import form_sections
+from data.templatetags.lnldb_tags import form_sections, what_to_fix
 from events import clients, moving, pricing, workflow
 from events.checkin import last_end
 from events.forms import CancelForm, EventApprovalForm, EventReviewForm, ReopenForm, StepForm
@@ -189,12 +189,11 @@ def approval(request, id):
             context['cautions'] = cautions
         else:  # the warnings stay on the page while a box is being fixed
             context['cautions'] = workflow.warnings_for(event, State.CONFIRMED)
-        trouble = [part for part in form_sections(form) if part['errors']]
+        parts = form_sections(form)
         if step_form.errors:
-            trouble.append({'key': 'confirm', 'title': "Confirm", 'errors': len(step_form.errors)})
+            parts.append({'key': 'confirm', 'title': "Confirm", 'errors': len(step_form.errors)})
         # The page's header is the event as saved: checking the form put what was typed on this one
-        context.update(event=BaseEvent.objects.get(pk=event.pk), trouble=trouble,
-                       to_fix=sum(part['errors'] for part in trouble))
+        context.update(what_to_fix(parts), event=BaseEvent.objects.get(pk=event.pk))
     else:
         _warn_about_client(request, event)
         cautions = workflow.warnings_for(event, State.CONFIRMED)

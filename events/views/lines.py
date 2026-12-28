@@ -20,7 +20,8 @@ from .access import closed
 def services(request, id):
     """Edit an event's services, what the client said about each, and their extras, on one page. Choosing services and
     extras takes ``adjust_event_charges``, the notes and answers ``edit_event_text``; someone with one of them sees the
-    booked services as text, and no extras. Saving tells people as an edit does. A service that now has questions brings them back here."""
+    booked services as text, and no extras. Saving tells people as an edit does. A service that now has questions brings
+    them back here."""
     event = get_object_or_404(BaseEvent, pk=id)
     back = reverse('events:detail', args=[event.pk]) + '#services'
     if not isinstance(event, Event2019):

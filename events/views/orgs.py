@@ -22,7 +22,7 @@ import reversion
 
 from accounts.perms import open_profiles
 from data.models import ClubDetails
-from data.templatetags.lnldb_tags import form_sections
+from data.templatetags.lnldb_tags import form_sections, what_to_fix
 from emails.generators import generate_transfer_email
 from events import clients
 from events.forms import (ExternalOrgUpdateForm, IOrgForm, IOrgVerificationForm, OrgXFerForm)
@@ -121,9 +121,7 @@ def addeditorgs(request, org_id=None):
             messages.add_message(request, messages.SUCCESS, 'Changes saved.')
             return HttpResponseRedirect(reverse('orgs:detail', kwargs={'org_id': org.pk}))
         else:
-            trouble = [part for part in form_sections(form) if part['errors']]
-            context.update(form=form, what="The client", trouble=trouble,
-                           to_fix=sum(part['errors'] for part in trouble))
+            context.update(what_to_fix(form_sections(form)), form=form, what="The client")
     else:
         form = IOrgForm(request.user, instance=instance)
         context['form'] = form

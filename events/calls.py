@@ -67,7 +67,7 @@ def move(call, to):
     call.save()
 
 
-def _to_come():
+def to_come():
     """Event Production's events still to come that need crew and aren't called off. Films are Projection's, which
     schedules its own projectionists."""
     return BaseEvent.objects.filter(NOT_OFF, kind__needs_crew=True, datetime_end__gte=timezone.now()).exclude(
@@ -75,21 +75,21 @@ def _to_come():
 
 
 def upcoming_events():
-    """Events that can go in a call: ``_to_come``, and not in a group (the group goes in instead)."""
-    return _to_come().filter(group__isnull=True).order_by('datetime_start')
+    """Events that can go in a call: ``to_come``, and not in a group (the group goes in instead)."""
+    return to_come().filter(group__isnull=True).order_by('datetime_start')
 
 
 def upcoming_groups():
     """Groups with an event that can go in a call, soonest first, each with its ``starts`` and ``ends``, and how many of
     those events there are (``count``) and are confirmed (``confirmed``)."""
-    return EventGroup.objects.filter(events__in=_to_come()).annotate(
+    return EventGroup.objects.filter(events__in=to_come()).annotate(
         starts=Min('events__datetime_start'), ends=Max('events__datetime_end'),
         count=Count('events', distinct=True),
         confirmed=Count('events', filter=Q(events__state=State.CONFIRMED), distinct=True)).order_by('starts')
 
 
 def load_events(rows, *more):
-    """Read the events of a call's cards or a deck's slides all at once, for ``events_of`` and ``decks.item_of``, with
+    """Read the events of a call's cards or a deck's slides all at once, for ``item_of`` and ``events_in``, with
     what each card or slide shows of them; ``more`` names what else to read with each. Without it they are asked for
     one by one."""
     singles = {row.event_id for row in rows if row.event_id}
@@ -115,20 +115,39 @@ def load(options, *more):
     return options
 
 
-def group_events(group):
-    """A group's events that aren't called off, soonest first."""
-    if hasattr(group, 'loaded_events'):
-        return group.loaded_events
-    return list(group.events.filter(NOT_OFF).order_by('datetime_start'))
+def item_of(row):
+    """The event or group a card or a deck's slide is about, or None once a slide's was deleted."""
+    if hasattr(row, 'loaded_event'):
+        return row.loaded_event
+    if row.event_id:
+        return row.event.get_real_instance()  # the link gives the base event; the 2019 event knows its services
+    return row.group
+
+
+def events_in(item):
+    """The events ``item_of`` stands for: the event, or the group's that aren't called off, soonest first."""
+    if not isinstance(item, EventGroup):
+        return [item] if item is not None else []
+    if hasattr(item, 'loaded_events'):
+        return item.loaded_events
+    return list(item.events.filter(NOT_OFF).order_by('datetime_start'))
 
 
 def events_of(option):
-    """The events an option is about: its event, or its group's events that aren't called off, soonest first."""
-    if hasattr(option, 'loaded_event'):
-        return [option.loaded_event]
-    if option.event_id:
-        return [option.event.get_real_instance()]  # the link gives the base event; the 2019 event knows its services
-    return group_events(option.group)
+    """The events an option is about, as ``events_in`` gives them."""
+    return events_in(item_of(option))
+
+
+def summary(events):
+    """What a card and a slide both say of their events: ``starts`` and ``ends``, ``clients`` by name, and whether all
+    are ``confirmed`` or all are ``off`` (called off)."""
+    return {
+        'starts': min((event.datetime_start for event in events), default=None),
+        'ends': max((event.datetime_end for event in events), default=None),
+        'clients': sorted({str(client) for event in events for client in event.org.all()}),
+        'confirmed': bool(events) and all(event.state in AGREED for event in events),
+        'off': all(event.state in OFF for event in events),  # so are a group's when none is left
+    }
 
 
 def add(call, event=None, group=None):
@@ -170,13 +189,14 @@ def warnings(option):
     return found
 
 
-def span(starts, ends):
-    """A day and time, and when it ends: the time alone on the same day, else the day."""
+def span(starts, ends, end_time=True):
+    """A day and time, and when it ends: the last day when that's another, else the time, unless ``end_time`` is
+    False."""
     starts, ends = timezone.localtime(starts), timezone.localtime(ends)
     text = formats.date_format(starts, 'D, M j, g:i A')
     if ends.date() != starts.date():
         return text + ' to ' + formats.date_format(ends, 'D, M j')
-    return text + ' to ' + formats.date_format(ends, 'g:i A') if ends > starts else text
+    return text + ' to ' + formats.date_format(ends, 'g:i A') if end_time and ends > starts else text
 
 
 def parts_of(item):
@@ -184,7 +204,7 @@ def parts_of(item):
     place when that isn't the event's; or for a group, each of its events that isn't called off."""
     if isinstance(item, EventGroup):
         return ['%s · %s' % (each.event_name, span(each.datetime_start, each.datetime_end))
-                for each in group_events(item)]
+                for each in events_in(item)]
     if not isinstance(item, BaseEvent):
         return []
     return [' · '.join([part.name, span(part.start, part.end)] +
@@ -199,27 +219,21 @@ def picture_of(item):
 
 
 def card(option):
-    """What an option's card shows: ``option``, ``item`` (its event or group), ``events``, ``starts`` and ``ends``,
-    ``place``, ``clients``, ``confirmed``, ``off`` (called off), ``choices``, ``services``, ``departments``, ``parts``
-    (``parts_of``), ``picture`` (the event's or group's) and ``warnings``. Each choice carries ``booked``,
-    its department's services, given only to the first choice of a split department; ``departments`` holds the rest, as
-    (department, services), for departments with nothing to tick. For a list of them, ``load`` first."""
-    events = events_of(option)
-    item = events[0] if option.event_id else option.group
+    """What an option's card shows: its ``summary``, and ``option``, ``item`` (its event or group), ``events``,
+    ``place``, ``choices``, ``services``, ``departments``, ``parts`` (``parts_of``), ``picture`` (the event's or
+    group's) and ``warnings``. Each choice carries ``booked``, its department's services, given only to the first choice
+    of a split department; ``departments`` holds the rest, as (department, services), for departments with nothing to
+    tick. For a list of them, ``load`` first."""
+    item = item_of(option)
+    events = events_in(item)
     services = sorted(option.services.all(), key=lambda service: (
         service.category.order, service.category.name.lower(), service.longname.lower()))
-    clients = sorted({str(client) for event in events for client in event.org.all()})
     by_department = {department: list(rows) for department, rows in groupby(services, key=lambda row: row.category)}
     choices = list(option.choices.all())
     for choice in choices:
         choice.booked = by_department.pop(choice.department, [])
     return {
-        'option': option, 'item': item, 'events': events,
-        'starts': min((event.datetime_start for event in events), default=None),
-        'ends': max((event.datetime_end for event in events), default=None),
-        'place': (option.event.location if option.event_id else option.group.location) or None,
-        'clients': clients, 'confirmed': bool(events) and all(event.state in AGREED for event in events),
-        'off': not events or all(event.state in OFF for event in events),
+        **summary(events), 'option': option, 'item': item, 'events': events, 'place': item.location,
         'choices': choices, 'services': services, 'departments': list(by_department.items()),
         'parts': parts_of(item), 'picture': picture_of(item), 'warnings': warnings(option)}
 
@@ -264,9 +278,7 @@ def waiting(user):
 
 def holders(choice):
     """Who is crew chief of a choice's department now, on its event or its group's crew."""
-    option = choice.option
-    rows = (events_of(option)[0] if option.event_id else option.group).positions.all()
-    return [row.person for row in rows if row.tier == Position.CHIEF and row.person_id
+    return [row.person for row in item_of(choice.option).positions.all() if row.is_chief and row.person_id
             and any(area.category_id == choice.department_id for area in row.areas.all())]
 
 
@@ -280,7 +292,7 @@ def give(choice, person, tell=False):
     option = choice.option
     with transaction.atomic():
         if option.event_id:
-            event = events_of(option)[0]
+            event = item_of(option)
             row = event.positions.filter(tier=Position.CHIEF, person__isnull=True,
                                          areas__category=choice.department).first()
             if row is None:

@@ -205,7 +205,8 @@
 
     /* How an answer's figures are written: money, a percentage or a plain count. */
     function writer(answer) {
-        return answer.unit === 'money' ? money : function (value) { return value.toLocaleString() + (answer.percent ? '%' : ''); };
+        if (answer.unit === 'money') { return money; }
+        return function (value) { return value.toLocaleString() + (answer.percent ? '%' : ''); };
     }
 
     /* The axis of figures. */
@@ -296,8 +297,9 @@
         function words(item, data) {
             var dataset = data.datasets[item.datasetIndex];
             if (heat) {
-                var value = answer.series[item.datasetIndex].data[item.index];
-                return dataset.label + ': ' + (value === null ? 'none' : written(value, answer.series[item.datasetIndex], item.index));
+                var series = answer.series[item.datasetIndex];
+                var value = series.data[item.index];
+                return dataset.label + ': ' + (value === null ? 'none' : written(value, series, item.index));
             }
             if (range) {
                 return dataset.clear ? [] : 'Median ' + written(answer.series[1].data[item.index]) + ', middle half ' +
