@@ -26,9 +26,9 @@ from finance.models.vocabularies import FundingKind, SpendCategory
 # Funding requests and budgets (SGA money granted line by line)
 # ---------------------------------------------------------------------------
 
-#: The decimal shape every money annotation in this module declares. Django
-#: needs to be told, because a ``Subquery`` has no field of its own to infer
-#: from and a ``Coalesce`` over mixed types refuses to guess.
+#: The decimal shape every money annotation in this module declares: a
+#: ``Subquery`` has no field to infer one from, and a ``Coalesce`` over mixed
+#: types will not guess.
 MONEY_FIELD = models.DecimalField(max_digits=12, decimal_places=2)
 
 
@@ -36,12 +36,10 @@ def _money_subquery(queryset, group_by, column='amount'):
     """
     A correlated ``SUM`` as a subquery, for annotating a parent row.
 
-    Written as a subquery rather than a join because two ``Sum``\\ s over
-    different reverse relations in one query multiply each other out: joining
-    a request to its lines *and* to the allocations under those lines repeats
-    every award once per allocation, so ``total_awarded`` silently reads as a
-    multiple of itself. One subquery per figure keeps each ``SUM`` over exactly
-    the rows it is about.
+    Not a join: two ``Sum``\\ s over different reverse relations in one query
+    multiply each other out (joining a request to its lines and to their
+    allocations repeats every award once per allocation). One subquery per
+    figure sums only its own rows.
     """
     return Coalesce(
         Subquery(queryset.values(group_by).annotate(t=Sum(column)).values('t')[:1],
@@ -84,9 +82,8 @@ class FundingRequestQuerySet(models.QuerySet):
         Pre-compute awarded, spent and reimbursed, for pages that show many requests.
 
         Every figure is a property that aggregates, and an aggregate ignores
-        ``prefetch_related`` entirely, so without this a listing page would ask
-        roughly eight questions of the database for each request. See
-        :attr:`FundingRequest.total_awarded`.
+        ``prefetch_related``, so without this a listing asks about eight
+        queries per request. See :attr:`FundingRequest.total_awarded`.
         """
         from finance.models.ledger import ParsedTransaction  # that module imports this one
         lines = FRLineItem.objects.filter(funding_request=OuterRef('pk'))
@@ -118,11 +115,10 @@ class FundingRequestQuerySet(models.QuerySet):
         """
         Prefetch the line items with their own spend already annotated.
 
-        The plain ``line_items__allocations`` prefetch does not help:
         :attr:`FRLineItem.spent` aggregates, and an aggregate does not read a
-        prefetch cache. Going through
-        :meth:`FRLineItemQuerySet.with_spend` puts the figure in SQL where the
-        property can find it.
+        prefetch cache, so a plain ``line_items__allocations`` prefetch does
+        not help. :meth:`FRLineItemQuerySet.with_spend` puts the figure where
+        the property finds it.
         """
         return self.prefetch_related(
             Prefetch('line_items',
@@ -141,29 +137,28 @@ class FundingRequestQuerySet(models.QuerySet):
 #: SGA's number for a funding request: ``A.27.16``. The letter is the body
 #: that heard it, which depends on the size of the ask; the middle figure is
 #: the fiscal year (FY2027 is 27); the last counts up within that body and
-#: year. So A.27.16 and F.27.16 are two different requests, not one request
-#: written two ways; see :func:`finance.suggestions.near_miss_funding_request`
-#: for what the queue does when a memo's letter and lnldb's disagree.
+#: year. So A.27.16 and F.27.16 are two different requests; see
+#: :func:`finance.suggestions.near_miss_funding_request` for what the queue
+#: does when a memo's letter and lnldb's disagree.
 #:
-#: SGA's numbering sometimes goes wrong and hands out ``?.27.16`` instead of a
-#: letter. That is still the request's number (it is what SGA's own memos
-#: quote) so it is accepted as written, and names no body.
+#: SGA sometimes hands out ``?.27.16`` instead of a letter. That is still the
+#: request's number, since SGA's own memos quote it, so it is accepted as
+#: written and names no body.
 #:
-#: SGA has also approved a request without ever numbering it (a film
-#: request), and LNL's own records write the missing number as ``X``. So
-#: either part may be ``?`` or ``X`` (:data:`UNKNOWN_PARTS`) meaning "SGA
-#: never said": ``?.25.X``. The year is never unknown; it is the request's own
-#: fiscal year, which has a box of its own.
+#: SGA has also approved a request without numbering it, and LNL's records
+#: write the missing number as ``X``. So either part may be ``?`` or ``X``
+#: (:data:`UNKNOWN_PARTS`), meaning "SGA never said": ``?.25.X``. The year is
+#: never unknown: it is the request's own fiscal year, which has its own box.
 SGA_REFERENCE = re.compile(r'^([AEFSX?])\.(\d{2})\.(\d+|[X?])$')
 
 #: What stands in for a part of a request number SGA never gave. The two mean
 #: the same, and are compared as the same (:func:`reference_key`).
 UNKNOWN_PARTS = frozenset('?X')
 
-#: Who each letter means: A, F and S by the size of the ask, smallest first
-#: (nearly every request is heard by one of those) then the rare Exec. SGA's
-#: Cabinet and chair-exec hear requests too, almost never; their letters are
-#: not known, so they are not accepted until one is seen.
+#: Who each letter means: A, F and S by the size of the ask, smallest first,
+#: then the rare Exec. SGA's Cabinet and chair-exec hear requests too, almost
+#: never; their letters are not known, so they are not accepted until one
+#: is seen.
 SGA_BODIES = {
     'A': 'Appropriations Committee',
     'F': 'Financial Board',
@@ -176,8 +171,8 @@ def normalize_sga_reference(value):
     """
     Strip whitespace and upper-case a request number so it can be compared.
 
-    Treasurers write the same reference as "F.26.6", "f.26.6" and "F. 26. 6";
-    all three are the one stored on the funding request.
+    "F.26.6", "f.26.6" and "F. 26. 6" are all the one stored on the funding
+    request.
     """
     return re.sub(r'\s+', '', (value or '')).upper()
 
@@ -227,8 +222,8 @@ def check_request_ids(rows, budget):
     override. A check (finance.checks): while two lines share an ID, a memo
     quoting it fills in neither.
 
-    Asked of a whole form rather than of each line, because two lines can swap
-    their IDs, or a new line take a removed one's, in a single save.
+    Asked of the whole form, since two lines can swap their IDs, or a new line
+    take a removed one's, in one save.
     """
     seen = {}
     problems = []
@@ -337,15 +332,14 @@ class FundingRequest(models.Model):
         """
         Hold a request's number to SGA's format, and a budget to its year.
 
-        A request's number is how a Workday memo names it, so one written any
-        other way is one the queue can never match a charge to. The year in it
-        is checked against the request's own because the two are the same fact
-        written twice, and a disagreement means one of them is a typo. A budget
-        has no number (its lines do) and there is one a year, whose name
-        says which.
+        A Workday memo names a request by its number, so the queue cannot
+        match a charge to a number written any other way. The year in it must
+        agree with the request's own; a disagreement is a typo in one of them.
+        A budget has no number (its lines do) and there is one a year, whose
+        name says which.
 
         Those are all checks the Treasurer can save past (finance.checks).
-        The type and the side, once money depends on them, are fixed rules:
+        The type and the side are fixed once money depends on them, since
         every entry took them when it was saved.
         """
         super().clean()
@@ -370,8 +364,8 @@ class FundingRequest(models.Model):
         self.reference = normalize_sga_reference(self.reference)
         if not self.reference:
             return
-        # Both are checks (finance.checks): SGA has numbered requests in ways
-        # nobody predicted, and the books must not wait on a code change.
+        # Both are checks (finance.checks): SGA has numbered requests in
+        # unexpected ways, and the books must not wait on a code change.
         errors = {}
         match = SGA_REFERENCE.match(self.reference)
         if match is None:
@@ -449,18 +443,18 @@ class FundingRequest(models.Model):
         Everything SGA granted across this request's lines.
 
         Uses :meth:`FundingRequestQuerySet.with_totals` when the row was loaded
-        through it. Every listing asks this of every request, and the
-        aggregate below cannot be prefetched away: the same trap
-        :attr:`FRLineItem.spent` avoids.
+        through it, since every listing asks this of every request and an
+        aggregate cannot be prefetched (as with :attr:`FRLineItem.spent`).
         """
         return money(annotated_or(self, '_awarded_total', lambda:
                 self.line_items.aggregate(t=Sum('amount_awarded'))['t']))
 
-    # -- requested and approved -------------------------------------------
-    # A line's approved amount is blank while it is pending SGA approval,
-    # which is not the same as SGA approving nothing: $0 is a line SGA
-    # denied. So the totals add up the lines SGA has decided and count the
-    # pending ones, and only a request with every line pending has an
+    # -----------------------------------------------------------------------
+    # Requested and approved
+    # -----------------------------------------------------------------------
+    # A line's approved amount is blank while it is pending SGA approval; $0
+    # is a line SGA denied. So the totals add up the decided lines and count
+    # the pending ones, and only a request with every line pending has an
     # approved total of "not known yet". The requested amount works the same
     # way: it is blank on lines entered before it was asked for.
 
@@ -498,7 +492,7 @@ class FundingRequest(models.Model):
     @property
     def total_spent(self):
         """
-        Positive figure. Refunds against these lines reduce it automatically.
+        Positive figure. Refunds against these lines reduce it.
 
         Prefers the ``with_totals()`` annotation, as :attr:`total_awarded` does.
         """
@@ -510,8 +504,7 @@ class FundingRequest(models.Model):
     def total_remaining(self):
         """
         Approved less spent. Negative means the request is overspent; ``None``
-        while SGA has decided none of its lines, as nothing is left of nothing
-        yet decided.
+        while SGA has decided none of its lines.
         """
         if not self.approved_known:
             return None
@@ -522,8 +515,8 @@ class FundingRequest(models.Model):
         """
         Spend as a 0-100 integer, for the burndown bar.
 
-        Clamped, so an overspend reads as a full bar; the overage itself is
-        reported separately rather than as a percentage over 100.
+        Clamped, so an overspend reads as a full bar; the overage is shown
+        separately.
         """
         return clamped_percent(self.total_spent, self.total_awarded)
 
@@ -533,12 +526,12 @@ class FundingRequest(models.Model):
         remaining = self.total_remaining
         return remaining is not None and remaining < 0
 
-    # -- what SGA owes for it ----------------------------------------------
-    # SGA reimburses what was actually spent, never the award, and only once
-    # the spending has happened. So the figure that matters is spending that
-    # has reached Workday (an encumbrance is money not yet spent and nothing
-    # SGA will pay for) set against what SGA has paid in, net of anything it
-    # took back.
+    # -----------------------------------------------------------------------
+    # What SGA owes for it
+    # -----------------------------------------------------------------------
+    # SGA reimburses what was spent, never the award, and only once it is
+    # spent. So these set spending that has reached Workday (not encumbrances)
+    # against what SGA has paid in, net of anything it took back.
 
     @property
     def total_charged(self):
@@ -573,11 +566,13 @@ class FundingRequest(models.Model):
         """
         return money(self.owed_at_books_start) + self.total_charged - self.total_received
 
-    # -- a budget's deposit ------------------------------------------------
-    # SGA deposits a budget before the spending, and takes back whatever is
-    # unspent at year end. Both are SGA's payments naming the budget, the
-    # same box a reimbursement uses for a request: money in is the deposit,
-    # money out is money returned.
+    # -----------------------------------------------------------------------
+    # A budget's deposit
+    # -----------------------------------------------------------------------
+    # SGA deposits a budget before the spending and takes back whatever is
+    # unspent at year end. Both are SGA's payments naming the budget, as a
+    # reimbursement names a request: money in is the deposit, money out is
+    # money returned.
 
     @property
     def total_deposited(self):
@@ -646,9 +641,8 @@ class FundingRequest(models.Model):
         """
         The date of the oldest charge SGA has not yet paid for, or ``None``.
 
-        Payments are taken to settle the oldest charges first, which is how a
-        receivable ages: whatever is still owed is the most recent spending,
-        and the date returned is when the oldest of that was spent. Money owed
+        Payments settle the oldest charges first, as a receivable ages, so
+        what is still owed is the most recent spending. Money owed
         when the books started counts as spent the day before they did.
         ``charged`` is this request's :func:`request_charges`, when the caller
         has read them for many requests at once.
@@ -682,10 +676,9 @@ class FundingRequest(models.Model):
             FY26 · F.26.6 A Term Films
 
         Every funding request picker starts from this, so a request reads the
-        same wherever it is offered: as the heading its lines sit under in a
-        line picker (:class:`finance.forms.FRLineChoiceField`), as the whole
-        option in the request box beside one, and as the front of
-        :attr:`picker_label`.
+        same everywhere: the heading of its lines in a line picker
+        (:class:`finance.forms.FRLineChoiceField`), the option in the request
+        box beside one, and the front of :attr:`picker_label`.
 
         A budget is ``FY27 · Budget``: there is one a year, so that says which.
         """
@@ -699,10 +692,9 @@ class FundingRequest(models.Model):
         """
         How this request reads in the reimbursement picker.
 
-        The year and what SGA still owes are on it because a reimbursement
-        names the request it repays, and the one still owed money is nearly
-        always the one being repaid. A budget says what SGA has deposited for
-        it instead, as SGA deposits a budget rather than paying it back.
+        With the year and what SGA still owes, since the request still owed
+        money is nearly always the one being repaid. A budget says what SGA has
+        deposited for it instead.
         """
         status = self.deposit_status if self.is_budget else self.reimbursement_status
         if not status.startswith('SGA'):
@@ -715,11 +707,10 @@ class BudgetCategory(models.Model):
     """
     A group of a budget's lines, named by the Treasurer.
 
-    A budget can run to a hundred lines, many of them alike, so the
-    Treasurer makes categories for each budget and nests its lines under them,
-    one level deep, the way a project's parts sit under it. They are nothing
-    to do with :class:`SpendCategory`, which says what money was spent on
-    across the whole ledger; a line has one of each.
+    A budget can run to a hundred lines, so its lines nest under these, one
+    level deep, as a project's parts sit under it. Not the same as
+    :class:`SpendCategory`, which says what money was spent on across the
+    ledger; a line has one of each.
     """
     funding_request = models.ForeignKey(FundingRequest, on_delete=models.CASCADE,
                                         related_name='budget_categories')
@@ -762,10 +753,10 @@ class FRLineItem(models.Model):
     """
     A single line inside a funding request or a budget. Balances are live.
 
-    Registered with reversion in its own right: :class:`FundingRequest` follows
-    ``line_items``, and reversion refuses to serialize a followed model it does
-    not know about. Following the parent back means editing one line records the
-    whole request, so a version can be restored as a complete set.
+    Registered with reversion, since :class:`FundingRequest` follows
+    ``line_items`` and reversion refuses a followed model it does not know.
+    It follows the parent back, so editing one line records the whole
+    request and a version restores as a complete set.
     """
     funding_request = models.ForeignKey(FundingRequest, on_delete=models.CASCADE,
                                         related_name='line_items')
@@ -789,9 +780,11 @@ class FRLineItem(models.Model):
         related_name='fr_line_items', verbose_name="Expected spend category")
     sort_order = models.PositiveIntegerField(default=0)
 
-    # -- budget lines only ---------------------------------------------------
-    # The line's own number from SGA, which SGA calls its Request ID. Kept as
-    # ``number`` here: ``request_id`` would read as a key to a request.
+    # -----------------------------------------------------------------------
+    # Budget lines only
+    # -----------------------------------------------------------------------
+    # SGA's Request ID for the line. Named ``number``, since ``request_id``
+    # would read as a key to a request.
     number = models.CharField(
         max_length=4, blank=True, verbose_name="Request ID",
         validators=[RegexValidator(BUDGET_LINE_NUMBER.pattern,
@@ -820,8 +813,8 @@ class FRLineItem(models.Model):
     def clean(self):
         """
         Keep a line on its side once anything is charged to it. Each entry took
-        its side from the line when it was saved, and moving them all would
-        reach into settled entries, closed years included.
+        its side from the line when saved, and moving them would reach into
+        settled entries, closed years included.
         """
         super().clean()
         if self.pk is None:
@@ -837,12 +830,12 @@ class FRLineItem(models.Model):
     @property
     def spent(self):
         """
-        Positive figure. Expenses are stored negative and refunds positive, so a
-        return credit mathematically restores this line's balance for free.
+        Positive figure. Expenses are stored negative and refunds positive, so
+        a return credit restores this line's balance.
 
         Uses :meth:`FRLineItemQuerySet.with_spend` if the row was loaded through
-        it: the allocation picker puts this figure on every option, which would
-        otherwise be a query per line per form per row of the queue.
+        it: the allocation picker shows this on every option, otherwise a query
+        per line per form per queue row.
         """
         return -money(annotated_or(self, '_allocated_total', lambda: self.allocations.aggregate(t=Sum('amount'))['t']))
 
@@ -922,10 +915,9 @@ class FRLineItem(models.Model):
             FY26 · F.26.6 A Term Films
                 └ Film Rights · $5,000.00 left
 
-        The request heading carries the year, so the line itself only has to
-        say what it is for and what is left: the remaining balance because
-        pushing a line past its award is easy to do without noticing. A budget
-        line leads with its Request ID, under its category's heading::
+        The request heading carries the year, so the line says what it is for
+        and what is left, since pushing a line past its award is easy to miss.
+        A budget line leads with its Request ID, under its category's heading::
 
             FY27 · Budget · Consumables
                 └ 4521 Gaff tape · $120.00 left
@@ -938,9 +930,9 @@ class FRLineItem(models.Model):
         How this line reads on its own, where its request is not beside it:
         a suggestion offered under the box, say.
 
-        The fiscal year and the remaining balance are both on the label because
-        both are things you can get wrong without noticing: charging FY26 money
-        to an FY25 request, or pushing a line past its award.
+        With the fiscal year and the remaining balance, since both are easy to
+        get wrong unnoticed: FY26 money charged to an FY25 request, or a line
+        pushed past its award.
         """
         return "%s · %s · %s" % (self.funding_request.short_label, self.label,
                                  self.balance_label)

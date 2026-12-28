@@ -30,9 +30,9 @@ class ViewTestCase(TestCase):
 
         self.client.force_login(self.user)
 
-    def assertOk(self, response, status_code=200, binary=False):
+    def assertOk(self, response, status_code=200):
         """The page answered with this status, and nothing more: a test that cares what the page says checks that
-        itself. ``binary`` is from when a page's text was read here; callers still pass it for a file."""
+        itself."""
         return self.assertEqual(response.status_code, status_code)
 
     # With DEBUG on, the permission library also looks up each permission it is asked about. Production doesn't.

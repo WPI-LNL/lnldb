@@ -197,7 +197,7 @@ class CallTests(ViewTestCase):
         self.assertEqual(night.choice_list, ['Fri', 'Sat'])
         self.assertNotIn(night, self.call.questions.all())
         event = Event2019.objects.get(pk=option.event_id)  # the picture is the event's, for its slides too
-        self.assertOk(self.client.get(event.picture.url), binary=True)
+        self.assertOk(self.client.get(event.picture.url))
         self.assertContains(self.client.get(self.call.get_absolute_url()), 'A big mix')
 
     def test_a_card_lists_the_parts_on_the_calendar_or_the_groups_events(self):
@@ -418,7 +418,7 @@ class AnswerTests(ViewTestCase):
         for left_out in ('Second day', 'Lighting rig', 'value="%d"' % lighting.pk):
             self.assertNotContains(self.client.get(self.page), left_out)
         self.assertContains(self.client.get(self.page), 'First day · ')
-        self.assertOk(self.client.get(group.picture.url), binary=True)
+        self.assertOk(self.client.get(group.picture.url))
         self.post(**{'o%d' % option.pk: [lighting.pk]})
         self.assertFalse(CallAnswer.objects.filter(person=self.user).exists())
 

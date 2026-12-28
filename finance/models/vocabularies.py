@@ -27,27 +27,22 @@ from finance.models.basics import (
 # ---------------------------------------------------------------------------
 # Enumerations
 #
-# Only five things stay hard-coded here, and all five are code rather than
-# data:
+# The choices that stay in code, because code branches on each value and a
+# new one would need code to go with it:
 #
-# * TransactionStatus is a state machine. ``settle()``, ``clean()`` and a
-#   database CheckConstraint all branch on these two values, so adding a third
-#   from the admin would change nothing without code to go with it.
-# * ClientType is *derived* from the linked event (client_type_answer): its
-#   own tick and category, its client's category, then the Workday fund. It is
-#   never stored or chosen on an entry. Which group a client counts as is data:
-#   the client categories and the Workday funds.
-# * FundBehaviour is what the year-end close and the balance page branch on.
-#   The funds themselves are rows anyone can add; how money in one behaves at
-#   June 30 is one of three things SGA does, and a fourth would need code.
-# * FundingKind and DrawsOn are the two ways SGA grants money line by line,
-#   and which of them a fund's spending names. The forms, the SGA Funding
-#   pages and line_charge_problem() branch on them, so a third would need
-#   code.
+# * TransactionStatus: ``settle()``, ``clean()`` and a database
+#   CheckConstraint branch on its two values.
+# * ClientType is worked out from the linked event (client_type_answer), never
+#   stored or chosen on an entry. Which group a client counts as is data: the
+#   client categories and the Workday funds.
+# * FundBehaviour: the year-end close and the balance page branch on it. It is
+#   the three things SGA does with money at June 30; the funds are rows.
+# * FundingKind and DrawsOn: the two ways SGA grants money line by line, and
+#   which of them a fund's spending names. The forms, the SGA Funding pages
+#   and line_charge_problem() branch on them.
 #
-# Everything a Treasurer might reasonably want to add or rename (spend
-# categories, fund sources, revenue sources, auto-suggest rules, the partition
-# codes) lives in the editable tables further down.
+# What a Treasurer may add or rename (spend categories, fund sources, revenue
+# sources, suggestion rules, partition codes) is in the editable tables below.
 # ---------------------------------------------------------------------------
 
 class TransactionStatus(models.TextChoices):
@@ -77,7 +72,7 @@ class FundBehaviour(models.TextChoices):
     """
     What happens to money in a fund, and when it arrives.
 
-    SGA pays clubs three ways, and they disagree about both questions:
+    SGA pays clubs three ways:
 
     * **Carries forward**: LNL's own money (Legacy) and Projection's yearly
       mandatory transfer into 315-AG. Whatever is left on June 30 is next
@@ -107,8 +102,7 @@ class FundingKind(models.TextChoices):
       is Event Production or Projection on its own.
 
     Everything else (lines, burndowns, encumbrances, refunds, closing) is
-    the same for both, which is why a budget is a kind of request rather than
-    a model of its own.
+    the same for both, so a budget is a kind of request, not a model of its own.
     """
     REQUEST = 'request', 'Funding request'
     BUDGET = 'budget', 'Budget'
@@ -140,8 +134,7 @@ def line_charge_problem(fund, line, paying_back=False):
     is whether the fund needed one. ``paying_back`` is money SGA took back,
     which names the request or budget instead of a line.
 
-    The same words on every form and in the model, so a refusal reads the same
-    wherever it comes from.
+    Shared by every form and the model, so a refusal reads the same everywhere.
     """
     draws = fund.draws_on if fund is not None else DrawsOn.NOTHING
     if line is None:
@@ -176,19 +169,18 @@ def spend_categories_by_name():
     """
     ``{normalized name: <SpendCategory>}`` for every category still offered.
 
-    LNL writes the category into the Workday memo by hand: "Velcro restock,
-    consumables, (A.27.16)", so the queue has to be able to turn the word
-    somebody typed back into the row it names. Keyed on a normalized form so
-    "Equipment - Non Capital", "equipment non capital" and "EquipmentNonCapital"
-    all arrive at the same place, and on the slug as well, because that is what
-    the URL filters use and what a Treasurer sees beside the name in the admin.
+    The Treasurer types the category into the Workday memo ("Velcro restock,
+    consumables, (A.27.16)"), and the queue turns that word back into its row.
+    Keyed on the normalized name, so "Equipment - Non Capital", "equipment non
+    capital" and "EquipmentNonCapital" are one key, and on the slug, which the
+    URL filters use and the admin shows beside the name.
     """
     def build():
         out = {}
         for row in SpendCategory.objects.active():
             for key in (normalize_term(row.name), normalize_term(row.slug)):
-                # First row to claim a key keeps it: sort order decides, so a
-                # collision resolves the same way twice running.
+                # The first row in sort order keeps a key, so a clash always
+                # ends the same way.
                 if key and key not in out:
                     out[key] = row
         return out
@@ -204,9 +196,8 @@ def default_fund_source():
     """
     The fund to fill an expense in with when nothing identifies one, or ``None``.
 
-    Which fund that is belongs in the admin rather than here: it is LNL's
-    bookkeeping convention, and the club that inherits this code may not share
-    it. See :attr:`FundSource.is_default` for why one exists at all.
+    Ticked in the admin (:attr:`FundSource.is_default`), since it is a
+    bookkeeping choice, not a rule.
     """
     return _cached(
         'default_fund',
@@ -256,9 +247,9 @@ def client_of(event):
     if event.billing_org_id is not None:
         return event.billing_org
     # A long list loads every event's clients at once, as a plain list
-    # (see :func:`held`) or as Django prefetches them. Read them where they
-    # were put: asking event.org builds a manager for each event, which for a
-    # few thousand events took longer than the queries.
+    # (:func:`held`) or a Django prefetch. Read them there: event.org builds a
+    # manager per event, which for a few thousand events is slower than the
+    # queries.
     clients = event.__dict__.get('held_org')
     if clients is None:
         clients = getattr(event, '_prefetched_objects_cache', {}).get('org')
@@ -272,9 +263,8 @@ def as_lists(*relations):
     Prefetches that put each of an event's ``relations`` on it as a plain list
     named ``held_`` and the relation, for :func:`held` to read. Django's own
     prefetch builds a manager and a queryset for every event and relation,
-    most of them empty, which for a long list of events took longer than the
-    queries. Anything that still asks the relation itself gets the right rows,
-    at a query each.
+    which for a long list is slower than the queries. Code that asks the
+    relation itself still gets the right rows, at a query each.
     """
     return [Prefetch(relation, to_attr='held_%s' % relation) for relation in relations]
 
@@ -358,11 +348,9 @@ def client_type_for(event):
     among them), LNL itself or unknown. The rule is
     :func:`client_type_answer`'s.
 
-    Deliberately a free function rather than a method. The same question is
-    asked from two directions (of a slice, through
-    :attr:`ParsedTransaction.client_type`, and of a bare event, by the
-    dashboard calculators), and the dashboard and the ledger must never
-    disagree about who paid for something.
+    A function, not a method, so an entry
+    (:attr:`ParsedTransaction.client_type`) and the dashboard's calculators ask
+    the same one and never disagree about who paid.
     """
     return client_type_answer(event).group
 
@@ -436,13 +424,12 @@ def service_level_names():
 # ---------------------------------------------------------------------------
 # Editable vocabularies
 #
-# They share a shape (a human name, a stable slug, a display order and an
-# active flag) so the admin, the forms and the URL filters can treat them
-# identically.
+# Each has a name, a slug, a display order and an active flag, so the admin,
+# the forms and the URL filters treat them alike.
 #
-# The slug is what appears in querystrings (``?category=consumables``) and what
-# code refers to when it needs a specific row. Renaming a category is therefore
-# free; changing its slug is the breaking move, so the admin marks it as such.
+# The slug is what querystrings carry (``?category=consumables``) and what code
+# names a row by. A category can be renamed freely; changing its slug breaks
+# links, and the admin says so.
 # ---------------------------------------------------------------------------
 
 class VocabularyQuerySet(models.QuerySet):
@@ -450,11 +437,10 @@ class VocabularyQuerySet(models.QuerySet):
 
     def active(self):
         """
-        Only the terms still being offered for new records.
+        Only the terms still offered for new records.
 
-        Retired terms stay attached to the rows that already use them, which
-        is the whole point of retiring rather than deleting: last year's
-        ledger still has to read correctly.
+        A retired term stays on the rows that have it, so last year's ledger
+        still reads correctly.
         """
         return self.filter(is_active=True)
 
@@ -636,20 +622,20 @@ def workday_fund_map():
     """
     ``{'220-FD': <FundSource>}``, which bucket each Workday Fund code means.
 
-    Which code maps where is WPI's business, not ours, so it is typed into the
-    admin rather than compiled in. Consulted once per queue row, hence cached.
+    Typed in the admin, since WPI decides the codes. Read once per queue row,
+    so cached.
 
-    Only codes that identify one bucket on their own belong here. 810-FD is the
-    agency fund the whole account sits in, so it appears on every LNL line and
-    is deliberately mapped nowhere; see :func:`suggestions.suggest_fund_source`.
+    Only a code that names one bucket alone belongs here. 810-FD is the agency
+    fund the whole account sits in, on every LNL line, so it maps nowhere; see
+    :func:`suggestions.suggest_fund_source`.
     """
     def build():
         out = {}
         for source in FundSource.objects.active().exclude(workday_fund_codes=''):
             for code in source.workday_fund_codes.split(','):
                 code = code.strip().upper()
-                # First fund to claim a code keeps it, so a typo in a later row
-                # cannot silently re-point an established mapping.
+                # The first fund to name a code keeps it, so a typo in a later
+                # row can't move it.
                 if code and code not in out:
                     out[code] = source
         return out
@@ -674,10 +660,9 @@ def fund_tracking_map():
     """
     ``{normalized Tracking value: <FundSource>}``, from each fund's list.
 
-    Workday's Tracking worktag says which pot a line was charged to in words
-    rather than codes ("SGA Funding Request", "Student Org Legacy Funds") so
-    it is matched on :func:`normalize_term`, which forgives the spacing and
-    punctuation those words arrive with.
+    Workday's Tracking worktag names the fund in words ("SGA Funding Request",
+    "Student Org Legacy Funds"), so it is matched on :func:`normalize_term`,
+    which ignores spacing and punctuation.
     """
     def build():
         out = {}
@@ -701,10 +686,10 @@ def account_own_funds():
     ``{'226-AG': <FundSource>}``: the money each account holds as its own.
 
     An account's own fund is the carry-forward fund held in it: Legacy in
-    226-AG, the mandatory transfer in 315-AG. It is what an account's opening
-    balance belongs to when nothing says otherwise, and what a line carrying no
-    other clue is filed to. Two carry-forward funds in one account is allowed;
-    the one ticked as the default wins, then the one listed first.
+    226-AG, the mandatory transfer in 315-AG. An account's opening balance
+    belongs to it unless something says otherwise, and a line with no other
+    clue is charged to it. With two carry-forward funds in one account, the
+    default wins, then the one listed first.
     """
     def build():
         out = {}
@@ -730,14 +715,13 @@ class RevenueSource(Vocabulary):
     """
     Where non-event revenue came from: SGA's three kinds of payment, a donation, gear sold, cash.
 
-    Most of these say which fund the money goes into as well, because SGA pays
-    each kind of money into its own pot: a budget deposit is the budget, a
-    reimbursement repays the funding-request fund that spent it, and the
-    mandatory transfer is Projection's own money. :attr:`credits_fund` records
-    that, so picking the source fills the fund in, and another fund is stopped by
-    a check that can be saved past with a reason.
+    Most also say which fund the money goes into (:attr:`credits_fund`),
+    because SGA pays each kind into its own fund: a budget deposit is the
+    budget, a reimbursement repays the funding-request fund that spent it, and
+    the mandatory transfer is Projection's own money. Picking the source fills
+    the fund in; another fund is a check that can be saved past with a reason.
     A source that names no fund (a donation, an asset sale) is the account's
-    own money like any other income.
+    own money.
     """
     description = models.TextField(blank=True)
     credits_fund = models.ForeignKey(
@@ -778,9 +762,8 @@ def reimbursement_source():
     """
     The revenue source for SGA repaying a funding request, or ``None``.
 
-    The first active source whose fund draws on funding requests. There is one
-    in the seed data; a Treasurer who retires it gets nothing filled in rather
-    than something wrong.
+    The first active source whose fund draws on funding requests. The seed has
+    one; with it retired, nothing is filled in.
     """
     for sources in revenue_sources_by_fund().values():
         for source in sources:
@@ -814,23 +797,15 @@ def source_given_back(kind):
 class PartitionCode(models.Model):
     """
     The organization codes that say which side of the Event Production /
-    Projection partition a Workday line belongs to *by default*.
+    Projection partition a Workday line starts on.
 
-    They are a table because a ledger renumber or a new sub-organization should
-    not need a deploy.
+    A code is where a line starts, not a lock: which account paid and which
+    activity it was for are different questions. Projection gear on a funding
+    request is bought from 226-AG, where the reimbursement comes back, so it is
+    226-AG money and a Projection expense at once.
 
-    A code is where a line starts, not a lock. Which account paid for
-    something and which activity it was for are different questions. LNL buys
-    Projection equipment out of the main 226-AG account whenever SGA funds it
-    through a funding request, because the reimbursement comes back into 226-AG;
-    the money is 226-AG money and the expense is a Projection expense, both at
-    once.
-
-    The two directions are not alike. 315-AG is funded by SGA directly for
-    Projection, so money on it leaving the Projection side is the direction that
-    would breach the isolation the university cares about; that crossing has to
-    be explained in writing. The other direction is ordinary business and only
-    gets a warning.
+    SGA funds 315-AG directly for Projection, so counting its money on the
+    other side needs a written reason. The other way only warns.
     """
     code = models.CharField(
         max_length=32, unique=True,
@@ -869,8 +844,7 @@ def partition_codes():
     """
     The partition codes as plain dicts, cached.
 
-    They are consulted on every save and once per row on the queue, so the
-    handful of codes is held in memory rather than queried each time.
+    Read on every save and once per queue row, so held in memory.
     """
     return _cached(
         'codes',
@@ -894,10 +868,9 @@ class ColumnAlias(models.Model):
     """
     An extra spelling of a Workday CSV column.
 
-    :data:`finance.importers.COLUMN_ALIASES` holds the spellings we have
-    actually seen, and stays in code because the canonical names on the left of
-    it are referenced throughout the importer. When Workday relabels a
-    column, the fix is a row here rather than a deploy.
+    :data:`finance.importers.COLUMN_ALIASES` holds the spellings seen so far,
+    in code because the importer reads its canonical names. When Workday
+    relabels a column, add a row here.
     """
     canonical = models.CharField(
         max_length=64, verbose_name="Importer field",
@@ -933,11 +906,10 @@ class SuggestionRule(models.Model):
 
     A rule reads the ledger account, Workday's own spend category, the
     supplier's or employee's name, or a word in the memo (``FIELD_CHOICES``).
-    Those are WPI's chart of accounts and LNL's vendors, which change without
-    any code changing, so the rules are rows rather than code.
+    Those change with WPI's accounts and LNL's suppliers, so rules are rows.
 
-    Rules are tried in ``priority`` order and the first match wins, which is why
-    a specific rule ("chain motor") must outrank a general one ("repair").
+    Rules are tried in ``priority`` order and the first match wins, so a
+    specific rule ("chain motor") must outrank a general one ("repair").
     """
     LEDGER_ACCOUNT = 'ledger_account'
     SPEND_CATEGORY = 'spend_category'
@@ -951,10 +923,8 @@ class SuggestionRule(models.Model):
         (MEMO, 'Memo text'),
     )
 
-    # How the pattern is compared. Said on each rule, because it is what tells
-    # "the finest code Workday gives us" from "a word that happens to appear in
-    # some prose", and so whether a match can be trusted enough to fill a box
-    # in rather than merely offer a chip to click.
+    # How the pattern is compared. It tells a Workday code from a word in the
+    # memo, and so whether a match fills a box or is offered as a chip.
     EXACT = 'exact'
     STARTS = 'starts'
     CONTAINS = 'contains'
@@ -1014,11 +984,10 @@ class SuggestionRule(models.Model):
     @property
     def is_lookup(self):
         """
-        Whether a match is evidence rather than inference.
+        Whether a match fills the form in rather than being offered.
 
-        An exact or starts-with hit on a code means the export itself said so,
-        and that is what earns the right to fill the form in. A "contains" hit
-        is a guess about English, so it stays a suggestion to click.
+        An exact or starts-with match means the export said so; a "contains"
+        match is a guess about wording, so it stays a suggestion to click.
         """
         return self.match_mode in self.LOOKUP_MODES
 

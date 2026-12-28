@@ -23,7 +23,7 @@ from PIL import Image
 from data.images import compress
 from data.models import ClubDetails
 from data.templatetags.lnldb_tags import day
-from data.tests.util import ViewTestCase
+from data.tests.util import ViewTestCase, grant
 from events.models import BaseEvent, Category, EventKind, Organization, Service, Term
 from events.states import State
 from events.tests.generators import Event2019Factory, LocationFactory, OrgFactory, ServiceFactory
@@ -96,8 +96,7 @@ class FilmPageTests(ViewTestCase):
         self.film = EventKind.for_purpose(EventKind.Purpose.FILM)
 
     def grant(self, *codenames):
-        for codename in codenames:
-            self.user.user_permissions.add(Permission.objects.get(codename=codename, content_type__app_label='projection'))
+        grant(self.user, *codenames)
 
     def test_the_pages_need_their_permissions(self):
         for name, args in (('projection:film-showings', []), ('projection:film-showing', [self.film_showing.pk]),

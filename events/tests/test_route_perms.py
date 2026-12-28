@@ -2,12 +2,11 @@
 tabs, files, pull list and survey, Add to my calendar, crew chief calls and GBM slide decks, and group reports."""
 import datetime
 
-from django.contrib.auth.models import Permission
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User
-from data.tests.util import ViewTestCase
+from data.tests.util import ViewTestCase, grant
 from events import calls, reports
 from events.models import (CalendarFollow, CallOption, CCReport, CrewCall, DeckSlide, EventAttachment, EventGroup,
                            Position, PullItem, SlideDeck)
@@ -16,10 +15,6 @@ from events.states import State
 from .generators import CategoryFactory, crew_row, Event2019Factory
 
 DAY = datetime.timedelta(days=1)
-
-
-def give(user, *codenames):
-    user.user_permissions.add(*Permission.objects.filter(content_type__app_label='events', codename__in=codenames))
 
 
 class RouteCase(ViewTestCase):
@@ -46,7 +41,7 @@ class SlideDeckRoutes(RouteCase):
 
     def setUp(self):
         super().setUp()
-        give(self.user, 'view_events', 'make_slide_decks')
+        grant(self.user, 'view_events', 'make_slide_decks')
         self.deck = SlideDeck.objects.create(title='GBM Feb 4', made_by=self.person('Dana', 'Reyes'))
         self.hidden_slide = DeckSlide.objects.create(deck=self.deck, event=self.hidden, order=10)
 
@@ -86,7 +81,7 @@ class CallRoutes(RouteCase):
 
     def setUp(self):
         super().setUp()
-        give(self.user, 'view_events', 'make_crew_calls')
+        grant(self.user, 'view_events', 'make_crew_calls')
         self.call = calls.start(self.person('Dana', 'Reyes'), CrewCall(title='Spring chiefs'))
         self.hidden_card = calls.add(self.call, event=self.hidden)
 
@@ -138,7 +133,7 @@ class GroupRoutes(RouteCase):
         self.assertEqual(self.client.get(reverse('events:group-files', args=[self.group.pk])).status_code, 403)
 
     def test_a_member_off_the_crew_changes_neither_files_nor_pull_list(self):
-        give(self.user, 'view_events')
+        grant(self.user, 'view_events')
         self.assertEqual(self.client.get(reverse('events:group-files', args=[self.group.pk])).status_code, 403)
         self.assertEqual(self.client.get(reverse('events:group-pull-list', args=[self.group.pk])).status_code, 403)
         self.client.post(reverse('events:group-pull-list-add', args=[self.group.pk]),
@@ -146,20 +141,20 @@ class GroupRoutes(RouteCase):
         self.assertFalse(PullItem.objects.filter(group=self.group).exists())
 
     def test_a_member_on_the_group_crew_keeps_its_pull_list(self):
-        give(self.user, 'view_events')
+        grant(self.user, 'view_events')
         crew_row(group=self.group, person=self.user, departments=[self.sound])
         self.assertEqual(self.client.get(reverse('events:group-pull-list', args=[self.group.pk])).status_code, 200)
         self.assertEqual(self.client.get(reverse('events:group-files', args=[self.group.pk])).status_code, 403)
 
     def test_deleting_takes_seeing_every_event(self):
-        give(self.user, 'view_events', 'edit_event_groups')
+        grant(self.user, 'view_events', 'edit_event_groups')
         self.hidden.group = self.group
         self.hidden.save()
         self.client.post(reverse('events:group-delete', args=[self.group.pk]))
         self.assertTrue(EventGroup.objects.filter(pk=self.group.pk).exists())
 
     def test_group_survey_is_for_its_requesters(self):
-        give(self.user, 'view_events')
+        grant(self.user, 'view_events')
         self.assertEqual(self.client.get(reverse('my:group-survey', args=[self.group.pk])).status_code, 403)
 
     def test_group_report_is_read_by_its_author_and_who_sees_every_event(self):
@@ -167,7 +162,7 @@ class GroupRoutes(RouteCase):
         self.hidden.save()
         author = self.person('Riley', 'Moss')
         report = CCReport.objects.create(group=self.group, crew_chief=author, report='All went fine', draft=False)
-        give(self.user, 'view_events', 'view_event_reports')
+        grant(self.user, 'view_events', 'view_event_reports')
         self.assertEqual(reports.readable(self.user, [report]), [])
         self.assertEqual(reports.readable(author, [report]), [report])
 
@@ -175,25 +170,25 @@ class GroupRoutes(RouteCase):
 class PostingAndFollowRoutes(RouteCase):
 
     def test_a_member_posts_nothing(self):
-        give(self.user, 'view_events')
+        grant(self.user, 'view_events')
         self.assertEqual(self.client.post(reverse('events:post-chief', args=[self.seen.pk])).status_code, 403)
         self.assertEqual(self.client.get(reverse('events:post-position', args=[self.seen.pk])).status_code, 403)
         self.assertEqual(self.client.get(reverse('events:post-stagehands', args=[self.seen.pk])).status_code, 403)
         self.assertFalse(Position.objects.filter(event=self.seen).exists())
 
     def test_posting_a_chief_is_a_post(self):
-        give(self.user, 'view_events', 'assign_positions')
+        grant(self.user, 'view_events', 'assign_positions')
         self.assertEqual(self.client.get(reverse('events:post-chief', args=[self.seen.pk])).status_code, 405)
 
     def test_a_chief_of_one_event_posts_only_there(self):
-        give(self.user, 'view_events')
+        grant(self.user, 'view_events')
         crew_row(event=self.seen, tier=Position.CHIEF, person=self.user, departments=[self.sound])
         other = self.show('Open Mic', visibility='members')
         self.assertEqual(self.client.get(reverse('events:post-position', args=[self.seen.pk])).status_code, 200)
         self.assertEqual(self.client.get(reverse('events:post-position', args=[other.pk])).status_code, 403)
 
     def test_following_is_a_post_of_an_event_they_can_see(self):
-        give(self.user, 'view_events')
+        grant(self.user, 'view_events')
         self.assertEqual(self.client.get(reverse('events:follow', args=[self.seen.pk])).status_code, 405)
         self.assertEqual(self.client.post(reverse('events:follow', args=[self.hidden.pk])).status_code, 403)
         self.client.post(reverse('events:follow', args=[self.seen.pk]))

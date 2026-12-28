@@ -402,15 +402,15 @@ def manage_pit_request(request, id):
             changed_since = form.put_back(sent)
         elif form.is_valid():
             form.save()
-            pit = form.instance.level.name_long
-            requested_date = when(form.instance.scheduled_for)
-            message = ("Your PIT request is approved: %s on %s. To reschedule or cancel, use these links.\n\n"
-                       "Reschedule: %s\nCancel: %s" % (
-                           pit, requested_date, get_host() + reverse("projection:edit-request", args=[id]),
-                           get_host() + reverse("projection:cancel-request", args=[id])))
-            email = DefaultLNLEmailGenerator(to_emails=form.instance.projectionist.user.email, subject="PIT scheduled",
-                                             body=message, reply_to=[ClubDetails.load().hp_email])
             if form.changed_data and form.instance.approved is True and form.instance.projectionist.user.is_active:
+                message = ("Your PIT request is approved: %s on %s. To reschedule or cancel, use these links.\n\n"
+                           "Reschedule: %s\nCancel: %s" % (
+                               form.instance.level.name_long, when(form.instance.scheduled_for),
+                               get_host() + reverse("projection:edit-request", args=[id]),
+                               get_host() + reverse("projection:cancel-request", args=[id])))
+                email = DefaultLNLEmailGenerator(to_emails=form.instance.projectionist.user.email,
+                                                 subject="PIT scheduled", body=message,
+                                                 reply_to=[ClubDetails.load().hp_email])
                 later(email.send)
             return HttpResponseRedirect(reverse("projection:pit-schedule"))
     else:

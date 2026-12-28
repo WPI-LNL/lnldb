@@ -19,21 +19,18 @@ from finance.models.basics import CENTS, ZERO, money
 # ---------------------------------------------------------------------------
 # Bills
 #
-# What LNL has asked a client to pay for its work: a bill for one event, or a
-# multi-bill covering several with a single figure, and the emails that sent
-# them. They started out in the events app and moved here, because everything
-# after an event is reviewed for billing (the bill, the client's worktag, the
-# ISD, the payment) is the Treasurer's. The event keeps its price and its
-# review; finance keeps the bill.
+# A bill for one event, or a multi-bill covering several with one figure, and
+# the emails that sent them. They are finance's because everything after an
+# event is reviewed for billing (the bill, the client's worktag, the ISD, the
+# payment) is the Treasurer's; the event keeps its price and its review.
 #
-# The tables kept their events_* names when the models moved (migration
-# 0003_bills_from_events), so no row was copied, and the names the events app
-# reaches them by (event.billings, event.multibillings) did not change.
+# The tables keep their events_* names from before they moved here (migration
+# 0003_bills_from_events), and the events app still reaches them as
+# event.billings and event.multibillings.
 #
-# Bills, multi-bills and their charges are tracked by django-reversion, like
-# the ledger, so every change to one (marked paid or unpaid, sent, its ISD
-# recorded or removed, its total recalculated) is in its history, with who
-# made it. A deleted bill keeps the history it had, and the admin can recover it.
+# Bills, multi-bills and their charges have a history (django-reversion), so
+# every change to one is kept with who made it. A deleted bill keeps its
+# history, and the admin can recover it.
 # ---------------------------------------------------------------------------
 
 #: Why a bill was marked paid without a payment from Workday that covers it.
@@ -69,17 +66,16 @@ class ISDRecord(models.Model):
     What a bill was charged to in Workday: the worktag and fund, the amount,
     and the number Workday gave the Internal Service Delivery (ISD), and when
     it was created. Both kinds of bill carry it, and each also records who
-    recorded the ISD (``isd_entered_by``, declared on each model: the docs
-    build cannot describe a relation on an abstract model, which Django never
-    resolves).
+    recorded the ISD (``isd_entered_by``, declared on each model, since the
+    docs build crashes on a relation on an abstract model).
 
-    The worktag can come before the ISD. When a client replies to the bill by
-    email instead of through its form, the Treasurer records the worktag here,
-    and the bill is ready for its ISD. One ISD normally pays one bill, because
-    the payment that arrives later names it and is matched by it; but that
-    and the number's format are checks on the ISD form (finance.checks), not
-    rules here, so an ISD Workday made some other way can still be recorded.
-    The queue matches a payment to no bill when its ISD is on two.
+    The worktag can come before the ISD: for a client who replies by email
+    instead of through the bill's form, the Treasurer records it here. One ISD
+    normally pays one bill, since the payment that arrives later is matched by
+    it, but that and the number's format are checks on the ISD form
+    (finance.checks), not rules here, so an ISD Workday made some other way
+    can still be recorded. The queue matches a payment to no bill when its ISD
+    is on two.
     """
     worktag_charged = models.CharField(
         max_length=20, blank=True, verbose_name="Worktag",
@@ -174,11 +170,10 @@ class MultiBilling(ISDRecord):
     """
     One bill covering several events, sent to one client.
 
-    ``amount`` is the total, and it is worked out rather than typed: the
-    events' prices plus the bill's own charges, laid out by :meth:`breakdown`.
-    It is still saved, because finance matches incoming payments against it
-    and splits it between the events, and that figure must not drift once the
-    client has it. :meth:`recalculate` brings it up to date, and only while the
+    ``amount`` is the total, worked out, not typed: the events' prices plus
+    the bill's own charges (:meth:`breakdown`). It is saved because payments
+    are matched against it and split between the events, so it must not move
+    once the client has it. :meth:`recalculate` updates it, only while the
     bill is unpaid.
     """
     name = models.CharField(max_length=128, blank=True,
@@ -366,9 +361,9 @@ def sent_invoice_name(instance, filename):
 
 class MultiBillingEmail(models.Model):
     """
-    An email that sent a multi-bill to its client, with the invoice exactly as
-    it went out. The bill's own PDF is drawn again each time it is opened, so
-    this is the only copy of what the client was told. Emails from before
+    An email that sent a multi-bill to its client, with the invoice as it went
+    out: the only copy of what the client was told, since the bill's own PDF
+    is drawn again each time. Emails from before
     invoices were kept have none.
     """
     multibilling = models.ForeignKey(MultiBilling, on_delete=models.CASCADE)
@@ -404,10 +399,9 @@ class NoBillNeeded(models.Model):
     why.
 
     The Treasurer makes it on the Billing page. An event that comes to $0 when
-    it is reviewed gets it without being asked (:func:`finance.billing.record_free_event`),
-    because the review is the check and the Treasurer doesn't want a second
-    look at each, and one ticked as LNL's own event gets it with the tick
-    (:func:`finance.billing.sync_lnl_own`). Those are marked ``automatic``, and
+    it is reviewed gets it by itself (:func:`finance.billing.record_free_event`),
+    since the review is the check, and one ticked as LNL's own event gets it
+    with the tick (:func:`finance.billing.sync_lnl_own`). Those are marked ``automatic``, and
     undoing the review, or the tick, takes them back. Undoing the decision
     deletes the record, and the event is ready to bill again.
     """

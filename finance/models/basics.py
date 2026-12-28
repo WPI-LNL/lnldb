@@ -33,21 +33,14 @@ def money(value):
     """
     A Decimal rounded to whole cents, half away from zero.
 
-    Everything here is stored as ``DecimalField(decimal_places=2)``, so it is
-    tempting to assume what comes back is already cents. It is not: SQLite
-    quantizes a plain column read but *not* an aggregate, so ``Sum('amount')``
-    returns fifteen significant digits and the trailing float noise with them:
-    ``Decimal('-1234.56000000000')`` for a column that only ever held
-    ``-1234.56``. Subtracting two of those yields ``Decimal('0E-11')``, which
-    is zero, prints as ``0E-11``, and reads to a Treasurer as a bug.
+    SQLite rounds a plain column read to its two places but not an aggregate:
+    ``Sum('amount')`` gives ``Decimal('-1234.56000000000')``, and the
+    difference of two such totals prints as ``0E-11``. So every total is
+    rounded here as it leaves the database, not when it is shown, or the raw
+    value reaches JSON, form initial data and error messages.
 
-    So every total crosses back into cents here, at the point it leaves the
-    database. Doing it in the display layer instead would leave the raw value
-    in JSON payloads, form initial data and error messages, which is exactly
-    where it was showing up.
-
-    ``None`` and unparseable values become ``$0.00``: a total with nothing in
-    it is zero, and callers were already spelling that ``or Decimal('0.00')``.
+    ``None`` and unparseable values become ``$0.00``: a total of nothing is
+    zero.
     """
     if value is None or value == '':
         return ZERO
@@ -86,11 +79,9 @@ def summed_money(column):
     """
     ``Sum(column)`` in whole cents, and ``$0.00`` over no rows, for the SQL side.
 
-    The same float noise :func:`money` strips from a total read into Python
-    breaks a total *compared in SQL*: SQLite adds -4400.40 and -2200.32 to
-    -6600.719999999999, which is not the -6600.72 the bank line holds, so a
-    split that balanced on the page never left the queue. Rounded here, the
-    database compares cents with cents. MySQL's DECIMAL sums exactly already.
+    SQLite adds -4400.40 and -2200.32 to -6600.719999999999, which does not
+    equal the -6600.72 a bank line holds, so a total compared in SQL is rounded
+    first. MySQL's DECIMAL sums exactly already.
     """
     return Coalesce(Round(Sum(column), 2), Value(ZERO),
                     output_field=models.DecimalField(max_digits=12, decimal_places=2))
@@ -116,9 +107,9 @@ def clamped_percent(part, whole):
 # ---------------------------------------------------------------------------
 # Fiscal year helpers
 #
-# WPI's fiscal year runs July 1 -> June 30. FY26 == 2025-07-01 .. 2026-06-30,
-# i.e. the fiscal year is named for the calendar year it *ends* in. Which month
-# it starts in is a FinanceSettings field, not a constant; see below.
+# WPI's fiscal year runs July 1 to June 30 and is named for the year it ends
+# in: FY26 is 2025-07-01 to 2026-06-30. The start month is a FinanceSettings
+# field.
 # ---------------------------------------------------------------------------
 
 # The account codes that say which side of the partition a line starts on are
@@ -137,15 +128,14 @@ DEFAULT_PARTITION_WORKTAG = 'student_organization'
 MEMO_SEPARATOR = ' — '
 
 
-# The worktags that take part in a bank line's identity, alongside the date,
-# amount, payee, memo and Operational Transaction. Deliberately a fixed list
-# rather than "every worktag": if Workday adds a column to the export, existing
-# lines must keep the fingerprints they already have, or a re-import would look
-# like a file full of new transactions.
+# The worktags in a bank line's identity, beside the date, amount, payee, memo
+# and Operational Transaction. A fixed list, not every worktag: a column Workday
+# adds must not change the fingerprints of lines already imported, or a
+# re-import would read as all new lines.
 #
-# journal_line_memo is excluded because it is already inside `memo`; counting it
-# twice would give rows imported before it was stored separately a different
-# fingerprint from identical rows imported after.
+# journal_line_memo is left out because it is already in `memo`; counting it
+# twice would give rows imported before it was kept separately a different
+# fingerprint from the same rows imported after.
 FINGERPRINT_WORKTAGS = (
     'journal', 'fund', 'cost_center', 'ledger_account', 'spend_category',
     'revenue_category', 'activity', 'student_organization', 'program',
@@ -157,11 +147,9 @@ def normalize_term(text):
     Squash a name down to what is worth comparing: lower-case letters and
     digits, nothing else.
 
-    LNL's category names carry punctuation and spacing that nobody reproduces
-    when typing them into a Workday memo: "Equipment - Non Capital" is
-    written "equipment non capital", "Equipment-NonCapital" and
-    "equipment_noncapital" by three different people in the same week. All four
-    mean the row, so all four have to reach it.
+    So "Equipment - Non Capital", "equipment non capital",
+    "Equipment-NonCapital" and "equipment_noncapital", as people type it in a
+    memo, all reach the same row.
     """
     return re.sub(r'[^a-z0-9]+', '', (text or '').lower())
 
@@ -183,11 +171,9 @@ def identity_text(value):
     """
     Normalize one identity component: blank-insensitive, case-insensitive.
 
-    Public because the importer compares the same fields the same way when
-    looking for near-duplicates; see
-    :func:`finance.importers._near_duplicate_key`. Two normalizations that
-    disagreed would let a line be "the same" to one and "different" to the
-    other, which is precisely the disagreement that double-counts a charge.
+    The importer's near-duplicate check uses it too
+    (:func:`finance.importers._near_duplicate_key`): two normalizations that
+    disagreed could count a charge twice.
     """
     if value is None:
         return ''
@@ -199,18 +185,16 @@ def workday_fingerprint(accounting_date, net_amount, operational_transaction,
     """
     A content hash of everything Workday tells us about one journal line.
 
-    Operational Transaction is *not* unique in a real export (a single
-    supplier invoice routinely covers a dozen lines) so it cannot be the
-    duplicate guard on its own. Two lines are the same line only if every
-    exported field agrees, and even then they may be two separate
-    charges (two identical Spotify subscriptions in one month). The importer
-    resolves that ambiguity with :attr:`WorkdayTransaction.fingerprint_ordinal`;
-    this function's only job is to say what "the same line" means.
+    Operational Transaction is not unique (one supplier invoice can cover a
+    dozen lines). Two lines are the same line only if every exported field
+    agrees, and even then they may be two real charges (two identical
+    subscriptions in one month), which the importer tells apart with
+    :attr:`WorkdayTransaction.fingerprint_ordinal`.
 
-    Kept as a free function rather than a method because a data migration
-    works on historical models, which carry no custom methods. Any migration
-    that has to recompute fingerprints must import this one implementation:
-    two copies that drifted would silently split a row's history in half.
+    A function, not a method, because data migrations work on historical
+    models, which have no custom methods. A migration that recomputes
+    fingerprints imports this one: two copies that drifted would split a row's
+    history.
     """
     parts = [
         accounting_date.isoformat() if hasattr(accounting_date, 'isoformat') else accounting_date,
@@ -229,10 +213,9 @@ def org_code_matches(value, code):
     """
     True when a Workday worktag value denotes ``code``.
 
-    The value arrives either bare ("315-AG") or with a trailing description
-    ("226-AG Lens & Light Club"), so a prefix match is needed, but a plain
-    ``startswith`` would also match a hypothetical "315-AGX", hence the
-    separator check.
+    The value is bare ("315-AG") or has a description after it ("226-AG Lens
+    & Light Club"). A separator must follow the code, so "315-AGX" doesn't
+    match.
     """
     value = (value or '').strip().upper()
     if not value:
@@ -252,9 +235,8 @@ MONTH_CHOICES = tuple(
 @reversion.register()
 class FinanceSettings(models.Model):
     """
-    The handful of finance settings that are institutional policy rather than
-    program logic. One row, edited from the admin, so a new fiscal year or a
-    Workday renumber needs no deploy.
+    Finance's settings: one row, edited in the admin, so a new fiscal year or
+    a Workday renumber needs no deploy.
     """
     fiscal_year_start_month = models.PositiveSmallIntegerField(
         choices=MONTH_CHOICES, default=7, verbose_name="Fiscal year starts in",
@@ -294,11 +276,9 @@ class FinanceSettings(models.Model):
         return "Finance configuration"
 
     def save(self, *args, **kwargs):
-        """ Force this onto row 1, whatever the caller thought it was doing. """
-        # One row, always. A second would make "the configuration" ambiguous.
+        """ Always row 1, so there is only one. """
         self.pk = 1
-        # ...so objects.create() on an already-configured site is an edit of
-        # that row, not an insert that collides with it.
+        # So objects.create() edits the row that is there.
         kwargs.pop('force_insert', None)
         return super().save(*args, **kwargs)
 
@@ -316,10 +296,9 @@ class FinanceSettings(models.Model):
 # ---------------------------------------------------------------------------
 # Cached table reads
 #
-# A handful of settings and vocabularies are consulted on paths hot enough that
-# a query each time would be silly: fiscal_year_for() runs on every row of
-# every page. They are read once, kept here, and dropped by a post_save or
-# post_delete signal (see finance/apps.py) the moment the admin changes one.
+# Settings and vocabularies read too often to ask the database each time
+# (fiscal_year_for() runs on every row of every page). Kept here, and dropped
+# by a post_save or post_delete signal (finance/apps.py) when one changes.
 # ---------------------------------------------------------------------------
 
 _CACHE = {}
@@ -341,9 +320,8 @@ def _cached(key, build, default):
     """
     ``build()`` once, remembered under ``key``.
 
-    A missing table is not an error: this module is imported before its own
-    migrations have run, and ``manage.py migrate`` on an empty database would
-    otherwise fail on the first fiscal-year calculation.
+    A missing table gives ``default``, since this module is imported before
+    its migrations run and ``migrate`` on an empty database would fail.
     """
     held = _CACHE.get(key)
     now = time.monotonic()
@@ -358,9 +336,8 @@ def _cached(key, build, default):
 
 def finance_settings():
     """ The live :class:`FinanceSettings` row, or the defaults if there is none. """
-    # The fallback is built only when it is needed. Built as the argument to
-    # _cached, it would be a model instance made and thrown away on every call,
-    # and fiscal_year_for() calls this for every row of every page.
+    # The fallback is built only when needed, since fiscal_year_for() calls
+    # this for every row of every page.
     config = _cached('config', FinanceSettings.load, None)
     return config if config is not None else FinanceSettings(pk=1)
 
@@ -369,8 +346,8 @@ def fiscal_year_start_month():
     """
     The month a fiscal year begins, 1-12.
 
-    Configurable rather than fixed at July: WPI has moved it before, and
-    every date-to-year calculation in the app funnels through here.
+    A setting, not fixed at July, since WPI has moved it before. Every
+    date-to-year calculation reads it here.
     """
     return finance_settings().fiscal_year_start_month
 
@@ -405,10 +382,9 @@ def started_between(first=None, last=None, field='datetime_start'):
     The filter for what started from local day ``first`` to ``last`` inclusive.
     Either may be ``None`` for no limit on that side.
 
-    Compares the stored moment with the moments those days begin and end,
-    rather than using a ``__date`` lookup. That lookup makes the database
-    convert every row's time zone, and MySQL can only do so with its time-zone
-    tables loaded. Without them it matches nothing and raises no error.
+    Compares with the moments those days begin and end, not a ``__date``
+    lookup: that needs MySQL's time-zone tables, and without them matches
+    nothing and raises no error.
     """
     limits = Q()
     if first is not None:
@@ -436,10 +412,9 @@ def books_start_date():
     """
     The first day fund balances are counted from, or ``None`` with no lines yet.
 
-    Always the start of the fiscal year of the earliest imported line, and
-    never set by hand: every line imported is in the books and is settled, so
-    an install that imported FY26 onwards has books from July 2025, and
-    importing an older export moves them back to meet it.
+    The start of the fiscal year of the earliest imported line, never set by
+    hand: every imported line is in the books, so importing an older export
+    moves the start back.
     """
     from finance.models.workday import WorkdayTransaction  # that module imports this one
     earliest = WorkdayTransaction.objects.order_by('accounting_date').values_list(

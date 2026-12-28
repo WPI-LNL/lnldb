@@ -2,41 +2,36 @@
 Import real events from the production LNLDB so revenue linking can be tested
 against real event names.
 
-Why this exists
----------------
+Why
+---
 
 Whether :func:`finance.suggestions.suggest_linked_event` finds the event a memo
-names can only be measured against real names. Matching is
-deliberately ``iexact`` with nothing fuzzy about it (a filled box is the one
-nobody re-reads), so the interesting cases are all the ways a Treasurer writes
-a show's name into Workday that is not character-for-character what the
-event is called here. Those cases cannot be invented; they have to be imported.
+names can only be measured against real names. Matching is ``iexact`` with
+nothing fuzzy (a filled box is one nobody reads again), so what matters is how
+a show's name in a Workday memo differs from the event's name here, and that
+can't be invented.
 
 Where the data comes from
 -------------------------
 
-Two sources, and the default needs no server access:
+Two sources; the default needs no server access:
 
 * **The public API** (``/api/v1/events``). Anonymous (``EventViewSet`` sets
-  ``authentication_classes = []`` and the project declares no default
-  permission class) and pre-filtered to events marked Public and not called
-  off (``events.visibility.public``), so everything it returns is already
-  public. It carries the name, description, dates and location and nothing
-  else. That covers the fields the memo lookup compares, and it is *not* enough
-  to exercise
+  ``authentication_classes = []`` and the project has no default permission
+  class) and limited to events marked Public and not called off
+  (``events.visibility.public``). It gives the name, description, dates and
+  location: enough for the memo lookup, not for
   :func:`finance.models.client_type_for`, which reads a client's category and
   ``workday_fund``.
 
-  Mind the date range: asked with no filter at all, the endpoint quietly narrows
-  itself to events that are not over and not yet reviewed, which is the opposite
-  of what reconciliation needs. This command always sends an explicit window.
+  With no date filter the endpoint gives only events not over and not yet
+  reviewed, so this command always sends a window.
 
-* **A ``dumpdata`` export** from the server, via ``--file``. Richer (billing
-  org and Workday fund come with it) but it is a dump of live records, so
-  only events anyone may see come in (Public, and not a test: :func:`_hidden`),
-  ``internal_notes`` is discarded rather than copied, and every user foreign
-  key is repointed at one local account. No production user rows are ever
-  read or written.
+* **A ``dumpdata`` export** from the server, via ``--file``. It also has the
+  billing org and Workday fund, but it is a dump of live records, so only
+  events anyone may see come in (Public, and not a test: :func:`_hidden`),
+  ``internal_notes`` is not copied, and every user foreign key points at one
+  local account. No production user rows are read or written.
 
 Usage::
 
@@ -47,11 +42,11 @@ Usage::
     python manage.py import_real_events -y 2026 --dry-run   # look, write nothing
 
 Every event written is tagged in ``internal_notes`` with :data:`IMPORT_MARKER`
-plus the source event's id, which is what makes a second run a no-op and what
-``--clear`` matches on (a client it makes carries the bare marker in its
-notes). The events are of the default kind, not a test kind:
+plus the source event's id, so a second run writes nothing new, and
+``--clear`` matches on it (a client it makes carries the bare marker in its
+notes). The events are of the default kind, not a test kind, because
 :class:`finance.lookups.EventLookup` leaves out kinds that do not count in the
-stats, so a test event would be invisible to the picker this exists to feed.
+stats.
 """
 import datetime
 import json
@@ -74,8 +69,8 @@ from finance.models import (ParsedTransaction, WorkdayTransaction, current_fisca
 from finance.suggestions import event_name_from_transaction
 
 #: Written into ``internal_notes`` on every row this command creates, followed
-#: by ``id=<source pk>``. The bare marker is what ``--clear`` matches; the
-#: marker with an id is what makes re-running this idempotent.
+#: by ``id=<source pk>``. ``--clear`` matches the bare marker; the marker with
+#: an id stops a second run importing an event again.
 IMPORT_MARKER = '[lnldb-import:real-events]'
 
 
@@ -88,13 +83,11 @@ def imported_as(source_id):
             .order_by('pk').values_list('pk', 'internal_notes') if whole.search(notes)]
 
 
-#: Where the production database lives. Overridable so a staging copy, or a
-#: local second instance, can be pointed at instead.
+#: Where the production site is. ``--url`` points at another copy instead.
 DEFAULT_BASE_URL = 'https://lnl.wpi.edu'
 
-#: A :class:`~events.models.Location` cannot exist without a building, and an
-#: imported room name rarely matches one we already have. Rather than guess,
-#: park the unknown ones here so they are obvious and easy to sweep up.
+#: A :class:`~events.models.Location` needs a building, so a room not found
+#: here goes under this one, where it is easy to find and remove.
 IMPORTED_BUILDING = ('Imported', 'IMP')
 
 
@@ -189,10 +182,8 @@ class Command(BaseCommand):
         """
         The ``(start, end)`` datetimes to ask the API for.
 
-        Fiscal years are resolved through :func:`finance.models.fiscal_year_bounds`
-        rather than hardcoded months, because the boundary is a configurable
-        setting and a window that disagreed with it would quietly miss the edges
-        of the year being reconciled.
+        Fiscal years go through :func:`finance.models.fiscal_year_bounds`,
+        since where a year starts is a setting.
         """
         if options['start'] or options['end']:
             if not (options['start'] and options['end']):
@@ -253,10 +244,9 @@ class Command(BaseCommand):
         """
         One API record in the shape :meth:`_import` expects.
 
-        The serializer exposes seven fields and no more, so the billing org and
-        the Workday fund are absent here: not guessed at. An event
-        with no org classifies as neither a student org nor a department, which
-        is the honest answer for a row that never carried one.
+        The serializer has seven fields, so the billing org and the Workday
+        fund are left empty, not guessed. An event with no org counts as
+        neither a student org nor a department.
         """
         return {
             'source_id': row.get('id'),
@@ -291,15 +281,14 @@ class Command(BaseCommand):
         """
         Flatten a ``dumpdata`` export into the same normalized dicts.
 
-        ``BaseEvent`` is a polymorphic model using multi-table inheritance, so a
-        complete export is two rows per event: ``events.baseevent`` holds the
-        name, dates and location, and ``events.event2019`` holds the Workday
-        fund. They are joined here on the primary key, and an export missing
-        either half is reported rather than half-imported.
+        ``BaseEvent`` uses multi-table inheritance, so an export has two rows
+        per event: ``events.baseevent`` with the name, dates and location, and
+        ``events.event2019`` with the Workday fund. They are joined on the
+        primary key, and an export missing either half is reported.
 
-        Locations and organizations are resolved against the same file, because
-        neither model defines a natural key and their raw primary keys mean
-        nothing in this database.
+        Locations and organizations are looked up in the same file, because
+        neither model has a natural key and their primary keys mean nothing in
+        this database.
         """
         by_model = {}
         for row in payload:
@@ -323,9 +312,8 @@ class Command(BaseCommand):
         rows = []
         skipped_sensitive = 0
         for pk, fields in base.items():
-            # The whole of the privacy filter on this path: an event not
-            # everyone may know about does not belong in a development
-            # database at all, marker or no marker.
+            # The privacy filter for this source: an event not everyone may
+            # know about stays out of a development database.
             if _hidden(fields, kinds):
                 skipped_sensitive += 1
                 continue
@@ -341,9 +329,9 @@ class Command(BaseCommand):
                 'datetime_setup_complete': parse_datetime(
                     fields.get('datetime_setup_complete') or ''),
                 'org_name': (org.get('name') or '').strip() or None,
-                # The event's own fund wins over the org's; client_type_for reads
-                # them in that order (after a category, which an import has none
-                # of) and a mismatch here would misclassify.
+                # The event's own fund before the org's, the order
+                # client_type_for reads them in (after a category, which an
+                # import has none of).
                 'workday_fund': ((extra.get(pk) or {}).get('workday_fund')
                                  or org.get('workday_fund')),
                 'cancelled': _called_off(fields),
@@ -388,10 +376,8 @@ class Command(BaseCommand):
         """
         Write one event, its location, and its billing org if we know one.
 
-        Every user foreign key points at ``user``: the submitter, contact and
-        approver on the real record are people, and copying them here would mean
-        importing production user rows into an unencrypted development database
-        to satisfy a ``PROTECT`` constraint that nothing in finance reads.
+        Every user foreign key points at ``user``, so no production user rows
+        are copied into a development database; nothing in finance reads them.
         """
         org = self._organization(row['org_name'], row['workday_fund'], user)
         start = row['datetime_start']
@@ -408,9 +394,8 @@ class Command(BaseCommand):
             datetime_start=start,
             datetime_end=row['datetime_end'],
             description=row['description'],
-            # The marker replaces the real notes rather than sitting beside
-            # them: internal_notes is documented as what the client should
-            # never see, and it has no business being copied off the server.
+            # The marker replaces the real notes, which the client should never
+            # see and which stay on the server.
             internal_notes=marker,
             workday_fund=row['workday_fund'],
             state=(State.CANCELLED if row['cancelled'] else State.CLOSED if past else State.CONFIRMED),
@@ -439,11 +424,9 @@ class Command(BaseCommand):
         """
         The local room of that name, or a new one under the Imported building.
 
-        Matching is case-insensitive on the name alone. Buildings are not part
-        of the API response, so an imported room that happens to share a name
-        with one we already have is assumed to be it: wrong only where two
-        buildings hold rooms of the same name, and harmless here because
-        nothing in finance reads the location.
+        Matched case-insensitively on the name alone, since the API gives no
+        building: wrong only where two buildings have rooms of the same name,
+        and nothing in finance reads the location.
         """
         if name:
             match = Location.objects.filter(name__iexact=name).first()
@@ -458,11 +441,10 @@ class Command(BaseCommand):
         """
         The client of that name, created if we have not seen it before.
 
-        ``workday_fund`` is the point of importing orgs at all: it is what
+        Orgs are imported for ``workday_fund``, which
         :func:`finance.models.client_type_for` reads to call a payer with no
-        category a student organization rather than a department. An existing org keeps whatever
-        fund it already has: a local edit is more likely to be right than a
-        value copied out of an export.
+        category a student organization or a department. An existing org keeps
+        the fund it has, since a local edit is more likely right.
         """
         if not name:
             return None
@@ -490,10 +472,8 @@ class Command(BaseCommand):
         Delete every row a previous run created, except those now in use.
 
         ``ParsedTransaction.linked_event`` is a ``PROTECT`` foreign key, so an
-        event the Treasurer has already filed revenue or a cost against cannot
-        be deleted, and should not be, since deleting it is exactly the
-        mistake that would lose the link. Those are reported and left alone rather than
-        being allowed to abort the whole run.
+        event with revenue or a cost linked to it is kept, and reported, rather
+        than stopping the run.
         """
         events = BaseEvent.objects.filter(internal_notes__contains=IMPORT_MARKER)
         linked = set(ParsedTransaction.objects
@@ -506,8 +486,8 @@ class Command(BaseCommand):
             org_count = Organization.objects.filter(notes__contains=IMPORT_MARKER).count()
         else:
             ServiceInstance.objects.filter(event__in=removable).delete()
-            # Clearing the M2M first; deleting an event does not detach it and
-            # the org delete below would otherwise still see the link.
+            # Deleting an event does not clear its orgs, and the org delete
+            # below would still see the link.
             for event in removable:
                 event.org.clear()
             removable.delete()
@@ -524,7 +504,7 @@ class Command(BaseCommand):
                 rooms.delete()
             except ProtectedError:
                 # Something outside events (a meeting, say) still books the
-                # room. Leaving it costs nothing; failing the clear costs a run.
+                # room, so it stays.
                 pass
 
         self.stdout.write(self.style.WARNING(
@@ -542,10 +522,9 @@ class Command(BaseCommand):
         """
         How many revenue memos now name an event that exists.
 
-        This is the number the whole exercise is for, and it is split three
-        ways on purpose. A memo matched only by an event that didn't come from
-        production may be matched by one made up for it. Only the first line is
-        a real result.
+        Split three ways, because a memo matched only by an event that didn't
+        come from production may be matched by one made up for it. Only the
+        first line is a real result.
         """
         names = {}
         for txn in WorkdayTransaction.objects.filter(net_amount__gt=0):

@@ -5,7 +5,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from django.contrib.auth.models import Group, Permission
-from data.tests.util import ViewTestCase
+from data.tests.util import ViewTestCase, grant
 from accounts.models import Officer
 from events.tests.generators import UserFactory
 from django.urls.base import reverse
@@ -270,8 +270,7 @@ class TrainingTests(ViewTestCase):
         self.assertNotContains(resp, reverse('accounts:detail', args=[outsider.pk]))
 
     def grant(self, *codenames):
-        for codename in codenames:
-            self.user.user_permissions.add(Permission.objects.get(codename=codename, content_type__app_label='members'))
+        grant(self.user, *codenames)
 
     def latest_session(self):
         return models.Training.objects.order_by('-pk').first()

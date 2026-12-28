@@ -32,12 +32,8 @@ from finance.models.vocabularies import TransactionStatus, partition_codes, part
 
 class WorkdayTransactionQuerySet(models.QuerySet):
     """
-    Closes the back door in the immutability guarantee.
-
-    ``Model.delete()`` and ``Model.save()`` are overridden below, but Django's
-    queryset ``.delete()`` and ``.update()`` never call them, so without this
-    a single ``objects.filter(...).update(...)`` could silently rewrite the
-    bank's record of events.
+    Refuses bulk deletes and updates, which never call the model's own
+    ``save()`` and ``delete()`` guards and so could rewrite the bank's record.
     """
     def delete(self):
         """ Refuse. :meth:`hard_delete` is the deliberate way to do this. """
@@ -63,10 +59,9 @@ class WorkdayTransactionQuerySet(models.QuerySet):
         """
         Annotate the reconciliation state in SQL.
 
-        Without this, asking each row whether it is reconciled costs three
-        queries apiece (an aggregate and two counts), because aggregates
-        ignore ``prefetch_related``. On a few hundred bank lines that alone was
-        several hundred queries per dashboard render.
+        Without it, asking a row whether it is reconciled costs three queries
+        (an aggregate and two counts), since aggregates ignore
+        ``prefetch_related``.
         """
         return self.annotate(
             _allocated=summed_money('slices__amount'),
@@ -105,9 +100,8 @@ class AccountLine:
         """
         The org code Workday assigned, e.g. ``226-AG Lens & Light Club``.
 
-        Which worktag holds it is configured per :class:`PartitionCode`, so a
-        deployment that files these somewhere other than Student Organization
-        needs no code change.
+        Which worktag holds it is set per :class:`PartitionCode`, so moving it
+        off Student Organization needs no code change.
         """
         for worktag in partition_worktag_keys():
             value = self.worktag(worktag)
@@ -120,9 +114,8 @@ class AccountLine:
         """
         The :class:`PartitionCode` row this line falls under, if any.
 
-        Which account the money came out of. It decides where a slice of this
-        line starts, and nothing more; see :class:`PartitionCode` for why it
-        is not a lock.
+        Which account the money came out of. It decides only where a slice of
+        this line starts; see :class:`PartitionCode` for why it is not a lock.
         """
         for entry in partition_codes():
             if org_code_matches(self.worktag(entry['worktag']), entry['code']):
@@ -142,8 +135,7 @@ class AccountLine:
         """
         Whether this line starts life on the Projection side.
 
-        A starting position only: the org code the money left says where it
-        probably belongs, and the Treasurer has the final say.
+        A starting position only: the Treasurer has the final say.
         """
         match = self.matched_partition_code
         return bool(match and match['is_projection'])
@@ -153,8 +145,8 @@ class AccountLine:
         """
         Whether filing this line on the other side has to be justified.
 
-        True for the account SGA funds for Projection directly: money leaving
-        that side is the direction that would breach the isolation rule.
+        True for the account SGA funds for Projection directly, since money
+        leaving that side is what the partition rule guards against.
         """
         match = self.matched_partition_code
         return bool(match and match['crossing_requires_reason'])
@@ -168,11 +160,10 @@ class AccountLine:
 
 class WorkdayTransaction(AccountLine, models.Model):
     """
-    A single line from a Workday journal export. Written *only* by the
-    importer and read-only forever after; this is the bank's version of
-    events, and the subledger is not allowed to rewrite history.
-
-    Mutable interpretation lives on :class:`ParsedTransaction`.
+    A single line from a Workday journal export. Written only by the
+    importer and read-only after: it is the bank's record, which the
+    subledger never rewrites. What LNL makes of it is on
+    :class:`ParsedTransaction`.
     """
     icon = 'bank'
 
@@ -195,7 +186,9 @@ class WorkdayTransaction(AccountLine, models.Model):
         help_text='The other Workday columns (fund, cost center, ledger account, spend category, program...), kept '
                   'as exported for suggestions and checks.')
 
-    # -- identity -----------------------------------------------------------
+    # -----------------------------------------------------------------------
+    # Identity
+    # -----------------------------------------------------------------------
     # See workday_fingerprint() for what goes into the hash, and
     # finance.importers for how the ordinal is assigned.
     row_fingerprint = models.CharField(
@@ -222,10 +215,9 @@ class WorkdayTransaction(AccountLine, models.Model):
             ('import_workdaytransaction', 'Import Workday CSV exports'),
         )
         constraints = (
-            # The duplicate guard, at the level that actually holds: a given
-            # line may exist as occurrence 1, 2, 3... but each occurrence only
-            # once, so re-uploading a file cannot double the ledger even if two
-            # people upload it at the same moment.
+            # The duplicate guard: a line may exist as occurrence 1, 2, 3...
+            # but each occurrence once, so re-uploading a file cannot double
+            # the ledger, even when two people upload it at once.
             models.UniqueConstraint(
                 fields=('row_fingerprint', 'fingerprint_ordinal'),
                 name='finance_workday_line_occurrence_once'),
@@ -238,14 +230,16 @@ class WorkdayTransaction(AccountLine, models.Model):
         """ The detail page for this bank line and its slices. """
         return reverse('finance:txn-detail', args=[self.pk])
 
-    # -- identity -----------------------------------------------------------
+    # -----------------------------------------------------------------------
+    # Identity
+    # -----------------------------------------------------------------------
     def compute_fingerprint(self):
         """
         The content hash that decides whether this row is already in the ledger.
 
-        Derived from the fields Workday itself fills in, never from anything
-        LNL adds afterwards, so re-importing an overlapping export recognizes
-        rows it has already seen. See :func:`workday_fingerprint`.
+        Made only from fields Workday fills in, never from anything LNL adds,
+        so an overlapping export recognizes rows already seen. See
+        :func:`workday_fingerprint`.
         """
         return workday_fingerprint(
             self.accounting_date, self.net_amount, self.operational_transaction,
@@ -255,15 +249,13 @@ class WorkdayTransaction(AccountLine, models.Model):
         """
         Fill in the fingerprint, and the occurrence number if not supplied.
 
-        The importer works out ordinals for a whole file at once, because it
-        alone can tell "this file lists the charge twice" from "this file is a
-        re-upload". A one-off insert (the admin, a test, a shell) has no such
-        context, so it takes the next free occurrence.
+        The importer works out ordinals for a whole file at once, since only
+        it can tell a charge listed twice from a re-upload. A one-off insert
+        (the admin, a test, a shell) takes the next free occurrence.
 
-        "Next free" is one past the highest occurrence on file, not one past
-        the count of them: after a ``hard_delete()`` of anything but the last
-        copy those two disagree, and counting would hand back a number a
-        surviving row already holds.
+        That is one past the highest on file, not past the count: after a
+        ``hard_delete()`` of any copy but the last, the count would give a
+        number a surviving row holds.
         """
         self.row_fingerprint = self.compute_fingerprint()
         if ordinal is not None:
@@ -275,7 +267,9 @@ class WorkdayTransaction(AccountLine, models.Model):
             self.fingerprint_ordinal = (highest or 0) + 1
         return self
 
-    # -- immutability -------------------------------------------------------
+    # -----------------------------------------------------------------------
+    # Immutability
+    # -----------------------------------------------------------------------
     def save(self, *args, **kwargs):
         """ Allow the initial insert; refuse every subsequent write. """
         if self.pk is not None and not kwargs.pop('_allow_update', False):
@@ -293,14 +287,16 @@ class WorkdayTransaction(AccountLine, models.Model):
             "entries if you need to settle it again, or use “Remove this line” on its page "
             "if it was imported by mistake.")
 
-    # -- convenience --------------------------------------------------------
+    # -----------------------------------------------------------------------
+    # Convenience
+    # -----------------------------------------------------------------------
     @property
     def description(self):
         """
         The best short label this row can offer.
 
-        Who was paid, failing that the start of the memo, failing that an
-        honest admission: a Workday line is not guaranteed to carry either.
+        Who was paid, else the start of the memo, else "(no description)":
+        a Workday line may carry neither.
         """
         return self.payee or (self.memo[:60] if self.memo else "(no description)")
 
@@ -312,7 +308,7 @@ class WorkdayTransaction(AccountLine, models.Model):
         The Operational Transaction reads "Internal Service Delivery:
         25000001-ISD" or "Expense Report: 25085678-EXP", so the part before the
         colon names the document. Journal entry lines have no Operational
-        Transaction at all and are identified by having a journal instead.
+        Transaction and are known by their journal instead.
         """
         reference = (self.operational_transaction or '').strip()
         if ':' in reference:
@@ -327,10 +323,8 @@ class WorkdayTransaction(AccountLine, models.Model):
         Who the money went to or came from, as far as the export says.
 
         Internal Service Deliveries (LNL billing a department, catering,
-        campus shipping) carry neither a Supplier nor an Employee, because
-        both sides are WPI. Falling through to "(no payee)" told the Treasurer
-        nothing; naming the document type at least says what kind of movement
-        it is, and the memo carries the rest.
+        campus shipping) carry neither a Supplier nor an Employee, since both
+        sides are WPI, so those fall back to the document type.
         """
         return self.supplier or self.employee or self.document_type
 
@@ -341,7 +335,7 @@ class WorkdayTransaction(AccountLine, models.Model):
 
     @property
     def is_revenue(self):
-        """ Money in. The sign is the bank's, and is not ours to argue with. """
+        """ Money in, by the bank's sign. """
         return self.net_amount > 0
 
     def worktag(self, key, default=''):
@@ -353,9 +347,8 @@ class WorkdayTransaction(AccountLine, models.Model):
         """
         The journal's own number, e.g. ``25099012-JE``.
 
-        Workday exports the journal as a sentence: "25099012-JE - Worcester
-        Polytechnic Institute - WPI - 08/31/2025", and only the first field
-        identifies anything.
+        Workday exports the journal as "25099012-JE - Worcester Polytechnic
+        Institute - WPI - 08/31/2025"; only the first field identifies it.
         """
         journal = self.worktag('journal')
         return journal.split(' - ')[0].strip() if journal else ''
@@ -365,8 +358,8 @@ class WorkdayTransaction(AccountLine, models.Model):
         """
         What to call this line on screen.
 
-        Journal entry lines carry no Operational Transaction at all, so falling
-        back to the journal number keeps every row nameable.
+        Journal entry lines carry no Operational Transaction, so they fall
+        back to the journal number.
         """
         return self.operational_transaction or self.journal_reference or "(no reference)"
 
@@ -389,10 +382,11 @@ class WorkdayTransaction(AccountLine, models.Model):
             return stored
         return (self.memo or '').split(MEMO_SEPARATOR)[0].strip()
 
-    # -- reconciliation -----------------------------------------------------
-    # Each of these prefers the annotation left by ``with_allocation()`` and
-    # falls back to its own query, so a single object still behaves correctly
-    # while a listing costs one query for the whole page.
+    # -----------------------------------------------------------------------
+    # Reconciliation
+    # -----------------------------------------------------------------------
+    # Each prefers the annotation from ``with_allocation()`` and falls back to
+    # its own query, so a listing costs one query for the whole page.
     @property
     def allocated_amount(self):
         """ How much of this line has been written up as ledger entries. """
@@ -424,8 +418,8 @@ class WorkdayTransaction(AccountLine, models.Model):
         """
         Whether this line is finished with.
 
-        All three conditions are required: something was written against it,
-        nothing is still pending, and the amounts balance exactly.
+        Something was written against it, nothing is pending, and the
+        amounts balance exactly.
         """
         return (self.slice_count > 0
                 and self.pending_slice_count == 0
@@ -447,10 +441,9 @@ class WorkdayTransaction(AccountLine, models.Model):
                 "Put the difference on an entry of its own, such as Adjustments."
                 % (dollars(self.allocated_amount), dollars(self.net_amount), dollars(self.unallocated_amount)))
         self.slices.update(status=TransactionStatus.SETTLED)
-        # update() skips save(), so django-reversion doesn't see it, and whoever
-        # edited an entry next would be shown settling it. Each entry goes into
-        # the revision already open (the request's, which wrote it when the queue
-        # has just settled it) or into one of its own outside a request.
+        # update() skips save(), so reversion would miss it and show whoever
+        # next edited an entry as settling it. Each entry goes into the open
+        # revision (the request's) or, outside a request, one of its own.
         with reversion.create_revision():
             if not reversion.get_comment():
                 reversion.set_comment("Settled")
@@ -461,12 +454,12 @@ class WorkdayTransaction(AccountLine, models.Model):
 # ---------------------------------------------------------------------------
 # Purchase orders
 #
-# Workday's Purchase Order Status report, one row per PO line, kept as Workday
-# last showed it. Unlike a journal line this is a status report: it changes
-# between exports (a line is invoiced, the PO closes), so each upload updates it
-# in place and django-reversion keeps what it said before. No money lives here.
-# The encumbrances made from it are ordinary encumbrance lines, which point back
-# at their PO line. See finance.purchase_orders.
+# Workday's Purchase Order Status report, one row per PO line, as Workday last
+# showed it. Unlike a journal line it changes between exports (a line is
+# invoiced, the PO closes), so each upload updates it in place and
+# django-reversion keeps what it said before. No money is here: the
+# encumbrances made from it are ordinary encumbrance lines pointing back at
+# their PO line. See finance.purchase_orders.
 # ---------------------------------------------------------------------------
 
 #: PO statuses after which nothing more will be charged, in lower case.
@@ -517,10 +510,10 @@ class PurchaseOrderLine(AccountLine, models.Model):
     """
     One line of a purchase order, as the last upload showed it.
 
-    It also reads like a Workday journal line to :func:`finance.suggestions.suggest_all`
-    (memo, supplier, worktags, date and amount) because it is the line that
-    will arrive in the journal later, with the same memo. So the encumbrance
-    made from it is filled in by exactly the rules the queue uses.
+    It reads like a Workday journal line to :func:`finance.suggestions.suggest_all`
+    (memo, supplier, worktags, date and amount), since it arrives in the
+    journal later with the same memo, so its encumbrance is filled in by the
+    queue's own rules.
     """
     purchase_order = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name='lines')
     line_number = models.PositiveIntegerField()
@@ -574,7 +567,9 @@ class PurchaseOrderLine(AccountLine, models.Model):
         """ Freight, tax and other charges together: what the line costs beyond its goods. """
         return money(self.freight) + money(self.tax) + money(self.other)
 
-    # -- what a Workday journal line shows the suggestion engine ------------
+    # -----------------------------------------------------------------------
+    # What a Workday journal line shows the suggestion engine
+    # -----------------------------------------------------------------------
     employee = ''
     ledger_account = ''
     document_type = 'Purchase Order'

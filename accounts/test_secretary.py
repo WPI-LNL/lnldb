@@ -9,7 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from data.tests.util import ViewTestCase
+from data.tests.util import ViewTestCase, grant
 from events.models import CalendarNote, Term
 from events.tests.generators import LocationFactory, clear_academic_calendar
 from meetings.models import MeetingType, TermMeeting
@@ -30,8 +30,7 @@ class SecretaryTermsTests(ViewTestCase):
         self.grant('change_membership')
 
     def grant(self, *codenames):
-        for codename in codenames:
-            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        grant(self.user, *codenames)
         self.user = type(self.user).objects.get(pk=self.user.pk)
 
     def page(self, year=2026):

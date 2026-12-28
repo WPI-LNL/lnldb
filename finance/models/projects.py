@@ -22,12 +22,10 @@ def nested_option_label(text, depth):
         New Equipment List 2026
             └ D60 Lustr Fixtures
 
-    The one format every nested picker in the finance pages uses (projects
-    under their parent, and funding request lines under their request), so
-    the two read as the same kind of list.
+    Every nested picker in finance uses it (projects under their parent,
+    funding request lines under their request).
 
-    Non-breaking spaces because HTML collapses ordinary leading whitespace
-    inside ``<option>``.
+    Non-breaking spaces, since HTML collapses leading spaces in ``<option>``.
     """
     indent = '\xa0' * (4 * depth)
     marker = '└ ' if depth else ''
@@ -37,8 +35,8 @@ def nested_option_label(text, depth):
 @reversion.register()
 class ProjectTag(MPTTModel):
     """
-    A self-referential grouping used to answer "what did this thing really cost
-    us, across every fiscal year and funding source?"
+    A tree of projects, for what something cost across every fiscal year and
+    funding source.
 
     Parent nodes are projects (*New Equipment List 2026*); children are the
     individual assets bought under them (*D60 Lustrs*).
@@ -73,10 +71,8 @@ class ProjectTag(MPTTModel):
     @property
     def indented_label(self):
         """
-        Option label for every project picker, nested by depth.
-
-        Kept on the model so the forms and the raw ledger filter cannot drift
-        apart; :func:`nested_option_label` is the format.
+        Option label for every project picker, nested by depth, shared by the
+        forms and the ledger filter; :func:`nested_option_label` is the format.
         """
         return nested_option_label(self.name, getattr(self, 'level', 0) or 0)
 
@@ -84,21 +80,20 @@ class ProjectTag(MPTTModel):
         """ This tag's branch of the project explorer. """
         return reverse('finance:projects-detail', args=[self.pk])
 
-    # -- rollups ------------------------------------------------------------
-    # NB: ``self.transactions`` is the reverse manager for slices tagged
-    # *directly* to this node. The rollup below deliberately has its own name so
-    # it doesn't shadow it.
+    # -----------------------------------------------------------------------
+    # Rollups
+    # -----------------------------------------------------------------------
+    # ``self.transactions`` is the entries tagged straight to this node; the
+    # rollup has its own name so it doesn't shadow it.
     def rollup_transactions(self, include_descendants=True):
         """ All allocation slices tagged to this node (and optionally below it). """
         from finance.models.ledger import ParsedTransaction  # that module imports this one
         if not include_descendants:
             return ParsedTransaction.objects.filter(project_tag=self)
 
-        # MPTT caches tree_id/lft/rght on the instance, and they go stale the
-        # moment anything else in the forest is written: adding an unrelated
-        # root is enough. Walking stale bounds returns the wrong descendants and
-        # silently reports the wrong cost, so re-read them first. One small
-        # query is a fair price for a figure people make purchasing decisions on.
+        # MPTT's bounds on the instance go stale when anything else in the
+        # forest is written, and stale bounds give the wrong cost, so read
+        # them again.
         node = self
         if self.pk is not None:
             try:
@@ -111,8 +106,7 @@ class ProjectTag(MPTTModel):
 
     def total_cost(self, include_descendants=True, fiscal_year=None):
         """
-        The "true fully-loaded cost" of this node: expenses net of refunds,
-        expressed as a positive number.
+        What this node cost: expenses net of refunds, as a positive number.
         """
         qs = self.rollup_transactions(include_descendants)
         if fiscal_year:
@@ -125,14 +119,9 @@ def project_tag_costs(fiscal_year=None):
     """
     Every project tag's cost, in two queries instead of two per tag.
 
-    :meth:`ProjectTag.total_cost` is the right shape for one node and the wrong
-    shape for a page full of them: it re-reads the node to refresh its MPTT
-    bounds and then aggregates, so the explorer's sidebar (which shows the
-    whole forest) cost a pair of queries for every row on it.
-
-    The arithmetic is identical, and the result is if anything fresher: the
-    bounds come from a single read of the tree taken now, rather than from
-    whatever each instance happened to be carrying.
+    For a page of tags, such as the explorer's sidebar;
+    :meth:`ProjectTag.total_cost` asks twice for each. The figures are the
+    same, with the bounds from one read of the tree.
 
     :returns: ``(direct, rollup)``, two ``{tag pk: cost}`` maps. ``direct`` is
         what was tagged straight to that node; ``rollup`` is that plus
@@ -150,10 +139,8 @@ def project_tag_costs(fiscal_year=None):
 
     direct = {pk: -money(total) for pk, total in raw.items()}
 
-    # The whole forest, including archived nodes: an archived child's spending
-    # still counted toward its parent under total_cost(), and a rollup that
-    # quietly stopped counting it would report a lower cost for the project
-    # than the project actually incurred.
+    # The whole forest, archived nodes too: an archived child's spending still
+    # counts toward its parent, as in total_cost().
     nodes = list(ProjectTag.objects.values_list('pk', 'tree_id', 'lft', 'rght'))
 
     trees = {}
@@ -163,9 +150,7 @@ def project_tag_costs(fiscal_year=None):
     rollup = {}
     for members in trees.values():
         for pk, lft, rght in members:
-            # MPTT nested sets: everything under a node has an ``lft`` between
-            # that node's own bounds, so containment is a comparison rather
-            # than a query.
+            # Everything under a node has an ``lft`` between its bounds.
             total = sum((direct.get(other_pk, ZERO) for other_pk, other_lft, _ in members
                          if lft <= other_lft <= rght), ZERO)
             if total:

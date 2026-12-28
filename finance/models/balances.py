@@ -17,14 +17,10 @@ from finance.models.vocabularies import FundSource, PartitionCode
 # ---------------------------------------------------------------------------
 # Fund balances
 #
-# Workday is the double-entry system of record, and it reports one figure per
-# account: 226-AG holds this much, 315-AG holds that. What it cannot say is
-# how much of that figure is Legacy and how much is this year's SGA budget, and
-# that split is the whole question at June 30, because the two behave
-# oppositely: one carries forward and the other goes back to SGA.
-#
-# So the subledger keeps the split, and proves it against Workday rather than
-# replacing it. Three small tables do it:
+# Workday gives one figure per account (226-AG, 315-AG), not how much of it is
+# Legacy and how much this year's SGA budget. That split matters at June 30:
+# one carries forward and the other goes back to SGA. The subledger keeps the
+# split and checks it against Workday with three tables:
 #
 # * BalanceCheckpoint: what Workday said an account held on a day. The first
 #   one anchors the arithmetic; every later one checks it.
@@ -32,13 +28,13 @@ from finance.models.vocabularies import FundSource, PartitionCode
 #   Workday never sees because no cash moves: covering a budget overspend from
 #   Legacy, writing off a reimbursement SGA will not pay, the split of the
 #   opening balance on the day the books start.
-# * FiscalYearClose: the record that a year was closed, with what it looked
-#   like at the time, so a late import that changes a closed year is noticed.
+# * FiscalYearClose: the record that a year was closed, with what it held
+#   then, so a late import that changes a closed year shows.
 #
-# The balances themselves are never stored. They are worked out from these and
-# the ledger every time (finance/balances.py), which is what lets a line
-# imported in August for a June purchase correct last year's closing balance
-# and next year's opening at once.
+# Balances are never stored. They are worked out from these and the ledger
+# each time (finance/balances.py), so a line imported in August for a June
+# purchase corrects last year's closing balance and next year's opening at
+# once.
 # ---------------------------------------------------------------------------
 
 @reversion.register()
@@ -86,11 +82,9 @@ class FundTransfer(models.Model):
     """
     Money moving from one fund to another inside one Workday account.
 
-    No cash moves, so Workday never sees it, and the account's total is
-    unchanged by construction: one row takes the amount from one fund and gives
-    it to the other. That is the only double-entry idea this app needs, and it
-    needs it here because this is the only place money changes hands without a
-    bank line to show for it.
+    No cash moves, so Workday never sees it, and the account's total stays
+    the same: one row takes the amount from one fund and gives it to the
+    other. It is the only place money moves without a bank line.
     """
     icon = 'arrow-left-right'
 
@@ -158,11 +152,10 @@ class FiscalYearClose(models.Model):
     """
     The record that a fiscal year's books were closed.
 
-    Closing locks nothing. Workday keeps posting into a year for weeks after it
-    ends, and refusing those lines would only push them into the wrong year. A
-    close is a dated statement instead: what each fund held, what Workday said,
-    and the year-end transfers made to square it. When the arithmetic later
-    disagrees with the snapshot, the balance page says so and by how much.
+    Closing locks nothing, since Workday posts into a year for weeks after it
+    ends. A close records what each fund held, what Workday said, and the
+    year-end transfers made to square it. When the figures later differ from
+    the snapshot, the balance page says so and by how much.
     """
     icon = 'lock'
 

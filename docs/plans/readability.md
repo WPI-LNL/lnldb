@@ -1,6 +1,6 @@
 # Readability review
 
-Status: **phases 1, 2 and 3 built 2026-12-28, and the maintainer's answers on phase 3's findings built the same day.** What is left is listed under "Still open". Asked for by the maintainer: review the code so it is readable by a person, since much of it was written by agents. Events and finance go first, as the biggest and most read.
+Status: **done 2026-12-28.** Phases 1 to 3 and every answer of the maintainer's are built; only watson waits, for after the deploy. Asked for by the maintainer: review the code so it is readable by a person, since much of it was written by agents. Events and finance go first, as the biggest and most read.
 
 ## What is looked for
 
@@ -86,9 +86,9 @@ About 200 small fixes, the same kinds as phase 1, and about 80 tests renamed to 
 
 ## Still open
 
-- **Small, safe:** the per-class `grant()` copies left in `accounts/test_secretary.py`, `members/tests.py`, `projection/test_film_showings.py` and `test_pinned.py`, and events' `give`; `assertOk(binary=)`, still passed in events' and finance's tests; projection's `manage_pit_request` builds its email even when it isn't sent, and `settle_number`'s condition is hard to follow.
-- **For the maintainer:** a line for `grant` in `data/CLAUDE.md` ("What to reach for"); docstrings that argue in `finance/importers.py`, `finance/admin.py` and `finance/models/`.
-- **After the deploy:** watson in meetings and in `tools/` goes with the rest.
+- **After the deploy:** watson in meetings and in `tools/` goes with the rest (`dead-code-cleanup.md`, Phase 4).
+
+The last small items were built 2026-12-28: every test grants permissions through `grant` (named in `data/CLAUDE.md`), `assertOk` lost `binary`, projection's PIT approval email is built only when it is sent, `settle_number` reads as "stop if a night has #1, else rename the first that can take it", and finance's importers, admin, models and commands say their rules plainly.
 
 ## Progress
 
@@ -99,3 +99,4 @@ About 200 small fixes, the same kinds as phase 1, and about 80 tests renamed to 
 - 2026-12-28: the rest of the open items answered: 2, 7, 9 and 12. Nothing in "Open: needs the maintainer" is left.
 - 2026-12-28: phase 2 built, but the tests; phase 3 built across every other app, `static/js/` and `tools/`. 5,805 tests pass.
 - 2026-12-28: the maintainer's answers on phase 3's findings built, with finance's and events' tests and finance's docstrings. 5,830 tests pass.
+- 2026-12-28: the last small items and finance's remaining docstrings built. Plan done. 5,830 tests pass.

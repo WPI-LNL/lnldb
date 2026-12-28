@@ -277,7 +277,7 @@ class DeckTests(DeckCase):
                                     {'picture': SimpleUploadedFile('stage.gif', GIF, 'image/gif')})
         self.assertRedirects(response, event.get_absolute_url(), fetch_redirect_response=False)
         event.refresh_from_db()
-        self.assertOk(self.client.get(event.picture.url), binary=True)
+        self.assertOk(self.client.get(event.picture.url))
         copy = self.show('Concert again')
         copy_picture(event, copy)
         self.assertTrue(copy.picture)

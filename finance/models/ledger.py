@@ -187,9 +187,8 @@ class ParsedTransactionQuerySet(models.QuerySet):
         """
         Money coming in.
 
-        Refunds are excluded despite being positive: a credit back on a
-        purchase is a reduction in spending, not income, and counting it as
-        income would overstate both sides of the dashboard at once.
+        Refunds are left out though they are positive: a credit back on a
+        purchase reduces spending, it is not income.
         """
         return self.filter(amount__gt=0, refund_of__isnull=True)
 
@@ -229,9 +228,9 @@ class ParsedTransactionQuerySet(models.QuerySet):
 @reversion.register()
 class ParsedTransaction(models.Model):
     """
-    One allocation slice of internal meaning. Many slices may point at a single
-    :class:`WorkdayTransaction` (the split-purchase case), or at none at all
-    (an encumbrance logged before the bank feed catches up).
+    One entry: what part of a bank line was for. Several entries may share one
+    :class:`WorkdayTransaction` (a split purchase), or have none (an
+    encumbrance logged before its Workday line arrives).
 
     Four shapes, distinguished by :attr:`entry_type`:
 
@@ -241,8 +240,8 @@ class ParsedTransaction(models.Model):
     * **Expense**: ``amount < 0``, routes to a fund/spend category/FR line,
       and may name the event it was incurred for.
     * **Refund**: ``amount > 0`` *and* ``refund_of`` set. A return credit.
-      It carries expense routing, not revenue routing, so that crediting money
-      back restores the budget line it originally came out of.
+      It carries expense routing, so the credit goes back on the budget line
+      the money came out of.
     * **Encumbrance**: no bank line yet. Money set aside for a purchase,
       routed like an expense, and always Pending until the real charge is
       matched to it.
@@ -276,7 +275,9 @@ class ParsedTransaction(models.Model):
     receipt_file = ReceiptFileField(upload_to='finance/receipts/%Y/%m/', null=True, blank=True,
                                     verbose_name="Receipt")
 
-    # -- Revenue routing (mutually exclusive with expense routing) ----------
+    # -----------------------------------------------------------------------
+    # Revenue routing, never on an expense
+    # -----------------------------------------------------------------------
     # Except linked_event, which an expense may carry too: see SHARED_FIELDS.
     linked_event = models.ForeignKey('events.BaseEvent', on_delete=models.PROTECT,
                                      null=True, blank=True, related_name='subledger_entries',
@@ -293,12 +294,12 @@ class ParsedTransaction(models.Model):
         RevenueSource, on_delete=models.PROTECT, null=True, blank=True,
         related_name='entries', verbose_name="Non-event revenue type")
 
-    # -- Expense routing (mutually exclusive with revenue routing) ----------
-    # PROTECT rather than CASCADE: retiring a category from the admin must not
-    # be able to silently delete the money filed under it.
-    #
-    # fund_source is the exception, and belongs to both directions: money
-    # leaves a fund and money arrives in one. See SHARED_FIELDS below.
+    # -----------------------------------------------------------------------
+    # Expense routing, never on revenue
+    # -----------------------------------------------------------------------
+    # PROTECT, so deleting a category in the admin can't delete the money
+    # filed under it. fund_source is on both sides: money leaves a fund and
+    # arrives in one. See SHARED_FIELDS below.
     fund_source = models.ForeignKey(
         FundSource, on_delete=models.PROTECT, null=True, blank=True, related_name='entries',
         help_text="The fund this money came out of, or, for money coming in, the fund it adds to.")
@@ -308,7 +309,9 @@ class ParsedTransaction(models.Model):
     fr_line_target = models.ForeignKey(FRLineItem, on_delete=models.PROTECT, null=True, blank=True,
                                        related_name='allocations', verbose_name="Funding request line")
 
-    # -- SGA's own payments -------------------------------------------------
+    # -----------------------------------------------------------------------
+    # SGA's own payments
+    # -----------------------------------------------------------------------
     # Spending against a request names one of its lines. SGA paying for that
     # spending names the request itself: a reimbursement on the way in, and
     # money SGA takes back (a reimbursement paid twice) on the way out. The
@@ -321,7 +324,9 @@ class ParsedTransaction(models.Model):
                   "or the one SGA took money back for. Spending against a request names one of "
                   "its lines instead.")
 
-    # -- Refunds ------------------------------------------------------------
+    # -----------------------------------------------------------------------
+    # Refunds
+    # -----------------------------------------------------------------------
     refund_of = models.ForeignKey('self', on_delete=models.PROTECT, null=True, blank=True,
                                   related_name='refunds', verbose_name="Refund of",
                                   help_text="The original purchase this credit reverses")
@@ -363,21 +368,17 @@ class ParsedTransaction(models.Model):
 
     # Field groups reused by the forms and the tests.
     #
-    # linked_event belongs to neither side. On revenue it means "this is what
-    # the event earned"; on an expense it means "this cost was incurred for
-    # that event", such as a sub-rental billed straight through, where LNL hires a
-    # console for one show and the cost is that show's, not the club's. The
-    # sign of the amount already distinguishes the two readings.
+    # linked_event is on both sides. On revenue it is what the event earned;
+    # on an expense it is a cost for that event, such as a console hired for
+    # one show. The sign of the amount tells the two apart.
     #
-    # fund_source is shared for the same reason. Spending comes out of a fund
-    # and income goes into one, and the fund balances cannot be worked out
-    # without both: an SGA reimbursement lands in the funding-request fund and
-    # brings its balance back to zero, and the budget's annual deposit is what
-    # the year's budget spending draws down.
+    # fund_source is on both sides because fund balances need both: an SGA
+    # reimbursement brings the funding-request fund back to zero, and the
+    # budget's yearly deposit is what the year's budget spending draws down.
     #
-    # funding_request is shared too. A reimbursement coming in names the
-    # request it repays; money SGA takes back going out names the request it
-    # was taken back from. Both are SGA's payments, not LNL's spending.
+    # funding_request is on both sides: a reimbursement coming in names the
+    # request it repays, and money SGA takes back names the request it was
+    # taken back from. Both are SGA's payments, not LNL's spending.
     #
     # linked_multibill is revenue only. A payment for a multi-bill names the
     # bill in place of one event; costs for the shows still name each show.
@@ -385,11 +386,10 @@ class ParsedTransaction(models.Model):
     EXPENSE_FIELDS = ('lnl_spend_category', 'fr_line_target')
     SHARED_FIELDS = ('linked_event', 'fund_source', 'funding_request')
 
-    #: Routing a refund takes from the purchase it reverses. A refund charged
-    #: anywhere other than where the money went does not undo the spending:
-    #: the fund keeps the charge, the funding request line keeps the draw, and
-    #: only the grand total nets out. So a refund never has routing of its own
-    #: (see :meth:`_take_routing_from_purchase`).
+    #: Routing a refund takes from the purchase it reverses, so it never has
+    #: routing of its own (:meth:`_take_routing_from_purchase`). Charged
+    #: anywhere else, it would leave the charge on the fund and the draw on the
+    #: FR line, and only the grand total would net out.
     REFUND_INHERITED = ('fund_source', 'lnl_spend_category', 'fr_line_target',
                         'funding_request', 'linked_event', 'project_tag', 'is_projection')
 
@@ -410,10 +410,9 @@ class ParsedTransaction(models.Model):
             models.CheckConstraint(
                 condition=Q(parent_transaction__isnull=False) | Q(status='pending'),
                 name='finance_encumbrance_must_be_pending'),
-            # Expenses and refunds may not be classified as non-event revenue,
-            # nor be a multi-bill's payment. linked_event is deliberately
-            # absent: an expense may name the event it was incurred for. See
-            # SHARED_FIELDS above.
+            # Expenses and refunds may not be non-event revenue, nor a
+            # multi-bill's payment. linked_event is left out: an expense may
+            # name its event (SHARED_FIELDS above).
             models.CheckConstraint(
                 condition=(Q(amount__gt=0, refund_of__isnull=True)
                            | Q(non_event_revenue_type__isnull=True, linked_multibill__isnull=True)),
@@ -424,8 +423,8 @@ class ParsedTransaction(models.Model):
                 condition=(Q(linked_multibill__isnull=True)
                            | Q(linked_event__isnull=True, non_event_revenue_type__isnull=True)),
                 name='finance_multibill_payment_names_only_the_bill'),
-            # Revenue may not carry expense routing. fund_source is absent for
-            # the same reason linked_event is above: income goes into a fund.
+            # Revenue may not carry expense routing. fund_source is left out:
+            # income goes into a fund.
             models.CheckConstraint(
                 condition=(Q(amount__lt=0)
                            | Q(refund_of__isnull=False)
@@ -455,10 +454,8 @@ class ParsedTransaction(models.Model):
         """
         How this line reads in a dropdown that offers other people's rows.
 
-        ``__str__`` is "Expense -129.00", which doesn't say which purchase it
-        was. The label carries what identifies one to the person choosing: when
-        it was, who was paid, what it was for, and how much of it is still
-        refundable, since a partly-credited line is the easiest one to pick by
+        When it was, who was paid, what it was for, and how much is still
+        refundable, since a partly credited line is the easiest to pick by
         mistake.
         """
         parts = []
@@ -468,8 +465,8 @@ class ParsedTransaction(models.Model):
         if who:
             parts.append(who)
         what = (self.description or '').strip()
-        # The payee is often repeated verbatim as the description; saying it
-        # twice in one option costs the width the amount needs.
+        # The description is often the payee again; said once, to leave room
+        # for the amount.
         if what and what.lower() != who.lower():
             parts.append(what)
 
@@ -510,13 +507,12 @@ class ParsedTransaction(models.Model):
         """
         How much of this expense has not been credited back yet.
 
-        Positive, and zero once the whole thing has been returned. Mirrors the
-        rule enforced in :meth:`clean`: refunds may not exceed the original.
+        Positive, and zero once all of it has come back; refunds may not
+        exceed the original (:meth:`clean`).
 
-        Uses the ``_credited`` annotation when the row was loaded through the
-        refund picker's queryset. Every option in that dropdown asks this
-        question, and without the annotation a list of forty purchases is forty
-        extra aggregates: the same trap :meth:`FRLineItem.spent` avoids.
+        Uses the ``_credited`` annotation when the refund picker's queryset
+        loaded the row, so its options don't ask one query each (as with
+        :meth:`FRLineItem.spent`).
         """
         if self.amount is None or self.amount >= 0:
             return ZERO
@@ -524,22 +520,20 @@ class ParsedTransaction(models.Model):
                 self.refunds.aggregate(t=Sum('amount'))['t'] if self.pk else ZERO))
         return max(ZERO, -money(self.amount) - already)
 
-    # -- classification -----------------------------------------------------
+    # -----------------------------------------------------------------------
+    # What the entry is
+    # -----------------------------------------------------------------------
     REVENUE, EXPENSE, REFUND, ENCUMBRANCE = 'revenue', 'expense', 'refund', 'encumbrance'
 
     @property
     def entry_type(self):
         """
-        What this row *is*, in the words the ledger uses for it.
+        What this row is, in the words of the ledger's Type column.
 
-        An encumbrance is money set aside for a purchase that has not happened
-        yet, and it is not interchangeable with an expense: no money has left
-        the account, there is no bank line behind it, and it disappears again
-        when the real charge arrives. The Type column calls it Encumbrance, so the
-        two can be told apart.
-
-        It is deliberately checked before the sign, because an encumbrance is
-        always negative and would otherwise read as an ordinary expense.
+        An encumbrance is money set aside for a purchase not yet made: no money
+        has left the account and it has no bank line. It is checked before the
+        sign, because it is always negative and would otherwise read as an
+        expense.
         """
         if self.refund_of_id is not None:
             return self.REFUND
@@ -574,11 +568,8 @@ class ParsedTransaction(models.Model):
 
     def get_entry_type_display(self):
         """
-        The human label for :attr:`entry_type`.
-
-        Written out by hand rather than generated, because ``entry_type`` is
-        derived from the amount and the links rather than stored in a field
-        with choices, so Django's own ``get_FOO_display`` does not exist here.
+        The label for :attr:`entry_type`, which is worked out rather than a
+        field with choices, so Django gives it no ``get_FOO_display``.
         """
         return self.ENTRY_TYPE_LABELS[self.entry_type]
 
@@ -592,10 +583,8 @@ class ParsedTransaction(models.Model):
         """
         Everything that is not money coming in.
 
-        Refunds are contra-expenses and encumbrances are expenses that have not
-        happened yet; both carry expense routing, so both answer yes. Only the
-        Type column distinguishes them, and it does that through
-        :attr:`entry_type`.
+        Refunds and encumbrances carry expense routing, so both answer yes;
+        :attr:`entry_type` tells them apart.
         """
         return self.entry_type != self.REVENUE
 
@@ -610,21 +599,20 @@ class ParsedTransaction(models.Model):
         The fiscal year this entry falls in.
 
         Taken from ``effective_date``, which for a slice of a bank line is the
-        date of the purchase rather than the date somebody got round to
-        filing it.
+        date of the purchase, not of settling it.
         """
         return fiscal_year_for(self.effective_date)
 
-    # -- inherited event metadata (zero double data entry) ------------------
+    # -----------------------------------------------------------------------
+    # Read from the event, never typed again
+    # -----------------------------------------------------------------------
     @property
     def client_type(self):
         """
-        What sort of client the linked event was for, rather than typed again
-        by the Treasurer.
+        What sort of client the linked event was for.
 
-        The rule itself lives in :func:`client_type_answer`, so this answer and
-        the dashboard's cannot drift apart. A multi-bill's payment is
-        classified by the bill's client, who paid it.
+        The rule is :func:`client_type_answer`, which the dashboard uses too. A
+        multi-bill's payment goes by the bill's client, who paid it.
         """
         if self.linked_multibill_id:
             return client_type_for_multibill(self.linked_multibill)
@@ -656,7 +644,9 @@ class ParsedTransaction(models.Model):
         """ The inherited service list as one comma-separated string. """
         return ", ".join(self.event_services)
 
-    # -- validation ---------------------------------------------------------
+    # -----------------------------------------------------------------------
+    # Validation
+    # -----------------------------------------------------------------------
     def _normalize_blanks(self):
         """
         Collapse a blank ``*_id`` ('') to None on the routing links, so the DB
@@ -717,25 +707,23 @@ class ParsedTransaction(models.Model):
 
     def clean(self):
         """
-        Enforce the rules that keep the ledger auditable.
+        The rules that keep the ledger auditable.
 
-        Errors are collected per field and raised together rather than one at
-        a time, so a half-filled form comes back with everything wrong with it
-        marked at once. The amount is the exception: with no amount there is
-        no direction, and every rule below depends on knowing the direction.
+        Errors are collected per field and raised together, so a form comes
+        back with everything wrong marked at once. A missing amount is raised
+        alone first: every other rule needs its direction.
 
-        Each rule is a method below, which adds what it finds to ``errors``.
-        They run in this order: the funding rules fill in a blank fund, and
-        the partition is settled before the rules that depend on it. Three
-        keep the numbers ``test_models`` uses for them (Rule 1, a split
-        balances before it settles; Rule 2, revenue and expense routing are
-        mutually exclusive; Rule 3, a refund reverses a real expense).
+        Each rule is a method below that adds what it finds to ``errors``. The
+        funding rules run first, since they fill in a blank fund, and the
+        partition is settled before the rules that read it. Three keep the
+        numbers ``test_models`` uses (Rule 1, a split balances before it
+        settles; Rule 2, revenue and expense routing are mutually exclusive;
+        Rule 3, a refund reverses a real expense).
 
-        Database constraints (see ``Meta``) back up the simplest of these
-        (a non-zero amount, routing on the right side, a positive refund, an
-        unmatched encumbrance left Pending) because bulk actions and shell
-        writes never call ``full_clean()``. The rest hold wherever it runs:
-        every finance form and the admin.
+        The simplest (a non-zero amount, routing on the right side, a positive
+        refund, an unmatched encumbrance left Pending) are also database
+        constraints (``Meta``), because bulk actions and shell writes never call
+        ``full_clean()``. The rest hold in every finance form and the admin.
         """
         self._normalize_blanks()
         errors = {}
@@ -751,11 +739,10 @@ class ParsedTransaction(models.Model):
         self._check_funding(errors)
         self._check_sga_payment(errors)
 
-        # An SGA award was heard as either a Projection request or an Event
-        # Production one, and that decision is more specific than the account
-        # the money happened to leave from. So the award settles the side
-        # rather than arguing with it: buying Projection gear out of 226-AG on
-        # a Projection funding request is the normal way LNL does it.
+        # An SGA award is a Projection or an Event Production one, which says
+        # more than the account the money left from, so the award settles the
+        # side. Projection gear bought from 226-AG on a Projection request is
+        # the usual case.
         self._apply_partition_default()
         self._adopt_partition_from_funding_request()
         self._check_partition_crossing(errors)
@@ -802,8 +789,8 @@ class ParsedTransaction(models.Model):
             elif not original.is_expense:
                 errors['refund_of'] = "Refunds may only reverse an expense line."
             else:
-                # You cannot get more money back than you spent. Anything beyond
-                # the original is revenue, and belongs on its own line.
+                # No more comes back than was spent: anything over is revenue, on
+                # its own line.
                 already = money(original.refunds.exclude(pk=self.pk).aggregate(
                     t=Sum('amount'))['t'])
                 refundable = -original.amount - already
@@ -814,9 +801,9 @@ class ParsedTransaction(models.Model):
                         "on an entry of its own."
                         % (dollars(-original.amount), dollars(already), dollars(refundable)))
         elif self.pk is not None:
-            # And the other way round: a purchase can't fall below what has
-            # come back against it (re-split smaller, or retyped as money
-            # coming in) or its fund and FR line get back more than was spent.
+            # A purchase can't fall below what has come back against it
+            # (split smaller, or made money coming in), or its fund and FR line
+            # would get back more than was spent.
             credited = money(self.refunds.aggregate(t=Sum('amount'))['t'])
             if credited > ZERO and self.amount > 0:
                 errors['amount'] = (
@@ -849,10 +836,10 @@ class ParsedTransaction(models.Model):
         fund = self.fund_source
         payment_for = self.funding_request
         if self.entry_type == self.REVENUE:
-            # SGA pays each kind of money into its own pot, so the source of
-            # the income decides the fund. Filled in when blank; checked when
-            # it disagrees, because a reimbursement filed to Legacy leaves the
-            # request looking unpaid for ever.
+            # SGA pays each kind of money into its own fund, so the income's
+            # source decides the fund: filled in when blank, checked when it
+            # differs, since a reimbursement filed to Legacy leaves the request
+            # looking unpaid.
             source = self.non_event_revenue_type
             if source is not None and source.credits_fund_id is not None:
                 if fund is None:
@@ -963,25 +950,22 @@ class ParsedTransaction(models.Model):
 
     def __init__(self, *args, **kwargs):
         """
-        Remember whether anyone actually chose a side.
+        Remember whether anyone chose a side.
 
         ``is_projection`` is a plain boolean, so "Event Production" and "nobody
-        said" look identical on the instance. Rows loaded from the database
-        arrive positionally with every field filled, and are stated by
-        definition; a caller passing the keyword has stated it too. Everything
-        else gets the org code's answer; see :meth:`_apply_partition_default`.
+        said" look the same. A row loaded from the database (positional
+        arguments) or a caller passing the keyword counts as stated. Anything
+        else gets the org code's answer (:meth:`_apply_partition_default`).
         """
         self._partition_was_stated = bool(args) or 'is_projection' in kwargs
         super().__init__(*args, **kwargs)
 
     def state_partition(self):
         """
-        Mark the side as deliberately chosen.
+        Mark the side as chosen.
 
-        Called by any form that puts the tick box in front of a human. A form
-        that does not render it (the split form, which has no room for a
-        column nobody usually changes) deliberately does not call this, so
-        its slices inherit the account's side instead.
+        Called by every form that shows the tick box. The split form doesn't
+        show it, so its slices take the account's side.
         """
         self._partition_was_stated = True
 
@@ -1004,21 +988,16 @@ class ParsedTransaction(models.Model):
         """
         Settle the partition and the date before writing.
 
-        This runs on every save, including one that skips validation (the
-        shell), which is why the funding request's side is applied here and not
-        only in ``clean()``. The written reason for counting on the other side
-        from the account is asked only in ``clean()``. See the comment below for
-        which of the two sources of a partition is allowed to override a
-        deliberate answer, and which is not.
+        Runs on every save, including one that skips validation (bulk actions,
+        the shell). The reason for counting on the other side from the account
+        is asked only in ``clean()``.
         """
         self._normalize_blanks()
         self._take_routing_from_purchase()
         self._apply_partition_default()
-        # A funding request names its side explicitly, so it is applied here as
-        # well as in clean(): bulk actions and shell writes skip full_clean(),
-        # and an award silently paid from the wrong partition corrupts two
-        # burndowns at once. The org code, by contrast, is only ever a starting
-        # position, and must never overwrite a deliberate answer.
+        # A funding request's side is applied here too, since an award on the
+        # wrong side throws off two burndowns. The org code only ever starts a
+        # side, and never overwrites a chosen one.
         self._adopt_partition_from_funding_request()
         if self.parent_transaction_id is not None and not self.effective_date:
             self.effective_date = self.parent_transaction.accounting_date
@@ -1058,8 +1037,8 @@ class ParsedTransaction(models.Model):
     @property
     def crosses_partition(self):
         """
-        True when this entry sits on the opposite side from the account it was
-        paid out of. Legitimate and common; worth showing on screen.
+        True when this entry is on the other side from the account it was
+        paid out of. Allowed, and common.
         """
         parent = self.parent_transaction
         if parent is None:

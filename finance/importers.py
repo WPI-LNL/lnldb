@@ -1,18 +1,16 @@
 """
 Workday journal export -> :class:`WorkdayTransaction` rows.
 
-Reads CSV and .xlsx alike: Workday will hand you either, and which button
-someone happened to press should not decide whether the ledger can read the
-file. :func:`read_table` reduces both to the same rows-of-cells shape, and
-nothing downstream of it knows which format it came from.
+Reads CSV and .xlsx alike, since Workday gives either. :func:`read_table`
+reduces both to the same rows of cells, and nothing after it knows which
+format came in.
 
-The importer is deliberately forgiving about formatting, because Workday's
-export dialect drifts: it emits a UTF-8 BOM, wraps negatives in parentheses,
-includes thousands separators and currency symbols, embeds newlines inside
-quoted memos, pads headers with non-breaking spaces, and puts a report title
-above the table when exporting to Excel.
+The importer is forgiving about formatting, because Workday's exports vary:
+a UTF-8 BOM, negatives in parentheses, thousands separators and currency
+symbols, newlines inside quoted memos, non-breaking spaces in headers, and a
+report title above the table in an Excel export.
 
-Identity is the interesting part; see :func:`_resolve_duplicates`.
+How a line is told from another is in :func:`_resolve_duplicates`.
 """
 import csv
 import datetime
@@ -33,8 +31,8 @@ from finance.filters import plausible_year
 from finance.models import (MEMO_SEPARATOR, WorkdayTransaction, books_start_date,
                             column_aliases, fiscal_year_bounds, fiscal_year_for, identity_text)
 
-# Canonical Workday columns. Keys are the normalized header, values are the
-# aliases we have actually seen come out of Workday.
+# Workday's columns: the normalized header, and the spellings Workday has
+# used for it.
 COLUMN_ALIASES = {
     'accounting_date': ('accounting date',),
     'debit_amount': ('debit amount',),                    # ignored, per spec
@@ -87,19 +85,18 @@ _IN_BRACKETS = re.compile(r'[^\d(]*\((.*)\)[^\d)]*', re.DOTALL)
 MONEY_LIMIT = Decimal(10) ** 10
 
 
-# How far down a sheet to look for the header row. Workday's "export to Excel"
-# puts a report title and a filter summary above the table; a CSV usually
-# starts straight in, but the same scan costs nothing there.
+# How far down a sheet to look for the header row. Workday's Excel export
+# puts a report title and a filter summary above the table.
 HEADER_SCAN_ROWS = 25
 
 XLSX_EXTENSIONS = ('.xlsx', '.xlsm')
 CSV_EXTENSIONS = ('.csv', '.tsv', '.txt')
-# Every xlsx is a zip, and every zip starts 'PK'. Extensions lie; this does not.
+# Every xlsx is a zip, and every zip starts 'PK', whatever the file is named.
 ZIP_MAGIC = b'PK\x03\x04'
 
 #: How much of a workbook is read: what it holds once unpacked, and its cells, with an empty row counted as one. A
 #: year of journal lines is a few megabytes and well under a hundred thousand cells, so more than this is another
-#: file, and reading it would only use up the server.
+#: file.
 XLSX_MAX_UNPACKED = 50 * 1024 * 1024
 XLSX_MAX_CELLS = 2000000
 
@@ -115,8 +112,7 @@ def _text(value):
     """
     One cell as trimmed text, whatever type it arrived as.
 
-    A CSV yields strings; a spreadsheet yields numbers, dates and ``None``.
-    Everything downstream wants text, so the difference stops here.
+    A CSV gives strings; a spreadsheet gives numbers, dates and ``None``.
     """
     if value is None:
         return ''
@@ -136,8 +132,7 @@ def _is_filled(value):
     """
     Whether a cell holds anything once whitespace is discounted.
 
-    Used when scoring candidate header rows, where a row of empty strings
-    and a row of spaces have to count the same.
+    A row of empty strings and a row of spaces count the same.
     """
     return bool(_text(value))
 
@@ -146,20 +141,15 @@ def _clean_header(raw):
     """
     A header reduced to lowercase words: ``"  Credit - Debit "`` -> ``"credit debit"``.
 
-    Both sides of every alias comparison go through this, which is the point of
-    having it as a function. Cleaning only the incoming header would leave an
-    alias written with punctuation, such as ``'credit - debit'``, matching
-    nothing.
+    Both the header and every alias go through this, so an alias written with
+    punctuation, such as ``'credit - debit'``, still matches.
     """
     cleaned = raw.replace('\ufeff', '').replace('\xa0', ' ').strip().lower()
     return re.sub(r'[^a-z0-9]+', ' ', cleaned).strip()
 
 
-#: ``{cleaned alias: canonical name}``, flattened once from
-#: :data:`COLUMN_ALIASES`. Building it here rather than scanning the nested
-#: table per header means a spelling cannot be added in a form that never
-#: matches: it is normalized on the way in, exactly like the header it is
-#: compared against.
+#: ``{cleaned alias: canonical name}``, from :data:`COLUMN_ALIASES`, each alias
+#: cleaned the same way as the header it is compared with.
 _ALIAS_LOOKUP = {
     _clean_header(alias): canonical
     for canonical, aliases in COLUMN_ALIASES.items()
@@ -171,8 +161,8 @@ def normalize_header(raw):
     """
     ``"  Credit Minus Debit "`` -> ``"credit_minus_debit"``.
 
-    Aliases added in the admin are consulted first, so a column Workday has
-    relabeled can be taught to the importer without a deploy.
+    Aliases added in the admin come first, so a column Workday renames needs
+    no code change.
     """
     if raw is None:
         return ''
@@ -201,16 +191,16 @@ def parse_decimal(raw):
 
     Handles ``$1,200.00``, ``(1,200.00)`` and ``$ (1,200.00)`` (negative),
     ``1200``, ``-1,200.00``, ``1,200.00 USD`` and empty cells, and, from a
-    spreadsheet, a number that arrives already typed. ``None`` for what can't be read as dollars and
-    cents, ``1.234,50`` included: taken for dollars it would be $1.23
-    (:data:`_NOT_DOLLARS`).
+    spreadsheet, a number that arrives already typed. ``None`` for what can't
+    be read as dollars and cents, ``1.234,50`` included: taken for dollars it
+    would be $1.23 (:data:`_NOT_DOLLARS`).
     """
     if raw is None or isinstance(raw, bool):
         return None
     if isinstance(raw, (int, Decimal)):
         return _cents(Decimal(raw))
     if isinstance(raw, float):
-        # via str() so 17.91 does not become 17.910000000000000142.
+        # Through str(), so 17.91 does not become 17.910000000000000142.
         return _cents(Decimal(str(raw)))
     # A typeset minus sign is a minus: dropped with the other symbols, a charge would read as income.
     text = _MINUS_SIGNS.sub('-', str(raw).replace('\xa0', ' ')).strip()
@@ -238,8 +228,7 @@ def parse_date(raw):
     """ A date from Workday's text formats, or from an already-typed cell. """
     if raw is None:
         return None
-    # A spreadsheet stores dates as numbers and openpyxl hands them back as
-    # datetimes, so there is nothing to parse.
+    # openpyxl gives a spreadsheet's dates as datetimes.
     if isinstance(raw, datetime.datetime):
         return raw.date()
     if isinstance(raw, datetime.date):
@@ -257,7 +246,7 @@ def parse_date(raw):
 
 
 def build_memo(row):
-    """ Journal Line Memo + Header Memo, concatenated, de-duplicated. """
+    """ Journal Line Memo and Header Memo joined, without repeating one that is the same. """
     parts = []
     for key in ('journal_line_memo', 'header_memo'):
         value = _text(row.get(key))
@@ -275,10 +264,9 @@ class RowResult:
         """
         Record what happened to one row.
 
-        ``transaction`` is set only on a successful create. ``preview`` holds
-        the parsed field values so a dry run can show the operator what *would*
-        be written without writing it. ``warning`` is set on a row that is
-        importing but looks like something already on file; see
+        ``transaction`` is set only on a create. ``preview`` holds the parsed
+        values, so a dry run can show what would be written. ``warning`` is set
+        on a row that imports but looks like a line already on file; see
         :func:`_find_near_duplicates`.
         """
         self.line_number = line_number
@@ -298,10 +286,9 @@ class ImportResult:
     """
     Every row of one import, and the tallies the UI reports from them.
 
-    The same object is produced by a dry run and by a real import, which is
-    what lets the confirmation page state an exact row count before anything
-    is committed. Rows are kept individually rather than only counted so an
-    error can be reported against the line it came from.
+    A dry run and a real import give the same object, so the confirmation page
+    can give the exact row count before anything is written. Each row is kept,
+    so an error is reported against its line.
     """
 
     def __init__(self, filename=''):
@@ -352,8 +339,8 @@ class ImportResult:
         """
         How many rows were already in the ledger.
 
-        A high count is normal, not a warning: exports overlap, and matching
-        on the row fingerprint is exactly what stops that double-counting.
+        A high count is normal: exports overlap, and the row fingerprint keeps
+        the overlap from counting twice.
         """
         return self._count(RowResult.DUPLICATE)
 
@@ -372,11 +359,10 @@ class ImportResult:
         """
         New rows that look like a line the ledger already holds.
 
-        These are importing, not blocked: the fingerprint says they are new
-        and the fingerprint is what the ledger trusts. They are surfaced
-        because the one way this importer can double-count is a line whose
-        exported detail changed between two exports of the same charge, and
-        that is invisible in a count of "new rows".
+        They import, since the fingerprint says they are new. They are shown
+        because a charge whose detail changed between two exports is the one
+        way an import can count a line twice, and a count of new rows does not
+        show it.
         """
         return [r for r in self.rows if r.warning]
 
@@ -390,7 +376,7 @@ class ImportResult:
         """
         Whether the file parsed cleanly end to end.
 
-        Duplicates do not count against it: they are the expected case.
+        Duplicates do not count against it.
         """
         return self.error_count == 0
 
@@ -403,9 +389,9 @@ class ImportResult:
         """
         Workday spend categories on the new lines that no rule accounts for.
 
-        Each one is a category the Treasurer would otherwise pick by hand on
-        every line carrying it, forever. Reported after an import because that
-        is the moment a new one appears, and one row in the admin settles it.
+        Without a rule the Treasurer picks the category by hand on every line
+        that carries it. Reported after an import, when a new one appears; one
+        row in the admin settles it.
         """
         from finance.suggestions import unmapped_spend_categories
         return unmapped_spend_categories(
@@ -417,27 +403,26 @@ def _resolve_duplicates(candidates):
     """
     Decide which parsed rows are new and which the ledger already holds.
 
-    Workday gives us nothing that identifies a line. ``Operational Transaction``
-    names the *document* (one supplier invoice covers a dozen lines, and a
-    journal entry has none at all) and every other column can legitimately
-    repeat, because two identical charges in a month really are two charges.
+    Nothing Workday exports identifies a line. ``Operational Transaction``
+    names the document (one supplier invoice covers a dozen lines, and a
+    journal entry has none), and every other column can repeat, since two
+    identical charges in a month are two charges.
 
-    So identity is "the whole exported line", and the ambiguity that leaves is
-    settled by counting rather than by guessing:
+    So a line is the whole exported line, and the rule is:
 
-        the ledger should hold as many copies of a line as the fullest
-        export has ever shown
+        the ledger holds as many copies of a line as the fullest export has
+        ever shown
 
-    A file listing the Spotify subscription twice imports both. Re-uploading it
-    imports neither, because two are already on file. A later export covering
-    the same period plus a third charge imports exactly the third. The
-    arithmetic is per file, so ordering within the file does not matter.
+    A file listing a subscription twice imports both. Uploading it again
+    imports neither, because two are on file. A later export covering the same
+    period plus a third charge imports only the third. The counting is per
+    file, so the order within the file does not matter.
 
-    The known limit: an export deliberately narrowed to a single line cannot
-    add a second copy of a charge already on file; it is indistinguishable
-    from a re-upload of one line. It is skipped and reported as a duplicate
-    (the count is spelled out once the ledger holds more than one copy); an
-    export covering a range that shows both copies brings the second one in.
+    The limit: an export narrowed to a single line cannot add a second copy of
+    a charge already on file, since it looks the same as a re-upload of that
+    line. It is skipped as a duplicate (the message gives the count once the
+    ledger holds more than one copy); an export whose range shows both copies
+    brings the second one in.
 
     :param candidates: ``(line_number, transaction)`` in file order.
     :returns: ``(to_create, decisions)`` where decisions maps line number to
@@ -447,13 +432,10 @@ def _resolve_duplicates(candidates):
     already_held = defaultdict(int)
     highest_ordinal = defaultdict(int)
     if fingerprints:
-        # Count and high-water mark are deliberately two different numbers.
-        # How many copies are on file decides what counts as a duplicate; the
-        # highest occurrence number already taken decides what a new row may be
-        # numbered. They diverge the moment hard_delete() removes anything but
-        # the last occurrence, and numbering from the count would then collide
-        # with a surviving row and abort the whole import on the unique
-        # constraint.
+        # How many copies are on file decides what is a duplicate; the highest
+        # occurrence number taken decides what a new row is numbered. They
+        # differ once hard_delete() removes any but the last occurrence, and
+        # numbering from the count would then break the unique constraint.
         held = (WorkdayTransaction.objects
                 .filter(row_fingerprint__in=fingerprints)
                 .values('row_fingerprint')
@@ -491,14 +473,13 @@ def _near_duplicate_key(txn):
     """
     The part of a line that a re-parse cannot plausibly change.
 
-    Date, amount and who the document was with come off the export as their own
-    columns and survive any reasonable disagreement about quoting, column
-    naming or memo joining. The memo and the worktags do not, which is exactly
-    why they are the fields that go wrong quietly.
+    Date, amount and who the document was with are their own columns, and
+    survive a difference in quoting, column names or how memos are joined. The
+    memo and the worktags do not, so they are what goes wrong unseen.
 
-    ``None`` when the line names neither a document nor a person: journal entry
-    lines carry only a date and an amount, and two of those matching means
-    nothing: one journal can hold several separate charges of the same amount.
+    ``None`` when the line names neither a document nor a person: a journal
+    entry line has only a date and an amount, and one journal can hold several
+    charges of the same amount.
     """
     document = identity_text(txn.operational_transaction)
     supplier = identity_text(txn.supplier)
@@ -514,15 +495,13 @@ def _find_near_duplicates(to_create):
     """
     Rows that are new by fingerprint but look like a line already on file.
 
-    The fingerprint is an exact hash of the whole exported line, which is the
-    only honest answer to "is this the same line", but it means any drift in
-    how a line is *read*, such as a memo shifted into the next column, makes it
-    a brand new charge, and nothing in the import counts looks unusual.
+    The fingerprint is an exact hash of the whole exported line, so a line read
+    differently, such as a memo shifted into the next column, is a new charge,
+    and the import's counts look normal.
 
-    So the fingerprint still decides what gets written, and this decides what
-    gets said about it. A match here is not proof of a duplicate (one
-    supplier invoice can legitimately carry two lines of the same amount) so
-    these rows import and are flagged, never blocked.
+    The fingerprint decides what is written; this decides what is said about
+    it. A match is not proof of a duplicate (one supplier invoice can carry two
+    lines of the same amount), so these rows import with a warning.
 
     :param to_create: ``(line_number, transaction)`` for the rows being written.
     :returns: ``{line_number: [existing WorkdayTransaction, ...]}``
@@ -535,9 +514,7 @@ def _find_near_duplicates(to_create):
     if not keyed:
         return {}
 
-    # Narrowed in SQL by date, which is indexed, and amount, then matched
-    # exactly in Python: date and amount together are cheap to filter
-    # on and leave few enough rows to compare properly.
+    # Narrowed in SQL by date (indexed) and amount, then matched in Python.
     candidates = WorkdayTransaction.objects.filter(
         accounting_date__in={key[0] for key in keyed},
         net_amount__in={key[1] for key in keyed})
@@ -548,8 +525,8 @@ def _find_near_duplicates(to_create):
         if key not in keyed:
             continue
         for line_number, txn in keyed[key]:
-            # Same fingerprint is the deliberate case, not the suspect one:
-            # a second copy of an identical charge, numbered by its ordinal.
+            # The same fingerprint is a second copy of an identical charge,
+            # numbered by its ordinal, not a suspect.
             if existing.row_fingerprint == txn.row_fingerprint:
                 continue
             matches.setdefault(line_number, []).append(existing)
@@ -561,8 +538,7 @@ def _describe_near_duplicates(existing):
     The one-line warning for a row :func:`_find_near_duplicates` flagged.
 
     Names the rows it resembles so the Treasurer can open them, and says what
-    it means, because "possible duplicate" on its own invites either ignoring
-    every one of them or deleting a legitimate second line.
+    it means, so a real second line is not deleted as a duplicate.
     """
     if not existing:
         return ''
@@ -630,8 +606,7 @@ def _find_header(rows, looks_like=_looks_like_header):
     if not rows:
         raise ImportError_("That file has no rows in it.")
 
-    # Nothing matched: report against the most table-looking row we saw, which
-    # gives a far more useful message than "row 1 was a title".
+    # Nothing matched: the message quotes the row with the most cells filled.
     widest = max(rows[:HEADER_SCAN_ROWS], key=lambda cells: sum(1 for c in cells if _is_filled(c)))
     found = ", ".join(_text(c) for c in widest if _is_filled(c))
     raise ImportError_(
@@ -645,21 +620,17 @@ def _read_csv(raw):
     """
     Parse a CSV or tab-separated export into a list of rows.
 
-    Returns raw cell lists, not dictionaries: the header row is not
-    necessarily the first one, so working out which row is the header is a
-    later step (see :func:`_find_header`).
+    Returns cell lists, not dictionaries: the header row need not be the
+    first, and :func:`_find_header` finds it.
     """
     text = _decode(io.BytesIO(raw) if isinstance(raw, bytes) else raw)
     if not text.strip():
         raise ImportError_("That file is empty.")
 
-    # Sniff the *delimiter* only (Workday sometimes hands out tab-separated
-    # files) and keep Excel's quoting rules regardless.
-    #
-    # The sniffer's whole dialect can say
-    # doublequote=False, which breaks the RFC-4180 "" escape: a memo reading
-    # Acme 20" monitor  comes back with a stray quote on the end, and
-    # nothing on screen suggests it.
+    # Only the delimiter is sniffed (Workday sometimes gives tab-separated
+    # files), with Excel's quoting kept: the sniffed dialect can say
+    # doublequote=False, which breaks the "" escape, so a memo reading
+    # Acme 20" monitor would gain a stray quote.
     try:
         delimiter = csv.Sniffer().sniff(text[:8192], delimiters=',\t;').delimiter
     except csv.Error:
@@ -678,8 +649,9 @@ TOO_BIG = ("That workbook holds far more than a Workday export does, so it was n
 
 def _sheet_rows(sheet, cells_read):
     """
-    One worksheet's rows as cell lists. ``cells_read`` is a one-item list that counts the cells of the whole
-    workbook, sheet after sheet, up to ``XLSX_MAX_CELLS``.
+    One worksheet's rows as cell lists. ``cells_read`` is a one-item list
+    counting the cells of the whole workbook, sheet after sheet, up to
+    ``XLSX_MAX_CELLS``.
     """
     rows = []
     try:
@@ -699,9 +671,10 @@ def _sheet_rows(sheet, cells_read):
 
 def _as_it_unpacks(raw):
     """
-    A workbook's zip written again for openpyxl to read, each file in it copied a piece at a time, so that no more of a
-    file is unpacked than the size it gives for itself, and none of it at all when those sizes come to more than
-    ``XLSX_MAX_UNPACKED``. What is not a zip comes back as it is, for opening it to say what is wrong.
+    A workbook's zip written again for openpyxl, each file copied a piece at a
+    time, so no file unpacks past the size it gives for itself, and none does
+    when those sizes come to more than ``XLSX_MAX_UNPACKED``. What is not a zip
+    comes back as it is, so opening it says what is wrong.
     """
     try:
         packed = zipfile.ZipFile(io.BytesIO(raw))
@@ -726,9 +699,8 @@ def _read_xlsx(raw):
     """
     Every row of the first worksheet that holds a Workday table.
 
-    A workbook can carry more than one sheet (a summary tab, or last term's
-    export left behind) so the sheets are searched rather than assuming the
-    first one, and the first that contains the required columns wins.
+    A workbook can have more than one sheet (a summary tab, or last term's
+    export), so the first sheet with the required columns wins.
     """
     try:
         from openpyxl import load_workbook
@@ -741,9 +713,8 @@ def _read_xlsx(raw):
     raw = _as_it_unpacks(raw)
 
     try:
-        # read_only streams the sheet instead of building the whole object
-        # graph; data_only takes the cached result of a formula rather than
-        # the formula text, which is what a Workday export contains.
+        # read_only streams the sheet; data_only reads a formula's cached
+        # result, not its text.
         workbook = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
     except Exception as exc:
         raise ImportError_("That .xlsx file could not be opened (%s). If Excel can open "
@@ -752,17 +723,10 @@ def _read_xlsx(raw):
     try:
         best, cells_read = None, [0]
         for sheet in workbook.worksheets:
-            # Ignore the extent the file declares for itself and work it out
-            # from the cells that are actually there.
-            #
-            # A read-only worksheet trusts the ``<dimension>`` element in the
-            # sheet XML and clips every row to that width. Workday's exporter
-            # writes one that understates the table (``A1:A1`` on a
-            # thirty-column export), so every row would arrive one cell wide
-            # and a perfectly good export would not be recognized as one.
-            #
-            # openpyxl provides this for exactly that case, and it costs
-            # nothing on a file whose dimension was honest.
+            # The size is worked out from the cells, not the sheet's
+            # <dimension>: a read-only sheet clips every row to it, and
+            # Workday writes A1:A1 on a thirty-column export, so every row
+            # would be one cell wide.
             if hasattr(sheet, 'reset_dimensions'):
                 sheet.reset_dimensions()
             rows = _sheet_rows(sheet, cells_read)
@@ -772,8 +736,8 @@ def _read_xlsx(raw):
                 best = rows
         if best is None:
             raise ImportError_("That workbook has no data in it.")
-        # No sheet matched; hand back the first non-empty one so _find_header
-        # can produce its more specific complaint.
+        # No sheet matched: the first one with data goes to _find_header,
+        # whose message says what is missing.
         return best
     finally:
         workbook.close()
@@ -783,10 +747,9 @@ def _read_rows(file_obj, filename=''):
     """
     Every row of an upload as cell lists, whichever format arrived.
 
-    The only place that knows or cares which format arrived. Dispatch is on the
-    file's own bytes first and its name second, because browsers and operating
-    systems both get content types wrong, and a spreadsheet saved as ``.csv``
-    is a common mistake.
+    Decided by the file's own bytes first and its name second, because
+    browsers get content types wrong and a spreadsheet named ``.csv`` is a
+    common mistake.
     """
     raw = file_obj.read()
     if isinstance(raw, str):
@@ -841,18 +804,13 @@ def _line_from(headers, raw_row, user, filename):
     The :class:`WorkdayTransaction`, not saved, that one row of an export
     describes. Raises :class:`RowProblem` for a row that can't be trusted.
     """
-    # A row wider than the header means the line did not split where the
-    # header did, and every cell after the break is under the wrong column.
-    # Cutting it to the header's width would import a line that reads
-    # plausibly and is wrong in every worktag: a memo like
-    # Stereo 1/4" cables, Maintenance and Repair, split at its comma, shifts
-    # the fund, cost center, ledger account and spend category one column each
-    # and pushes the student organization off the end. Nothing downstream can
-    # tell that from a real line, and its fingerprint never matches the same
-    # line exported again, so it would double-count on the next import.
-    #
-    # Trailing empty cells are not that: a stray delimiter at the end of a
-    # line is ordinary, so only cells with something in them count.
+    # A row wider than the header did not split where the header did, so every
+    # cell after the break is under the wrong column. A memo like
+    # Stereo 1/4" cables, Maintenance and Repair, split at its comma, moves
+    # every worktag one column, and the line would look real and count twice
+    # on the next import, since its fingerprint never matches the same line
+    # exported again. Empty cells at the end are a stray delimiter, so only
+    # filled ones count.
     overflow = [cell for cell in raw_row[len(headers):] if _is_filled(cell)]
     if overflow:
         raise RowProblem(
@@ -883,16 +841,15 @@ def _line_from(headers, raw_row, user, filename):
         if cleaned:
             worktags[header] = cleaned
 
-    # Kept separately as well as concatenated into `memo`, because it is
-    # what seeds an allocation's Description and the two memos cannot be
-    # pulled back apart reliably once joined.
+    # Kept on its own as well as in `memo`: it fills an entry's description,
+    # and the two memos can't be split apart once joined.
     line_memo = _text(row.get('journal_line_memo'))
     if line_memo:
         worktags['journal_line_memo'] = line_memo
 
     txn = WorkdayTransaction(
-        # Blank on every journal entry line, which is a normal thing for an
-        # export to contain. Identity does not depend on it.
+        # Blank on every journal entry line. Telling lines apart does not
+        # depend on it.
         operational_transaction=_text(row.get('operational_transaction'))[:128],
         accounting_date=accounting_date,
         net_amount=net_amount,
@@ -924,14 +881,11 @@ def import_workday_export(file_obj, user=None, filename='', dry_run=False):
     """
     Parse a Workday export and create :class:`WorkdayTransaction` rows.
 
-    Takes either a CSV or an .xlsx workbook: Workday will hand you either,
-    and which one you got should not decide whether the ledger can read it.
-    See :func:`read_table` for how the two are reduced to the same shape.
+    Takes a CSV or an .xlsx workbook (see :func:`read_table`).
 
-    Rows already on file are skipped, never updated; the bank truth is
-    immutable, so a re-import is a no-op rather than a rewrite, and uploading
-    the same file twice is safe. :func:`_resolve_duplicates` explains how
-    "already on file" is decided.
+    Rows already on file are skipped, never updated, since Workday lines are
+    never changed, so uploading the same file twice is safe.
+    :func:`_resolve_duplicates` says how "already on file" is decided.
 
     :param dry_run: parse and validate without writing anything.
     :returns: :class:`ImportResult`
@@ -961,15 +915,12 @@ def import_workday_export(file_obj, user=None, filename='', dry_run=False):
         except RowProblem as problem:
             result.add(RowResult(line_number, RowResult.ERROR, str(problem)))
 
-    # Deferred to here because deciding what is a duplicate needs the whole
-    # file: a line repeated within one export is two charges, the same line
-    # arriving in a second export is one.
+    # Duplicates are decided on the whole file: a line repeated within one
+    # export is two charges, the same line in a second export is one.
     to_create, decisions = _resolve_duplicates(candidates)
 
-    # A second guard alongside the overflow check in _line_from: that one
-    # catches a line that arrived misaligned, this one a line that arrived
-    # clean but disagrees with a copy already on file. Both exist because a
-    # wrong row imports silently.
+    # The overflow check in _line_from catches a line that arrived misaligned;
+    # this catches one that arrived clean but differs from a copy on file.
     near = _find_near_duplicates(
         [(line_number, txn) for line_number, txn in candidates
          if decisions[line_number] is None])
@@ -985,8 +936,8 @@ def import_workday_export(file_obj, user=None, filename='', dry_run=False):
 
     if not dry_run and to_create:
         with transaction.atomic():
-            # bulk_create bypasses the immutability guard in save(), which is
-            # correct here: these are all first-time inserts.
+            # bulk_create skips save()'s guard against changing a line; these
+            # are all new rows.
             WorkdayTransaction.objects.bulk_create(to_create)
 
     return result
@@ -1002,11 +953,11 @@ class Staging:
     confirmation, under unguessable names. The Workday import and the books
     file each keep their own folder, wait and rule for which names are theirs.
 
-    A name is ``<folder>/<UTC time>-<random><suffix>``. It is the token handed
-    back on confirmation and nothing else: the uploader's own filename travels
-    in the session, and has no business deciding a path in the file store.
-    ``names`` is the pattern a token must match after ``<folder>/``, and a
-    token holding ``..`` is never one.
+    A name is ``<folder>/<UTC time>-<random><suffix>``, and is the token handed
+    back on confirmation. The uploader's own filename travels in the session
+    and never decides a path in the file store. ``names`` is the pattern a
+    token must match after ``<folder>/``, and a token holding ``..`` is never
+    one.
     """
 
     def __init__(self, folder, max_age, names, suffix=''):
@@ -1074,9 +1025,8 @@ class Staging:
 
     def purge(self, now=None):
         """
-        Delete uploads nobody came back for. Called on the way into a new
-        upload rather than from a cron job: only an upload makes these, so the
-        only moment one can have gone stale is when the next one starts.
+        Delete uploads nobody came back for. Called when a new upload starts,
+        not by a scheduled job, since only an upload makes them.
         """
         now = now or timezone.now()
         try:
@@ -1094,8 +1044,7 @@ class Staging:
 #: works the same on S3 as on a local disk.
 STAGING_DIR = 'finance/staged_imports'
 
-#: Anything left here longer than this was abandoned; the Treasurer closed
-#: the tab, or the preview said something they did not like.
+#: Anything left here longer than this was abandoned.
 STAGING_MAX_AGE = datetime.timedelta(hours=6)
 
 #: Workday uploads: a token is only ever a file straight inside the folder.
@@ -1106,10 +1055,9 @@ def stage_upload(file_obj):
     """
     Park an upload where the confirmation step can pick it up again.
 
-    The count in "you are about to add 200 lines" can only come from parsing
-    the file, and the file is gone by the time the Treasurer answers: a browser
-    will not re-submit an ``<input type=file>`` it never kept. So the bytes are
-    kept and the parse runs twice; once to count, once to import.
+    The confirmation page's count comes from parsing the file, and a browser
+    does not send the file again with the answer, so the bytes are kept and
+    parsed twice: once to count, once to import.
 
     :returns: the storage token to hand back on confirmation.
     """

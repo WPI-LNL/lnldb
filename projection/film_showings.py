@@ -382,15 +382,14 @@ def settle_number(film_showing):
     """A run of one night is named without a number, and a night named that way takes #1 once others join it."""
     nights = list(nights_of(film_showing))
     alone, first = night_name(film_showing), night_name(film_showing, 1)
+    was, name = (alone, first) if len(nights) > 1 else (first, alone)
+    if len(nights) > 1 and any(night.event.event_name == first for night in nights):
+        return  # only one night takes #1
     for night in nights:
-        event = night.event
-        name = first if len(nights) > 1 else alone
-        # Only one night takes #1: once one has it, the rest keep their names
-        if event.event_name in (alone, first) and event.event_name != name \
-                and not _settled(event) \
-                and not (len(nights) > 1 and any(other.event.event_name == first for other in nights)):
-            event.event_name = name
-            event.save(update_fields=['event_name'])
+        if night.event.event_name == was and not _settled(night.event):
+            night.event.event_name = name
+            night.event.save(update_fields=['event_name'])
+            return
 
 
 def nights_of(film_showing):

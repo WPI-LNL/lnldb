@@ -1,16 +1,14 @@
 """
 Admin registrations for the finance app.
 
-The admin is the Treasurer's back door, not a second ledger. Day-to-day work
-happens on the finance pages; what lives here is the stuff those pages
-deliberately do not expose: the settings, the editable vocabularies, the
-suggestion rules, the importer's column aliases, and read-only access to the
-raw bank rows for when something needs to be looked at rather than changed.
-The tables the pages do write (entries, funding requests, balances, transfers)
-are here too, for looking things up and for the rare repair the pages do not
-offer. Bills, multi-bills and fund transfers are read here, and only a superuser
-changes one. A change that moves a closed year's figures, a balance or a bill
-already sent is let through and says so. The books file is exported and imported from here as well
+Day-to-day work is on the finance pages. Here is what those pages don't
+offer: the settings, the editable vocabularies, the suggestion rules, the
+importer's column aliases, and the bank rows, read-only. The tables the pages
+write (entries, funding requests, balances, transfers) are here too, for
+looking things up and for a repair the pages don't offer. Bills, multi-bills
+and fund transfers are read here, and only a superuser changes one. A change
+that moves a closed year's figures, a balance or a bill already sent is let
+through and says so. The books file is exported and imported here too
 (:class:`BooksTransferAdmin`).
 """
 import tempfile
@@ -68,9 +66,9 @@ class VocabularyAdmin(SaysWhatMoves, VersionAdmin):
     """
     Shared behavior for the small editable lists (categories, funds, sources).
 
-    ``usage_related_name`` is the reverse accessor that points back at the rows
-    using a term (``entries`` for all three), which is all the "Records using it"
-    column and the delete guard need to work.
+    ``usage_related_name`` is the reverse accessor to the rows using a term
+    (``entries`` for all three), read by the "Records using it" column and the
+    delete guard.
     """
     list_display = ('name', 'slug', 'sort_order', 'is_active', 'in_use')
     list_editable = ('sort_order', 'is_active')
@@ -101,9 +99,8 @@ class VocabularyAdmin(SaysWhatMoves, VersionAdmin):
 
     def has_delete_permission(self, request, obj=None):
         """ Refuse to delete a term that real money is still charged to. """
-        # A category still attached to real money must be retired with the
-        # "active" flag rather than deleted; the FK is PROTECT, so a delete
-        # would fail anyway: better to not offer it.
+        # A term in use is retired with "active" instead; the FK is PROTECT,
+        # so a delete would fail anyway.
         if obj is not None and getattr(obj, self.usage_related_name).exists():
             return False
         return super().has_delete_permission(request, obj)
@@ -123,8 +120,7 @@ class SpendCategoryAdmin(VocabularyAdmin):
     LNL's own spend categories, each with the color it charts in.
 
     ``is_event_passthrough`` marks the category that naming an event fills in,
-    and that the queue's *Which event?* tag watches for. It is on the list view
-    too, so which row holds it is a glance.
+    and that the queue's *Which event?* tag watches for. The list shows it.
     """
     list_display = ('name', 'swatch', 'slug', 'is_event_passthrough',
                     'sort_order', 'is_active', 'in_use', 'rule_count')
@@ -156,18 +152,15 @@ class FundSourceAdmin(VocabularyAdmin):
     """
     Which fund paid, and the Workday values that identify it.
 
-    Two settings with teeth. ``draws_on`` is what makes the allocation form
-    ask for a funding request line, or a budget line (a check: it can be saved
-    past with a reason). ``is_default`` is what the
-    ingestion queue fills the Fund box in with when neither the memo nor the
-    Fund worktag identifies one: both are on the list view, because which
-    fund holds which is worth being able to see at a glance rather than by
-    opening each row.
+    ``draws_on`` makes the settling form ask for a funding request line or a
+    budget line (a check, which can be saved past with a reason).
+    ``is_default`` is the fund the queue fills in when neither the memo nor the
+    Fund worktag names one. The list shows both.
 
     The balance page reads two more: which account each fund is held in, and
     what happens to it at year end. The carry-forward fund held in an account
-    is that account's own money, so getting these right is what makes the
-    balances add up.
+    is that account's own money, so the balances add up only when these are
+    right.
     """
     list_display = ('name', 'account', 'behaviour', 'workday_fund_codes',
                     'draws_on', 'is_default', 'sort_order', 'is_active',
@@ -195,10 +188,10 @@ class RevenueSourceAdmin(VocabularyAdmin):
     """
     Where incoming money came from: SGA's three kinds of payment, gifts, sales.
 
-    ``credits_fund`` has teeth: picking a source that names a fund fills that
-    fund in, and putting the money anywhere else needs *Save anyway* and a
-    reason. The source whose fund draws on funding requests is the one the queue
-    offers for an SGA reimbursement, so it is worth seeing on the list.
+    Picking a source with a ``credits_fund`` fills that fund in, and putting
+    the money anywhere else needs *Save anyway* and a reason. The queue offers
+    the source whose fund draws on funding requests for an SGA reimbursement;
+    the list shows each source's fund.
     """
     list_display = ('name', 'slug', 'credits_fund', 'sort_order', 'is_active', 'in_use')
     list_select_related = ('credits_fund',)
@@ -273,9 +266,9 @@ class SuggestionRuleAdmin(VersionAdmin):
     """
     The pattern table behind the queue's suggestions.
 
-    Rules are data rather than code precisely so a Treasurer can teach the
-    queue about a new vendor or account without a deploy. Editing ``priority``
-    from the list is the usual way to settle a rule that fires too eagerly.
+    Rules are data so the Treasurer can teach the queue a new vendor or
+    account without a deploy. Lowering ``priority`` from the list tames a rule
+    that fires too often.
     """
     list_display = ('pattern', 'match_field', 'match_mode', 'fills_in', 'spend_category',
                     'confidence', 'priority', 'is_active')
@@ -362,9 +355,8 @@ class BooksAdmin(VersionAdmin):
 @admin.register(WorkdayTransaction)
 class WorkdayTransactionAdmin(ReadOnlyAdmin):
     """
-    Read-only by design. These rows are the bank's record; the model itself
-    refuses updates and deletes, so the admin reflects that rather than
-    offering buttons that will raise.
+    The bank's record, read-only: the model refuses updates and deletes, so
+    the admin offers no buttons for them.
     """
     list_display = ('operational_transaction', 'accounting_date', 'net_amount', 'payee', 'memo',
                     'ledger_account', 'defaults_to_projection')
@@ -614,8 +606,8 @@ class ColumnAliasAdmin(VersionAdmin):
     """
     Maps a Workday column heading onto the field the importer reads it into.
 
-    This is the escape hatch for the day Workday renames a column: add the new
-    heading here and the next upload parses without a deploy.
+    When Workday renames a column, add the new heading here and the next
+    upload reads it without a deploy.
     """
     list_display = ('alias', 'canonical', 'notes')
     list_filter = ('canonical',)
@@ -625,15 +617,12 @@ class ColumnAliasAdmin(VersionAdmin):
         """
         Offer the importer's own field names for the canonical side.
 
-        Typing it by hand means a single character can point an alias at a
-        column nothing reads, and the symptom is a silent one: the import
-        succeeds and the value lands in worktags instead of the field.
+        A typo would point the alias at a column nothing reads, and the import
+        would put the value in worktags without a word.
 
-        The field is constructed here rather than by adding ``choices`` to
-        ``kwargs``. ``CharField.formfield()`` hands its own arguments to the
-        form field it builds, and a plain ``forms.CharField`` accepts no
-        ``choices`` while a choice field accepts no ``max_length``, so going
-        through it raises ``TypeError`` either way.
+        Built here, not by adding ``choices`` to ``kwargs``:
+        ``CharField.formfield()`` passes its ``max_length``, which a choice
+        field refuses, and a plain ``forms.CharField`` refuses ``choices``.
         """
         if db_field.name == 'canonical':
             return forms.ChoiceField(
@@ -649,9 +638,8 @@ class ColumnAliasAdmin(VersionAdmin):
 # ---------------------------------------------------------------------------
 # Fund balances
 #
-# Each of these has a page of its own under Balances, which is where they are
-# meant to be entered. They are here for looking things up, and for the rare
-# correction the pages do not offer.
+# Each is entered on its own page under Balances. They are here for looking
+# things up, and for a correction the pages don't offer.
 # ---------------------------------------------------------------------------
 
 @admin.register(BalanceCheckpoint)

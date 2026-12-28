@@ -17,7 +17,7 @@ What the whole site shares: navigation, search, Home's quick links and sections,
 - **The club's addresses, phone and links are `ClubDetails.load()`,** or `{% club_details as club %}` in a template. Never type one on a page or add a setting for it.
 - **In the admin, a picker (`autocomplete_fields`) of a list that not everyone on that form may see** needs `helpers.admin.PicksMixin`, or it refuses them.
 - **Dates and empty values** have one form each: use the `lnldb_tags` filters (`when`, `day`, `daterange`, `or_dash`) and `lnldb/formats/en/formats.py`, never a format string in a new template. Emails and clients' PDFs are exempt, and old templates that still have one are to be moved over.
-- **What to reach for:** `dates.py` for what day it is (times are stored in UTC), `phones.py`, `images.py` for pictures, public or private, `forms.py` for tables of lines and forms in sections, and `tests/util.py` for `assertQueriesHold`. `middleware.py` undoes a whole request that ends in an error page (the root file's gotchas).
+- **What to reach for:** `dates.py` for what day it is (times are stored in UTC), `phones.py`, `images.py` for pictures, public or private, `forms.py` for tables of lines and forms in sections, and `tests/util.py` for `assertQueriesHold` and `grant(user, *codenames)`, which gives a test's user permissions (never write a copy in a test class). `middleware.py` undoes a whole request that ends in an error page (the root file's gotchas).
 
 ## Old code
 

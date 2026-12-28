@@ -4,11 +4,11 @@ an address names, and saving the titles of the weeks waiting for one."""
 import datetime
 from unittest import mock
 
-from django.contrib.auth.models import Group, Permission
+from django.contrib.auth.models import Group
 from django.urls import reverse
 from django.utils import timezone
 
-from data.tests.util import ViewTestCase
+from data.tests.util import ViewTestCase, grant
 from events.models import BaseEvent, EventKind
 from events.tests.generators import Event2019Factory, LocationFactory, UserFactory
 from events.visibility import Visibility
@@ -18,7 +18,7 @@ from projection.models import FilmShowing, PITLevel, PitRequest, Projectionist
 
 class Pinned(ViewTestCase):
     def grant(self, *codenames):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
+        grant(self.user, *codenames)
 
 
 class PitFormTests(Pinned):

@@ -15,9 +15,8 @@ from finance.kept import KeptCopy
 #
 # Most of finance's rules say how things normally go: SGA numbers a request
 # A.27.16, a year has one budget, SGA doesn't approve less than LNL has spent.
-# When things go differently the Treasurer can save anyway, saying why, and
-# the books carry on without a code change. Each time is recorded here, so it
-# can be found again. See finance.checks.
+# The Treasurer can save past one with a reason, and each time is recorded
+# here. See finance.checks.
 # ---------------------------------------------------------------------------
 
 class RuleOverride(models.Model):
@@ -26,9 +25,8 @@ class RuleOverride(models.Model):
     page said, the value it was about, and why.
 
     A record keeps its override while the value it was about stays the same,
-    so it is not asked again every time something else on it changes. When a
-    later save no longer trips the check (the number was fixed, say) the
-    override is marked as no longer needed, and kept.
+    so changing something else doesn't ask again. When a later save no longer
+    trips the check, the override is marked cleared and kept.
     """
     icon = 'exclamation-triangle'
 

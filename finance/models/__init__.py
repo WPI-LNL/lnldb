@@ -1,29 +1,25 @@
 """
 The subledger's data model.
 
-The whole app rests on one split:
+Two kinds of row hold the money:
 
-* :class:`WorkdayTransaction` is **the bank's record**. One row per line of
-  a Workday journal export. It is written by the importer and by nothing
-  else: ``save()``, ``delete()`` and even the queryset's ``update()``
-  refuse. If it is wrong, it is wrong in Workday, and the fix is to correct
-  it there and re-import. A line imported by mistake is taken out from its
-  own page, with a reason (:mod:`finance.corrections`).
+* :class:`WorkdayTransaction` is **the bank's record**, one row per line of
+  a Workday journal export. Only the importer writes it: ``save()``,
+  ``delete()`` and the queryset's ``update()`` refuse. A wrong line is
+  corrected in Workday and imported again. A line imported by mistake is
+  taken out from its own page, with a reason (:mod:`finance.corrections`).
 
 * :class:`ParsedTransaction` is **LNL's own account of that money**: what it
-  was for, which budget it came out of, which project and event it belongs
-  to. One bank line can carry several, because a single card charge
-  routinely pays for several unrelated things.
+  was for, which budget paid, which project and event it belongs to. One bank
+  line can carry several, since one card charge often pays for several
+  things.
 
-Settling is the act of writing the second against the first until the
-slices add up to the line exactly. Nothing in this module lets that
-balance be approximate; see :func:`money` for why every figure that leaves
-here is quantized to cents first.
+Settling writes entries against a bank line until they add up to it exactly.
+Every figure leaving here is rounded to cents first (:func:`money`).
 
-Almost everything else is deliberately data rather than code. Spend
-categories, fund sources, revenue sources, partition codes, CSV column
-aliases and the suggestion rules all live in editable tables, because each
-of them changes on a schedule that has nothing to do with deploys. What stays hard-coded is listed and justified above
+Spend categories, fund sources, revenue sources, partition codes, CSV column
+aliases and the suggestion rules are tables the admin edits, since each
+changes without a deploy. What stays in code is listed, with why, above
 :class:`TransactionStatus`, in ``vocabularies.py``.
 
 The package is split by subject, and this file brings every name back
