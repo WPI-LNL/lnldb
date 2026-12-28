@@ -98,17 +98,21 @@ def edit_pull_list(request, id, group=False):
 @login_required
 @require_POST
 def add_to_pull_list(request, id, group=False):
-    """One line added from the event's or group's page."""
+    """One line added from the event's or group's page. The page's script asks for JSON, so the list is added to without
+    a reload and the cursor stays in the box."""
     event, refused = _pull_list_editor(request, id, group)
     if refused:
         return refused
     form = PullItemForm(request.POST, prefix='pull')
+    wants_json = request.headers.get('Accept') == 'application/json'
     if form.is_valid():
         setattr(form.instance, _owner_field(event), event)
         form.save()
+    elif wants_json:
+        return JsonResponse({'error': "Say what to bring, and how many."}, status=400)
     else:
         messages.error(request, "Say what to bring, and how many.")
-    return HttpResponseRedirect(_files_of(event))
+    return JsonResponse({'added': form.instance.pk}) if wants_json else HttpResponseRedirect(_files_of(event))
 
 
 @login_required
