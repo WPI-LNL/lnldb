@@ -3,11 +3,10 @@
     Report Form (frrf_pdf.html) and a line of the Budget Report Form
     (brf_pdf.html), which look alike on purpose.
 
-    xhtml2pdf reads only simple CSS, so every rule here is one class and the
-    layout is tables. Padding at a cell's sides is taken out of the column
-    widths, and on every column it collapses the narrow Receipt column; so
-    only the two columns after the wordy ones have it, on the left, to keep a
-    full line of text off the column before.
+    Drawn with WeasyPrint (finance.frrf.with_receipts), which reads the tables'
+    width attributes. Every rule is one class and the layout is tables, from
+    when xhtml2pdf drew them. Only the two columns after the wordy ones have
+    padding at their side, to keep a full line of text off the column before.
 {% endcomment %}
 <style>
     @page {
@@ -16,8 +15,16 @@
     }
 
     body {
-        font-family: Helvetica;
+        font-family: 'Helvetica-Neue', Helvetica, Arial, sans-serif;
         font-size: 9pt;
+        /* "Gaff" stays four letters, so the PDF's text can be searched and copied */
+        font-variant-ligatures: none;
+    }
+
+    /* A table is as wide as the page and its borders are single lines, as they were in xhtml2pdf. */
+    table {
+        width: 100%;
+        border-collapse: collapse;
     }
 
     .top {

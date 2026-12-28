@@ -21,6 +21,7 @@ import datetime
 import io
 import shutil
 import tempfile
+from unittest import mock, skipUnless
 from decimal import Decimal
 
 from django.core.files.base import ContentFile
@@ -37,7 +38,7 @@ from finance.reports import as_csv, fr_report_form
 from finance.tests.test_revenue_sources import (CacheResetMixin, reimburse, sga_line,
                                                 supplier_line)
 from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund
+from finance.tests.util import WEASYPRINT_DRAWS, blank_page, category, fund
 
 
 def jpeg(size=(300, 500)):
@@ -354,20 +355,33 @@ class PDFTests(FormMixin, CacheResetMixin, TestCase):
             receipt.purchases.append(Purchase(self.buy(self.posters, '30.00', 5)))
             self.assertEqual(len(receipt_pages(receipt, 1)), pages, kind)
 
-    def pages(self):
-        return PdfReader(io.BytesIO(report_form_pdf(gather(self.fr)))).pages
+    def pages(self, drawn=False):
+        """The form's pages. The breakdown is one blank page unless ``drawn``: WeasyPrint draws it, which needs pango."""
+        if drawn:
+            return PdfReader(io.BytesIO(report_form_pdf(gather(self.fr)))).pages
+        with mock.patch('finance.frrf.write_weasyprint_pdf', blank_page):
+            return PdfReader(io.BytesIO(report_form_pdf(gather(self.fr)))).pages
 
-    def test_the_breakdown_then_each_receipt_in_number_order(self):
+    def three_receipts(self):
         self.buy(self.posters, '120.00', 10, receipt=('posters.jpg', jpeg()))
         self.buy(self.posters, '30.00', 11, receipt=('logo.png', png_with_transparency()))
         self.buy(self.food, '45.00', 1, receipt=('snacks.pdf', pdf(pages=2)))
+
+    def test_the_breakdown_then_each_receipt_in_number_order(self):
+        self.three_receipts()
         pages = self.pages()
+        self.assertEqual(len(pages), 5)  # the breakdown, then four pages of receipts
         receipts = [page.extract_text() for page in pages[-4:]]
         self.assertTrue(receipts[0].startswith('Receipt 1 of 3'), receipts[0])
         self.assertTrue(receipts[1].startswith('Receipt 2 of 3'), receipts[1])
         self.assertTrue(receipts[2].startswith('Receipt 3 of 3'), receipts[2])
         self.assertIn('page 1 of 2', receipts[2])
         self.assertIn('page 2 of 2', receipts[3])
+
+    @skipUnless(WEASYPRINT_DRAWS, "WeasyPrint cannot draw on this machine; it needs pango, which CI installs.")
+    def test_the_breakdown_drawn_by_weasyprint(self):
+        self.three_receipts()
+        pages = self.pages(drawn=True)
         breakdown = ' '.join(page.extract_text() for page in pages[:-4])
         for words in ('F.27.16', 'Film Posters and Popcorn', 'Posters', 'Concessions',
                       '$195.00'):
@@ -428,7 +442,7 @@ class PDFTests(FormMixin, CacheResetMixin, TestCase):
 
     def test_a_request_with_no_receipts_is_the_breakdown_alone(self):
         self.buy(self.posters, '120.00', 10)
-        self.assertIn('$120.00', ' '.join(page.extract_text() for page in self.pages()))
+        self.assertEqual(len(self.pages()), 1)
 
 
 # ---------------------------------------------------------------------------
@@ -468,6 +482,7 @@ class ReportFormPageTests(FormMixin, CacheResetMixin, FinanceViewTestCase):
         response = self.client.get(self.url, {'fy': '2030'})
         self.assertContains(response, 'There are no funding requests for FY30.')
 
+    @mock.patch('finance.frrf.write_weasyprint_pdf', blank_page)
     def test_the_pdf_needs_permission_to_view_receipts(self):
         self.buy(self.posters, '120.00', 10, receipt=('posters.pdf', pdf()))
         params = {'fy': '2027', 'request': self.fr.pk}

@@ -85,15 +85,15 @@
     </table>
 
     <p class="section">Purchases</p>
-    <table repeat="1">
-        <tr>
+    <table>
+        <thead><tr>
             <td class="head" width="8%">Receipt</td>
             <td class="head" width="12%">Date</td>
             <td class="head" width="22%">Paid to</td>
             <td class="head-gap" width="34%">Description</td>
             <td class="head-num" width="12%">SGA money</td>
             <td class="head-num" width="12%">Group funds</td>
-        </tr>
+        </tr></thead>
         {% for purchase in item.purchases %}
             <tr>
                 <td class="cell">{{ purchase.receipt.number|default:"" }}</td>

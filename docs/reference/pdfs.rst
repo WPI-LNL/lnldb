@@ -7,8 +7,8 @@ How it works
 ------------
 
 - **Two engines.** xhtml2pdf draws old-style bills. WeasyPrint draws bills for
-  events on the new discount system (the 2025 invoice template, ``pdf_templates/bill-itemized-2025.html``) and
-  finance's multi-bills, through ``write_weasyprint_pdf``. An event's estimate or quote is drawn like its bill, on the
+  events on the new discount system (the 2025 invoice template, ``pdf_templates/bill-itemized-2025.html``),
+  finance's multi-bills and SGA's two report forms, through ``write_weasyprint_pdf``. An event's estimate or quote is drawn like its bill, on the
   same engine. A group's starts with a page of its events and their total (``pdf_templates/group-document.html``, also
   WeasyPrint's), then each event's own pages, joined by pypdf. WeasyPrint needs cairo and pango, which most Windows
   machines don't have, so most tests mock ``write_weasyprint_pdf``. The two in ``pdfs`` that draw with it for real fail

@@ -8,6 +8,8 @@ the seed data migration, which runs when the test database is built.
 import datetime
 
 from django.utils import timezone
+from pypdf import PdfWriter
+from weasyprint import HTML
 
 from finance.models import (Encumbrance, FundSource, RevenueSource, SpendCategory,
                             reset_finance_cache)
@@ -48,3 +50,25 @@ def clear_caches():
     leak them into the next one.
     """
     reset_finance_cache('codes')
+
+
+def blank_page(html, pdf_file, **_):
+    """ Stands in for ``write_weasyprint_pdf``: one blank page, 200 points square, so it can be told apart. WeasyPrint
+    needs native libraries (pango) that CI installs and a developer's machine may not have. """
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.write(pdf_file)
+    return pdf_file
+
+
+def _weasyprint_draws():
+    """ Whether WeasyPrint can draw a page on this machine at all. """
+    try:
+        HTML(string='<p>LNL</p>').write_pdf()
+    except (OSError, RuntimeError):
+        return False
+    return True
+
+
+#: Whether the tests that read what WeasyPrint drew can run here; the rest swap it for ``blank_page``.
+WEASYPRINT_DRAWS = _weasyprint_draws()

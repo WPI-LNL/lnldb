@@ -3605,7 +3605,7 @@ memo quotes the request's number, money still encumbered, and lines spent past
 their award. Each funding request's page links to it.
 
 **The PDF** (``?format=pdf``) needs ``view_subledger_receipts``, since the
-receipts are in it. It is a breakdown page drawn by xhtml2pdf from
+receipts are in it. It is a breakdown page drawn by WeasyPrint from
 ``finance/frrf_pdf.html`` (its style rules and receipts list are the two
 ``finance/partials/_report_form_*_pdf.html`` partials, which the budget form
 shares), then each receipt in number order on letter pages

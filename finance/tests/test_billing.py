@@ -30,8 +30,7 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
-from pypdf import PdfReader, PdfWriter
-from weasyprint import HTML
+from pypdf import PdfReader
 
 from data.tests.util import ViewTestCase
 from events.models import Document, EventArbitrary, EventGroup, Organization, Pricelist
@@ -43,6 +42,7 @@ from finance.models import Billing, MultiBilling, MultiBillingCharge, money
 from finance.tests.test_event_costs import cost
 from finance.tests.test_revenue_sources import event_income
 from finance import multibill_invoice
+from finance.tests.util import WEASYPRINT_DRAWS, blank_page
 from helpers.settings_row import read_once
 
 
@@ -597,26 +597,6 @@ def charge(bill, kind, description, **kwargs):
     if kind != MultiBillingCharge.PERCENT:
         kwargs.setdefault('unit_price', Decimal('0.00'))
     return MultiBillingCharge.objects.create(multibilling=bill, kind=kind, description=description, **kwargs)
-
-
-def blank_page(html, pdf_file):
-    """ Stands in for ``write_weasyprint_pdf``: one blank page, 200 points square, so it can be told apart. """
-    writer = PdfWriter()
-    writer.add_blank_page(width=200, height=200)
-    writer.write(pdf_file)
-    return pdf_file
-
-
-def _weasyprint_draws():
-    """ Whether WeasyPrint can draw a page on this machine at all. """
-    try:
-        HTML(string='<p>LNL</p>').write_pdf()
-    except (OSError, RuntimeError):
-        return False
-    return True
-
-
-WEASYPRINT_DRAWS = _weasyprint_draws()
 
 
 class MultiBillTotalTests(TestCase):

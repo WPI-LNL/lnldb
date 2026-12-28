@@ -26,12 +26,12 @@ from finance.models import (Billing, BudgetCategory, Encumbrance, FRLineItem, Fu
                             WorkdayTransaction)
 from finance.reports import REPORTS
 from finance.tests.test_balances import account
-from finance.tests.test_billing import blank_page, multibill as priced_multibill, priced_event
+from finance.tests.test_billing import multibill as priced_multibill, priced_event
 from finance.tests.test_billing_page import bill, days_ago, multibill, show
 from finance.tests.test_bill_payments import payment
 from finance.tests.test_budgets import day, year, yy, make_budget, workday
 from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund, revenue_source
+from finance.tests.util import blank_page, category, fund, revenue_source
 
 TOMORROW = timezone.localdate() + datetime.timedelta(days=1)
 
@@ -215,6 +215,7 @@ class OddDataPagesTests(OddWorld, FinanceViewTestCase):
                 self.opens(reverse('finance:' + name, args=[event, made.pk]))
             self.opens(reverse('events:detail', args=[event]))
 
+    @mock.patch('finance.frrf.write_weasyprint_pdf', blank_page)  # SGA's forms; WeasyPrint needs pango
     def test_every_report_and_its_downloads(self):
         self.opens(reverse('finance:reports'))
         for slug in REPORTS:

@@ -9,6 +9,7 @@ import io
 import shutil
 import tempfile
 import zipfile
+from unittest import mock
 from decimal import Decimal
 
 from django.test import TestCase, override_settings
@@ -21,7 +22,7 @@ from finance.models import (BudgetCategory, FRLineItem, FundingKind, FundingRequ
 from finance.reports import REPORTS, as_csv, budget_report_form
 from finance.tests.test_frrf import attach, jpeg
 from finance.tests.test_views import FinanceViewTestCase
-from finance.tests.util import category, fund
+from finance.tests.util import WEASYPRINT_DRAWS, blank_page, category, fund
 
 MAIN = '226-AG Lens & Light Club'
 
@@ -193,17 +194,20 @@ class PdfTests(BudgetFormMixin, TestCase):
         self.gaff.undergraduates = 85
         self.gaff.save()
         form = gather(self.budget)
-        reader = PdfReader(io.BytesIO(line_pdf(form, form.line(self.gaff.pk))))
+        with mock.patch('finance.frrf.write_weasyprint_pdf', blank_page):
+            reader = PdfReader(io.BytesIO(line_pdf(form, form.line(self.gaff.pk))))
         self.assertEqual(len(reader.pages), 2)
-        front = reader.pages[0].extract_text()
+        self.assertIn('Receipt 1 of 1', reader.pages[1].extract_text())
+        self.assertEqual(form.line(self.gaff.pk).filename, 'lnl-budget-fy27-4521.pdf')
+        if not WEASYPRINT_DRAWS:
+            self.skipTest("WeasyPrint cannot draw SGA's questions on this machine; it needs pango, which CI installs.")
+        front = PdfReader(io.BytesIO(line_pdf(form, form.line(self.gaff.pk)))).pages[0].extract_text()
         for words in ('Budget Report Form', '4521', 'Gaff tape', 'Expense',
                       'Tape for every show', 'SGA money spent', 'Group funds spent', '85',
                       'October 2, 2026'):
             self.assertIn(words, front)
         for words in ('How paid', 'Transaction type', 'Invoice'):
             self.assertNotIn(words, front)
-        self.assertIn('Receipt 1 of 1', reader.pages[1].extract_text())
-        self.assertEqual(form.line(self.gaff.pk).filename, 'lnl-budget-fy27-4521.pdf')
 
 
 class SaveAnswersTests(BudgetFormMixin, FinanceViewTestCase):
@@ -278,6 +282,7 @@ class PageTests(BudgetFormMixin, FinanceViewTestCase):
         response = self.client.get(reverse('finance:fr-detail', args=[self.budget.pk]))
         self.assertContains(response, 'budget-report-form/?budget=%s' % self.budget.pk)
 
+    @mock.patch('finance.frrf.write_weasyprint_pdf', blank_page)
     def test_the_pdfs_need_permission_to_see_receipts(self):
         query = '?budget=%s&format=pdf&line=%s' % (self.budget.pk, self.gaff.pk)
         self.assertEqual(self.client.get(self.url + query).status_code, 403)
@@ -286,6 +291,7 @@ class PageTests(BudgetFormMixin, FinanceViewTestCase):
         self.assertEqual(response['Content-Type'], 'application/pdf')
         self.assertIn('lnl-budget-fy27-4521.pdf', response['Content-Disposition'])
 
+    @mock.patch('finance.frrf.write_weasyprint_pdf', blank_page)
     def test_the_zip_has_one_pdf_a_line_with_spending(self):
         self.grant('view_subledger_receipts')
         page = self.client.get(self.url + '?budget=%s' % self.budget.pk)

@@ -16,8 +16,8 @@ out as a report to check on screen, and :func:`report_form_pdf` as the PDF to
 hand SGA: the breakdown first, then every receipt in number order, each page
 labeled with its number so a reviewer can match the two.
 
-The PDF is drawn with xhtml2pdf and ReportLab rather than WeasyPrint, which the
-invoices use, so that it can be made on any machine the app runs on.
+The breakdown is drawn with WeasyPrint, as the invoices are (``pdfs.views.write_weasyprint_pdf``). The receipt pages
+are drawn with ReportLab and joined to it with pypdf.
 """
 import logging
 import os
@@ -34,11 +34,10 @@ from reportlab.lib.pagesizes import letter
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
-from xhtml2pdf import pisa
 
 from finance.models import ZERO, ParsedTransaction, WorkdayTransaction, money, reference_key
 from finance.suggestions import funding_request_references, is_sga_transfer
-from pdfs.views import link_callback
+from pdfs.views import write_weasyprint_pdf
 
 logger = logging.getLogger(__name__)
 
@@ -456,8 +455,8 @@ def report_form_pdf(form, request=None):
 def with_receipts(template, context, receipts, request=None):
     """ A form for SGA as PDF bytes: ``template`` drawn with ``context``, then each of ``receipts``. """
     html = render_to_string(template, dict(context, generated_on=timezone.localdate()), request=request)
-    front = BytesIO()
-    pisa.CreatePDF(html, dest=front, link_callback=link_callback)
+    front = write_weasyprint_pdf(html, BytesIO(), presentational_hints=True)  # the tables' width attributes
+    front.seek(0)
     writer = PdfWriter()
     writer.append(front)
     for receipt in receipts:

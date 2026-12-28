@@ -2,13 +2,13 @@
 {# The receipts that follow a report form's front page, in number order. Pass ``receipts``. #}
 {% if receipts %}
     <p class="section">Receipts</p>
-    <table repeat="1">
-        <tr>
+    <table>
+        <thead><tr>
             <td class="head" width="15%">Receipt</td>
             <td class="head" width="55%">Paid to</td>
             <td class="head" width="15%">Date</td>
             <td class="head-num" width="15%">Amount</td>
-        </tr>
+        </tr></thead>
         {% for receipt in receipts %}
             <tr>
                 <td class="cell">Receipt {{ receipt.number }}</td>

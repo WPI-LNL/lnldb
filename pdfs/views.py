@@ -261,10 +261,11 @@ def generate_event_bill_pdf(request, event):
     return resp
 
 
-def write_weasyprint_pdf(html, pdf_file):
+def write_weasyprint_pdf(html, pdf_file, presentational_hints=False):
     """
     Draw ``html`` into ``pdf_file`` with WeasyPrint, in the 2025 invoice's font.
-    Finance's multi-bill invoice uses it too.
+    Finance's multi-bill invoice uses it too, and SGA's two forms (``finance.frrf``), whose tables size their columns with
+    ``width`` attributes, which ``presentational_hints`` reads.
     """
     font_config = FontConfiguration()
     font_string = """
@@ -295,7 +296,7 @@ def write_weasyprint_pdf(html, pdf_file):
     HTML(string=html, url_fetcher=url_fetcher, base_url="/").write_pdf(
         pdf_file,
         stylesheets=[CSS(string=font_string, font_config=font_config, url_fetcher=url_fetcher)],
-        font_config=font_config)
+        font_config=font_config, presentational_hints=presentational_hints)
     return pdf_file
 
 
