@@ -13,9 +13,9 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.perms import open_profiles
-from events import documents, groups, reports
+from events import crew, documents, groups, reports
 from events.checkin import last_end
-from events.forms import EventGroupForm, ProgramForm, StepForm
+from events.forms import EventGroupForm, ProgramForm, PullItemForm, StepForm
 from events.models import BaseEvent, EventGroup, EventOccurrence, Program
 from events.workflow import Refused
 from events.states import NOT_OFF, SETTLED, State
@@ -71,6 +71,9 @@ def group(request, id):
     user = request.user
     timeline = groups.history(item, events)
     files, pull_lines = groups.resources(events)
+    own_files = list(item.attachments.select_related('uploaded_by'))
+    keeps_pull = groups.keeps_pull_list(user, item)
+    pull_places = crew.pull_list_by_place(item)
     sees_money = user.has_perm('events.view_event_billing')
     sees_all = groups.sees_all(user, item, events)
     sent = documents.history(item) if sees_money else []
@@ -79,7 +82,10 @@ def group(request, id):
     owing = [duty for duty in reports.missing(over=False, event__group=item) if duty.group]
     return render(request, 'event_group.html', {
         'opens': open_profiles(user, [each.person for each in (*positions, *owing)] + [each.sent_by for each in sent]
-                               + [row['by'] for row in timeline] + [each.uploaded_by for each in files]),
+                               + [row['by'] for row in timeline] + [each.uploaded_by for each in (*files, *own_files)]),
+        'own_files': own_files, 'file_count': len(own_files) + len(files), 'edits_files': groups.edits_files(user, item), 'pull_group': item,
+        'pull_places': pull_places, 'can_pull': keeps_pull,
+        'pull_form': PullItemForm.for_adding(item) if keeps_pull else None,
         'schedule_days': groups.schedule(events), 'timeline': timeline, 'files': files, 'pull_lines': pull_lines,
         'sensitive': user.has_perm('events.event_view_sensitive'),
         'group': item, 'events': events, 'summary': groups.summary(events),

@@ -2392,17 +2392,21 @@ class ReportReminder(models.Model):
 
 
 def attachment_file_name(instance, filename):
-    """Where an attachment is stored: ``eventuploads/<event id>/<random name>``. The name it was uploaded under is
-    kept in ``original_name``."""
-    return '/'.join(['eventuploads', str(instance.event.id), random_file_name(filename)])
+    """Where an attachment is stored: ``eventuploads/<event id>/<random name>``, or ``eventuploads/groups/<group id>/``
+    for a group's. The name it was uploaded under is kept in ``original_name``."""
+    owner = ['groups', str(instance.group_id)] if instance.group_id else [str(instance.event_id)]
+    return '/'.join(['eventuploads', *owner, random_file_name(filename)])
 
 
 class EventAttachment(models.Model):
     """A file on an event, such as a rider, floor plan or audio track, or a link to one kept somewhere else, optionally
-    tagged with the services it is for. ``externally_uploaded`` marks files a client added, from either files page.
+    tagged with the services it is for. ``externally_uploaded`` marks files a client added, from either files page. One
+    on a group instead (``group``) is for all its events, such as the stage plot of a weekend's shows.
 
-    The file is private: ``events:attachment`` sends it, to those who can see the event."""
-    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="attachments")
+    The file is private: ``events:attachment`` sends it, to those who can see the event, and ``events:group-attachment``
+    one on a group, to those who can open the group's page."""
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, null=True, blank=True, related_name="attachments")
+    group = models.ForeignKey(EventGroup, on_delete=models.CASCADE, null=True, blank=True, related_name="attachments")
     for_service = models.ManyToManyField(Service, blank=True, related_name="attachments")
     attachment = PrivateFileField("file", upload_to=attachment_file_name, blank=True)
     link = models.URLField(max_length=500, blank=True, help_text="For something kept in SharePoint or Google Drive.")
@@ -2437,7 +2441,14 @@ class EventAttachment(models.Model):
         return self.attachment.url if self.attachment else self.link
 
     def private_file_url(self):
+        if self.group_id:
+            return reverse('events:group-attachment', args=[self.group_id, self.pk])
         return reverse('events:attachment', args=[self.event_id, self.pk])
+
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=models.Q(event__isnull=False, group__isnull=True) | models.Q(event__isnull=True, group__isnull=False),
+            name='attachment_on_an_event_or_a_group')]
 
 
 delete_files_with_rows(EventAttachment, 'attachment')
@@ -2457,7 +2468,9 @@ class PullItem(models.Model):
     # The arithmetic depends on these, so they are fixed here rather than edited in the admin
     PER = ((WEEK, 'week'), (DAY, 'day'), (RENTAL, 'rental'))
 
-    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='pull_list')
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, null=True, blank=True, related_name='pull_list')
+    #: A group's own pull list, the gear its shared rig needs. Never priced: a group has no charges of its own.
+    group = models.ForeignKey(EventGroup, on_delete=models.CASCADE, null=True, blank=True, related_name='pull_list')
     quantity = models.PositiveSmallIntegerField(default=1)
     item = models.CharField(max_length=128)
     source = models.ForeignKey(Location, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
@@ -2475,6 +2488,9 @@ class PullItem(models.Model):
 
     class Meta:
         ordering = ['pk']
+        constraints = [models.CheckConstraint(
+            condition=models.Q(event__isnull=False, group__isnull=True) | models.Q(event__isnull=True, group__isnull=False),
+            name='pull_item_on_an_event_or_a_group')]
 
     @property
     def still_out(self):

@@ -12,7 +12,7 @@
             {% for row in group.rows %}
                 <li class="lnl-row lnl-pull-item flex-nowrap{% if row.pulled %} is-pulled{% endif %}{% if out_and_back and row.returned %} is-returned{% endif %}">
                     {% if can_pull %}
-                        <form method="post" action="{% url 'events:pull-list-pulled' event.id row.pk %}" class="lnl-pull-form" data-field="pulled">
+                        <form method="post" action="{% if pull_group %}{% url 'events:group-pull-list-pulled' pull_group.pk row.pk %}{% else %}{% url 'events:pull-list-pulled' event.id row.pk %}{% endif %}" class="lnl-pull-form" data-field="pulled">
                             {% csrf_token %}
                             <input type="hidden" name="pulled" value="{{ row.pulled|yesno:'0,1' }}">
                             <button type="submit" class="lnl-pull-tick" aria-pressed="{{ row.pulled|yesno:'true,false' }}">

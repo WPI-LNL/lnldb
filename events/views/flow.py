@@ -625,8 +625,8 @@ def _services_tab(user, event):
 
 
 def _gear_tab(user, event):
-    """The pull list. A rental of LNL's gear has no services: its Gear tab lists what it is charged for instead, going
-    out and coming back."""
+    """The pull list, and the files and gear of its group. A rental of LNL's gear has no services: its Gear tab lists what
+    it is charged for instead, going out and coming back."""
     priced_by_gear = isinstance(event, Event2019) and event.kind.priced_by_gear
     on_crew = crew.on_crew(user, event)
     context = {'priced_by_gear': priced_by_gear, 'out_and_back': priced_by_gear,
@@ -637,6 +637,9 @@ def _gear_tab(user, event):
                'can_pull': on_crew and not event.closed}
     if context['can_pull']:
         context['pull_form'] = PullItemForm.for_adding(event)
+    if event.group_id:  # the group's own, shown on each of its events (docs/plans/group-tabs.md, G7)
+        context['group_files'] = list(event.group.attachments.all())
+        context['group_gear'] = list(event.group.pull_list.select_related('source'))
     return context
 
 

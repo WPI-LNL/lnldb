@@ -18,7 +18,8 @@ from reversion.models import Version
 
 from events import pricing
 from events.crew import join_group
-from events.models import BaseEvent, EventAttachment, EventGroup, LocationRole, PullItem, StatusChange, with_bills
+from events.models import (BaseEvent, EventAttachment, EventGroup, LocationRole, Position, PullItem, StatusChange,
+                           with_bills)
 from events.reports import WHO_OWES
 from events.states import OFF, REVIEWABLE, SETTLED, State
 from events.visibility import can_view, visible_to
@@ -223,6 +224,20 @@ def own_or_visible(user, queryset):
     if user.has_perm('events.edit_event_groups') or user.has_perm('events.view_hidden_event'):
         return queryset
     return queryset.filter(events__in=visible_to(user, BaseEvent.objects.all())).distinct()
+
+
+def edits_files(user, group):
+    """Who may add and remove a group's own files: whoever may change any event's files, and a crew chief on the
+    group's crew, as a chief may on their event."""
+    return user.has_perm('events.event_attachments') or group.positions.filter(
+        person_id=user.pk, tier=Position.CHIEF).exists()
+
+
+def keeps_pull_list(user, group):
+    """Who may change and tick off a group's own pull list: anyone on the group's crew, and whoever may change any
+    event's crew or what clients pay, as on an event (``crew.on_crew``)."""
+    return (user.has_perm('events.assign_positions') or user.has_perm('events.adjust_event_charges')
+            or group.positions.filter(person_id=user.pk).exists())
 
 
 class Part:

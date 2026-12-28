@@ -497,11 +497,20 @@ already, the old one's row goes. Neither level has a status; their pages say whe
 the events its reader can see. It opens for whoever can see one of them, or has ``events.edit_event_groups``. It is in
 tabs drawn like an event page's, one partial each (``partials/_group_tab_*.html``): *Detail* (what the events share and
 the events), *Schedule* (every event's parts, or the event itself, by day: ``groups.schedule``), *Crew* (the crew for
-every event), *Billing* (quotes, estimates, bills and costs from finance), *Reports*, *Resources* (the events' files and
-pull lists, read only, each naming its event: ``groups.resources``) and *History* (the group's saved changes and its
+every event), *Billing* (quotes, estimates, bills and costs from finance), *Reports*, *Resources* (the group's own files and
+pull list, then its events' files and pull lists, read only, each naming its event: ``groups.resources``) and *History* (the group's saved changes and its
 events' status changes, newest first, with officers' notes only for ``events.event_view_sensitive``:
 ``groups.history``). Crew, Billing and Reports are left out for a reader with nothing there
 (``docs/plans/group-tabs.md``).
+
+A group keeps **its own files and pull list**, for all its events, such as the stage plot of a weekend's shows and the
+gear its shared rig needs: ``EventAttachment`` and ``PullItem`` rows with ``group`` set instead of ``event`` (a check
+keeps exactly one). Files are added by whoever may change any event's files or a crew chief on the group's crew
+(``groups.edits_files``), stored under ``eventuploads/groups/<id>/``, and sent by ``events:group-attachment`` to whoever
+can open the group's page. The pull list is kept and ticked off by the group's crew and whoever may change crew or
+charges (``groups.keeps_pull_list``), with the event's pull list views at the group's addresses. Its lines are never
+priced, and nothing that reads an event's gear or price counts them. Both show on each of its events' Resources tab,
+read only, and Duplicate copies them with the files.
 
 With ``events.edit_event_groups``, *Take out* on a program's page takes a group, with its events, or an event outside a
 group out of the program (``groups.leave_program``); an event in a group goes with its group. *Delete* at the foot of the

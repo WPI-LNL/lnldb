@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load lnldb_tags markdown_deux_tags finance_extras %}
+{% load lnldb_tags markdown_deux_tags finance_extras static %}
 
 {% block title %}{{ group }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% if group.program %}<a class="lnl-page-back" href="{{ group.program.get_absolute_url }}">&larr; {{ group.program }}</a>{% elif perms.events.view_events %}<a class="lnl-page-back" href="{% url 'events:programs' %}">&larr; Programs</a>{% else %}<a class="lnl-page-back" href="{% url 'my:events' %}">&larr; My events</a>{% endif %}{% endblock %}
@@ -35,7 +35,7 @@
         {% if positions or assigns %}<li class="nav-item"><a class="nav-link" href="#crew" data-bs-toggle="tab">Crew{% if positions %} <span class="lnl-count">{{ positions|length }}</span>{% endif %}</a></li>{% endif %}
         {% if sends or documents or costs %}<li class="nav-item"><a class="nav-link" href="#billing" data-bs-toggle="tab">Billing</a></li>{% endif %}
         {% if sees_reports or my_report_url %}<li class="nav-item"><a class="nav-link" href="#reports" data-bs-toggle="tab">Reports{% if sees_reports and reports %} <span class="lnl-count">{{ reports|length }}</span>{% endif %}</a></li>{% endif %}
-        <li class="nav-item"><a class="nav-link" href="#files" data-bs-toggle="tab">Resources{% if files %} <span class="lnl-count">{{ files|length }}</span>{% endif %}</a></li>
+        <li class="nav-item"><a class="nav-link" href="#files" data-bs-toggle="tab">Resources{% if file_count %} <span class="lnl-count">{{ file_count }}</span>{% endif %}</a></li>
         <li class="nav-item"><a class="nav-link" href="#history" data-bs-toggle="tab">History</a></li>
     </ul>
     <div class="tab-content">
@@ -48,3 +48,5 @@
         {% include 'partials/_group_tab_history.html' %}
     </div>
 {% endblock %}
+
+{% block extras %}{{ block.super }}{% if can_pull or pull_places %}<script defer src="{% static 'js/pull-list.js' %}"></script>{% endif %}{% endblock %}

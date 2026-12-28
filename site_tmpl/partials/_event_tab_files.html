@@ -2,7 +2,7 @@
 {% load lnldb_tags %}
 {% load permissionif %}
 {% comment %}
-    The event page's Resources tab: its files and its pull list. Drawn by uglydetail.html
+    The event page's Resources tab: its files and its pull list, then its group's own, read only. Drawn by uglydetail.html
     (events.views.flow.viewevent). Needs `event` and `request`, `on_crew`, and what _pull_list.html needs.
 {% endcomment %}
 <div id="files" class="tab-pane">
@@ -39,4 +39,16 @@
     {% if on_crew or pull_places %}
         {% include 'partials/_pull_list.html' with places=pull_places %}
     {% endif %}
+    {% if group_files or group_gear %}{% with group=event.group %}
+        {# The group's own, for all its events: changed only on the group's page #}
+        <div class="lnl-section-head">
+            <h2 class="lnl-section-title">For every event in <a href="{{ group.get_absolute_url }}#files">{{ group }}</a></h2>
+        </div>
+        {% if group_files %}<ul class="list-unstyled">
+            {% for a in group_files %}<li><a href="{{ a.address }}"{% if not a.attachment %} target="_blank" rel="noopener"{% endif %}><i class="bi bi-{% if a.attachment %}download{% else %}box-arrow-up-right{% endif %} me-1" aria-hidden="true"></i>{{ a.file_name }}</a>{% if a.note %} <span class="text-body-secondary">{{ a.note }}</span>{% endif %}</li>{% endfor %}
+        </ul>{% endif %}
+        {% if group_gear %}<ul class="list-unstyled">
+            {% for line in group_gear %}<li>{{ line.quantity }} &times; {{ line.item }}{% if line.source %} <span class="text-body-secondary">from {{ line.source }}</span>{% endif %}{% if line.pulled %} <span class="lnl-tag">Pulled</span>{% endif %}</li>{% endfor %}
+        </ul>{% endif %}
+    {% endwith %}{% endif %}
 </div>

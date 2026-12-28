@@ -1,6 +1,6 @@
 {% load lnldb_tags %}
 {% comment %}
-    An event's pull list on its Resources tab (Gear on a rental), one list for each place the gear is pulled from (events.crew.pull_list_by_place).
+    An event's pull list on its Resources tab (Gear on a rental), or a group's own with pull_group, one list for each place the gear is pulled from (events.crew.pull_list_by_place).
     With can_pull, each line is a button that ticks it off, and a box under the lists adds one (static/js/pull-list.js;
     each still works as a plain form without it). The lists themselves are _pull_list_places.html, which the script
     fetches again (events.views.files.pull_list_now) to show what others have ticked.
@@ -8,16 +8,16 @@
 <div class="lnl-section-head">
     <h2 class="lnl-section-title">Pull list</h2>
     {% if can_pull %}<div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-secondary" href="{% url 'events:pull-list-copy' event.id %}"><i class="bi bi-copy" aria-hidden="true"></i> Copy from another event</a>
-        {% if places and not edits_gear %}<a class="btn btn-outline-primary" href="{% url 'events:pull-list' event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% if out_and_back %}Edit gear and prices{% else %}Edit pull list{% endif %}</a>{% endif %}
+        {% if not pull_group %}<a class="btn btn-outline-secondary" href="{% url 'events:pull-list-copy' event.id %}"><i class="bi bi-copy" aria-hidden="true"></i> Copy from another event</a>{% endif %}
+        {% if places and not edits_gear %}<a class="btn btn-outline-primary" href="{% if pull_group %}{% url 'events:group-pull-list' pull_group.pk %}{% else %}{% url 'events:pull-list' event.id %}{% endif %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% if out_and_back %}Edit gear and prices{% else %}Edit pull list{% endif %}</a>{% endif %}
     </div>{% endif %}
 </div>
 <p class="visually-hidden" role="status" data-pull-said></p>
-<div data-pull-list="{% url 'events:pull-list-now' event.id %}">
+<div data-pull-list="{% if pull_group %}{% url 'events:group-pull-list-now' pull_group.pk %}{% else %}{% url 'events:pull-list-now' event.id %}{% endif %}">
     {% include 'partials/_pull_list_places.html' %}
 </div>
 {% if can_pull %}
-    <form method="post" action="{% url 'events:pull-list-add' event.id %}" class="lnl-pull-add">
+    <form method="post" action="{% if pull_group %}{% url 'events:group-pull-list-add' pull_group.pk %}{% else %}{% url 'events:pull-list-add' event.id %}{% endif %}" class="lnl-pull-add">
         {% csrf_token %}
         <label class="visually-hidden" for="{{ pull_form.quantity.id_for_label }}">How many</label>
         {{ pull_form.quantity }}
