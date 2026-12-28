@@ -9,12 +9,13 @@ from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
 
-from finance.models import Billing
+from finance.models import Billing, MultiBilling
 from .. import cal, copying, crew, documents, groups, interest, perms, reports, surveys
 from ..charts import SurveyChart
 from ..edits import tell_of_edit
 from ..models import (BaseEvent, CrewSignup, Document, EventGroup, EventKind, Hours, Position, PositionInterest,
                       SurveyAnswer, SurveyQuestion, SurveyResponse)
+from ..states import State
 from .generators import LeadFactory, crew_row
 from .test_page_queries import GrowingPages, org, person
 
@@ -159,6 +160,17 @@ class LoadedOnce(GrowingPages):
             reports.is_chief(lead, about)
             crew.on_crew(hand, about)
             reports.may_note(typed, about)
+
+    def test_the_event_page_reads_what_a_multi_bill_covers_once(self):
+        """ The next step, the billing box and the bill's name all go by its events. """
+        self.allow('view_events', 'view_event_billing', 'bill_event')
+        event = self.over()
+        BaseEvent.objects.filter(pk=event.pk).update(state=State.REVIEWED)
+        MultiBilling.objects.create(date_billed=event.datetime_end.date(), amount=10).events.add(event, self.over())
+        with CaptureQueriesContext(connection) as queries:
+            self.assertOk(self.client.get(event.get_absolute_url()))
+        self.assertEqual(sum('multibilling_id' in query['sql'].split('WHERE')[-1] and 'datetime_start' in query['sql']
+                             for query in queries), 1)
 
     def test_the_survey_charts_share_one_read_of_the_questions(self):
         question = SurveyQuestion.objects.create(text='How was it?', area=SurveyQuestion.Area.choices[0][0])

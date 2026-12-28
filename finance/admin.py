@@ -31,7 +31,7 @@ from django.utils.html import format_html
 from mptt.admin import MPTTModelAdmin
 
 from events.admin import SeesAllOfAnEvent, bill_page
-from events.models import Event2019, Organization
+from events.models import BaseEvent, Event2019, Organization
 from finance.importers import COLUMN_ALIASES
 from finance.locks import locks_books
 from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCategory, ColumnAlias, FinanceSettings,
@@ -799,6 +799,11 @@ class MultiBillingAdmin(BillAdmin):
     goes_back_with = ('charges',)
     fieldsets = ((None, {'fields': ('name', 'description', 'org', 'events', 'attach_event_invoices', 'amount',
                                     'date_billed')}), BillAdmin.SENT, BillAdmin.CHARGED)
+
+    def get_queryset(self, request):
+        """ With each bill's events, which name a bill that has no name of its own. """
+        return super().get_queryset(request).prefetch_related(
+            models.Prefetch('events', BaseEvent.objects.non_polymorphic()))
 
     def go_back(self, request, version):
         """ The bill's total is of the charges it had then, so one added since goes. """

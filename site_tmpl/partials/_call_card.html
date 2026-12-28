@@ -24,7 +24,7 @@
         <ul class="list-unstyled small text-warning-emphasis mb-0 px-3 py-2">{% for warning in c.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
     {% endif %}
     {% if c.picture or c.services or c.choices or c.parts %}<div class="card-body lnl-call-card-body">
-        {% if c.picture %}<img class="lnl-call-picture" src="{{ c.picture.url }}" alt="">{% endif %}
+        {% if c.picture %}<img class="lnl-call-picture" src="{{ c.picture.url }}" alt="" loading="lazy">{% endif %}
         <div>
             {% if c.parts %}
                 <ul class="list-unstyled small mb-2">{% for part in c.parts %}<li>{{ part }}</li>{% endfor %}</ul>

@@ -6,7 +6,8 @@ is the price lists themselves, so no menu at the top narrows it.
 """
 from collections import Counter, defaultdict
 from decimal import Decimal
-from typing import NamedTuple
+
+from django.utils.functional import cached_property
 
 from events.models import Category, Discount, Fee, Pricelist, ServicePrice
 from finance.activity import DISCOUNT, FEE as FEES
@@ -37,10 +38,21 @@ NOTES = (
 )
 
 
-class Loaded(NamedTuple):
-    """What the tab reads: the shows, and the service categories as ``{id: name}``."""
-    work: list
-    categories: dict
+class Loaded:
+    """What the tab reads, each part once, when a chart first asks: the price lists' own file needs no show."""
+
+    def __init__(self, ask):
+        self.ask = ask
+
+    @cached_property
+    def work(self):
+        """The shows of the years asked for and the last two, all with their prices."""
+        return charts.load(self.ask, priced=True, clients=False)
+
+    @cached_property
+    def categories(self):
+        """The service categories, as ``{id: name}``."""
+        return _categories()
 
 
 def selects(ask):
@@ -48,8 +60,8 @@ def selects(ask):
 
 
 def load(ask):
-    """The shows of the years asked for and the last two, all with their prices."""
-    return Loaded(charts.load(ask, priced=True, clients=False), _categories())
+    """What the tab reads (``Loaded``). Nothing is read until a chart asks."""
+    return Loaded(ask)
 
 
 def _categories():

@@ -135,10 +135,52 @@ class DeckTests(DeckCase):
         self.assertNotContains(self.client.get(reverse('events:decks')), 'GBM Jan 28')
         SlideDeck.objects.filter(pk=self.deck.pk).update(shared=True)
         self.assertNotContains(self.client.get(page), 'Hidden')
-        response = self.client.get(reverse('events:deck-slide-png', args=[shown_slide.pk]))
+        response = self.client.get(reverse('events:deck-slide-image', args=[shown_slide.pk]))
         self.assertEqual(Image.open(io.BytesIO(response.content)).size, (1920, 1080))
-        self.assertOk(self.client.get(reverse('events:deck-slide-png', args=[hidden.pk])), 404)
+        self.assertOk(self.client.get(reverse('events:deck-slide-image', args=[hidden.pk])), 404)
         self.assertOk(self.client.get(reverse('events:deck-zip', args=[self.deck.pk])), 403)
+
+    def test_a_deck_asks_no_more_for_more_slides(self):
+        def add(number):
+            for _ in range(number):
+                event = self.show('Concert', services=[self.sound])
+                crew_row(event=event, tier=Position.CHIEF, departments=[self.sound], person=self.user)
+                group = EventGroup.objects.create(name='Fest')
+                self.show('Fest night', group=group, services=[self.lights])
+                for slide in (decks.add(self.deck, event=event), decks.add(self.deck, group=group)):
+                    slide.list_parts = True
+                    slide.save()
+        self.assertQueriesHold(self.deck.get_absolute_url(), add)
+        self.assertQueriesHold(reverse('events:decks'), lambda number: [
+            SlideDeck.objects.create(title='GBM', made_by=self.user) for _ in range(number)])
+
+    def test_a_slide_is_sent_again_only_when_it_says_something_new_and_to_who_may_see_it(self):
+        event = self.show('Concert')
+        page = reverse('events:deck-slide-image', args=[decks.add(self.deck, event=event).pk])
+        first = self.client.get(page)
+        kept = {'if-none-match': first['ETag']}
+        self.assertOk(self.client.get(page, headers=kept), 304)
+        event.event_name = 'Gala'
+        event.save()
+        again = self.client.get(page, headers=kept)
+        self.assertOk(again)
+        self.assertNotEqual(again.content, first.content)
+        self.user.user_permissions.remove(Permission.objects.get(codename='make_slide_decks'))
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+        self.assertOk(self.client.get(page, headers={'if-none-match': again['ETag']}), 404)
+
+    def test_an_uploaded_picture_is_kept_small(self):
+        event = self.show('Concert')
+        page, big = reverse('events:picture-edit', args=[event.pk]), io.BytesIO()
+        Image.new('RGB', (3000, 1500), 'teal').save(big, 'BMP')
+        self.assertContains(self.client.post(page, {'picture': SimpleUploadedFile('stage.bmp', big.getvalue())}),
+                            'Use a JPEG, PNG, WebP or GIF picture.')
+        big = io.BytesIO()
+        Image.new('RGB', (3000, 1500), 'teal').save(big, 'JPEG')
+        self.client.post(page, {'picture': SimpleUploadedFile('stage.jpg', big.getvalue())})
+        event.refresh_from_db()
+        with event.picture.open('rb') as kept:
+            self.assertEqual((Image.open(kept).format, Image.open(kept).size), ('WEBP', (1600, 800)))
 
     def test_what_exec_is_warned_of(self):
         group = EventGroup.objects.create(name='Fest')

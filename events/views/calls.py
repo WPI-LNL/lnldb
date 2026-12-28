@@ -53,9 +53,8 @@ def call(request, id):
     item = get_object_or_404(CrewCall, pk=id)
     if not request.user.has_perm(MAKES):
         return HttpResponseRedirect(reverse('events:call-answer', args=[item.pk]))
-    options = item.options.select_related('event__location', 'group__location').prefetch_related('event__org')
     return render(request, 'crew_call.html', {
-        'call': item, 'cards': [calls.card(option) for option in options], 'moves': calls.MOVES[item.state],
+        'call': item, 'cards': [calls.card(option) for option in calls.load(item.options.all())], 'moves': calls.MOVES[item.state],
         'questions': item.questions.all(), 'answers': item.answers.count()})
 
 
@@ -160,7 +159,6 @@ def call_delete(request, id):
     return HttpResponseRedirect(reverse('events:calls'))
 
 
-
 @login_required
 def answer(request, id):
     """A call as members see it: the cards they can see, and, while it is open, their answer, which they change until
@@ -168,8 +166,7 @@ def answer(request, id):
     item = get_object_or_404(CrewCall, pk=id)
     if not calls.can_read(request.user, item):
         raise Http404  # a draft, or one closed, is not for members
-    options = calls.shown(item.options.select_related('event__location', 'group__location')
-                          .prefetch_related('event__org', 'questions', 'choices'))
+    options = calls.shown(calls.load(item.options.prefetch_related('questions')))
     mine = CallAnswer.objects.filter(call=item, person=request.user).first()
     answers = calls.may_answer(request.user, item)
     form = CallAnswerForm(request.POST if request.method == 'POST' else None, call=item, options=options, answer=mine)
@@ -223,7 +220,7 @@ def answers(request, id):
                 messages.error(request, str(refusal))
         return HttpResponseRedirect(reverse('events:call-answers', args=[item.pk]) + '#option-%d' % choice.option_id)
     cards = []
-    for option in item.options.select_related('event__location', 'group__location').prefetch_related('event__org'):
+    for option in calls.load(item.options.all(), 'positions__person', 'positions__areas'):
         card = calls.card(option)
         card['picks'] = [(choice, by_choice.get(choice.pk, []), calls.holders(choice)) for choice in card['choices']]
         card['gives'] = request.user.has_perm('events.assign_positions', option.event) if option.event_id \

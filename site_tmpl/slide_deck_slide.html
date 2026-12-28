@@ -11,7 +11,7 @@
 {% block page_sub %}<a href="{{ item.get_absolute_url }}">Open the {% if slide.group_id %}group{% else %}event{% endif %}</a>{% endblock %}
 
 {% block page %}
-    <img class="lnl-slide lnl-slide-preview mb-3" src="{% url 'events:deck-slide-png' slide.pk %}" alt="{{ slide }} as it is drawn now" width="1920" height="1080">
+    <img class="lnl-slide lnl-slide-preview mb-3" src="{% url 'events:deck-slide-image' slide.pk %}" alt="{{ slide }} as it is drawn now" width="1920" height="1080">
     <form method="post" enctype="multipart/form-data" class="lnl-form-page">
         {% csrf_token %}
         <section class="lnl-section">

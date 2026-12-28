@@ -31,7 +31,7 @@
         {% if makes %}
             {% for slide, warnings, mark, stale in rows %}
                 <section class="lnl-deck-slide" id="slide-{{ slide.pk }}">
-                    {% if slide.event_id or slide.group_id %}<img class="lnl-slide" src="{% url 'events:deck-slide-png' slide.pk %}?v={{ deck.changed_on|date:'U' }}" alt="{{ slide }}" loading="lazy" width="1920" height="1080">{% endif %}
+                    {% if slide.event_id or slide.group_id %}<img class="lnl-slide" src="{% url 'events:deck-slide-image' slide.pk %}" alt="{{ slide }}" loading="lazy" width="1920" height="1080">{% endif %}
                     <div class="lnl-slide-tools">
                         <div>
                             <strong>{{ forloop.counter }}. {{ slide }}</strong>{% if mark %} <span class="lnl-tag lnl-tag-warn">{{ mark }}</span>{% endif %}
@@ -54,7 +54,7 @@
             {% endfor %}
         {% else %}
             {% for slide in slides %}
-                <img class="lnl-slide" src="{% url 'events:deck-slide-png' slide.pk %}?v={{ deck.changed_on|date:'U' }}" alt="{{ slide }}" loading="lazy" width="1920" height="1080">
+                <img class="lnl-slide" src="{% url 'events:deck-slide-image' slide.pk %}" alt="{{ slide }}" loading="lazy" width="1920" height="1080">
             {% empty %}
                 <p class="lnl-empty">No slides in this deck.</p>
             {% endfor %}

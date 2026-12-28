@@ -609,6 +609,12 @@ CACHES = {
         'LOCATION': 'lnldb-cache' if TESTING else 'lnldb-tries',
         'OPTIONS': {'MAX_ENTRIES': 50000},
     },
+    # The GBM slides as drawn (events/slides.py), up to half a megabyte each, so only a few decks' worth.
+    'slides': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'lnldb-slides',
+        'OPTIONS': {'MAX_ENTRIES': 60},
+    },
 }
 
 MPTT_ADMIN_LEVEL_INDENT = 20

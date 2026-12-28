@@ -102,7 +102,7 @@ class UnpaidBill:
         return org.retname if org else ''
 
 
-def event_paid_days(event_ids):
+def event_paid_days(event_ids, latest=None):
     """
     ``{event pk: day}`` the day each of these events stopped waiting for its
     payment, leaving out those still waiting.
@@ -112,7 +112,8 @@ def event_paid_days(event_ids):
     the day it was marked *No bill needed* or closed, whichever came first. A
     bill is marked paid on the day the last of its money reached Workday, so the
     cost and the payment covering it land in the fund together. A declined
-    event never waits at all.
+    event never waits at all. ``latest`` is their :func:`~finance.calculators.latest_bills`,
+    when the caller has it.
     """
     from events.models import BaseEvent, StatusChange
     from finance.calculators import latest_bills
@@ -121,7 +122,7 @@ def event_paid_days(event_ids):
     if not ids:
         return {}
     days = defaultdict(list)
-    for event, bill in latest_bills(ids).items():
+    for event, bill in (latest_bills(ids) if latest is None else latest).items():
         if bill.date_paid:
             days[event].append(bill.date_paid)
     for event, decided_on in NoBillNeeded.objects.filter(event__in=ids).values_list('event', 'decided_on'):
@@ -167,6 +168,8 @@ class Books:
     def __init__(self, prices=None):
         #: A :class:`finance.activity.Prices` to share with the rest of the page.
         self.prices = prices
+        #: ``{event pk: BilledEvent}``: what :meth:`billed_events` has loaded so far.
+        self._billed = {}
         self.start = books_start_date()
         self.accounts = list(PartitionCode.objects.order_by('code'))
         self.funds = {fund.pk: fund for fund in FundSource.objects.select_related('account')}
@@ -422,12 +425,28 @@ class Books:
         return source is not None and source.account is not None and source.account.code == code
 
     # -- bills ----------------------------------------------------------------
+    @cached_property
+    def _bills(self):
+        """ ``({event pk: its latest bill}, {event pk: the day it stopped waiting})`` for :meth:`billed_events`. """
+        from events.models import BaseEvent
+        from finance.calculators import latest_bills
+
+        ids = list(BaseEvent.objects
+                   .filter(Q(billings__isnull=False) | Q(multibillings__isnull=False),
+                           # A canceled event whose costs were billed is owed for like any other.
+                           ~Q(state__in=OFF),
+                           started_between(self.start), kind__counts_in_stats=True)
+                   .values_list('pk', flat=True).distinct())
+        latest = latest_bills(ids)
+        return latest, event_paid_days(ids, latest)
+
     def billed_events(self, day):
         """
-        A :data:`BilledEvent` for every event billed since the books started
-        and still waiting for its payment at the end of ``day``. The paid
-        ones, nearly all of them, are dropped before anything about them is
-        loaded.
+        A :data:`BilledEvent` for every event billed by ``day`` since the
+        books started and still waiting for its payment at the end of it. The
+        paid ones, nearly all of them, and those billed later are dropped
+        before anything about them is loaded, and each is loaded once however
+        many days are asked about.
 
         The billed figure is :func:`~finance.calculators.event_billed`'s, a
         multi-bill shared out by price, so it is the bill the Owed to LNL
@@ -435,23 +454,18 @@ class Books:
         canceled ones, unless their costs were billed, and events before the
         books start, whose payments were never imported.
         """
-        from events.models import BaseEvent
         from finance.activity import Prices
         from finance.calculators import (_event_queryset, event_billed, latest_bill, multibill_income,
                                          price_multibilled)
 
         if self.start is None:
             return []
-        ids = list(BaseEvent.objects
-                   .filter(Q(billings__isnull=False) | Q(multibillings__isnull=False),
-                           # A canceled event whose costs were billed is owed for like any other.
-                           ~Q(state__in=OFF),
-                           started_between(self.start), kind__counts_in_stats=True)
-                   .values_list('pk', flat=True).distinct())
-        stopped = event_paid_days(ids)
-        ids = [pk for pk in ids if stopped.get(pk) is None or stopped[pk] > day]
+        latest, stopped = self._bills
+        waiting = [pk for pk, bill in latest.items()
+                   if bill.date_billed <= day and (stopped.get(pk) is None or stopped[pk] > day)]
+        ids = [pk for pk in waiting if pk not in self._billed]
         if not ids:
-            return []
+            return [self._billed[pk] for pk in waiting]
         payments = defaultdict(list)
         settled = ParsedTransaction.objects.revenue().filter(parent_transaction__isnull=False)
         for event, date, amount in (settled.filter(linked_event_id__in=ids)
@@ -461,7 +475,7 @@ class Books:
         events = list(_event_queryset().filter(pk__in=ids)
                       .prefetch_related('billings__billingemail_set', 'multibillings__multibillingemail_set'))
         # One price for each event, however many bills share out by them.
-        cache, out = {'prices': Prices() if self.prices is None else self.prices}, []
+        cache = {'prices': Prices() if self.prices is None else self.prices}
         price_multibilled(events, cache['prices'])
         # A multi-bill's payment counts toward each event by its share.
         for entry, event, share in multibill_income(
@@ -469,9 +483,9 @@ class Books:
             payments[event.pk].append((entry.effective_date, share))
         for event in events:
             billed, _ = event_billed(event, cache)
-            out.append(BilledEvent(event, latest_bill(event), billed, stopped.get(event.pk),
-                                   payments.get(event.pk, [])))
-        return out
+            self._billed[event.pk] = BilledEvent(event, latest_bill(event), billed, stopped.get(event.pk),
+                                                 payments.get(event.pk, []))
+        return [self._billed[pk] for pk in waiting if pk in self._billed]
 
     def billed_unpaid(self, code, day):
         """
@@ -491,8 +505,7 @@ class Books:
             return []
         from finance.calculators import multibill_owed
 
-        items = [item for item in self.billed_events(day)
-                 if item.bill is not None and item.billed is not None and item.bill.date_billed <= day]
+        items = [item for item in self.billed_events(day) if item.billed is not None]
         shared = multibill_owed({item.bill.pk: item.bill for item in items if isinstance(item.bill, MultiBilling)}.values(),
                                 {} if self.prices is None else {'prices': self.prices}, day)
         out = []

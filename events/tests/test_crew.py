@@ -901,6 +901,17 @@ class TypedHoursTests(Categories, ViewTestCase):
         self.assertQueriesHold(reverse('events:add-bulk-crew', args=[event.pk]), add)
         self.assertQueriesHold(reverse('events:chiefs', args=[event.pk]), add)
 
+    def test_the_hours_table_reads_its_departments_once(self):
+        event = on_now()
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'edit_event_hours')))
+
+        def add(n):
+            for number in range(n):
+                department = Category.objects.create(name='Department %d' % Category.objects.count())
+                event.serviceinstance_set.create(service=ServiceFactory.create(category=department))
+                Hours.objects.create(event=event, user=person(), category=department, hours=2)
+        self.assertQueriesHold(reverse('events:add-bulk-crew', args=[event.pk]), add)
+
     def test_a_table_of_hours_works_out_what_its_rows_share_once(self):
         """ What hours can go under, and the hours the event has already, which every row is checked against. """
         event = on_now()

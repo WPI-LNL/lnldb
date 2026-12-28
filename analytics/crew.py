@@ -13,7 +13,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, Min, OuterRef
 from django.utils import timezone
 from django.utils.functional import cached_property
 
@@ -211,13 +211,10 @@ def _load_hours(in_years, here):
 
 def _first_chief():
     """The day each person was first crew chief: ``{person: day}``."""
-    found = {}
     chiefs = Position.objects.filter(tier=Position.CHIEF, person__isnull=False, event__isnull=False,
                                      event__datetime_start__lte=timezone.now()).order_by()
-    for person, start in chiefs.values_list('person', 'event__datetime_start'):
-        day = day_of(start)
-        found[person] = min(day, found.get(person, day))
-    return found
+    return {person: day_of(first) for person, first in
+            chiefs.values_list('person').annotate(Min('event__datetime_start'))}
 
 
 def _needed_crew(first, last, narrowed):

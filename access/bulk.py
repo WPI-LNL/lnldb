@@ -14,6 +14,7 @@ import openpyxl
 import reversion
 from django.core.files.base import ContentFile
 from django.db import transaction
+from django.db.models import prefetch_related_objects
 from django.utils import timezone
 from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.cell.text import InlineFont
@@ -105,6 +106,8 @@ def make(rows, user):
         line.request = request
     RequestLine.objects.bulk_create(lines)
     if reversion.is_active():  # saved before its lines were; its history holds them, so the admin can bring it back
+        # Its history names each line's person and level: read them all at once
+        prefetch_related_objects([request], 'lines__access__person', 'lines__access__level')
         reversion.add_to_revision(request)
     for row in rows:
         row.status = SENDING[row.status]

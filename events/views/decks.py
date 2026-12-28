@@ -5,12 +5,14 @@ shared decks. The rules are in ``events/decks.py``, the drawing in ``events/slid
 The picture of an event or a group, which call cards and slides show, is set and sent here too.
 """
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils.cache import get_conditional_response
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
@@ -68,7 +70,7 @@ def deck(request, id):
             drawn = decks.slide(slide)
             stale = decks.hidden_changes(slide)
             notes = decks.warnings(slide, items) + stale
-            if not drawing.fits(drawn):
+            if not drawing.fits(drawn, decks.fingerprint(drawn)):
                 notes.append("Doesn't fit, even with smaller type: the bottom is cut off. Leave something off.")
             mark = _download_mark(item, slide, drawn)
             changed += bool(mark)
@@ -160,7 +162,9 @@ def deck_zip(request, id):
 
 def _slide_or_404(user, id):
     """A slide someone may see: exec any, members one of a shared deck whose event they can see."""
-    slide = get_object_or_404(DeckSlide.objects.select_related('deck', 'event', 'group'), pk=id)
+    slide = next(iter(decks.load(DeckSlide.objects.select_related('deck').filter(pk=id))), None)
+    if slide is None:
+        raise Http404
     if not decks.can_read(user, slide.deck) or decks.item_of(slide) is None:
         raise Http404
     if not user.has_perm(MAKES) and not decks.members_see(decks.item_of(slide)):
@@ -169,10 +173,18 @@ def _slide_or_404(user, id):
 
 
 @login_required
-def slide_png(request, id):
-    """One slide as a picture. Chiefs are named as in the whole deck, so two Sams stay told apart."""
-    slide = _slide_or_404(request.user, id)
-    return HttpResponse(drawing.draw(decks.slide(slide)), content_type='image/png')
+def slide_image(request, id):
+    """One slide as a picture. A browser keeps it but asks each time, so it is checked again who may see it and sent
+    again only when the slide, or the code that draws it, has changed."""
+    drawn = decks.slide(_slide_or_404(request.user, id))
+    mark = decks.fingerprint(drawn)
+    etag = '"%s-%s"' % (mark, settings.GIT_RELEASE[:12])
+    response = get_conditional_response(request, etag=etag)
+    if response is None:
+        data, kind = drawing.for_page(drawn, mark)
+        response = HttpResponse(data, content_type=kind, headers={'ETag': etag})
+    response['Cache-Control'] = 'private, no-cache'
+    return response
 
 
 @login_required

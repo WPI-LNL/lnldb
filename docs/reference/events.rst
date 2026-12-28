@@ -293,7 +293,8 @@ clears that time. Only a draft can be deleted. A card warns exec when members ca
 their view of the call), when it isn't confirmed or is called off, and when it has nothing to tick. The picture is the event's or the
 group's (``Event2019.picture``, ``EventGroup.picture``; migration 0103 moved the cards' pictures there), set from the
 card or from the event's or the group's *More* menu by whoever makes calls or decks, copied by Duplicate, and
-kept as a private file under ``eventuploads/pictures/``. The site sends nothing about a call.
+kept as a private file under ``eventuploads/pictures/``, shrunk to fit 1600x1600 and saved as WebP
+(``data.images.PrivatePictureField``). The site sends nothing about a call.
 
 Members (``events.view_events``) find published and open calls in the same list and read them; a card whose event, or
 all of whose group's events, they can't see is left off. While a call is open, those who may be a crew chief
@@ -342,7 +343,10 @@ Slides (``events/slides.py``) are 1920 by 1080 pictures drawn with Pillow in the
 (Pillow's own font has no accents or dashes); a slide too full for its
 normal sizes is drawn with smaller type, step by step, down to 70%, and only then stops at the bottom. The deck page
 shows them one under another and full screen one to a screen. Exec downloads a zip of numbered PNGs to paste into the
-meeting's PowerPoint. Members see a deck once it is shared, without the slides of events they can't see.
+meeting's PowerPoint. On a page a slide with a picture is a JPEG, a third of the size. A browser asks for each slide
+again every time, so who may see it is checked every time, and is sent it only when what it says has changed; the server
+keeps the ones it drew for an hour, by what they say (``decks.fingerprint``). A page of cards or slides reads its events
+all at once (``calls.load``, ``decks.load``). Members see a deck once it is shared, without the slides of events they can't see.
 
 Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that need a chief, saying
 which departments ("no Sound chief"): films to the Head Projectionist's list, the rest to the VP list. An event is listed each day until it has the chiefs it needs.

@@ -32,6 +32,7 @@ from easymde.widgets import EasyMDEEditor
 from accounts.lookups import load_picked
 from data.forms import (DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, LinesInlineFormSet,
                         SavedLinesFirst, Section, SplitDateTimeField, form_footer)
+from data.images import a_picture_we_keep
 from data.since_opened import SinceOpened, mark
 from data.templatetags.lnldb_tags import format_range
 from events.fields import GroupedModelChoiceField, WorkdayFundField, keep_fund
@@ -1391,7 +1392,9 @@ class MKHoursForm(forms.ModelForm):
         self.fields['service'].queryset = services
         if categories is not None:
             # The same ones check-out offers, and the one the row has already, so old hours can always be saved again.
-            self.fields['category'].queryset = Category.objects.filter(Q(pk__in=categories) | Q(pk=self.instance.category_id))
+            # Rows that offer the same ones ask the same query, which the table asks once (share_choices).
+            self.fields['category'].queryset = Category.objects.filter(
+                pk__in=sorted({*categories, self.instance.category_id} - {None}))
 
     @staticmethod
     def offered(event):
@@ -2537,6 +2540,13 @@ class CallOptionForm(forms.ModelForm):
         self.helper.form_tag = False
         self.helper.include_media = False
 
+    def clean_picture(self):
+        picture = self.cleaned_data['picture']
+        if picture and 'picture' in self.changed_data:
+            self.item.picture = picture
+            a_picture_we_keep(self.item.picture)
+        return picture
+
     def save(self, commit=True):
         option = super().save(commit)
         if 'picture' in self.changed_data:
@@ -2631,8 +2641,8 @@ class CallAnswerForm(forms.Form):
         cleaned = super().clean()
         for option in self.options:
             if cleaned.get('o%d' % option.pk):
-                for question in option.questions.filter(required=True):
-                    if not cleaned.get('q%d' % question.pk):
+                for question in option.questions.all():
+                    if question.required and not cleaned.get('q%d' % question.pk):
                         self.add_error('q%d' % question.pk, "Answer this for %s, or untick it." % option)
         return cleaned
 
@@ -2645,10 +2655,12 @@ class CallAnswerForm(forms.Form):
             answer.save()  # it was changed now
             questions = list(self.call.questions.all()) + [
                 question for option in self.options for question in option.questions.all()]
+            said = {reply.question_id: reply.text for reply in answer.replies.all()}
             for question in questions:
                 value = self.cleaned_data.get('q%d' % question.pk) or ''
-                CallReply.objects.update_or_create(answer=answer, question=question, defaults={
-                    'text': '\n'.join(value) if isinstance(value, list) else value})
+                text = '\n'.join(value) if isinstance(value, list) else value
+                if said.get(question.pk) != text:
+                    CallReply.objects.update_or_create(answer=answer, question=question, defaults={'text': text})
             for option in self.options:
                 ticked = self.cleaned_data.get('o%d' % option.pk)
                 if not ticked:

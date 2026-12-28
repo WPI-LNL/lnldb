@@ -679,23 +679,15 @@ class EventRowsTests(ViewTestCase):
         self.assertEqual(len(files), 1)
         self.assertNotIn('JOIN', files[0])
 
-    def test_a_row_with_a_person_asks_only_who_they_are(self):
-        """ The box shows the name of who is picked, which is the one look-up a row. The crew is only shown. """
-        def asked():
-            with CaptureQueriesContext(connection) as queries:
-                self.assertOk(self.client.get(self.url))
-            return len(queries)
-
+    def test_a_row_with_a_person_asks_nothing_more(self):
+        """ The box shows the name of who is picked, who came with the row. The crew is only shown. """
         def add(many):
             for _ in range(many):
-                someone = UserFactory.create()
+                someone = UserFactory.create(first_name='Robin', last_name='Sample')
                 Hours.objects.create(event=self.event, user=someone, hours=2)
                 crew_row(event=self.event, person=someone)
-        add(2)
-        asked()  # the first look fills Django's own caches
-        two = asked()
-        add(3)
-        self.assertEqual(asked() - two, 3)
+        self.assertQueriesHold(self.url, add)
+        self.assertContains(self.client.get(self.url), 'selected>Robin Sample</option>', count=5)
 
     def test_people_are_picked_by_typing_on_a_client_a_transfer_and_a_2012_events_crew(self):
         owner, member = UserFactory.create(), UserFactory.create()

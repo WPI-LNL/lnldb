@@ -368,6 +368,27 @@ class ChoosingTests(ViewTestCase):
             for words in ('Canceled', 'Not confirmed yet'):
                 (self.assertContains if words == said else self.assertNotContains)(response, words)
 
+    def test_the_pages_ask_no_more_for_more_cards_and_answers(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='make_crew_calls'))
+        self.user.groups.add(Group.objects.get(name='Active'))
+        for status in (CrewCall.PUBLISHED, CrewCall.OPEN):
+            calls.move(self.call, status)
+
+        def add(number):
+            for _ in range(number):
+                event = self.show('Another')
+                crew_row(event=event, tier=Position.CHIEF, departments=[self.sound], person=self.member)
+                group = EventGroup.objects.create(name='Fest')
+                self.show('Fest night', group=group)
+                person = UserFactory.create()
+                for option in (calls.add(self.call, event=event), calls.add(self.call, group=group)):
+                    self.answer(person, option.choices.get(), 'Yes')
+        for name in ('call', 'call-answers', 'call-answer'):
+            with self.subTest(name):
+                self.assertQueriesHold(reverse('events:' + name, args=[self.call.pk]), add)
+        self.assertQueriesHold(reverse('events:calls'), lambda number: [
+            calls.add(calls.start(self.user, CrewCall(title='D term')), event=self.event) for _ in range(number)])
+
     def test_the_page_and_who_sees_it(self):
         response = self.client.get(self.page)
         self.assertContains(response, 'Did it last year')

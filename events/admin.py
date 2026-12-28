@@ -9,6 +9,7 @@ import re
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.widgets import AutocompleteSelect
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Count, Max, Min, OuterRef, Q, Subquery, TextField
@@ -109,12 +110,38 @@ class EventAttachmentInline(Rows):
         return super().get_queryset(request).prefetch_related('for_service')
 
 
+class RowPicker(AutocompleteSelect):
+    """A picker in a table of rows. Django's asks the database for each row's own choice, which came with the row."""
+    row = None
+
+    def optgroups(self, name, value, attr=None):
+        if self.row is None or value != [str(getattr(self.row, self.field.attname))]:
+            return super().optgroups(name, value, attr)
+        blank = [] if self.is_required else [self.create_option(name, '', '', False, 0)]
+        return [(None, [*blank, self.create_option(name, value[0], str(getattr(self.row, self.field.name)), True, 1)], 0)]
+
+
+class HourRows(forms.BaseInlineFormSet):
+    """Gives each row's picker the row it is in (``RowPicker``)."""
+
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        if 'user' in form.fields:
+            form.fields['user'].widget.row = form.instance
+
+
 class EventHoursInline(Rows):
     model = models.Hours
+    formset = HourRows
     classes = ('untitled',)
     autocomplete_fields = raw_id_fields = ('user',)
     menus = ('category', 'service')
     named_after = ('event', 'user')
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name in self.get_autocomplete_fields(request):
+            kwargs['widget'] = RowPicker(db_field, self.admin_site, using=kwargs.get('using'))
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 #: Shown on an event's fees and discounts, and set only by ``events/pricing.py``.

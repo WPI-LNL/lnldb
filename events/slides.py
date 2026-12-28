@@ -7,6 +7,8 @@ import io
 import zipfile
 from pathlib import Path
 
+from django.conf import settings
+from django.core.cache import cache, caches
 from django.utils.text import slugify
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
@@ -135,22 +137,50 @@ def _layout(slide, photo, scale):
     return image, out.full
 
 
-def draw(slide):
-    """One slide as a PNG, in bytes, with its type made smaller step by step until everything fits (``SCALES``); past
-    the smallest it stops at the bottom."""
+def _drawn(slide):
+    """One slide with its type made smaller step by step until everything fits (``SCALES``); past the smallest it stops
+    at the bottom."""
     photo = _picture(slide['picture'])
     for scale in SCALES:
         image, full = _layout(slide, photo, scale)
         if not full:
             break
+    return image
+
+
+def draw(slide):
+    """One slide as a PNG, in bytes, to paste into PowerPoint."""
     buffer = io.BytesIO()
-    image.save(buffer, 'PNG')
+    _drawn(slide).save(buffer, 'PNG')
     return buffer.getvalue()
 
 
-def fits(slide):
+def _cache():
+    """Drawn slides are kept in a small cache of their own, since each is large (``CACHES`` in the settings)."""
+    return caches['slides' if 'slides' in settings.CACHES else 'default']
+
+
+def for_page(slide, mark):
+    """One slide to show on a page, as (bytes, content type): a JPEG when it has a picture, a third of the PNG's size.
+    ``mark`` stands for everything the slide says (``decks.fingerprint``), so whoever may see it gets the one already
+    drawn. The caller checks they may."""
+    kept = _cache().get(mark)
+    if kept is None:
+        buffer = io.BytesIO()
+        if slide['picture']:
+            _drawn(slide).save(buffer, 'JPEG', quality=90, subsampling=0)  # full color, or small yellow type smears
+        else:
+            _drawn(slide).save(buffer, 'PNG')
+        kept = buffer.getvalue(), 'image/jpeg' if slide['picture'] else 'image/png'
+        _cache().set(mark, kept, 3600)
+    return kept
+
+
+def fits(slide, mark=None):
     """Whether everything on a slide fits at the smallest type ``draw`` uses. Lays it out once, without its picture's
-    pixels, only the room it takes."""
+    pixels, only the room it takes, and with its ``mark`` (``decks.fingerprint``) remembers the answer."""
+    if mark:
+        return cache.get_or_set('slide-fits-' + mark, lambda: fits(slide), 86400)
     room = Image.new('RGB', (PHOTO, HEIGHT)) if slide['picture'] else None
     return not _layout(slide, room, SCALES[-1])[1]
 

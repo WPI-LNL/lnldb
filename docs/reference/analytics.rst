@@ -31,7 +31,8 @@ How it works
   what the tabs share. One view (``analytics.views.page``) and one template draw them all, from ``views.TABS``.
 - A tab loads what it reads once and hands it to every chart. For the tabs that read events that is
   ``analytics.charts.load``, which calls ``finance.activity.load_work`` without their bills or one-off charges. *Money*
-  also loads the charges (``charges.for_page``), and *Crew* has a load of its own (``crew.Crew``), which reads each of
+  also loads the charges (``charges.for_page``). *Services* and *Money* read theirs when a chart first asks, so the file of
+  a chart that counts no event loads none. *Crew* has a load of its own (``crew.Crew``), which reads each of
   its parts when a chart first asks for it, so one chart's file reads only what that chart draws.
 - Only the days a chart reads are loaded (``charts.stretches``): last fiscal year and this one, the older years asked
   for, and the two terms of *One term against another* where those are older still.

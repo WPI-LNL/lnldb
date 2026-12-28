@@ -88,11 +88,47 @@ def upcoming_groups():
         confirmed=Count('events', filter=Q(events__state=State.CONFIRMED), distinct=True)).order_by('starts')
 
 
+def load_events(rows, *more):
+    """Read the events of a call's cards or a deck's slides all at once, for ``events_of`` and ``decks.item_of``, with
+    what each card or slide shows of them; ``more`` names what else to read with each. Without it they are asked for
+    one by one."""
+    singles = {row.event_id for row in rows if row.event_id}
+    groups = {row.group_id: [] for row in rows if row.group_id}
+    found = BaseEvent.objects.filter(Q(pk__in=singles) | Q(group__in=list(groups)) & NOT_OFF).select_related(
+        'location').prefetch_related('org', 'occurrences__location', *more).order_by('datetime_start')
+    by_pk = {event.pk: event for event in found}
+    for event in by_pk.values():
+        if event.group_id in groups and event.state not in OFF and not event.costs_billed:  # NOT_OFF
+            groups[event.group_id].append(event)
+    for row in rows:
+        if row.event_id:
+            row.loaded_event = by_pk[row.event_id]
+        elif row.group_id:
+            row.group.loaded_events = groups[row.group_id]
+
+
+def load(options, *more):
+    """A call's cards as a list, with everything ``card`` shows read at once. ``more`` as in ``load_events``."""
+    options = list(options.select_related('event__location', 'group__location').prefetch_related(
+        'choices__department', 'services__category', *['group__%s' % name for name in more]))
+    load_events(options, *more)
+    return options
+
+
+def group_events(group):
+    """A group's events that aren't called off, soonest first."""
+    if hasattr(group, 'loaded_events'):
+        return group.loaded_events
+    return list(group.events.filter(NOT_OFF).order_by('datetime_start'))
+
+
 def events_of(option):
     """The events an option is about: its event, or its group's events that aren't called off, soonest first."""
+    if hasattr(option, 'loaded_event'):
+        return [option.loaded_event]
     if option.event_id:
         return [option.event.get_real_instance()]  # the link gives the base event; the 2019 event knows its services
-    return list(option.group.events.filter(NOT_OFF).order_by('datetime_start'))
+    return group_events(option.group)
 
 
 def add(call, event=None, group=None):
@@ -129,7 +165,7 @@ def warnings(option):
         found.append("Called off. Its card says so; remove it if it shouldn't be shown.")
     elif any(each.state not in AGREED for each in events):
         found.append("Not confirmed yet.")
-    if not option.choices.exists():
+    if not option.choices.all():
         found.append("Nothing to tick: it books no services yet. Add a department.")
     return found
 
@@ -148,12 +184,12 @@ def parts_of(item):
     place when that isn't the event's; or for a group, each of its events that isn't called off."""
     if isinstance(item, EventGroup):
         return ['%s · %s' % (each.event_name, span(each.datetime_start, each.datetime_end))
-                for each in item.events.filter(NOT_OFF).order_by('datetime_start')]
+                for each in group_events(item)]
     if not isinstance(item, BaseEvent):
         return []
     return [' · '.join([part.name, span(part.start, part.end)] +
                        ([str(part.location)] if part.location_id and part.location_id != item.location_id else []))
-            for part in item.occurrences.filter(display_on_cal=True).select_related('location').order_by('start')]
+            for part in sorted(item.occurrences.all(), key=lambda part: part.start) if part.display_on_cal]
 
 
 def picture_of(item):
@@ -165,15 +201,16 @@ def picture_of(item):
 def card(option):
     """What an option's card shows: ``option``, ``item`` (its event or group), ``events``, ``starts`` and ``ends``,
     ``place``, ``clients``, ``confirmed``, ``off`` (called off), ``choices``, ``services``, ``departments``, ``parts``
-    (``parts_of``), ``picture`` (the event's or group's) and ``warnings``. Each choice carries ``booked``, its department's services, given only to the first choice of a split department;
-    ``departments`` holds the rest, as (department, services), for departments with nothing to tick."""
+    (``parts_of``), ``picture`` (the event's or group's) and ``warnings``. Each choice carries ``booked``,
+    its department's services, given only to the first choice of a split department; ``departments`` holds the rest, as
+    (department, services), for departments with nothing to tick. For a list of them, ``load`` first."""
     events = events_of(option)
     item = events[0] if option.event_id else option.group
-    services = list(option.services.select_related('category').order_by('category__order', 'category__name',
-                                                                         'longname'))
+    services = sorted(option.services.all(), key=lambda service: (
+        service.category.order, service.category.name.lower(), service.longname.lower()))
     clients = sorted({str(client) for event in events for client in event.org.all()})
     by_department = {department: list(rows) for department, rows in groupby(services, key=lambda row: row.category)}
-    choices = list(option.choices.select_related('department'))
+    choices = list(option.choices.all())
     for choice in choices:
         choice.booked = by_department.pop(choice.department, [])
     return {
@@ -228,9 +265,9 @@ def waiting(user):
 def holders(choice):
     """Who is crew chief of a choice's department now, on its event or its group's crew."""
     option = choice.option
-    rows = option.event.positions if option.event_id else option.group.positions
-    return [row.person for row in rows.filter(tier=Position.CHIEF, person__isnull=False,
-                                              areas__category=choice.department).select_related('person')]
+    rows = (events_of(option)[0] if option.event_id else option.group).positions.all()
+    return [row.person for row in rows if row.tier == Position.CHIEF and row.person_id
+            and any(area.category_id == choice.department_id for area in row.areas.all())]
 
 
 def give(choice, person, tell=False):
@@ -273,7 +310,7 @@ def results(call):
     their replies to its questions); and ``by_choice``,
     each choice's answers, first come first."""
     answers = list(call.answers.select_related('person').prefetch_related(
-        'replies__question', 'options__choices', 'options__option'))
+        'replies__question', 'options__choices__department', 'options__option__event', 'options__option__group'))
     by_choice = {}
     for answer in answers:
         answer.cards = list(answer.options.all())

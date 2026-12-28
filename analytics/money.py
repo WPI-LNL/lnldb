@@ -10,9 +10,9 @@ import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import NamedTuple
 
 from django.db.models import Prefetch
+from django.utils.functional import cached_property
 
 from finance.models import ZERO, ClientType, dollars, fiscal_year_for, money
 from finance.reports import Column, plural, short_year
@@ -50,11 +50,23 @@ SPENDING = Choice('charges', 'Split by', (('equipment', 'Equipment type'), ('kin
 OTHER = 'Other types'
 
 
-class Loaded(NamedTuple):
-    """What the tab reads: the shows, the charges on them, and what was paid, which is read only if a chart asks."""
-    work: list
-    charges: list
-    paid: payments.Payments
+class Loaded:
+    """What the tab reads, each part once, when a chart first asks: a file of what came in needs no show."""
+
+    def __init__(self, ask):
+        self.ask, self.paid = ask, payments.Payments(ask)
+
+    @cached_property
+    def work(self):
+        """The shows of the years asked for and the last two, all with their prices."""
+        # What was hired in for each show is wanted whether or not service value has the fee on it.
+        hired = () if FEE.of(self.ask) == 'with' else (Prefetch('rentals', to_attr='priced_rentals'),)
+        return charts.load(self.ask, priced=True, related=hired)
+
+    @cached_property
+    def charges(self):
+        """The charges on them."""
+        return for_page(self.ask)
 
 
 def selects(ask):
@@ -62,10 +74,8 @@ def selects(ask):
 
 
 def load(ask):
-    """The shows of the years asked for and the last two, all with their prices, and the charges on them."""
-    # What was hired in for each show is wanted whether or not service value has the fee on it.
-    hired = () if FEE.of(ask) == 'with' else (Prefetch('rentals', to_attr='priced_rentals'),)
-    return Loaded(charts.load(ask, priced=True, related=hired), for_page(ask), payments.Payments(ask))
+    """What the tab reads (``Loaded``). Nothing is read until a chart asks."""
+    return Loaded(ask)
 
 
 def _worth(ask):

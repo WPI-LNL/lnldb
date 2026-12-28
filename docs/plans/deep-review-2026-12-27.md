@@ -12,6 +12,7 @@ Six readers, one for each part of the code, in every sweep: crew chief calls, sl
 
 - Baseline (d9434e8b): 5,660 tests, with only the three that always fail on Windows (two need WeasyPrint, one is about path separators). `flake8 --select F,E722` and `makemigrations --check` clean.
 - Sweep 1, UI: done. 5,669 tests, the same three failing. No migration.
+- Sweep 2, speed: done. 5,679 tests, the same three failing. No migration. Measured on SQLite only.
 
 ## Fixed
 
@@ -46,3 +47,28 @@ Six readers, one for each part of the code, in every sweep: crew chief calls, sl
 
 - Empty MDC and projectionist lists say so, and somebody whose repeater access was revoked is told, not offered *Add radio*.
 - An admin add form starts in its first box, where the focus was on Save.
+
+### Sweep 2: Speed
+
+Every changed page was measured on a full-sized copy. Counts are database queries. Times are from one laptop with other work running, so trust the counts more.
+
+| Page | Before | After |
+|---|---|---|
+| Crew chief call, exec | 213 queries | 19 |
+| A call's answers | 471 | 31 |
+| Answering a call | 216 | 24 |
+| Slide deck, exec | 245 | 25 |
+| Profit and loss, FY26 | 140, 795 ms | 68, 199 ms |
+| Balance sheet, FY26 | 93, 391 ms | 57, 191 ms |
+| Balances, FY25 | 61, 328 ms | 35, 96 ms |
+| Admin's multi-bills | 380, 806 ms | 11, 116 ms |
+| Admin form of an event with 54 rows of hours | 94 | 40 |
+| Request file for 60 people's access | 318 | 140 |
+| CSV of *Prices across lists* | 26, 166 ms | 9, 8 ms |
+
+- An event's, group's or slide's picture is shrunk to WebP when uploaded, as posters are, so it has to be a JPEG, PNG, WebP or GIF.
+- A slide on a page is a JPEG when it has a picture, kept for an hour under everything it says. Who may see it is checked first, every time. The download is still PNG.
+- *Billed and not yet paid* loads each unpaid bill once, however many days a report asks about.
+- Money and Services read events and charges only when a chart asks.
+
+**Left alone:** the event page of a multi-bill prices its events three times (144 queries at most); the admin form with 54 rows of hours takes 1.5 s, since each row draws its own service menu; the Money tab takes about 0.4 s; the icon stylesheet names every icon, since a quick link may use any.

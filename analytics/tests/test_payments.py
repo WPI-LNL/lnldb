@@ -1,6 +1,7 @@
 """The Money tab's charts of the ledger: who is shown them, that each figure is finance's own, and whose names are left out."""
 import datetime
 from decimal import Decimal
+from unittest import mock
 
 from django.urls import reverse
 
@@ -53,6 +54,11 @@ class PaymentTests(PageShows, ViewTestCase):
         self.assertNotContains(self.client.get(self.address), 'Income by source')
         for key in KEYS:
             self.assertEqual(self.client.get(self.address, {'csv': key}).status_code, 404)
+
+    def test_the_file_of_a_chart_that_counts_no_event_loads_none(self):
+        with mock.patch('finance.activity.load_work', side_effect=AssertionError('It loaded the events')):
+            for address, key in ((self.address, 'income'), (reverse('analytics:services'), 'prices')):
+                self.assertEqual(self.client.get(address, {'csv': key}).status_code, 200)
 
     def test_a_payment_counts_in_the_year_it_came_in_and_each_chart_has_all_of_them(self):
         found = self.cards()

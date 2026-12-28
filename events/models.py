@@ -35,6 +35,7 @@ from polymorphic.models import PolymorphicManager, PolymorphicModel
 import reversion
 
 from data.phones import tidy
+from data.images import PrivatePictureField
 from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
 from events.states import AGREED, LOCKED, OFF, PATH, SETTLED, UNDECIDED, State
 from events.visibility import LISTED, Visibility
@@ -373,7 +374,7 @@ class EventGroup(models.Model):
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                                     editable=False, related_name='+')
     created_on = models.DateTimeField(auto_now_add=True)
-    picture = PrivateFileField(upload_to=picture_name, blank=True,
+    picture = PrivatePictureField(upload_to=picture_name, blank=True,
                                help_text="Shown on its crew chief call card and its GBM slide.")
 
     class Meta:
@@ -1144,7 +1145,7 @@ class Event2019(BaseEvent):
     is_sga_funded = models.BooleanField(default=False, verbose_name="Is SGA-funded",
             help_text="SGA pays for LNL's services and gear. The client still pays sub-rentals, without the fee, "
                       "and one-off charges.")
-    picture = PrivateFileField(upload_to=picture_name, blank=True,
+    picture = PrivatePictureField(upload_to=picture_name, blank=True,
                                help_text="Shown on its crew chief call card and its GBM slide. Duplicate copies it.")
 
     file_name = 'Picture'  # what a form calls the kept picture, whose stored name is random
@@ -3097,7 +3098,7 @@ class DeckSlide(models.Model):
     title = models.CharField(max_length=128, blank=True, help_text="Instead of the event's name.")
     when = models.CharField(max_length=128, blank=True, help_text="Instead of the event's day and time.")
     where = models.CharField(max_length=128, blank=True, help_text="Instead of the event's place and client.")
-    picture = PrivateFileField(upload_to=slide_picture_name, blank=True, help_text="Instead of the event's picture.")
+    picture = PrivatePictureField(upload_to=slide_picture_name, blank=True, help_text="Instead of the event's picture.")
     hide_picture = models.BooleanField(default=False)
     hide_pitches = models.BooleanField(default=False)
     hide_services = models.BooleanField(default=False)

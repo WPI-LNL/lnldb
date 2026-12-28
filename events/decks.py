@@ -10,13 +10,12 @@ import hashlib
 import json
 
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils import formats, timezone
 
 from events import calls, crew
-from events.models import (BaseEvent, CallChoice, CallOption, Category, CrewCall, DeckSlide, EventGroup, Position,
-                           ServiceInstance)
-from events.states import AGREED, NOT_OFF, OFF
+from events.models import BaseEvent, CallOption, Category, CrewCall, DeckSlide, EventGroup, Position
+from events.states import AGREED, OFF
 from events.visibility import LISTED
 
 MAKES = 'events.make_slide_decks'
@@ -47,8 +46,25 @@ def next_gbm_title():
     return 'GBM %s' % formats.date_format(timezone.localtime(meeting.datetime), 'M j') if meeting else ''
 
 
+def load(slides):
+    """A deck's slides as a list, with everything ``slide`` and ``warnings`` read of their events read at once."""
+    slides = list(slides.select_related('event', 'group__location').prefetch_related(
+        'hidden_departments', 'group__positions__areas__category', 'group__positions__person'))
+    calls.load_events(slides, *crew.CHIEFS_AND_SERVICES)
+    cards = {}
+    for card in _published_cards().filter(Q(event__in=[row.event_id for row in slides if row.event_id]) |
+                                          Q(group__in=[row.group_id for row in slides if row.group_id])
+                                          ).prefetch_related('choices'):
+        cards.setdefault((card.event_id, card.group_id), card)  # the newest comes first
+    for row in slides:
+        row.loaded_card = cards.get((row.event_id, row.group_id))
+    return slides
+
+
 def item_of(slide):
     """A slide's event (the 2019 event, which knows its services) or group, or None once it was deleted."""
+    if hasattr(slide, 'loaded_event'):
+        return slide.loaded_event
     if slide.event_id:
         return slide.event.get_real_instance()
     return slide.group
@@ -57,16 +73,14 @@ def item_of(slide):
 def events_in(item):
     """The events a slide is about: its event, or its group's that aren't called off, soonest first."""
     if isinstance(item, EventGroup):
-        return list(item.events.filter(NOT_OFF).order_by('datetime_start'))
+        return calls.group_events(item)
     return [item] if item is not None else []
 
 
 def starts(item):
     """When an event or a group starts, for putting slides in date order."""
-    if isinstance(item, EventGroup):
-        first = item.events.filter(NOT_OFF).order_by('datetime_start').first()
-        return first.datetime_start if first else None
-    return item.datetime_start if item is not None else None
+    events = events_in(item)
+    return events[0].datetime_start if events else None
 
 
 def members_see(item):
@@ -76,7 +90,7 @@ def members_see(item):
 
 def shown(user, deck):
     """The slides someone sees, in order: all of them for exec, and for members those whose event they can see."""
-    slides = [slide for slide in deck.slides.select_related('event', 'group') if slide.event_id or slide.group_id]
+    slides = load(deck.slides.filter(Q(event__isnull=False) | Q(group__isnull=False)))
     if user.has_perm(MAKES):
         return slides
     return [slide for slide in slides if members_see(item_of(slide))]
@@ -96,7 +110,8 @@ def add(deck, event=None, group=None):
         return None
     new = DeckSlide(deck=deck, event=event, group=group)
     when = starts(event.get_real_instance() if event else group)
-    slides = list(deck.slides.all())
+    slides = list(deck.slides.select_related('group'))
+    calls.load_events(slides)
     place = len(slides)
     for index, slide in enumerate(slides):
         other = starts(item_of(slide))
@@ -131,7 +146,7 @@ def from_call(user, call):
     from events.models import SlideDeck
     with transaction.atomic():
         deck = SlideDeck.objects.create(title=next_gbm_title() or call.title, made_by=user)
-        options = calls.shown(call.options.select_related('event', 'group'))
+        options = calls.shown(calls.load(call.options.all()))
         for order, option in enumerate(options, start=1):
             DeckSlide.objects.create(deck=deck, event=option.event, group=option.group, order=order * 10)
     return deck
@@ -166,11 +181,16 @@ def _chief_rows(item):
     return Position.objects.filter(event=item.pk, tier=Position.CHIEF)
 
 
-def _card(item):
-    """The event's or group's newest card in a call that was ever published, for its pitches."""
-    found = CallOption.objects.exclude(call__status=CrewCall.DRAFT)
-    found = found.filter(group=item) if isinstance(item, EventGroup) else found.filter(event=item.pk)
-    return found.order_by('-call__made_on', '-pk').first()
+def _published_cards():
+    """The cards in calls that were ever published, newest first."""
+    return CallOption.objects.exclude(call__status=CrewCall.DRAFT).order_by('-call__made_on', '-pk')
+
+
+def _card(row):
+    """The newest published card of a slide's event or group, for its pitches."""
+    if hasattr(row, 'loaded_card'):
+        return row.loaded_card
+    return _published_cards().filter(event=row.event_id, group=row.group_id).first()
 
 
 def slide(row):
@@ -209,21 +229,22 @@ def _departments(row, item, events):
     """Each department the event books or has a crew chief in, in the departments' order: one line per chief row (a
     split department has one per role), each with its chief, or wanted; the pitch of a line still wanting one; and the
     department's services on its first line."""
-    rows = _chief_rows(item).select_related('person').prefetch_related('areas__category').order_by('pk')
     by_department = {}
-    for position in rows:
+    for position in item.positions.all():  # crew chiefs first, in the order they were added
+        if position.tier != Position.CHIEF:
+            continue
         department = position.department
         if department is not None:
             by_department.setdefault(department, []).append(position)
     booked = {}
-    for line in ServiceInstance.objects.filter(event__in=[each.pk for each in events]).select_related(
-            'service__category').order_by('service__longname'):
+    lines = [line for event in events for line in event.serviceinstance_set.all()]
+    for line in sorted(lines, key=lambda line: line.service.longname.lower()):
         names_of = booked.setdefault(line.service.category, [])
         if line.service.longname not in names_of:
             names_of.append(line.service.longname)
-    hidden = set(row.hidden_departments.values_list('pk', flat=True))
-    card = None if row.hide_pitches else _card(item)
-    pitches = list(CallChoice.objects.filter(option=card)) if card else []
+    hidden = {department.pk for department in row.hidden_departments.all()}
+    card = None if row.hide_pitches else _card(row)
+    pitches = list(card.choices.all()) if card else []
     found = []
     for department in sorted(set(by_department) | set(booked), key=lambda each: (each.order, each.name)):
         if department.pk in hidden:

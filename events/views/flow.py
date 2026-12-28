@@ -560,7 +560,7 @@ def _load_event_page(event, sees_prices):
     """Load once what the event page reads again and again. It only shows the event, so nothing here can go stale."""
     prefetch_related_objects(
         [event], 'occurrences__location', 'ccreport_set', 'billings__billingemail_set',
-        'multibillings__multibillingemail_set', 'pull_list__source',
+        'multibillings__multibillingemail_set', 'multibillings__events', 'pull_list__source',
         Prefetch('signups', CrewSignup.objects.select_related('person').prefetch_related('occurrences')),
         Prefetch('status_changes', StatusChange.objects.select_related('by')),
         Prefetch('attachments', EventAttachment.objects.select_related('uploaded_by')),

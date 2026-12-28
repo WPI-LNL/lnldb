@@ -23,9 +23,10 @@ from django.urls import reverse
 from events.models import BaseEvent, EventArbitrary, Rental, Service, ServiceInstance
 from events.tests.generators import CategoryFactory, OrgFactory
 from finance.billing import STAGES
+from finance.balances import Books
 from finance.calculators import billing_totals, event_pnl_rows, latest_bill, latest_bills
 from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, TransactionStatus, WorkdayTransaction,
-                            reset_finance_cache)
+                            current_fiscal_year, reset_finance_cache)
 from finance.suggestions import Candidates, MemoFields, Suggestion, active_suggestion_rules, suggest_all
 from finance.tests.test_bill_payments import filed, payment, recorded
 from finance.tests.test_billing_page import bill, days_ago, multibill, show
@@ -113,6 +114,10 @@ class PageQueryTests(SeasonFixture, CacheResetMixin, FinanceViewTestCase):
             'dashboard', 'balances', 'events', 'ledger', 'fr-list', 'multibill-list')]
         pages += [reverse('finance:billing') + '?fy=2026&stage=%s' % stage for stage in STAGES]
         pages.append(reverse('finance:fr-edit', args=[self.request.pk]))
+        # The year the bills here were made in, so these two have some unpaid to count.
+        pages += [reverse('finance:report', args=[slug]) + '?fy=%s' % current_fiscal_year()
+                  for slug in ('profit-and-loss', 'balance-sheet')]
+        pages.append(reverse('admin:finance_multibilling_changelist'))
         few = {page: self.queries(page) for page in pages}
         for number in range(2, 5):
             self.season(number)
@@ -132,6 +137,23 @@ class PageQueryTests(SeasonFixture, CacheResetMixin, FinanceViewTestCase):
         for number in range(2, 5):
             self.season(number)
         self.assertLessEqual(self.queries(reverse('finance:queue') + '?fy=2026'), few)
+
+    def test_a_day_asked_after_another_loads_only_what_is_new(self):
+        """ Profit and loss asks for up to four days, and every one once loaded each unpaid bill again. """
+        self.season(0)
+        later = self.priced('Later')
+        bill(later, '90.00', billed_days_ago=2)
+        days = [days_ago(count) for count in (5, 0, 5, 15)]
+        books, found = Books(), []
+        for day in days:
+            with CaptureQueriesContext(connection) as captured:
+                found.append({item.event.pk: item for item in books.billed_events(day)})
+            alone = {item.event.pk: item for item in Books().billed_events(day)}
+            self.assertEqual({pk: item[2:] for pk, item in found[-1].items()},
+                             {pk: item[2:] for pk, item in alone.items()})
+        self.assertEqual(set(found[1]) - set(found[0]), {later.pk})
+        self.assertTrue(found[3])
+        self.assertEqual(len(captured), 0)
 
     def test_a_multibill_loads_its_events_once(self):
         shows = [self.priced('Film %s' % number) for number in range(5)]
