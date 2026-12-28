@@ -128,6 +128,20 @@ def clashes(positions):
     return found
 
 
+def called_early(event, positions):
+    """A sentence when someone is called before check-in opens, so they couldn't check in when they arrive: add a part
+    to the schedule from then, such as a setup. Or None."""
+    if not isinstance(event, Event2019) or not event.kind.checkin_allowed:
+        return None
+    opens = checkin.opens_at(event)
+    early = [position.call_time for position in positions if position.call_time and position.call_time < opens]
+    if not early:
+        return None
+    from data.templatetags.lnldb_tags import when
+    return ("Crew are called from %s, but check-in opens %s, so they can't check in when they arrive. Add a Setup to "
+            "the schedule from their call time." % (when(min(early)), when(opens)))
+
+
 def double_leads(positions):
     """Departments with more than one lead among these crew rows, as sentences. Allowed, but usually a mistake."""
     leads = {}

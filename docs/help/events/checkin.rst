@@ -64,6 +64,12 @@ Check-in opens when the event's first occurrence starts, which is setup if setup
 after the last occurrence ends. You can be checked in to one event at a time. If nothing is open yet, `Check in` says
 which event opens next, and when.
 
+.. note::
+   **Crew chiefs and officers: put setup on the schedule.** Crew can't check in before the event starts unless an earlier
+   part, such as Setup or Load in, is on its schedule (`Schedule` tab, `Edit schedule`). Add one from the earliest call
+   time. The Schedule tab reminds you while an event to come has none, and saving crew called before check-in opens
+   warns you.
+
 Check out
 ---------
 

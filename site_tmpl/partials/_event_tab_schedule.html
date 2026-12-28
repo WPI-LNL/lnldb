@@ -30,6 +30,9 @@
         never download them.
     {% endcomment %}
     {% if not schedule_days %}<p class="lnl-empty">No occurrences yet.</p>{% endif %}
+    {% if no_setup and not event.closed %}{% permission request.user has 'events.edit_event_times' of event %}
+        <p class="text-body-secondary">Crew can check in from the start, {{ event.datetime_start|when }}. If they come earlier to set up, add a Setup to the schedule so they can check in when they arrive.</p>
+    {% endpermission %}{% endif %}
     {% if schedule_grid %}
         <div class="lnl-schedule-grid" id="schedule-grid" data-lnl-schedule="schedule-grid-data" data-lnl-scripts="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %} {% static 'js/lnl-calendar.js' %}"></div>
         {{ schedule_grid|json_script:"schedule-grid-data" }}

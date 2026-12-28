@@ -406,6 +406,23 @@ class PositionPageTests(Categories, ViewTestCase):
         self.assertContains(page, 'A1')
         self.assertContains(page, 'Assigned crew')
 
+    def test_a_call_before_check_in_opens_asks_for_a_setup(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('assign_positions', 'edit_event_times')))
+        call = timezone.localtime(self.event.datetime_start - 2 * HOUR)
+        self.client.post(self.url, {'positions-TOTAL_FORMS': 1, 'positions-INITIAL_FORMS': 0,
+                                    'positions-0-tier': 'assigned', 'positions-0-person': person().pk,
+                                    'positions-0-department': self.sound.pk, 'positions-0-call_time_0': call.date(),
+                                    'positions-0-call_time_1': call.strftime('%H:%M')})
+        page = self.client.get(reverse('events:detail', args=[self.event.pk]))
+        self.assertContains(page, 'Add a Setup to the schedule from their call time')
+        # The Schedule tab says so too, for an event still to come with nothing before its start
+        later = on_now(datetime_start=timezone.now() + 5 * HOUR, datetime_end=timezone.now() + 8 * HOUR)
+        hint = 'If they come earlier to set up, add a Setup'
+        self.assertContains(self.client.get(reverse('events:detail', args=[later.pk])), hint)
+        EventOccurrence.objects.create(event=later, name='Setup', start=later.datetime_start - 2 * HOUR,
+                                       end=later.datetime_start)
+        self.assertNotContains(self.client.get(reverse('events:detail', args=[later.pk])), hint)
+
     def test_a_department_is_needed_and_lead_is_for_chiefs(self):
         self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
         self.assertContains(self.post({'tier': 'assigned', 'person': person().pk, 'role': 'Runner'}), 'Pick a department')

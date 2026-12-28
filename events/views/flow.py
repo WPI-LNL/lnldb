@@ -570,6 +570,10 @@ def _when_and_where(user, event):
     """The Schedule tab, the rain plan, and the events this one replaced or was replaced by."""
     days, grid = schedule_by_day(event)
     context = {'schedule_days': days, 'schedule_grid': grid, 'rain': rain_place(event),
+               # Without a part before the start, crew can't check in until it, so whoever sets the times is reminded
+               'no_setup': (isinstance(event, Event2019) and event.state in TO_COME and not event.time_unknown
+                            and event.kind.needs_crew and event.kind.checkin_allowed
+                            and checkin_rules.opened_by(event) is None),
                'can_call_rain': event.state in TO_COME,
                'replaced_by': [copy for copy in event.copies.filter(rescheduled=True) if can_view(user, copy)]}
     if event.rescheduled and event.copied_from and can_view(user, event.copied_from):

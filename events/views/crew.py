@@ -75,8 +75,9 @@ def positions(request, id):
         formset.save()
         event.save()  # saving the event gives the change a revision in its history
         rows = list(event.positions.prefetch_related('occurrences__location'))
-        for sentence in crew.clashes(rows) + crew.double_leads(rows):
-            messages.warning(request, sentence)
+        for sentence in crew.clashes(rows) + crew.double_leads(rows) + [crew.called_early(event, rows)]:
+            if sentence:
+                messages.warning(request, sentence)
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#crew')
     return render(request, 'formset_crispy_positions.html', {
         'formset': formset, 'event': event, 'msg': "Edit crew", 'back_tab': 'crew'})

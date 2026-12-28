@@ -428,7 +428,9 @@ again. A start before check-in opened moves up to it, and the next step says so 
 or leaving before coming, is refused at its own box, the second suggesting the next day when it is under a day early
 (past midnight). Leaving after check-in closed is allowed, since someone may check out days later, with a warning to
 check the time. With nothing open, *Check in* says which event opens next in the coming week, and when
-(``crew.coming_to_check_in``). Afterwards a person can share their hours out again (``crew.share_out``), but the total is
+(``crew.coming_to_check_in``). So that crew can check in at setup, the Schedule tab reminds whoever may edit the times of
+an event to come that needs crew and has no part before its start, and saving crew whose call time is before check-in
+opens warns to add a Setup (``crew.called_early``). Afterwards a person can share their hours out again (``crew.share_out``), but the total is
 for a chief or an officer to correct.
 
 **Forgetting to check out** stops nothing. Once check-in closes, a scheduled job closes the check-in and asks the
