@@ -1,0 +1,46 @@
+# A group's page in tabs, with its schedule, files, history and one survey
+
+Status: planned 2026-12-28, nothing built. Nothing open.
+
+## What was asked
+
+The maintainer (2026-12-28): a group's page should have the event page's Resources, Schedule and History, and a group should be able to have one survey instead of one per event. With real data a group's page has much more on it than a local copy shows, so it goes in tabs.
+
+## Decisions
+
+| # | Decision | Date |
+|---|---|---|
+| G1 | **The group page is in tabs**, named and drawn like the event page's: Detail, Schedule, Crew, Billing, Reports, Resources, Survey, History. A tab with nothing for the reader is left out, as on the event page. | 2026-12-28 |
+| G2 | **Schedule** lists every event of the group with its times and occurrences, by day, read from the events. Changing times stays on each event. | 2026-12-28 |
+| G3 | **History** is one timeline: the group's own changes (its saved versions) and every event's status changes, each saying which event. | 2026-12-28 |
+| G4 | **Resources** has files on the group itself (a rider or stage plot for every night), and below them each event's files and pull list, read-only, each saying which event. | 2026-12-28 |
+| G5 | **One survey for the whole group** is a box on the group, *One survey for the whole group*, ticked for new groups. Unticked, each event is surveyed as today. | 2026-12-28 |
+| G6 | **Who gets it:** every different requester of the group's events, one email each, about the whole group, once its last event is over. | 2026-12-28 |
+| G7 | **A group's files and pull list show on each of its events' Resources tab too,** marked as the group's, so whoever opens one night sees them. They are changed only on the group. | 2026-12-28 |
+| G8 | **Ticking the box after some events were surveyed** warns first, saying which. Those keep their own surveys and answers; the rest are asked with the group, and a requester already sent one of the group's surveys isn't sent the group's too. Unticking it once the group's survey has gone also warns, and sends nothing more. | 2026-12-28 |
+| G9 | **A group has its own pull list,** the gear its shared rig needs, ticked as pulled like an event's. Its lines are never priced: only a gear rental's are, and a group has no charges of its own. | 2026-12-28 |
+
+## How
+
+- **Tabs (G1):** the event page's tab row (`uglydetail.html`) and its way of remembering the open tab. One partial per tab, `partials/_group_tab_*.html`, as the event page has. Detail keeps the facts and the Events table.
+- **Schedule (G2):** each event's `occurrences`, already prefetched on the group page, else the event's own start and end.
+- **History (G3):** the group's versions (it is registered with django-reversion), and the `StatusChange` rows of its events, merged by time. One query each, so the page asks no more with more events (`assertQueriesHold`).
+- **Files and the pull list on a group (G4, G7, G9):** `EventAttachment` gains a nullable `group`, its `event` becomes nullable, and a constraint keeps exactly one of the two. A group's file is sent by a view that checks the reader may open the group's page (`groups.can_open`), like an event's file. Adding one takes the site-wide `events.event_attachments` or being a crew chief on the group's crew. Duplicate copies them, as it copies an event's. `PullItem` gains `group` the same way, edited on a group pull list page like an event's, never priced (`pricing.py` and `analytics/charges.py` read only an event's lines, which has to be checked). An event's Resources tab lists its group's files and pull list under its own.
+- **One survey (G5, G6):**
+  - `EventGroup.one_survey` (default on) and `EventGroup.survey_sent`.
+  - `SurveyResponse` gains a nullable `group`, its `event` becomes nullable, a constraint keeps exactly one, and one response per person and group.
+  - The `send-surveys` job leaves out events of a group with the box ticked, and sends the group's once every event is over (or called off) and the last ended within the send window. It goes to each requester `surveys.asked` would ask for one of its events.
+  - The questions are those of all its events together (`questions_for`), and the price question is left out only if every event is free.
+  - Who may answer: any requester or client person of one of its events, or anyone with the group's emailed link.
+  - Results count once for the group: the Surveys page and its response rate, the dashboard scores and analytics read group responses beside event ones. Each event's Survey tab says it was asked with its group and links there.
+
+## Phases
+
+1. **Tabs.** The page as it is, split into Detail, Crew, Billing and Reports. Nothing new on it.
+2. **Schedule, History and the events' Resources.** Read-only, no model change.
+3. **Files and a pull list on the group.** The model changes, adding and removing a group's files and pull list lines, the view that sends a file, Duplicate, and both shown on each event's Resources tab.
+4. **One survey for the group.** The models, the job, answering, results, the Surveys page and the dashboard.
+
+## Progress
+
+Nothing built yet.
