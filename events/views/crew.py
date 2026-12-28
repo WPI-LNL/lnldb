@@ -68,6 +68,10 @@ def positions(request, id):
     formset = mk(request.POST or None, instance=event, queryset=_rows(request))
     if request.method == 'POST' and formset.is_valid():
         set_revision_comment('Edited the crew', None)
+        for form in formset.initial_forms:
+            # A group's row given another person or tier here is the event's own now: the group's changes leave it be
+            if form.instance.from_group_id and {'person', 'tier'} & set(form.changed_data):
+                form.instance.from_group = None
         formset.save()
         event.save()  # saving the event gives the change a revision in its history
         rows = list(event.positions.prefetch_related('occurrences__location'))

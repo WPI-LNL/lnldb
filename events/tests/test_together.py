@@ -365,6 +365,21 @@ class AWeekendTests(Together):
         # Thursday isn't in the group any more, so the group's change shouldn't reach it
         self.assertEqual(fresh(thursday).positions.get().person, self.chief)
 
+    def test_a_night_given_another_chief_by_hand_is_its_own(self):
+        thursday, friday, _ = self.nights
+        self.group_crew(self.group, ('chief', self.chief, 'LD'))
+        copy = friday.positions.get()
+        data = {'positions-TOTAL_FORMS': 1, 'positions-INITIAL_FORMS': 1, 'positions-0-id': copy.pk,
+                'positions-0-tier': 'chief', 'positions-0-person': self.member.pk, 'positions-0-role': 'LD',
+                'positions-0-department': self.lighting.pk}
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.client.post(reverse('events:chiefs', args=[friday.pk]), data).status_code, 302)
+        self.assertIsNone(fresh(friday).positions.get().from_group_id)  # no longer the group's row
+        self.assertNotIn("differ from its group", self.page('events:detail', friday.pk))
+        # The group's next change reaches the other nights, not this one
+        self.group_crew(self.group, ('chief', self.vp, 'LD'))
+        self.assertEqual([fresh(e).positions.get().person for e in (thursday, friday)], [self.vp, self.member])
+
     def test_the_whole_group_moves_only_one_event_at_a_time(self):
         """Nothing moves a whole group's dates: each event is moved on its own Edit. The group page then shows each."""
         for event in self.nights:

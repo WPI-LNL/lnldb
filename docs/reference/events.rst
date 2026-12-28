@@ -555,7 +555,9 @@ its place is filled in when it joins, unless it was given one on purpose. An eve
 keeps the payer it had when the group's changes, and takes the group's when it is reopened after being called off
 (``groups.share_payment``). When a group moves, an event at its rain place goes back to the group's new place once the
 plan is called off. When a group's crew chief changes, so do the copies on its events that aren't closed or called off (an event that has left the group keeps its own; one
-reopened keeps what it had, and its Crew tab and Reopen warn that its crew differs from the group's, ``crew.out_of_step``); where the new one is in that department
+reopened keeps what it had, and its Crew tab and Reopen warn that its crew differs from the group's, ``crew.out_of_step``).
+A copied row given another person or tier on the event's *Edit crew* is the event's own from then on, and the group's
+changes leave it be; where the new one is in that department
 already, the old one's row goes. Neither level has a status; their pages say where their events stand. A page shows only
 the events its reader can see. It opens for whoever can see one of them, or has ``events.edit_event_groups``. It is in
 tabs drawn like an event page's, one partial each (``partials/_group_tab_*.html``): *Detail* (what the events share and

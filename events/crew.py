@@ -213,8 +213,8 @@ OUT_OF_STEP = "Some of its crew differ from its group's crew, so it keeps them. 
 
 
 def out_of_step(event):
-    """The event's rows copied from its group that no longer have the group's person or tier: changed on the event, or
-    kept while it was called off when the group's changed. Reads the rows loaded with ``from_group``."""
+    """The event's rows copied from its group that no longer have the group's person or tier: kept while it was called
+    off when the group's changed. A row changed on the event's own Edit crew is untied from the group, so isn't one. Reads the rows loaded with ``from_group``."""
     return [row for row in event.positions.all() if row.from_group_id and event.group_id
             and row.from_group.group_id == event.group_id
             and (row.person_id, row.tier) != (row.from_group.person_id, row.from_group.tier)]
