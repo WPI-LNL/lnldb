@@ -1,6 +1,6 @@
 # Crew chief interest
 
-Asked 2026-12-21. Status: **Phases 1 to 4 built and merged into `claudes-plan` 2026-12-27. Phase 5 built and merged. Phase 6 built, waiting for review.**
+Asked 2026-12-21. Status: **Phases 1 to 4 built and merged into `claudes-plan` 2026-12-27. Phase 5 built and merged. Phase 6 built 2026-12-28. Done, reviewed by the maintainer 2026-12-28.**
 
 ## Goal
 

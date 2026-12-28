@@ -1,6 +1,6 @@
 # Calendar invites for crew
 
-Asked 2026-12-18. Status: **All five phases built 2026-12-28; waiting for review.**
+Asked 2026-12-18. Status: **done.** All five phases built 2026-12-28. Reviewed by the maintainer 2026-12-28.
 
 ## Goal
 

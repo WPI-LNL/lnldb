@@ -1,13 +1,13 @@
 # What is new since production
 
-Everything `claudes-plan` adds, changes and removes compared with `master`, in short, for telling people what will change and for checking the release. Written 2026-12-27 from the branch's history and code. It leaves out `cc-interest`, which isn't merged. `docs/reference/` says how each part works. Keep this page current until the deploy (`deploy.md`).
+Everything `claudes-plan` adds, changes and removes compared with `master`, in short, for telling people what will change and for checking the release. Written 2026-12-27 from the branch's history and code, and brought up to date 2026-12-28. `docs/reference/` says how each part works. Keep this page current until the deploy (`deploy.md`).
 
 ## The whole site
 - New design on Bootstrap 5, with dark mode and layouts for phones and tablets
 - New menus: a bar of areas with tabs, in place of the long drop-downs
 - One search across events, people, clients, meetings and pages, which forgives typos and looks inside minutes and reports
 - Home shows each person's own work, with a section for each officer position and quick links set in the admin
-- Preferences rebuilt, with one table for email and Slack notifications
+- Preferences rebuilt, with one table for email and Slack notifications; Slack that can't find someone falls back to email
 - Two people can edit the same record without wiping out each other's changes
 - Pages load faster and ask the database for much less
 
@@ -18,6 +18,10 @@ Everything `claudes-plan` adds, changes and removes compared with `master`, in s
 - New event page and event form, with services, answers and extras on one page
 - Copy an event or a whole group, once or as a weekly series
 - Crew chiefs with leads per department, assigned crew and stagehand sign-ups
+- Calls for crew chief interest, with the GBM slides made from the events
+- *Crew wanted* lists only the positions exec or a crew chief posted
+- Calendar invites for crew for when they are needed, updated when the event moves and canceled when it is off, and *Add to my calendar* for anyone
+- A group's page in tabs like an event's, with its own files, pull list and one survey for all its events
 - Crew chief reports that save drafts by themselves, with one report for a whole group
 - Check-in follows the event's own times, and shows who was expected and who came
 - Quotes and estimates kept as they were made, with prices that don't change afterward

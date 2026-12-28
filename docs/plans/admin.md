@@ -1,6 +1,6 @@
 # The Django admin
 
-**Status:** done. Every phase built 2026-12-25 and 26, and merged into `claudes-plan` on 2026-12-26.
+**Status:** done. Every phase built 2026-12-25 and 26, and merged into `claudes-plan` on 2026-12-26. Reviewed by the maintainer 2026-12-28.
 
 ## Goal
 

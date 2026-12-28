@@ -1,6 +1,6 @@
 # A group's page in tabs, with its schedule, files, history and one survey
 
-Status: Phases 1 to 4 built 2026-12-28; waiting for review. Nothing open.
+Status: **done.** Phases 1 to 4 built 2026-12-28. Reviewed by the maintainer 2026-12-28. Nothing open.
 
 ## What was asked
 

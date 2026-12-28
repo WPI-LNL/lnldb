@@ -1,6 +1,6 @@
 # Posting what is wanted on Crew wanted
 
-Status: Phases 1 to 3 built 2026-12-28; waiting for review.
+Status: **done.** Phases 1 to 3 built 2026-12-28. Reviewed by the maintainer 2026-12-28.
 
 ## What was asked
 

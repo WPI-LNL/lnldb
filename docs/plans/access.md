@@ -1,6 +1,6 @@
 # Access: card access, temp IDs and keys
 
-Status: **Done 2026-12-18.** All six phases are built and reviewed, and the UI pass is built and waiting for review.
+Status: **Done 2026-12-18.** All six phases are built and reviewed, and the UI pass is built and was reviewed by the maintainer 2026-12-28.
 
 ## Goal
 
