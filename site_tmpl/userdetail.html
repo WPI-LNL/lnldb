@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load lnldb_tags permissionif projection_marks %}
+{% load lnldb_tags permissionif projection_marks static %}
 {% comment %}
     A person's profile (accounts.views.UserDetailView). Phone, address and WPI box show on the person's own profile,
     on a member's, and to accounts.view_user; the WPI ID only to accounts.change_user. Edit profile shows to whoever
@@ -88,14 +88,7 @@
                         <td>{{ u.class_year|or_dash }}</td>
                     </tr>
                 {% endif %}
-                {% if slack_username %}
-                <tr>
-                    <th scope="row">Slack</th>
-                    <td>
-                        <a href="https://slack.com/app_redirect?channel={{ slack_id }}" target="_blank" rel="noopener">{{ slack_username }}<span class="visually-hidden"> (opens in a new tab)</span></a>{% if slack_active %} <span class="lnl-tag lnl-tag-ok">Active</span>{% endif %}
-                    </td>
-                </tr>
-                {% endif %}
+                {% if u.email %}<tr id="profile-slack" hidden data-url="{% url 'accounts:detail-slack' u.pk %}"></tr>{% endif %}
                 <tr>
                     <th scope="row">Email</th>
                     <td>{% if u.email %}<a href="mailto:{{ u.email }}">{{ u.email }}</a>{% else %}{{ None|or_dash }}{% endif %}</td>
@@ -244,4 +237,8 @@
             {% endif %}
         {% endpermission %}
     </div>
+{% endblock %}
+
+{% block extras %}
+    <script defer src="{% static 'js/profile-slack.js' %}"></script>
 {% endblock %}

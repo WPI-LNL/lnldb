@@ -1,0 +1,7 @@
+{# A profile's Slack row (accounts.views.slack_line), fetched once the profile is shown by static/js/profile-slack.js. #}
+<tr>
+    <th scope="row">Slack</th>
+    <td>
+        <a href="https://slack.com/app_redirect?channel={{ slack_id }}" target="_blank" rel="noopener">{{ slack_username }}<span class="visually-hidden"> (opens in a new tab)</span></a>{% if slack_active %} <span class="lnl-tag lnl-tag-ok">Active</span>{% endif %}
+    </td>
+</tr>

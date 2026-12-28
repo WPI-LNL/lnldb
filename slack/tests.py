@@ -197,17 +197,25 @@ class UnreachableTests(ViewTestCase):
 class ProfileTests(ViewTestCase):
     @override_settings(SLACK_TOKEN='token')
     def test_a_profile_asks_slack_only_what_it_shows(self):
-        url = reverse('accounts:detail', args=[self.user.pk])
+        page = reverse('accounts:detail', args=[self.user.pk])
+        url = reverse('accounts:detail-slack', args=[self.user.pk])
         answers = {'users.lookupByEmail': {'ok': True, 'user': {'id': 'U1', 'name': 'pat.example'}},
                    'users.getPresence': {'ok': True, 'presence': 'active'}}
         with mock.patch('slack_sdk.WebClient.api_call', side_effect=lambda method, **kw: answers[method]) as call:
+            self.assertContains(self.client.get(page), 'data-url="%s"' % url)
+            call.assert_not_called()  # the page itself never waits for Slack
             self.assertContains(self.client.get(url), 'pat.example')
             self.assertEqual([each.args[0] for each in call.call_args_list], list(answers))
         # Someone who isn't on Slack: nothing more to ask
-        with mock.patch('slack.api.find_user', return_value=None), mock.patch('accounts.views.find_user', return_value=None), \
-                mock.patch('slack_sdk.WebClient.api_call') as call:
-            self.assertOk(self.client.get(url))
+        with mock.patch('accounts.views.find_user', return_value=None), mock.patch('slack_sdk.WebClient.api_call') as call:
+            self.assertEqual(self.client.get(url).content, b'')
             call.assert_not_called()
+
+    def test_the_slack_row_is_for_whoever_may_open_the_profile(self):
+        from events.tests.generators import UserFactory
+        other = UserFactory.create(is_superuser=False)
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(reverse('accounts:detail-slack', args=[self.user.pk])).status_code, 403)
 
 
 class SlackTemplateTags(TestCase):

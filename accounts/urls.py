@@ -16,6 +16,7 @@ app_name = 'accounts'
 each_member_pattern = [
     re_path(r'^edit/$', views.UserUpdateView.as_view(), name="update"),
     re_path(r'^detail/$', views.UserDetailView.as_view(), name="detail"),
+    re_path(r'^detail/slack/$', views.slack_line, name="detail-slack"),
 ]
 
 # Log out through Microsoft SSO when it is on, because only that really logs the person out (a local logout would

@@ -219,12 +219,6 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
             context['projectionist'] = Projectionist.objects.filter(user=u).prefetch_related(
                 'pitinstances__pit_level').first()
 
-        slack_user = find_user(u.email)
-        if slack_user:
-            context['slack_id'] = slack_user['id']
-            context['slack_username'] = slack_user['name']
-            context['slack_active'] = check_presence(slack_user['id'])
-
         # Whose pages whoever is looking can open as one of their people, as on the event list
         context['own_clients'] = set(self.request.user.all_orgs.values_list('pk', flat=True))
         context['pending_reports'] = reports.missing(person=u, event__state=State.HAPPENED)
@@ -701,6 +695,21 @@ def user_preferences(request):
         'cc_needed_optional': not challenges.has_role(request.user, Role.OFFICER, Role.ACTIVE, Role.ASSOCIATE, Role.AWAY),
     }
     return render(request, 'preferences.html', context)
+
+
+@login_required
+def slack_line(request, pk=None, username=None):
+    """The Slack row of someone's profile, fetched once the page is shown (``static/js/profile-slack.js``), since it
+    asks Slack twice and Slack may be slow. Empty when they aren't on Slack or Slack didn't answer."""
+    person = get_object_or_404(get_user_model(), **({'pk': pk} if pk else {'username': username}))
+    if not (request.user.has_perm('accounts.view_user') or may_open_profile(request.user, person)):
+        raise PermissionDenied
+    slack_user = find_user(person.email) if person.email else None
+    if not slack_user:
+        return HttpResponse('')
+    return render(request, 'partials/_profile_slack.html', {
+        'slack_id': slack_user['id'], 'slack_username': slack_user['name'],
+        'slack_active': check_presence(slack_user['id'])})
 
 
 @login_required
