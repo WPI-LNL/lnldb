@@ -86,6 +86,11 @@ rather than alphabetically.
     exactly as the events app does, which shows count, and which terms a
     fiscal year holds. The reports made of it are tested in
     ``analytics.tests.test_reports``.
+``test_statements``
+    Profit and loss and the Balance sheet: work counts in its own year, the
+    two agree, and a figure not known is never a zero.
+``test_kept_reports``
+    A report kept as it stood, and its CSV read back into tables.
 ``test_books_start``
     Every line imported is in the books: the queue, the balances and the
     reports count old lines like any other, and an older export moves the
@@ -116,6 +121,21 @@ rather than alphabetically.
     What the export and import say and write that no other test read: every
     control figure in ``totals.csv``, the hash each logs, and the import's
     words for a file it can only partly take.
+
+``test_workday_funds``
+    Workday's funds as rows: what the forms offer, a retired one, and what
+    marks a student organization.
+``test_files_in``
+    What finance takes from a file someone hands it, and what it leaves out.
+
+**Edge cases, by area**
+
+``test_s6_books``, ``test_s6_figures``, ``test_s6_imports``, ``test_s6_purchase_orders``, ``test_s6_suggestions``
+    Damaged books files, figures that must agree between pages, Workday
+    exports, purchase orders and encumbrances, and the suggesters.
+``test_billing_edges``, ``test_form_edges``, ``test_queue_edges``
+    The billing pages, the forms and the queue given what nobody sends on
+    purpose.
 
 **Checks and ways through**
 

@@ -205,9 +205,9 @@ Balances     ``balances/``   What each fund holds; Workday balances,          ``
                              transfers, opening balances, closing a year      needs ``close_fiscalyear``
 Projects     ``projects/``   Spending by project tag                          ``manage_projecttag``
 SGA Funding  ``funding/``    Funding requests and budgets: what SGA owes,     ``manage_fundingrequest``
-                             each one's lines and burndown, and *New* at
-                             the top of the page for either
-Reports      ``reports/``    Seven reports to print or download
+                             each one's lines and burndown, and *Add* at
+                             the right of the tabs for either
+Reports      ``reports/``    Nine reports to print or download
 ===========  ==============  ===============================================  ==========================
 
 Among the pages reached from those: one bank line
@@ -461,6 +461,7 @@ Migration                                   What it does
 ``0024_help_text_wording_6``                Help text of the student organization fund says it is
                                             read only when the client's category gives no answer;
                                             no change to the tables
+``0025_bill_names_and_project_tags_kept``   A project tag in use can't be deleted; names in the admin
 ``0026_service_colors``                     A color row for the lighting, sound and projection
                                             categories that had none, in the colors code drew them;
                                             a new install gets them from ``fixtures/services.json``
@@ -473,6 +474,10 @@ Migration                                   What it does
 ``0029_kept_report``                        Reports kept as they stood
 ``0030_officer_kept_reports``               Lets the Officer group note, open and delete those in
                                             the admin, on a database that already has the group
+``0031_spending_target``                    What exec means to spend on a category in a year, set in
+                                            the admin and shown by analytics
+``0032_officer_spending_targets``           Lets the Officer group set those, on a database that
+                                            already has the group
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on
@@ -776,8 +781,8 @@ It has to. Everything here is stored as
 ``DecimalField(decimal_places=2)``, so it is tempting to assume what comes back
 is already cents, but SQLite quantizes a plain column read and *not* an
 aggregate. ``Sum('amount')`` therefore returns fifteen significant digits and
-the float noise with them: ``Decimal('-2808.24000000000')`` for a column that
-only ever held ``-2808.24``. Subtracting two of those gives ``Decimal('0E-11')``,
+the float noise with them: ``Decimal('-1234.56000000000')`` for a column that
+only ever held ``-1234.56``. Subtracting two of those gives ``Decimal('0E-11')``,
 which is zero, prints as ``0E-11``, and reads to a Treasurer as a bug.
 
 Rounding at the display layer would not have fixed it, because the raw value was
@@ -2117,8 +2122,8 @@ Finding the event
 
 A rental invoice's memo is written by whoever placed the order, not to a house
 format, so the event turns up three ways: in brackets (``DT projector rental
-(Drag Show D25)``), as the whole description, or folded into prose (``WPI Pan
-Asian Festival lighting and sound rental``).
+(Quilt Show D25)``), as the whole description, or folded into prose (``WPI Paper
+Lantern Festival lighting and sound rental``).
 :func:`finance.suggestions.suggest_expense_event` treats them as the two kinds of
 answer every suggestion here is one of:
 
@@ -2137,7 +2142,7 @@ answer every suggestion here is one of:
 
 **A term code says which year.** ``D25`` is the spring-2025 D-term, and the
 Theatre department bills projector hire in batches, so ``DT projector rental
-(Drag Show D25)`` arrives in October 2025, nearer to the *next* spring's Drag
+(Quilt Show D25)`` arrives in October 2025, nearer to the *next* spring's Quilt
 Show than to the one it paid for. Stripping the code and taking the nearest
 event filled in the wrong year on the real FY26 export. So when the memo carries
 a term code, :func:`finance.suggestions.term_window` turns it into that term's
@@ -2660,7 +2665,7 @@ Encumbrances cannot name a request: SGA pays for spending that has happened.
 names nobody, no supplier and no employee, and whose memo quotes the request:
 "F.26.86 Film Posters and Popcorn". That shape is the whole test
 (:func:`~finance.suggestions.is_sga_transfer`). A supplier's credit quotes the
-request too ("Solder wick, Consumables, (A.27.16)"), but it is a refund, so it
+request too ("Lamp tape, Consumables, (A.27.16)"), but it is a refund, so it
 is never offered as a reimbursement. For an SGA journal entry the queue fills
 in the source, the fund and the request together, and closed requests count,
 because SGA often pays after a request is closed. A request number lnldb does
@@ -3871,9 +3876,10 @@ group's permissions wholesale and is not something to run on a live site
 Group                Finance permissions
 ===================  =========================================================
 Officer              All ten, with the admin's own permissions on
-                     ``WorkdayFund`` and ``FinanceSettings`` (``0025``). The
-                     Treasurer is an Officer, and this is the Treasurer's
-                     tool.
+                     ``WorkdayFund`` and ``FinanceSettings`` (``0027``),
+                     ``KeptReport`` (``0030``) and ``SpendingTarget``
+                     (``0032``), and on the other lists. The Treasurer is an
+                     Officer, and this is the Treasurer's tool.
 Every other group    None. Active members cannot see the finance pages.
 ===================  =========================================================
 
@@ -4223,8 +4229,8 @@ already exist; see *Who holds them*.
 
 **A report** is a function in :mod:`finance.reports` that returns a
 :class:`~finance.reports.Report`. Add it to :data:`~finance.reports.REPORTS`
-(its slug, title, summary, and what period it takes) and to the dispatch in
-:func:`finance.views.reports.report`. The page, the printout and the CSV come
+(its slug, title, summary, and what period it takes) and to
+``finance.views.reports._build``, or to ``BY_YEAR`` there if a year is all it takes. The page, the printout and the CSV come
 with it.
 
 **A field the queue fills in** goes through :mod:`finance.suggestions`, and has
@@ -4283,7 +4289,7 @@ locally::
 Tests
 -----
 
-``python manage.py test finance`` runs about 2,600 tests across nearly 60 modules (December 2026). The
+``python manage.py test finance`` runs about 2,800 tests across just over 60 modules (December 2026). The
 module map, and what each one is responsible for, is the docstring of
 :mod:`finance.tests`; the notes here are the things that are not obvious from
 reading it.

@@ -154,11 +154,10 @@ def assign(position, person):
 
 def candidates(position, user):
     """Everyone who asked for a wanted row, first come first, each with what helps to choose: ``warning``, for a
-    chief's row and someone who isn't usually a chief, or "",
-    ``coming``, what else they signed up for that week, ``times`` they have done the same job, ``trainings`` that are valid,
-    and ``week``, what else they are on the crew of then,
-    of the events ``user``, who is choosing, can see. Each of these is asked once for everyone who asked, so the page
-    costs the same however many did."""
+    chief's row and someone who isn't usually a chief, or "", ``times`` they have done the same job, ``trainings`` that
+    are valid, ``week``, what else they are on the crew of that week, and ``coming``, what else they signed up for then.
+    Those last two are only of the events ``user``, who is choosing, can see. Each of these is asked once for
+    everyone who asked, so the page costs the same however many did."""
     start = timezone.localtime(position.event.datetime_start)
     monday = (start - datetime.timedelta(days=start.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
     # Up to next Monday and not into it: an event whose times aren't known starts at midnight

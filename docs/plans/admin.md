@@ -106,6 +106,7 @@ Someone who opens `/admin/` finds the thing they came to change without knowing 
 - **2026-12-26, who edits what** (A7 to A9; `data/0033` and `fixtures/groups.json`): officers got the lists they lacked, the AVP those about events, and the permission to add an officer position went. A new install's officers also get the analytics lists, redirects, training types and report suggestions, which only existing databases had.
 - **2026-12-26, asked for by the maintainer on the preview**: *Duplicate* on most lists (it replaces *Start next year's list from this one*), *Import terms* from WPI's calendar page or a file, the side menu keeps its place, "locations" and never "places" on the admin's pages, and a line on what a group role is. Then: *Access and keys* apart from *Equipment*, a building's locations edited on its page, filters that hide, and *Event programs* beside *Event groups* (events 0109, which changes nothing in the database).
 - **2026-12-26, the site's look** (asked for by the maintainer): the site's bar, pager, buttons, boxes and tables, an amber strip that says this is the admin, *Changed most* as a row of *Shortcuts*, and one light or dark choice for both.
+- **2026-12-27, the bar** (4560ef0b): an *Admin* tag and its warning in the bar, in place of the strip and the site's areas.
 
 ### Before merging
 

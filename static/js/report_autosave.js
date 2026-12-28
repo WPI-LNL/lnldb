@@ -1,6 +1,6 @@
 /* Keeps what is typed into a crew chief report (the form's data-autosave), and says so in .lnl-report-status.
    "server": a draft not yet handed in. What is typed goes to the server three seconds after the last key, and only its
-   author can see it until it is submitted.
+   author can see it until it is sent.
    "local": a report already handed in, or one in someone else's name. Saving it changes what officers read, so it isn't
    saved as it is typed. Instead a copy stays in this browser, and the next visit offers to put it back. Typing doesn't
    write over a copy that is still on offer. Nor does saving throw this visit's away, since the save may not arrive: it
@@ -59,7 +59,7 @@
             fetch(window.location.href, {method: 'POST', body: data, credentials: 'same-origin'}).then(function (answer) {
                 if (!answer.ok || answer.redirected) { throw new Error(); }
                 saved = now;
-                say('Draft saved at ' + at(Date.now()) + '. Only you can see it until you submit it.');
+                say('Draft saved at ' + at(Date.now()) + '. Only you can see it until you send it.');
             }).catch(function () {
                 say("Your draft couldn't be saved. Copy what you've written before you leave this page.");
             });

@@ -731,17 +731,17 @@ class MoneyRoundingTests(TestCase):
     Totals come back from the database as cents, not as float noise.
 
     SQLite quantizes a plain column read but not an aggregate, so ``Sum`` on a
-    two-decimal column returns fifteen significant digits: ``-2808.24000000000``
-    for a column that only ever held ``-2808.24``. Subtracting two of those
+    two-decimal column returns fifteen significant digits: ``-1234.56000000000``
+    for a column that only ever held ``-1234.56``. Subtracting two of those
     gives ``Decimal('0E-11')``, which is zero, prints as ``0E-11``, and reads to
     a Treasurer as a bug in the ledger.
     """
 
     def setUp(self):
-        self.txn = make_txn(op='OT-M1', net_amount=Decimal('-2808.24'))
+        self.txn = make_txn(op='OT-M1', net_amount=Decimal('-1234.56'))
 
     def test_money_quantizes_to_cents(self):
-        self.assertEqual(str(money(Decimal('-2808.24000000000'))), '-2808.24')
+        self.assertEqual(str(money(Decimal('-1234.56000000000'))), '-1234.56')
         self.assertEqual(str(money(Decimal('0E-11'))), '0.00')
         self.assertEqual(str(money(None)), '0.00')
         self.assertEqual(str(money(Decimal('1'))), '1.00')
@@ -752,14 +752,14 @@ class MoneyRoundingTests(TestCase):
 
     def test_an_allocated_total_has_no_trailing_noise(self):
         ParsedTransaction.objects.create(
-            parent_transaction=self.txn, amount=Decimal('-2808.24'),
+            parent_transaction=self.txn, amount=Decimal('-1234.56'),
             effective_date=self.txn.accounting_date,
             fund_source=fund('legacy'), lnl_spend_category=category('consumables'))
-        self.assertEqual(str(self.txn.allocated_amount), '-2808.24')
+        self.assertEqual(str(self.txn.allocated_amount), '-1234.56')
 
     def test_a_balanced_remainder_prints_as_zero(self):
         ParsedTransaction.objects.create(
-            parent_transaction=self.txn, amount=Decimal('-2808.24'),
+            parent_transaction=self.txn, amount=Decimal('-1234.56'),
             effective_date=self.txn.accounting_date,
             fund_source=fund('legacy'), lnl_spend_category=category('consumables'))
         self.assertEqual(str(self.txn.unallocated_amount), '0.00')
@@ -767,7 +767,7 @@ class MoneyRoundingTests(TestCase):
 
     def test_a_split_remainder_is_exact(self):
         """ Three slices of a third of a dollar must still leave nothing over. """
-        for amount in ('-936.08', '-936.08', '-936.08'):
+        for amount in ('-411.52', '-411.52', '-411.52'):
             ParsedTransaction.objects.create(
                 parent_transaction=self.txn, amount=Decimal(amount),
                 effective_date=self.txn.accounting_date,

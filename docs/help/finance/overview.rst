@@ -171,10 +171,8 @@ What clients paid from year to year, by client, by type of client and by service
 Production`, `Projection` or both. A page about today (what each fund holds now, and what is owed) says so. A form, or a
 page about one record, has no filter bar; your choice is kept for the next list.
 
-**Every page** opens the same way: its title, often with a line of facts under it (the year, a count), on the left,
-and what you
-can do from it on the right.
-A page you reach from another has a link above the title to take you back.
+**On a tab's own page**, what you can do is at the right of the tabs. **A page you reach from another** starts with its
+title and facts about it, with what you can do on the right and a link above the title to take you back.
 
 **Long lists** (the queue, the ledger and the multi-bills) are split into pages. The links under the list go to the
 first page, the last page or the pages around the one you are on. To jump straight to a page, type its number in the

@@ -431,10 +431,10 @@ class SGATransferTests(CacheResetMixin, TestCase):
 
     def test_a_suppliers_credit_quoting_one_is_not(self):
         self.assertFalse(is_sga_transfer(
-            supplier_line('Solder wick, Consumables, (A.27.16)', '8.78')))
+            supplier_line('Lamp tape, Consumables, (A.27.16)', '9.20')))
 
     def test_a_journal_entry_quoting_nothing_is_not(self):
-        self.assertFalse(is_sga_transfer(sga_line('308556: Alien Posters for LNL', '-90.54')))
+        self.assertFalse(is_sga_transfer(sga_line('400123: Kite Posters for LNL', '-64.25')))
 
 
 class ReimbursementSuggestionTests(CacheResetMixin, TestCase):
@@ -460,12 +460,12 @@ class ReimbursementSuggestionTests(CacheResetMixin, TestCase):
         self.assertEqual(suggest_all(txn)['funding_request'].value, self.request.pk)
 
     def test_a_request_lnldb_lacks_is_offered_to_add(self):
-        txn = sga_line('F.26.195 Campus Movies', '2873.08')
+        txn = sga_line('F.26.195 Autumn Movies', '2450.40')
         found = suggest_all(txn)
         self.assertIsNone(found['funding_request'])
         self.assertIn('F.26.195', found['warning'])
         self.assertEqual(found['unknown_request'],
-                         {'reference': 'F.26.195', 'name': 'Campus Movies',
+                         {'reference': 'F.26.195', 'name': 'Autumn Movies',
                           'fiscal_year': 2026})
 
     def test_another_bodys_letter_is_a_chip_not_a_fill(self):
@@ -478,7 +478,7 @@ class ReimbursementSuggestionTests(CacheResetMixin, TestCase):
 
     def test_a_suppliers_credit_is_not_called_a_reimbursement(self):
         """ Tracked to the funding-request fund, and still a refund. """
-        txn = supplier_line('Solder wick, Consumables, (A.27.16)', '8.78',
+        txn = supplier_line('Lamp tape, Consumables, (A.27.16)', '9.20',
                             tracking='SGA Funding Request')
         found = suggest_all(txn)
         self.assertIsNone(found['revenue_source'])
@@ -765,15 +765,15 @@ class FundingPageTests(CacheResetMixin, FinanceViewTestCase):
 
     def test_a_new_request_is_filled_from_the_memo_that_quoted_it(self):
         response = self.client.get(reverse('finance:fr-new'), {
-            'reference': 'F.26.195', 'name': 'Campus Movies', 'fiscal_year': '2026'})
+            'reference': 'F.26.195', 'name': 'Autumn Movies', 'fiscal_year': '2026'})
         self.assertContains(response, 'value="F.26.195"')
-        self.assertContains(response, 'value="Campus Movies"')
+        self.assertContains(response, 'value="Autumn Movies"')
 
     def test_saving_it_returns_to_the_queue_row(self):
         url = '%s?next=%s' % (reverse('finance:fr-new'),
                               reverse('finance:queue') + '%23txn-5')
         response = self.client.post(url, {
-            'name': 'Campus Movies', 'reference': 'F.26.195', 'fiscal_year': '2026',
+            'name': 'Autumn Movies', 'reference': 'F.26.195', 'fiscal_year': '2026',
             'line_items-TOTAL_FORMS': '0', 'line_items-INITIAL_FORMS': '0',
             'line_items-MIN_NUM_FORMS': '0', 'line_items-MAX_NUM_FORMS': '1000'})
         self.assertRedirects(response, reverse('finance:queue') + '#txn-5',
@@ -784,7 +784,7 @@ class FundingPageTests(CacheResetMixin, FinanceViewTestCase):
     def test_another_sites_next_is_ignored(self):
         url = '%s?next=https://example.com/' % reverse('finance:fr-new')
         response = self.client.post(url, {
-            'name': 'Campus Movies', 'reference': 'F.26.195', 'fiscal_year': '2026',
+            'name': 'Autumn Movies', 'reference': 'F.26.195', 'fiscal_year': '2026',
             'line_items-TOTAL_FORMS': '0', 'line_items-INITIAL_FORMS': '0',
             'line_items-MIN_NUM_FORMS': '0', 'line_items-MAX_NUM_FORMS': '1000'})
         self.assertNotIn('example.com', response['Location'])
@@ -798,7 +798,7 @@ class QueuePageTests(CacheResetMixin, FinanceViewTestCase):
         self.grant('view_subledger', 'edit_subledger', 'manage_fundingrequest')
 
     def test_an_unknown_request_can_be_added_from_the_row(self):
-        txn = sga_line('F.26.195 Campus Movies', '2873.08')
+        txn = sga_line('F.26.195 Autumn Movies', '2450.40')
         response = self.client.get(reverse('finance:queue'), {'fy': 'all'})
         self.assertContains(response, 'Add F.26.195')
         self.assertContains(response, 'reference=F.26.195')

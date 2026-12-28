@@ -91,7 +91,8 @@ scheduled jobs and finance depend on exactly these.
 **Every change goes through** ``events.workflow.move``, which checks the move exists and writes a ``StatusChange`` (who,
 when, from, to, why). Each move has its own permission; ``workflow.MOVES`` is the table. ``events/views/steps.py`` has
 the pages, and ``steps.buttons`` decides what the event page offers: the likely next step as a button, and the unusual
-ones (Reopen, Cancel, going back a step) under *More*, with the workorder PDF, 25Live and Duplicate. Someone *More*
+ones (Reopen, Cancel, going back a step) under *More*, with the workorder PDF, 25Live, the picture for calls and slides,
+attaching it to a film showing or making one from it, and Duplicate. Someone *More*
 would hold nothing for is not shown it (``_more_links`` in ``views.flow`` and ``steps.buttons``). Warnings (no payer and no client, a missing report,
 an event that isn't over, a bill that isn't paid) never stop a move. Some ask for a reason. An empty payer means the
 first client pays, so confirming one with no payer asks for a reason only when it has no client either; with several
@@ -165,7 +166,7 @@ the edit, which then says the same. Nobody is told about a test, an event that i
 past, and someone who signed up before the event was hidden from them isn't told either.
 
 **A day that looks wrong is asked about.** More than two years ahead or more than a year back is probably a slip in the
-year, so New, Edit, Confirm and Duplicate say so at the box and save nothing. Sending the same days again goes through
+year, so Add, Edit, Confirm and Duplicate say so at the box and save nothing. Sending the same days again goes through
 (``forms.ask_about_far_days``). An event whose day nobody changed is never asked about.
 
 **Two people on one page.** Edit, Confirm, Review, Services and a report that is already in carry a mark of what each box
@@ -321,7 +322,7 @@ warns. Nobody is told unless *Tell them now* is ticked, which sends the usual cr
 Events, *Slides*. Exec (``events.make_slide_decks``, the Officer group) makes a deck, its title starting as the next
 GBM's date (a meeting of type General), adds events still to come that need crew, single events of a group or the group,
 and orders them: each goes in by date among the slides there, then the up and down buttons move it. *Make slides* on a
-call starts a deck with the call's events. A deck keeps only which events, their order, the VP's line on each and the
+call starts a deck with the call's events that members see. A deck keeps only which events, their order, the VP's line on each and the
 overrides (``DeckSlide``); everything else is read from the event every time a slide is drawn (``decks.slide``): the
 name, when, where and for whom, *Not confirmed yet*, the event's calendar parts or the group's events when *List its
 parts* is ticked, and each department it books or has a crew chief in, under one heading in yellow: its services
@@ -342,15 +343,12 @@ overrides as they are*.
 
 Slides (``events/slides.py``) are 1920 by 1080 pictures drawn with Pillow in the Helvetica Neue kept in ``static/fonts``
 (Pillow's own font has no accents or dashes); a slide too full for its normal sizes is drawn with smaller type, step by
-step, down to 70%, and only then stops at the bottom. The deck page shows them one under another and full screen one to
+step, down to 60%, and only then stops at the bottom. The deck page shows them one under another and full screen one to
 a screen. Exec downloads a zip of numbered PNGs to paste into the meeting's PowerPoint. On a page a slide with a picture
 is a JPEG, a third of the size. A browser asks for each slide again every time, so who may see it is checked every time,
 and is sent it only when what it says has changed; the server keeps the ones it drew for an hour, by what they say
 (``decks.fingerprint``). A page of cards or slides reads its events all at once (``calls.load``, ``decks.load``).
 Members see a deck once it is shared, without the slides of events they can't see.
-
-Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that need a chief, saying
-which departments ("no Sound chief"): films to the Head Projectionist's list, the rest to the VP list. An event is listed each day until it has the chiefs it needs.
 
 **Where someone is expected** is worked out once, in ``crew.calls_of``: their crew rows and what they signed up for,
 from their call time, their occurrences, or the event's first, until the last of theirs is over (the event's
@@ -431,8 +429,8 @@ website's API says ``time_unknown``.
 **Places.** ``BaseEvent.location`` is always where the event is now. Its other places (``EventLocation``: rain,
 alternate, load-in, storage) are edited from the Schedule tab, and what a place can be is ``LocationRole``, edited in
 the admin, where the last role with the main or rain purpose can't lose it or be deleted. *Call the rain plan*
-(``events/places.py``) moves the event to its rain place, logs it, and tells the crew but not the client. Officers
-(``events.call_rain_plan``) and the event's LNL contact can, while the event is still to come (``states.TO_COME``). Old made-up locations named like "Quad (RAIN LOCATION:
+(``events/places.py``) moves the event to its rain place, logs it, and tells the crew and the VP's list but not the client.
+Officers (``events.call_rain_plan``) and the event's LNL contact can, while the event is still to come (``states.TO_COME``). Old made-up locations named like "Quad (RAIN LOCATION:
 Alden)" stay as they are until someone runs ``manage.py convert_rain_locations``. A place taken off the forms
 (``Location.show_in_wo_form``) stays on what is already there, whose form still offers it (``forms.keep_place``).
 
@@ -584,7 +582,7 @@ doesn't pay it. Setting the price takes ``adjust_event_charges`` (the pull list 
 it), and so does changing how many there are of a priced line, or removing it. Since the dates decide the price, moving
 them takes it too once the rental is confirmed (``forms.may_move``). Anyone who keeps the pull list can add lines, and
 ``crew.on_crew`` lets ``adjust_event_charges`` keep it too, since a rental has no crew. On these kinds the event page
-has a Gear tab instead of Services, the services page sends people to the pull list (``Gear and prices``), a new one
+has a Gear tab instead of Services, the services page sends people to the pull list (*Edit gear and prices*), a new one
 goes on to it rather than to services, and Confirm lists the gear. The price breakdown, quotes, estimates (a *Gear*
 section in ``documents.snapshot``) and the 2025 bill list each priced line. The page shows only Detail, Schedule, Gear,
 Billing and History: no Crew, Reports, Resources or Survey tab, the pull list is on the Gear tab, and no post-event
@@ -943,7 +941,7 @@ Pages
      - One status change each
      - ``views/steps.py``
    * - ``/db/events/new/``, ``/db/events/edit/<id>/``
-     - New and edit, one page in sections (template ``event_form.html``; a 2012 event keeps ``form_crispy_event.html``).
+     - Add and edit, one page in sections (template ``event_form.html``; a 2012 event keeps ``form_crispy_event.html``).
        Billing is folded on a new event. ``?group=`` or ``?program=`` starts the event in one, and Cancel goes back to it.
      - ``views/mkedrm.py``
    * - ``/db/events/duplicate/<id>/``, ``/db/events/groups/duplicate/<id>/``
@@ -1037,7 +1035,7 @@ The Clients page lists clients that aren't archived, filtered by category. Whoev
 (``deprecate_org``, officers) also gets a switch to the archived ones. Archiving and unarchiving are actions in the
 admin. Archived clients are left out of the client pickers.
 
-On the New and Edit event pages, whoever can see clients gets a panel under *Clients* for each client and the payer
+On the Add and Edit event pages, whoever can see clients gets a panel under *Clients* for each client and the payer
 picked: email (flagged when there is none), owner, phone, fund and worktag for those who see billing, when it
 last changed, and *Edit client* in a new tab (``orgs.details_for_event_form``, ``static/js/client-details.js``). It is
 fetched again as the pickers change and when the page is shown again, so details fixed in the other tab appear. That is
@@ -1391,6 +1389,9 @@ Forms
 Terms
 -----
 .. automodule:: events.terms
+    :members:
+
+.. automodule:: events.term_import
     :members:
 
 Office hours

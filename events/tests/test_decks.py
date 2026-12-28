@@ -1,4 +1,4 @@
-"""The GBM slide decks (docs/plans/gbm-slides.md, Phase 1): making a deck, its order, what each slide reads from the
+"""The GBM slide decks (docs/plans/gbm-slides.md): making a deck, its order, what each slide reads from the
 event, the overrides, who sees it, and the event's picture."""
 import datetime
 import io
@@ -246,7 +246,7 @@ class DeckTests(DeckCase):
 
 
 class KeepingItRightTests(DeckCase):
-    """Phase 2: what changed since the download, overrides hiding a change, and slides that don't fit."""
+    """What changed since the download, overrides hiding a change, and slides that don't fit."""
 
     def download(self, changed=False):
         response = self.client.get(reverse('events:deck-zip', args=[self.deck.pk]) + ('?changed=1' if changed else ''))

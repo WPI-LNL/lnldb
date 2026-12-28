@@ -178,7 +178,7 @@ class EventNameFromMemoTests(TestCase):
     def test_the_verb_is_matched_case_insensitively(self):
         """ "services" and "Services" both turn up, sometimes in the same export. """
         self.assertEqual(
-            event_name_from_memo('Lens and Lights services for ACFest D26'), 'ACFest')
+            event_name_from_memo('Lens and Lights services for KiteFest D26'), 'KiteFest')
 
     def test_the_abbreviated_prefix(self):
         self.assertEqual(
@@ -193,8 +193,8 @@ class EventNameFromMemoTests(TestCase):
 
     def test_a_term_code_inside_the_name_is_removed(self):
         self.assertEqual(
-            event_name_from_memo('Lens and Lights services for RRC E26 Rental'),
-            'RRC Rental')
+            event_name_from_memo('Lens and Lights services for QBF E26 Rental'),
+            'QBF Rental')
 
     def test_the_commencement_code_is_removed(self):
         """ CM is a term code too, and does not follow the single-letter shape. """
@@ -215,8 +215,8 @@ class EventNameFromMemoTests(TestCase):
 
     def test_a_name_with_no_term_code_survives_intact(self):
         self.assertEqual(
-            event_name_from_memo('Lens and Lights services for SMA Senior Night'),
-            'SMA Senior Night')
+            event_name_from_memo('Lens and Lights services for Chess Senior Night'),
+            'Chess Senior Night')
 
     def test_a_journal_entry_memo_yields_nothing(self):
         """ SGA money quotes a request number; it is not event billing. """
@@ -249,8 +249,8 @@ class EventNameFromTransactionTests(TestCase):
                          'Winter Carnival')
 
     def test_the_prefixed_form_still_wins_on_an_isd(self):
-        txn = self._isd('Lens and Lights services for Drag Show D26')
-        self.assertEqual(event_name_from_transaction(txn), 'Drag Show')
+        txn = self._isd('Lens and Lights services for Quilt Show D26')
+        self.assertEqual(event_name_from_transaction(txn), 'Quilt Show')
 
     def test_a_bare_name_on_a_journal_entry_is_not_read(self):
         """
@@ -261,13 +261,13 @@ class EventNameFromTransactionTests(TestCase):
         invoiced somebody for work.
         """
         txn = WorkdayTransaction(operational_transaction='', accounting_date=SEP,
-                                 net_amount=Decimal('500.00'), memo='Campus Movies')
+                                 net_amount=Decimal('500.00'), memo='Autumn Movies')
         self.assertEqual(event_name_from_transaction(txn), '')
 
     def test_a_bare_name_on_a_supplier_invoice_is_not_read(self):
         txn = WorkdayTransaction(
             operational_transaction='Supplier Invoice: 25061299-SI',
-            accounting_date=SEP, net_amount=Decimal('500.00'), memo='Drag Show C26')
+            accounting_date=SEP, net_amount=Decimal('500.00'), memo='Quilt Show C26')
         self.assertEqual(event_name_from_transaction(txn), '')
 
 
@@ -284,7 +284,7 @@ class TermWindowTests(TestCase):
 
     def test_e_is_both_e_terms(self):
         """ E1-27 from May 20; E2-27 to its last day of classes, Aug 9, with no A27 after it. """
-        self.assertEqual(term_window('RRC E27 Rental', datetime.date(2027, 7, 1)),
+        self.assertEqual(term_window('QBF E27 Rental', datetime.date(2027, 7, 1)),
                          (datetime.date(2027, 4, 29), datetime.date(2027, 8, 30)))
 
     def test_a_term_not_typed_in_goes_by_month(self):
@@ -303,7 +303,7 @@ class TermWindowTests(TestCase):
         self.assertIsNone(term_window('E26 lamps', datetime.date(2028, 2, 1)))
         self.assertEqual(term_window('A24 rights, Fall Concert A26', day), term_window('Fall Concert A26', day))
         # Billed long after the show, but within the year
-        self.assertIsNotNone(term_window('Drag Show A26', datetime.date(2027, 9, 1)))
+        self.assertIsNotNone(term_window('Quilt Show A26', datetime.date(2027, 9, 1)))
 
 
 class SuggestLinkedEventTests(TestCase):

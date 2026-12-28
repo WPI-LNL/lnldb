@@ -1,8 +1,8 @@
 """Models the whole site shares: Home's quick links and sections, redirects for old addresses, notices for the
-club's website, site-wide permissions, the scheduled jobs' log (``JobRun``) and the club's own details
+club's website, site-wide permissions, the scheduled jobs' log (``JobRun``), the club's own details
 (``ClubDetails``) and the pictures people put in Markdown (``Picture``). ``StupidCat`` is unused.
 
-``QuickLink``, ``HomeSection`` and ``ClubDetails`` are edited in the admin. ``docs/reference/data.rst`` explains both.
+``QuickLink``, ``HomeSection`` and ``ClubDetails`` are edited in the admin. ``docs/reference/data.rst`` explains them.
 """
 from django.conf import settings
 from django.db import models

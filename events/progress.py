@@ -25,9 +25,9 @@ def span(days):
 def tab_flags(event, now=None):
     """
     What is missing on the event page's tabs, as short words for the tab: ``{'crew': 'chief needed'}`` while a
-    confirmed event is still to come, ``{'reports': '2 due'}`` from its end (its last part's) until it is reviewed, and on a rental of LNL's gear
-    ``{'gear': '3 not back'}`` once it is past its return. The first two are the same things, at the same
-    times, as ``next_step`` says in its sentence.
+    confirmed event is still to come, ``{'reports': '2 due'}`` from its end (its last part's) until it is reviewed,
+    and on a rental of LNL's gear ``{'gear': '3 not back'}`` once it is past its return. The first two are the same
+    things, at the same times, as ``next_step`` says in its sentence.
     """
     now = now or timezone.now()
     ends = last_end(event)

@@ -1,5 +1,5 @@
 """The Services tab: what the work was made of, which services are booked, what fees and discounts come to, and what each
-service costs on every price list.
+service costs on the newest price lists.
 
 Everything but the prices is read from the events, at the prices ``finance/activity.py`` works out for them. The last chart
 is the price lists themselves, so no menu at the top narrows it.
@@ -163,7 +163,8 @@ def adjusted(loaded, ask):
 
 
 def across_lists(loaded, ask):
-    """What each service of one category costs on every price list, the newest first. No event is read."""
+    """What each service of one category costs on the newest price lists (``MOST``), the newest first. No event
+    is read."""
     category = _category(loaded, ask, 'prices')
     lists = list(Pricelist.objects.order_by('-pk').values_list('pk', 'name')[:MOST])
     listed = ServicePrice.objects.filter(service__category=category, pricelist__in=[pk for pk, _ in lists])
@@ -174,7 +175,7 @@ def across_lists(loaded, ask):
     return Answer(names, [Series(words, [prices.get((name, pk)) for name in names], color)
                           for (pk, words), color in zip(lists, COLORS)],
                   'Service', unit=MONEY, shape=BARS, missing='Not on that list', empty='No price list has one',
-                  covers="Each %s service's price on every price list. Only the menu above it changes this chart."
+                  covers="Each %s service's price on the newest price lists. Only the menu above it changes this chart."
                          % loaded.categories.get(category, ''))
 
 

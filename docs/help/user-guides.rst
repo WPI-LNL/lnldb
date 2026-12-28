@@ -50,6 +50,7 @@ Events
     events/whats-new
     events/calendar
     events/checkin
+    events/crew-chief-calls
     events/event-details
     events/bulk-projection
     events/films

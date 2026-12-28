@@ -7,7 +7,8 @@ A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``services.py
 
 - ``TITLE``: the page's heading.
 - ``selects(ask)``: the menus at the top that are the tab's own, each a ``Select``. The view adds building and funding.
-- ``load(ask)``: everything the tab's charts read, from the database once. Only the tab looks inside what it returns.
+- ``load(ask)``: what the tab's charts read, each part from the database once, now or when a chart first asks. Only
+  the tab looks inside what it returns.
 - ``CHARTS``: a ``Chart`` for each chart, in the order the page shows them.
 - ``tiles(loaded, ask)``: the figures across the top, each a finance ``Stat`` (``tile``).
 - ``NOTES``: how the figures are worked out, for the foot of the page.

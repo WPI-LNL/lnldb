@@ -54,6 +54,9 @@ yes` when the client agrees. See :doc:`quotes`.
 
 **Last year's event is the start of this year's.** Open it and choose `More` > `Duplicate`. See :doc:`duplicating`.
 
+**Crew chief calls and the GBM slides are on the site.** A call asks who wants to chief which events, and the slides
+read everything from the events. See :doc:`crew-chief-calls`.
+
 **Office hours are set each term.** You get an email on the first day of classes; `Copy my B26 hours` (or whichever
 term you last had) brings them over. Only people on exec now are shown. See :doc:`calendar`.
 

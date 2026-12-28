@@ -9,7 +9,7 @@
 {% block page %}
     <form method="post" class="lnl-form-page">
         {% csrf_token %}
-        {% include 'partials/_form_refused.html' with what="Their answer" not_yet="saved" own_errors=True %}
+        {% include 'partials/_form_refused.html' with what="Their answer" own_errors=True %}
         <p class="text-body-secondary">Exec are told.{% if waiting %} The event isn't confirmed until an officer confirms it.{% endif %}</p>
         {% crispy form %}
         <div class="lnl-form-actions">

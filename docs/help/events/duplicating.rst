@@ -14,7 +14,7 @@ group's page.
    everything they were put down for.
 4. Click `Duplicate`, then check the new event over.
 
-The copy is a new event with its own status. It has no hours, reports, quotes or bills. Officers who can confirm events
+The event's picture for crew chief calls and slides always comes along. The copy is a new event with its own status. It has no hours, reports, quotes or bills. Officers who can confirm events
 can make it confirmed straight away.
 
 If the original was set to count as something other than its client, the copy counts as that too. See

@@ -74,9 +74,9 @@ Private files
 
 Event and meeting files, saved event documents, sent invoices, receipts, uploaded bank exports and card access
 request files are private: the site sends them itself, after checking who is asking. They belong in a folder the web
-server doesn't serve. Film posters and officers' photos are public and stay in ``MEDIA_ROOT``. ``PRIVATE_MEDIA_ROOT``
-in ``.env`` names the private folder; until it is set, private files go in ``MEDIA_ROOT`` too, and
-``manage.py check --deploy`` warns about it (``data.W001``).
+server doesn't serve. Film posters, officers' photos and pictures in Markdown are public and stay in ``MEDIA_ROOT``.
+``PRIVATE_MEDIA_ROOT`` in ``.env`` names the private folder; until it is set, private files go in ``MEDIA_ROOT`` too,
+and ``manage.py check --deploy`` warns about it (``data.W001``).
 
 To move a server's files, as the user that owns the site, with a folder outside the web server's own (here
 ``<private>``):
@@ -469,8 +469,8 @@ On the day:
    events Happened, sends the survey for events of the last 30 days, and closes old check-ins and asks each person when
    they left.
 9. Once the release has settled, take out of ``.env`` what nothing reads any more: ``AWS_S3_HOST``, ``CAS_SERVER_URL``,
-   ``CCC_PASS``, ``CRYPTO_KEY``, ``RT_API_KEY``, ``SLACK_TARGET_TFED``, ``SLACK_TARGET_TFED_DB``, ``SNIPE_USERNAME``,
-   ``SNIPE_PASSWORD`` and everything that starts with ``MDM_``, ``SPOTIFY_`` or ``TFV_``. Going back to the old code needs
+   ``CCC_PASS``, ``CRYPTO_KEY``, ``RT_API_KEY``, ``SNIPE_USERNAME``, ``SNIPE_PASSWORD``, everything that starts with
+   ``MDM_``, ``SPOTIFY_`` or ``TFV_``, and every ``SLACK_TARGET_`` line but ``SLACK_TARGET_EXEC``. Going back to the old code needs
    them.
 
 

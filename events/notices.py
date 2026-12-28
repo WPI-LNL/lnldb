@@ -1,5 +1,5 @@
-"""Who hears about each status change, and what they are told. ``NOTICES`` is the whole list: a new message for a change goes
-there, never in a view.
+"""Who hears about each status change, and what they are told. ``NOTICES`` is the whole list: a new message
+for a change goes there, never in a view.
 
 ``workflow.move`` hands every change to ``announce``, which sends once the change is saved for good. A message that can't be
 sent is logged and never undoes the change. A test tells nobody.

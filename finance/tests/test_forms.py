@@ -816,7 +816,7 @@ class FundingRequestFromMemoTests(TestCase):
         from finance.suggestions import funding_request_references
         self.assertEqual(funding_request_references('Lantern Show Film Rights (F.26.6)'),
                          ['F.26.6'])
-        self.assertEqual(funding_request_references('A.26.115 Club Sweatshirts'), ['A.26.115'])
+        self.assertEqual(funding_request_references('A.26.115 Club Jackets'), ['A.26.115'])
         self.assertEqual(funding_request_references('SGA FR F.25.33 was double paid'),
                          ['F.25.33'])
 
@@ -1148,7 +1148,7 @@ class MemoRequestBeatsWorkdayTests(TestCase):
     def setUp(self):
         capital = category('equipment_capital')
         self.speakers = FundingRequest.objects.create(
-            name='Compact Speakers', reference='F.26.82', fiscal_year=2026)
+            name='Portable Speakers', reference='F.26.82', fiscal_year=2026)
         for name in ('Speakers', 'Road Case', 'Shipping'):
             FRLineItem.objects.create(funding_request=self.speakers, name=name,
                                       amount_awarded=Decimal('1000.00'),
@@ -1371,10 +1371,10 @@ class InternalServiceDeliveryPayeeTests(TestCase):
     "(no payee)" told the Treasurer nothing about what the line was.
     """
 
-    def _isd(self, memo='Lens and Lights services for MOTQ: The Lorax FW25'):
+    def _isd(self, memo='Lens and Lights services for Outdoor Film: The Kite FW25'):
         return WorkdayTransaction.objects.create(
             operational_transaction='Internal Service Delivery: 25000001-ISD',
-            accounting_date=datetime.date(2025, 9, 15), net_amount=Decimal('886.45'),
+            accounting_date=datetime.date(2025, 9, 15), net_amount=Decimal('640.25'),
             memo=memo, worktags_json={'journal_line_memo': memo})
 
     def test_the_document_type_names_the_movement(self):
@@ -1698,7 +1698,7 @@ class AutofillFromExportTests(TestCase):
         ``test_suggestions``). Which fund it goes into is the account's own
         money unless the memo says otherwise.
         """
-        deposit = bank(op='OT-REV', amount='886.45')
+        deposit = bank(op='OT-REV', amount='640.25')
         form = ReconcileForm(parent_transaction=deposit, prefix='t')
         self.assertEqual(list(form.autofilled), ['fund_source'])
         self.assertEqual(form.initial['fund_source'], fund('legacy').pk)

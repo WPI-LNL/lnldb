@@ -65,7 +65,7 @@ Enter a New Request
 
 As soon as LNL submits a request, or once SGA approves it:
 
-#. Open the `SGA Funding` tab, click `New` at the top of the page and choose `Funding request`.
+#. Open the `SGA Funding` tab, click `Add` at the right of the Finance tabs and choose `Funding request`.
 #. Fill in the **Name**, the **SGA reference #** exactly as SGA wrote it, the **fiscal year**, and the dates. Tick
    **Projection request** if it was heard as a Projection request.
 #. Under **Lines**, add one line for each thing in the request, with what was **Requested** and, once SGA decides, what
@@ -214,7 +214,7 @@ LNL has at most **one budget a fiscal year**. Its lines are usually many (fifty 
 nested under **categories** you make for the budget, one level deep, the way a project's parts sit under it. Each line
 is Event Production or Projection on its own.
 
-**Entering it.** Click `New` at the top of the `SGA Funding` tab and choose `Budget`.
+**Entering it.** On the `SGA Funding` tab, click `Add` at the right of the Finance tabs and choose `Budget`.
 
 #. The **Name** starts as ``FY27 SGA Budget`` and follows the **Fiscal year** box as you change it. Whatever you call
    it, the name should give the budget's own year: saving stops at ``FY26 SGA Budget`` on an FY27 budget, and at a second
@@ -308,4 +308,4 @@ saved, so **Projection request** locks once a request has money charged to it or
 line's **Projection** box locks once anything is charged to the line, encumbrances included. To correct one, use the
 button that moves it to the other side with its money; see :doc:`when-things-go-differently`.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

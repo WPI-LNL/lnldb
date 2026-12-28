@@ -267,7 +267,7 @@ class TransactionDetailTests(FinanceViewTestCase):
     def test_an_expense_slice_can_name_its_event_in_the_split(self):
         """ One rental invoice for two shows is divided here, one slice per show. """
         from events.tests.generators import Event2019Factory
-        event = Event2019Factory(event_name='Drag Show')
+        event = Event2019Factory(event_name='Quilt Show')
         self._split('-600.00', '-400.00', **{'slices-1-linked_event': str(event.pk)})
         self.assertEqual(self.txn.slices.get(amount=Decimal('-400.00')).linked_event, event)
 

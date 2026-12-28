@@ -149,10 +149,9 @@ def close_check_ins():
 @daily('events-with-no-lead', hour=8)
 def no_lead():
     """Every day, the confirmed events soon (``EventRules.missing_chief_days``) that are missing a crew chief: none at
-    all, a department they
-    book that no chief covers, or one still wanted (``events.lists.needs_chief``). Films go to the Head
-    Projectionist's list, the rest to the VP's. An event is listed each day until it has the
-    chiefs it needs."""
+    all, a department they book that no chief covers, or one still wanted (``events.lists.needs_chief``). Films go to
+    the Head Projectionist's list, the rest to the VP's. An event is listed each day until it has the chiefs it
+    needs."""
     from events.crew import CHIEFS_AND_SERVICES, chief_gaps
     from events.lists import needs_chief
     now, ahead = timezone.now(), EventRules.load().missing_chief_days
@@ -251,8 +250,8 @@ def report_reminders():
 
 @daily('office-hours-reminders', hour=9, retry=True)
 def office_hours_reminders():
-    """On the first day of classes of A, B, C and D-Term, everyone on exec who can set office hours is asked to set theirs for it, and
-    a week later anyone who still has none is asked again (``events/office_hours.py``). By email, since it is part of
+    """On the first day of classes of A, B, C and D-Term, everyone on exec who can set office hours is asked to set
+    theirs for it, and a week later anyone who still has none is asked again (``events/office_hours.py``). By email, since it is part of
     the job. One email goes to them all, so a run that failed sent nothing and is tried again that day."""
     from events.models import Term
     today = timezone.localdate()

@@ -25,7 +25,7 @@ from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType
 from meetings.terms import length_of
 
 
-#: The most meetings one New may make, the first included, so a wrong "until" date cannot fill a year.
+#: The most meetings one Add may make, the first included, so a wrong "until" date cannot fill a year.
 REPEAT_LIMIT = 30
 REPEAT_CHOICES = (('', 'Does not repeat'), ('1', 'Every week'), ('2', 'Every 2 weeks'))
 

@@ -25,7 +25,7 @@ When you settle a line for gear hired in for one show (a console, a video wall, 
 row and choose the show under **Incurred for event**. If you leave the spend category blank, it becomes
 `Event - Sub-Rental` by itself.
 
-Often it is done for you. If the memo names the show exactly (in brackets, like ``DT projector rental (Drag Show D25)``,
+Often it is done for you. If the memo names the show exactly (in brackets, like ``DT projector rental (Quilt Show D25)``,
 or as the whole memo) the event is filled in. A term code such as ``D25`` tells it which year's show. If the memo only
 resembles one show's name, that show is offered as a chip to click instead.
 
@@ -134,4 +134,4 @@ see them all in the `Ledger`.
 .. seealso::
     :doc:`/help/events/create-bill` covers creating and sending the bill itself.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

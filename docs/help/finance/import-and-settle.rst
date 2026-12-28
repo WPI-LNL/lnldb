@@ -97,7 +97,7 @@ it. Guesses are never filled in for you.
 
 **Suggestions are worked out each time the queue is opened**, not when the export was imported. So if a line quotes a
 funding request, project or event that you add to the app afterwards, the queue uses it from then on. Click
-`Re-run suggestions` at the top of the queue to load the page again with fresh answers. It keeps your filters and page,
+`Re-run suggestions` at the right of the Finance tabs to load the page again with fresh answers. It keeps your filters and page,
 but it clears anything you typed on the page and haven't settled yet.
 
 `More` opens the fields most lines don't need (the project, the event a cost was for, the Event Production / Projection
@@ -267,4 +267,4 @@ Check Against Workday
 Once the queue is empty, open the `Balances` tab and record Workday's current balance for each account. If the app's
 figure disagrees, a line is missing or was imported twice. See :doc:`balances`.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

@@ -1,5 +1,5 @@
 """The Services tab's charts, on invented events and prices: what the work was made of, what was booked, what fees and
-discounts came to, and each service's price on every price list."""
+discounts came to, and each service's price on the newest price lists."""
 from decimal import Decimal
 
 from django.test import TestCase

@@ -157,7 +157,7 @@ look. A change reaches every worker within a minute.
   says that no welcome email was sent.
 - **A group made with a role's name takes the role** if no group has it (``GroupRole.take_up``), so a database or a test
   that makes its groups by hand works. Renaming a group never does. ``fixtures/groups.json`` brings the roles with the
-  groups, and migration 0038 gave them to the groups that had the names.
+  groups, and migration 0039 gave them to the groups that had the names.
 
 Radio IDs
 ---------
@@ -276,7 +276,7 @@ Home (``events.views.indices.admin``) sends an LNL member who hasn't been onboar
 (``/onboarding/``, ``accounts.onboarding.new_member_welcome``) once after each login, when they reach Home within a
 minute of it, until they finish. It leads to the profile wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which
 asks for their details, their contact information, and then whether they agree to the LNL Repeater Guidelines (above),
-a step left out for someone who already has. Each step says which it is ("Step 2 of 3"), and the last one's button
+a step left out for someone who already has or whose access was revoked. Each step says which it is ("Step 2 of 3"), and the last one's button
 says Finish. Opening the wizard again, by going back or in a second tab, starts at the first step with what was typed so
 far, which is kept with the login until it is finished. The phone number isn't checked. Finishing sets ``User.onboarded``.
 Someone whose profile is locked is sent back to Home instead, and so is anyone who isn't an LNL member: class year,

@@ -137,7 +137,7 @@ def _save_draft(request, event, group, drafting):
     report = reports.save_draft(request.user, request.POST.get('report', ''), event=event, group=group)
     if by_script:
         return JsonResponse({'draft': report.draft})
-    messages.success(request, "Saved as a draft. Only you can see it until you submit it.")
+    messages.success(request, "Saved as a draft. Only you can see it until you send it.")
     return HttpResponseRedirect(request.path)
 
 
@@ -276,6 +276,6 @@ def remindall(request, id):
     owing = {chief.person for chief in event.crew_needing_reports}
     _remind(request, owing, event)
     if not owing:
-        messages.info(request, 'All crew chiefs have submitted their reports.')
+        messages.info(request, 'All crew chiefs have sent their reports.')
     return HttpResponseRedirect(own_page(request, request.GET.get('next'),
                                          reverse('events:detail', args=[event.pk]) + '#reports'))

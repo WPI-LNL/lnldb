@@ -12,8 +12,9 @@ How it works
   choice: the kind, whatever services are booked. An Event with a projection service isn't one. It needs
   ``events.view_events``. The events themselves belong to ``events``.
 - A **projectionist** (``Projectionist``) is a member's projection record: their license number and expiry, if they have
-  one, and the PIT levels they have passed. An alum's lapsed license is marked on neither the pages nor the PDF. A license within
-  ``EXPIRY_WARNING_DAYS`` (30) of expiring shows as expiring. Both lists are in order of last name (``views.BY_NAME``).
+  one, and the PIT levels they have passed. A license within
+  ``EXPIRY_WARNING_DAYS`` (30) of expiring shows as expiring. A lapsed one is no problem for an alum: only *By PIT* marks
+  it, in gray, and the simple list and the PDF don't. Both lists are in order of last name (``views.BY_NAME``).
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``
   takes it away, and nobody then lists them as having it. Bulk entry gives a level back on the row someone has already,
   with its first date. The list by PIT and the PDF tell the license and the passed practical from the other levels

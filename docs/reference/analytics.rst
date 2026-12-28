@@ -4,8 +4,8 @@ Analytics
 Charts and reports that show officers how LNL is doing. There is a tab of charts for each topic. *Overview* has how many
 events, when, who for and what they booked, and one term against another. *Timing* has when LNL is busy and how far
 ahead people ask. *Clients* has who comes back, where events are, and SGA-funded events beside the rest. *Services* has
-what the work was made of, what is booked, fees and discounts, and each service's price on every price list. *Money* has
-what the work was worth, what a typical event comes to, what sub-rentals cost and, for people who can see the books,
+what the work was made of, what is booked, fees and discounts, and each service's price on the newest price lists.
+*Money* has what the work was worth, what a typical event comes to, what sub-rentals cost and, for people who can see the books,
 what came in. *Crew* has the hours worked, who stays, and crew chiefs and their reports. *Reports* has tables to print
 or download. The plans and their decisions are in ``docs/plans/event-analytics.md`` and
 ``docs/plans/analytics-before-snipe.md``.
@@ -299,8 +299,8 @@ hourly value in effect on its day (``analytics.models.HourValue``, a list in the
 the chart says so and the report has no such table. No figure for an hour is written in the code.
 
 *Projectionist training* counts ``projection.models.PitInstance`` rows that still stand (``valid``) by the fiscal year
-they were passed in and their level, in the levels' own order. It is the one thing analytics reads from projection. The
-menus at the top don't narrow it, since a level isn't an event's.
+they were passed in and their level, in the levels' own order. The Crew report has them as a table. It is the
+one thing analytics reads from projection. The menus at the top don't narrow it, since a level isn't an event's.
 
 - **Crew-hours by term.** By department, or how many people worked (hours or a check-in). *General* is hours under no
   department. *Per* is the term or the fiscal year.
@@ -352,7 +352,8 @@ in, less the rows the Crew tab leaves out (``crew.hours_on``).
 *What if* (``analytics/what_if.py``) prices the events of a period again on a price list that is picked, with a percent
 on every service's and extra's price if one is typed. ``finance.activity.OtherList`` does the pricing: it puts the
 list's prices and rates where an event keeps its frozen ones, and hands the event to the code that prices every other
-one, so the two prices can differ only by the list. A test prices events on their own list and expects no change, and
+one, so the two prices can differ only by the list. The typed percent never moves the rental fee, which is a percent of
+what the gear cost: only the rate on the list does. A test prices events on their own list and expects no change, and
 another picks the list on them and expects what the events app then charges. An event keeps what it booked, its
 discounts and its fees. What the list has no price for keeps the price it had, and is listed under *Prices to look at*
 with anything that costs something on only one of the two. Events on no price list (all from before FY26) are counted in
@@ -363,8 +364,9 @@ admin and change the copy: a list nobody has ticked for new events prices nothin
 
 **A kept copy** (``analytics.models.KeptReport``, on the base finance's copies share, ``finance.kept.KeptCopy``) is a
 report's CSV as it was when somebody clicked `Keep a copy` (``report_views.keep``, a POST to ``keep/`` under the
-report's address, with the same choices), with who and when. Nothing reads one to work anything out. A report shows more
-to a reader who may see hidden events or events' billing, and a copy is what its keeper saw, so it is opened by its
+report's address, with the same choices), with who and when. What it covers says the dates, the price list
+and the menus it was narrowed by, since nothing in the figures does. Nothing reads one to work anything out. A report
+shows more to a reader who may see hidden events or events' billing, and a copy is what its keeper saw, so it is opened by its
 keeper or by somebody with both permissions (``KeptReport.may_read``), and deleted by its keeper or by a reader with
 ``delete_keptreport`` (``may_delete``). It keeps the tables, not the headline figures or the warnings. Its page is drawn
 from that CSV (``finance.kept.tables``) and says that it is saved and when, with a link to the report as it is today. In

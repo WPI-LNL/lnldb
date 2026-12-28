@@ -1,7 +1,7 @@
 """Starting a new event: what every one begins with, however it is made.
 
-Events are made in three places: the New event page (``views/mkedrm.py``), the bulk film form (``projection/forms.py``) and
-copying (``copying.py``). Each builds the event its own way, then calls ``prepare`` before the first save and ``settle``
+Events are made in four places: the Add event page (``views/mkedrm.py``), the bulk film form (``projection/forms.py``),
+copying (``copying.py``) and the admin (``Event2019Admin``). Each builds the event its own way, then calls ``prepare`` before the first save and ``settle``
 after it, so none of them can forget the price list, the LNL contact or the payer.
 """
 from events import pricing

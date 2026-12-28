@@ -1,4 +1,4 @@
-// The New and Edit event page (site_tmpl/event_form.html), all optional: without it the form still works. (The list of
+// The Add and Edit event page (site_tmpl/event_form.html), all optional: without it the form still works. (The list of
 // sections at the left is every form in parts', in lnl.js.)
 // - Billing's folded line says what the event will be billed with, from the boxes under it, and keeps up as they change.
 // - Moving the start date moves the end date with it, keeping the days between them, as the meeting form does. Changing

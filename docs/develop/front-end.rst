@@ -685,6 +685,8 @@ Confirm step and a 2012 event's edit form, which add an event's services after t
 table of lines takes the full width.
 
 A form sent back includes ``partials/_form_refused.html`` at its top, the red summary; the comment in it says what to pass.
+For a form in parts, ``lnldb_tags.what_to_fix(form_sections(form))`` gives the view the parts with something wrong and how
+many boxes to fix.
 A crispy field turns red and shows its error by itself. One drawn by hand needs ``lnl-has-error`` on the box's parent, and its errors in an
 ``invalid-feedback d-block`` whose ``id`` is ``{{ field.auto_id }}_error``, which is where Django points a screen reader.
 

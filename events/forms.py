@@ -356,8 +356,8 @@ class Times:
 
 class EventApprovalForm(SinceOpened, Times, forms.ModelForm):
     """What the VP can change while confirming: description, notes, times, clients, the LNL contact, and the payer and
-    bulk billing unless the event's group decides them, plus the
-    service levels on a 2012 event. A 2019 event's services are listed on the page, which links to their own."""
+    bulk billing unless the event's group decides them, plus the service levels on a 2012 event. A 2019 event's
+    services are listed on the page, which links to their own."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

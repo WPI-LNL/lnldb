@@ -37,7 +37,7 @@ Clients                                 3, 5 or 10 years       Every client, wit
 Charges                                 3, 5 or 10 years       What sub-rentals cost, by sort of gear, and every
                                                                charge by what it was for.
 Crew                                    3, 5 or 10 years       Hours, people and crew chief reports, by year, department
-                                                               and term. Nobody is named.
+                                                               and term, and projectionist training. Nobody is named.
 To check                                3, 5 or 10 years       Records that are probably wrong. Click one to open it and
                                                                put it right. See below.
 ======================================  =====================  =======================================================
@@ -61,7 +61,8 @@ anyone is charged it.
 
 #. Open *What if* and pick the year of events, or type two dates.
 #. Pick a *Price list*.
-#. To try the same list with everything a little higher, type a number in *Percent on top*. ``3`` adds 3%.
+#. To try the same list with services and extras a little higher, type a number in *Percent on top*. ``3``
+   adds 3%.
 
 *Now* is what the events come to at the prices they have, and the next column is what they would come to. *Change for
 clients* leaves out SGA-funded events and LNL's own, because nobody is charged for our work on those. Sub-rentals and one-off

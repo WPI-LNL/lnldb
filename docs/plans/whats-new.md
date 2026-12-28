@@ -1,6 +1,6 @@
 # What is new since production
 
-Everything `claudes-plan` adds, changes and removes compared with `master`, in short, for telling people what will change and for checking the release. Written 2026-12-27 from the branch's history and code. It leaves out `cc-interest`, which isn't merged. `docs/reference/` says how each part works. Keep this page current until the deploy (`deploy.md`).
+Everything `claudes-plan` adds, changes and removes compared with `master`, in short, for telling people what will change and for checking the release. Written 2026-12-27 from the branch's history and code. `docs/reference/` says how each part works. Keep this page current until the deploy (`deploy.md`).
 
 ## The whole site
 - New design on Bootstrap 5, with dark mode and layouts for phones and tablets
@@ -8,6 +8,7 @@ Everything `claudes-plan` adds, changes and removes compared with `master`, in s
 - One search across events, people, clients, meetings and pages, which forgives typos and looks inside minutes and reports
 - Home shows each person's own work, with a section for each officer position and quick links set in the admin
 - Preferences rebuilt, with one table for email and Slack notifications
+- Pictures can be dropped or pasted into any Markdown box
 - Two people can edit the same record without wiping out each other's changes
 - Pages load faster and ask the database for much less
 
@@ -18,6 +19,8 @@ Everything `claudes-plan` adds, changes and removes compared with `master`, in s
 - New event page and event form, with services, answers and extras on one page
 - Copy an event or a whole group, once or as a weekly series
 - Crew chiefs with leads per department, assigned crew and stagehand sign-ups
+- Calls for crew chief interest: members say which events they would chief, and exec picks from the answers
+- Slides for the general body meeting drawn from the events, to show full screen or download for PowerPoint
 - Crew chief reports that save drafts by themselves, with one report for a whole group
 - Check-in follows the event's own times, and shows who was expected and who came
 - Quotes and estimates kept as they were made, with prices that don't change afterward

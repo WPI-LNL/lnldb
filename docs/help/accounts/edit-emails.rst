@@ -30,7 +30,8 @@ other emails can be looked at but not changed here.
 #. Change the subject and the body. The preview beside them shows the email as it would be sent, with invented names,
    and changes a moment after you stop typing. When it can't, it says *The preview is out of date*. The first-time crew
    chief's help and the report reminder have no subject here: the site writes it.
-#. Click `Send me a test` to get it in your own inbox, with invented names. Nothing is saved.
+#. Click `Send me a test` to get it in your own inbox, with invented names. Nothing is saved. Slack's
+   message has no test.
 #. Click `Save changes`. Every email sent from then on uses the new words.
 
 **Placeholders** are words in braces, such as ``{first_name}``, that are filled in for each email. The page lists the
@@ -50,4 +51,4 @@ line of ``---`` to draw a line across. Its subject is the heading.
 **To put back an older wording:** under `History`, click `Put this one back` beside it. The wording it replaces stays
 in the history. The last one, `As first written`, is the wording the letter started with.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

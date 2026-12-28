@@ -14,6 +14,7 @@ Six readers, one for each part of the code, in every sweep: crew chief calls, sl
 - Sweep 1, UI: done. 5,669 tests, the same three failing. No migration.
 - Sweep 2, speed: done. 5,679 tests, the same three failing. No migration. Measured on SQLite only.
 - Sweep 3, structure: done. 5,679 tests, the same three failing. No migration.
+- Sweep 4, documentation: done. 5,679 tests, the same three failing. The docs build with no warnings. No migration.
 
 ## Fixed
 
@@ -86,3 +87,14 @@ Nothing people see or do changed. The call and slide pages (161 addresses and pe
 - Long lines and badly wrapped docstrings and docs reflowed.
 
 **Left alone:** `GENERAL_MEETING` in `events/decks.py` finds the next GBM by its meeting type's name (see Questions). The words of the partition switch are written in two places. `LooksLikeAnotherKind.WORDS` is a list in code. The two `Loaded` classes of analytics only look alike. `static/ccoffice.pdf` and `static/training_manual.pdf` are linked from nothing here, but something outside may use them.
+
+### Sweep 4: Documentation
+
+- **New:** a help page for exec on crew chief calls, slides and event pictures (`docs/help/events/crew-chief-calls.rst`), and a reference entry for importing terms.
+- **Words on pages:** What if's percent doesn't move the rental fee; *Prices across lists* shows the six newest lists; the yearly workbook goes back 3, 5 or 10 years; a crew chief report is sent, not submitted.
+- **Deploy plan:** a step to check what the migrations filled in by name (roles, membership settings, purposes, Home sections), the `slides` cache, five dead `.env` lines, two admin paths and the counts.
+- **Reference and help:** who may change access levels and temp ID settings, where a lapsed license is marked, finance's migrations and reports, button names (*Add*, not *New*), and what the *More* menu holds.
+- **Area files:** facts only, in `data/CLAUDE.md`, `events/CLAUDE.md` and `meetings/CLAUDE.md`.
+- Examples in finance's comments, docs and tests use invented names and figures.
+
+**Pictures to take again,** since buttons have new names: `meetings/email-list.png`, `meetings/email-form.png` and `bulk-films.png`.

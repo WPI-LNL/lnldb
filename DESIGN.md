@@ -176,7 +176,7 @@ On its front page, *Shortcuts* is a row of buttons over the sections and not a p
 - **Action blue** (#0d6efd, Bootstrap's primary): links and the one main button of a group. It is not Event Production's blue. Its tint (`--lnl-edit`, with `-bg` and `-border`) is the Edit button.
 - **Accent** (`--lnl-accent`): information, a selected row, "waiting" statuses. It has the same value as Event Production's blue. Use the `--lnl-production` name when the color means the side, so either can change without the other.
 - **Green, amber, red** (`--lnl-ok`, `--lnl-warn`, `--lnl-alert`): done or paid, needs attention, wrong or overdue. Each has `-bg` and `-border`.
-- **LNL yellow** (`--lnl-yellow`, #fff204, the one yellow of the site and its emails) on near-black (`--lnl-navbar`, #1c1c1c): the navbar and the underline of the open tab. Nowhere else in the members' pages. *Get started* on the black welcome screen is the one yellow button. The underline is a darker gold in light mode (`--lnl-tab-line`), where the yellow can't be seen on white.
+- **LNL yellow** (`--lnl-yellow`, #fff204, the one yellow of the site and its emails) on near-black (`--lnl-navbar`, #1c1c1c): the navbar and the underline of the open tab. Nowhere else in the members' pages. *Get started* on the black welcome screen is the one yellow button. The GBM slides, which are pictures, are in the same two colors. The underline is a darker gold in light mode (`--lnl-tab-line`), where the yellow can't be seen on white.
 - **Highlight** (`--lnl-highlight-bg`, a pale yellow): the row a link jumped to, and selected text. A calendar shades today, and search the words it found, in a similar tint. It says *look here* and nothing about the record.
 - **The keyboard's focus** is one solid outline on everything that can be pressed (`--lnl-focus`): the links' blue, and yellow on the black bar. Never a faint halo.
 - **Neutrals:** `--lnl-text`, `--lnl-text-soft` and `--lnl-muted` for words, `--lnl-surface` to `--lnl-surface-tint` for backgrounds. `--lnl-faint` is for marks that say nothing on their own and never for words.
@@ -243,7 +243,7 @@ A form in parts has .75rem under a heading and a thin line between its sections,
 
 ## Elevation & Depth
 
-The site is flat. Panels are told apart by a 1px border and a slightly different background. Only things that float over the page have a shadow: menus, dialogs, a picker's list, a calendar, the search box's list and the bar for ticked rows. A tooltip has none, because it is already dark on a light page and light on a dark one. A queue card has one under the pointer, and so does the card on the signed-out pages, which sits over a photo.
+The site is flat. Panels are told apart by a 1px border and a slightly different background. Only things that float over the page have a shadow: menus, dialogs, a picker's list, a calendar, the search box's list and the bar for ticked rows. A tooltip has none, because it is already darker than a light page and lighter than a dark one. A queue card has one under the pointer, and so does the card on the signed-out pages, which sits over a photo.
 
 ## Shapes
 
@@ -319,7 +319,7 @@ A change to one document of a family is a change to all of them. Put it in the b
 
 ### Don't:
 
-- **Don't** write a color (hex, `rgb()` or `hsl()`) in a template, a script, or any stylesheet but `lnl-theme.css`, and there only to name a token. The exceptions are emails and PDFs, the admin's `base_site.html`, which gives Django's variables our values, and the chart colors in `finance/calculators.py` and `events/charts.py`.
+- **Don't** write a color (hex, `rgb()` or `hsl()`) in a template, a script, or any stylesheet but `lnl-theme.css`, and there only to name a token. The exceptions are emails and PDFs, the GBM slides (`events/slides.py`), the admin's `base_site.html`, which gives Django's variables our values, and the chart colors in `finance/calculators.py` and `events/charts.py`.
 - **Don't** write a page header in a page. Fill in the header's blocks.
 - **Don't** replace the purple bar with a tinted row. It was tried: a design checker objected to side bars, the rows were filled with purple instead, and the maintainer asked for the bar back because it is quieter and easier to read. The bar is the rule, and a checker that flags it is wrong here.
 - **Don't** use a colored side bar for anything else, or put two on one row. The one exception is a card in finance's queue, whose left edge is green or red for money in or out.

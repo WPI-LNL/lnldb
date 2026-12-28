@@ -70,57 +70,57 @@ class ExactExpenseEventTests(TestCase):
     """ A memo that names the show outright is somebody's answer, read back. """
 
     def setUp(self):
-        self.drag = make_event('Drag Show', when(2025, 10, 4))
+        self.quilt = make_event('Quilt Show', when(2025, 10, 4))
 
     def test_a_bracketed_name_fills_the_box_in(self):
-        suggestion = suggest_expense_event(expense_line('DT projector rental (Drag Show A25)'))
-        self.assertEqual(suggestion.value, self.drag.pk)
+        suggestion = suggest_expense_event(expense_line('DT projector rental (Quilt Show A25)'))
+        self.assertEqual(suggestion.value, self.quilt.pk)
         self.assertEqual(suggestion.source, MEMO)
         self.assertTrue(suggestion.is_lookup)
 
     def test_the_term_code_is_not_part_of_the_name(self):
         """ lnldb names the show; the memo names the show and the term. """
-        self.assertIsNotNone(suggest_expense_event(expense_line('(Drag Show A25)')))
+        self.assertIsNotNone(suggest_expense_event(expense_line('(Quilt Show A25)')))
 
     def test_a_memo_that_is_the_name_matches(self):
-        suggestion = suggest_expense_event(expense_line('drag show'))
-        self.assertEqual(suggestion.value, self.drag.pk)
+        suggestion = suggest_expense_event(expense_line('quilt show'))
+        self.assertEqual(suggestion.value, self.quilt.pk)
 
     def test_the_house_format_description_matches(self):
         """ ``{description}, {FR line}, {FR code}``: the description is the name. """
         suggestion = suggest_expense_event(
-            expense_line('Drag Show, Event - Sub-Rental, (A.26.16)'))
-        self.assertEqual(suggestion.value, self.drag.pk)
+            expense_line('Quilt Show, Event - Sub-Rental, (A.26.16)'))
+        self.assertEqual(suggestion.value, self.quilt.pk)
 
     def test_the_reason_names_the_date(self):
         """ A filled box is the one nobody re-reads, so it says which year. """
-        suggestion = suggest_expense_event(expense_line('(Drag Show)'))
+        suggestion = suggest_expense_event(expense_line('(Quilt Show)'))
         self.assertIn('2025', suggestion.reason)
-        self.assertIn('Drag Show', suggestion.label)
+        self.assertIn('Quilt Show', suggestion.label)
 
     def test_the_nearest_years_show_wins(self):
-        last_year = make_event('Drag Show', when(2024, 10, 5))
+        last_year = make_event('Quilt Show', when(2024, 10, 5))
         suggestion = suggest_expense_event(
-            expense_line('(Drag Show)', date=datetime.date(2024, 10, 20)))
+            expense_line('(Quilt Show)', date=datetime.date(2024, 10, 20)))
         self.assertEqual(suggestion.value, last_year.pk)
 
     def test_a_show_far_from_the_charge_is_not_offered(self):
         """ Two years apart, an exact name is a coincidence, not an answer. """
         suggestion = suggest_expense_event(
-            expense_line('(Drag Show)', date=datetime.date(2027, 10, 10)))
+            expense_line('(Quilt Show)', date=datetime.date(2027, 10, 10)))
         self.assertIsNone(suggestion)
 
     def test_a_cancelled_show_is_not_offered(self):
-        mark(self.drag, cancelled=True)
-        self.drag.save()
-        self.assertIsNone(suggest_expense_event(expense_line('(Drag Show)')))
+        mark(self.quilt, cancelled=True)
+        self.quilt.save()
+        self.assertIsNone(suggest_expense_event(expense_line('(Quilt Show)')))
 
     def test_money_coming_in_is_left_to_the_revenue_matcher(self):
-        self.assertIsNone(suggest_expense_event(expense_line('(Drag Show)', amount='100.00')))
+        self.assertIsNone(suggest_expense_event(expense_line('(Quilt Show)', amount='100.00')))
 
     def test_a_partial_name_is_not_an_exact_match(self):
-        """ "Drag" is not "Drag Show"; without "rental" there is no guess either. """
-        self.assertIsNone(suggest_expense_event(expense_line('Drag queen makeup')))
+        """ "Quilt" is not "Quilt Show"; without "rental" there is no guess either. """
+        self.assertIsNone(suggest_expense_event(expense_line('Quilt batting')))
 
     def test_an_event_named_with_its_term_matches_too(self):
         """ lnldb names some shows "Winter Talent C26" and some "Paper Lantern Festival". """
@@ -140,25 +140,25 @@ class TermCodeYearTests(TestCase):
     """
 
     def setUp(self):
-        self.this_spring = make_event('Drag Show', when(2025, 4, 10))
-        self.next_spring = make_event('Drag Show', when(2026, 4, 10))
+        self.this_spring = make_event('Quilt Show', when(2025, 4, 10))
+        self.next_spring = make_event('Quilt Show', when(2026, 4, 10))
         self.october = datetime.date(2025, 10, 10)
 
     def test_the_term_decides_the_year(self):
         suggestion = suggest_expense_event(
-            expense_line('DT projector rental (Drag Show D25)', date=self.october))
+            expense_line('DT projector rental (Quilt Show D25)', date=self.october))
         self.assertEqual(suggestion.value, self.this_spring.pk)
 
     def test_a_show_from_another_term_is_not_filled_in(self):
         """ Better an empty box than next year's show in a box nobody re-reads. """
         self.this_spring.delete()
         self.assertIsNone(suggest_expense_event(
-            expense_line('DT projector rental (Drag Show D25)', date=self.october)))
+            expense_line('DT projector rental (Quilt Show D25)', date=self.october)))
 
     def test_the_term_also_bounds_a_guess(self):
         self.this_spring.delete()
         self.assertIsNone(suggest_expense_event(
-            expense_line('Drag Show D25 lighting rental', date=self.october)))
+            expense_line('Quilt Show D25 lighting rental', date=self.october)))
 
 
 class GuessedExpenseEventTests(TestCase):
@@ -228,13 +228,13 @@ class SuggestAllExpenseEventTests(TestCase):
     """ How the event suggestion sits alongside the rest of an expense row. """
 
     def setUp(self):
-        self.drag = make_event('Drag Show', when(2025, 10, 4))
+        self.quilt = make_event('Quilt Show', when(2025, 10, 4))
 
     def test_an_exact_name_is_handed_to_the_form(self):
-        txn = expense_line('DT projector rental (Drag Show A25)',
+        txn = expense_line('DT projector rental (Quilt Show A25)',
                            spend_category='Rent - Equipment')
         suggestions = suggest_all(txn)
-        self.assertEqual(lookups_for_form(suggestions)['linked_event'].value, self.drag.pk)
+        self.assertEqual(lookups_for_form(suggestions)['linked_event'].value, self.quilt.pk)
         self.assertFalse(suggestions['needs_event'])
 
     def test_a_pass_through_cost_with_no_event_says_so(self):
@@ -590,7 +590,7 @@ class QueueEventTests(FinanceViewTestCase):
     def setUp(self):
         super().setUp()
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
-        self.drag = make_event('Drag Show', when(2025, 10, 4))
+        self.quilt = make_event('Quilt Show', when(2025, 10, 4))
 
     def _line(self, op, memo):
         return WorkdayTransaction.objects.create(
@@ -605,9 +605,9 @@ class QueueEventTests(FinanceViewTestCase):
         return rows[0], response
 
     def test_a_named_event_is_filled_in_and_the_row_unfolds(self):
-        txn = self._line('Q1', 'DT projector rental (Drag Show A25)')
+        txn = self._line('Q1', 'DT projector rental (Quilt Show A25)')
         row, _ = self._row(txn)
-        self.assertEqual(row['form'].initial['linked_event'], self.drag.pk)
+        self.assertEqual(row['form'].initial['linked_event'], self.quilt.pk)
         self.assertEqual(row['form'].autofilled['linked_event'].source, MEMO)
         self.assertTrue(row['expanded'])
         self.assertFalse(row['needs_event'])
@@ -632,8 +632,8 @@ class QueueEventTests(FinanceViewTestCase):
         txn = self._line('Q4', 'Truck rental')
         self.client.post(reverse('finance:reconcile', args=[txn.pk]), {
             'txn%s-fund_source' % txn.pk: fund('legacy').pk,
-            'txn%s-linked_event' % txn.pk: str(self.drag.pk),
+            'txn%s-linked_event' % txn.pk: str(self.quilt.pk),
         })
         entry = txn.slices.get()
-        self.assertEqual(entry.linked_event, self.drag)
+        self.assertEqual(entry.linked_event, self.quilt)
         self.assertEqual(entry.lnl_spend_category, category('event_subrental'))

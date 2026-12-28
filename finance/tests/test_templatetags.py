@@ -49,7 +49,7 @@ class MoneyFilterTests(TestCase):
 
     def test_float_noise_is_rounded_away(self):
         """ Belt and braces behind :func:`finance.models.money`. """
-        self.assertEqual(money(Decimal('2808.24000000000')), '$2,808.24')
+        self.assertEqual(money(Decimal('1234.56000000000')), '$1,234.56')
 
     def test_nothing_is_a_figure_not_known_yet(self):
         """

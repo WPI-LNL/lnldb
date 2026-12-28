@@ -11,7 +11,7 @@ Each area of the site is its own Django app:
 
 | App | What it holds |
 |---|---|
-| `events` | Events, clients, services and prices, crew, hours, check-in, crew chief reports, surveys, calendars and Home |
+| `events` | Events, clients, services and prices, crew, crew chief calls, hours, check-in, crew chief reports, GBM slides, surveys, calendars and Home |
 | `finance` | The Treasurer's books: bills, the Workday import, funds, SGA funding requests and budgets, encumbrances, balances and reports |
 | `analytics` | Charts and reports for officers of what LNL did, read from events and finance, and what charges on events were for |
 | `accounts` | People, Preferences, officer positions, member lists, radios and login |
@@ -170,7 +170,7 @@ Large changes get a plan in `docs/plans/` first (see `docs/plans/README.md`).
 
 ### Working with an AI agent
 
-`CLAUDE.md` holds the instructions for any AI agent, and `AGENTS.md` points other agents to it. The areas with their own rules (`events/`, `finance/`, `analytics/`, `accounts/`, `members/`, `meetings/` and `data/`) have their own `CLAUDE.md`. Claude Code also gets skills from `.claude/skills/`: `check-page`, `check-migration`, `ui-pass` and `next-phase`.
+`CLAUDE.md` holds the instructions for any AI agent, and `AGENTS.md` points other agents to it. Every app but `inventory`, `helpers` and the empty ones has its own `CLAUDE.md`. Claude Code also gets skills from `.claude/skills/`: `check-page`, `check-migration`, `ui-pass` and `next-phase`.
 
 ## On the server
 

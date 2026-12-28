@@ -15,19 +15,19 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 - **No role-specific permissions.** Permissions go on the Officer group; there are no per-officer groups such as Treasurer.
 
 ## Where it stands (2026-12-27)
-- `claudes-plan` has everything on `master` and over 600 commits more, with 259 new migrations.
-- The last whole test run was on Windows and SQLite, 2026-12-27: 5,609 tests, with only the failures that machine always has once one permissions list was put right. The whole suite last ran on MariaDB on 2026-12-25, in the fourth deep review.
+- `claudes-plan` has everything on `master` and over 600 commits more, with 275 new migrations.
+- The last whole test run was on Windows and SQLite, 2026-12-27: 5,679 tests, with only the failures that machine always has. The whole suite last ran on MariaDB on 2026-12-25, in the fourth deep review.
 - CI has never run on `claudes-plan`. Its last passing run was on the `finance` branch, 2026-12-09. It runs only for `master` and `dev`, or a pull request into one.
 - Nothing has been tried on a server. The backup and restore were rehearsed on a laptop.
 - Four deep reviews, two bug sweeps, a speed pass and a design review are done. Nearly every question they asked is answered. What is left is under *For the other developer* in `maintainer-answers.md`.
 - The packages in the lock have the fixes for GitHub's alerts, which are about `master`, but for docutils, which only building the docs uses.
 
 ## 1. Finish the code
-- [ ] **Merge `cc-interest`** (crew chief calls and GBM slides). On 2026-12-27 it was 134 commits behind and conflicted in nine files. Merge `claudes-plan` into it first and often. Its migrations, `events` 0097 to 0105, use numbers `claudes-plan` has too, up to 0109. Nobody edits those that are committed: a merge migration joins the two lines, and the collapse tidies it.
+- [x] **Merge `cc-interest`** (crew chief calls and GBM slides). Merged 2026-12-27; `events` 0113 joins the two lines of migrations. Both lines use the numbers 0097 to 0105. Nobody edits those that are committed, and the collapse tidies them.
 - [ ] **Check that it replaces the work done by hand:** the crew chief interest form in Qualtrics, and the weekly event slides.
 - [ ] **Decide whether calendar invites for crew chiefs come before the deploy or after.** They are only planned, with eight questions (`crew-invites.md`).
-- [ ] **No more features** once it is in. What comes after is fixing, cleaning up and documenting.
-- [ ] **One review of what is new** since the fourth deep review and the design review: `cc-interest`, the analytics work of 2026-12-27 and the statements. The rest has been gone over. Use the `ui-pass` skill for the pages. The analytics work and the statements were reviewed on 2026-12-27, which leaves `cc-interest`.
+- [ ] **No more features** now that it is in. What comes after is fixing, cleaning up and documenting.
+- [ ] **One review of what is new** since the fourth deep review and the design review: `cc-interest`, the analytics work of 2026-12-27 and the statements. The rest has been gone over. Use the `ui-pass` skill for the pages. The analytics work and the statements were reviewed on 2026-12-27. The fifth deep review, over everything since the fourth, is under way (`deep-review-2026-12-27.md`).
 - [ ] **Clean up what is left** (the maintainer's list, 2026-12-27):
   - Notifications: the words in emails and Slack, and how the settings work across the site.
   - The wording on *Open positions*.
@@ -79,7 +79,7 @@ None of this needs code first, so it can start now.
 
 ## 6. The week before
 - [ ] **Save the onboarding screens written in production's admin** (added 2026-12-21): migration `pages.0009` drops them and their records when this branch is deployed (`dead-code-cleanup.md`, Phase 6). Copy any screen's words worth keeping to the wiki, or into the onboarding wizard (`accounts/onboarding.py`), before the deploy.
-- [ ] **Compare the server's `lnldb/settings.py` with the one in the repository** (2026-12-26). Migration `data/0032` copies the club's addresses from it into *Club details*. If anyone has changed one on the server (`EMAIL_TARGET_T` and the like), keep that file's addresses in place until the migration has run, then check *Club details* in the admin. Nobody is sure whether any was changed. If that file sets `CACHES`, add the `tries` cache from the repository's to it.
+- [ ] **Compare the server's `lnldb/settings.py` with the one in the repository** (2026-12-26). Migration `data/0032` copies the club's addresses from it into *Club details*. If anyone has changed one on the server (`EMAIL_TARGET_T` and the like), keep that file's addresses in place until the migration has run, then check *Club details* in the admin. Nobody is sure whether any was changed. If that file sets `CACHES`, add the `tries` and `slides` caches from the repository's to it.
 - [ ] **The static website:** its `claudes-plan` branch is ready to merge, and it has the pages the old addresses and the letters lead to (`docs/develop/deploy.rst`, "Before the day"), `/pricing/` first. It goes live with the deploy.
 - [ ] **On the server:** `SENTRY_DSN` and `SLACK_SIGNING_SECRET` are in `.env`, `SECRET_KEY` is one the site will start with ("Settings a server must have"), and the account cron runs as can write to `runtime/` or `JOBS_LOCK_DIR` is set.
 - [ ] The security steps in `deploy-private.md`.
@@ -89,6 +89,7 @@ None of this needs code first, so it can start now.
 Follow "The first release of finance and the events overhaul" in `docs/develop/deploy.rst`, then "Checks after a release". They have the backup, the private files, the commands to run once (`load_terms`, `import_wpi_ids`, `close_finished_events`, `projection_cleanup` and `load_analytics_choices`), and the scheduled jobs' line, last. Besides those:
 - [ ] Merge `claudes-plan` into `master`.
 - [ ] After the migrations, run `python manage.py buildwatson meetings.Meeting` once.
+- [ ] In the admin, look at what the migrations filled in by name, and pick what they didn't find: *Group roles* (`accounts` 0039), *Membership settings* (0036), the *Purpose* of each category (`events` 0105) and PIT level (`projection` 0020), and the positions on *Home sections* (`data` 0036 and the ones before it).
 - [ ] Compare finance's report totals with the rehearsal's.
 - [ ] `projection_cleanup` moves only the events a person marks as movies. Some, such as a movie on the quad, are Events on purpose (`projection-by-kind.md`).
 
@@ -107,13 +108,13 @@ Follow "The first release of finance and the events overhaul" in `docs/develop/d
 - [ ] Close the GitHub issues the work fixed (the list is in `ui-overhaul-2.md`, with #968 and #805 added 2026-12-16; check #1033 on production first). #808 stays open.
 - [ ] **Email through a WPI Exchange SMTP relay** (#1046, decided 2026-12-16; after the deploy so it holds nothing up). Microsoft is retiring the username and password login production sends with (`smtp.office365.com`). Ask ITS's IAM team for an Exchange SMTP relay for the server's static IP; LNLDB then needs no code change, only `EMAIL_URL` pointed at the relay (`lnldb/settings.py` already reads it). Snipe and Vaultwarden on the same server use the same login and can move to the relay too. Record the setting in `docs/develop/deploy.rst`.
 - [ ] Dead code, third-party leftovers (`dead-code-cleanup.md`, Phase 4, decided 2026-12-16 for after the deploy): django-watson and `rest_framework.authtoken`, with `migrate watson zero` and `migrate authtoken zero` on production before the apps leave `INSTALLED_APPS`.
-- [ ] **Sort the clients** (decided 2026-12-16: on production, by hand, only archiving and recategorizing; no merging). In the admin's client list (*Events* > *Clients*), filter by category or archived, set each row's category from its drop-down and press *Save* once for the page, and archive with the *Archive* action on the ticked rows.
+- [ ] **Sort the clients** (decided 2026-12-16: on production, by hand, only archiving and recategorizing; no merging). In the admin's client list (*Clients* > *Clients*), filter by category or archived, set each row's category from its drop-down and press *Save* once for the page, and archive with the *Archive* action on the ticked rows.
 - [ ] **Empty the clients' phone numbers that are only "("** (dozens on the local copy, left by an old input mask; decided 2026-12-17), while sorting them.
 - [ ] **Delete the mailing list at the wrong address, `lnlnews@wpi.edu`** ("LNL News", decided 2026-12-17). Old code made it as the crew list's default, with no dash; the real list is LNL General Body, `lnl-news@wpi.edu`. Notices sent to it keep it from being deleted, so in `python manage.py shell` first move them to the real list: `real = TargetEmailList.objects.get(email='lnl-news@wpi.edu')`, then `MeetingAnnounce.objects.filter(email_to__email='lnlnews@wpi.edu').update(email_to=real)` and the same for `CCNoticeSend`, then `TargetEmailList.objects.filter(email='lnlnews@wpi.edu').delete()` (all from `meetings.models`). Check in the admin's mailing lists that LNL General Body is the one ticked *Default* (`emails.md`, E21).
 - [ ] Give the AHP group the film showing permissions (`view_filmshowing`, `add_filmshowing`, `change_filmshowing`, `delete_filmshowing`) in the admin (`films.md`, F11 and F30). `view_filmshowing` is the one that opens the tab and a film showing's page; without it every save ends on a refusal.
 - [ ] Remove the books transfer (`finance-books-transfer.md`, "a one-time move, then removed"): its code, pages, command, tests, docs, and `BooksTransfer` by a new migration.
 - [ ] Delete the files left in the media folders that no row points at, left behind by older code: `private_files orphans` lists them; look through the list, then delete.
-- [ ] Change the two purple quick link tiles on Home (Exec SharePoint and Slack) to another color in the admin (*Data* > *Quick links*): purple is Projection's alone (`bug-sweep-2.md`, question 17, decided 2026-12-18; no code change).
+- [ ] Change the two purple quick link tiles on Home (Exec SharePoint and Slack) to another color in the admin (*Home and the website* > *Quick links*): purple is Projection's alone (`bug-sweep-2.md`, question 17, decided 2026-12-18; no code change).
 - [ ] Set the Rental kind's default location to *[NOT LISTED]* in the admin (*Events* > *Event kinds*, *Default location*), so a rental's form starts with a location (decided 2026-12-17; no code change). Pick it by name: its number differs between databases.
 - [ ] Delete the old remote branches and close the stale pull requests (Dependabot, pyup, the old feature branches), and deal with the Dependabot alerts.
 - [ ] Dead code: delete the empty `spotify` and `pages` apps once production has migrated (`dead-code-cleanup.md`, phases 3 and 7).

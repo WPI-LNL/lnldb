@@ -46,7 +46,7 @@ pages themselves. Bills, multi-bills and transfers can only be read there, unles
 opens the page that changes one. Workday lines and closed years can't be changed at all.
 
 A change there that moves a closed year's figures, a balance or a bill already sent is saved, with a warning that says
-so. Every table keeps its history: open a row and click `History` to see who changed it, and to put an old version back.
+so. Every table but *Service colors* keeps its history: open a row and click `History` to see who changed it, and to put an old version back.
 
 
 Finance configuration

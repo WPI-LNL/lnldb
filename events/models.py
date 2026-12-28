@@ -3044,7 +3044,7 @@ def slide_picture_name(instance, filename):
 class SlideDeck(models.Model):
     """The slides for one general body meeting (``docs/plans/gbm-slides.md``): events and groups in an order, each drawn
     from the event every time (``events/decks.py``). Exec makes them (``events.make_slide_decks``); members see them
-    once shared. Kept for good."""
+    once shared. Old ones stay until exec deletes them."""
     title = models.CharField(max_length=128)
     shared = models.BooleanField(default=False, editable=False)
     made_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,

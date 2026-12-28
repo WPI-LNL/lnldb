@@ -45,13 +45,13 @@ files or survey: the pull list is on its `Gear` tab.
 
 Pricing a rental:
 
-- After saving a new rental you go straight to `Gear and prices`. You can also get there from `Edit gear and prices` on
-  the event's `Gear` tab.
+- After saving a new rental you go straight to `Edit gear and prices`. You can also get there from the event's
+  `Gear` tab.
 - Give each line a `Price each` and say whether that's per week, per day or for the whole rental. `How many` weeks or
   days fills itself from the event's dates, rounded up; type a number to charge for a different length.
 - A line with no price isn't charged, so cables and other things that come along for free can stay on the list.
-- Setting prices takes the same permission as other charges. Anyone else sees them but can't change them, or change how
-  many there are of a line with a price, or remove it.
+- Setting prices takes the same permission as other charges. Anyone else who keeps the list sees them but can't change
+  them, or change how many there are of a line with a price, or remove it.
 - Once a rental is confirmed, the renter can't change its dates, because they decide the price. A crew chief or an
   officer can.
 - Anything else to charge, such as delivery, is a one-off on the `Billing` tab. An SGA-funded event isn't charged for

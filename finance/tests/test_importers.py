@@ -655,7 +655,7 @@ class MisalignedRowTests(TestCase):
     """
     A row that did not split where the header did must not import.
 
-    Drawn from a live incident. A memo reading  Stereo 1/4" cables for PCDI
+    Drawn from a live incident. A memo reading  Stereo 1/4" cables for Patch
     kits, Maintenance and Repair, (A.27.16)  met a CSV dialect that had guessed
     ``doublequote=False``, so it split at its own commas: the memo tail landed
     in Fund, and Fund, Cost Center, Ledger Account and Spend Category each
@@ -671,7 +671,7 @@ class MisalignedRowTests(TestCase):
     #: The same line, quoted the way the old dialect left it: two cells too wide.
     MISALIGNED = ('7/1/2025,12.34,0.00,(12.34),Supplier Invoice: 25071234-SINV,'
                   '"Acme Stage Supply, Inc.",,Operational Journal: WPI - 07/01/2025,'
-                  'Stereo 1/4" cables for PCDI kits, Maintenance and Repair, (A.27.16)",,'
+                  'Stereo 1/4" cables for Patch kits, Maintenance and Repair, (A.27.16)",,'
                   '810-FD Agency,1125-CC Student Clubs,71100:Supplies,Supplies,,,'
                   '226-AG Lens & Light Club,920 Agencies')
 
@@ -696,7 +696,7 @@ class MisalignedRowTests(TestCase):
         """ The guard must not catch the well-formed version of the same line. """
         good = ('7/1/2025,12.34,0.00,(12.34),Supplier Invoice: 25071234-SINV,'
                 '"Acme Stage Supply, Inc.",,Operational Journal: WPI - 07/01/2025,'
-                '"Stereo 1/4"" cables for PCDI kits, Maintenance and Repair, (A.27.16)",,'
+                '"Stereo 1/4"" cables for Patch kits, Maintenance and Repair, (A.27.16)",,'
                 '810-FD Agency,1125-CC Student Clubs,71100:Supplies,Supplies,,,'
                 '226-AG Lens & Light Club,920 Agencies')
         result = import_workday_export(upload(good))

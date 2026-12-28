@@ -1,6 +1,6 @@
 # GBM slides
 
-Asked 2026-12-25. Status: **Phases 1 and 2 built 2026-12-25 on `cc-interest`, waiting for review.**
+Asked 2026-12-25. Status: **Phases 1 and 2 built 2026-12-25 and merged into `claudes-plan` 2026-12-27.**
 
 ## Goal
 

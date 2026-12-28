@@ -189,7 +189,7 @@ class RevenueExportTests(FinanceViewTestCase):
     """
     HEADER = CSV_HEADER + ",Tracking"
     CHECK = ('08/05/2026,0,400,400,Customer Transaction: WPI Student Activities - 08/05/2026,,,'
-             'Operational Journal: WPI - 08/05/2026,DB Studio Rental,DB Studio Rental,'
+             'Operational Journal: WPI - 08/05/2026,Kite Studio Rental,Kite Studio Rental,'
              '810-FD Agency,1125-CC Student Clubs,59500:Other Income,,Other Income - General,,'
              '226-AG Lens & Light Club,920 Agencies,')
     GIFT = ('10/02/2026,0,25,25,,,,26000007-JE - WPI - 10/02/2026,CV_JRN_10_02_2026,,'
@@ -221,7 +221,7 @@ class RevenueExportTests(FinanceViewTestCase):
         self.assertEqual(WorkdayTransaction.objects.unreconciled().count(), 2)
         # The queue opens on this fiscal year, and the check is dated August 2026
         queue = self.client.get(reverse('finance:queue'), {'fy': fiscal_year_for(datetime.date(2026, 8, 5))})
-        self.assertContains(queue, 'DB Studio Rental')
+        self.assertContains(queue, 'Kite Studio Rental')
 
     def test_importing_it_twice_adds_nothing(self):
         self._import()
@@ -233,7 +233,7 @@ class RevenueExportTests(FinanceViewTestCase):
         check = WorkdayTransaction.objects.order_by('accounting_date').first()
         suggestions = suggest_all(check)
         self.assertEqual(suggestions['kind'], 'revenue')
-        self.assertEqual(suggestions['description'], 'DB Studio Rental')
+        self.assertEqual(suggestions['description'], 'Kite Studio Rental')
         self.assertEqual(suggestions['fund_source'].value, fund('legacy').pk)
         # Nothing here says which show it paid for, and the Treasurer decides.
         self.assertIsNone(suggestions['linked_event'])
@@ -784,14 +784,14 @@ class QueueRefundTests(FinanceViewTestCase):
         self.line = FRLineItem.objects.create(
             funding_request=self.request, name='Hand tools',
             amount_awarded=Decimal('500.00'))
-        self.purchase_txn = self.make_txn(op='OT-RF1', amount='-25.58',
+        self.purchase_txn = self.make_txn(op='OT-RF1', amount='-21.50',
                                           date=datetime.date(2025, 9, 15))
         self.purchase = ParsedTransaction.objects.create(
-            parent_transaction=self.purchase_txn, amount=Decimal('-25.58'),
-            effective_date=self.purchase_txn.accounting_date, description='Solder sucker',
+            parent_transaction=self.purchase_txn, amount=Decimal('-21.50'),
+            effective_date=self.purchase_txn.accounting_date, description='Lamp tester',
             fund_source=fund('sga_fr'), lnl_spend_category=category('repairs'),
             fr_line_target=self.line)
-        self.credit_txn = self.make_txn(op='OT-RF2', amount='25.58',
+        self.credit_txn = self.make_txn(op='OT-RF2', amount='21.50',
                                         date=datetime.date(2025, 9, 20))
 
     def reconcile(self, txn, **payload):
@@ -804,7 +804,7 @@ class QueueRefundTests(FinanceViewTestCase):
         self.assertEqual(response.status_code, 302)
         entry = self.credit_txn.slices.get()
         self.assertEqual(entry.refund_of, self.purchase)
-        self.assertEqual(entry.amount, Decimal('25.58'))
+        self.assertEqual(entry.amount, Decimal('21.50'))
 
     def test_the_refund_inherits_every_routing_field(self):
         """
@@ -827,7 +827,7 @@ class QueueRefundTests(FinanceViewTestCase):
     def test_it_gives_the_funding_request_line_its_money_back(self):
         """ The reason any of this matters: the award is spendable again. """
         self.assertEqual(FRLineItem.objects.get(pk=self.line.pk).remaining,
-                         Decimal('474.42'))
+                         Decimal('478.50'))
         self.reconcile(self.credit_txn, refund_of=self.purchase.pk)
         self.assertEqual(FRLineItem.objects.get(pk=self.line.pk).remaining,
                          Decimal('500.00'))
@@ -870,7 +870,7 @@ class QueueRefundTests(FinanceViewTestCase):
         same spend category, same payee, opposite sign. Drop any one of them
         and this goes quiet.
         """
-        stranger = self.make_txn(op='OT-RF4', amount='25.58',
+        stranger = self.make_txn(op='OT-RF4', amount='21.50',
                                  date=datetime.date(2025, 9, 21),
                                  memo='Something else entirely')
         self.assertIsNone(suggest_all(stranger)['refund_of'])
@@ -884,11 +884,11 @@ class QueueRefundTests(FinanceViewTestCase):
         still lists both.
         """
         from finance.suggestions import suggest_refund_targets
-        twin_txn = self.make_txn(op='OT-RF6', amount='-25.58',
+        twin_txn = self.make_txn(op='OT-RF6', amount='-21.50',
                                  date=datetime.date(2025, 9, 16))
         twin = ParsedTransaction.objects.create(
-            parent_transaction=twin_txn, amount=Decimal('-25.58'),
-            effective_date=twin_txn.accounting_date, description='Solder sucker',
+            parent_transaction=twin_txn, amount=Decimal('-21.50'),
+            effective_date=twin_txn.accounting_date, description='Lamp tester',
             fund_source=fund('sga_fr'), lnl_spend_category=category('repairs'),
             fr_line_target=self.line)
 
@@ -900,7 +900,7 @@ class QueueRefundTests(FinanceViewTestCase):
     def test_a_different_workday_category_is_not_a_reversal(self):
         other = WorkdayTransaction.objects.create(
             operational_transaction='OT-RF5', accounting_date=datetime.date(2025, 9, 21),
-            net_amount=Decimal('25.58'), supplier='B&H Photo', memo='Test line',
+            net_amount=Decimal('21.50'), supplier='B&H Photo', memo='Test line',
             worktags_json={'ledger_account': '71100:Supplies',
                            'spend_category': 'Printing'})
         self.assertIsNone(suggest_all(other)['refund_of'])
@@ -1452,13 +1452,13 @@ class EncumbranceDrawdownTests(FinanceViewTestCase):
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')
         self.author = get_user_model().objects.create_user(
             username='crew', email='crew@wpi.edu', password='x')
-        self.request = FundingRequest.objects.create(name='PCDI Build', fiscal_year=2026)
+        self.request = FundingRequest.objects.create(name='Patch Build', fiscal_year=2026)
         self.line = FRLineItem.objects.create(
             funding_request=self.request, name='Gear', amount_awarded=Decimal('2000.00'))
         self.encumbrance = ParsedTransaction.objects.create(
             parent_transaction=None, amount=Decimal('-1000.00'),
             status=TransactionStatus.PENDING, effective_date=datetime.date(2025, 8, 1),
-            description='PCDI kit build', audit_explanation='Invoiced in pieces',
+            description='Patch kit build', audit_explanation='Invoiced in pieces',
             fund_source=fund('sga_fr'), lnl_spend_category=category('consumables'),
             fr_line_target=self.line, created_by=self.author)
 
@@ -1712,7 +1712,7 @@ class EncumbranceDrawdownTests(FinanceViewTestCase):
         self.bank_line('SINV-1', '-100.00')
         response = self.client.get(reverse('finance:queue') + '?fy=2026')
         self.assertContains(response, 'Draw selected')
-        self.assertContains(response, 'PCDI kit build')
+        self.assertContains(response, 'Patch kit build')
         self.assertContains(response, 'still encumbered')
 
 
@@ -2049,7 +2049,7 @@ class EncumbranceMatchRankingTests(TestCase):
         """
         txn = self._txn('-80.00')
         self._encumbrance('-40.00', 'Half of it')
-        big = self._encumbrance('-1000.00', 'Whole PCDI build')
+        big = self._encumbrance('-1000.00', 'Whole Patch build')
         self.assertEqual(suggest_encumbrance_matches(txn)[0], big)
 
     def test_the_tightest_sufficient_reservation_comes_first(self):

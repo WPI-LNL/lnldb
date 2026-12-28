@@ -24,8 +24,8 @@ class Kind:
     holds), those it should have, and the words a new install starts from. A ``part`` is drawn inside an email's own
     template with ``{% letter %}`` (``emails/templatetags/letters.py``), and has no subject when ``subject`` is None. One
     with ``plain`` is a draft an officer finishes before sending, in plain text, and one with ``slack`` a Slack message in
-    Slack's own formatting. ``note`` is what the editor says under
-    the letter's name, and ``sample`` the invented values its preview and test are filled with."""
+    Slack's own formatting. ``note`` is what the editor says at the top, and
+    ``sample`` the invented values its preview and test are filled with."""
     key: str
     label: str
     perm: str

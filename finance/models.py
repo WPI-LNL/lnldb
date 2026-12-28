@@ -70,8 +70,8 @@ def money(value):
     tempting to assume what comes back is already cents. It is not: SQLite
     quantizes a plain column read but *not* an aggregate, so ``Sum('amount')``
     returns fifteen significant digits and the trailing float noise with them:
-    ``Decimal('-2808.24000000000')`` for a column that only ever held
-    ``-2808.24``. Subtracting two of those yields ``Decimal('0E-11')``, which
+    ``Decimal('-1234.56000000000')`` for a column that only ever held
+    ``-1234.56``. Subtracting two of those yields ``Decimal('0E-11')``, which
     is zero, prints as ``0E-11``, and reads to a Treasurer as a bug.
 
     So every total crosses back into cents here, at the point it leaves the

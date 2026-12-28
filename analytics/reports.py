@@ -1027,4 +1027,4 @@ REPORTS = OrderedDict((
 ))
 #: The workbook is a file and not a page, so it is listed after the reports and has an address of its own.
 WORKBOOK = Listed('Yearly workbook', 'Every event, charge, service and client as an Excel file, with summaries that follow what '
-                  'you change in it.', LAST_FEW)
+                  'you change in it.', '3, 5 or 10 fiscal years')

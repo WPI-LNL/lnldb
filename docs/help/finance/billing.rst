@@ -24,7 +24,7 @@ The page has one tab for each stage, with the number of bills at it.
 =====================  ============================================================  ===============================
 Tab                    What it means                                                 What to do
 =====================  ============================================================  ===============================
-Ready to bill          The VP has reviewed the event for billing, and no bill has    `Bill`, or tick events and
+Ready to bill          The VP has reviewed the event for billing, and no bill has    `Add bill`, or tick events and
                        been sent. A bill you made but never sent is listed here      `Multi-bill ticked events`, or
                        too, marked *Not sent*.                                       `No bill needed`. For a bill
                                                                                      not sent: `Email client`, or
@@ -94,7 +94,7 @@ This tab has up to four sections:
   `Change` there to fix the day, or `Mark not sent` on that page to undo it. You can also click `Enter worktag` for
   the worktag the client sent, or `Mark paid...` if they have paid. A day after today, or before the bill was made,
   stops the form; tick `Save anyway` and say why if it's right. `Mark paid...` does the same for a day after today.
-- **Bill on its own.** Click `Bill` to make the event's bill, as on the event page. An event in a group has `Bill with
+- **Bill on its own.** Click `Add bill` to make the event's bill, as on the event page. An event in a group has `Bill with
   its group` instead, which opens the group's page: click `Add group bill` there.
 - **Bill in bulk.** Events marked to be billed in bulk, grouped by client. Click `Multi-bill these` to start
   a multi-bill with all of one client's events.
@@ -337,4 +337,4 @@ bills open the *Mark paid* form, instead of marking the bill paid today.
     - :doc:`multibills` for billing several events at once.
     - :doc:`reports` for the *Owed to LNL* report, which shows each client's debt with its bill's stage.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

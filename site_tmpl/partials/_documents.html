@@ -1,9 +1,9 @@
 {% load finance_extras lnldb_tags %}
 {% comment %}
     The estimates and quotes made, and invoices sent, for an event or a group, newest first. Takes `documents`
-    (events.documents.history), `about`, `opens` (accounts.perms.open_profiles), `sends` when the person can record an answer, and `as_client` when the reader
-    is the client, who answers by replying to its email. The one named by ?download= in the address starts downloading
-    (lnl.js), just after it was made.
+    (events.documents.history), `about`, `opens` (accounts.perms.open_profiles),
+    `sends` when the person can record an answer, and `as_client` when the reader is the client, who answers by
+    replying to its email. The one named by ?download= in the address starts downloading (lnl.js), just after it was made.
 {% endcomment %}
 {% if documents %}
     <div class="lnl-table-wrap">

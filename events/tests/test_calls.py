@@ -1,5 +1,5 @@
-"""Calls for crew chief interest, exec's side: making a call, putting events and groups in it, its cards, and moving it
-from draft to closed (docs/plans/cc-interest.md, Phase 1)."""
+"""Calls for crew chief interest (docs/plans/cc-interest.md): making a call, its cards and moving it from draft to closed,
+members answering it, and making crew chiefs from the answers."""
 import datetime
 
 from django.contrib.auth.models import Group, Permission
@@ -215,7 +215,7 @@ class CallTests(ViewTestCase):
 
 
 class AnswerTests(ViewTestCase):
-    """Phase 2: members reading a call and answering it."""
+    """Members reading a call and answering it."""
 
     def setUp(self):
         super().setUp()
@@ -322,7 +322,7 @@ class AnswerTests(ViewTestCase):
 
 
 class ChoosingTests(ViewTestCase):
-    """Phase 3: exec reading the answers and making someone crew chief from them."""
+    """Exec reading the answers and making someone crew chief from them."""
 
     def setUp(self):
         super().setUp()

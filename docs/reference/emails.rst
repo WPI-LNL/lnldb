@@ -40,7 +40,8 @@ How it works
   A letter has *Edit* for whoever has its permission (``views.letter_edit``): the subject (a part whose subject is
   written in code has none) and body, a preview that redraws a moment after you stop typing, and only for words it
   doesn't already show (``views.letter_draft``,
-  ``static/js/letter-editor.js``), *Send me a test* to your own address, and the history with *Put this one back*.
+  ``static/js/letter-editor.js``), *Send me a test* to your own address (not for Slack's message), and the
+  history with *Put this one back*.
   Placeholders a letter doesn't have, or ones it should have and lacks, stop the save until *Save anyway* is ticked.
   The admin lists the letters too (``emails.view_letter``), to read only, each leading to that page.
   Help: :doc:`/help/accounts/edit-emails`.

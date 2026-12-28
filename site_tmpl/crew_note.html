@@ -9,7 +9,7 @@
 {% block page %}
     <form method="post" class="lnl-form-page">
         {% csrf_token %}
-        {% include 'partials/_form_refused.html' with what="The note" not_yet="saved" own_errors=True %}
+        {% include 'partials/_form_refused.html' with what="The note" own_errors=True %}
         <p class="text-body-secondary">What broke, what to bring, what you'd do differently. Anyone who reads the event's reports sees it.</p>
         {% crispy form %}
         <div class="lnl-form-actions">

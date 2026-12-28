@@ -96,7 +96,7 @@ class PurchaseOrderTestCase(TestCase):
 
     def setUp(self):
         clear_caches()
-        self.request = FundingRequest.objects.create(name='Compact Speakers', reference='F.27.82',
+        self.request = FundingRequest.objects.create(name='Portable Speakers', reference='F.27.82',
                                                      fiscal_year=2027)
         self.road_case = FRLineItem.objects.create(
             funding_request=self.request, name='Road Case', amount_awarded=Decimal('5000.00'),

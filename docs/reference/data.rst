@@ -53,8 +53,8 @@ asks the database more as it grows.
 
 **Who edits what.** Officers edit every list but those a change could break the site with: groups and their roles,
 superusers, officer positions, the site's address, and records whose own pages keep them in step (finance's money records,
-card access and temp ID requests). The AVP edits every list about events, clients and prices. Migrations ``events/0104`` and
-``data/0033`` give both groups this, ``fixtures/groups.json`` gives officers the same on a new install, and
+card access and temp ID requests). The AVP edits every list about events, clients and prices. Migrations ``events/0104``,
+``events/0114`` and ``data/0033`` give both groups this, ``fixtures/groups.json`` gives officers the same on a new install, and
 ``SUPERUSERS`` in ``data/tests/test_admin_site.py`` names what is left out. A new list needs its permissions in both places,
 or a line there.
 

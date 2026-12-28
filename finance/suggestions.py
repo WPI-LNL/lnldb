@@ -932,7 +932,7 @@ def _budget_payment(txn, fields):
 # reimbursement, "SGA FR F.25.33 was paid twice" going out when SGA
 # takes back a payment it made twice. That shape is what separates SGA paying
 # for a request from LNL spending on one: a supplier's credit quotes the request
-# too ("Solder wick, Consumables, (A.27.16)"), and it is a refund.
+# too ("Lamp tape, Consumables, (A.27.16)"), and it is a refund.
 # ---------------------------------------------------------------------------
 
 #: What :attr:`WorkdayTransaction.document_type` reads for a journal entry.
@@ -1353,7 +1353,7 @@ ISD_DOCUMENT_TYPE = 'internal service delivery'
 
 #: A WPI term code, which the memo carries and the event name does not: the
 #: seven-week terms A-E, plus CM for Commencement. It turns up at either end of
-#: the name and occasionally in the middle ("RRC E26 Rental"), so it is removed
+#: the name and occasionally in the middle ("QBF E26 Rental"), so it is removed
 #: wherever it appears rather than trimmed off one end.
 WPI_TERM_CODE = re.compile(r'\b(?:CM|[A-E])\d{2}\b', re.IGNORECASE)
 
@@ -1541,7 +1541,7 @@ def suggest_bill_by_isd(txn, candidates=None):
 # A sub-rental hired for one show is that show's cost, and the memo usually
 # says which show, but not in a house format. Rental invoices are written by
 # whoever placed the order, so the event turns up in brackets ("DT projector
-# rental (Drag Show D25)"), as the whole description ("Equipment rental for
+# rental (Quilt Show D25)"), as the whole description ("Equipment rental for
 # Night of Stars event") or folded into prose ("WPI Paper Lantern Festival
 # lighting and sound rental"). The first two can be matched exactly; the third
 # can only be guessed at.
@@ -1557,9 +1557,9 @@ EXPENSE_EVENT_LOOKUP_DAYS = 180
 #: October 2025. Used only for a code whose term isn't typed in
 #: (:mod:`events.terms`), and for CM, which is no term. The year matters more
 #: than the months. The Theatre department
-#: bills projector hire in batches, so ``DT projector rental (Drag Show D25)``
+#: bills projector hire in batches, so ``DT projector rental (Quilt Show D25)``
 #: arrives in October 2025 for the spring show, and nearest-to-the-charge
-#: would pick the *next* spring's Drag Show instead.
+#: would pick the *next* spring's Quilt Show instead.
 WPI_TERM_MONTHS = {'A': (8, 10), 'B': (10, 12), 'C': (1, 3), 'D': (3, 5), 'E': (5, 8),
                    'CM': (5, 6)}
 

@@ -233,7 +233,7 @@ The Officer group holds them all, and also adds rings in the admin (migrations `
 ``0010``, and ``fixtures/groups.json``). The Active and Alumni groups hold ``access.use_keyring`` (``0010`` and
 ``0015``). Asking for a temp ID needs no permission, only the Active, Officer or Alumni role (:doc:`accounts`, "Group roles"). Handing a card
 over needs ``access.approve_tempidrequest``. Levels, reasons and Temp ID settings are changed only in the admin, by
-superusers. A level or reason the settings name can't be deleted until they name another. Nor can a reason somebody's
+officers (migration ``data`` 0033). A level or reason the settings name can't be deleted until they name another. Nor can a reason somebody's
 access is held for, or a temp card with a log.
 
 Models

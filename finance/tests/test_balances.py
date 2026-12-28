@@ -458,7 +458,7 @@ class FundSuggestionTests(TestCase):
 
     def test_the_tracking_worktag_names_the_fund(self):
         reset_finance_cache('fund_tracking')
-        txn = line(datetime.date(2026, 8, 19), '-311.04', 'CTX#71443', tracking='SGA Budget')
+        txn = line(datetime.date(2026, 8, 19), '-290.15', 'CTX#40021', tracking='SGA Budget')
         suggestion = suggest_fund_source(txn)
         self.assertEqual(suggestion.value, fund('sga_budget').pk)
         self.assertEqual(suggestion.source, EXPORT)

@@ -92,8 +92,8 @@ itself. `Week` and `Month` show the whole week or month around it, and the arrow
 week. On a phone, and when you print the page, the occurrences are listed day by day instead.
 
 On the event's `Schedule` tab, click `Edit other places` to add a rain location, or where load-in or storage is. If it
-rains, `Call the rain plan` moves the event there: every page and calendar follows, and the crew are told. The client
-isn't, so tell them yourself. Officers and the event's LNL contact can call it, and call it off again.
+rains, `Call the rain plan` moves the event there: every page and calendar follows, and the crew and the VP are told. The
+client isn't, so tell them yourself. Officers and the event's LNL contact can call it, and call it off again.
 
 -----
 
@@ -103,4 +103,4 @@ LNL's Own Events
 Tick `LNL's own event` when LNL is putting something on itself, such as a weekend film. Nobody is billed, whatever
 client the event is on. It can't be ticked once the event has a bill.
 
-`Last Modified: December 25, 2026`
+`Last Modified: December 27, 2026`

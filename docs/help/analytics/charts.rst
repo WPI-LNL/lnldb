@@ -98,8 +98,8 @@ Services
   took off or added.
 - **Services booked** shows how many events booked each service of one category. Pick the category with *Service*. Use it
   to see events moving between the small, medium and large sizes.
-- **Prices across lists** shows what each service costs on every price list. It is the price lists themselves, so nothing
-  at the top changes it.
+- **Prices across lists** shows what each service costs on the six newest price lists. It is the lists themselves, so
+  nothing at the top changes it.
 
 
 Money

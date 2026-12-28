@@ -36,8 +36,8 @@ NOTES = (
     "Only LNL's own part of a price is here: services and extras after discounts and fees, and the fee on sub-rentals. "
     "Sub-rentals and one-off charges cost the same on any list.",
     "Change for clients leaves out SGA-funded events and LNL's own, which pay nothing for LNL's work on any list.",
-    "The percent goes on every service's and extra's price. Discounts, fees and the rental fee are percents already, so "
-    "they follow.",
+    "The percent goes on every service's and extra's price. Discounts and fees are percents of those, so they follow. The "
+    "fee on sub-rentals is a percent of what the gear cost, so only the list's own percent moves it.",
     "Anything the list has no price for keeps the price it had.",
     COUNTED_NOTE,
 )
