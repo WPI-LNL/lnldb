@@ -481,12 +481,16 @@
     document.addEventListener('shown.bs.collapse', function (e) { refreshEditors(e.target); });
 
     /* The editor's own Tab key types a tab, so someone on a keyboard could get in and never out to Save: here Tab goes
-       to the next box, as everywhere else. The editor also takes the name, help and error of the box it stands for. */
+       to the next box, as everywhere else. The editor also takes the name, help and error of the box it stands for,
+       and a phone's spelling corrections and capitals. */
     function openEditor(area) {
         if (!area.EasyMDE) { return; }
         var cm = area.EasyMDE.codemirror, label = area.labels && area.labels[0];
         cm.setOption('extraKeys', Object.assign({}, cm.getOption('extraKeys'), {Tab: false, 'Shift-Tab': false}));
         cm.setOption('screenReaderLabel', label ? label.textContent.replace('*', '').trim() : area.getAttribute('aria-label') || 'Text');
+        // CodeMirror turns a phone keyboard's corrections and capitals off, as for code; these boxes are sentences.
+        cm.getInputField().setAttribute('autocorrect', 'on');
+        cm.getInputField().setAttribute('autocapitalize', 'sentences');
         ['aria-describedby', 'aria-invalid'].forEach(function (name) {
             if (area.hasAttribute(name)) { cm.getInputField().setAttribute(name, area.getAttribute(name)); }
         });

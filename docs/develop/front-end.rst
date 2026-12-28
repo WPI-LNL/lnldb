@@ -56,6 +56,9 @@ The Markdown editor (django-easymde, ``EASYMDE_OPTIONS`` in the settings) would 
 toolbar. ``autoDownloadFontAwesome`` is off, and ``lnl-theme.css`` draws the toolbar's ``fa-*`` classes with Bootstrap
 Icons instead. A new toolbar button needs a rule there, or it has no icon. Its *Preview* shows typed HTML as text
 (``renderingConfig``), as the page does. Tab leaves the editor for the next box, and doesn't indent.
+Spelling is the browser's own (``nativeSpellcheck``; EasyMDE's checker would fetch a dictionary from a CDN), and
+``lnl.js`` turns a phone keyboard's corrections and capitals back on, which CodeMirror turns off for code. A box needs
+nothing of its own for either: every ``EasyMDEEditor`` takes the settings.
 
 **Markdown** goes on a page only through the ``|markdown`` filter (``{% load markdown_deux_tags %}``), and in an email
 through ``letters.to_html``. Both call ``data.markdown.render``, which keeps the elements and attributes listed there and
