@@ -13,6 +13,7 @@ urlpatterns = [
     re_path(r'^(?P<mtg_id>\d+)/', include([
         re_path(r'^$', views.viewattendance, name="detail"),
         re_path(r'^edit/$', views.editattendance, name="edit"),
+        re_path(r'^edit/autosave/$', views.autosave, name="autosave"),
         re_path(r'^notice/new/$', views.mknotice, name="email"),
         re_path(r'^crew-list/new/$', views.mkccnotice, name="cc-email"),
         re_path(r'^notice/(?P<notice_id>\d+)/$', views.mknotice, name="email-edit"),

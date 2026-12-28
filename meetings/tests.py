@@ -664,6 +664,36 @@ class MeetingPageFixesTest(ViewTestCase):
         self.assertEqual((self.meeting.minutes, self.meeting.datetime, self.meeting.duration),
                          ('Notes', start, datetime.timedelta(hours=2)))
 
+    def test_minutes_save_themselves_as_they_are_typed(self):
+        save = reverse('meetings:autosave', args=[self.meeting.pk])
+        opened = self.client.get(self.url).context['form'].opened_with
+        shown = dict(self.shown(), opened=opened)
+
+        def typed(name, text, page=opened):
+            return self.client.post(save, {'field': name, 'text': text, 'opened': page})
+        self.assertEqual(typed('minutes', 'Called to order').json(), {'saved': True})
+        self.assertEqual(typed('minutes', 'Called to order at 6').status_code, 200)  # its own save isn't someone else's
+        self.meeting.refresh_from_db()
+        self.assertEqual(self.meeting.minutes, 'Called to order at 6')
+        # Save afterwards goes through, with no "changed since" over what the page saved itself
+        self.assertEqual(self.client.post(self.url, dict(shown, minutes='Called to order at 6. Adjourned.')).status_code,
+                         302)
+        self.meeting.refresh_from_db()
+        self.assertEqual(self.meeting.minutes, 'Called to order at 6. Adjourned.')
+        # Someone else's change since this page was opened stops it, saving nothing
+        page = self.client.get(self.url).context['form'].opened_with
+        models.Meeting.objects.update(agenda='Their agenda')
+        answer = typed('agenda', 'Mine', page)
+        self.assertEqual(answer.status_code, 409)
+        self.assertIn('Someone else changed agenda', answer.json()['error'])
+        self.assertEqual(models.Meeting.objects.get().agenda, 'Their agenda')
+        # Closed minutes take the closed permission; nothing else on the page is saved this way
+        self.assertEqual(typed('minutes_private', 'Secret', page).status_code, 403)
+        self.assertEqual(typed('location', '', page).status_code, 403)
+        self.assertEqual(self.client.get(save).status_code, 405)
+        self.client.logout()
+        self.assertEqual(typed('minutes', 'x', page).status_code, 302)  # to sign in
+
     def test_a_meeting_that_is_over_sends_nothing(self):
         self.subscribe()
         self.client.post(self.url, self.shown(start='19:00', end='20:00'))

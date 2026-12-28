@@ -72,6 +72,18 @@ def meeting_defaults():
     return out
 
 
+class MinutesEditor(EasyMDEEditor):
+    """The agenda's and the minutes' box: the site's Markdown editor, taller for minutes, with
+    ``js/minutes_autosave.js``, which saves it as it is typed on Edit meeting."""
+
+    def __init__(self, *args, tall=False, **kwargs):
+        super().__init__(*args, easymde_options={'minHeight': '320px'} if tall else {}, **kwargs)
+
+    @property
+    def media(self):
+        return super().media + forms.Media(js=('js/minutes_autosave.js',))
+
+
 class MeetingAdditionForm(SinceOpened, FieldAccessForm):
     """
     A meeting: when (a date, a start and an end, like a calendar), where, and
@@ -101,9 +113,9 @@ class MeetingAdditionForm(SinceOpened, FieldAccessForm):
     attachments_private = MultiFileField(max_file_size=1024 * 1024 * 20,  # 20 MB each
                                          label="Closed files",
                                          required=False)
-    minutes = forms.CharField(widget=EasyMDEEditor(), required=False, label="Open minutes")
-    agenda = forms.CharField(widget=EasyMDEEditor(), required=False)
-    minutes_private = forms.CharField(widget=EasyMDEEditor(), label="Closed minutes", required=False,
+    minutes = forms.CharField(widget=MinutesEditor(tall=True), required=False, label="Open minutes")
+    agenda = forms.CharField(widget=MinutesEditor(), required=False)
+    minutes_private = forms.CharField(widget=MinutesEditor(tall=True), label="Closed minutes", required=False,
                                       help_text="Seen only by those allowed to read closed minutes. A picture added here can be "
                                                 "opened by anyone who has its address.")
 

@@ -23,7 +23,7 @@
     {% include 'partials/_form_nav.html' %}
 
     <form method="post" enctype="multipart/form-data" class="lnl-form-parts lnl-meeting-form" novalidate
-          data-defaults-id="meeting-defaults"{% if repeat_most %} data-repeat-most="{{ repeat_most }}"{% endif %}>
+          data-defaults-id="meeting-defaults"{% if repeat_most %} data-repeat-most="{{ repeat_most }}"{% endif %}{% if meeting %} data-autosave-url="{% url 'meetings:autosave' meeting.pk %}"{% endif %}>
         {% csrf_token %}
         {% if meeting %}{% include 'partials/_since_opened.html' %}{% endif %}
         {% include 'partials/_form_refused.html' with what='The meeting' %}

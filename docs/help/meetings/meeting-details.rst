@@ -36,6 +36,10 @@ deleting a meeting that is already over sends nothing.
 #. The page has a section each for when and where, attendance, the agenda, the minutes (open and closed) and files,
    listed at the left on a wide screen. Click one to jump to it.
    For attendance, see :ref:`Update Attendance <Update Attendance>`.
+#. **Take the minutes right here, during the meeting.** The agenda and both minutes boxes save themselves a few seconds
+   after you stop typing, and the line under each says when it was last saved, so nothing is lost if the page closes.
+   Members can read the open minutes as they are saved. If someone else changes the same box while you have the page
+   open, the line tells you, and what you type next isn't saved: copy it, then open the page again.
 #. Click `Save changes`. If you changed the date, the times or the room, everyone who gets invites for that kind of
    meeting gets an updated one. If you changed the type,
    tick `Email about the new type` to send an invite to those who get the new type's and a cancellation to those who only

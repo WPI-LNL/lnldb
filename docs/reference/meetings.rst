@@ -40,6 +40,13 @@ How it works
 - **Closed minutes and closed files** need ``meetings.view_mtg_closed`` everywhere: on the meeting's page and its
   edit form, in search, to open, change or remove a file, and in the admin, which leaves them out for anyone else. The
   django-watson index (``apps.py``), which nothing uses, holds meetings without their closed minutes.
+- **Minutes are taken on the page.** On Edit meeting, the agenda, open minutes and closed minutes each save themselves
+  three seconds after the last key (``views.autosave``, ``static/js/minutes_autosave.js``, ``forms.MinutesEditor``),
+  with a line under the box saying when, so the Secretary can type them during the meeting. Members see what is saved
+  as it is saved. A box someone else changed since the page was opened is refused and the line says so; the rest of the
+  page still saves with *Save changes*, which doesn't count what the page saved itself as someone else's change
+  (``data.since_opened``). Saving as you type leaves no history; *Save changes* adds it. Closed minutes save this way
+  only for those who may read them. Add meeting has no saving as you type, since there is no meeting yet.
 - **A file's own page** (``forms.MtgAttachmentEditForm``) renames it, replaces it, and opens or closes it.
   It names the file as it was uploaded, as a link to its download page, never by where it is stored, and an empty file
   box keeps the file. A replacement can be as large as a file added on the meeting's form (20 MB), and no larger.

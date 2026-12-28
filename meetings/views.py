@@ -223,6 +223,48 @@ def editattendance(request, mtg_id):
     return render(request, 'meeting_form.html', context, status=409 if context.get('changed_since') else 200)
 
 
+#: The boxes of Edit meeting that save themselves as they are typed (``static/js/minutes_autosave.js``).
+TYPED_AS_IT_GOES = ('agenda', 'minutes', 'minutes_private')
+
+
+@login_required
+@require_POST
+def autosave(request, mtg_id):
+    """Save one of the agenda and minutes boxes of an open Edit page, a few seconds after the last key, so the Secretary
+    can take minutes here during the meeting. Refused, saving nothing, when someone else changed that box since the page
+    was opened or last saved it. It leaves no history: pressing Save does, as it would without this. What the page saved
+    is remembered as its own (``data.since_opened``), so Save doesn't hold back over it."""
+    import json
+    from django.http import JsonResponse
+    from data.since_opened import mark
+
+    meeting = get_object_or_404(Meeting, pk=mtg_id)
+    if not (request.user.has_perm('meetings.edit_mtg') or request.user.has_perm('meetings.edit_mtg', meeting)):
+        raise PermissionDenied
+    name, text = request.POST.get('field'), request.POST.get('text', '')
+    form = MeetingAdditionForm(instance=meeting, request_user=request.user)
+    if name not in TYPED_AS_IT_GOES or name not in form.fields or form.fields[name].disabled:
+        raise PermissionDenied
+    try:
+        opened = json.loads(request.POST.get('opened') or '{}')
+    except ValueError:
+        opened = {}
+    page = opened.get('page') if isinstance(opened, dict) else None
+    if not page:
+        return JsonResponse({'error': "This page can't save as you type. Press Save."}, status=400)
+    last, mine = request.session.get('saved_from', (None, {}))
+    mine = mine if last == page else {}
+    with transaction.atomic():
+        now = mark(Meeting.objects.select_for_update().values_list(name, flat=True).get(pk=meeting.pk))
+        if now not in (opened.get(name), mine.get(name)):
+            return JsonResponse({'error': "Someone else changed %s since you opened this page, so what you type here "
+                                          "isn't saved. Copy it, then open the page again." % form[name].label.lower()},
+                                status=409)
+        Meeting.objects.filter(pk=meeting.pk).update(**{name: text})  # update(): a version every few seconds is no history
+    request.session['saved_from'] = [page, {**mine, name: mark(text)}]
+    return JsonResponse({'saved': True})
+
+
 @login_required
 @permission_required('meetings.list_mtgs', raise_exception=True)
 def listattendance(request, page=1):
