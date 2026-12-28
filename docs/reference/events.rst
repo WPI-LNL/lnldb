@@ -263,7 +263,10 @@ crew, stored as ``assigned``.
 anyone who walked up and checked in, each with whether they are here, came (and their hours), or didn't check in once
 check-in has closed. It is worked out from the check-ins and hours, never stored, and nobody marks a no-show.
 
-**Open positions** (``events/interest.py``) lists the wanted rows on confirmed events, and a chief an event is missing,
+**Crew wanted** (``events/interest.py``, at ``/db/events/crew-wanted/``, the tab once called Open positions, with no redirect from its old address) shows the crew chief calls out now at the
+top (``calls.current``: published and open ones, with for exec drafts and closed calls with an event still to come,
+and the number of answers; members see whether they answered), with *All calls* and *New call* for exec in the tab
+row. Below them it lists the wanted rows on confirmed events, and a chief an event is missing,
 for each department it books that no chief covers and no chief is wanted for already, until the last part of the event
 is over. An event with no chief that books nothing is offered one too (Projection's, for a film). Only kinds that need
 crew count, and only events the reader can see. Asking for a missing chief makes the wanted row. An event in a
@@ -276,7 +279,7 @@ isn't usually a crew chief is marked, and giving them a chief's row takes tickin
 Someone already in the same department of the event's
 crew keeps their row, which becomes a chief's if the wanted row is one, and takes its role if theirs has none and its lead tick; someone in
 another department gets it as a second row. Either way they are told. Filling a row, from here or anywhere else, closes
-the asking. The board is the same list full screen for a general body meeting, and names nobody.
+the asking.
 
 Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week (*Event rules*) that need a chief, saying
 which departments ("no Sound chief"): films to the Head Projectionist's list, the rest to the VP list. An event is
@@ -312,8 +315,8 @@ Exec and AVPs (``events.see_crew_interest``) read the answers from the call's *A
 thing to tick, who ticked it, how many things each ticked in the whole call and their replies to that card's questions,
 with what helps to choose, as on Open positions (``calls.helps_to_choose``): how many times each was crew chief of that
 department on an event now over, their valid trainings, and what else they are on or coming to that week; then each person's
-whole answer. Home's *Crew chief calls open* section, in the Vice President's block, counts the answers to each
-open call. *Make crew chief* (``calls.give``, which takes
+whole answer. Home's *Crew wanted* section, in the Vice President's block, counts the answers to each open call above
+its rows. *Make crew chief* (``calls.give``, which takes
 ``events.assign_positions``, on the event for an event) makes one of those who ticked it crew chief of that department
 with its role: it fills a wanted chief row in the department if there is one, and someone already in the department
 keeps their row, made chief (``interest.assign``). On a group it goes on the group's crew, which copies to each of its
@@ -948,8 +951,8 @@ Pages
    * - ``/db/events/duplicate/<id>/``, ``/db/events/groups/duplicate/<id>/``
      - Duplicating an event or a group
      - ``views/copies.py``
-   * - ``/db/events/open-positions/``
-     - What crew is still needed, who wants it, and the board for meetings
+   * - ``/db/events/crew-wanted/``
+     - Crew wanted: the crew chief calls out now, what else is still needed, and who wants it
      - ``views/interest.py``
    * - ``/db/events/crewchief/<id>/``, ``/db/events/crew/...``, ``/db/events/signup/<id>/``,
        ``/db/events/checkin/<id>/fix/`` and ``remove/``, ``/db/events/groups/<id>/positions/``, ``/my/calls/``

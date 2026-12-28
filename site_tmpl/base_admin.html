@@ -26,7 +26,7 @@
 
 {% block nav %}
     {% page_buttons %}{% for act in shell.page_actions %}<a class="btn {% if forloop.first and not shell.actions %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ act.url }}"><i class="bi bi-{{ act.icon }}" aria-hidden="true"></i> {{ act.label }}</a>{% endfor %}{% block page_actions %}{% endblock %}{% endpage_buttons %}
-    {% block bars %}{% include 'admin.nav.html' %}{% endblock %}
+    {% include 'admin.nav.html' %}
     {% block area_bar %}{% endblock %}
 {% endblock %}
 

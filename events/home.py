@@ -78,6 +78,7 @@ class Section:
         self.counts = counts or []          # [(label, number, url)] for a section of tallies
         self.note = note                    # a line under a tally's heading
         self.opens = opens                  # the crew chiefs whose names link to their profiles (crew.open_chiefs)
+        self.calls = []                     # Crew wanted's open calls: [(title, answers, url)]
         self.place = 'main'
         self.block = None                   # a role group's name, for a section in its role block
         self.order = 0
@@ -158,8 +159,8 @@ def _missing_chief_soon(user, now, days):
 
 
 def _crew_wanted(user):
-    """ The VP's crew gaps: Event Production's events with wanted crew rows nobody fills yet (the Open positions
-    page, less missing chiefs, which have their own section). """
+    """ The VP's crew gaps: Event Production's events with wanted crew rows nobody fills yet (the Crew wanted page,
+    less missing chiefs, which have their own section). """
     from events import interest
     rows = []
     for each in interest.openings(user, rows_only=True):
@@ -515,14 +516,13 @@ def _for_running_events(user, now, allowed):
                       more_url=events_url('needs-chief'), more_label='Every event that needs a chief',
                       empty='Every event %s has its chiefs.' % within)
     if allowed('crew') and user.has_perm('events.view_events'):
-        yield Section('crew', 'Crew wanted', **_top(_crew_wanted(user)), more_url=reverse('events:open-positions'),
-                      more_label='Open positions', empty='No crew is wanted on coming events.')
-    if allowed('calls'):
         from events import calls
-        counts = [(call.title, answered, reverse('events:call-answers', args=[call.pk]))
-                  for call, answered in calls.answer_counts(user)]
-        if counts:
-            yield Section('calls', 'Crew chief calls open', counts=counts, note='Answers so far')
+        section = Section('crew', 'Crew wanted', **_top(_crew_wanted(user)), more_url=reverse('events:open-positions'),
+                          more_label='Crew wanted', empty='No crew is wanted on coming events.')
+        # The open calls' answers so far, above the rows (docs/plans/cc-interest.md, C34)
+        section.calls = [(call.title, answered, reverse('events:call-answers', args=[call.pk]))
+                         for call, answered in calls.answer_counts(user)]
+        yield section
     if allowed('access'):
         from access.bulk import waiting
         from access.models import TempIDRequest
@@ -582,7 +582,7 @@ def _for_projection(user, now, allowed):
         if allowed('projectionists'):
             yield Section('projectionists', 'Projectionists needed in the next three weeks',
                           **_top(_projectionists_needed(user, now)), more_url=reverse('events:open-positions'),
-                          more_label='Open positions', empty='Every film in the next three weeks has its crew.')
+                          more_label='Crew wanted', empty='Every film in the next three weeks has its crew.')
         if allowed('film-week'):
             films = _first(_film_nights_this_week(user, now))
             yield Section('film-week', 'Film nights this week', **films, empty='No films this week.',

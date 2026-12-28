@@ -183,7 +183,7 @@ class ListsOfEvents(GrowingPages):
             with self.subTest(name):
                 self.assertQueriesHold(reverse(name), add)
 
-    def test_the_board_of_open_positions(self):
+    def test_crew_wanted(self):
         self.allow('view_events')
 
         def add(count):
@@ -191,7 +191,7 @@ class ListsOfEvents(GrowingPages):
                 event = self.coming(kind=EventKind.for_purpose(EventKind.Purpose.DEFAULT))
                 self.book(event)
                 crew_row(event=event, departments=[self.sound])
-        self.assertQueriesHold(reverse('events:open-positions-board'), add)
+        self.assertQueriesHold(reverse('events:open-positions'), add)
 
     def test_the_public_list(self):
         self.client.logout()

@@ -209,6 +209,28 @@ def readable_calls(user):
     return [call for call in CrewCall.objects.exclude(status=CrewCall.DRAFT) if call.state in READABLE]
 
 
+def current(user):
+    """The calls at the top of *Crew wanted*, newest first: those published or open, and for exec, drafts and closed
+    ones with an event still to come, to choose from. Each has ``answered``, the number of answers, for exec, and
+    ``mine``, whether this person has answered."""
+    makes = user.has_perm(MAKES)
+    if not makes and not user.has_perm('events.view_events'):
+        return []
+    now = timezone.now()
+    found = CrewCall.objects.annotate(answered=Count('answers', distinct=True), last_event=Max('options__event__datetime_end'),
+                                      last_group=Max('options__group__events__datetime_end'))
+    if not makes:
+        found = found.exclude(status=CrewCall.DRAFT)
+    mine = set(CallAnswer.objects.filter(person=user).values_list('call', flat=True))
+    shown = []
+    for call in found:
+        ends = max(filter(None, (call.last_event, call.last_group)), default=None)
+        if call.state in READABLE or makes and (call.state == CrewCall.DRAFT or ends and ends >= now):
+            call.mine = call.pk in mine
+            shown.append(call)
+    return shown
+
+
 def waiting(user):
     """The open calls someone may answer and hasn't, for Home."""
     if not user.has_perm('events.view_events') or not crew.may_be_chief(user):

@@ -16,12 +16,13 @@ Three ways to be on an event
 Ask to be a chief or assigned crew
 ----------------------------------
 
-`Events` > `Open positions` lists what is still wanted, one line each, such as "Crew chief, Sound" or "A2 (Sound)".
+`Events` > `Crew wanted` lists what is still wanted, one line each, such as "Crew chief, Sound" or "A2 (Sound)".
 Click `I'm interested`, add a note for exec if it helps, and click `Ask for it`. You hear if you get it. Only exec and
 AVPs see who asked.
 
-At the start of a term, or for a big event, the VP asks who wants to be crew chief with a call instead. `Events` >
-`Crew chief calls` lists the calls that are out, and Home tells you when one is open. Each event lists its rehearsals and other parts with their times. Tick every
+At the start of a term, or for a big event, the VP asks who wants to be crew chief with a call instead. The calls that
+are out are at the top of `Crew wanted`, and Home tells you when one is open. While an event is in a call, its crew
+chief is asked for there, not with `I'm interested`. Each event lists its rehearsals and other parts with their times. Tick every
 department you would chief, and a few questions about that event open under it. Tick nothing on an
 event you don't want. You can change your answer until the call closes, and an event added after you answered is
 marked. Only active members, alumni and officers can answer, and only exec and AVPs see the answers.
@@ -104,8 +105,6 @@ Someone already on the event's crew in that department keeps their row, which ge
 An event needs a chief while it has none, books a department no chief covers, or has a chief still wanted. Every morning
 the VP list (the Head Projectionist's for films) gets the confirmed events in the next week that need one, and which
 departments. How far ahead it looks, and how long check-in stays open, are in the admin under `Event rules`.
-
-`Full screen` is the list to show at a general body meeting.
 
 Checking people in by ID card
 -----------------------------

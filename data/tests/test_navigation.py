@@ -288,9 +288,6 @@ class ShellTests(TestCase):
         page = self.client.get(reverse('finance:multibill-list')).content.decode()
         self.assertNotIn('class="lnl-tab-actions', page)
         self.assertIn('class="btn', page.split('class="lnl-page-actions')[1].split('</div>')[0])
-        page = self.client.get(reverse('events:open-positions-board')).content.decode()
-        self.assertNotIn('lnl-areabar', page)
-        self.assertEqual(page.count('id="board-full"'), 1)
 
     def test_finances_year_and_side_sit_over_the_title(self):
         self.client.force_login(self.admin)

@@ -1,5 +1,4 @@
-"""Open positions: members asking for a wanted crew row, exec choosing, and the full-screen board for general body
-meetings. The rules are in ``events/interest.py``."""
+"""Crew wanted (once Open positions): members asking for a wanted crew row, and exec choosing. The rules are in ``events/interest.py``."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
@@ -20,16 +19,12 @@ from helpers.revision import set_revision_comment
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 def open_positions(request):
-    """Everything wanted on the confirmed events someone can see. They ask for it here."""
+    """*Crew wanted*: the crew chief calls out now, then everything else wanted on the confirmed events someone can see,
+    which they ask for here."""
+    from events import calls
     return render(request, 'open_positions.html', {
-        'events': interest.openings(request.user), 'sees': request.user.has_perm('events.see_crew_interest')})
-
-
-@login_required
-@permission_required('events.view_events', raise_exception=True)
-def board(request):
-    """The same list full screen, for a general body meeting. It names nobody."""
-    return render(request, 'open_positions_board.html', {'events': interest.openings(request.user)})
+        'calls': calls.current(request.user), 'events': interest.openings(request.user),
+        'sees': request.user.has_perm('events.see_crew_interest')})
 
 
 @login_required

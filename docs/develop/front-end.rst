@@ -373,7 +373,6 @@ Block                   What goes in it
 ``page_head_class``     A class for the header, for the rare page that needs one. ``is-greeting`` is Home's.
 ``area_bar``            What narrows the lists and reports of an area, joined to its tab row: finance's fiscal year and side. A
                         form or a record it doesn't narrow leaves it empty.
-``bars``                The navbar and the tab row. Only the full-screen board of open positions empties it.
 ``page``                Everything under the header.
 ======================  =============================================================================================
 

@@ -241,9 +241,11 @@ AREAS = [
             paths=('/db/events/',)),
         Tab('Calendar', 'events:calendar', 'events.view_events', paths=('/db/events/calendar/',), actions=[
             Link('Add notes', 'events:calendar-note-new', 'events.add_calendarnote', icon='journal-plus')]),
-        Tab('Open positions', 'events:open-positions', 'events.view_events', paths=('/db/events/open-positions/',)),
-        Tab('Crew chief calls', 'events:calls', 'events.view_events', paths=('/db/events/calls/',), actions=[
-            Link('New call', 'events:call-new', 'events.make_crew_calls', icon='plus-lg')]),
+        # Crew chief calls and what else is wanted, in one place (docs/plans/cc-interest.md, C33)
+        Tab('Crew wanted', 'events:open-positions', 'events.view_events',
+            paths=('/db/events/crew-wanted/', '/db/events/calls/'), actions=[
+                Link('All calls', 'events:calls', 'events.make_crew_calls', icon='collection'),
+                Link('New call', 'events:call-new', 'events.make_crew_calls', icon='plus-lg')]),
         Tab('Slides', 'events:decks', 'events.view_events', paths=('/db/events/slides/',), actions=[
             Link('New deck', 'events:deck-new', 'events.make_slide_decks', icon='plus-lg')]),
         Tab('Programs', 'events:programs', 'events.view_events',

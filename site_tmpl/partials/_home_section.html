@@ -16,6 +16,13 @@
         {% endif %}
     </div>
     {% if s.note %}<p class="lnl-section-note">{{ s.note }}</p>{% endif %}
+    {% if s.calls %}
+        <ul class="lnl-tally mb-2" aria-label="Crew chief calls open, with their answers so far">
+            {% for label, number, url in s.calls %}
+                <li><a href="{{ url }}"><span>{{ label }} <span class="text-body-secondary">· answers so far</span></span><span class="lnl-tally-n{% if not number %} is-zero{% endif %}">{{ number }}</span></a></li>
+            {% endfor %}
+        </ul>
+    {% endif %}
     {% if s.rows %}
         <ul class="lnl-rows">
             {% projection_rows s.rows as films %}

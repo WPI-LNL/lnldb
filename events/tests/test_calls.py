@@ -415,10 +415,26 @@ class ChoosingTests(ViewTestCase):
             self.assertTrue(day.positions.filter(person=self.member, tier=Position.CHIEF).exists())
         self.assertEqual(calls.holders(choice), [self.member])
 
+    def test_crew_wanted_lists_the_calls_out(self):
+        draft = calls.start(self.user, CrewCall(title='Next term'))
+        calls.move(self.call, CrewCall.PUBLISHED)
+        page = reverse('events:open-positions')
+        self.assertEqual(calls.current(self.user), [self.call])
+        self.user.user_permissions.add(Permission.objects.get(codename='make_crew_calls'))
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+        self.assertCountEqual(calls.current(self.user), [draft, self.call])  # exec sees the draft too
+        member = UserFactory.create(is_superuser=False)
+        member.user_permissions.add(Permission.objects.get(codename='view_events'))
+        self.client.force_login(member)
+        response = self.client.get(page)
+        self.assertContains(response, 'C term')
+        self.assertNotContains(response, 'Next term')
+        self.assertContains(response, 'Opens soon')
+
     def test_home_counts_the_answers_for_exec(self):
         calls.move(self.call, CrewCall.PUBLISHED)
         calls.move(self.call, CrewCall.OPEN)
         page = self.client.get(reverse('home'))
-        self.assertContains(page, 'Crew chief calls open')  # the VP's section, beside Crew wanted
+        self.assertContains(page, 'answers so far')  # in Crew wanted, the VP's section
         self.assertContains(page, reverse('events:call-answers', args=[self.call.pk]))
-        self.assertNotContains(page, 'answers so far')
+        self.assertNotContains(page, 'Crew chief calls open<')

@@ -189,7 +189,7 @@ On its front page, *Shortcuts* is a row of buttons over the sections and not a p
 
 One family, the reader's system font (Bootstrap's stack). `1rem` is 14px. Seven sizes, so a size says what a thing is:
 
-- **Record** (26px, `--lnl-fs-record`): the name of an event, at the top of its own page. Officers move between events all day, so the name is the first thing to read. Other members' pages keep the title size. A full-screen page that says one thing (an error, maintenance, the welcome) uses this size too, and so do the event names on the open positions board, which is read across a room.
+- **Record** (26px, `--lnl-fs-record`): the name of an event, at the top of its own page. Officers move between events all day, so the name is the first thing to read. Other members' pages keep the title size. A full-screen page that says one thing (an error, maintenance, the welcome) uses this size too.
 - **Title** (20px, `--lnl-fs-title`): the page's `h1`.
 - **Section** (16px, `--lnl-fs-section`): a section of the page.
 - **Panel** (14px, `--lnl-fs-panel`): a card's title or a heading inside a section.

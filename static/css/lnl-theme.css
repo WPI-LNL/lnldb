@@ -1230,7 +1230,6 @@ nav.lnl-pager .pagination { --bs-pagination-font-size: var(--lnl-fs-caption); ma
    and it stays when the first columns are hidden. The maintainer chose this bar over a tinted row; a design checker
    that objects to side bars is wrong about this one. */
 .lnl-row-projection { position: relative; }
-.lnl-board .lnl-row-projection { padding-left: .75rem; }  /* the open positions board, which has no padding of its own */
 .lnl-row-projection:not(tr)::before,
 tr.lnl-row-projection > *::after {
     content: "";

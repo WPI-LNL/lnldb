@@ -1115,6 +1115,7 @@ class NoLeadJobQueryTests(Categories, TestCase):
                 self.book(show, self.sound)
                 crew_row(event=show, tier='chief', person=person(), departments=[self.lighting])
         add(2)
+        asked()  # fills Django's caches, such as content types, so both counts start warm
         two = asked()
         add(3)
         self.assertEqual(asked(), two)

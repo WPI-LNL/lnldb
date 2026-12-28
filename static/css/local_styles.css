@@ -184,11 +184,6 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
     .lnl-prefs label.form-check { padding-top: .6rem; padding-bottom: .6rem; }
 }
 
-/* The open positions board (open_positions_board.html), put on a screen at a general body meeting: large words, in
-   columns, an event never split between two. */
-.lnl-board { column-width: 24rem; column-gap: 2.5rem; font-size: var(--lnl-fs-title); }
-.lnl-board h2 { font-size: var(--lnl-fs-record); margin-bottom: 0; }
-.lnl-board section { break-inside: avoid; margin-bottom: 2rem; }
 /* The handle a booked service is dragged by on the services page (line_order.js), and the service while it moves. */
 .lnl-drag { cursor: grab; touch-action: none; }
 .lnl-dragging { opacity: .6; }

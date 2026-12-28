@@ -142,9 +142,9 @@ permission. *Groups* only narrows a section in its usual place.
   ``events-with-no-lead`` email has it, with what each event is missing. It leaves out films by their kind, since a
   film's chief is the Head Projectionist's to find; an event that only books a projection service stays in.
 - **Crew wanted** (the Vice President's) lists Event Production's coming events with wanted crew rows nobody fills
-  yet, and how many have asked, from the Open positions page (``events.interest.openings``), less missing chiefs.
-- **Crew chief calls open** (the Vice President's, tied by ``data`` ``0036``) counts the answers to each open call
-  for crew chief interest, for those who read them (``events.see_crew_interest``), each linking to its *Answers* page.
+  yet, and how many have asked, from the Crew wanted page (``events.interest.openings``), less missing chiefs. Above
+  them, for those who read the answers (``events.see_crew_interest``), it counts the answers to each open call for
+  crew chief interest, each linking to its *Answers* page. (These were a section of their own until ``data`` ``0039``.)
 - **Card access** (the President's) counts access waiting to go to the SAO (``access.change_access``) and temp ID
   requests waiting for approval (``access.approve_tempidrequest``).
 
