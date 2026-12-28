@@ -102,6 +102,7 @@
 
         <section class="lnl-section" aria-labelledby="prefs-invites-title">
             <h2 class="lnl-section-title" id="prefs-invites-title">Calendar invites</h2>
+            <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="{{ form.crew_invites.html_name }}" id="{{ form.crew_invites.id_for_label }}"{% if form.crew_invites.value %} checked{% endif %}> <label class="form-check-label" for="{{ form.crew_invites.id_for_label }}">{{ form.crew_invites.label }}</label> <span class="lnl-pref-help">With the email that puts you on a crew: when you're needed, from its parts or its own times.</span></div>
             <p class="lnl-pref-lead">Send me a calendar invite for these meetings, apart from the meeting notice:</p>
             {% if form.meeting_invite_subscriptions.field.queryset.exists %}
                 <label class="form-check mb-2" for="{{ form.meeting_invites_all.id_for_label }}"><input class="form-check-input" type="checkbox" name="{{ form.meeting_invites_all.html_name }}" id="{{ form.meeting_invites_all.id_for_label }}"{% if form.meeting_invites_all.value %} checked{% endif %}> <span class="form-check-label">{{ form.meeting_invites_all.label }}</span></label>

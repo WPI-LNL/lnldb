@@ -248,9 +248,16 @@ against trainings. Code reads the tier and the department, never a role.
   (``crew.coming_chiefs``), so the event needs one again. The event page, the list and the daily email all use it.
 - The crew of a group is copied to each of its events. A later change to the group's person follows to the events that
   still had the old one and aren't closed, canceled or declined. Someone already in that department of an event's own crew keeps their own row there.
-- Being put on an event's crew sends chiefs and assigned crew alike an email with the workorder and a calendar invite, a
-  Slack message, or both, as their preferences say (``events/signals.py``). A place on a group's crew is one short
-  message. A second row for the same person (another department) sends nothing more.
+- Being put on an event's crew sends chiefs and assigned crew alike an email with the workorder and their calendar
+  entries, a Slack message, or both, as their preferences say (``events/signals.py``). A place on a group's crew is one
+  short message. A second row for the same person (another department) sends nothing more.
+- The calendar entries say when they are needed, not the event's whole window (``events/invites.py``,
+  ``docs/plans/crew-invites.md``): the parts they are tied to, or else the event and all its parts; pieces closer than
+  a few hours are one entry; an event of many hours with no part inside it (a rental) is an all-day entry on its first and last
+  days, shown as free; a call time moves the start, and without one nothing earlier is guessed, and crew who aren't
+  chiefs are told to ask their crew chief when to arrive. Times not known yet make all-day entries, and a piece with no
+  end gets an hour. Unticking *Events I'm on the crew of* in Preferences sends none. They are sent once, and nothing
+  updates them yet.
 
 ``event.chiefs`` is the event's crew chiefs, and ``crew.chiefs_of(user)`` what someone is chief of. Old crew chiefs were
 moved over by events migration 0056 as chiefs of the category their note named, not ticked as lead. Migration 0061 split
@@ -928,6 +935,8 @@ The numbers officers may want to change are one row in the admin (*Event rules*,
 - How many hours after an event check-in closes.
 - How far ahead a missing payer and a missing crew chief are looked for, by the emails and by Home.
 - How many days a quote is good for, and the paragraph printed on quotes and on a group's.
+- For crew calendar entries, how many hours apart pieces can be and still be one entry (4), and how long an event with no
+  parts has to be before it counts as not working time (18).
 
 The admin refuses a value that would stop a job. The numbers on this page are the ones a new site starts with.
 

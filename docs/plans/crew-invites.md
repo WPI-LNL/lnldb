@@ -1,6 +1,6 @@
 # Calendar invites for crew
 
-Asked 2026-12-18. Status: **Phase 1 built 2026-12-28; Phase 2 next.**
+Asked 2026-12-18. Status: **Phases 1 and 2 built 2026-12-28; Phase 3 next, after a test send to WPI Outlook.**
 
 ## Goal
 
@@ -65,7 +65,7 @@ The entries for one event go in one calendar file, in one email: a big setup wit
 - **Cancellations** go when the event is canceled or declined, the person is taken off the crew or given to someone else, or an entry disappears (a part deleted). Reopening a canceled event sends them again.
 - **Nothing after the event ends**, and nothing for test events, which notify nobody.
 - **Someone added and taken off again between two runs gets nothing.** That comes from comparing with what was sent, and is meant.
-- **Times are in the club's time zone** (`TZID`), not UTC.
+- **Times are written in UTC**, as the meeting invites' are, which every calendar shows in its own local time. All-day entries are the club's local dates.
 - **The crew email no longer carries the file.** Invites come only from the job, so there is one source of truth. The crew email says the invite follows separately.
 
 ### Add to my calendar, for anyone
@@ -151,4 +151,5 @@ Last review, 2026-12-28:
 - 2026-12-18: plan drafted after a read-only look at the local data. Waiting for answers.
 - 2026-12-18: *Add to my calendar* for anyone added (Q8, phase 5).
 - 2026-12-28: questions answered and the plan reviewed once more (Decisions).
-- 2026-12-28: Phase 1 built. `python manage.py clear_old_call_times` (`--dry-run` first) clears call times on crew rows of events not yet started and of groups with an event still to come, saving each with a history entry and telling nobody. It is a step in `docs/develop/deploy.rst`, and is deleted with the other one-time commands after the deploy (`deploy.md`). Test: `events.tests.test_crew.OldCallTimeTests`. Groups can have crew now, with one report for the group.
+- 2026-12-28: Phase 1 built. `python manage.py clear_old_call_times` (`--dry-run` first) clears call times on crew rows of events not yet started and of groups with an event still to come, saving each with a history entry and telling nobody. It is a step in `docs/develop/deploy.rst`, and is deleted with the other one-time commands after the deploy (`deploy.md`). Test: `events.tests.test_crew.OldCallTimeTests`.
+- 2026-12-28: Phase 2 built. `events/invites.py` works out a person's entries (`entries(person, event)`), each with the `cal_*` methods `cal.generate_ics` reads, and the crew email attaches them in place of the event's own times. The two numbers are on *Event rules* in the admin (`invite_merge_hours`, `invite_long_hours`, events migration 0122), not in code. Preferences has *Events I'm on the crew of* (`UserPreferences.crew_invites`, accounts migration 0042); unticked, the crew email has no calendar file. A free entry is `TRANSP:TRANSPARENT`. An entry's UID is the event, the person and the day it starts, ready for Phase 3's updates. A crew chief isn't told to ask a crew chief. Times are UTC, as before: the plan's earlier "TZID" line was wrong, since UTC shows the same in any calendar. Tests: `events.tests.test_invites`. Groups can have crew now, with one report for the group.

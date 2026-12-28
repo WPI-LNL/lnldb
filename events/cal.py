@@ -513,7 +513,7 @@ def generate_ics(events, attendees, request=False, cancel=False):
     An iCalendar file (.ics), as bytes, for a calendar invite.
 
     Each event must have cal_name(), cal_desc(), cal_guid(), cal_start(), cal_end(), cal_location() and cal_link(), as
-    ``BaseEvent`` and ``Meeting`` do. ``attendees`` are ``EventAttendee`` objects. ``request`` asks each attendee to
+    ``BaseEvent``, ``Meeting`` and a crew member's ``invites.Entry`` do. One with ``free`` set shows as free time. ``attendees`` are ``EventAttendee`` objects. ``request`` asks each attendee to
     accept (replies aren't sent back), and ``cancel`` marks the events canceled.
     """
     if not attendees:
@@ -536,6 +536,8 @@ def generate_ics(events, attendees, request=False, cancel=False):
         vevent.add('dtend', _in_utc(event.cal_end()))
         vevent.add('dtstamp', timezone.now())
         vevent['location'] = event.cal_location()
+        if getattr(event, 'free', False):
+            vevent['transp'] = 'TRANSPARENT'
         if cancel:
             vevent['status'] = "CANCELLED"
         else:

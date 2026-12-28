@@ -60,6 +60,8 @@ Preferences
   rows refuse to save with neither box ticked.
 - ``event_edited_field_subscriptions`` always includes location, *Setup complete by*, *Starts* and *Ends*
   (``EVENT_FIELDS_ALWAYS``); the page shows them as fixed ticks. ``services`` is any save of the event's services page.
+- ``crew_invites`` (*Events I'm on the crew of*, ticked at first) decides whether the crew email carries calendar
+  entries (``events/invites.py``).
 - ``meeting_invites`` is set on save from whether any ``meeting_invite_subscriptions`` are ticked, or
   ``meeting_invites_all``, so there is no separate switch. ``meeting_invites_all`` (*Every kind of meeting, new kinds
   too*, off at first) sends invites for every kind, kinds made later included. While it is ticked the page shows every

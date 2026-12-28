@@ -470,6 +470,7 @@ class UserPreferencesForm(forms.ModelForm):
         queryset=MeetingType.objects.filter(archived=False).order_by('name'), required=False,
         widget=forms.CheckboxSelectMultiple)
     meeting_invites_all = forms.BooleanField(required=False, label='Every kind of meeting, new kinds too')
+    crew_invites = forms.BooleanField(required=False, label="Events I'm on the crew of")
     ignore_user_action = forms.BooleanField(required=False)
 
     class Media:
@@ -478,7 +479,7 @@ class UserPreferencesForm(forms.ModelForm):
     class Meta:
         model = UserPreferences
         fields = ('event_edited_field_subscriptions', 'meeting_invite_subscriptions', 'meeting_invites_all',
-                  'ignore_user_action')
+                  'crew_invites', 'ignore_user_action')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

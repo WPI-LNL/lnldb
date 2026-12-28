@@ -22,7 +22,9 @@ status when you changed it. You are never sent a message about your own edit to 
 **Event changes you hear about** chooses which details of an event you are crew chief on send you a message when they
 change. `Location`, `Setup complete by`, `Starts` and `Ends` always do.
 
-**Calendar invites** lists the kinds of meeting. Tick the ones you want a calendar invite for, besides the meeting
+**Calendar invites** starts with `Events I'm on the crew of`. Ticked, the email that puts you on a crew carries
+calendar entries for when you're needed: the parts of the event you're on, or the event itself, starting at your call
+time if one was set. Untick it if you keep your own calendar. Under it are the kinds of meeting. Tick the ones you want a calendar invite for, besides the meeting
 notice. Untick them all to stop invites. Tick `Every kind of meeting, new kinds too` to get invites for every kind,
 including kinds added later; the kinds you ticked are kept for when you untick it.
 

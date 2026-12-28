@@ -2901,6 +2901,14 @@ class EventRules(SettingsRow):
                 'change based on a variety of factors, including additional requests or information from the client, even '
                 'those received day-of at the event. We will do our best to inform the listed contact of any charges in '
                 'advance, but this is not guaranteed.')
+    invite_merge_hours = models.PositiveSmallIntegerField(
+        default=4, verbose_name='Join calendar entries less apart than (hours)',
+        help_text="A crew member's pieces of an event less than this far apart are one calendar entry: a sound check "
+                  "and the show that evening.")
+    invite_long_hours = models.PositiveSmallIntegerField(
+        default=18, validators=[MinValueValidator(1)], verbose_name='Not working time from (hours)',
+        help_text="An event this long or longer with no parts inside it, such as a rental or a run of shows, is an "
+                  "all-day entry on its first and last days, shown as free, in the crew's calendars.")
     group_quote_note = models.TextField(
         blank=True, verbose_name="On a group's quotes and estimates", help_text='On the page that lists its events.',
         default='These are the expected charges based on what the client has told us so far. They may change if the events '

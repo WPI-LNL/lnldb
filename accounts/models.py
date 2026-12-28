@@ -535,6 +535,10 @@ class UserPreferences(Model):
         default=False, help_text='Get calendar invites for meetings.'
     )
 
+    crew_invites = BooleanField(
+        default=True, help_text="Get calendar entries for events you're on the crew of (events.invites)."
+    )
+
     meeting_invite_subscriptions = ManyToManyField(MeetingType, blank=True, related_name="invite_subscriptions")
 
     meeting_invites_all = BooleanField(
