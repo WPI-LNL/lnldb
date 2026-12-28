@@ -366,7 +366,9 @@ class CrewFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
 class PostPositionForm(forms.Form):
     """A crew position posted on Crew wanted from its event (``docs/plans/crew-posting.md``, P6): that many crew rows
     with nobody in them, in one department, with a role and a call time if given."""
-    tier = forms.ChoiceField(choices=Position.TIERS, initial=Position.ASSIGNED, label="Crew chief or crew")
+    # On this form only, the tiers read as members would say them (the maintainer, 2026-12-28)
+    tier = forms.ChoiceField(choices=((Position.CHIEF, 'Crew chief'), (Position.ASSIGNED, 'Crew')),
+                             initial=Position.ASSIGNED, label="Crew chief or crew")
     department = forms.TypedChoiceField(coerce=int, label="Department")
     role = forms.CharField(max_length=64, required=False, label="Role", help_text="The job, such as Camera op or A2.")
     call_time = SplitDateTimeField(required=False, label="Call time",
@@ -404,7 +406,8 @@ class PostStagehandsForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['stagehands_wanted'].widget.attrs['min'] = 1
         self.helper = FormHelper()
-        self.helper.layout = Layout('wants_stagehands', 'stagehands_wanted', form_footer("Save"))
+        self.helper.layout = Layout('wants_stagehands', 'stagehands_wanted',
+                                    form_footer("Save changes" if self.instance.wants_stagehands else "Post"))
 
     def clean_stagehands_wanted(self):
         wanted = self.cleaned_data.get('stagehands_wanted')

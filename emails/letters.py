@@ -57,7 +57,9 @@ Thanks for coming to your first LNL event or meeting. Here's how to find your wa
 
 **Active membership**: active members can be crew chiefs and vote at meetings. To become one, attend {meetings_needed} and work {events_needed}{kinds_needed}. Before your first projection event, write to our Head Projectionist at lnl-hp@wpi.edu to book a projection booth training (PIT1).
 
-**Event sign-in**: sign in and out of events at https://lnl.wpi.edu/crew so they count towards becoming active.
+**Checking in**: check in and out of events at https://lnl.wpi.edu/crew so they count towards becoming active.
+
+**Find something to do**: Crew wanted, under Events on LNLDB, lists the crew events still need.
 
 **Tech Bible**: want to learn what all the jargon means and how we do things? Look at the Tech Bible at https://lnl.wpi.edu/bible. Make sure to sign in with Microsoft!
 

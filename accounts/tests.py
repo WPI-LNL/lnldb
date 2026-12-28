@@ -2342,6 +2342,8 @@ class OnboardingTestCase(ViewTestCase):
         resp = self.client.post(reverse("accounts:onboarding-wizard"), step2)
         self.assertContains(resp, "LNL Repeater Guidelines")
         self.assertContains(resp, "Finish")
+        self.assertContains(resp, 'You can agree later on the <a href="%s">repeater guidelines page</a>.'
+                            % reverse('accounts:radio-agreement'), html=True)
         self.assertNotContains(resp, "Next <i")
         step3 = {'onboarding_wizard-current_step': ['2'], '2-answer': ['agreed']}
         self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), step3), reverse("home"))
@@ -2358,13 +2360,38 @@ class OnboardingTestCase(ViewTestCase):
         self.user.save()
 
         resp = self.client.post(reverse("accounts:onboarding-wizard"), step1)
-        self.assertContains(resp, "Already complete")
+        self.assertContains(resp, "On file: 123 Main St, Apt 1<br>Worcester, MA.")
+        self.assertContains(resp, reverse("accounts:update", args=[self.user.pk]))
+        self.assertNotContains(resp, 'name="1-address"')
 
         step2.update({'1-address': [''], '1-line_2': [''], '1-city': [''], '1-state': [''], '1-phone': ['5555555555']})
         # Someone who has agreed isn't asked again
         self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), step2), reverse("home"))
         self.user.refresh_from_db()
         self.assertEqual((self.user.phone, self.user.addr), ('(555) 555-5555', '123 Main St, Apt 1\nWorcester, MA'))
+
+    def test_each_step_is_saved_as_it_is_passed(self):
+        """Leaving with Maybe later keeps what was typed; only Finish marks them onboarded."""
+        Group.objects.create(name="Associate").user_set.add(self.user)
+        url = reverse("accounts:onboarding-wizard")
+        self.client.post(url, {'onboarding_wizard-current_step': '0', '0-first_name': 'Pat', '0-last_name': 'Example',
+                               '0-email': 'pat@example.com', '0-class_year': '2030'})
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.first_name, self.user.class_year, self.user.onboarded), ('Pat', 2030, False))
+        self.client.post(url, {'onboarding_wizard-current_step': '1', '1-city': 'Worcester', '1-phone': '5085550100'})
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.addr, self.user.phone, self.user.onboarded), ('Worcester', '(508) 555-0100', False))
+
+    def test_back_shows_the_step_before_with_what_was_typed(self):
+        Group.objects.create(name="Associate").user_set.add(self.user)
+        url = reverse("accounts:onboarding-wizard")
+        page = self.client.post(url, {'onboarding_wizard-current_step': '0', '0-first_name': 'Pat',
+                                      '0-last_name': 'Example', '0-email': 'pat@example.com', '0-nickname': 'Patch'})
+        # Back posts to the wizard, so the browser never goes back to a page that was posted
+        self.assertContains(page, 'name="wizard_goto_step" value="0" formnovalidate')
+        page = self.client.post(url, {'onboarding_wizard-current_step': '1', 'wizard_goto_step': '0'})
+        self.assertContains(page, "Step 1 of")
+        self.assertContains(page, 'value="Patch"')
 
     def test_a_building_typed_alone_is_kept(self):
         Group.objects.create(name="Associate").user_set.add(self.user)

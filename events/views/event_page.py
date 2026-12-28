@@ -15,7 +15,7 @@ from events import checkin as checkin_rules
 from events import clients, crew, documents, pricing, reports, surveys
 from events.places import rain_place
 from events.progress import clients_next_step, next_step, tab_flags
-from events.states import SETTLED, State, TO_COME
+from events.states import OFF, SETTLED, State, TO_COME
 from events.visibility import can_view
 from events.models import (BaseEvent, CrewNote, CrewSignup, Event2019, EventAttachment, EventLocation, ExtraInstance,
                            Position, ServiceInstance, StatusChange, rows_of, with_2012)
@@ -103,13 +103,19 @@ def _more_links(user, event):
 
 
 def _in_calendar(user, event):
-    """``crew`` when the job already puts the event in their calendar as crew, ``follow`` when they asked for it (Add to
-    my calendar), or None."""
+    """``crew`` when the job already puts the event in their calendar as crew, ``invites_off`` for crew who turned their
+    crew invites off in Preferences, ``follow`` when they asked for it (Add to my calendar), ``over`` when the event is
+    over or called off, where adding it would do nothing, or None."""
     from accounts.models import UserPreferences
-    if any(position.person_id == user.pk for position in event.positions.all()) \
-            and not UserPreferences.objects.filter(user=user, crew_invites=False).exists():
+    on_crew = any(position.person_id == user.pk for position in event.positions.all())
+    invites_off = on_crew and UserPreferences.objects.filter(user=user, crew_invites=False).exists()
+    if on_crew and not invites_off:
         return 'crew'
-    return 'follow' if event.followers.filter(person=user).exists() else None
+    if event.followers.filter(person=user).exists():
+        return 'follow'
+    if event.state in OFF or checkin_rules.last_end(event) < timezone.now():
+        return 'over'
+    return 'invites_off' if invites_off else None
 
 
 @login_required

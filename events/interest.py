@@ -2,7 +2,8 @@
 
 A wanted row is a crew chief or assigned crew row with nobody in it yet, which someone posted
 (``docs/plans/crew-posting.md``). An event missing a crew chief (``missing_chiefs``) isn't offered until someone posts
-it. Who is interested is for exec and AVPs (``events.see_crew_interest``). Everyone else sees only their own.
+it. Who is interested is for exec and AVPs (``events.see_crew_interest``), and for whoever may assign an event's crew,
+its crew chiefs, on that event only (``sees_interest``). Everyone else sees only their own.
 
 An event in a published or open crew chief call (``events/calls.py``) is asked about its crew chiefs there, not here
 (``docs/plans/cc-interest.md``, C32): its posted chief rows link to the call instead, until the call closes. A
@@ -110,9 +111,15 @@ def to_post(missing, asks):
 ASKING = Prefetch('positions__interests', PositionInterest.objects.filter(still_here('person__')))
 
 
+def sees_interest(user, event):
+    """Whether this person sees who is interested in an event's wanted rows, and may open the page to choose between
+    them: exec and AVPs on every event, and whoever may assign this event's crew (its crew chiefs) on this one."""
+    return user.has_perm('events.see_crew_interest') or user.has_perm('events.assign_positions', event)
+
+
 def openings(user, projection=None):
-    """What is wanted on the confirmed events this person can see, soonest first, as dictionaries of the ``event`` and
-    its ``openings``: only rows someone posted, a crew row with nobody in it (``docs/plans/crew-posting.md``, P1). An
+    """What is wanted on the confirmed events this person can see, soonest first, as dictionaries of the ``event``, its
+    ``openings`` and whether they ``sees`` who is interested (``sees_interest``): only rows someone posted, a crew row with nobody in it (``docs/plans/crew-posting.md``, P1). An
     event missing a chief is listed only once someone posts it. A posted chief row that an open call asks for links
     to the call instead. ``projection`` is the partition switch's choice (``models.projection_filter``)."""
     from events.models import projection_filter
@@ -141,7 +148,7 @@ def openings(user, projection=None):
                 rows.append(opening)
         rows = [*links.values(), *rows]
         if rows:
-            found.append({'event': event, 'openings': rows})
+            found.append({'event': event, 'openings': rows, 'sees': sees_interest(user, event)})
     return found
 
 

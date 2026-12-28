@@ -1,7 +1,6 @@
 """The new member's welcome page and profile wizard: their details, their contact information, then the LNL Repeater
 Guidelines to agree to or skip (``docs/plans/radios.md``, R12). Home sends a new member here once after each login,
 until they finish (``events/views/indices.py``)."""
-from crispy_forms.bootstrap import AppendedText
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Div, Field, HTML, Layout, Row
 from django import forms
@@ -12,7 +11,6 @@ from django.contrib.auth.decorators import login_required
 from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.http import HttpResponseRedirect
 from django.shortcuts import render, reverse
-from django.utils.safestring import mark_safe
 from formtools.wizard.views import SessionWizardView
 
 from helpers.mixins import LoginRequiredMixin
@@ -41,12 +39,14 @@ class OnboardingUserInfoForm(forms.ModelForm):
     # Every box keeps its label: a placeholder is gone once the box is filled, and the names come filled in from WPI
     first_name = forms.CharField(max_length=150)
     last_name = forms.CharField(max_length=150)
-    nickname = forms.CharField(max_length=32, required=False)
-    email = forms.EmailField(required=True)
-    class_year = forms.IntegerField(min_value=1962, required=False)
+    nickname = forms.CharField(max_length=32, required=False,
+                               help_text="What people call you, if not your first name. Shown with your name.")
+    email = forms.EmailField(required=True, help_text="Where LNL writes to you.")
+    class_year = forms.IntegerField(min_value=1962, required=False, help_text="The year you graduate.")
+    # A text box: a number box adds spinners, which mean nothing for an ID
     student_id = forms.CharField(validators=[MinLengthValidator(9), MaxLengthValidator(9)], required=False,
-                                 label='WPI ID', widget=forms.NumberInput)
-    wpibox = forms.IntegerField(required=False, label='WPI box number')
+                                 label='WPI ID', widget=forms.TextInput(attrs={'inputmode': 'numeric'}))
+    wpibox = forms.IntegerField(required=False, label='WPI box number', help_text="Your campus mailbox, if you have one.")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -60,6 +60,9 @@ class OnboardingUserInfoForm(forms.ModelForm):
             _section('WPI information'),
             Row(Div('class_year', css_class='col-sm-4')),
             Row(*(Div(name, css_class='col-sm-6') for name in ('student_id', 'wpibox') if name in self.fields)),
+            HTML('{% load lnldb_tags %}{% club_details as club %}'
+                 '<p class="text-body-secondary small pt-2">We keep these details as our '
+                 '<a href="{{ club.privacy_url }}" target="_blank" rel="noopener">Privacy Policy<span class="visually-hidden"> (opens in a new tab)</span></a> says.</p>'),
         )
 
     def clean_student_id(self):
@@ -82,22 +85,19 @@ class OnboardingContactInfoForm(forms.Form):
 
     def __init__(self, has_address, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        address = 'address'
-        rest = ''
         if has_address:
-            self.fields['address'].widget.attrs['readonly'] = True
-            self.fields['address'].widget.attrs['placeholder'] = 'Already complete'
-            address = AppendedText('address', mark_safe('<i class="bi bi-check-circle" aria-hidden="true"></i>'))
-            rest = 'd-none'
+            # The address on file is shown, not offered again: it changes on the profile
+            for name in ('address', 'line_2', 'city', 'state'):
+                del self.fields[name]
+            address = HTML('<p>On file: {{ user.addr|linebreaksbr }}. <a href="{% url \'accounts:update\' user.pk %}">'
+                           'Change it on your profile.</a></p>')
+        else:
+            address = Layout(Row(Div('address', css_class='col-sm-9'), Div('line_2', css_class='col-sm-3')),
+                             Row(Div('city', css_class='col-sm-6'), Div('state', css_class='col-sm-6')))
         self.helper = _helper(
             _section('Contact information'),
-            Row(Div(address, css_class='col-sm-9'), Div(Field('line_2', wrapper_class=rest), css_class='col-sm-3')),
-            Row(Div(Field('city', wrapper_class=rest), css_class='col-sm-6'),
-                Div(Field('state', wrapper_class=rest), css_class='col-sm-6')),
+            address,
             Field('phone', data_lnl_phone="true"),
-            HTML('{% load lnldb_tags %}{% club_details as club %}'
-                 '<p class="text-body-secondary small pt-2">By clicking next you agree to our '
-                 '<a href="{{ club.privacy_url }}" target="_blank" rel="noopener">Privacy Policy<span class="visually-hidden"> (opens in a new tab)</span></a></p>'),
         )
 
     def save(self):
@@ -155,21 +155,29 @@ class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
             return {'onboarding': True}
         return {}
 
-    def done(self, form_list, **kwargs):
-        contact_info = form_list[1].cleaned_data
-        for form in form_list:
+    def process_step(self, form):
+        """Save each step's details as it is passed, so leaving with Maybe later keeps them. The repeater guidelines
+        are the last step, and their answer is saved by ``done``."""
+        user = self.request.user
+        if self.steps.current == '0':
             form.save()
-        if any(contact_info[name] for name in ('address', 'line_2', 'city', 'state')):
-            # Two lines, "street, building" then "city, state", leaving out whatever is blank.
-            lines = (', '.join(filter(None, (contact_info[one], contact_info[other])))
-                     for one, other in (('address', 'line_2'), ('city', 'state')))
-            self.request.user.addr = '\n'.join(filter(None, lines))
-        self.request.user.phone = contact_info['phone']
+        elif self.steps.current == '1':
+            contact_info = form.cleaned_data
+            if any(contact_info.get(name) for name in ('address', 'line_2', 'city', 'state')):
+                # Two lines, "street, building" then "city, state", leaving out whatever is blank.
+                lines = (', '.join(filter(None, (contact_info[one], contact_info[other])))
+                         for one, other in (('address', 'line_2'), ('city', 'state')))
+                user.addr = '\n'.join(filter(None, lines))
+            user.phone = contact_info['phone']
+            user.save(update_fields=['addr', 'phone'])
+        return super().process_step(form)
+
+    def done(self, form_list, **kwargs):
         self.request.user.onboarded = True
-        self.request.user.save()
+        self.request.user.save(update_fields=['onboarded'])
         # The step is left out for someone who has already agreed, and formtools can't read a step it left out
         agreement = self.get_cleaned_data_for_step('2') if '2' in self.get_form_list() else None
         if agreement:
             radios.record_agreement(self.request.user, agreement['answer'])
-        messages.success(self.request, 'Profile saved.')
+        messages.success(self.request, "You're all set. Find something to do under Events > Crew wanted.")
         return HttpResponseRedirect(reverse('home'))

@@ -21,7 +21,7 @@
                             <tr>
                                 <td data-col="title"><a href="{{ call.get_absolute_url }}">{{ call.title }}</a></td>
                                 <td data-label="Status">{% include 'partials/_call_status.html' %}</td>
-                                <td data-label="Closes">{{ call.closes|when|default:"By hand" }}</td>
+                                <td data-label="Closes">{{ call.closes|when|default:"Not set" }}</td>
                                 {% if sees %}<td class="lnl-num" data-label="Answers"><a href="{% url 'events:call-answers' call.pk %}">{{ call.answered }}</a></td>
                                 {% else %}<td data-label="You">{% if call.mine %}<span class="lnl-tag lnl-tag-ok">Answered</span>{% elif call.state != 'open' %}Opens soon{% elif answers %}Not answered yet{% endif %}</td>{% endif %}
                             </tr>
@@ -30,8 +30,8 @@
                 </table>
             </div>
         </section>
-        <h2 class="lnl-section-title">Everything else wanted</h2>
     {% endif %}
+    <div class="lnl-section-head"><h2 class="lnl-section-title">Crew positions <span class="lnl-count">{{ positions }}</span></h2></div>
     <div class="lnl-filters d-print-none"><div class="lnl-filter">{% include 'partials/_projection_filter.html' %}</div></div>
     {% projection_rows events as films %}
     {% for item in events %}{% with event=item.event %}
@@ -44,22 +44,22 @@
                     <li class="lnl-opening">
                         <div class="lnl-opening-what">
                             <span><strong>{{ opening.job }}</strong>{% if opening.position.call_time %}<span class="text-body-secondary">&nbsp;· <span class="text-nowrap">call {{ opening.position.call_time|when }}</span></span>{% endif %}</span>
-                            {% if opening.mine %}<span class="lnl-tag lnl-tag-ok">You asked for this</span>{% endif %}
-                            {% if sees and opening.interested %}<a href="{% url 'events:position-candidates' opening.position.pk %}">{{ opening.interested }} interested</a>{% endif %}
-                            {% if sees %}{% for each in opening.asked %}<a href="{% url 'events:position-candidates' each.position.pk %}">{{ each.interested }} asked here before ({{ each.job }})</a>{% endfor %}{% endif %}
+                            {% if opening.mine %}<span class="lnl-tag lnl-tag-ok">You're interested</span>{% endif %}
+                            {% if item.sees and opening.interested %}<a href="{% url 'events:position-candidates' opening.position.pk %}">{{ opening.interested }} interested</a>{% endif %}
+                            {% if item.sees %}{% for each in opening.asked %}<a href="{% url 'events:position-candidates' each.position.pk %}">{{ each.interested }} interested before the call{% with areas=each.position.areas.all %}{% if areas %} ({% for area in areas %}{{ area.category }}{% if not forloop.last %}, {% endif %}{% endfor %}){% endif %}{% endwith %}</a>{% endfor %}{% endif %}
                         </div>
                         {% if opening.call %}
-                        <a class="btn btn-outline-secondary" href="{% url 'events:call-answer' opening.call.pk %}">{% if opening.call.state != 'open' %}Asked in {{ opening.call.title }}, which opens soon{% elif answers %}Answer in {{ opening.call.title }}{% else %}Asked in {{ opening.call.title }}{% endif %}</a>
+                        <a class="btn btn-outline-secondary" href="{% url 'events:call-answer' opening.call.pk %}">{% if opening.call.state != 'open' %}Opens soon: {{ opening.call.title }}{% elif answers %}Answer the call{% else %}Asked in {{ opening.call.title }}{% endif %}</a>
                         {% else %}
                         <details class="lnl-opening-ask">
                             <summary class="btn btn-outline-secondary">{% if opening.mine %}Change note{% else %}I'm interested{% endif %}</summary>
                             <form method="post" action="{% url 'events:ask-for-position' opening.position.pk %}">
                                 {% csrf_token %}
-                                <label class="form-label" for="note-{{ event.pk }}-{{ forloop.counter }}">Note for exec, if you like</label>
+                                <label class="form-label" for="note-{{ event.pk }}-{{ forloop.counter }}">Note, if you like</label>
                                 <div class="d-flex flex-wrap gap-2">
                                     <input class="form-control" id="note-{{ event.pk }}-{{ forloop.counter }}" name="note" maxlength="255" value="{{ opening.mine.note }}">
-                                    <button class="btn btn-primary text-nowrap" type="submit">{% if opening.mine %}Save note{% else %}Ask for it{% endif %}</button>
-                                    {% if opening.mine %}<button class="btn btn-link text-danger text-nowrap" type="submit" name="withdraw" value="1">Take back</button>{% endif %}
+                                    <button class="btn btn-primary text-nowrap" type="submit">{% if opening.mine %}Save note{% else %}Send{% endif %}</button>
+                                    {% if opening.mine %}<button class="btn btn-link text-danger text-nowrap" type="submit" name="withdraw" value="1">Not interested anymore</button>{% endif %}
                                 </div>
                             </form>
                         </details>
@@ -68,13 +68,13 @@
                 {% endfor %}
             </ul>
         </section>
-    {% endwith %}{% empty %}{% if not stagehands %}
-        <p class="lnl-empty-state">No positions posted{% if request.GET.projection == 'hide' %} for Event Production{% elif request.GET.projection == 'only' %} for Projection{% endif %}. A crew chief posts one with Post a position on the event's Crew tab.</p>{% endif %}
+    {% endwith %}{% empty %}
+        <p class="lnl-empty-state">Nothing posted{% if request.GET.projection == 'hide' %} for Event Production{% elif request.GET.projection == 'only' %} for Projection{% endif %}.</p>
     {% endfor %}
     {% if stagehands %}
         <section class="lnl-section">
             <div class="lnl-section-head"><h2 class="lnl-section-title">Stagehands wanted <span class="lnl-count">{{ stagehands|length }}</span></h2></div>
-            <p class="text-body-secondary">Anyone can sign up as a stagehand on any event. These asked for more.</p>
+            <p class="text-body-secondary">Anyone can sign up as a stagehand on any event. These events want more.</p>
             {% projection_rows stagehands as stagehand_films %}
             <div class="lnl-table-wrap">
                 <table class="table lnl-table lnl-stack-table align-middle">

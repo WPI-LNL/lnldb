@@ -18,9 +18,10 @@ Ask to be a chief or assigned crew
 
 `Events` > `Crew wanted` lists what exec or an event's crew chief posted, one line each, such as "Crew chief, Sound"
 or "A2 (Sound)". The switch at the top shows Event Production, Projection or both. Click `I'm interested`, add a note
-for exec if it helps, and click `Ask for it`. You hear if you get it. Only exec and AVPs see who asked.
+if it helps, and click `Send`. You hear if you get it. `Not interested anymore` takes it back. Only exec, AVPs and the
+event's own crew chiefs see who is interested, and the chiefs pick from them for their event.
 
-Exec post a missing crew chief with *Post* beside it on the *Needs a chief* list or on Home, which say *Not posted*
+Exec post a missing crew chief with *Post Sound CC* (or the department it is for) beside it on the *Needs a chief* list or on Home, which say *Not posted*
 until they do. To post any other position, such as two camera ops, click *Post a position* on the event's Crew tab.
 Officers and the event's own crew chiefs can.
 
@@ -49,7 +50,9 @@ ticked to get a calendar invite by email once the event is confirmed, kept up to
 takes it out again.
 
 Anyone who can see an event can click `Add to my calendar` at the top of its page for the same invite, and `Remove
-from my calendar` to take it out. If you're on the crew, your crew invites already put it in your calendar.
+from my calendar` to take it out. If you're on the crew, your crew invites already put it in your calendar, and the page says *In your calendar*, or
+that your invites are off, with a link to `Preferences` to turn them on. The button isn't there once the event is over
+or called off.
 
 `Home` > `My calls` lists where you're expected, once an event is confirmed: the ones you're crew on, with your call
 time if you were given one, and the ones you signed up for.

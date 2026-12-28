@@ -279,12 +279,16 @@ New members
 -----------
 
 Home (``events.views.indices.admin``) sends an LNL member who hasn't been onboarded to the welcome page
-(``/onboarding/``, ``accounts.onboarding.new_member_welcome``) once after each login, when they reach Home within a
-minute of it, until they finish. It leads to the profile wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which
+(``/onboarding/``, ``accounts.onboarding.new_member_welcome``) at their first visit to Home after each login, until
+they finish. It leads to the profile wizard (``/onboarding/wizard/``, ``OnboardingWizard``), which
 asks for their details, their contact information, and then whether they agree to the LNL Repeater Guidelines (above),
 a step left out for someone who already has or whose access was revoked. Each step says which it is ("Step 2 of 3"), and the last one's button
-says Finish. Opening the wizard again, by going back or in a second tab, starts at the first step with what was typed so
-far, which is kept with the login until it is finished. The phone number isn't checked. Finishing sets ``User.onboarded``.
+says Finish. Each step's details are saved to the profile as it is passed (``process_step``), so leaving with *Maybe
+later* keeps them; the answer to the guidelines is saved at Finish. *Back* posts to the wizard (formtools'
+``wizard_goto_step``), so the browser never lands on a posted page. Opening the wizard again in a second tab starts at
+the first step with what was typed so far, which is kept with the login until it is finished. An address already on
+file is shown as text, with a link to *Edit profile* to change it, and not asked again. The phone number isn't checked.
+Finishing sets ``User.onboarded`` and points them to *Crew wanted*.
 Someone whose profile is locked is sent back to Home instead, and so is anyone who isn't an LNL member: class year,
 WPI box, WPI ID and the guidelines are a member's, as on the profile form. An address is saved from whichever of its
 four boxes are filled.

@@ -1,4 +1,5 @@
-"""Crew wanted: the crew chief calls out now, members asking for a wanted crew row, and exec choosing. The rules are in
+"""Crew wanted: the crew chief calls out now, members asking for a wanted crew row, and exec or the event's crew chief
+choosing. The rules are in
 ``events/interest.py``."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
@@ -31,8 +32,10 @@ def open_positions(request):
     away = remembered_projection(request)
     if away:
         return away
+    events = interest.openings(request.user, request.GET.get('projection'))
     return remember_projection(request, render(request, 'open_positions.html', {
-        'calls': calls.current(request.user), 'events': interest.openings(request.user, request.GET.get('projection')),
+        'calls': calls.current(request.user), 'events': events,
+        'positions': sum(len(item['openings']) for item in events),
         'stagehands': interest.stagehands_wanted(request.user, request.GET.get('projection')),
         'sees': request.user.has_perm('events.see_crew_interest'), 'answers': crew.may_be_chief(request.user)}))
 
@@ -48,7 +51,7 @@ def ask(request, position_id):
         raise PermissionDenied
     if 'withdraw' in request.POST:
         PositionInterest.objects.filter(position=position, person=request.user).delete()
-        messages.info(request, "Taken back.")
+        messages.info(request, "You're not interested in %s for %s anymore." % (interest.describe(position), event))
         return HttpResponseRedirect(reverse('events:open-positions') + '#event-%d' % event.pk)
     call = position.is_chief and interest.call_asking(
         interest.calls_for([event])[event.pk], [area.category_id for area in position.areas.all()])
@@ -61,7 +64,7 @@ def ask(request, position_id):
     else:
         PositionInterest.objects.update_or_create(position=position, person=request.user,
                                                   defaults={'note': request.POST.get('note', '')[:255]})
-        messages.success(request, "Thanks! Exec can see you're interested in %s for %s." % (
+        messages.success(request, "You're interested in %s for %s. Whoever picks the crew can see it." % (
             interest.describe(position), event))
     return HttpResponseRedirect(reverse('events:open-positions') + '#event-%d' % event.pk)
 
@@ -127,24 +130,24 @@ def post_stagehands(request, event_id):
         set_revision_comment('Edited the crew: stagehands on Crew wanted', None)
         form.save()
         messages.success(request, "Posted for stagehands on Crew wanted." if event.wants_stagehands
-                         else "Not posted for stagehands.")
+                         else "Taken off Crew wanted.")
         return HttpResponseRedirect(event.get_absolute_url() + '#crew')
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "Change post" if event.wants_stagehands else "Post for stagehands",
+        'form': form, 'msg': "Edit stagehands post" if event.wants_stagehands else "Post for stagehands",
         'back_url': event.get_absolute_url() + '#crew',
         'back_label': event.event_name,
-        'intro': "Posting is never needed: anyone can sign up as a stagehand on any event. It lists this one under "
-                 "Stagehands wanted on Crew wanted, for when you want more."})
+        'intro': "Anyone can sign up as a stagehand on any event. Posting lists it under Stagehands wanted, for when you "
+                 "want more."})
 
 
 @login_required
-@permission_required('events.see_crew_interest', raise_exception=True)
 def choose(request, position_id):
-    """Who asked for a wanted row, with what helps to choose, and giving it to one of them."""
+    """Who asked for a wanted row, with what helps to choose, and giving it to one of them. For exec and AVPs, and the
+    event's own crew chiefs (``interest.sees_interest``)."""
     # One answer at a time, so two people choosing at once can't both be told theirs has it
     rows = Position.objects.select_for_update() if request.method == 'POST' else Position.objects
     position = get_object_or_404(rows, pk=position_id, event__isnull=False)
-    if not can_view(request.user, position.event):
+    if not can_view(request.user, position.event) or not interest.sees_interest(request.user, position.event):
         raise PermissionDenied
     assigns = request.user.has_perm('events.assign_positions', position.event)
     people = interest.candidates(position, request.user)

@@ -8,7 +8,7 @@ For everyone
 ------------
 
 **Find something to do.** `Events` > `Crew wanted` lists the crew chiefs and other crew that exec or a crew chief posted. Click `I'm
-interested`, then `Ask for it`.
+interested`, then `Send`.
 
 **Come as a stagehand.** Open an event and click `I'm coming`, even before it is confirmed. It replaces reacting to the Slack
 message. You can still just turn up.

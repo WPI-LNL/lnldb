@@ -11,7 +11,9 @@ from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.db import transaction
 from django.db.models import Q
 from django import forms
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from django.utils.functional import cached_property
 
 from ajax_select.fields import AutoCompleteSelectField
@@ -173,6 +175,10 @@ class RepeaterAgreementForm(forms.Form):
             'LNL Repeater Guidelines. I understand that my LNL repeater access can be revoked under the guidelines or '
             'at the discretion of the LNL Executive Board at any time.</p>' % (
                 SECTION_HEADING % 'Radios' if onboarding else '', GUIDELINES_LINK))
+        if onboarding:
+            # A link, not a menu path: Associates don't have the Radios menu yet, but may open this page
+            self.fields['answer'].help_text = format_html('You can agree later on the <a href="{}">repeater guidelines page</a>.',
+                                                          reverse('accounts:radio-agreement'))
         self.helper.layout = Layout(text, 'answer', *([] if onboarding else [FormActions(Submit('save', 'Save answer'))]))
 
     def save(self):

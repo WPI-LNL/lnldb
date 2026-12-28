@@ -37,7 +37,7 @@
             <div class="d-flex flex-wrap gap-2">
             {% if not event.closed and event.kind.checkin_allowed %}{% if event.state == 'confirmed' or event.wants_stagehands %}
                 {% permission request.user has 'events.assign_positions' of event %}
-                    <a class="btn btn-outline-secondary" href="{% url 'events:post-stagehands' event.id %}">{% if event.wants_stagehands %}Change post{% else %}Post for stagehands{% endif %}</a>
+                    <a class="btn btn-outline-secondary" href="{% url 'events:post-stagehands' event.id %}">{% if event.wants_stagehands %}Edit stagehands post{% else %}Post for stagehands{% endif %}</a>
                 {% endpermission %}{% endif %}
             {% endif %}
             {% if can_sign_up %}<a class="btn {% if signed_up %}btn-outline-secondary{% else %}btn-primary{% endif %}" href="{% url 'events:sign-up' event.id %}">{% if signed_up %}You're coming{% else %}I'm coming{% endif %}</a>{% endif %}

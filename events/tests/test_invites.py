@@ -279,10 +279,33 @@ class FollowTests(ViewTestCase):
 
     def test_crew_have_theirs_already(self):
         crew_row(event=self.event, person=self.user, roles=['A1'])
-        self.assertNotContains(self.client.get(reverse('events:detail', args=[self.event.pk])), 'Add to my calendar')
+        page = self.client.get(reverse('events:detail', args=[self.event.pk]))
+        self.assertNotContains(page, 'Add to my calendar')
+        self.assertContains(page, 'In your calendar')
         CalendarFollow.objects.create(event=self.event, person=self.user)
         self.assertEqual(self.subjects(), ['Calendar: A1: Spring Show'] * 2)  # crew get the prep evening too
         self.assertFalse(CrewInvite.objects.filter(uid__startswith='follow-').exists())
+
+    def test_crew_whose_invites_are_off_are_told_where_to_turn_them_on(self):
+        crew_row(event=self.event, person=self.user, roles=['A1'])
+        UserPreferences.objects.update_or_create(user=self.user, defaults={'crew_invites': False})
+        page = self.client.get(reverse('events:detail', args=[self.event.pk]))
+        self.assertNotContains(page, 'Add to my calendar')
+        self.assertNotContains(page, 'In your calendar')
+        self.assertContains(page, 'Your invites are off. Turn them on in <a href="%s">Preferences</a>.'
+                            % reverse('accounts:preferences'), html=False)
+
+    def test_not_offered_once_over_or_called_off(self):
+        """Nothing would be sent, so there is no button to press."""
+        detail = reverse('events:detail', args=[self.event.pk])
+        BaseEvent.objects.filter(pk=self.event.pk).update(state=State.CANCELLED)
+        self.assertNotContains(self.client.get(detail), 'Add to my calendar')
+        BaseEvent.objects.filter(pk=self.event.pk).update(state=State.CONFIRMED, datetime_start=day(-3, 19),
+                                                          datetime_end=day(-3, 22))
+        EventOccurrence.objects.filter(event=self.event).update(start=day(-4, 18), end=day(-4, 21))
+        self.assertNotContains(self.client.get(detail), 'Add to my calendar')
+        CalendarFollow.objects.create(event=self.event, person=self.user)  # one followed can still be taken out
+        self.assertContains(self.client.get(detail), 'Remove from my calendar')
 
     def test_a_stagehand_sign_up_ticks_it_and_leaving_takes_it_out(self):
         with mock.patch('events.crew.can_sign_up', return_value=True):

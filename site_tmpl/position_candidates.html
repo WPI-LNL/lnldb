@@ -1,7 +1,7 @@
 {% extends 'base_admin.html' %}
 {% load crispy_forms_tags lnldb_tags %}
 {% comment %}
-    Who asked for a wanted crew row, for exec to choose between (events.views.interest.choose).
+    Who asked for a wanted crew row, for exec or the event's crew chief to choose between (events.views.interest.choose).
 {% endcomment %}
 
 {% block title %}{{ job }} | {{ event }} | Lens and Lights at WPI{% endblock %}
@@ -44,6 +44,6 @@
             </form>
         {% endif %}
     {% else %}
-        <p class="lnl-empty-state">No requests yet.</p>
+        <p class="lnl-empty-state">Nobody yet.</p>
     {% endif %}
 {% endblock %}

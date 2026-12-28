@@ -72,17 +72,17 @@ class InterestTests(EventViewTestCase):
         self.assertEqual(interest.calls_for([self.event]), {self.event.pk: {sound.pk: sooner}})
         sooner.delete()
         # The button says answer only when the call is open and this person may
-        self.assertContains(self.client.get(self.page), 'Asked in C term, which opens soon')
+        self.assertContains(self.client.get(self.page), 'Opens soon: C term')
         calls.move(call, CrewCall.OPEN)
         self.assertContains(self.client.get(self.page), '>Asked in C term<')
         Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)
-        self.assertContains(self.client.get(self.page), '>Answer in C term<')
+        self.assertContains(self.client.get(self.page), '>Answer the call<')
         # Exec still finds who asked here before the call, but nobody whose account is deactivated
         PositionInterest.objects.create(position=self.lead, person=UserFactory.create())
         PositionInterest.objects.create(position=self.lead, person=UserFactory.create(is_active=False))
-        self.assertNotContains(self.client.get(self.page), 'asked here before')
+        self.assertNotContains(self.client.get(self.page), 'interested before the call')
         self.allow('see_crew_interest')
-        self.assertContains(self.client.get(self.page), '1 asked here before (Crew chief)')
+        self.assertContains(self.client.get(self.page), '1 interested before the call<')
         self.assertEqual(len(interest.candidates(self.lead, self.user)), 1)
         PositionInterest.objects.all().delete()
         # A department the card has nothing to tick for is still asked for here
@@ -122,11 +122,42 @@ class InterestTests(EventViewTestCase):
         mine = PositionInterest.objects.get()
         self.assertEqual((mine.person, mine.note), (self.user, 'Did it twice'))
         page = self.client.get(self.page)
-        self.assertContains(page, 'You asked for this')
+        self.assertContains(page, 'You&#x27;re interested')
         self.assertNotContains(page, '1 interested')  # who asked is for exec
         self.assertEqual(self.client.get(reverse('events:position-candidates', args=[self.lead.pk])).status_code, 403)
         self.client.post(url, {'withdraw': 1})
         self.assertFalse(PositionInterest.objects.exists())
+
+    def test_a_chief_sees_and_picks_only_for_their_own_event(self):
+        """Posting a position tells the chief they pick who gets it, so they see who is interested on their own event."""
+        sound = Category.objects.create(name='Sound')
+        mine, other = self.show('Mine', 5), self.show('Theirs', 6)
+        crew_row(event=mine, tier='chief', person=self.user, departments=[sound])
+        wanted, elsewhere = (crew_row(event=event, departments=[sound], roles=['A2']) for event in (mine, other))
+        helper = UserFactory.create()
+        for position in (wanted, elsewhere):
+            PositionInterest.objects.create(position=position, person=helper)
+        sees = {item['event'].event_name: item['sees'] for item in interest.openings(self.user)}
+        self.assertEqual((sees['Mine'], sees['Theirs']), (True, False))
+        self.assertContains(self.client.get(self.page), 'href="%s"' % reverse('events:position-candidates', args=[wanted.pk]))
+        self.assertNotContains(self.client.get(self.page), 'href="%s"' % reverse('events:position-candidates', args=[elsewhere.pk]))
+        url = reverse('events:position-candidates', args=[wanted.pk])
+        self.assertContains(self.client.get(url), '>Assign</button>')
+        self.assertRedirects(self.client.post(url, {'person': helper.pk}), self.page)
+        wanted.refresh_from_db()
+        self.assertEqual(wanted.person, helper)
+        url = reverse('events:position-candidates', args=[elsewhere.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url, {'person': helper.pk}).status_code, 403)
+        elsewhere.refresh_from_db()
+        self.assertIsNone(elsewhere.person)
+
+    def test_a_member_sees_nobody_elses_interest(self):
+        PositionInterest.objects.create(position=self.lead, person=UserFactory.create())
+        self.assertNotContains(self.client.get(self.page), '1 interested')
+        url = reverse('events:position-candidates', args=[self.lead.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url, {'person': self.user.pk}).status_code, 403)
 
     def test_exec_choosing_sees_times_as_chief_that_week_and_warnings(self):
         self.allow('see_crew_interest', 'assign_positions')
@@ -251,7 +282,7 @@ class InterestTests(EventViewTestCase):
         page = reverse('events:list') + '?status=needs-chief'
         self.assertQueriesHold(page, add)
         self.assertContains(self.client.get(page), 'Not posted')
-        self.assertContains(self.client.get(page), 'Posted · 0 asked')
+        self.assertContains(self.client.get(page), 'Posted · 0 interested')
 
     def test_the_needs_a_chief_list_asks_no_more_for_a_chief_who_may_post_only_their_own(self):
         sound, lighting = Category.objects.create(name='Sound'), Category.objects.create(name='Lighting')
@@ -265,6 +296,21 @@ class InterestTests(EventViewTestCase):
         page = reverse('events:list') + '?status=needs-chief'
         self.assertQueriesHold(page, add)
         self.assertContains(self.client.get(page), 'Not posted')
+
+    def test_posted_links_to_crew_wanted_only_for_whoever_can_open_it(self):
+        """Home's and the Needs a chief list's Posted tag: Crew wanted takes view_events, which assigning one event's
+        crew doesn't give."""
+        from django.contrib.auth.context_processors import PermWrapper
+        from django.template.loader import render_to_string
+        self.event.posting = interest.Posting(to_post=[], posted=1, may_post=True)
+        link = 'href="%s#event-%d"' % (self.page, self.event.pk)
+        drawn = render_to_string('partials/_chief_posting.html', {'event': self.event, 'perms': PermWrapper(self.user)})
+        self.assertIn(link, drawn)
+        self.assertIn('Posted · 0 interested', drawn)
+        outsider = UserFactory.create(is_superuser=False)
+        drawn = render_to_string('partials/_chief_posting.html', {'event': self.event, 'perms': PermWrapper(outsider)})
+        self.assertNotIn(link, drawn)
+        self.assertIn('<span class="lnl-tag lnl-tag-ok">Posted · 0 interested</span>', drawn)
 
     def test_a_groups_call_and_the_events_own_ask_for_their_own_departments(self):
         sound, lighting = Category.objects.create(name='Sound'), Category.objects.create(name='Lighting')
@@ -296,7 +342,9 @@ class InterestTests(EventViewTestCase):
         url = reverse('events:post-position', args=[self.event.pk])
         self.assertEqual(self.client.get(url).status_code, 403)  # takes assigning crew, as Edit crew does
         crew_row(event=self.event, tier='chief', person=self.user)  # an event's own crew chief may
-        self.assertOk(self.client.get(url))
+        form = self.client.get(url)
+        self.assertContains(form, '>Crew</option>')
+        self.assertNotContains(form, 'Assigned crew')
         self.client.post(url, {'tier': 'assigned', 'department': sound.pk, 'role': 'Camera op', 'count': 2})
         self.assertEqual(self.offered(), [('Gala', ['Crew chief', 'Camera op (Sound)', 'Camera op (Sound)'])])
         page = self.client.post(url, {'tier': 'assigned', 'department': sound.pk, 'count': 11})
@@ -318,7 +366,10 @@ class InterestTests(EventViewTestCase):
         self.assertFalse(interest.stagehands_wanted(self.user))  # nothing posted, and sign-ups are open anyway
         self.assertContains(self.client.post(url, {'wants_stagehands': 'on', 'stagehands_wanted': 0}),
                             'Leave it empty for any number')
+        self.assertContains(self.client.get(url), 'value="Post"')
         self.client.post(url, {'wants_stagehands': 'on', 'stagehands_wanted': 2})
+        self.assertContains(self.client.get(url), 'value="Save changes"')
+        self.assertContains(self.client.get(url), 'Edit stagehands post')
         page = self.client.get(self.page)
         self.assertContains(page, 'Stagehands wanted')
         self.assertContains(page, '0 of 2 wanted')

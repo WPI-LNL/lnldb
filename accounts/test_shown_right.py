@@ -29,15 +29,15 @@ class WizardKeepsWhatWasTypedTests(ViewTestCase):
     def test_going_back_to_the_start_keeps_every_step(self):
         self.first()
         self.step('1', phone='5085550100', city='Worcester')
-        page = self.client.get(self.address)  # what Back asks for
+        page = self.client.get(self.address)  # a second tab, or the address typed again
         self.assertContains(page, 'Step 1 of 3')
         self.assertContains(page, 'value="Patch"')
         page = self.first()
         self.assertContains(page, 'Step 2 of 3')
         self.assertContains(page, '5085550100')
-        self.assertContains(page, 'value="Worcester"')
+        self.assertContains(page, 'On file: Worcester.')  # saved when the step was passed, so it is on file now
         self.user.refresh_from_db()
-        self.assertEqual((self.user.nickname, self.user.phone), (None, None))  # nothing is saved before Finish
+        self.assertEqual((self.user.nickname, self.user.phone), ('Patch', '(508) 555-0100'))  # saved as each step passed
 
     def test_a_second_tab_does_not_stop_the_first_from_finishing(self):
         self.first()

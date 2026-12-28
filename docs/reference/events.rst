@@ -272,8 +272,10 @@ against trainings. Code reads the tier and the department, never a role.
   public event they can't open, ask the same job for the event in their
   calendar: the event and its parts shown on calendars, not crew-only ones, kept right the same way, from the time it
   is confirmed. *Remove from my calendar*, leaving the sign-up, or no longer being able to see the event cancels it.
-  Crew whose invites are on don't see the button: their crew entries already have it, and take the place of a follow
-  while they are on the crew.
+  Crew whose invites are on see *In your calendar* in its place: their crew entries already have it, and take the
+  place of a follow while they are on the crew. Crew whose invites are off see *Your invites are off. Turn them on in
+  Preferences.* instead. Nobody is offered it once the event is over or called off, where it would send nothing;
+  someone already following can still remove it (``event_page._in_calendar``).
 
 ``event.chiefs`` is the event's crew chiefs, and ``crew.chiefs_of(user)`` what someone is chief of. Old crew chiefs were
 moved over by events migration 0056 as chiefs of the category their note named, not ticked as lead. Migration 0061 split
@@ -293,13 +295,14 @@ row. Below them it lists only what someone posted (``docs/plans/crew-posting.md`
 them on confirmed events, until the last part of the event is over. An event missing a chief isn't listed until
 someone posts the chief's row. Gaps are posted from where they are found: the *Needs a chief* list's *Crew wanted*
 column, Home's *Needs a chief in the next three weeks* and *Missing a chief this week*, and the Head Projectionist's
-*Projectionists needed*. Each gap says *Not posted*, with a *Post* button for each department still without a chief
-row, or *Posted* with how many asked, or the call it is in (``interest.mark_postings``), only to whoever may assign
-the event's crew. *Post* (``events:post-chief``, ``events.assign_positions`` on the event) makes the wanted chief row
+*Projectionists needed*. Each gap says *Not posted*, with a *Post Sound CC* button (the department's name and CC) for each department still
+without a chief row, or *Posted* with how many are interested, or the call it is in (``interest.mark_postings``), only to
+whoever may assign the event's crew. *Posted* links to Crew wanted only for someone who can open it
+(``events.view_events``). *Post* (``events:post-chief``, ``events.assign_positions`` on the event) makes the wanted chief row
 (``interest.missing_chief``) if ``interest.may_post`` allows it, and goes back to the page. The daily
 *missing a crew chief* email says *not posted on Crew wanted* beside a gap nobody posted. From the event's Crew tab,
 whoever may assign its crew (officers and its own crew chiefs) can *Post a position* (``events:post-position``,
-``forms.PostPositionForm``): crew chief or crew, a department, a role, a call time and how many, made as that many
+``forms.PostPositionForm``): *Crew chief* or *Crew*, a department, a role, a call time and how many, made as that many
 rows with nobody in them, for a confirmed event still to come. *Post for stagehands* (``events:post-stagehands``),
 also only for a confirmed event (one posted already can be taken down), ticks ``BaseEvent.wants_stagehands``, with ``stagehands_wanted`` for how many if given. Posting for stagehands is
 never needed, since anyone can sign up on any event (``crew.can_sign_up``); it only lists the event under
@@ -309,13 +312,15 @@ while its kind takes sign-ups. Duplicate copies the post only when it
 copies the crew. Only kinds that need crew count, and
 only events the reader can see. The partition switch picks Event Production, Projection or both, remembered as the
 event list remembers it. An event in a published or open crew chief call (below) offers *Crew chief* as a link to the
-call instead of its posted chief rows, and asking for one sends them there. The link says *Answer in* the call only
-while it is open and to someone who may answer. That goes for the departments the call's card has something to tick for;
+call instead of its posted chief rows, and asking for one sends them there. The link says *Answer the call* only
+while it is open and to someone who may answer, and *Opens soon:* and the call's title before it opens. That goes for the departments the call's card has something to tick for;
 any other is still posted and asked for here (``interest.to_post``). Once the call closes, they are asked for here again
-(``interest.calls_for``). Exec still finds who asked for a chief's row before the call, by the link, and can give it to
-them. A deactivated person's asking doesn't count. Members ask with a note, and see only their own asking. People
-with ``events.see_crew_interest`` (exec and AVPs) see who asked, how often each has done the job, what else they are on
-that week and their valid trainings, and give it to one of them, which takes ``events.assign_positions``. Someone who
+(``interest.calls_for``). Exec still finds who was interested in a chief's row before the call, by the link (*1 interested before the call*), and
+can give it to them. A deactivated person's asking doesn't count. Members ask with a note, and see only their own asking. People
+with ``events.see_crew_interest`` (exec and AVPs), and on their own event whoever may assign its crew (its crew chiefs,
+through ``events.assign_positions`` on the event; ``interest.sees_interest``), see who is interested, how often each has
+done the job, what else they are on that week and their valid trainings, and give it to one of them, which takes
+``events.assign_positions`` on the event. A chief sees and picks for their own events only. Someone who
 isn't usually a crew chief is marked, and giving them a chief's row takes ticking *Assign them anyway*. An associate
 member can't be given one at all (``crew.refused_chief``), on Crew wanted or the crew form.
 Someone already in the same department of the event's
