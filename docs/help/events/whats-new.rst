@@ -40,7 +40,7 @@ event's `Resources` tab, split by where each thing is kept, and tap a line to ti
 For officers
 ------------
 
-**Each event has one status**, from Expected to Closed, and the blue button is the usual next step. :doc:`statuses` has the
+**Each event has one status**, from Expected to Closed, and the gold button is the usual next step. :doc:`statuses` has the
 table.
 
 **Nobody sees an event until it's confirmed** except officers and the people tied to it. Confirming shows it to whoever its

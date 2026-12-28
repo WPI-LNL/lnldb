@@ -339,7 +339,7 @@ or an alert. So ``btn-sm`` has no place in these templates, nor
 all of them grow by themselves ("On a touch screen" in
 ``docs/develop/front-end.rst``), so a page sets no size of its own.
 
-Blue (``btn-primary``) is the one main action of a group, gray (``btn-outline-secondary``)
+Gold (``btn-primary``) is the one main action of a group, gray (``btn-outline-secondary``)
 any other action, a link the quiet ones, and solid red is the last step of a
 delete. A page that is one form is an ``lnl-form-page`` with no card, and its
 buttons are in an ``lnl-form-actions`` row in the site's order: the main one

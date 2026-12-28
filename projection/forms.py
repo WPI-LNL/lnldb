@@ -20,7 +20,7 @@ from data.templatetags.lnldb_tags import day
 from events.fields import GroupedModelChoiceField
 from events.making import prepare, settle
 from events import terms
-from events.models import Event2019, EventGroup, EventKind, Location, Service, Term
+from events.models import Event2019, EventGroup, EventKind, Location, Program, Service, Term
 from events.states import State
 from events.visibility import visible_to
 from events.workflow import move
@@ -160,6 +160,8 @@ class BulkCreateForm(forms.Form):
     service chosen, or has it covered by SGA, and pays for the rights at cost when LNL gets them."""
     LNL, CLIENT = 'lnl', 'client'
     LISTED, UNLISTED = 'listed', 'unlisted'
+    #: The Program dropdown's choice that opens a box for a new one's name.
+    NEW = 'new'
     #: Only for another organization's films: shown only then, and dropped for LNL's own.
     FOR_ANOTHER = ('billing', 'sga_funded', 'gets_rights', 'rights_cost', 'service')
 
@@ -167,6 +169,8 @@ class BulkCreateForm(forms.Form):
         super().__init__(*args, **kwargs)
         if not (user and user.has_perm('events.approve_event')):
             del self.fields['auto_approve']
+        self.fields['program'].choices = [('', "No program"), (self.NEW, "A new program\u2026"),
+                                          *Program.objects.values_list('pk', 'name')]
         self.fields['date_second'].widget.attrs['data-not-before'] = 'id_date_first'
         for name in self.FOR_ANOTHER:
             self.fields[name].widget.attrs['data-shown-for'] = 'showing:%s' % self.CLIENT
@@ -176,7 +180,7 @@ class BulkCreateForm(forms.Form):
         self.helper = FormHelper()
         self.helper.form_method = "GET"
         self.helper.layout = Layout(
-            Section('The showings', 'listing', 'series', 'program'),
+            Section('The showings', 'listing', 'series', 'program', 'new_program'),
             Section('Who and billing', 'showing', 'contact', 'billing', 'sga_funded', 'gets_rights', 'rights_cost',
                     'service'),
             Section('When and where', 'location', HTML(term_buttons()), 'date_first', 'date_second',
@@ -199,6 +203,11 @@ class BulkCreateForm(forms.Form):
                 self.add_error('series', "Type only the name, such as CS Social Movie. The film goes on the next page.")
         else:
             cleaned['listing'], cleaned['series'] = self.LISTED, ''  # films; a name typed before switching is dropped
+        if cleaned.get('program') != self.NEW:
+            cleaned['new_program'] = ''  # typed before choosing one from the list
+            self.errors.pop('new_program', None)
+        elif not cleaned.get('new_program') and 'new_program' not in self.errors:
+            self.add_error('new_program', "Name the new program, such as C27 Films.")
         first, last = cleaned.get('date_first'), cleaned.get('date_second')
         for name, date in (('date_first', first), ('date_second', last)):
             if date and not 1900 <= date.year <= 9000:
@@ -242,8 +251,10 @@ class BulkCreateForm(forms.Form):
     rights_cost = forms.DecimalField(
         label="Rights for each film", required=False, min_value=0, max_digits=8, decimal_places=2,
         help_text="An estimate, put on each film's first showing. Change it there to the real charge before billing.")
-    program = forms.CharField(label="Program", required=False, max_length=128,
-                              help_text="The term's program, such as C27 Films. It is made if there isn't one yet.")
+    program = forms.ChoiceField(label="Program", required=False, help_text="The term's program, such as C27 Films.")
+    new_program = forms.CharField(label="Name of the new program", required=False, max_length=128,
+                                  widget=forms.TextInput(attrs={'data-shown-for': 'program:%s' % NEW}),
+                                  help_text="Made with the showings. A name already in the list uses that one.")
     location = GroupedModelChoiceField(
         queryset=Location.objects.filter(show_in_wo_form=True),
         group_by_field="building",

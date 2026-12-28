@@ -49,7 +49,7 @@ Import the File
    their net total, and lists the first few with their dates. It also counts lines already imported, lines it couldn't
    read, and lines that look a lot like one already in the ledger. If the count or the dates look wrong (last month's
    file, or the wrong account) click `Cancel` and nothing is saved.
-#. Click the blue button, which says how many lines it imports, like `Import 42 lines`. The new lines appear in the
+#. Click the gold button, which says how many lines it imports, like `Import 42 lines`. The new lines appear in the
    queue.
 
 You can drop Workday's **Purchase Order Status** report into the same box, on its own or together with the journal
@@ -145,7 +145,7 @@ Money coming in is one of three things:
 Settle the line
 ^^^^^^^^^^^^^^^
 
-Click the blue `Settle` button on the row (it shows the amount being settled). The row leaves the queue, and an `Undo`
+Click the gold `Settle` button on the row (it shows the amount being settled). The row leaves the queue, and an `Undo`
 button stays in its place for a few seconds in case you clicked too soon.
 
 On a poor connection a row can say there was no answer from the server. Nothing you typed is lost: press `Settle`

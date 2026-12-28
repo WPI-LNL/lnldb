@@ -47,7 +47,7 @@
     animation: lnl-fadein 0.4s ease 0.6s forwards;
 }
 
-/* Get started is LNL's yellow, the one button on the site that is. */
+/* Get started is the bar's own yellow, the one button on the site that is: the others are gold. */
 .lnl-centered #start {
     --bs-btn-color: var(--lnl-navbar);
     --bs-btn-bg: var(--lnl-yellow);

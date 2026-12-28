@@ -366,7 +366,7 @@ Block                   What goes in it
                         printed list needs (its dates, its count) goes here in a ``<span class="d-none d-print-inline">``.
 ``page_actions``        The buttons that do something to this page, the main one first. A button for a tab or a list in
                         the menus is its ``actions`` in ``data/navigation.py`` instead, drawn before these. On a tab's
-                        page they are all gray when the area has a button, which is the blue one (``DESIGN.md``,
+                        page they are all gray when the area has a button, which is the gold one (``DESIGN.md``,
                         "Layout"), and each has an icon, because where the tabs don't fit beside them the buttons keep
                         only their icons. More than two there go in one menu, as Balances' *Record* does.
 ``page_top``            What comes before the header: a warning.
@@ -410,7 +410,7 @@ something a class can say; the exceptions are a table column's width and what a 
   table of labels and values (one ``th`` then ``td`` per row) is ``table lnl-facts-table``: quiet labels in a steady
   column.
 - **Striped rows:** every second row of every ``table`` is lightly tinted, and so are the row lists (``lnl-rows``,
-  ``lnl-tally``, ``lnl-links``, ``list-group``). It needs no class, so don't add Bootstrap's ``table-striped``. The
+  ``lnl-tally``, ``list-group``), but a list of links (``lnl-links``) has only its lines. Stripes need no class, so don't add Bootstrap's ``table-striped``. The
   tint is ``--lnl-row-alt`` in ``lnl-theme.css``, and ``--lnl-row-hover`` is the row under the pointer. Both are
   see-through, so a row with a color of its own keeps it. Give a heading, total or divider row in a ``tbody``
   ``lnl-row-apart``, so it is not counted, and a second row about the same record ``lnl-row-detail``, so the two share
@@ -459,7 +459,7 @@ something a class can say; the exceptions are a table column's width and what a 
   Colors: ``--lnl-production``, ``--lnl-projection``
   (with ``-bg`` and ``-border``; Event Production's tints are the accent's, ``--lnl-accent-soft`` and ``-border``) and ``--lnl-on-partition`` for words on the solid color. A calendar event gets
   ``cal-projection`` from ``events/cal.py``.
-- **Buttons:** blue (``btn-primary``) for the one main action of a group, ``btn-outline-primary`` (a soft blue, from the
+- **Buttons:** gold (``btn-primary``, from the ``--lnl-main`` tokens) for the one main action of a group, ``btn-outline-primary`` (a soft blue, from the
   ``--lnl-edit`` tokens) for changing what is on the page, as on the event page, ``btn-outline-secondary`` for any other
   (the theme gives it a soft gray fill, from the ``--lnl-button-*`` tokens, so it isn't an empty outline),
   ``btn-link`` for quiet ones, ``btn-link text-danger`` for removing, ``btn-outline-danger`` (a red tint) for a step
@@ -680,7 +680,8 @@ Confirm step and a 2012 event's edit form, which add an event's services after t
 (the event page), the list at the left for editing one.
 
 ``lnl-form-page`` around a page that is one form keeps it to 64rem, so it stays readable. ``form_crispy.html`` and
-``mycrispy.html`` have it already. A form with its parts listed at the left takes ``lnl-form-with-nav`` instead, and a
+``mycrispy.html`` have it already. A section's heading straight before one stops at the same width, so its buttons end
+where the table does; with anything between them, put ``lnl-form-page`` around the whole section. A form with its parts listed at the left takes ``lnl-form-with-nav`` instead, and a
 table of lines takes the full width.
 
 A form sent back includes ``partials/_form_refused.html`` at its top, the red summary; the comment in it says what to pass.

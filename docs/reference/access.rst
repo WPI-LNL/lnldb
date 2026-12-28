@@ -52,7 +52,8 @@ Several levels go in at once, so Current Executive Board and Office Group are ti
 reasons and date. The temp ID level (the one Temp ID settings names) is left out, since temp ID access is given only
 through the Temp IDs page; the admin can still repair a row. A level with a reason or date but no tick is pointed out
 rather than dropped. The levels the person
-already has a row on are listed under the form, to change instead.
+already has a row on are listed under the form, to change instead. With no level left to add, the page says whether that
+is because the person is on them all or because no levels are set up yet, with a link to add one for whoever may.
 
 Once saved, a row's person and level are fixed. **Change** (``views.access_edit``, ``forms.AccessForm``) takes its
 reasons, end date and note, and never its status, which moves on its own; a wrong one is fixed in the admin. On active

@@ -199,7 +199,7 @@ class TraineeForm(SinceOpened, forms.ModelForm):
 
 
 class ReasonForm(forms.Form):
-    """ Revoking a training, or undoing that, asks why. ``kind`` is the button's class: Revoke isn't blue. """
+    """ Revoking a training, or undoing that, asks why. ``kind`` is the button's class: Revoke isn't gold. """
     reason = forms.CharField(widget=forms.Textarea(attrs={'rows': 3}))
 
     def __init__(self, *args, submit, kind=Submit, help_text='', **kwargs):

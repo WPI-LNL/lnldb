@@ -71,7 +71,7 @@ def _move(request, event, to, **details):
 
 def buttons(user, event):
     """The moves this person can make on this event, for its page: ``{'main': [...], 'more': [...]}``, each a dict of
-    ``label``, ``url`` and ``style``. The likely next step is blue and comes first; everything unusual is under
+    ``label``, ``url`` and ``style``. The likely next step is gold and comes first; everything unusual is under
     More."""
     def button(label, url, style='btn-outline-secondary'):
         return {'label': label, 'url': url, 'style': style}

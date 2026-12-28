@@ -9,7 +9,7 @@
 {% block page_title %}Add access for {{ person }}{% endblock %}
 
 {% block page %}
-<p class="text-body-secondary">Tick each level to add, with why and until when. <a href="{% url 'access:new' %}">Someone else</a></p>
+<p class="text-body-secondary">{% if form.rows %}Tick each level to add, with why and until when. {% endif %}<a href="{% url 'access:new' %}">Someone else</a></p>
 <form method="post" class="lnl-form-page">
     {% csrf_token %}
     <input type="hidden" name="person" value="{{ person.pk }}">
@@ -59,14 +59,14 @@
         <a class="btn btn-outline-secondary" href="{% url 'access:list' %}">Cancel</a>
     </div>
     {% else %}
-        <p class="lnl-empty-state">{{ person }} already has a row on every level.</p>
+        <p class="lnl-empty-state">{% if form.has %}{{ person }} is already listed on every level, counting any that ended or were removed. To change one, open it below.{% else %}There are no access levels to add {{ person }} to yet. {% if request.user.is_staff and perms.access.add_accesslevel %}<a href="{% url 'admin:access_accesslevel_add' %}">Add the first level</a> in the admin, then come back.{% else %}Officers add them in the admin.{% endif %}{% endif %}</p>
     {% endif %}
 </form>
 
 {% if form.has %}
 <section class="lnl-section" aria-labelledby="has">
     <h2 class="lnl-section-title" id="has">Already on</h2>
-    <ul>{% for access in form.has %}<li><a href="{% url 'access:edit' access.pk %}">{{ access.level.short_name }}</a>, {{ access.get_status_display|lower }}{% if access.ends %}, until {{ access.ends }}{% endif %}</li>{% endfor %}</ul>
+    <ul>{% for access in form.has %}<li><a href="{% url 'access:edit' access.pk %}">{{ access.level.short_name }}</a>, {% if access.ended %}ended {{ access.ends }}{% else %}{{ access.get_status_display|lower }}{% if access.ends and access.held %}, until {{ access.ends }}{% endif %}{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 {% endblock %}

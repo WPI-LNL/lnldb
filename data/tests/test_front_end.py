@@ -515,7 +515,7 @@ class DesignRuleTests(SimpleTestCase):
         self.assertEqual(found, [], 'lnl-theme.css stripes every .table already')
 
     def test_no_green_or_amber_buttons(self):
-        """ Blue is the one main action, outline any other, red only the last step of a delete. """
+        """ Gold is the one main action, outline any other, red only the last step of a delete. """
         color = re.compile(r'(?<![\w-])btn-(?:success|warning|info|outline-success|outline-warning|outline-info)(?![\w-])')
         found = []
         for path, rel in our_templates():
@@ -583,6 +583,24 @@ class DesignRuleTests(SimpleTestCase):
                 fill = luminance(values[side][mode])
                 ratio = (max(words, fill) + 0.05) / (min(words, fill) + 0.05)
                 self.assertGreaterEqual(ratio, 4.5, '%s in %s mode' % (side, ('light', 'dark')[mode]))
+
+    def test_the_main_button_reads_and_shows(self):
+        """ Near-black words on the gold are 4.5:1, and its edge is 3:1 on the page, in both modes. The admin has its own
+        copy of the values, which must be the same. """
+        sheet = css('lnl-theme.css')
+        value = {name: re.findall(r'--lnl-%s:\s*(#[0-9a-fA-F]{6})' % name, sheet) for name in ('main', 'main-hover', 'main-active', 'main-edge')}
+        words = re.findall(r'--lnl-on-main:\s*(#[0-9a-fA-F]{6})', sheet)[0]
+        for name in ('main', 'main-hover', 'main-active'):
+            self.assertEqual(len(value[name]), 2)
+            for gold in value[name]:
+                self.assertGreaterEqual(contrast(words, gold), 4.5, '%s %s' % (name, gold))
+        self.assertGreaterEqual(contrast(value['main-edge'][0], '#ffffff'), 3)
+        self.assertGreaterEqual(contrast(value['main'][1], '#212529'), 3)  # its own edge on a dark page
+        admin = read(os.path.join(TEMPLATES, 'admin', 'base_site.html'))
+        self.assertIn('--default-button-bg: light-dark(%s, %s);' % tuple(value['main']), admin)
+        self.assertIn('--default-button-hover-bg: light-dark(%s, %s);' % tuple(value['main-hover']), admin)
+        self.assertIn('--default-button-fg: %s; --default-button-edge: light-dark(%s, %s);'
+                      % (words, value['main-edge'][0], value['main'][1]), admin)
 
     def test_no_style_blocks_in_page_templates(self):
         """ Styles live in the stylesheets. The exception is finance's no-script fallback. """
@@ -769,7 +787,7 @@ class ShellTests(TestCase):
             for surface in [page] + surfaces:
                 self.assertGreaterEqual(contrast(edges[mode], surface), 3, '%s, %s mode' % (surface, ('light', 'dark')[mode]))
         self.assertIn('.form-control, .form-select, .input-group-text { border-color: var(--lnl-field-border); }', sheet)
-        self.assertIn('.form-control:focus, .form-select:focus { border-color: var(--bs-primary); }', sheet)
+        self.assertIn('.form-control:focus, .form-select:focus { border-color: var(--lnl-focus); }', sheet)
         self.assertRegex(sheet, r'\.lnl-picker-one \.results_on_deck > div \{[^}]*solid var\(--lnl-field-border\)')
         self.assertIn(':root .EasyMDEContainer :is(.editor-toolbar, .CodeMirror) { border-color: var(--lnl-field-border); }', sheet)
         self.assertEqual(re.findall(r'--bs-border-color: (.*?);', sheet), ['var(--lnl-border)'] * 2)

@@ -36,7 +36,7 @@ div.breadcrumbs { padding: .5rem 1.5rem; border-bottom: 1px solid var(--hairline
 #content-main > .module > p { padding-right: 0; padding-left: 0; }  /* a page that only says there is nothing */
 .help, p.help, form p.help, div.help, form div.help, div.help li { font-size: .75rem; }
 
-/* ---- Buttons: 30px, and blue only for the one that goes on ---------------------- */
+/* ---- Buttons: 30px, and gold only for the one that goes on ---------------------- */
 .button, a.button, input[type=submit], input[type=button], .submit-row input, .submit-row a.deletelink, .submit-row a.closelink,
 .delete-confirmation form :is(input[type="submit"], .cancel-link), .object-tools a:link, .object-tools a:visited,
 #toolbar form input[type="submit"], #changelist .actions .button, .lnl-pager .btn {
@@ -50,17 +50,16 @@ div.breadcrumbs { padding: .5rem 1.5rem; border-bottom: 1px solid var(--hairline
     border-color: var(--body-quiet-color); background-color: var(--gray-button-hover);
 }
 .button.default, input[type=submit].default, .submit-row input.default, .login .submit-row input, .object-tools a.addlink:link, .object-tools a.addlink:visited {
-    border-color: var(--default-button-bg); font-weight: 600; text-transform: none; background-color: var(--default-button-bg); color: var(--button-fg);
+    border-color: var(--default-button-edge); font-weight: 600; text-transform: none; background-color: var(--default-button-bg); color: var(--default-button-fg);
 }
 :is(.button, input[type=submit]).default:is(:hover, :focus), .login .submit-row input:is(:hover, :focus), .object-tools a.addlink:is(:hover, :focus) {
-    border-color: var(--default-button-hover-bg); background-color: var(--default-button-hover-bg);
+    border-color: var(--default-button-edge); background-color: var(--default-button-hover-bg);
 }
 /* Delete on a form only opens the page that asks, so it is an outline there and solid on that page. */
 .submit-row a.deletelink { border-color: var(--error-fg); background: none; color: var(--error-fg); }
 .submit-row a.deletelink:is(:hover, :focus), .delete-confirmation form input[type="submit"] { border-color: var(--delete-button-bg); background: var(--delete-button-bg); color: var(--button-fg); }
 .delete-confirmation form input[type="submit"]:is(:hover, :focus) { border-color: var(--delete-button-hover-bg); background: var(--delete-button-hover-bg); }
-.object-tools a.addlink:link, .object-tools a.addlink:visited { padding-right: 1.75rem; }
-.object-tools a.viewsitelink { background-image: none; }  /* a white arrow */
+.object-tools :is(a.addlink, a.viewsitelink) { background-image: none; }  /* a white plus and a white arrow */
 .object-tools li { height: auto; }
 @media (min-width: 768px) { .object-tools { position: absolute; top: .875rem; right: 1.5rem; margin: 0; } }  /* level with the title */
 .submit-row { padding: .625rem; border-radius: 3px; }
@@ -113,7 +112,7 @@ img[src*="icon-no"] { filter: grayscale(1); opacity: .6; }  /* a plain No is not
 .lnl-pager .page-link { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 1.875rem; min-height: 1.875rem; margin-left: -1px; padding: .25rem .5rem; border: 1px solid var(--border-color); color: var(--link-fg); font-size: .75rem; }
 .lnl-pager a.page-link:is(:hover, :focus), .lnl-pager .disabled .page-link { background: var(--selected-bg); }
 .lnl-pager .disabled .page-link { color: var(--body-quiet-color); }
-.lnl-pager .active .page-link { border-color: var(--default-button-bg); background: var(--default-button-bg); color: var(--button-fg); }
+.lnl-pager .active .page-link { border-color: var(--default-button-edge); background: var(--default-button-bg); color: var(--default-button-fg); }
 .lnl-pager-jump, .lnl-pager-jump label { display: flex; align-items: center; gap: .4rem; }
 .lnl-pager-jump label { font-weight: 600; }
 .lnl-pager-jump input[type=number] { width: 4.5rem; }

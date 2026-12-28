@@ -4,7 +4,7 @@
 subclasses list ``FieldAccessLevel`` rules in an inner ``FieldAccess`` class; see the class for how they combine.
 ``LinesInlineFormSet`` and ``LinesModelFormSet`` are for a table of lines (the ``formset_table`` tag): opened, it shows
 the saved lines and no blank ones. ``SplitDateTimeField`` is the date and time boxes every form uses. ``SecondarySubmit``,
-``DeclineSubmit`` and ``DangerSubmit`` are the buttons that aren't blue. ``Section`` is a part of a long form under its
+``DeclineSubmit`` and ``DangerSubmit`` are the buttons that aren't gold. ``Section`` is a part of a long form under its
 own heading, listed beside the form.
 """
 import datetime
@@ -74,7 +74,7 @@ class SplitDateTimeField(forms.SplitDateTimeField):
 
 
 class SecondarySubmit(Submit):
-    """A second way to save, drawn as the site's gray button: a group of buttons has one blue one. crispy adds
+    """A second way to save, drawn as the site's gray button: a group of buttons has one gold one. crispy adds
     ``btn-primary`` to every ``Submit``, so a color is a subclass and never a ``css_class``."""
     field_classes = 'btn btn-outline-secondary'
 

@@ -43,7 +43,21 @@
     --lnl-button-border-hover: #9aa5b1;
     --lnl-button-chosen: #616e7c;     /* the chosen one of a switch, white words on it */
 
-    /* The Edit button: the main blue as a tint, so it can be found at a glance and still comes second to a solid one. */
+    /* The one main button of a group, and what is ticked or picked: gold under near-black words. The edge is what shows
+       it on white (3:1). Dark mode's gold is stronger, and needs no edge. */
+    --lnl-main: #f2d04b;
+    --lnl-main-hover: #e8c235;
+    --lnl-main-active: #dbb425;
+    --lnl-main-edge: #a88a1c;
+    --lnl-main-soft: #fdf5d3;         /* behind a ticked choice that is a box of its own */
+    --lnl-on-main: #1c1c1c;
+    /* Bootstrap's tick, dash, dot and switch knob in --lnl-on-main: its own are white. */
+    --lnl-mark-tick: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%231c1c1c' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
+    --lnl-mark-dash: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%231c1c1c' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M6 10h8'/%3e%3c/svg%3e");
+    --lnl-mark-dot: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='2' fill='%231c1c1c'/%3e%3c/svg%3e");
+    --lnl-mark-knob: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%231c1c1c'/%3e%3c/svg%3e");
+
+    /* The Edit button: the links' blue as a tint, so it can be found at a glance and still comes second to a solid one. */
     --lnl-edit: #0a58ca;
     --lnl-edit-bg: #e7f0ff;
     --lnl-edit-bg-hover: #d3e3fd;
@@ -84,7 +98,7 @@
     --lnl-hijack: #ffe761;
     --lnl-hijack-edge: #ae9e49;
 
-    /* Words on a solid color that is dark in both modes: the primary blue, a calendar event's status. */
+    /* Words on a solid color that is dark in both modes: a calendar event's status. */
     --lnl-on-solid: #fff;
 
     /* A dark strip laid over the page (finance's bulk bar, a chart's tooltip), and the words on it. */
@@ -160,6 +174,12 @@
     --lnl-button-border: #56606b;
     --lnl-button-border-hover: #75808c;
     --lnl-button-chosen: #66717d;
+
+    --lnl-main: #ffd21f;
+    --lnl-main-hover: #f5c400;
+    --lnl-main-active: #e6b800;
+    --lnl-main-edge: var(--lnl-main);
+    --lnl-main-soft: #352e14;
 
     --lnl-edit: #8bb9fe;
     --lnl-edit-bg: #172a45;
@@ -274,7 +294,7 @@ html { font-size: 87.5%; }
 }
 /* The edge of a box is what shows where to type, so it is darker than the lines of a card or a table. */
 .form-control, .form-select, .input-group-text { border-color: var(--lnl-field-border); }
-.form-control:focus, .form-select:focus { border-color: var(--bs-primary); }  /* Bootstrap's pale blue is fainter than the edge it replaces */
+.form-control:focus, .form-select:focus { border-color: var(--lnl-focus); }  /* Bootstrap's pale blue is fainter than the edge it replaces */
 /* A box is the height of a standard button (30px), so a field and its button line up. */
 .form-control, .form-select, .input-group-text { padding-top: 4px; padding-bottom: 4px; }
 .form-control-sm, .form-select-sm { padding-top: 1px; padding-bottom: 1px; font-size: var(--lnl-fs-caption); }
@@ -341,7 +361,7 @@ code {
 
 /* The parts of the page the browser draws, in the same palette. */
 ::selection { background-color: var(--lnl-highlight-bg); color: var(--bs-emphasis-color); }
-:root { accent-color: var(--bs-primary); }
+:root { accent-color: var(--lnl-main); }
 
 /* ---- Buttons ----------------------------------------------------------------
    A button's size follows from where it sits, not from a class chosen button by
@@ -376,8 +396,27 @@ code {
 /* An icon's font is taller than the words beside it, and would make its button 1px taller than one with only words. */
 .btn .bi { line-height: 1; }
 
+/* The one main action of a group. The class keeps Bootstrap's name; Bootstrap's blue is left to the links. */
+.btn-primary {
+    --bs-btn-color: var(--lnl-on-main);
+    --bs-btn-bg: var(--lnl-main);
+    --bs-btn-border-color: var(--lnl-main-edge);
+    --bs-btn-hover-color: var(--lnl-on-main);
+    --bs-btn-hover-bg: var(--lnl-main-hover);
+    --bs-btn-hover-border-color: var(--lnl-main-edge);
+    --bs-btn-active-color: var(--lnl-on-main);
+    --bs-btn-active-bg: var(--lnl-main-active);
+    --bs-btn-active-border-color: var(--lnl-main-edge);
+    --bs-btn-disabled-color: var(--lnl-on-main);
+    --bs-btn-disabled-bg: var(--lnl-main);
+    --bs-btn-disabled-border-color: var(--lnl-main-edge);
+}
+/* The page you are on, and the chosen line of a menu, are the same gold. */
+.pagination { --bs-pagination-active-color: var(--lnl-on-main); --bs-pagination-active-bg: var(--lnl-main); --bs-pagination-active-border-color: var(--lnl-main-edge); }
+.dropdown-menu { --bs-dropdown-link-active-color: var(--lnl-on-main); --bs-dropdown-link-active-bg: var(--lnl-main); }
+
 /* The ordinary button, the site's most used. Bootstrap draws it as gray words in a thin
-   outline, which looks empty beside the blue one, so it has a soft fill and full-strength
+   outline, which looks empty beside the gold one, so it has a soft fill and full-strength
    words. The class keeps Bootstrap's name. */
 .btn-outline-secondary {
     --bs-btn-color: var(--bs-emphasis-color);
@@ -872,7 +911,7 @@ html:has(.lnl-form-actions-sticky) { scroll-padding-bottom: 6rem; }
     border-bottom: 1px solid var(--bs-border-color);
 }
 /* The same tint as a table's every second row. */
-.lnl-row:nth-child(even), .lnl-tally li:nth-child(even), .lnl-links li:nth-child(even), .list-group-item:nth-child(even) { background-color: var(--lnl-row-alt); }
+.lnl-row:nth-child(even), .lnl-tally li:nth-child(even), .list-group-item:nth-child(even) { background-color: var(--lnl-row-alt); }
 .lnl-row-when {
     flex: 0 0 3.5rem;
     line-height: 1.2;
@@ -1261,6 +1300,8 @@ tr.lnl-row-projection > *::after {
 /* A page that is one form: kept to a readable width, so a label and its box stay
    close together instead of a screen apart. */
 .lnl-form-page { max-width: 64rem; }
+/* A heading's buttons end where a table kept to that width does, not at the far side of the screen. */
+.lnl-section-head:has(+ .lnl-form-page) { max-width: 64rem; }
 
 /* The browser draws date pickers and scrollbars itself; tell it which mode we are in. */
 [data-bs-theme="dark"] { color-scheme: dark; }
@@ -1287,6 +1328,11 @@ label, .form-label { font-weight: 700; }
 .form-check-label, label.btn { font-weight: normal; }
 /* Unticked boxes and radios: Bootstrap's own outline (#dee2e6) is about 1.3:1 on white, too faint to see. */
 .form-check-input:not(:checked) { border-color: var(--bs-secondary-color); }
+.form-check-input:checked, .form-check-input[type="checkbox"]:indeterminate { border-color: var(--lnl-main-edge); background-color: var(--lnl-main); }
+.form-check-input:checked[type="checkbox"] { --bs-form-check-bg-image: var(--lnl-mark-tick); }
+.form-check-input[type="checkbox"]:indeterminate { --bs-form-check-bg-image: var(--lnl-mark-dash); }
+.form-check-input:checked[type="radio"] { --bs-form-check-bg-image: var(--lnl-mark-dot); }
+.form-switch .form-check-input:checked { --bs-form-switch-bg: var(--lnl-mark-knob); }
 
 /* ---- Cards ----------------------------------------------------------------------
    A card-body or card-header used on its own, outside a .card, still gets its
@@ -1345,7 +1391,7 @@ label, .form-label { font-weight: 700; }
 .lnl-tick-tiles .form-check-input { float: none; flex: none; width: 1.25rem; height: 1.25rem; margin: 0; cursor: pointer; }
 .lnl-tick-tiles .form-check-label { cursor: pointer; }
 .lnl-tick-tiles .form-check-label::after { content: ""; position: absolute; inset: 0; }
-.lnl-tick-tiles .form-check:has(:checked) { border-color: var(--lnl-accent); background: var(--lnl-accent-soft); }
+.lnl-tick-tiles .form-check:has(:checked) { border-color: var(--lnl-main-edge); background: var(--lnl-main-soft); }
 .lnl-tick-tiles .form-check:has(:focus-visible) { outline: 2px solid var(--lnl-focus); outline-offset: 2px; }
 .lnl-tick-tiles .form-check-input:focus-visible { outline: 0; }
 
@@ -1475,9 +1521,9 @@ span.flatpickr-weekday {
 .flatpickr-day.today { font-weight: 600; border-color: var(--lnl-border-strong); }
 .flatpickr-day.today:hover, .flatpickr-day.today:focus { color: var(--bs-body-color); background: var(--lnl-surface-tint); border-color: var(--lnl-border-strong); }
 .flatpickr-day.selected, .flatpickr-day.selected:hover, .flatpickr-day.selected:focus {
-    color: var(--lnl-on-solid);
-    background: var(--bs-primary);
-    border-color: var(--bs-primary);
+    color: var(--lnl-on-main);
+    background: var(--lnl-main);
+    border-color: var(--lnl-main-edge);
 }
 .flatpickr-day.flatpickr-disabled, .flatpickr-day.flatpickr-disabled:hover { color: var(--bs-tertiary-color); background: none; opacity: .5; }
 .flatpickr-time input, .flatpickr-time .flatpickr-am-pm { font-size: var(--lnl-fs-panel); font-variant-numeric: tabular-nums; }
@@ -1594,6 +1640,15 @@ span.flatpickr-weekday {
 /* Each category's extras table lines its price and how-many columns up with the others. */
 .lnl-extras-table { table-layout: fixed; }
 .lnl-extras-table .lnl-num { width: 7.5rem; }
+/* A program's page has a table for each group, and the Programs tab one for programs and one for groups, so their
+   columns take set widths and line up down the page. */
+@media print, screen and (min-width: 768px) {
+    .lnl-event-rows { table-layout: fixed; }
+    .lnl-event-rows th:nth-child(2) { width: 22rem; }
+    .lnl-event-rows th:nth-child(3) { width: 22%; }
+    .lnl-event-rows th:nth-child(4) { width: 8rem; }
+    .lnl-event-rows.event-list td[data-col="datetime_start"] { white-space: normal; }  /* one over several days is wider than its column */
+}
 @media (max-width: 575.98px) {
     .lnl-extras-table .lnl-num { width: 5rem; white-space: normal; }
     .lnl-extras-table .lnl-qty { width: 100%; }
@@ -2094,7 +2149,7 @@ textarea[aria-invalid="true"] + .EasyMDEContainer > :is(.editor-toolbar, .CodeMi
     .lnl-facts-table > tbody > tr > td.lnl-num:not(:last-child) { width: 3.5rem; }
 }
 
-/* Crew wanted: one line per wanted job, its note box folded under "I'm interested", where the one blue button is. */
+/* Crew wanted: one line per wanted job, its note box folded under "I'm interested", where the one main button is. */
 .lnl-openings { margin: 0; padding: 0 var(--bs-card-spacer-x); list-style: none; }
 .lnl-opening { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .6rem 0; }
 .lnl-opening + .lnl-opening { border-top: var(--bs-border-width) solid var(--bs-border-color); }
@@ -2469,7 +2524,7 @@ input.form-select::placeholder { color: var(--bs-secondary-color); }  /* crispy 
 }
 button.lnl-pull-tick { cursor: pointer; }
 .lnl-pull-tick > .bi { flex: 0 0 auto; font-size: var(--lnl-fs-section); color: var(--bs-secondary-color); }
-.lnl-pull-item.is-pulled .lnl-pull-tick > .bi { color: var(--bs-primary); }
+.lnl-pull-item.is-pulled .lnl-pull-tick > .bi { color: var(--lnl-main-edge); }
 .lnl-pull-what { flex: 1 1 auto; min-width: 0; }
 .lnl-pull-what .lnl-row-meta { display: block; }
 .lnl-pull-n { font-weight: 600; font-variant-numeric: tabular-nums; }
