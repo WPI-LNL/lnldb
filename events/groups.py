@@ -86,6 +86,8 @@ def join(event, group, user, keep_place=False, take_crew=True):
         raise Refused("%s is closed. Reopen it first." % event.event_name)
     elif event.group_id and is_billed(event):
         raise Refused("%s is on its group's bill." % event.event_name)
+    elif event.group_id and event.group.one_survey and event.group.survey_sent:
+        event.survey_sent = True  # its requester was asked with the group, so the survey job leaves it alone
     event.group = group
     event.billed_in_bulk = bool(group is not None and event.kind.billable and not group.lnl_own)
     event.save()
@@ -96,7 +98,7 @@ def join(event, group, user, keep_place=False, take_crew=True):
 
 #: What deleting a Group would take with it, so it has to go first: the relation's name in a filter, and the words.
 KEPT_BY = (('positions', 'crew'), ('ccreport', 'a crew chief report'), ('documents', 'a quote or another document'),
-           ('call_options', 'a card in a crew chief call'))
+           ('call_options', 'a card in a crew chief call'), ('attachments', 'a file'), ('pull_list', 'a pull list'))
 
 
 def why_not_delete(group):
@@ -253,6 +255,8 @@ def schedule(events):
     Reads ``occurrences`` (with their location) as the page loaded them."""
     by_day = {}
     for event in events:
+        if event.state in OFF:  # called off: Detail's Events table still has it
+            continue
         parts = [Part(event, part.start, part.end, part.name, part.location) for part in event.occurrences.all()]
         if not parts and not event.time_unknown:
             parts = [Part(event, event.datetime_start, event.datetime_end)]

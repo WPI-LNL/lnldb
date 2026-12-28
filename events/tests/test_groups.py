@@ -307,6 +307,22 @@ class GroupPageTests(ViewTestCase):
         self.assertEqual(copy.attachments.get().link, 'https://example.com/plot')
         self.assertEqual([(line.item, line.pulled) for line in copy.pull_list.all()], [('Truss', False)])
         self.assertEqual(self.group.pull_list.count(), 1)
+        self.group.one_survey = False
+        self.group.save()
+        copy, _ = copying.copy_group(self.group, 364, copying.What(), self.user, 'NSO 2028')
+        self.assertFalse(copy.one_survey)  # unticked on purpose stays unticked
+
+    def test_its_own_files_and_pull_list_keep_it_from_being_deleted(self):
+        from events.groups import why_not_delete
+        self.assertIsNone(why_not_delete(self.group))
+        PullItem.objects.create(group=self.group, item='Truss')
+        self.assertIn('a pull list', why_not_delete(self.group))
+
+    def test_schedule_leaves_out_what_was_called_off(self):
+        from events.groups import schedule
+        kept, off = show('Kept Session'), show('Off Session')
+        off.state = State.CANCELLED
+        self.assertEqual([part.event for day in schedule([kept, off]) for part in day['parts']], [kept])
 
     def test_its_tabs_ask_no_more_as_the_group_grows(self):
         self.allow('event_view_sensitive', 'view_event_billing', 'view_event_reports')

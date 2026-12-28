@@ -804,6 +804,16 @@ class ForgottenTests(Categories, ViewTestCase):
         self.record.refresh_from_db()
         self.assertEqual((self.record.active, self.record.forgot), (False, True))
 
+    def test_someone_slack_cant_find_is_asked_again_when_the_email_fails(self):
+        from accounts.models import UserPreferences
+        from data.jobs import SomeFailed
+        UserPreferences.objects.update_or_create(user=self.user, defaults={'cc_add_subscriptions': ['slack']})
+        with mock.patch('events.tell._email', side_effect=OSError), mock.patch('events.tell.slack', return_value=False):
+            with self.assertRaises(SomeFailed):
+                jobs.close_check_ins()
+        self.record.refresh_from_db()
+        self.assertEqual((self.record.active, self.record.forgot), (True, False))
+
     def test_checking_someone_else_out_names_the_event_once(self):
         LeadFactory.create(crew_chief=self.user, event=self.event)
         theirs = CrewAttendanceRecord.objects.create(user=person(), event=self.event, checkin=self.record.checkin)

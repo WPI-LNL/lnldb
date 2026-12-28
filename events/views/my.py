@@ -28,6 +28,7 @@ from events.crew import chief_event, chiefs_of
 from events.models import CCReport, BaseEvent, Event, EventGroup, Hours, OfficeHour, with_bills
 from events.states import OVER, State
 from events.tell import link_to, tell_exec
+from events.visibility import can_view
 from events.views.flow import hours_bulk_page
 from helpers.revision import set_revision_comment
 from helpers.util import row_id
@@ -272,7 +273,8 @@ def group_survey(request, group_id):
                 request.user.get_full_name() or request.user, group.name, link_to(group)))
         return HttpResponseRedirect(reverse("my:survey-success"))
     return render(request, 'form_crispy_survey.html', {'form': form, 'event': event, 'group': group,
-                                                       'events': surveys.surveyed(group), 'CCSS': 'survey',
+                                                       'events': [each for each in surveys.surveyed(group)
+                                                                  if can_view(request.user, each)], 'CCSS': 'survey',
                                                        'NO_FOOT': True})
 
 

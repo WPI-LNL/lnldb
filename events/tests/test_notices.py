@@ -64,7 +64,8 @@ class NoticeTests(TestCase):
 
     def test_slack_for_those_who_prefer_it(self):
         self.prefer(self.chief, cc_add_subscriptions=['slack'])
-        with mock.patch('slack.api.lookup_user', return_value='U1'), mock.patch('slack.api.slack_post') as post:
+        with mock.patch('slack.api.lookup_user', return_value='U1'), \
+                mock.patch('slack.api.slack_post', return_value={'ok': True}) as post:
             told = self.told(self.event(S.CONFIRMED), S.CANCELLED)
         self.assertEqual([address for address, _ in told], ['helper@example.com', ClubDetails().vp_list_email])
         self.assertIn('has been canceled', post.call_args.kwargs['text'])
@@ -102,6 +103,16 @@ class NoticeTests(TestCase):
                 self.captureOnCommitCallbacks(execute=True):
             crew_row(event=event, person=self.helper, roles=['A1'])
         self.assertEqual([message.to for message in mail.outbox], [['helper@example.com']])
+
+    def test_the_crew_email_not_when_slack_reached_them(self):
+        self.prefer(self.helper, cc_add_subscriptions=['slack'])
+        event = self.event(S.CONFIRMED)
+        with mock.patch('slack.api.lookup_user', return_value='U1'), \
+                mock.patch('slack.api.slack_post', return_value={'ok': True}) as post, \
+                self.captureOnCommitCallbacks(execute=True):
+            crew_row(event=event, person=self.helper, roles=['A1'])
+        post.assert_called()
+        self.assertEqual(mail.outbox, [])
 
     def test_a_missed_check_out_is_asked_by_email_when_both_are_off(self):
         from events.crew import leave_unanswered

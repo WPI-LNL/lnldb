@@ -10,7 +10,7 @@
         <h2 class="lnl-section-title">Crew chiefs</h2>
         {% if not event.closed %}
             {% permission request.user has 'events.assign_positions' of event %}
-                {% if event.state == 'confirmed' and event.kind.needs_crew %}<a class="btn btn-outline-secondary" href="{% url 'events:post-position' event.id %}"><i class="bi bi-megaphone" aria-hidden="true"></i> Post a position</a>{% endif %}
+                {% if event.state == 'confirmed' and event.kind.needs_crew and not event.over %}<a class="btn btn-outline-secondary" href="{% url 'events:post-position' event.id %}"><i class="bi bi-megaphone" aria-hidden="true"></i> Post a position</a>{% endif %}
                 <a class="btn btn-outline-primary" href="{% url "events:chiefs" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit crew</a>
             {% endpermission %}
         {% endif %}

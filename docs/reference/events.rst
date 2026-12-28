@@ -573,8 +573,8 @@ With ``events.edit_event_groups``, *Take out* on a program's page takes a group,
 group out of the program (``groups.leave_program``); an event in a group goes with its group. *Delete* at the foot of the
 Edit form deletes either level and never an event. A program's groups and events stay, on their own
 (``groups.delete_program``). A group's events are taken out first, as *Take out* on its page does, and stay in its
-program (``groups.delete_group``). A group with a bill, crew, a crew chief report, a quote or a card in a crew chief
-call can't be deleted until those are gone (``groups.why_not_delete``, which the admin's delete shares), and neither
+program (``groups.delete_group``). A group with a bill, crew, a crew chief report, a quote, a card in a crew chief
+call, or files or a pull list of its own can't be deleted until those are gone (``groups.why_not_delete``, which the admin's delete shares), and neither
 can one with a closed event. Both take seeing every event under it.
 
 A group is **reviewed in one step** with its events (``groups.review``). Events still to come are reviewed early, with a

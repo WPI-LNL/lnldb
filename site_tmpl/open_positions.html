@@ -68,8 +68,8 @@
                 {% endfor %}
             </ul>
         </section>
-    {% endwith %}{% empty %}
-        <p class="lnl-empty-state">No positions posted{% if request.GET.projection == 'hide' %} for Event Production{% elif request.GET.projection == 'only' %} for Projection{% endif %}. A crew chief posts a position by leaving its person empty on the event's crew.</p>
+    {% endwith %}{% empty %}{% if not stagehands %}
+        <p class="lnl-empty-state">No positions posted{% if request.GET.projection == 'hide' %} for Event Production{% elif request.GET.projection == 'only' %} for Projection{% endif %}. A crew chief posts one with Post a position on the event's Crew tab.</p>{% endif %}
     {% endfor %}
     {% if stagehands %}
         <section class="lnl-section">

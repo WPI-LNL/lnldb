@@ -152,9 +152,10 @@ def stagehands_wanted(user, projection=None):
     from events.models import projection_filter
     now = timezone.now()
     events = projection_filter(visible_to(user, BaseEvent.objects.filter(
-        Q(datetime_end__gte=now) | Q(occurrences__end__gte=now), state=State.CONFIRMED, wants_stagehands=True)),
+        Q(datetime_end__gte=now) | Q(occurrences__end__gte=now), state=State.CONFIRMED, wants_stagehands=True,
+        kind__checkin_allowed=True)),
         projection).distinct().annotate(
-        signed=Count('signups', distinct=True),
+        signed=Count('signups', filter=still_here('signups__person__'), distinct=True),
         mine=Count('signups', filter=Q(signups__person=user), distinct=True)) \
         .select_related('location', 'kind').order_by('datetime_start')
     return [event for event in events if event.stagehands_wanted is None or event.signed < event.stagehands_wanted]
@@ -180,7 +181,7 @@ class Posting:
 
 
 #: What ``mark_postings`` reads of each event.
-POSTING = (*crew.CHIEFS_AND_SERVICES, ASKING)
+POSTING = (*crew.CHIEFS_AND_SERVICES, ASKING, 'occurrences', 'kind')
 
 
 def mark_postings(user, events):
@@ -189,6 +190,7 @@ def mark_postings(user, events):
     events = list(events)
     prefetch_related_objects(events, *POSTING)
     projection, called = list(Category.objects.filter(is_projection=True)), calls_for(events)
+    now = timezone.now()
     for event in events:
         wanted = [position for position in event.positions.all() if position.is_chief and position.person_id is None]
         asks, missing = called[event.pk], missing_chiefs(event, projection)
@@ -196,7 +198,7 @@ def mark_postings(user, events):
             department.pk for department in missing if department]
         call = call_asking(asks, gaps) if wanted or missing else None
         event.posting = Posting(
-            to_post=to_post(missing, asks), posted=len(wanted),
+            to_post=to_post(missing, asks) if _postable(event, now) else [], posted=len(wanted),
             asked=sum(len(position.interests.all()) for position in wanted), call=call,
             may_post=user.has_perm('events.assign_positions', event))
     return events
@@ -205,8 +207,12 @@ def mark_postings(user, events):
 def may_post(event, department=None):
     """Whether a crew chief an event is missing can be posted, for ``department``: it is confirmed, not over, of a kind
     that needs crew, no call asks for the department, and it has no chief row yet."""
-    return event.state == State.CONFIRMED and event.kind.needs_crew and last_end(event) >= timezone.now() \
-        and department in to_post(missing_chiefs(event), calls_for([event])[event.pk])
+    return _postable(event, timezone.now()) and department in to_post(missing_chiefs(event), calls_for([event])[event.pk])
+
+
+def _postable(event, now):
+    """Whether an event can post what it wants on Crew wanted at all: confirmed, of a kind that needs crew, not over."""
+    return event.state == State.CONFIRMED and event.kind.needs_crew and last_end(event) >= now
 
 
 def missing_chief(event, department=None):

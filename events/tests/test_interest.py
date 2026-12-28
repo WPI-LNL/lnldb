@@ -277,12 +277,30 @@ class InterestTests(ViewTestCase):
         CrewSignup.objects.create(event=self.event, person=self.user)
         found, = interest.stagehands_wanted(self.user)
         self.assertEqual((found.signed, found.mine), (1, 1))
+        gone = CrewSignup.objects.create(event=self.event, person=UserFactory.create(is_active=False))
+        self.assertTrue(interest.stagehands_wanted(self.user))  # a deactivated account counts nowhere
+        gone.delete()
         CrewSignup.objects.create(event=self.event, person=UserFactory.create())
         self.assertFalse(interest.stagehands_wanted(self.user))  # enough signed up
         self.client.post(url, {'wants_stagehands': 'on', 'stagehands_wanted': ''})
         self.assertTrue(interest.stagehands_wanted(self.user))  # any number
+        type(self.event.kind).objects.filter(pk=self.event.kind_id).update(checkin_allowed=False)
+        self.assertFalse(interest.stagehands_wanted(self.user))  # its kind takes no sign-ups now
+        type(self.event.kind).objects.filter(pk=self.event.kind_id).update(checkin_allowed=True)
         self.client.post(url, {})
         self.assertFalse(interest.stagehands_wanted(self.user))  # taken down
+
+    def test_nothing_to_post_once_it_is_over_or_not_confirmed(self):
+        self.lead.delete()
+        sound = Category.objects.create(name='Sound')
+        ServiceInstanceFactory.create(event=self.event, service=ServiceFactory.create(category=sound))
+        posting = lambda: interest.mark_postings(self.user, [type(self.event).objects.get(pk=self.event.pk)])[0].posting
+        self.assertEqual(posting().to_post, [sound])
+        type(self.event).objects.filter(pk=self.event.pk).update(state=State.ACCEPTED)
+        self.assertEqual(posting().to_post, [])
+        type(self.event).objects.filter(pk=self.event.pk).update(
+            state=State.CONFIRMED, datetime_start=timezone.now() - DAY, datetime_end=timezone.now() - DAY / 2)
+        self.assertEqual(posting().to_post, [])
 
     def test_a_copy_is_posted_for_stagehands_only_with_its_crew(self):
         from events import copying

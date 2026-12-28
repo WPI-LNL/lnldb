@@ -304,7 +304,8 @@ class GroupSurveyTests(ViewTestCase):
         self.group = EventGroup.objects.create(name='Spring Weekend', payer=OrgFactory.create())
         self.first = past_event(days=3, group=self.group, contact=self.user)
         self.last = past_event(days=1, group=self.group, contact=self.user)
-        self.other = past_event(days=2, group=self.group, contact=UserFactory.create(email='other@example.com'))
+        self.other = past_event(days=2, group=self.group, contact=UserFactory.create(email='other@example.com'),
+                                event_name='Spring Concert')
 
     def test_one_survey_to_each_requester_once_all_are_over(self):
         self.assertFalse(surveys.due().exists())  # none of its events on their own
@@ -335,6 +336,21 @@ class GroupSurveyTests(ViewTestCase):
         # Someone with nothing to do with it, and no link, may not answer
         self.client.force_login(UserFactory.create(is_superuser=False))
         self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_taken_out_after_the_groups_survey_it_is_not_asked_again(self):
+        from events.groups import join
+        EventGroup.objects.filter(pk=self.group.pk).update(survey_sent=True)
+        join(Event2019.objects.get(pk=self.first.pk), None, self.user)
+        self.assertFalse(surveys.due().exists())
+
+    def test_the_page_names_only_the_events_they_can_see(self):
+        from events.visibility import can_view
+        page = self.client.get(reverse('my:group-survey', args=[self.group.pk]))
+        self.assertEqual([each.pk for each in page.context['events']],
+                         [each.pk for each in surveys.surveyed(self.group) if can_view(self.user, each)])
+        with mock.patch('events.views.my.can_view', side_effect=lambda user, event: event.pk != self.other.pk):
+            page = self.client.get(reverse('my:group-survey', args=[self.group.pk]))
+        self.assertNotContains(page, self.other.event_name)
 
     def test_a_requester_already_surveyed_is_not_asked_again(self):
         Event2019.objects.filter(pk=self.first.pk).update(survey_sent=True)

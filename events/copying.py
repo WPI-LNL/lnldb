@@ -265,6 +265,7 @@ def copy_group(group, days, what, user, name):
     """A copy of a group and its events, ``days`` later."""
     with transaction.atomic():
         copy = EventGroup.objects.create(name=name, program=group.program, payer=group.payer, lnl_own=group.lnl_own,
+                                         one_survey=group.one_survey,
                                          location=group.location, notes=group.notes if what.notes else '')
         copy_picture(group, copy)
         if what.files:  # the group's own files and pull list, unticked

@@ -68,6 +68,8 @@ class EntryTests(TestCase):
         rules.invite_merge_hours = 2
         rules.save()
         self.assertEqual(len(self.times()), 3)
+        uids = [entry.cal_guid() for entry in invites.entries(self.person, self.event)]
+        self.assertEqual(len(set(uids)), 3)  # two on one day each keep their own
 
     def test_a_show_past_midnight_stays_one_entry(self):
         late = Event2019Factory.create(datetime_start=day(10, 20), datetime_end=day(11, 1))
@@ -198,6 +200,16 @@ class JobTests(TestCase):
         self.run_job()
         BaseEvent.objects.filter(pk=self.event.pk).update(datetime_start=day(12, 19), datetime_end=day(12, 22))
         self.assertEqual(sorted(subject.split(':')[0] for subject, _ in self.run_job()[1]), ['Calendar', 'Canceled'])
+
+    def test_two_entries_on_one_day_are_both_sent(self):
+        EventOccurrence.objects.create(event=self.event, name='Sound check', start=day(10, 9), end=day(10, 10))
+        self.assertEqual(len(self.run_job()[1]), 2)
+
+    def test_someone_whose_address_was_taken_off_is_canceled_without_an_email(self):
+        self.run_job()
+        type(self.person).objects.filter(pk=self.person.pk).update(email='')
+        self.assertEqual(self.run_job(), (1, []))
+        self.assertTrue(CrewInvite.objects.get(person=self.person).canceled)
 
     def test_a_deleted_event_still_cancels(self):
         self.run_job()

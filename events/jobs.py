@@ -159,8 +159,8 @@ def close_check_ins():
             return leave_unanswered(record, tell_now)
         except Exception:
             # Not asked, so it is still to do. Slack is sent even when the email fails, so someone who wants both has been
-            # asked, and isn't asked again every 15 minutes.
-            if 'slack' not in ways(record.user):
+            # asked, and isn't asked again every 15 minutes. For Slack alone, a failure is the email sent when Slack failed.
+            if set(ways(record.user)) != {'email', 'slack'}:
                 CrewAttendanceRecord.objects.filter(pk=record.pk).update(active=True, forgot=False)
             raise
 

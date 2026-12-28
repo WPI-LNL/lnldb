@@ -71,6 +71,7 @@ class Entry:
     notes: list = field(default_factory=list)
     sequence: int = 0
     kind: str = 'crew'
+    nth: int = 1
 
     @property
     def until(self):
@@ -120,8 +121,10 @@ class Entry:
         return self.event.cal_link()
 
     def cal_guid(self):
-        """One a calendar keeps per person, event and day, so a later invite for the same day replaces it."""
-        return '%s-%d-%d-%s@lnldb' % (self.kind, self.event.pk, self.person.pk, self.day.strftime('%Y%m%d'))
+        """One a calendar keeps per person, event and day, so a later invite for the same day replaces it. A second
+        entry on one day is numbered (``nth``), or the job would keep only one of them."""
+        return '%s-%d-%d-%s%s@lnldb' % (self.kind, self.event.pk, self.person.pk, self.day.strftime('%Y%m%d'),
+                                        '-%d' % self.nth if self.nth > 1 else '')
 
 
 def _when(piece):
@@ -185,8 +188,11 @@ def _built(person, event, title, parts, whole, kind, long_note):
         else:
             pieces.append(window)
     found += _merged(event, person, title, sorted(pieces, key=lambda p: p.start), rules.invite_merge_hours * HOUR)
-    for entry in found:
+    on_day = defaultdict(int)
+    for entry in sorted(found, key=lambda entry: (entry.day, not entry.all_day)):
         entry.kind = kind
+        on_day[entry.day] += 1
+        entry.nth = on_day[entry.day]
     return found
 
 
@@ -283,7 +289,7 @@ def _change(entry, record, quiet=False):
     """Send one entry, an update of it or its cancellation, then record it, so a failed email is tried again next
     run."""
     if entry is None:
-        if not quiet:
+        if not quiet and record.person.email:  # an address taken off since can't be told, but the record still closes
             _email(record.person, Sent(record, record.sequence + 1), 'Canceled', cancel=True)
         record.sequence += 1
         record.canceled = True
