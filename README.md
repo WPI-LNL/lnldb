@@ -59,6 +59,8 @@ uv venv --python 3.12
 uv pip sync requirements.txt
 ```
 
+Run `uv pip sync requirements.txt` again whenever a pull changes `requirements.txt`. It installs what is new and removes what the project no longer uses.
+
 Then activate it. Do this in every new terminal before running anything else:
 
 - **Windows:** `.venv\Scripts\activate`
@@ -124,11 +126,28 @@ python manage.py test --parallel 16 --keepdb
 - New code comes with tests. GitHub runs the whole suite only for `master` and pull requests into it, so run it yourself first.
 - Add an app name (`python manage.py test finance ...`) to run one app's tests.
 - `--keepdb` keeps the test database in `default.sqlite3` so later runs skip about a minute of migrations. Delete that file after switching to a branch with fewer or different migrations.
-- On Windows, three tests always fail: two in `pdfs` (WeasyPrint) and one in `accounts` (path separators). Compare against a clean checkout before blaming your change.
+- On Windows, one test always fails, in `accounts` (path separators), and the tests that read a PDF WeasyPrint drew are skipped. Compare against a clean checkout before blaming your change.
 
 ### PDFs and WeasyPrint
 
-Invoices are drawn by WeasyPrint, which needs the Cairo and Pango libraries. Most Linux desktops have them, macOS gets them with `brew install pango`, and on Ubuntu run `sudo apt-get install libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0`. Most Windows machines don't have them, and the site loads WeasyPrint when it starts. Nearly all the tests mock the PDF writer, so without it only the two in `pdfs` above fail. CI is the one place real PDFs get drawn.
+Every PDF (bills, quotes, invoices and SGA's report forms) is drawn by WeasyPrint, which uv installs with the rest. It also needs the Cairo, Pango and GDK-PixBuf libraries from your system. We are held at WeasyPrint 52.5, so follow these steps rather than the newest WeasyPrint docs (the [52.5 install page](https://doc.courtbouillon.org/weasyprint/v52.5/install.html) has the rest).
+
+- **macOS:** `brew install cairo pango gdk-pixbuf libffi`. If it then says "Cannot load default config file", run `brew uninstall fontconfig` and `brew install fontconfig`.
+- **Ubuntu and Debian:** `sudo apt-get install libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf2.0-0 libffi-dev shared-mime-info`
+- **Fedora:** `sudo dnf install cairo pango gdk-pixbuf2 libffi-devel`
+- **Arch:** `sudo pacman -S cairo pango gdk-pixbuf2 libffi`
+- **Windows:** WeasyPrint finds the libraries through GTK, which must be 64-bit like your Python (`python --version --version` says which).
+  1. Install the GTK3 runtime with the `gtk3-runtime-...-ts-win64.exe` installer from [GTK for Windows Runtime Environment Installer](https://github.com/tschoonj/GTK-for-Windows-Runtime-Environment-Installer/releases). Or, in MSYS2, run `pacman -S mingw-w64-x86_64-gtk3`.
+  2. Put its `bin` folder at the **front** of your `PATH`: `C:\Program Files\GTK3-Runtime Win64\bin` for the installer, or `C:\msys64\mingw64\bin` for MSYS2. The installer's own checkbox adds it at the end, where an older GTK that another program put on `PATH` wins.
+  3. Open a new terminal. If WeasyPrint still says `dlopen() failed to load a library: cairo`, run `where libcairo-2.dll`: the first line must be the folder from step 2.
+
+Check that it works, with your virtual environment active:
+
+```
+python -c "from weasyprint import HTML; HTML(string='<p>LNL</p>').write_pdf('check.pdf'); print('WeasyPrint works')"
+```
+
+Without these libraries the test suite still passes: nearly all the tests mock the PDF writer, and the few that read a drawn PDF are skipped. You just can't open a PDF locally. Don't switch a PDF to another engine to get round that. CI is the one place real PDFs are sure to be drawn.
 
 ### Checking pages and migrations
 
