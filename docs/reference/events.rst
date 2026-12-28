@@ -329,10 +329,11 @@ department on an event now over, their valid trainings, and what else they are o
 person's whole answer. Someone who can't see every event finds there only the cards members see. *All calls* shows AVPs the closed calls too, with a link to their answers. Home's *Crew wanted*
 section, in the Vice President's block, counts the answers to each open call above its rows. *Make crew chief*
 (``calls.give``, which takes ``events.assign_positions``, on the event for an event) makes one of those who ticked it
-crew chief of that department with its role: it fills a wanted chief row in the department if there is one, and someone
+crew chief of that department with its role: it fills the wanted chief row with that role, or with none, if there is one, and someone
 already in the department keeps their row, made chief (``interest.assign``). On a group it goes on the group's crew,
 which copies to each of its events, so it takes seeing them all. A deactivated person's answer is kept but not shown or counted. Someone who can't be a crew chief is refused, and an event that isn't confirmed
-warns. Nobody is told unless *Tell them now* is ticked, which sends the usual crew notice; exec tells people.
+warns. Nobody is told unless *Tell them now* is ticked, which sends the usual crew notice,
+also to someone already on the crew; exec tells people.
 
 **GBM slides** (``events/decks.py``, ``docs/plans/gbm-slides.md``) are decks for each general body meeting, under
 Events, *Slides*. Exec (``events.make_slide_decks``, the Officer group) makes a deck, its title starting as the next

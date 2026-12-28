@@ -1,8 +1,46 @@
 # Deep review, fifth pass (2026-12-27)
 
-Status: **under way.** Asked for by the maintainer: everything added since the fourth pass (`deep-review-2026-12-24-2.md`), which ended at 6c4f0dde. On `deep-review-2026-12-27`, off `claudes-plan` at 4560ef0b (the same as GitHub's when it began). Older code was read for context and fixed only where the new code broke it or shares its fault.
+Status: **done**, waiting for the maintainer. Asked for by the maintainer: everything added since the fourth pass (`deep-review-2026-12-24-2.md`), which ended at 6c4f0dde. On `deep-review-2026-12-27`, off `claudes-plan` at 4560ef0b (the same as GitHub's when it began). Older code was read for context and fixed only where the new code broke it or shares its fault.
 
-Security findings are in `deep-review-2026-12-27-private.md`, which git does not track.
+Security findings are in `deep-review-2026-12-27-private.md`, which git does not track. Read it first.
+
+## Summary
+
+- **Covered:** everything added since the fourth pass, in six sweeps: crew chief calls and slides, events, finance, analytics, people, meetings, projection, the admin and the shared pieces. `claudes-plan` and `ui-fixes` were merged in as they moved on, and the workorder PDFs were taken out afterwards, as asked.
+- **Most serious, all fixed:** saves that overwrote what someone else had just saved, on a dozen forms; two people taking one crew spot at once; a moved meeting whose old invites nobody was told about; calls that asked the database some 200 to 470 times.
+- **Tests:** 5,719 on SQLite, with only the three that always fail on Windows, against 5,660 at the start.
+- **MariaDB 10.5:** the new migrations go forward, back and forward on an empty database and on a copy of production. The whole suite ran there in sweep 6, before `ui-fixes` and the workorder removal, and found no fault in the site.
+- **Not checked:** an invoice drawn for real (WeasyPrint doesn't run here), a real email in Outlook, an iPhone, real slow wifi, and the packages against a list of known problems.
+
+## Before merging
+
+- **Migrations** to apply, up to access 0024, accounts 0041, analytics 0012, data 0042, emails 0012, events 0115, finance 0032, meetings 0014 and projection 0021. Nine change tables and rows in one file, so on MariaDB one that fails halfway needs a restore: access 0023, accounts 0039, data 0032, events 0105 (category purpose) and 0107, finance 0027, meetings 0012 and 0013, projection 0020. They passed on the copy. Rolling back leaves officers a few permissions.
+- **No new package.** The server needs nothing new.
+- **People will notice:**
+  - Workorder PDFs are gone, and a client's *My workorders* is *My requests*.
+  - Slides downloaded before this are marked as changed once.
+  - A picture for an event, group or slide has to be a JPEG, PNG, WebP or GIF.
+  - A group's card and slide leave out its events members can't see yet, and tell exec.
+  - A CSV of one table has a *Section* column.
+- **Help pictures to take again:** `meetings/email-list.png`, `meetings/email-form.png`, `bulk-films.png`, and any that show a blue main button.
+- **CI** runs only for `master` and `dev`, so it hasn't seen this. Dependabot aims at `dev`, which is gone.
+
+## Questions
+
+Each says what it does until answered.
+
+1. **What officers may do differs between the fixture and the migrations.** `groups.json` gives Officer `auth.change_group` and `accounts.delete_user`, and a few small ones to ATD, Away and Inactive, that no migration gives. *Recommended:* take `delete_user` out of the fixture, and give the rest by a migration. Now: as it was.
+2. **A projection license counts as expired on its last day.** Trainings and card access count the last day as valid. *Recommended:* the same for a license. Now: as it was.
+3. **May members tick a canceled event in a call?** *Recommended:* no. Now: they can, and the card says *Canceled*.
+4. **AVPs reach the answers of closed calls** through *All calls*. They could already read them, with no link. *Recommended:* keep.
+5. **The next GBM is found by the meeting type's name, "General"** (`GENERAL_MEETING` in `events/decks.py`). Renaming the type breaks it. *Recommended:* a tick on the meeting type.
+6. **What AVPs may do with bills and closing isn't written down.** The database gives it, no document says so. *Recommended:* keep and write it down.
+7. **Markdown pictures have no limit per person,** and Inactive and Away members may upload. *Recommended:* officers can take them down, so leave it.
+8. **Home's *To do after your events* has no oldest date.** *Recommended:* leave.
+9. **Taking a choice out of a question's list drops it from an answer when the member next edits it.** *Recommended:* leave.
+10. **"Crew chief N times before" counts events the reader can't see,** as a number only. *Recommended:* leave.
+11. **Two finance tests use names close to real ones** (*SocComm*, *Amazon Capital Services*). *Recommended:* invent others.
+12. **`analytics/CLAUDE.md` says two things that are no longer so:** when *Crew*, *Services* and *Money* read their events, and which price lists *Prices across lists* shows. *Recommended:* correct both.
 
 ## How it is run
 
@@ -11,14 +49,15 @@ Six readers, one for each part of the code, in every sweep: crew chief calls, sl
 ## Progress
 
 - Baseline (d9434e8b): 5,660 tests, with only the three that always fail on Windows (two need WeasyPrint, one is about path separators). `flake8 --select F,E722` and `makemigrations --check` clean.
-- Sweep 1, UI: done. 5,669 tests, the same three failing. No migration.
-- Sweep 2, speed: done. 5,679 tests, the same three failing. No migration. Measured on SQLite only.
-- Sweep 3, structure: done. 5,679 tests, the same three failing. No migration.
-- Sweep 4, documentation: done. 5,679 tests, the same three failing. The docs build with no warnings. No migration.
+- Sweep 1, UI (2987973f): done. 5,669 tests, the same three failing. No migration.
+- Sweep 2, speed (4f350aee): done. 5,679 tests, the same three failing. No migration. Measured on SQLite only.
+- Sweep 3, structure (094849f0): done. 5,679 tests, the same three failing. No migration.
+- Sweep 4, documentation (90230bac): done. 5,679 tests, the same three failing. The docs build with no warnings. No migration.
 - `claudes-plan` merged in again after sweep 4: Phases 5 and 6 of crew chief calls. Six files conflicted; both sides are kept.
-- Sweep 5, security and permissions: done. 5,690 tests, the same three failing. No migration. Details are in the private file.
+- Sweep 5, security and permissions (c3560051): done. 5,690 tests, the same three failing. No migration. Details are in the private file.
 - `claudes-plan` merged in after sweep 5: physical temp IDs.
-- Sweep 6, everything else: done. 5,721 tests on SQLite, the same three failing. On MariaDB 10.5 the new migrations go forward, back and forward on an empty database and on a copy of production, and the whole suite found no fault in the site: what fails there are tests that expect row number 1, SQLite's quotes or names longer than their column.
+- Sweep 6, everything else (6ebb16fb): done. 5,721 tests on SQLite, the same three failing. On MariaDB 10.5 the new migrations go forward, back and forward on an empty database and on a copy of production, and the whole suite found no fault in the site: what fails there are tests that expect row number 1, SQLite's quotes or names longer than their column.
+- `claudes-plan` and `ui-fixes` (gold main buttons) merged in, then the workorder PDFs removed (02799507) and four fresh readers over all of it: 5,719 tests, the same three failing.
 
 ## Fixed
 
@@ -122,3 +161,24 @@ Every new or changed route was asked as each kind of person, from signed out to 
 - **PDFs and the workbook:** pictures are found wherever the site was started from, and a client's name with `~`, `*` or `?` finds its own type.
 - **Page numbers under a list** are boxes of one height, on the site and in the admin.
 - **Tests** that would have begun to fail during 2027 no longer depend on today's date.
+
+### After the sweeps
+
+- **Workorder PDFs removed** (02799507), on the maintainer's word: the buttons, *Get workorders*, the attachments on crew emails and report reminders, and the code, templates and tests only they used. The survey's old answers about the workorder form stay. *Select for PDF* on an event list makes only bills now, so only those who may see bills are offered it.
+- **Four fresh readers** then went over the whole difference from 6c4f0dde, merges and removal included. What they found is fixed:
+  - *Make crew chief* on a group left its wanted row open on every day. With two wanted rows in one department it could fill the wrong one.
+  - *Tell them now* told nobody when the person was already on the crew, and said nothing about it.
+  - A call's choice moved to another department kept the ticks for the old one. It asks first and drops them. A page that asks first also says that a picture has to be chosen again.
+  - Analytics stopped counting a canceled event as canceled once its costs were billed.
+  - A kept *Event activity* says whether it counts events or money.
+  - A report stopped saving itself after a stopped *Send*. The event form drew the login page inside itself once someone was signed out. The search list reopened after it was closed. The calendar and the draft now give up after 20 seconds and say so.
+
+## Left alone
+
+- *Make crew chief* leaves a day's wanted row open when the person already has a row in that department on that day only.
+- The client details, the letter preview and the search have no time limit of their own: a stalled one waits for the browser's.
+- *Close without books* on an event's page takes no lock, so two people pressing it at once both go through. Nothing is counted twice.
+- An old-style bill can print `-$0.00`, and the text version of the billing digest has no link to the event.
+- Two tables with one title merge in a kept report's copy.
+- About 20 test uploads are never closed, which only warns.
+- More under sweeps 2 and 3.

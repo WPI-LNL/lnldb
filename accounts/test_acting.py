@@ -34,6 +34,18 @@ class ActingTests(ViewTestCase):
         self.client.post(reverse('accounts:local:logout'))
         self.assertEqual(self.log()[1:], [(self.boss, self.member, ENDED)])
 
+    def test_logging_out_works_once_the_person_is_deactivated_or_deleted(self):
+        for gone, logged in ((lambda: type(self.member).objects.filter(pk=self.member.pk).update(is_active=False), 1),
+                             (lambda: self.member.delete(), 0)):
+            self.client.force_login(self.boss)
+            self.act_as(self.member)
+            LogEntry.objects.all().delete()
+            gone()
+            self.assertOk(self.client.post(reverse('accounts:local:logout')))
+            self.assertNotIn('hijack_history', self.client.session)
+            self.assertEqual(LogEntry.objects.filter(change_message=ENDED).count(), logged)
+            type(self.member).objects.filter(pk=self.member.pk).update(is_active=True)
+
     def test_a_plain_login_and_logout_is_not_logged(self):
         self.client.post(reverse('accounts:local:logout'))
         self.assertEqual(self.log(), [])

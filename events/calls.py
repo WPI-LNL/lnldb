@@ -345,9 +345,18 @@ def holders(choice):
             and any(area.category_id == choice.department_id for area in row.areas.all())]
 
 
+def _wanted_row(crew_of, choice):
+    """The wanted chief row that a choice fills on an event's or a group's crew: one with its role, else one with none.
+    One for another role stays wanted, unless the choice has no role. Locked, so two people can't both fill it."""
+    rows = crew_of.positions.select_for_update().filter(tier=Position.CHIEF, person__isnull=True,
+                                                        areas__category=choice.department)
+    return rows.filter(role=choice.role).first() or rows.filter(role='').first() or (
+        None if choice.role else rows.first())
+
+
 def give(choice, person, tell=False):
     """Make someone crew chief of a choice's department, with its role, on the event or on the group's crew (which
-    copies to each of its events). A wanted chief row in that department is filled first, and someone already in the
+    copies to each of its events). A wanted chief row for it (``_wanted_row``) is filled first, and someone already in the
     department keeps their row, made chief (``interest.assign``). Nobody is told unless ``tell``: exec tells people
     (C9, C27). Refused for someone who can't be a crew chief."""
     if not crew.may_be_chief(person):
@@ -356,8 +365,7 @@ def give(choice, person, tell=False):
     with transaction.atomic():
         if option.event_id:
             event = item_of(option)
-            row = event.positions.filter(tier=Position.CHIEF, person__isnull=True,
-                                         areas__category=choice.department).first()
+            row = _wanted_row(event, choice)
             if row is None:
                 row = Position.objects.create(event=event, tier=Position.CHIEF, role=choice.role)
                 crew.set_area(row, choice.department)
@@ -366,16 +374,19 @@ def give(choice, person, tell=False):
             row.told_with_group = not tell  # what the crew notice reads to stay quiet
             return interest.assign(row, person)
         group = option.group
-        row = group.positions.filter(person=person, areas__category=choice.department).first()
-        new = row is None
-        if new:
-            row = Position(group=group, person=person, role=choice.role)
+        wanted = _wanted_row(group, choice)
+        theirs = group.positions.filter(person=person, areas__category=choice.department).first()
+        row = theirs or wanted or Position(group=group)
+        new, old_person, row.person = row.pk is None, row.person, person
         row.tier = Position.CHIEF
         row.role = row.role or choice.role
         row.told_with_group = not tell
         row.save()
-        crew.set_area(row, choice.department)
-        crew.save_group_position(row, old_person=None if new else person, new=new)
+        if new:
+            crew.set_area(row, choice.department)
+        crew.save_group_position(row, old_person=old_person, new=new)
+        if theirs and wanted:
+            crew.drop_group_position(wanted)
         return row
 
 

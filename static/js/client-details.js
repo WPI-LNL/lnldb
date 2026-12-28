@@ -24,7 +24,8 @@ document.addEventListener('DOMContentLoaded', function () {
         box.setAttribute('aria-busy', 'true');
         fetch(box.dataset.url + '?' + query, {credentials: 'same-origin'})
             .then(function (response) {
-                if (!response.ok) throw new Error(response.status);
+                // A redirect is the login page, once they are signed out. It would break the form it is drawn in.
+                if (!response.ok || response.redirected) throw new Error(response.status);
                 return response.text();
             })
             .catch(function () { return '<p class="lnl-section-note">Couldn\'t load what is on file.</p>'; })

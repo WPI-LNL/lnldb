@@ -15,11 +15,11 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 - **No role-specific permissions.** Permissions go on the Officer group; there are no per-officer groups such as Treasurer.
 
 ## Where it stands (2026-12-27)
-- `claudes-plan` has everything on `master` and over 600 commits more, with 275 new migrations.
-- The last whole test run was on Windows and SQLite, 2026-12-27: 5,679 tests, with only the failures that machine always has. The whole suite last ran on MariaDB on 2026-12-25, in the fourth deep review.
+- `claudes-plan` has everything on `master` and over 600 commits more, with 280 new migrations.
+- The last whole test run was on Windows and SQLite, 2026-12-27: 5,719 tests, with only the failures that machine always has. The whole suite last ran on MariaDB on 2026-12-27, in the fifth deep review, before the workorder PDFs were removed.
 - CI has never run on `claudes-plan`. Its last passing run was on the `finance` branch, 2026-12-09. It runs only for `master` and `dev`, or a pull request into one.
 - Nothing has been tried on a server. The backup and restore were rehearsed on a laptop.
-- Four deep reviews, two bug sweeps, a speed pass and a design review are done. Nearly every question they asked is answered. What is left is under *For the other developer* in `maintainer-answers.md`.
+- Five deep reviews, two bug sweeps, a speed pass and a design review are done. Nearly every question they asked is answered. What is left is under *For the other developer* in `maintainer-answers.md`.
 - The packages in the lock have the fixes for GitHub's alerts, which are about `master`, but for docutils, which only building the docs uses.
 
 ## 1. Finish the code
@@ -27,7 +27,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 - [ ] **Check that it replaces the work done by hand:** the crew chief interest form in Qualtrics, and the weekly event slides.
 - [ ] **Decide whether calendar invites for crew chiefs come before the deploy or after.** They are only planned, with eight questions (`crew-invites.md`).
 - [ ] **No more features** now that it is in. What comes after is fixing, cleaning up and documenting.
-- [ ] **One review of what is new** since the fourth deep review and the design review: `cc-interest`, the analytics work of 2026-12-27 and the statements. The rest has been gone over. Use the `ui-pass` skill for the pages. The analytics work and the statements were reviewed on 2026-12-27. The fifth deep review, over everything since the fourth, is under way (`deep-review-2026-12-27.md`).
+- [ ] **One review of what is new** since the fourth deep review and the design review: `cc-interest`, the analytics work of 2026-12-27 and the statements. The rest has been gone over. Use the `ui-pass` skill for the pages. The analytics work and the statements were reviewed on 2026-12-27. The fifth deep review, over everything since the fourth, is done and its questions wait for the maintainer (`deep-review-2026-12-27.md`).
 - [ ] **Clean up what is left** (the maintainer's list, 2026-12-27):
   - Notifications: the words in emails and Slack, and how the settings work across the site.
   - The wording on *Open positions*.

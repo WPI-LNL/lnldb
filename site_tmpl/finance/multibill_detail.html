@@ -20,7 +20,7 @@
         <a href="{% url 'finance:multibill-isd' bill.pk %}?next={{ request.path|urlencode }}" class="btn btn-primary">Record ISD</a>
     {% endif %}
     {% if not has_closed_events and not bill.date_paid %}
-        {# Blue only when Record ISD beside it isn't. #}
+        {# Gold only when Record ISD beside it isn't. #}
         <a href="{% url 'finance:multibill-paid' bill.pk %}" class="btn {% if can_change and bill.worktag_charged and not bill.isd_number %}btn-outline-secondary{% else %}btn-primary{% endif %}">Mark paid…</a>
     {% endif %}
     {% if can_change %}

@@ -10,14 +10,17 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from events import calls, crew
+from events import calls, crew, interest
 from events.forms import (CallAnswerForm, CallChoiceFormSet, CallOptionForm, CallQuestionFormSet, CrewCallForm,
                           OptionQuestionFormSet)
 from events.models import CallAnswer, CallChoice, CallOption, CrewCall
+from events.signals import tell_group_member
 from events.states import AGREED, OFF
+from events.tell import link_to, tell
 from events.visibility import LISTED
 from helpers.challenges import still_here
 from helpers.revision import set_revision_comment
+from helpers.util import row_id, row_ids
 
 MAKES = calls.MAKES
 #: How many events the page to add them lists, the soonest first. The rest are found by name.
@@ -61,12 +64,19 @@ def call(request, id):
         'answers': item.answers.filter(still_here('person__')).count()})
 
 
+def _moved(formset):
+    """The saved choices that a save gives to another department: a tick was for the old one, so it doesn't carry over."""
+    return [form.instance for form in formset.forms if form not in formset.deleted_forms and form.instance.pk
+            and 'department' in form.changed_data and isinstance(form.instance, CallChoice)]
+
+
 def _losing(request, *formsets):
-    """What members answered to the lines a save removes, for the page to ask about first: a sentence for each line, and
+    """What members answered to the lines a save removes or gives to another department, for the page to ask about first: a sentence for each line, and
     their keys, which its button sends back. Nothing once that button was pressed for the same lines. A deactivated
     person's answer counts here, since it would be deleted too."""
     found = {}
-    for line in (form.instance for formset in formsets for form in formset.deleted_forms if form.instance.pk):
+    gone = [form.instance for formset in formsets for form in formset.deleted_forms if form.instance.pk]
+    for line in gone + [CallChoice.objects.get(pk=line.pk) for formset in formsets for line in _moved(formset)]:
         ticks = isinstance(line, CallChoice)
         count = line.answers.count() if ticks else line.replies.exclude(text='').count()
         if count:
@@ -104,9 +114,9 @@ def call_add(request, id):
     if request.method == 'POST':
         added = []
         with transaction.atomic():
-            for event in events.filter(pk__in=request.POST.getlist('events')):
+            for event in events.filter(pk__in=row_ids(request.POST.getlist('events'))):
                 added.append(calls.add(item, event=event))
-            for group in group_choices.filter(pk__in=request.POST.getlist('groups')):
+            for group in group_choices.filter(pk__in=row_ids(request.POST.getlist('groups'))):
                 added.append(calls.add(item, group=group))
         if added:
             messages.info(request, "Added %d. Check each card's departments and services." % len(added))
@@ -137,6 +147,8 @@ def option_edit(request, id):
         if not losing:
             with transaction.atomic():
                 form.save()
+                for choice in _moved(choices):
+                    choice.answers.clear()
                 choices.save()
                 questions.save()
             return HttpResponseRedirect(option.call.get_absolute_url() + '#option-%d' % option.pk)
@@ -241,7 +253,7 @@ def answers(request, id):
     people, by_choice = calls.results(item, options)
     if request.method == 'POST':
         choice = get_object_or_404(CallChoice.objects.select_related('option__event', 'option__group'),
-                                   pk=request.POST.get('choice'), option__call=item,
+                                   pk=row_id(request.POST.get('choice')), option__call=item,
                                    option__in=options)
         if not _may_give(request.user, next(option for option in options if option.pk == choice.option_id)):
             raise PermissionDenied
@@ -252,9 +264,19 @@ def answers(request, id):
         else:
             try:
                 set_revision_comment('%s is crew chief, %s, from %s' % (person, choice, item), None)
-                calls.give(choice, person, tell=bool(request.POST.get('tell')))
+                item_of = calls.item_of(choice.option)
+                tells = bool(request.POST.get('tell')) and not getattr(item_of, 'is_test', False)
+                on_it = item_of.positions.filter(person=person).exists()
+                row = calls.give(choice, person, tell=tells)
+                if tells and on_it:  # the notice of a crew row (events/signals.py) skips someone on the crew already
+                    if choice.option.group_id:
+                        tell_group_member(row, item_of)
+                    else:
+                        job = interest.describe(row)
+                        tell([person], '%s for %s' % (job, item_of),
+                             "You are %s for %s.\n\n%s" % (job, item_of, link_to(item_of)))
                 messages.success(request, "%s is crew chief, %s, for %s.%s" % (
-                    person, choice, choice.option, '' if request.POST.get('tell') else " Nobody has been told."))
+                    person, choice, choice.option, '' if tells else " Nobody has been told."))
                 states = {each.state for each in calls.events_of(choice.option)}
                 if states <= set(OFF):
                     messages.warning(request, "%s is canceled." % choice.option)

@@ -413,6 +413,13 @@ class PageTests(PageShows, ViewTestCase):
         names = [row.cells['client'] for row in self.get('sga', fy='2027').context['report'].sections[0].rows]
         self.assertEqual(names, [self.student.name, "Events you can't see"])
 
+    def test_a_kept_event_activity_says_what_it_counts(self):
+        from analytics.models import KeptReport
+        self.allow('view_analytics')
+        for measure, words in (('events', 'How many'), ('value', 'Service value')):
+            self.client.post(reverse('analytics:keep', args=['activity']) + '?measure=' + measure)
+            self.assertTrue(KeptReport.objects.latest('pk').period.endswith(', ' + words))
+
     def test_a_report_can_be_kept_as_it_stands_and_only_read_by_whoever_saw_as_much(self):
         from analytics.models import KeptReport
         address = reverse('analytics:keep', args=['events']) + '?fy=2027&type=student_org'

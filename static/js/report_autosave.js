@@ -56,7 +56,11 @@
             data.append('csrfmiddlewaretoken', form.querySelector('[name="csrfmiddlewaretoken"]').value);
             data.append('autosave', '1');
             data.append('report', now);
-            fetch(window.location.href, {method: 'POST', body: data, credentials: 'same-origin'}).then(function (answer) {
+            fetch(window.location.href, {
+                method: 'POST', body: data, credentials: 'same-origin',
+                // A line that has gone quiet counts as failed, so the page says the draft isn't saved
+                signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined
+            }).then(function (answer) {
                 if (!answer.ok || answer.redirected) { throw new Error(); }
                 saved = now;
                 say('Draft saved at ' + at(Date.now()) + '. Only you can see it until you send it.');
@@ -124,6 +128,7 @@
 
         function save() { return mode() === 'server' ? saveToServer() : keepHere(); }
         function changed() {
+            leaving = false;  // still typing: the send was stopped, or they came back to the page
             window.clearTimeout(timer);
             timer = window.setTimeout(save, mode() === 'server' ? 3000 : 1000);
         }

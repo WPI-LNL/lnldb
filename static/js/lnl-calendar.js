@@ -207,7 +207,10 @@
             url.searchParams.set('start', first + '-01');
             url.searchParams.set('end', step(last, 1) + '-01');
             if (boxes.length) { url.searchParams.set('show', boxes.map(function (box) { return box.value; }).join(',')); }
-            var asking = fetch(url, {credentials: 'same-origin'}).then(function (response) {
+            var asking = fetch(url, {
+                credentials: 'same-origin',  // a line that has gone quiet counts as failed, so it can be asked again
+                signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined
+            }).then(function (response) {
                 if (!response.ok) { throw new Error('The calendar could not be loaded (' + response.status + ').'); }
                 return response.json();
             });

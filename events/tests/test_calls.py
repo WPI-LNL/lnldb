@@ -11,6 +11,7 @@ from django.utils.html import escape
 
 from data.tests.util import ViewTestCase
 from events import calls
+from events.crew import save_group_position
 from events.forms import CallAnswerForm
 from events.models import (CallAnswer, CallChoice, CallReply, CallOption, CallQuestion, CrewCall, Event2019,
                            EventGroup, EventKind, EventOccurrence, OptionAnswer, Position)
@@ -241,6 +242,20 @@ class CallTests(ViewTestCase):
         self.client.post(page, {**data, 'losing': response.context['losing_keys']})
         self.assertFalse(option.choices.exists())
         self.assertFalse(CallReply.objects.exists())
+
+    def test_giving_a_choice_to_another_department_asks_first_and_drops_its_ticks(self):
+        option = calls.add(self.call, event=self.show('Concert', services=[self.sound]))
+        choice = option.choices.get()
+        answer = CallAnswer.objects.create(call=self.call, person=self.user)
+        OptionAnswer.objects.create(answer=answer, option=option).choices.add(choice)
+        page = reverse('events:call-option', args=[option.pk])
+        data = {**self.lines(option), 'choices-0-department': self.lights.pk}
+        response = self.client.post(page, {**data, 'picture': SimpleUploadedFile('a.gif', GIF, 'image/gif')})
+        self.assertContains(response, 'Sound: 1 ticked it')
+        self.assertContains(response, 'Choose the picture again')
+        self.assertEqual((option.choices.get().department, choice.answers.count()), (self.sound, 1))
+        self.client.post(page, {**data, 'losing': response.context['losing_keys']})
+        self.assertEqual((option.choices.get().department, choice.answers.count()), (self.lights, 0))
 
     def test_two_people_changing_a_card(self):
         option = calls.add(self.call, event=self.show('Concert', services=[self.sound]))
@@ -558,6 +573,39 @@ class ChoosingTests(ViewTestCase):
         calls.give(self.choice, other)
         theirs.refresh_from_db()
         self.assertEqual((theirs.tier, theirs.role), (Position.CHIEF, 'A2'))
+
+    def test_the_wanted_row_with_the_choices_role_is_the_one_filled(self):
+        monitors = crew_row(event=self.event, tier=Position.CHIEF, departments=[self.sound], roles=['Monitors'])
+        front = crew_row(event=self.event, tier=Position.CHIEF, departments=[self.sound], roles=['FOH'])
+        calls.give(self.choice, self.member)
+        monitors.refresh_from_db()
+        front.refresh_from_db()
+        self.assertEqual((monitors.person, front.person), (None, self.member))
+        other = UserFactory.create()
+        other.groups.add(Group.objects.get(name='Active'))
+        calls.give(self.choice, other)  # no row for FOH is left: Monitors stays wanted, and they get one of their own
+        monitors.refresh_from_db()
+        self.assertIsNone(monitors.person)
+        self.assertEqual(self.event.positions.get(person=other).role, 'FOH')
+
+    def test_a_groups_wanted_row_is_filled_on_it_and_on_its_days(self):
+        group = EventGroup.objects.create(name='Fest')
+        day = self.show('Day 1', group=group)
+        save_group_position(crew_row(group=group, tier=Position.CHIEF, departments=[self.sound], leads=[self.sound]), new=True)
+        calls.give(calls.add(self.call, group=group).choices.get(), self.member)
+        for crew_of in (group, day):
+            row = crew_of.positions.get()
+            self.assertEqual((row.person, row.is_lead), (self.member, True))
+
+    def test_someone_already_on_the_crew_is_told_when_asked(self):
+        crew_row(event=self.event, person=self.member, departments=[self.sound], roles=['A2'])
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.page, {'choice': self.choice.pk, 'person': self.member.pk, 'tell': '1'})
+        self.assertEqual([message.to for message in mail.outbox], [[self.member.email]])
+
+    def test_an_answer_to_nothing_is_not_found(self):
+        self.assertEqual(self.client.post(self.page, {'choice': 'abc', 'person': '1'}).status_code, 404)
 
     def test_only_someone_who_may_be_chief_and_ticked_it(self):
         stranger = UserFactory.create()

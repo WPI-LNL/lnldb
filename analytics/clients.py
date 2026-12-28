@@ -160,8 +160,10 @@ def _put_in(ask):
     rows = BaseEvent.objects.non_polymorphic().filter(
         started_between(ask.first_day, ask.today), datetime_start__lte=timezone.now(), kind__counts_in_stats=True,
         *narrowing(ask, ask.first_day)).order_by()
-    return [Put(day_of(start), bool(funded), state)
-            for start, funded, state in rows.values_list('datetime_start', 'event2019__is_sga_funded', 'state')]
+    # One whose costs were billed after it was called off is Reviewed or Closed by now, and still canceled
+    return [Put(day_of(start), bool(funded), State.CANCELLED if costs_billed else state)
+            for start, funded, state, costs_billed in rows.values_list(
+                'datetime_start', 'event2019__is_sga_funded', 'state', 'costs_billed')]
 
 
 def _measured(work, ask, measure):

@@ -66,6 +66,8 @@ class ClientsTests(Shows, TestCase):
         self.assertTrue(answer.percent)
         self.assertIn('The first SGA-funded one is in FY27.', answer.covers)
         self.assertEqual(self.by_year('canceled')[0]['SGA-funded'], 33.3)
+        BaseEvent.objects.filter(state='cancelled').update(state='reviewed', costs_billed=True)
+        self.assertEqual(self.by_year('canceled')[0]['SGA-funded'], 33.3)
 
     def test_notice_and_crew_hours_are_of_events_held(self):
         funded = self.funded('Funded', 21)

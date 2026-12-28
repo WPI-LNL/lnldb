@@ -77,6 +77,8 @@ def keep(request, slug):
     if listed.narrowed:
         said += [dict(select.options)[select.chosen] for select in narrow if select.chosen != select.options[0][0]]
         said.append({'hide': 'Event Production', 'only': 'Projection'}.get(request.GET.get('projection')))
+    else:  # Event activity's count of events or of money: its other menus are in its dates
+        said += [dict(select.options)[select.chosen] for select in built.selects if select.name == 'measure']
     copy = KeptReport.keep(request, report, ', '.join(filter(None, said)), request.GET.urlencode())
     messages.success(request, 'Kept a copy of %s, %s. It is under Kept copies.' % (copy.title, copy.period))
     return redirect('analytics:reports')

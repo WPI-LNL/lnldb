@@ -77,8 +77,8 @@ Everything `claudes-plan` adds, changes and removes compared with `master`, in s
 - Django 5.2, current packages and Python 3.12 to 3.14
 - Regular jobs run from one cron line, with a warning when they stop
 - Private files kept apart from public ones, and permissions gone over on every page
-- Four deep reviews, two bug sweeps, a speed pass and a design review
-- Over 5,600 automated tests
+- Five deep reviews, two bug sweeps, a speed pass and a design review
+- Over 5,700 automated tests
 - New help pages, developer docs and guides for AI agents
 
 ## Removed

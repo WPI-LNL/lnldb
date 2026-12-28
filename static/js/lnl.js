@@ -213,6 +213,14 @@
             if (!show) { active = -1; input.removeAttribute('aria-activedescendant'); }
         }
 
+        // Closed on purpose: an answer still on its way must not open it again.
+        function shut() {
+            clearTimeout(timer);
+            clearTimeout(slow);
+            if (pending) { pending.abort(); pending = null; }
+            open(false);
+        }
+
         function el(tag, cls, text) {
             var e = document.createElement(tag);
             if (cls) { e.className = cls; }
@@ -331,10 +339,11 @@
             } else if (e.key === 'Escape') {
                 // The first Escape closes the list and keeps what you typed (a search
                 // box would otherwise clear itself); the next one leaves the box.
-                if (!list.hidden) { e.preventDefault(); open(false); } else { input.blur(); }
+                if (!list.hidden) { e.preventDefault(); } else { input.blur(); }
+                shut();
             }
         });
-        document.addEventListener('click', function (e) { if (!form.contains(e.target)) { open(false); } });
+        document.addEventListener('click', function (e) { if (!form.contains(e.target)) { shut(); } });
     }
 
     function typing(target) {
