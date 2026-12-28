@@ -429,6 +429,13 @@ def _more_links(user, event):
                                          or user.has_perm('events.make_crew_calls')):
         links.append({'label': "Picture for calls and slides", 'url': reverse('events:picture-edit', args=[event.pk]),
                       'icon': 'image'})
+    if not getattr(event, 'night', None):  # attached already, the header says which night, with Change
+        if user.has_perm('projection.change_filmshowing'):
+            links.append({'label': "Attach to a film showing", 'icon': 'collection-play',
+                          'url': reverse('projection:event-film-showing', args=[event.pk])})
+        if user.has_perm('projection.add_filmshowing') and event.has_projection:
+            links.append({'label': "Make a film showing from this event", 'icon': 'plus-lg',
+                          'url': reverse('projection:film-showing-new') + '?from=%d' % event.pk})
     if user.has_perm('events.add_raw_event'):
         links.append({'label': "Duplicate", 'url': reverse('events:duplicate', args=[event.pk]), 'icon': 'copy'})
     return links

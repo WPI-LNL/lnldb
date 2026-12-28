@@ -187,6 +187,13 @@ class EventFormTests(ViewTestCase):
         Event2019.objects.filter(pk=event.pk).update(event_id=77)
         self.assertContains(self.client.get(event.get_absolute_url()), '/home/event/77/details')
 
+    def test_attaching_to_a_film_showing_is_in_the_more_menu(self):
+        event, _ = self.make()
+        page = html.fromstring(self.client.get(event.get_absolute_url()).content)
+        self.assertEqual([link.text_content().strip() for link in page.xpath('//ul[contains(@class, "dropdown-menu")]//a')
+                          if 'film showing' in link.text_content()], ['Attach to a film showing'])
+        self.assertEqual(len(page.xpath('//a[contains(., "film showing")]')), 1)  # and nowhere else
+
     def test_setup_deadline_is_optional(self):
         event, _ = self.make()
         self.assertIsNone(event.datetime_setup_complete)

@@ -9,12 +9,14 @@ from crispy_forms.layout import HTML, Field, Layout, Submit
 from django import forms
 from django.forms.models import inlineformset_factory
 from django.db import transaction
+from django.db.models import F, Min, Prefetch, Q
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from data.forms import LinesInlineFormSet, Section, SplitDateTimeField, form_footer
 from data.since_opened import SinceOpened
+from data.templatetags.lnldb_tags import day
 from events.fields import GroupedModelChoiceField
 from events.making import prepare, settle
 from events import terms
@@ -456,12 +458,41 @@ class FilmShowingForm(forms.ModelForm):
         return super().save(commit)
 
 
-class EventFilmShowingForm(forms.Form):
-    """The film an event shows, chosen on the event's page."""
-    film_showing = forms.ModelChoiceField(queryset=FilmShowing.objects.all())
+#: How far from an event the film showings offered for it have a night, unless every one is asked for.
+NEAR_DAYS = 60
 
-    def __init__(self, *args, **kwargs):
+
+class FilmShowingChoiceField(forms.ModelChoiceField):
+    """A film showing with the days of its nights, so the same film shown in two years reads differently."""
+
+    def label_from_instance(self, film_showing):
+        days = [day(night.event.datetime_start) for night in film_showing.nights.all()]
+        if len(days) > 3:
+            days = days[:3] + ['%d more' % (len(days) - 3)]
+        return ' · '.join([str(film_showing)] + (days or ['no nights yet']))
+
+
+class EventFilmShowingForm(forms.Form):
+    """The film an event shows, chosen on the event's page: those with a night near it or none yet, soonest first, or
+    with ``every``, all of them, newest first. The one it shows now is always offered."""
+    film_showing = FilmShowingChoiceField(queryset=FilmShowing.objects.none())
+
+    def __init__(self, *args, event=None, every=False, current=None, **kwargs):
         super().__init__(*args, **kwargs)
+        shown = FilmShowing.objects.annotate(first=Min('nights__event__datetime_start')).prefetch_related(
+            Prefetch('nights', queryset=Night.objects.select_related('event').order_by('event__datetime_start')))
+        field = self.fields['film_showing']
+        if every:
+            field.queryset = shown.order_by(F('first').desc(nulls_first=True), 'title')
+            field.help_text = format_html('Every film showing, newest first. <a href="?">Only those near this event</a>')
+        else:
+            near = (event.datetime_start - datetime.timedelta(days=NEAR_DAYS),
+                    event.datetime_start + datetime.timedelta(days=NEAR_DAYS))
+            field.queryset = shown.filter(Q(nights__isnull=True) | Q(nights__event__datetime_start__range=near)
+                                          | Q(pk=current)).distinct().order_by(F('first').asc(nulls_last=True), 'title')
+            field.help_text = format_html(
+                'Those with a night within {} days of this event, or none yet. <a href="?every=1">Show every film '
+                'showing</a>', NEAR_DAYS)
         self.helper = FormHelper()
         self.helper.layout = Layout('film_showing', form_footer("Attach"))
 

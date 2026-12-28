@@ -160,13 +160,14 @@ def event_film_showing(request, pk):
     booked. An event that already shows a film moves to the one chosen."""
     event = get_object_or_404(visible_to(request.user, BaseEvent.objects.all()), pk=pk)
     current = Night.objects.filter(event=event).select_related('film_showing').first()
-    form = EventFilmShowingForm(request.POST or None, initial={'film_showing': current.film_showing_id if current else None})
+    current = current.film_showing_id if current else None
+    form = EventFilmShowingForm(request.POST or None, initial={'film_showing': current}, event=event,
+                                every=bool(request.GET.get('every')), current=current)
     if request.method == 'POST' and form.is_valid():
         film_showing = form.cleaned_data['film_showing']
         film_showings.attach(film_showing, [event], request.user)
         messages.success(request, "%s is a night of %s." % (BaseEvent.objects.get(pk=event.pk).event_name, film_showing))
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
-    # shortcut: a plain list of every film; swap for a search box if the list grows past a few hundred.
     return render(request, 'form_crispy.html', {'form': form, 'msg': "Attach to a film showing",
                                                 'back_url': reverse('events:detail', args=[event.pk]),
                                                 'back_label': event.event_name})

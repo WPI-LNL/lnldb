@@ -653,6 +653,37 @@ class BulkFilmTests(ViewTestCase):
         hidden = Event2019Factory(event_name='Secret', visibility=Visibility.OFFICERS)
         self.assertOk(self.client.get(reverse('projection:event-film-showing', args=[hidden.pk])), 404)
 
+    def test_the_event_page_offers_film_showings_near_it_with_their_days(self):
+        for codename in ('change_filmshowing', 'view_filmshowing'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename, content_type__app_label='projection'))
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        start = timezone.now() + datetime.timedelta(days=10)
+        quad = Event2019Factory(event_name='Film on the Quad', visibility=Visibility.PUBLIC, datetime_start=start,
+                                datetime_end=start + datetime.timedelta(hours=2))
+        this_year, long_ago, new = (FilmShowing.objects.create(title='Jaws', year=1975) for _ in range(3))
+        for film_showing, days in ((this_year, 3), (long_ago, -700)):
+            when = start + datetime.timedelta(days=days)
+            Night.objects.create(film_showing=film_showing, event=Event2019Factory(
+                datetime_start=when, datetime_end=when + datetime.timedelta(hours=2)))
+        url = reverse('projection:event-film-showing', args=[quad.pk])
+        offered = self.client.get(url).context['form'].fields['film_showing']
+        self.assertEqual(list(offered.queryset), [this_year, new])
+        labels = [label for value, label in offered.choices][1:]
+        self.assertTrue(labels[0].startswith('Jaws (1975) · '), labels)
+        self.assertEqual(labels[1], 'Jaws (1975) · no nights yet')
+        everything = self.client.get(url, {'every': 1}).context['form'].fields['film_showing'].queryset
+        self.assertEqual(list(everything), [new, this_year, long_ago])
+        self.assertRedirects(self.client.post(url + '?every=1', {'film_showing': long_ago.pk}),
+                             reverse('events:detail', args=[quad.pk]))
+        # Attached to an old one, the page still offers it
+        self.assertIn(long_ago, self.client.get(url).context['form'].fields['film_showing'].queryset)
+
+        def add(n):
+            for _ in range(n):
+                Night.objects.create(film_showing=FilmShowing.objects.create(title='Alien'), event=Event2019Factory(
+                    datetime_start=start, datetime_end=start + datetime.timedelta(hours=2)))
+        self.assertQueriesHold(url, add)
+
     def test_the_treasurer_hears_when_a_film_changes_a_reviewed_events_services(self):
         from django.core import mail
         film_showing = FilmShowing.objects.create(title='Jaws', format=fmt('35mm'))
