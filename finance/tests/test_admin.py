@@ -46,7 +46,7 @@ class AdminSmokeTests(TestCase):
     def test_every_registered_changelist_loads(self):
         from finance import models as finance_models
         for model, model_admin in site._registry.items():
-            if model.__module__ != finance_models.__name__:
+            if not model.__module__.startswith(finance_models.__name__ + '.'):
                 continue
             url = reverse('admin:%s_%s_changelist'
                           % (model._meta.app_label, model._meta.model_name))

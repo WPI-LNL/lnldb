@@ -252,7 +252,11 @@ Where the code is
 Where                                        What it holds
 ===========================================  ===========================================================
 :mod:`finance.models`                        Every table, the accounting rules, the fiscal year and
-                                             money helpers, and the cached settings
+                                             money helpers, and the cached settings. A package split by
+                                             subject (``basics``, ``vocabularies``, ``projects``,
+                                             ``funding``, ``workday``, ``ledger``, ``balances``,
+                                             ``bills``, ``records``); its ``__init__`` brings every
+                                             name back, so import from ``finance.models``
 :mod:`finance.importers`                     Reading a Workday export into bank lines, and telling a
                                              journal export from the purchase order report
 :mod:`finance.purchase_orders`               The purchase order report: what it would encumber or

@@ -1008,7 +1008,7 @@ class ReceiptUploadTests(FinanceViewTestCase):
             self.assertFalse(self.entry.receipt_file)
 
     def test_nor_is_a_file_over_the_size(self):
-        with mock.patch('finance.models.RECEIPT_MAX_BYTES', 8 * 1024 * 1024):
+        with mock.patch('finance.models.ledger.RECEIPT_MAX_BYTES', 8 * 1024 * 1024):
             self.assertContains(self._attach('scan.pdf', b'x' * (8 * 1024 * 1024 + 1)), 'larger than 8 MB')
             self.assertFalse(self.entry.receipt_file)
             self.assertEqual(self._attach('scan.pdf', b'x' * 1024).status_code, 302)

@@ -21,6 +21,8 @@ The Treasurer's books: Workday exports are imported into a queue, and every line
 
 ## More rules that are easy to break
 
+- **`finance/models/` is a package split by subject** (its `__init__.py` lists the modules). Import from `finance.models`, which brings every name back. A new public name goes in `__init__.py` and its `__all__` too, or other code can't import it from there and the docs leave it out. A `mock.patch` names the module that looks the name up (`finance.models.basics.CACHE_SECONDS`): patching the package's copy changes nothing. No module is named after a name the package exports, so `finance.models.money` stays the function.
+
 - **Billing:** the worktag is confirmed with the client for every event, even when one is on file. The Treasurer may skip that with a reason (the `worktag-unconfirmed` check), and the pages then say *Not confirmed*. The client form keeps updating the client's worktag and fund, except when the new fund would switch the client between Student Org and Department (`models.changes_client_type`). Finance takes over an event once it is approved for billing; the events app's VP review stays as it is.
 - **Encumbrances from POs:** when a funding request or budget line runs short, the encumbrance stays on the memo's line with a warning. It is never moved to Legacy. The queue picks a PO line in advance only on an exact match of invoice number and memo. Every bill on a PO draws from the same encumbrance. A credit gives back to it while the PO is open, up to what the bill drew.
 - **No supplier-specific logic in code** ("if Barbizon, then this category"). Suggestions come from the memo, Workday's own columns, ISD numbers, the PO report, earlier purchases, and the admin-editable suggestion rules.

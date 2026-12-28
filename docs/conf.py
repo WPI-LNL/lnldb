@@ -189,8 +189,14 @@ def default_to_parent_docstr(app, what, name, obj, options, lines):
                     return
 
 
+def documented_module(cls):
+    """ Where ``cls`` is documented: the package, when a models package (``finance.models``) brings it back up. """
+    package = cls.__module__.rpartition('.')[0]
+    return package if getattr(sys.modules.get(package), cls.__name__, None) is cls else cls.__module__
+
+
 field_formatters = {
-    'to': lambda f, v: " :class:`~%s.%s`" % (f.related_model.__module__, f.related_model.__name__)
+    'to': lambda f, v: " :class:`~%s.%s`" % (documented_module(f.related_model), f.related_model.__name__)
 }
 
 
@@ -254,7 +260,7 @@ def process_model(app, what, name, obj, options, lines):
             if isinstance(field, RelatedField):
                 to = field.related_model
                 lines.append(
-                    ':type %s: %s to :class:`~%s.%s`' % (field.name, type(field).__name__, to.__module__, to.__name__))
+                    ':type %s: %s to :class:`~%s.%s`' % (field.name, type(field).__name__, documented_module(to), to.__name__))
             else:
                 lines.append(':type %s: %s' % (field.name, type(field).__name__))
 
@@ -305,7 +311,7 @@ def process_modelfield(app, what, name, obj, options, lines):
         field = obj.field
         model = field.model
         lines.append("Reverse Manager for %s's :py:attr:`~%s.%s.%s`" %
-                     (model._meta.label, model.__module__, model.__name__, field.name))
+                     (model._meta.label, documented_module(model), model.__name__, field.name))
 
     # Return the extended docstring
     return lines

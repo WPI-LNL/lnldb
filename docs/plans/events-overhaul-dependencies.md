@@ -13,7 +13,7 @@ Finance depends on events in four ways: database relations that point at events 
 
 ### Database relations to events
 
-Eight relations in `finance/models.py` point into the events app. Five of them sit on existing `events_*` tables holding real billing history since before finance existed.
+Eight relations in `finance/models/` (`bills.py`, `ledger.py` and `vocabularies.py`) point into the events app. Five of them sit on existing `events_*` tables holding real billing history since before finance existed.
 
 | Finance model | Field | Points at | On delete | Notes |
 | --- | --- | --- | --- | --- |

@@ -235,7 +235,7 @@ The one phase that changes events and finance. It moves finance's figures, so re
 - **The real types** are loaded by `manage.py load_analytics_choices <file>` from the private file (A5): by the client's exact name, marked `loaded`, never over a `hand` choice, safe to run twice, reporting what it skipped.
 - **Decide in `events/copying.py`:** a copy keeps the override and its reason.
 - **Before the migrations:** a development database that ran the old branch has columns with these same names. Repair it first (see "The old branch").
-- **Port from:** `events/migrations/0060` to `0062` (read them, write new ones), `finance/models.py` (`client_type_answer`), `events/clients.py`, `analytics/editing.py` (the Clients page), `events/tests/test_client_types.py`.
+- **Port from:** `events/migrations/0060` to `0062` (read them, write new ones), `finance/models/vocabularies.py` (`client_type_answer`), `events/clients.py`, `analytics/editing.py` (the Clients page), `events/tests/test_client_types.py`.
 
 ### Phase 5: who for, over time
 

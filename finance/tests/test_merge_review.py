@@ -155,7 +155,7 @@ class SettingsCacheTests(TestCase):
         """ Nothing tells the other workers about a save, so their copies have to run out. """
         self.assertEqual(_cached('review-test', lambda: 'first', None), 'first')
         self.assertEqual(_cached('review-test', lambda: 'second', None), 'first')
-        with mock.patch('finance.models.CACHE_SECONDS', 0):
+        with mock.patch('finance.models.basics.CACHE_SECONDS', 0):
             self.assertEqual(_cached('review-test', lambda: 'second', None), 'second')
 
 
