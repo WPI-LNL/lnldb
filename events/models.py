@@ -374,6 +374,11 @@ class EventGroup(models.Model):
     created_on = models.DateTimeField(auto_now_add=True)
     picture = PrivateFileField(upload_to=picture_name, blank=True,
                                help_text="Shown on its crew chief call card and its GBM slide.")
+    one_survey = models.BooleanField(
+        "One survey for the whole group", default=True,
+        help_text="Each requester gets one survey about all its events, once the last is over, instead of one for each.")
+    survey_sent = models.BooleanField(default=False, editable=False,
+                                      help_text="The group's one survey has been sent (events.surveys).")
 
     class Meta:
         ordering = ['-created_on', 'name']
@@ -2680,8 +2685,11 @@ class SurveyQuestion(models.Model):
 
 
 class SurveyResponse(models.Model):
-    """One person's answers about one event."""
+    """One person's answers about one event, or with ``group`` about all of a group's events: those are kept on the
+    group's last event, so whatever counts answers by event counts the group once."""
     event = models.ForeignKey(BaseEvent, on_delete=models.PROTECT, related_name='survey_responses')
+    group = models.ForeignKey(EventGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name='survey_responses',
+                              help_text="Answered for the whole group, on its one survey.")
     person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='survey_responses')
     submitted_on = models.DateTimeField(auto_now_add=True)
 

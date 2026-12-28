@@ -1,9 +1,9 @@
 {% extends "emails/email_base.html" %}
 {% load lnldb_tags letters %}
-{# The post-event survey, sent to the requester. #}
+{# The post-event survey, sent to the requester, or a group's one survey (group) to each of its requesters. #}
 {% block content %}
-{% letter "survey" "html" event=event.event_name %}
-{% get_base_url as base %}{% url 'my:post-event-survey' event.pk as survey %}
+{% if group %}{% letter "survey" "html" event=group.name %}{% else %}{% letter "survey" "html" event=event.event_name %}{% endif %}
+{% get_base_url as base %}{% if group %}{% url 'my:group-survey' group.pk as survey %}{% else %}{% url 'my:post-event-survey' event.pk as survey %}{% endif %}
 {% include "emails/parts/button.html" with href=base|add:survey|add:"?key="|add:survey_key label="Take the survey" %}
-{% include "emails/parts/event.html" with client=True %}
+{% if not group %}{% include "emails/parts/event.html" with client=True %}{% endif %}
 {% endblock %}

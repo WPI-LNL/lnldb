@@ -1087,6 +1087,18 @@ up, and otherwise *Will not be sent*, with the reason when it is only that the r
 with a link to the event's Survey tab. The Surveys page's response rate is out of the past year's events whose requester is asked (``surveys.asked``: the box on, a requester with an email address, not canceled with its costs billed), plus any other that was answered anyway. A page that comes back because a question was missed keeps the ratings already
 picked.
 
+A group with *One survey for the whole group* (``EventGroup.one_survey``, on by default) has one survey instead of one for
+each of its events. The job leaves its events out of ``surveys.due`` and sends the group's once every event is over or
+called off and the last ended within the send window (``surveys.group_due``), to each different requester the events
+would have asked, but not one already sent a survey about one of them (``surveys.group_recipients``). Its link is
+``/db/my/group/<id>/survey/``, open to its events' requesters and clients' people and anyone with the emailed link, for as
+long as an event's would be. It asks every question any of its events would ask. Answers are ``SurveyResponse`` rows with
+``group`` set, kept on the group's last event, so the Surveys page and analytics count the group once, and the response
+rate counts a group once too. The group page has a Survey tab for those who may see the answers (an officer with the
+permission or a crew chief on its crew), and an event's Survey row says *Asked with its group*. Ticking the box after
+some events were surveyed warns that they keep theirs. Once the group's survey has gone, unticking it warns and its
+events are not sent one of their own.
+
 The questions are rows (``SurveyQuestion``), edited in the admin. A question can be for events with one kind of service
 only, or skipped for a client who pays nothing. A rating counts towards the one of the dashboard's four scores its *Area* names, or towards none. Once a
 question has answers its wording is fixed, so retire it and add a new one to change it. Answers from before are in

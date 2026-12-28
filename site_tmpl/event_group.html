@@ -36,6 +36,7 @@
         {% if sends or documents or costs %}<li class="nav-item"><a class="nav-link" href="#billing" data-bs-toggle="tab">Billing</a></li>{% endif %}
         {% if sees_reports or my_report_url %}<li class="nav-item"><a class="nav-link" href="#reports" data-bs-toggle="tab">Reports{% if sees_reports and reports %} <span class="lnl-count">{{ reports|length }}</span>{% endif %}</a></li>{% endif %}
         <li class="nav-item"><a class="nav-link" href="#files" data-bs-toggle="tab">Resources{% if file_count %} <span class="lnl-count">{{ file_count }}</span>{% endif %}</a></li>
+        {% if sees_survey %}<li class="nav-item"><a class="nav-link" href="#survey" data-bs-toggle="tab">Survey</a></li>{% endif %}
         <li class="nav-item"><a class="nav-link" href="#history" data-bs-toggle="tab">History</a></li>
     </ul>
     <div class="tab-content">
@@ -45,6 +46,7 @@
         {% if sends or documents or costs %}{% include 'partials/_group_tab_billing.html' %}{% endif %}
         {% if sees_reports or my_report_url %}{% include 'partials/_group_tab_reports.html' %}{% endif %}
         {% include 'partials/_group_tab_resources.html' %}
+        {% if sees_survey %}{% include 'partials/_event_tab_survey.html' %}{% endif %}
         {% include 'partials/_group_tab_history.html' %}
     </div>
 {% endblock %}

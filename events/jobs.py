@@ -16,7 +16,7 @@ from emails.generators import SurveyEmailGenerator
 from events import checkin, edits, office_hours as officehours, reports, surveys
 from events.crew import coming_chiefs, leave_unanswered
 from events.live25 import LookupFailed, find_event_id
-from events.models import BaseEvent, CrewAttendanceRecord, Event2019, EventRules, Hours, ReportReminder, get_host
+from events.models import BaseEvent, CrewAttendanceRecord, Event2019, EventGroup, EventRules, Hours, ReportReminder, get_host
 from events.progress import plural, span
 from events.reminders import Unreachable, remind
 from events.states import OVER, State
@@ -48,7 +48,8 @@ def mark_happened():
 
 @every('send-surveys', minutes=15)
 def send_surveys():
-    """The post-event survey goes to the requester once an event has happened."""
+    """The post-event survey goes to the requester once an event has happened, and a group's one survey to each of its
+    requesters once all its events have."""
     def send(event):
         # Claimed first, so a run cut short can't send it twice. A send that fails is tried again next time.
         if not Event2019.objects.filter(pk=event.pk, survey_sent=False).update(survey_sent=True):
@@ -61,7 +62,21 @@ def send_surveys():
             raise
         return True
 
-    sent = each(surveys.due(), send)
+    def send_group(group):
+        """A group's one survey, to each of its requesters, kept on its last event (``surveys.group_due``)."""
+        if not EventGroup.objects.filter(pk=group.pk, survey_sent=False).update(survey_sent=True):
+            return False
+        try:
+            event = surveys.filed_on(group)
+            for person in surveys.group_recipients(group):
+                SurveyEmailGenerator(event=event, group=group, to_emails=person.email, subject=letters.fill_subject(
+                    letters.words('survey')[0], {'event': group.name})).send()
+        except Exception:
+            EventGroup.objects.filter(pk=group.pk).update(survey_sent=False)
+            raise
+        return True
+
+    sent = each(surveys.due(), send) + each(surveys.group_due(), send_group)
     return plural(sent, 'survey') + ' sent.' if sent else ''
 
 

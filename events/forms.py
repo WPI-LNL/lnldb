@@ -599,7 +599,7 @@ class EventGroupForm(forms.ModelForm):
 
     class Meta:
         model = EventGroup
-        fields = ('name', 'program', 'payer', 'lnl_own', 'location', 'notes')
+        fields = ('name', 'program', 'payer', 'lnl_own', 'location', 'one_survey', 'notes')
         widgets = {'notes': forms.Textarea(attrs={'rows': 3})}
 
     def __init__(self, *args, **kwargs):
@@ -610,7 +610,7 @@ class EventGroupForm(forms.ModelForm):
         self.helper = FormHelper()
         self.helper.form_tag = False
         self.helper.include_media = False
-        names = [name for name in ('name', 'program', 'payer', 'lnl_own', 'location', 'move_events', 'notes')
+        names = [name for name in ('name', 'program', 'payer', 'lnl_own', 'location', 'move_events', 'one_survey', 'notes')
                  if name in self.fields]
         self.helper.layout = Layout(*names)
 
@@ -2318,9 +2318,10 @@ class SurveyForm(forms.Form):
         self.helper.form_class = "custom-survey-form"
         self.helper.layout = Layout(*layout, FormActions(Submit('save', 'Send answers')))
 
-    def save(self, event, person):
+    def save(self, event, person, group=None):
+        """With ``group``, answers about the whole group, kept on ``event``, its last (``surveys.filed_on``)."""
         with transaction.atomic():
-            response = SurveyResponse.objects.create(event=event, person=person)
+            response = SurveyResponse.objects.create(event=event, person=person, group=group)
             SurveyAnswer.objects.bulk_create(
                 SurveyAnswer(response=response, question=question, score=answer if question.is_rating else None,
                              text='' if question.is_rating else answer)

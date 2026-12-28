@@ -13,10 +13,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.perms import open_profiles
-from events import crew, documents, groups, reports
+from events import crew, documents, groups, reports, surveys
 from events.checkin import last_end
 from events.forms import EventGroupForm, ProgramForm, PullItemForm, StepForm
-from events.models import BaseEvent, EventGroup, EventOccurrence, Program
+from events.models import BaseEvent, Event2019, EventGroup, EventOccurrence, Program
 from events.workflow import Refused
 from events.states import NOT_OFF, SETTLED, State
 from events.tell import link_to, tell_exec
@@ -80,9 +80,13 @@ def group(request, id):
     chief = reports.is_chief(user, item)
     positions = item.positions.select_related('person').prefetch_related('areas__category')
     owing = [duty for duty in reports.missing(over=False, event__group=item) if duty.group]
-    return render(request, 'event_group.html', {
+    context = {}
+    if item.one_survey and surveys.may_see_group_results(user, item):
+        context = {'survey': surveys.group_results(item), 'group_survey_plan': surveys.group_plan(item)}
+    return render(request, 'event_group.html', {**context,
         'opens': open_profiles(user, [each.person for each in (*positions, *owing)] + [each.sent_by for each in sent]
                                + [row['by'] for row in timeline] + [each.uploaded_by for each in (*files, *own_files)]),
+        'sees_survey': bool(context),
         'own_files': own_files, 'file_count': len(own_files) + len(files), 'edits_files': groups.edits_files(user, item), 'pull_group': item,
         'pull_places': pull_places, 'can_pull': keeps_pull,
         'pull_form': PullItemForm.for_adding(item) if keeps_pull else None,
@@ -156,12 +160,26 @@ def edit_group(request, id=None):
             if moved:
                 tell_exec('Group moved: %s' % item, '%s moved the events in "%s" to %s.\n\n%s' % (
                     request.user.get_full_name(), item, item.location, link_to(item)))
+            if 'one_survey' in form.changed_data:
+                _warn_of_survey(request, item)
             if left:
                 messages.info(request, "%d event%s already closed or called off, so %s as %s." % (
                     left, ' is' if left == 1 else 's are', 'it stays' if left == 1 else 'they stay',
                     'it was' if left == 1 else 'they were'))
         return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
     return _edit(request, form, "Edit group" if id else "Add group", item, 'events:group', "The group")
+
+
+def _warn_of_survey(request, item):
+    """Say what changes when *One survey for the whole group* is ticked or unticked after surveys have gone (G8)."""
+    if item.one_survey:
+        sent = [event.event_name for event in Event2019.objects.filter(group=item, survey_sent=True)]
+        if sent:
+            messages.warning(request, "%s already had %s own survey, and keep%s it. The rest are asked with the group, and "
+                             "a requester already asked about one of them isn't asked again." % (
+                                 ', '.join(sent), 'its' if len(sent) == 1 else 'their', 's' if len(sent) == 1 else ''))
+    elif item.survey_sent:
+        messages.warning(request, "The group's survey has already gone, so its events won't be sent one of their own.")
 
 
 @login_required
