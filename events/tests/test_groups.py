@@ -12,8 +12,8 @@ from django.utils import timezone
 from data.models import ClubDetails
 from data.tests.util import ViewTestCase
 from events import groups, jobs
-from events.models import (BaseEvent, EventGroup, EventKind, EventLocation, Event2019, LocationRole,
-                           Program)
+from events.models import (BaseEvent, EventAttachment, EventGroup, EventKind, EventLocation, Event2019, LocationRole,
+                           Program, PullItem, StatusChange)
 from events.places import call_rain_plan
 from events.states import State
 from events.workflow import Refused, move, not_ours
@@ -228,10 +228,40 @@ class GroupPageTests(ViewTestCase):
     def test_its_tabs_are_only_those_the_reader_has(self):
         url = reverse('events:group', args=[self.group.pk])
         self.put(show('Open Session'))
-        self.assertEqual(re.findall(r'data-bs-toggle="tab">(\w+)', self.client.get(url).content.decode()), ['Detail'])
+        tabs = lambda: re.findall(r'data-bs-toggle="tab">(\w+)', self.client.get(url).content.decode())
+        self.assertEqual(tabs(), ['Detail', 'Schedule', 'Resources', 'History'])
         self.allow('assign_positions', 'view_event_reports', 'send_event_documents', 'view_event_billing')
-        self.assertEqual(re.findall(r'data-bs-toggle="tab">(\w+)', self.client.get(url).content.decode()),
-                         ['Detail', 'Crew', 'Billing', 'Reports'])
+        self.assertEqual(tabs(), ['Detail', 'Schedule', 'Crew', 'Billing', 'Reports', 'Resources', 'History'])
+
+    def test_schedule_resources_and_history_gather_its_events(self):
+        url = reverse('events:group', args=[self.group.pk])
+        plain, parted = show('Plain Session'), show('Parted Session')
+        self.put(plain, parted)
+        parted.occurrences.create(name='Load-in', start=parted.datetime_start, end=parted.datetime_end)
+        EventAttachment.objects.create(event=plain, link='https://example.com/stage-plot', note='Stage plot')
+        PullItem.objects.create(event=parted, quantity=2, item='Wireless mic')
+        StatusChange.objects.create(event=plain, from_state=State.CONFIRMED, to_state=State.HAPPENED,
+                                    note='Ran long')
+        page = self.client.get(url).content.decode()
+        for words in ('Plain Session</a></td>', 'Parted Session</a>: Load-in', 'example.com', '2 &times; Wireless mic',
+                      'Confirmed to Happened'):
+            self.assertIn(words, page)
+        self.assertNotIn('Ran long', page)  # an officer's note
+        self.allow('event_view_sensitive')
+        self.assertContains(self.client.get(url), 'Ran long')
+
+    def test_its_tabs_ask_no_more_as_the_group_grows(self):
+        self.allow('event_view_sensitive', 'view_event_billing', 'view_event_reports')
+
+        def add(n):
+            for _ in range(n):
+                event = show()
+                self.put(event)
+                event.occurrences.create(name='Show', start=event.datetime_start, end=event.datetime_end)
+                EventAttachment.objects.create(event=event, link='https://example.com/plot', uploaded_by=self.user)
+                PullItem.objects.create(event=event, item='Cable')
+                StatusChange.objects.create(event=event, to_state=State.HAPPENED, by=self.user)
+        self.assertQueriesHold(reverse('events:group', args=[self.group.pk]), add)
 
     def test_a_client_sees_their_own_groups(self):
         self.user.user_permissions.clear()

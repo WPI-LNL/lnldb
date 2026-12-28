@@ -31,14 +31,20 @@
 {% block page %}
     <ul class="nav nav-tabs lnl-scroll-tabs">
         <li class="nav-item"><a class="nav-link active" href="#home" data-bs-toggle="tab">Detail</a></li>
+        <li class="nav-item"><a class="nav-link" href="#schedule" data-bs-toggle="tab">Schedule</a></li>
         {% if positions or assigns %}<li class="nav-item"><a class="nav-link" href="#crew" data-bs-toggle="tab">Crew{% if positions %} <span class="lnl-count">{{ positions|length }}</span>{% endif %}</a></li>{% endif %}
         {% if sends or documents or costs %}<li class="nav-item"><a class="nav-link" href="#billing" data-bs-toggle="tab">Billing</a></li>{% endif %}
         {% if sees_reports or my_report_url %}<li class="nav-item"><a class="nav-link" href="#reports" data-bs-toggle="tab">Reports{% if sees_reports and reports %} <span class="lnl-count">{{ reports|length }}</span>{% endif %}</a></li>{% endif %}
+        <li class="nav-item"><a class="nav-link" href="#files" data-bs-toggle="tab">Resources{% if files %} <span class="lnl-count">{{ files|length }}</span>{% endif %}</a></li>
+        <li class="nav-item"><a class="nav-link" href="#history" data-bs-toggle="tab">History</a></li>
     </ul>
     <div class="tab-content">
         {% include 'partials/_group_tab_detail.html' %}
+        {% include 'partials/_group_tab_schedule.html' %}
         {% if positions or assigns %}{% include 'partials/_group_tab_crew.html' %}{% endif %}
         {% if sends or documents or costs %}{% include 'partials/_group_tab_billing.html' %}{% endif %}
         {% if sees_reports or my_report_url %}{% include 'partials/_group_tab_reports.html' %}{% endif %}
+        {% include 'partials/_group_tab_resources.html' %}
+        {% include 'partials/_group_tab_history.html' %}
     </div>
 {% endblock %}

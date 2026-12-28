@@ -1,0 +1,50 @@
+{% load lnldb_tags %}
+{% comment %}
+    A group's Resources tab: its events' files and pull lists, read only, each saying which event
+    (events.groups.resources). Drawn by event_group.html (events.views.groups.group). Needs `files`, `pull_lines` and
+    `opens`. Files and gear are added on each event.
+{% endcomment %}
+<div id="files" class="tab-pane">
+    <div class="lnl-section-head"><h2 class="lnl-section-title">Files</h2></div>
+    {% if not files %}
+    <p class="lnl-empty">No files yet. Add them on an event.</p>
+    {% else %}
+    <div class="lnl-table-wrap"><table class="table lnl-table lnl-stack-table">
+        <thead><tr>
+            <th scope="col">File</th>
+            <th scope="col">Event</th>
+            <th scope="col">Note</th>
+            <th scope="col">From</th>
+        </tr></thead>
+        {% for a in files %}
+        <tr>
+            <td data-col="title" class="text-break"><a href="{{ a.address }}"{% if not a.attachment %} target="_blank" rel="noopener"{% endif %}><i class="bi bi-{% if a.attachment %}download{% else %}box-arrow-up-right{% endif %} me-1" aria-hidden="true"></i>{{ a.file_name }}</a></td>
+            <td data-label="Event"><a href="{% url 'events:detail' a.event_id %}#files">{{ a.event.event_name }}</a></td>
+            <td data-label="Note" class="text-break">{{ a.note|or_dash }}</td>
+            <td data-label="From">{% if a.externally_uploaded %}The client{% else %}{% person_link a.uploaded_by opens=opens %}{% endif %}</td>
+        </tr>
+        {% endfor %}
+    </table></div>
+    {% endif %}
+    <div class="lnl-section-head"><h2 class="lnl-section-title">Pull list</h2></div>
+    {% if not pull_lines %}
+    <p class="lnl-empty">No gear listed yet. Add it on an event.</p>
+    {% else %}
+    <div class="lnl-table-wrap"><table class="table lnl-table lnl-stack-table">
+        <thead><tr>
+            <th scope="col">Gear</th>
+            <th scope="col">Event</th>
+            <th scope="col">Pull from</th>
+            <th scope="col">Pulled</th>
+        </tr></thead>
+        {% for line in pull_lines %}
+        <tr>
+            <td data-col="title">{{ line.quantity }} &times; {{ line.item }}{% if line.note %} <span class="text-body-secondary">{{ line.note }}</span>{% endif %}</td>
+            <td data-label="Event"><a href="{% url 'events:detail' line.event_id %}#files">{{ line.event.event_name }}</a></td>
+            <td data-label="Pull from">{{ line.source|or_dash }}</td>
+            <td data-label="Pulled">{% if line.pulled %}Yes{% else %}Not yet{% endif %}</td>
+        </tr>
+        {% endfor %}
+    </table></div>
+    {% endif %}
+</div>

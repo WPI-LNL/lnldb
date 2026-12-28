@@ -496,8 +496,12 @@ plan is called off. When a group's crew chief changes, so do the copies on its e
 already, the old one's row goes. Neither level has a status; their pages say where their events stand. A page shows only
 the events its reader can see. It opens for whoever can see one of them, or has ``events.edit_event_groups``. It is in
 tabs drawn like an event page's, one partial each (``partials/_group_tab_*.html``): *Detail* (what the events share and
-the events), *Crew* (the crew for every event), *Billing* (quotes, estimates, bills and costs from finance) and
-*Reports*. A tab with nothing for its reader is left out (``docs/plans/group-tabs.md``).
+the events), *Schedule* (every event's parts, or the event itself, by day: ``groups.schedule``), *Crew* (the crew for
+every event), *Billing* (quotes, estimates, bills and costs from finance), *Reports*, *Resources* (the events' files and
+pull lists, read only, each naming its event: ``groups.resources``) and *History* (the group's saved changes and its
+events' status changes, newest first, with officers' notes only for ``events.event_view_sensitive``:
+``groups.history``). Crew, Billing and Reports are left out for a reader with nothing there
+(``docs/plans/group-tabs.md``).
 
 With ``events.edit_event_groups``, *Take out* on a program's page takes a group, with its events, or an event outside a
 group out of the program (``groups.leave_program``); an event in a group goes with its group. *Delete* at the foot of the

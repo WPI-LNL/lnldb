@@ -1,0 +1,22 @@
+{% load lnldb_tags %}
+{% comment %}
+    A group's Schedule tab: every event's parts, or the event itself, under the day each starts (events.groups.schedule).
+    Drawn by event_group.html (events.views.groups.group). Needs `group` and `schedule_days`. Times change on each event.
+{% endcomment %}
+<div id="schedule" class="tab-pane">
+    <div class="lnl-section-head"><h2 class="lnl-section-title">Schedule</h2></div>
+    {% if not schedule_days %}<p class="lnl-empty">No times yet.</p>{% endif %}
+    <div class="lnl-schedule-days">
+        {% for day in schedule_days %}
+            <h3 class="lnl-subsection-title">{{ day.date|day }}</h3>
+            <table class="lnl-facts-table table lnl-schedule-day lnl-form-page">
+                {% for part in day.parts %}
+                    <tr>
+                        <th scope="row">{{ part.start|timerange:part.end }}</th>
+                        <td><a href="{% url 'events:detail' part.event.pk %}#schedule">{{ part.event.event_name }}</a>{% if part.name %}: {{ part.name }}{% endif %}{% if part.location and part.location.pk != group.location_id %} <span class="text-body-secondary">in {{ part.location }}</span>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+            </table>
+        {% endfor %}
+    </div>
+</div>

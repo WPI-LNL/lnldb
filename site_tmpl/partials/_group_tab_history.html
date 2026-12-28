@@ -1,0 +1,29 @@
+{% load lnldb_tags %}
+{% comment %}
+    A group's History tab: the group's own saved changes and its events' status changes, newest first
+    (events.groups.history). Drawn by event_group.html (events.views.groups.group). Needs `timeline`, `sensitive` and
+    `opens`. Comments and notes are officers' own words, so only `events.event_view_sensitive` sees them.
+{% endcomment %}
+<div id="history" class="tab-pane">
+    <div class="lnl-section-head"><h2 class="lnl-section-title">History</h2></div>
+    {% if not timeline %}
+    <p class="lnl-empty">No changes yet.</p>
+    {% else %}
+    <div class="lnl-table-wrap"><table class="table lnl-table lnl-stack-table">
+        <thead><tr>
+            <th scope="col">Date</th>
+            <th scope="col">What</th>
+            <th scope="col">By</th>
+            {% if sensitive %}<th scope="col">Note</th>{% endif %}
+        </tr></thead>
+        {% for row in timeline %}
+            <tr>
+                <td data-col="title">{{ row.at }}</td>
+                <td data-label="What">{% with change=row.change %}{% if change %}<a href="{% url 'events:detail' row.event.pk %}#history">{{ row.event.event_name }}</a>: {% if change.from_state and change.from_state != change.to_state %}{{ change.get_from_state_display }} to {% endif %}{{ change.get_to_state_display }}{% if change.called_off_by %} by {{ change.get_called_off_by_display|lnl_caps }}{% endif %}{% else %}The group changed{% endif %}{% endwith %}</td>
+                <td data-label="By">{% if row.by %}{% person_link row.by opens=opens %}{% else %}<span class="text-body-secondary">The site</span>{% endif %}</td>
+                {% if sensitive %}<td data-label="Note">{{ row.comment|or_dash }}</td>{% endif %}
+            </tr>
+        {% endfor %}
+    </table></div>
+    {% endif %}
+</div>

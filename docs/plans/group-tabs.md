@@ -1,6 +1,6 @@
 # A group's page in tabs, with its schedule, files, history and one survey
 
-Status: Phase 1 built 2026-12-28, waiting for review. Nothing open.
+Status: Phases 1 and 2 built 2026-12-28; Phase 2 waiting for review. Nothing open.
 
 ## What was asked
 
@@ -44,3 +44,4 @@ The maintainer (2026-12-28): a group's page should have the event page's Resourc
 ## Progress
 
 - 2026-12-28: **Phase 1 built.** The group page is in tabs, Detail, Crew, Billing and Reports, one partial each (`partials/_group_tab_*.html`), with the event page's tab row and its memory of the open tab. Billing shows for whoever may make a quote or sees documents or costs; Crew for whoever may assign crew or when there is crew; Reports as before. Making a document, accepting a quote and saving the group's crew go back to their tab. The `#documents` anchor is gone, replaced by `#billing`, as on an event.
+- 2026-12-28: **Phase 2 built.** Schedule (`groups.schedule`: each event's occurrences, or the event itself, by day; a list only, without the event page's hour grid; an event whose time isn't known and has no parts is left to the Events table), Resources (`groups.resources`: the events' files and pull list lines, read only, each linking to its event) and History (`groups.history`: the group's versions and its events' status changes, newest first; notes and comments only with `events.event_view_sensitive`, as on an event). Tab order is the event page's. The page asks no more as the group grows (`assertQueriesHold`).

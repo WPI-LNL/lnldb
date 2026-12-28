@@ -5,7 +5,7 @@ does."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q, prefetch_related_objects
+from django.db.models import Prefetch, Q, prefetch_related_objects
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -16,7 +16,7 @@ from accounts.perms import open_profiles
 from events import documents, groups, reports
 from events.checkin import last_end
 from events.forms import EventGroupForm, ProgramForm, StepForm
-from events.models import BaseEvent, EventGroup, Program
+from events.models import BaseEvent, EventGroup, EventOccurrence, Program
 from events.workflow import Refused
 from events.states import NOT_OFF, SETTLED, State
 from events.tell import link_to, tell_exec
@@ -67,8 +67,10 @@ def group(request, id):
     from finance.calculators import costs_of
     item = _open(request, EventGroup, id)
     events = groups.visible_events_of(request.user, item)
-    prefetch_related_objects(events, 'occurrences')
+    prefetch_related_objects(events, Prefetch('occurrences', EventOccurrence.objects.select_related('location')))
     user = request.user
+    timeline = groups.history(item, events)
+    files, pull_lines = groups.resources(events)
     sees_money = user.has_perm('events.view_event_billing')
     sees_all = groups.sees_all(user, item, events)
     sent = documents.history(item) if sees_money else []
@@ -76,7 +78,10 @@ def group(request, id):
     positions = item.positions.select_related('person').prefetch_related('areas__category')
     owing = [duty for duty in reports.missing(over=False, event__group=item) if duty.group]
     return render(request, 'event_group.html', {
-        'opens': open_profiles(user, [each.person for each in (*positions, *owing)] + [each.sent_by for each in sent]),
+        'opens': open_profiles(user, [each.person for each in (*positions, *owing)] + [each.sent_by for each in sent]
+                               + [row['by'] for row in timeline] + [each.uploaded_by for each in files]),
+        'schedule_days': groups.schedule(events), 'timeline': timeline, 'files': files, 'pull_lines': pull_lines,
+        'sensitive': user.has_perm('events.event_view_sensitive'),
         'group': item, 'events': events, 'summary': groups.summary(events),
         'positions': positions,
         'assigns': user.has_perm('events.assign_positions') and sees_all,

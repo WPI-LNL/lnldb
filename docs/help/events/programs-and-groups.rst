@@ -10,8 +10,9 @@ Making them
 -----------
 
 Go to `Events` > `Programs` and click `Add program` or `Add group`. A group needs a payer, or a tick that its events are
-LNL's own. A group's page has tabs like an event's: *Detail*, *Crew*, *Billing* and *Reports*, each shown only if
-you have something there. Then, on the group's page:
+LNL's own. A group's page has tabs like an event's. *Schedule* lists every event's times by day, *Resources* gathers
+the events' files and pull lists, and *History* shows changes to the group and its events' status changes. *Crew*,
+*Billing* and *Reports* show only if you have something there. Times, files and gear are still changed on each event. Then, on the group's page:
 
 - `Add event`, under `More`, starts an event in the group, at its location. It takes the group's payer when you save.
 - `Add existing events`, also under `More`, puts events you already made in the group. They take its payer
