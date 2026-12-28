@@ -98,6 +98,15 @@ class RulesTests(TestCase):
         set_rules(quote_note='')
         self.assertNotIn('Prices', _event_html(event_in(9, uses_new_discounts=True)))
 
+    def test_an_estimate_says_the_estimate_note_and_a_quote_the_quote_note(self):
+        set_rules(quote_note='Quoted words.', estimate_note='Estimated words.')
+        event = event_in(9, uses_new_discounts=True)
+        for word, says, not_says in (('QUOTE', 'Quoted', 'Estimated'), ('ESTIMATE', 'Estimated', 'Quoted'),
+                                     ('PREVIEW: ESTIMATE', 'Estimated', 'Quoted')):
+            html = _event_html(event, word)
+            self.assertIn('%s words.' % says, html)
+            self.assertNotIn('%s words.' % not_says, html)
+
 
 class HomeTests(ViewTestCase):
     def titles(self):

@@ -590,7 +590,7 @@ class EventRulesAdmin(OneRowMixin, VersionAdmin):
         ('After an event', {'fields': ('survey_send_days', 'survey_open_days', 'report_reminder_days', 'check_in_hours')}),
         ('Before an event', {'fields': ('missing_payer_days', 'missing_chief_days')}),
         ('Crew calendar invites', {'fields': ('invite_merge_hours', 'invite_long_hours')}),
-        ('Quotes and estimates', {'fields': ('quote_days', 'quote_note', 'group_quote_note')}),
+        ('Quotes and estimates', {'fields': ('quote_days', 'quote_note', 'estimate_note', 'group_quote_note')}),
     )
 
 

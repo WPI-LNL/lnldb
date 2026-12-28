@@ -109,8 +109,8 @@ def get_quote_data(event, document=None, by=None):
         'document': document or document_word(event),
         'made_by': by,
         'expiry_date': timezone.now() + datetime.timedelta(days=rules.quote_days),
-        'quote_note': rules.quote_note,
     }
+    event_data['quote_note'] = rules.estimate_note if 'ESTIMATE' in event_data['document'] else rules.quote_note
     if is_event2019 and event.uses_new_discounts:
         discounts = _category_shares(categories, event.get_discount_values)
         fees = _category_shares(categories, event.get_fee_values)
@@ -190,11 +190,12 @@ def draw_document(about, kind, preview=False, by=None):
     word = ('PREVIEW: ' if preview else '') + kind.upper()
     if isinstance(about, BaseEvent):
         return _event_pdf(about, word, by=by).getvalue()
-    events = events_of(about)
+    events, rules = events_of(about), EventRules.load()
     pricing.load(events)
     html = render_to_string('pdf_templates/group-document.html', {
         'group': about, 'document': word, 'events': events, 'total': total_of(about),
-        'quote_note': EventRules.load().group_quote_note})
+        'quote_note': rules.group_quote_note,
+        'expiry_date': timezone.now() + datetime.timedelta(days=rules.quote_days)})
     writer = PdfWriter()
     writer.append(write_weasyprint_pdf(html, BytesIO()))
     for event in events:

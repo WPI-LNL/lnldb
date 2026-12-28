@@ -52,6 +52,7 @@
 
         /* What the prices have moved by since the client was given the total. */
         div.adjustment {
+            break-before: avoid;
             clear: both;
             overflow: hidden;
             margin-top: 10px;
@@ -65,6 +66,7 @@
         }
 
         p.follows {
+            break-before: avoid;
             font-size: 10pt;
             font-style: italic;
             text-align: center;
@@ -162,7 +164,7 @@
 
             {% for row in breakdown.events %}
             <tr>
-                <td class="date">{{ row.event.datetime_start|localtime|date:"M j, Y" }}</td>
+                <td class="date">{{ row.event.datetime_start|localtime|date:"N j, Y" }}</td>
                 <td>
                     {{ row.event.event_name }}
                     {% if row.event.is_sga_funded %}<span class="sga-funded">SGA-funded</span>{% endif %}

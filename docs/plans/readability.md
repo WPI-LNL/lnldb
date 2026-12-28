@@ -100,3 +100,4 @@ The last small items were built 2026-12-28: every test grants permissions throug
 - 2026-12-28: phase 2 built, but the tests; phase 3 built across every other app, `static/js/` and `tools/`. 5,805 tests pass.
 - 2026-12-28: the maintainer's answers on phase 3's findings built, with finance's and events' tests and finance's docstrings. 5,830 tests pass.
 - 2026-12-28: the last small items and finance's remaining docstrings built. Plan done. 5,830 tests pass.
+- 2026-12-28: checked afterwards by three reviewers (finance, events, the rest) and a mechanical sweep (every module imported, every URL name, template, tag, settings path and `mock.patch` target resolved, the docs built, 846 pages opened on a copy). No behavior change beyond the agreed ones; seven stale references in `docs/reference/finance.rst` fixed.

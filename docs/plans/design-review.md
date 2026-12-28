@@ -1,6 +1,6 @@
 # Design review of every page (2026-12-26)
 
-Status: **done 2026-12-27, waiting for review.** Asked for by the maintainer: go over every page, check it against the impeccable design rules and `DESIGN.md`, and make the whole site consistent, or write down where something should differ. It starts from `claudes-plan` at ff884b57, once finance's own page pass had landed, so it covers finance too.
+Status: **done 2026-12-27, reviewed by the maintainer 2026-12-28.** Asked for by the maintainer: go over every page, check it against the impeccable design rules and `DESIGN.md`, and make the whole site consistent, or write down where something should differ. It starts from `claudes-plan` at ff884b57, once finance's own page pass had landed, so it covers finance too.
 
 ## How it was reviewed
 
@@ -76,4 +76,4 @@ Each is the site's most common way of doing it, or what `DESIGN.md` or `maintain
 - **Phase 4** done 2026-12-27: the whole suite passes but for the three tests that always fail on Windows. On MariaDB no query was refused.
 - **The answers** built 2026-12-27.
 - **To run:** eleven migrations. Seven come with the review and four with the answers. Of the seven, six change only labels and help. `events/0111` gives the permission to add files to an event its new name on existing databases.
-- **Not checked:** the 2025 invoice, quote and estimate, the group's quote and estimate, and the multi-bill invoice can't be drawn on Windows. Only their words and alignment changed. Pictures in the help pages were not taken again.
+- **The PDFs checked 2026-12-28** on a Mac, from invented data: the 2025 invoice, quote and estimate, the group's quote and estimate, and the multi-bill invoice. Fixed: a long corner word (PREVIEW: ESTIMATE) pushed the letterhead off the page, an estimate said "this quote", the total and closing lines could sit alone on a page, and the multi-bill wrote dates its own way. Estimates have their own note in *Event rules*, and a group's page says when it expires (`events/0129`). Pictures in the help pages were not taken again.

@@ -1867,7 +1867,7 @@ An encumbrance always stays on the SGA line (a funding request's or a
 budget's) that its memo names, even past what the line has left. Nothing is
 ever moved to another fund to make it fit: the Treasurer chose (2026-11-29) a
 warning instead, saying how far over it goes
-(:func:`~finance.purchase_orders._over_warning`). What the line has left counts
+(:func:`~finance.purchase_orders.review._over_warning`). What the line has left counts
 the PO line's journal lines that are imported but not yet settled as if they
 were (:func:`~finance.purchase_orders.waiting_in_queue`): a credit waiting in
 the queue gives money back to the line, and a charge waiting there uses it. That
@@ -1898,7 +1898,7 @@ lines they are a status report, not the record of what happened, and no money
 lives on them. A second upload proposes nothing already encumbered.
 
 **Keeping in step.** A later upload also looks again at every PO line that has
-open encumbrance lines (:func:`~finance.purchase_orders._keep_in_step`).
+open encumbrance lines (:func:`~finance.purchase_orders.review._keep_in_step`).
 Hand edits stand: it proposes a change only when Workday's figure moved, or
 the ledger shows the encumbrance short.
 
@@ -1921,7 +1921,7 @@ the ledger shows the encumbrance short.
   when nothing else is left on it, as *Remove* does. The same section lists,
   **unticked**, a hand-made open encumbrance line that looks like a PO line the
   ledger has charged and that won't be charged again
-  (:func:`~finance.purchase_orders._charged_already`, the *Replaces* resemblance
+  (:func:`~finance.purchase_orders.review._charged_already`, the *Replaces* resemblance
   against the charged amount, and only for lines logged no later than the last
   charge). That is the double count left by settling the charge the ordinary
   way, which the first real report found on one small order.
@@ -1932,7 +1932,7 @@ looks charged twice. A closed PO in that state is counted, not released. Each
 change carries what the encumbrance held when the page was drawn
 (``held-<key>``); if it holds something else when the page is posted, the
 change is left alone and named, as is one whose lines changed between the post
-and the write (:func:`~finance.purchase_orders._adjust`). The button says what
+and the write (:func:`~finance.purchase_orders.applying._adjust`). The button says what
 it will do (:func:`~finance.purchase_orders.apply_label`). With nothing ticked it
 reads *Save the purchase orders*, and still saves the report: its invoice numbers
 are what match the charges in the queue.
@@ -2044,7 +2044,7 @@ are a dozen characters, so a longer one is a column read wrong, not a real
 order.
 
 **Who it is for.** A hand-made encumbrance names the order when it contains the
-supplier's *brand*: :func:`~finance.purchase_orders._brand`, the supplier's
+supplier's *brand*: :func:`~finance.purchase_orders.review._brand`, the supplier's
 first word that isn't in ``COMMON_WORDS`` and isn't one letter. Taking the
 first word as it stood made "the" the brand of *The Home Depot*. Almost every
 description contains "the", so any hand-made line within 25% of a Home Depot
@@ -2054,7 +2054,7 @@ proposed.
 
 **SGA lines the form can't hold.** A line goes under *Needs you* when the SGA
 line its memo names isn't one the form can offer
-(:func:`~finance.purchase_orders._not_offered`). The form offers only the open,
+(:func:`~finance.purchase_orders.review._not_offered`). The form offers only the open,
 chargeable lines of the encumbrance's own fiscal year
 (``BaseAllocationForm._offer_lines``), and a pre-fill it doesn't offer is
 dropped without a word (``_offers``). Without this check, the group showed as
@@ -2092,7 +2092,7 @@ writing the lines again:
    encumbered, with nothing left to propose. It names them in the warning.
 3. Each group that adds lines (*New*, *Needs you*, *Credited*, *Replaces*) is
    skipped and named when any of its PO lines already has an open encumbrance
-   line (:func:`~finance.purchase_orders._encumbered_since`). The review only
+   line (:func:`~finance.purchase_orders.applying._encumbered_since`). The review only
    proposes such a group for a PO line with none, so one found now was written
    after the review was worked out. *Changed* and *Finished* groups have their
    own check, against ``held-<key>`` and in ``_adjust``.

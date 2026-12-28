@@ -26,8 +26,6 @@ Everything built so far is merged into `claudes-plan` and pushed (as of 2026-12-
 
 | Plan | What it is | Where it stands |
 |---|---|---|
-| [readability.md](readability.md) | Review the code so a person can read it: patterns agents leave, code hard to follow, dead code, and the tests; the largest files split first | Done 2026-12-28; watson waits for after the deploy |
-| [design-review.md](design-review.md) | Every page of the site, the Django admin, the emails and the PDFs checked against `DESIGN.md` and the impeccable design rules, and made to look and read as one site | Done 2026-12-27; its eight questions answered; eleven small migrations |
 | [analytics-review.md](analytics-review.md) | What the maintainer's own review of analytics asked for: figures and words put right, a page that ends at any fiscal year and narrows by client type, kind and service, a list of the events behind a figure, SGA-funded work on one report, kept copies of reports, and what the crew's hours are worth | All five phases built 2026-12-24 on `analytics-phases` and merged into `claudes-plan` (f14d2cea). Film attendance is an open question. Waits for review |
 | [event-analytics.md](event-analytics.md) | The `analytics` app: charts of what LNL did in tabs (Overview, Timing, Clients, Money, Crew), a Reports tab split from finance's, and a yearly workbook. A larger earlier version on `origin/event-analytics` was never merged and was the source of parts | Every phase built 2026-12-24 on `analytics-phases` and merged into `claudes-plan` (f14d2cea). Waits for review |
 | [dev-data.md](dev-data.md) | Retire the fixture files: groups and permissions in migrations, the club's lists exported from production through an allow-list script and a repo skill, and one `devdata` command, kept current by tests | Plan only |
@@ -51,6 +49,8 @@ All of these are merged into `claudes-plan`.
 
 | Plan | What it is | Commits |
 |---|---|---|
+| [design-review.md](design-review.md) | Every page of the site, the Django admin, the emails and the PDFs checked against `DESIGN.md` and the impeccable design rules, and made to look and read as one site | Done 2026-12-27; reviewed 2026-12-28, after its PDFs were drawn and checked |
+| [readability.md](readability.md) | Review the code so a person can read it: patterns agents leave, code hard to follow, dead code, and the tests; the largest files split first | Done 2026-12-28, checked by three reviewers and a mechanical sweep; watson waits for after the deploy |
 | [deep-review-2026-12-24-2.md](deep-review-2026-12-24-2.md) | A fourth six-sweep review, of the whole site and every app, with eight readers in each sweep and two reviewers who try to prove each sweep's fixes wrong before it is committed | Reviewed 2026-12-28 |
 | [deep-review-2026-12-24.md](deep-review-2026-12-24.md) | A third six-sweep review, run once the rest of analytics was built: it looks hardest at the analytics tabs, reports, charges and workbook, and at what client categories count as. Security findings are in a private file kept out of git | Reviewed 2026-12-28 |
 | [deep-review-2026-12-21-2.md](deep-review-2026-12-21-2.md) | A second six-sweep review, run once analytics Phase 1 was built: it looks hardest at what is new since the first (the `analytics` app and the open-issue fixes), then goes over everything else for what the first missed. Security findings are in a private file kept out of git | Reviewed 2026-12-28 |

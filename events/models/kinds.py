@@ -151,7 +151,7 @@ class EventRules(SettingsRow):
         default=7, validators=[MinValueValidator(1)], verbose_name='A quote is good for (days)',
         help_text='The day it expires is printed on it.')
     quote_note = models.TextField(
-        blank=True, verbose_name='On quotes and estimates',
+        blank=True, verbose_name='On quotes',
         help_text="Under the total, after the kind's own terms. One already made keeps its words.",
         default='This is a quote of the expected charges based on the current information from the client. Charges may '
                 'change based on a variety of factors, including additional requests or information from the client, even '
@@ -165,6 +165,13 @@ class EventRules(SettingsRow):
         default=18, validators=[MinValueValidator(1)], verbose_name='Not working time from (hours)',
         help_text="An event this long or longer with no parts inside it, such as a rental or a run of shows, is an "
                   "all-day entry on its first and last days, shown as free, in the crew's calendars.")
+    estimate_note = models.TextField(
+        blank=True, verbose_name='On estimates',
+        help_text="Under the total, after the kind's own terms. One already made keeps its words.",
+        default='This is an estimate of the charges based on the current information from the client. It is not a quote: '
+                'charges may change based on a variety of factors, including additional requests or information from the '
+                'client, even those received day-of at the event. We will do our best to inform the listed contact of any '
+                'charges in advance, but this is not guaranteed.')
     group_quote_note = models.TextField(
         blank=True, verbose_name="On a group's quotes and estimates", help_text='On the page that lists its events.',
         default='These are the expected charges based on what the client has told us so far. They may change if the events '

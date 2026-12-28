@@ -44,10 +44,15 @@
             margin-bottom: 0;
         }
 
+        /* A block as wide as its word, not an inline-block: WeasyPrint sizes the letterhead's columns by an inline-block's
+           whole width, so a long word (PREVIEW: ESTIMATE) pushed the box and the event's details off the page. */
         #quote-box {
             font-size: 18pt;
             border: 1px solid black;
-            display: inline-block;
+            display: block;
+            width: fit-content;
+            margin-left: auto;
+            margin-right: auto;
             text-align: center;
             padding-left: 25px;
             padding-right: 25px;
@@ -184,6 +189,12 @@
             background-color: #f3f3f3;
         }
         
+        /* The total and the closing lines stay on the page of the last lines above them. */
+        div.grand-total,
+        .disclaimer {
+            break-before: avoid;
+        }
+
         div.grand-total {
             clear: both;
             border-top: 2px solid black;

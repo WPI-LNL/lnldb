@@ -107,6 +107,7 @@
         <p id="event-name">{{ group }}</p>
         <hr class="double">
         <div class="expiry-date">
+            <span class="left expiry-date">Expires on: {{ expiry_date|localtime|date:"F j, Y" }}</span>
             <span class="right expiry-date">Generated on: {% now "F j, Y" %}</span>
         </div>
         <div class="category-header"><span class="left category-header">Events</span></div>

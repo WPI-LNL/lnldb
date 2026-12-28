@@ -19,8 +19,10 @@ How it works
   draws it with ``draw_document``), and a bill only when it is sent. ``view_quote`` shows the ones saved as HTML before
   that.
 - **Only a quote or estimate expires.** The 2025 template prints *Expires on* (seven days from the day it is drawn, or as
-  *Event rules* says)
-  until the event is reviewed. An invoice has no such line.
+  *Event rules* says) until the event is reviewed, and so does a group's page that lists its events. An invoice has no
+  such line.
+- **A quote and an estimate say different things under the total.** *Event rules* holds a note for each (*On quotes*,
+  *On estimates*), and a group's page has its own.
 - **The parts of a bill add up to its total.** Each category's part of a discount or fee is rounded down to the cent, so
   the 2025 template gives any cents that leaves over to the categories with the most of it
   (``views._category_shares``). What SGA funding takes off is a line below zero on both templates.

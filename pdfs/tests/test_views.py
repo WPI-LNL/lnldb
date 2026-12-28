@@ -14,6 +14,7 @@ from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from pypdf import PdfReader, PdfWriter
 from io import BytesIO
@@ -163,7 +164,6 @@ class PdfViewTest(TestCase):
 
     def test_an_old_style_bill_has_no_heading_over_nothing(self):
         """A client reads it: no None for a worktag nobody gave, and no Overview with nothing under it."""
-        from django.utils.formats import date_format
         Event2019.objects.filter(pk=self.e4.pk).update(worktag=None, description=None)
         url = reverse('events:bills:pdf', args=[self.e4.pk]) + '?raw=1'
         page = self.client.get(url)
@@ -192,6 +192,13 @@ class PdfViewTest(TestCase):
         self.assertNotIn('For:', page)
         self.assertIn('For:', render_to_string('pdf_templates/group-document.html', {
             'group': SimpleNamespace(payer='Example Club'), 'document': 'QUOTE', 'events': [event], 'total': 0}))
+
+    def test_a_groups_document_says_when_it_expires(self):
+        from django.template.loader import render_to_string
+        when = timezone.now() + datetime.timedelta(days=7)
+        page = render_to_string('pdf_templates/group-document.html', {
+            'group': 'Spring Week', 'document': 'QUOTE', 'events': [], 'total': 0, 'expiry_date': when})
+        self.assertIn('Expires on: %s' % date_format(timezone.localtime(when), 'F j, Y'), page)
 
     def test_a_bill_is_a_quote_until_reviewed_then_an_invoice(self):
         response = self.client.get(reverse("events:bills:pdf", args=[self.e.pk]))
