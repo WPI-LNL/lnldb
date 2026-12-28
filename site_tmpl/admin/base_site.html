@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% load static %}
 {% comment %}
-    The Django admin's frame: the site's bar over it and the amber strip that says this is the admin, the site's colors
+    The Django admin's frame: the site's bar over it, which says this is the admin, the site's colors
     (lnl-theme.css's own values, given to Django's variables for light and dark), the site's light or dark choice, a side
     menu that keeps its place, filters that can be hidden and the front page's search. css/admin.css has the shapes.
     Everything else is Django's own template, so the admin follows Django upgrades by itself. Copied from Django 5.2's
@@ -48,10 +48,10 @@
         --button-bg: #0b5ed7; --button-hover-bg: #0a58ca; --default-button-bg: #0b5ed7; --default-button-hover-bg: #0a58ca;
         --close-button-bg: #616e7c; --close-button-hover-bg: #52606d;
         --delete-button-bg: #a94442; --delete-button-hover-bg: #8f3634;
-        /* Ours, for css/admin.css: the gray button, a box's edge and the strip. */
+        /* Ours, for css/admin.css: the gray button, a box's edge and the admin's tag in the bar. */
         --gray-button-bg: light-dark(#e9edf1, #383f47); --gray-button-hover: light-dark(#dce2e8, #454e58);
         --gray-button-border: light-dark(#bcc5ce, #56606b); --box-border: light-dark(#808c98, #75808c);
-        --strip-fg: light-dark(#7d6330, #e8c77f); --strip-border: light-dark(#f0e0b8, #55471d);
+        --strip-fg: #e8c77f;  /* on the black bar, in light and dark alike */
     }
 </style>
 {% endblock %}
@@ -62,16 +62,10 @@
 <link rel="stylesheet" href="{% static 'css/admin.css' %}">
 {% endblock %}
 
-{% block header %}{{ block.super }}
-{% if has_permission %}
-<div id="admin-strip"><a href="{% url 'admin:index' %}">Admin</a> <span>Be careful: it's easy to break things here.</span></div>
-{% endif %}
-{% endblock %}
-
 {% block branding %}
 <div id="site-name"><a href="{% url 'home' %}">LNLDB</a></div>
 {% if has_permission %}
-<nav id="site-areas" aria-label="Site">{% for area in shell.areas %}<a href="{{ area.url }}">{{ area.label }}</a>{% endfor %}</nav>
+<div id="admin-strip"><a href="{% url 'admin:index' %}">Admin</a> <span>Be careful: it's easy to break things here.</span></div>
 {% endif %}
 {% if user.is_anonymous %}
   {% include "admin/color_theme_toggle.html" %}
