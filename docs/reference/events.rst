@@ -420,8 +420,9 @@ open check-in at a time, and checking in makes no hours.
 **Checking out** asks when they came and left, then how the hours split between the event's categories and General.
 Those are what is booked, the departments its crew cover, and Projection at a film (``crew.categories_on``); typed hours
 offer the same. It writes one ``Hours`` row per person, event and category. Someone who covers one department finds it
-filled in. More than a day (``crew.LONG_STAY``) at one event needs a tick to say it is right. An ID card swiped at the
-door can't ask, so it files to that category, or to General, and more than a day files nothing: the person is asked, as
+filled in. More than a day (``crew.LONG_STAY``) at one event needs a tick to say it is right. Bulk check-in takes a WPI ID,
+shown as typed, or a name from the people picker when there is no scanner (``BulkCheckinForm``); either way the first
+checks in and the next out. A check-in at the door can't ask, so it files to that category, or to General, and more than a day files nothing: the person is asked, as
 below. The times from the first step are forgotten after half an hour, so a check-out someone walked away from starts
 again. A start before check-in opened moves up to it, and the next step says so and names the part it opened with
 (``checkin.opened_by``); work that was over by then is refused, and a crew chief adds those hours. A time in the future,

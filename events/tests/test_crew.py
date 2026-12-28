@@ -757,8 +757,11 @@ class SwipeTests(Categories, ViewTestCase):
 
     def test_in_and_out(self):
         LeadFactory.create(event=self.event, crew_chief=self.user)
-        # The swipe box asks a phone for its number pad, and a browser not to keep the number
-        self.assertContains(self.client.get(self.url), 'inputmode="numeric" autocomplete="off"')
+        # The swipe box asks a phone for its number pad, and a browser not to keep the number, and shows it as typed
+        page = self.client.get(self.url)
+        self.assertContains(page, 'type="text" name="id" inputmode="numeric" autocomplete="off"')
+        self.assertNotContains(page, 'type="password"')
+        self.assertContains(self.client.post(self.url, {'id': ''}), 'Nobody has that WPI ID')
         self.assertContains(self.client.post(self.url, {'id': 1}), 'Nobody has that WPI ID')
         self.assertContains(self.client.post(self.url, {'id': 123456789}), 'Welcome')
         self.assertFalse(Hours.objects.exists())
@@ -766,6 +769,16 @@ class SwipeTests(Categories, ViewTestCase):
         self.assertContains(self.client.post(self.url, {'id': 123456789}), 'Bye')
         self.assertEqual([(row.user, row.category, row.hours) for row in Hours.objects.all()],
                          [(self.helper, None, Decimal('1.5'))])
+
+    def test_by_name_when_there_is_no_scanner(self):
+        LeadFactory.create(event=self.event, crew_chief=self.user)
+        by_name = {'id': '', 'person_text': '', 'person': self.helper.pk}  # picking empties the name box
+        page = self.client.post(self.url, by_name)
+        self.assertContains(page, 'Welcome')
+        self.assertTrue(CrewAttendanceRecord.objects.filter(user=self.helper, active=True).exists())
+        self.assertRegex(page.content.decode(), r'id="id_person_text"[^>]*autofocus')  # the cursor stays there
+        self.assertContains(self.client.post(self.url, {'person_text': 'Nobody', 'person': ''}), 'Pick someone from the list')
+        self.assertContains(self.client.post(self.url, by_name), 'Bye')
 
     def test_more_than_a_day_is_asked_about(self):
         """ Nobody at the door can say that a check-in from days ago is right, so the person does. """

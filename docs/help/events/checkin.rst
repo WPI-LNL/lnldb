@@ -128,11 +128,12 @@ An event needs a chief while it has none, books a department no chief covers, or
 the VP list (the Head Projectionist's for films) gets the confirmed events in the next week that need one, and which
 departments. How far ahead it looks, and how long check-in stays open, are in the admin under `Event rules`.
 
-Checking people in by ID card
------------------------------
+Checking people in at the door
+------------------------------
 
 On the check-in page, `Bulk check-in` lets officers and the event's crew chiefs check people in and out by scanning or
-swiping their WPI ID. The first swipe checks them in, the next one checks them out. Nobody is asked how their hours
+swiping their WPI ID, or typing it. With no scanner, type their name in the box below, pick them from the list and press
+Enter. The first time checks them in, the next checks them out. Nobody is asked how their hours
 split, so correct those afterwards if it matters.
 
 It only opens while the event's check-in is open. If it says `Nobody has that WPI ID`, the person's ID number isn't on their profile.

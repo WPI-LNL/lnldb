@@ -376,12 +376,22 @@ def bulk_checkin(request):
         event = events.filter(pk=row_id(request.GET['id'])).first()
         if event is None:
             return _notice(request, "Bulk check-in", "Check-in isn't open for that event.", "Either it isn't on now, or it isn't yours.")
-        result, name = None, ""
+        result, name, by = None, "", 'id'
         if request.method == 'POST':
             swiped = BulkCheckinForm(request.POST, result=None, user_name=None, event=event.event_name)
-            # The number as the form read it, not as it was typed. Anything that isn't a number is said to be no ID.
-            result, name = _swipe(request, event, swiped.cleaned_data['id']) if swiped.is_valid() else ("fail", "")
-        form = BulkCheckinForm(result=result, user_name=name, event=event.event_name)
+            # By name when someone was picked, or a name typed, and no ID came with it (picking someone empties the
+            # name box). The number as the form read it, not as it was typed: anything that isn't a number is no ID.
+            typed = {name: request.POST.get(name, '').strip() for name in ('id', 'person', 'person_text')}
+            by = 'person' if not typed['id'] and (typed['person'] or typed['person_text']) else 'id'
+            person = None
+            if swiped.is_valid() and (by == 'person' or swiped.cleaned_data['id'] is not None):
+                person = swiped.cleaned_data['person'] if by == 'person' else \
+                    get_user_model().objects.filter(student_id=swiped.cleaned_data['id']).first()
+            if person is None:
+                result = 'no-one' if by == 'person' else 'fail'
+            else:
+                result, name = _swipe(request, event, person)
+        form = BulkCheckinForm(result=result, user_name=name, event=event.event_name, by=by)
         return _step(request, form, "Bulk check-in", reverse("events:crew-bulk"), "Pick another event", sub=event)
     if not events.exists():
         return _notice(request, "Bulk check-in", "No events are open for check-in.",
@@ -393,11 +403,9 @@ def bulk_checkin(request):
     return _step(request, form, "Bulk check-in")
 
 
-def _swipe(request, event, student_id):
-    """One card: checks its owner out if they are in, or in if they aren't. Returns what to say and who to greet."""
-    person = get_user_model().objects.filter(student_id=student_id).first()
-    if person is None:
-        return "fail", ""
+def _swipe(request, event, person):
+    """One person at the door: checks them out if they are in, or in if they aren't. Returns what to say and who to
+    greet."""
     record = crew.current_check_in(person)
     if record is not None and record.event_id != event.pk:
         return "checkin-fail", ""

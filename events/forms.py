@@ -2545,11 +2545,12 @@ class CheckoutHoursForm(forms.Form):
 
 
 class BulkCheckinForm(forms.Form):
-    """The ID swipe box for checking crew in and out at the door, with the result of the last swipe above it. The
-    box is a password field so the ID number isn't shown on screen."""
-    # A phone shows its number pad, and no browser offers to save an ID number as a password
-    secure_widget = forms.PasswordInput(attrs={'autofocus': 'autofocus', 'inputmode': 'numeric', 'autocomplete': 'off'})
-    id = forms.IntegerField(required=True, label="Scan or swipe WPI ID", widget=secure_widget)
+    """Checking crew in and out at the door, with the result of the last one above the boxes: by WPI ID, scanned,
+    swiped or typed, or by name when there is no scanner. ``by`` is the box used last, which keeps the cursor."""
+    # A phone shows its number pad; the number shows as typed, so a wrong one can be seen
+    id = forms.IntegerField(required=False, label="Scan or swipe WPI ID", widget=forms.TextInput(
+        attrs={'inputmode': 'numeric', 'autocomplete': 'off'}))
+    person = AutoCompleteSelectField('Users', required=False, label="Or type their name, pick them, and press Enter")
 
     #: What to say after a swipe: the alert's color and its words.
     RESULTS = {
@@ -2559,9 +2560,10 @@ class BulkCheckinForm(forms.Form):
                                     "chief can add their hours afterwards."),
         'checkout-success': ('success', "Bye. Thanks for your help!"),
         'fail': ('danger', "Nobody has that WPI ID. Swipe again, or type it."),
+        'no-one': ('danger', "Pick someone from the list as you type their name."),
     }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, by='id', **kwargs):
         result = kwargs.pop('result')
         # Names are people's own words, so the page escapes them rather than building them into a template
         self.event_name, self.user_name = kwargs.pop('event'), kwargs.pop('user_name')
@@ -2577,9 +2579,11 @@ class BulkCheckinForm(forms.Form):
         self.helper.layout = Layout(
             output,
             Field('id'),
-            FormActions(Submit('save', 'Check in', css_class="d-none")),
+            Field('person'),
+            FormActions(Submit('save', 'Check in or out')),
         )
         super().__init__(*args, **kwargs)
+        self.fields['person' if by == 'person' else 'id'].widget.attrs['autofocus'] = 'autofocus'
 
 
 class CrewCallForm(LineSinceOpened, forms.ModelForm):
