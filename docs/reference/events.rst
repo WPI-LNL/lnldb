@@ -501,6 +501,11 @@ Four fixed levels, the upper two optional: Program, Group, Event, Occurrence.
 - An **Occurrence** is a part of an event (setup, sound check, strike) with its own time, and its own place if it is
   elsewhere.
 
+Where a group is named away from its program, it is *Program: Group* (``EventGroup.full_name``): the line under an
+event's title, the Group box on Edit, a group's row on Home and under *Reports to write* and *Events chiefed* on a
+profile, and the way back from a group's report. Its own page, its program's page, its documents and emails, the admin
+and search say only its name.
+
 Programs and groups are tables of their own, so nothing that lists events ever meets one. What a group's events share is
 copied onto them (``events/groups.py``): an event's payer and program always match its group's (``BaseEvent.save``), and
 its place is filled in when it joins, unless it was given one on purpose. An event that is closed, canceled or declined

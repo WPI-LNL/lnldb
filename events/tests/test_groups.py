@@ -213,6 +213,16 @@ class GroupPageTests(ViewTestCase):
         for event in events:
             groups.join(event, self.group, self.user)
 
+    def test_a_group_named_away_from_its_program_says_its_program(self):
+        self.allow('change_event', 'view_hidden_event', 'edit_event_groups')
+        event = show('Open Session')
+        self.put(event)
+        self.assertEqual((self.group.full_name, EventGroup(name='Alone').full_name), ('NSO: NSO in Harrington', 'Alone'))
+        page = self.client.get(reverse('events:detail', args=[event.pk]))
+        self.assertContains(page, f'<a href="{self.program.get_absolute_url()}">NSO</a>: <a href="{self.group.get_absolute_url()}">NSO in Harrington</a>', html=False)
+        form = self.client.get(reverse('events:edit', args=[event.pk])).context['form']
+        self.assertIn('NSO: NSO in Harrington', [label for _, label in form.fields['group'].choices])
+
     def test_shows_only_the_events_someone_can_see(self):
         url = reverse('events:group', args=[self.group.pk])
         self.put(show('Secret Session', visibility='officers', visibility_by_hand=True))

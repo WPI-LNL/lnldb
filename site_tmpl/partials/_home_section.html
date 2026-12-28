@@ -30,7 +30,7 @@
                 {% if s.key == 'owed' %}
                     <li class="lnl-row {{ row|projection_class:films }}">
                         <div class="lnl-row-main">
-                            {% if row.group %}<a class="lnl-row-title" href="{{ row.group.get_absolute_url }}">{{ row.group }}</a>
+                            {% if row.group %}<a class="lnl-row-title" href="{{ row.group.get_absolute_url }}">{{ row.group.full_name }}</a>
                             {% else %}<a class="lnl-row-title" href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>{{ row|projection_word:films }}{% endif %}
                             <div class="lnl-row-meta">Ended {{ row.ended|timesince }} ago{% if row.group %} · one report for the group{% endif %}</div>
                         </div>

@@ -391,6 +391,12 @@ class EventGroup(models.Model):
     def __str__(self):
         return self.name
 
+    @property
+    def full_name(self):
+        """"Program: Group", or only the group's name when it has no program, for where a group is named away from its
+        program. Load ``program`` with a list of them."""
+        return f"{self.program}: {self.name}" if self.program_id else self.name
+
     def get_absolute_url(self):
         return reverse('events:group', args=[self.pk])
 

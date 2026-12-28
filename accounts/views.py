@@ -189,7 +189,7 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
         context = super().get_context_data(**kwargs)
         context['u'] = u = self.object
         hours = u.hours.filter(hours__isnull=False).select_related('event', 'service__category', 'category')
-        chiefed = chiefs_of(u).select_related('event__group', 'from_group').order_by('-event__datetime_start')
+        chiefed = chiefs_of(u).select_related('event__group__program', 'from_group').order_by('-event__datetime_start')
         chiefed_2012 = u.crewchiefx.all()
         # The totals count everything, but only someone's own page names the events hidden from whoever is looking
         context['hour_total'] = u.hours.filter(hours__isnull=False).aggregate(

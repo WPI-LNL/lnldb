@@ -78,7 +78,7 @@ def duties(over=True, **which):
             found[key] = Duty(None, event if key[0] == 'event' else None, None, event.datetime_end)
         found[key].ended = max(found[key].ended, event.datetime_end)
     if groups:
-        groups = {group.pk: group for group in EventGroup.objects.filter(pk__in=groups)}
+        groups = {group.pk: group for group in EventGroup.objects.filter(pk__in=groups).select_related('program')}
         ahead = set(BaseEvent.objects.filter(group__in=groups, kind__needs_cc_report=True).exclude(
             state__in=(*OVER, *OFF)).values_list('group', flat=True)) if over else set()
         for key in [key for key in found if key[0] == 'group']:

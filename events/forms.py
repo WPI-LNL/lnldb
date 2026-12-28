@@ -952,6 +952,9 @@ class InternalEventForm2019(SinceOpened, Times, KindAndVisibility, FieldAccessFo
                               ('pricelist', "No price list")):
             if name in self.fields:
                 self.fields[name].empty_label = nothing
+        if 'group' in self.fields:  # next year's groups may have this year's names
+            self.fields['group'].queryset = self.fields['group'].queryset.select_related('program')
+            self.fields['group'].label_from_instance = lambda group: group.full_name
         if self.instance.pk:
             self.fields.pop('starts_as', None)  # its status changes on the event's page from here on
             night = getattr(self.instance, 'night', None) if 'event_name' in self.fields else None
