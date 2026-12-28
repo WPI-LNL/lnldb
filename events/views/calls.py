@@ -132,11 +132,18 @@ def call_add(request, id):
                                                   'asked': asked, 'listed': LISTED})
 
 
+def _option_to_change(user, option):
+    """A card this maker may change: any for whoever sees every event, else one members see, as on the call."""
+    if not calls.sees_all(user) and not calls.members_see(option):
+        raise Http404
+    return option
+
+
 @login_required
 @permission_required(MAKES, raise_exception=True)
 def option_edit(request, id):
     """One card: where it comes, its services and picture, what members tick, and its own questions."""
-    option = get_object_or_404(CallOption.objects.select_related('call', 'event', 'group'), pk=id)
+    option = _option_to_change(request.user, get_object_or_404(CallOption.objects.select_related('call', 'event', 'group'), pk=id))
     data, files = (request.POST, request.FILES) if request.method == 'POST' else (None, None)
     item = calls.item_of(option)
     form = CallOptionForm(data, files, instance=option, events=calls.events_in(item), item=item)
@@ -163,7 +170,7 @@ def option_edit(request, id):
 @require_POST
 def option_remove(request, id):
     """Take an event or group out of a call."""
-    option = get_object_or_404(CallOption, pk=id)
+    option = _option_to_change(request.user, get_object_or_404(CallOption, pk=id))
     option.delete()
     messages.info(request, "Took %s out of the call." % option)
     return HttpResponseRedirect(option.call.get_absolute_url())

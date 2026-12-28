@@ -187,13 +187,13 @@ def join_group(event):
 
 def save_group_position(position, old_person=None, new=False):
     """After a group's crew row changes, bring its copies along. The person only follows to the ones that still had the
-    old one, and an event that is closed or called off keeps who it had. Where the new one is in the department already,
+    old one, and an event that is closed or called off, or has left the group, keeps who it had. Where the new one is in the department already,
     they keep their own row and the old one's goes."""
     if new:
         for event in position.group.events.exclude(state__in=SETTLED):
             copy_to_event(position, event, quietly=True)
         return
-    for copy in position.copies.exclude(event__state__in=SETTLED):
+    for copy in position.copies.filter(event__group=position.group_id).exclude(event__state__in=SETTLED):
         copy.tier = position.tier
         copy.told_with_group = True
         if copy.person == old_person:
@@ -209,8 +209,8 @@ def save_group_position(position, old_person=None, new=False):
 
 
 def drop_group_position(position, old_person=None):
-    """Take a position off a group, and off its events that still had the same person and aren't closed or called off."""
-    position.copies.filter(person=old_person).exclude(event__state__in=SETTLED).delete()
+    """Take a position off a group, and off its events that still had the same person and aren't closed, called off or out of the group."""
+    position.copies.filter(person=old_person, event__group=position.group_id).exclude(event__state__in=SETTLED).delete()
     position.delete()
 
 

@@ -38,7 +38,7 @@
             {% endif %}
             {% if c.ticks %}
                 {# Answering: each box to tick with its pitch under it #}
-                <fieldset class="lnl-call-choices">
+                <fieldset class="lnl-call-choices"{% if c.off %} disabled{% endif %}>{# its form takes no new ticks either (calls.is_off) #}
                     <legend class="form-label">Crew chief for</legend>
                     {% for tick, choice in c.ticks %}
                         <div class="form-check">

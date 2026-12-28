@@ -132,7 +132,8 @@ def post_stagehands(request, event_id):
                          else "Not posted for stagehands.")
         return HttpResponseRedirect(event.get_absolute_url() + '#crew')
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "Post for stagehands", 'back_url': event.get_absolute_url() + '#crew',
+        'form': form, 'msg': "Change post" if event.wants_stagehands else "Post for stagehands",
+        'back_url': event.get_absolute_url() + '#crew',
         'back_label': event.event_name,
         'intro': "Posting is never needed: anyone can sign up as a stagehand on any event. It lists this one under "
                  "Stagehands wanted on Crew wanted, for when you want more."})

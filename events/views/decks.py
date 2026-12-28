@@ -159,7 +159,15 @@ def _slide_or_404(user, id):
         raise Http404
     if not decks.can_read(user, slide.deck) or decks.item_of(slide) is None:
         raise Http404
-    if not user.has_perm(MAKES) and not decks.members_see(decks.item_of(slide)):
+    if not (user.has_perm(MAKES) and calls.sees_all(user)) and not decks.members_see(decks.item_of(slide)):
+        raise Http404
+    return slide
+
+
+def _slide_to_change(user, id):
+    """A slide this maker may change: any for whoever sees every event, else one members see, as on the deck."""
+    slide = get_object_or_404(DeckSlide.objects.select_related('deck'), pk=id)
+    if not calls.sees_all(user) and not decks.members_see(decks.item_of(slide)):
         raise Http404
     return slide
 
@@ -192,7 +200,7 @@ def slide_picture(request, id):
 @permission_required(MAKES, raise_exception=True)
 def slide_edit(request, id):
     """One slide: the VP's line, listing its parts, and the overrides."""
-    slide = get_object_or_404(DeckSlide.objects.select_related('deck'), pk=id)
+    slide = _slide_to_change(request.user, id)
     item = decks.item_of(slide)
     if item is None:
         raise Http404
@@ -215,7 +223,7 @@ def slide_edit(request, id):
 @require_POST
 def slide_checked(request, id):
     """Exec checked the overrides hiding a change and keeps them: what the event says now becomes what they replace."""
-    slide = get_object_or_404(DeckSlide.objects.select_related('deck'), pk=id)
+    slide = _slide_to_change(request.user, id)
     slide.override_basis = {}
     decks.note_overrides(slide)
     slide.save()
@@ -227,7 +235,7 @@ def slide_checked(request, id):
 @require_POST
 def slide_move(request, id, to):
     """Move a slide one place up or down."""
-    slide = get_object_or_404(DeckSlide, pk=id)
+    slide = _slide_to_change(request.user, id)
     decks.move(slide, up=to == 'up')
     slide.deck.save()
     return HttpResponseRedirect(slide.deck.get_absolute_url() + '#slide-%d' % slide.pk)
@@ -238,7 +246,7 @@ def slide_move(request, id, to):
 @require_POST
 def slide_remove(request, id):
     """Take a slide out of its deck."""
-    slide = get_object_or_404(DeckSlide.objects.select_related('deck'), pk=id)
+    slide = _slide_to_change(request.user, id)
     slide.delete()
     slide.deck.save()
     messages.info(request, "Took %s out of the deck." % slide)
@@ -275,7 +283,7 @@ def picture(request, id):
 def group_picture(request, group_id):
     """A group's picture, for whoever can open the group, and whoever sets it."""
     group = get_object_or_404(EventGroup, pk=group_id)
-    if not (_may_set_pictures(request.user) or groups.can_open(request.user, group)):
+    if not (_may_set_pictures(request.user) and calls.sees_all(request.user) or groups.can_open(request.user, group)):
         raise PermissionDenied
     if not group.picture:
         raise Http404
@@ -289,6 +297,8 @@ def picture_edit(request, id=None, group_id=None):
     if not _may_set_pictures(request.user):
         raise PermissionDenied
     item = get_object_or_404(EventGroup, pk=group_id) if group_id else get_object_or_404(Event2019, pk=id)
+    if not (groups.sees_all(request.user, item) if group_id else can_view(request.user, item)):
+        raise PermissionDenied
     form = forms.modelform_factory(type(item), fields=('picture',))(
         request.POST or None, request.FILES or None, instance=item)
     if request.method == 'POST' and form.is_valid():

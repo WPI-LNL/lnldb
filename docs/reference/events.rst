@@ -363,7 +363,8 @@ thing to tick, who ticked it, how many things each ticked in the whole call and 
 with what helps to choose, as on Crew wanted (``calls.helps_to_choose``): how many times each was crew chief of that
 department on an event now over, their valid trainings, and what else they are on or coming to that week; then each
 person's whole answer. Someone who can't see every event (no ``view_hidden_event``) finds there, on the call's own
-page and a deck's, only the cards and slides members see, and can add only events they can see and groups whose events
+page and a deck's, only the cards and slides members see, opens or changes only those, sets the picture only of an
+event they can see or a group whose events they all can, and can add only events they can see and groups whose events
 they all can (``calls.sees_all``, ``calls.theirs``). A card whose events were all called off takes no new ticks. *All calls* shows AVPs the closed calls too, with a link to their answers. Home's *Crew wanted*
 section, in the Vice President's block, counts the answers to each open call above its rows. *Make crew chief*
 (``calls.give``, which takes ``events.assign_positions``, on the event for an event) makes one of those who ticked it
@@ -553,7 +554,7 @@ copied onto them (``events/groups.py``): an event's payer and program always mat
 its place is filled in when it joins, unless it was given one on purpose. An event that is closed, canceled or declined
 keeps the payer it had when the group's changes, and takes the group's when it is reopened after being called off
 (``groups.share_payment``). When a group moves, an event at its rain place goes back to the group's new place once the
-plan is called off. When a group's crew chief changes, so do the copies on its events that aren't closed or called off; where the new one is in that department
+plan is called off. When a group's crew chief changes, so do the copies on its events that aren't closed or called off (an event that has left the group keeps its own); where the new one is in that department
 already, the old one's row goes. Neither level has a status; their pages say where their events stand. A page shows only
 the events its reader can see. It opens for whoever can see one of them, or has ``events.edit_event_groups``. It is in
 tabs drawn like an event page's, one partial each (``partials/_group_tab_*.html``): *Detail* (what the events share and

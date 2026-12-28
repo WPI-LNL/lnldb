@@ -247,6 +247,46 @@ class InterestTests(ViewTestCase):
         self.assertContains(self.client.get(page), 'Not posted')
         self.assertContains(self.client.get(page), 'Posted · 0 asked')
 
+    def test_the_needs_a_chief_list_asks_no_more_for_a_chief_who_may_post_only_their_own(self):
+        sound, lighting = Category.objects.create(name='Sound'), Category.objects.create(name='Lighting')
+
+        def add(count):
+            for n in range(count):
+                event = self.show('Concert', 5)
+                ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=sound))
+                if n % 2:  # chief of lighting there, so may post its sound chief; the rest only show
+                    crew_row(event=event, tier='chief', person=self.user, departments=[lighting])
+        page = reverse('events:list') + '?status=needs-chief'
+        self.assertQueriesHold(page, add)
+        self.assertContains(self.client.get(page), 'Not posted')
+
+    def test_a_groups_call_and_the_events_own_ask_for_their_own_departments(self):
+        from events import calls
+        from events.models import CallChoice, CrewCall, EventGroup
+        sound, lighting = Category.objects.create(name='Sound'), Category.objects.create(name='Lighting')
+        group = EventGroup.objects.create(name='Weekend')
+        type(self.event).objects.filter(pk=self.event.pk).update(group=group)
+        self.event.refresh_from_db()
+        whole = calls.start(UserFactory.create(), CrewCall(title='Whole weekend'))
+        on_group = calls.add(whole, group=group)
+        for department in (lighting, sound):
+            CallChoice.objects.create(option=on_group, department=department)
+        own = calls.start(UserFactory.create(), CrewCall(title='Just Gala'))
+        CallChoice.objects.create(option=calls.add(own, event=self.event), department=sound)
+        for call in (whole, own):
+            calls.move(call, CrewCall.PUBLISHED)
+        # The event's own card wins for its department; the group's asks for the rest
+        self.assertEqual(interest.calls_for([self.event]), {self.event.pk: {lighting.pk: whole, sound.pk: own}})
+        self.lead.delete()
+        for category in (sound, lighting):
+            ServiceInstanceFactory.create(event=self.event, service=ServiceFactory.create(category=category))
+        event, = interest.mark_postings(self.user, [type(self.event).objects.get(pk=self.event.pk)])
+        self.assertEqual(event.posting.to_post, [])
+        self.assertEqual([interest.may_post(event, each) for each in (sound, lighting)], [False, False])
+        # A chief row posted for lighting links to the group's call
+        crew_row(event=self.event, tier='chief', departments=[lighting])
+        self.assertEqual([(o.job, o.call) for o in interest.openings(self.user)[0]['openings']], [('Crew chief', whole)])
+
     def test_posting_positions_from_the_event(self):
         sound = Category.objects.create(name='Sound')
         url = reverse('events:post-position', args=[self.event.pk])
