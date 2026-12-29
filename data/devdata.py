@@ -17,7 +17,7 @@ APPS = ('accounts', 'events', 'meetings', 'members', 'projection', 'access', 'de
         'emails', 'data')
 
 #: Written in the notes of each client and event devdata makes, so the refusal can tell its rows from others.
-MARKER = '[lnldb-devdata]'
+MARKER = 'Invented by manage.py devdata.'
 
 #: Every invented account's password. The command only runs with DEBUG on, on a database of its own rows.
 PASSWORD = 'lnl-devdata'

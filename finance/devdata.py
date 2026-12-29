@@ -60,12 +60,18 @@ def journal(made, user):
         writer = csv.writer(out)
         writer.writerow(('Accounting Date', 'Credit Minus Debit', 'Operational Transaction', 'Supplier',
                          'Journal Line Memo', 'Spend Category', 'Student Organization'))
-        for key, days, amount, supplier, memo, category, account in LINES:
+        for number, (key, days, amount, supplier, memo, category, account) in enumerate(LINES):
             writer.writerow(((made.today - timedelta(days=days)).strftime('%m/%d/%Y'), amount,
-                             'DEVDATA-%s' % key.upper(), supplier, memo, category, account))
+                             journal_number(number), supplier, memo, category, account))
         import_workday_export(io.BytesIO(out.getvalue().encode()), user=user, filename=SOURCE)
-    return {line.operational_transaction[len('DEVDATA-'):].lower(): line
+    keys = {journal_number(number): line[0] for number, line in enumerate(LINES)}
+    return {keys[line.operational_transaction]: line
             for line in WorkdayTransaction.objects.filter(source_file=SOURCE)}
+
+
+def journal_number(number):
+    """Workday's number for a journal line, which the ledger shows as the payee of a line with no supplier."""
+    return 'JE-%07d' % (9000001 + number)
 
 
 def funding(made):
@@ -141,7 +147,7 @@ def settle(lines, made, budget, budget_line, request, request_line, tag):
 def purchase_order(made):
     """A purchase order of two lines, read as an upload of Workday's report is, and its encumbrance, open on the line
     the repair will be charged to."""
-    number = 'DEVDATA-0001-PO'
+    number = 'PO-9000001'
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(PO_HEADERS)
@@ -195,8 +201,10 @@ def year_end(made):
     if not FiscalYearClose.objects.filter(fiscal_year=last).exists():
         close = FiscalYearClose.objects.create(fiscal_year=last, closed_by=made.people['superuser'],
                                                notes='Invented for development.')
-        BalanceCheckpoint.objects.get_or_create(account=account, as_of=fiscal_year_bounds(last)[1], defaults=dict(
-            balance=Decimal('4000.00'), entered_by=made.people['superuser'], note='Entered when closing'))
+        for code, balance in (('226-AG', '4000.00'), ('315-AG', '1500.00')):
+            BalanceCheckpoint.objects.get_or_create(
+                account=PartitionCode.objects.get(code=code), as_of=fiscal_year_bounds(last)[1], defaults=dict(
+                    balance=Decimal(balance), entered_by=made.people['superuser'], note='Entered when closing'))
         close.snapshot = balances.snapshot(balances.statement(last))
         close.save()
     FundTransfer.objects.get_or_create(

@@ -78,14 +78,13 @@ def event(made, name, state, days, client, purpose, categories, pricelist, locat
     if found:
         return found
     kind = EventKind.for_purpose(purpose or EventKind.Purpose.DEFAULT)
-    happened = state in (State.HAPPENED, State.REVIEWED, State.CLOSED)
     event = Event2019(
         event_name=name, kind=kind, state=state, location=location, submitted_ip='127.0.0.1',
         submitted_by=made.people['client'] if client else made.people['officer'],
         contact=made.people['client'] if client else None, lnl_contact=made.people['officer'],
         datetime_setup_complete=made.at(days, 18), datetime_start=made.at(days, 19), datetime_end=made.at(days, 21),
         description='An invented event for developing on.', internal_notes=MARKER, pricelist=pricelist,
-        billing_org=client, costs_billed=state == State.CLOSED and happened,
+        billing_org=client,
         cancelled_reason='The client called it off.' if state == State.CANCELLED else None,
         workday_fund=client.workday_fund if client else None)
     if state in AGREED:
@@ -114,14 +113,15 @@ def event(made, name, state, days, client, purpose, categories, pricelist, locat
 def make(made):
     pricelist = price_list()
     made.clients = clients(made)
-    location = Location.objects.filter(show_in_wo_form=True).order_by('building__name', 'name').first()
-    if location is None:
+    rooms = list(Location.objects.filter(show_in_wo_form=True).order_by('building__name', 'name')[:4])
+    if not rooms:
         from events.models import Building
         building, _ = Building.objects.get_or_create(name='Sample Hall', shortname='SH')
-        location, _ = Location.objects.get_or_create(name='Sample Hall Stage', building=building)
+        rooms = [Location.objects.get_or_create(name='Sample Hall Stage', building=building)[0]]
+    location = rooms[0]
     made.events = {name: event(made, name, state, days, made.clients.get(client), purpose, categories, pricelist,
-                               location)
-                   for name, state, days, client, purpose, categories in EVENTS}
+                               rooms[number % len(rooms)])
+                   for number, (name, state, days, client, purpose, categories) in enumerate(EVENTS)}
     series(made, location)
     for found in made.events.values():
         details(made, found, location)
