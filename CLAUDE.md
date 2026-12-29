@@ -1,6 +1,6 @@
 # LNLDB
 
-The internal database and website of Lens and Lights (LNL), WPI's student lighting and sound club: event requests from intake to billing, crew, meetings, equipment, members, and the club's books. Django 5.2 LTS, server-rendered templates, Bootstrap 5.3.9 with Bootstrap Icons. MySQL (MariaDB 10.5) in production, SQLite locally. CI runs Python 3.12 (what the server runs) and 3.14 on Linux, but only for `master` and `dev`. Nothing checks `claudes-plan`, so run the whole suite yourself.
+The internal database and website of Lens and Lights (LNL), WPI's student lighting and sound club: event requests from intake to billing, crew, meetings, equipment, members, and the club's books. Django 5.2 LTS, server-rendered templates, Bootstrap 5.3.9 with Bootstrap Icons. MySQL (MariaDB 10.5) in production, SQLite locally. CI runs Python 3.12 (what the server runs) and 3.14 on Linux, and the suite on MariaDB, but by itself only for `master` and a pull request into it, to save Actions minutes. On `claudes-plan` it runs only when someone presses *Run workflow*, so run the whole suite yourself.
 
 `PRODUCT.md` says who uses it and the product principles, and `DESIGN.md` what the site looks like and why: what each color means, the type scale, the shared pieces. Read both before any UI or UX work, and update `DESIGN.md` in the same change when a design rule changes.
 

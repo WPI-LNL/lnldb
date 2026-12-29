@@ -1,6 +1,6 @@
 # Analytics that doesn't wait for the inventory
 
-Status: approved and built 2026-12-27. The Treasurer has yet to look over the two statements. Progress is at the end.
+Status: approved and built 2026-12-27. Dillan will look over the two statements (the maintainer, 2026-12-28). Progress is at the end.
 
 ## Goal
 

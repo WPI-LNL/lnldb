@@ -210,7 +210,7 @@ that have already been written for the existing code.
 What GitHub checks
 ------------------
 
-Every push to ``master`` or ``dev``, and every pull request into them, runs (``.github/workflows/django-ci.yml``), on
+Every push to ``master``, and every push to a pull request into it, runs (``.github/workflows/django-ci.yml``), on
 Python 3.12 and 3.14:
 
 - the whole test suite, with the real WeasyPrint;
@@ -220,8 +220,8 @@ Python 3.12 and 3.14:
 A second job runs the whole suite on MariaDB 10.5, what production runs, on Python 3.12 only. It installs both
 ``requirements_server.txt`` (for the MySQL driver) and ``requirements.txt`` (for the test tools).
 
-There is no ``dev`` branch now, and pushes to ``claudes-plan``, where work goes, run nothing. To test it on GitHub, both
-jobs, press *Run workflow* on the workflow's page under *Actions* and pick the branch, or run
+Nothing else runs by itself, to save the club's Actions minutes: pushes to ``claudes-plan``, where work goes, run
+nothing. To test a branch on GitHub, both jobs, press *Run workflow* on the workflow's page under *Actions* and pick the branch, or run
 ``gh workflow run django-ci.yml --ref claudes-plan``. That is the easy way to run the suite on MariaDB, too. Run the
 whole suite yourself before you open a pull request, and again after a merge.
 
@@ -285,8 +285,8 @@ The whole suite on MySQL
 ------------------------
 
 SQLite allows queries that MySQL refuses. A total compared with a column of its own row is one: it works in a list and
-fails in ``.exists()``, which selects no columns. CI runs the suite on MariaDB for ``master`` and ``dev`` (see "What
-GitHub checks"), but not for other branches, so after a change to how finance or the event lists ask the database, run
+fails in ``.exists()``, which selects no columns. CI runs the suite on MariaDB for ``master`` (see "What GitHub
+checks"), and for another branch only when someone presses *Run workflow*, so after a change to how finance or the event lists ask the database, run
 it there yourself. It makes and drops a database of its own, ``test_lnldb``:
 
 .. code-block:: bash

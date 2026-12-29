@@ -17,7 +17,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 ## Where it stands (2026-12-27)
 - `claudes-plan` has everything on `master` and over 600 commits more, with 293 new migrations.
 - The last whole test run was on Windows and SQLite, 2026-12-28: 5,766 tests, with only the failures that machine always has. The whole suite last ran on MariaDB 10.5 on 2026-12-28, on a Mac, when the CI job for it was added: every test passes there now.
-- CI has never run on `claudes-plan`. Its last passing run was on the `finance` branch, 2026-12-09. It runs only for `master` and `dev`, or a pull request into one.
+- CI runs by itself only for `master` and a pull request into it, to save Actions minutes (the maintainer, 2026-12-28). On any other branch someone presses *Run workflow*. Its first run on `claudes-plan` passed, 2026-12-28, all three jobs.
 - Nothing has been tried on a server. The backup and restore were rehearsed on a laptop.
 - Five deep reviews, two bug sweeps, a speed pass and a design review are done. Nearly every question they asked is answered. What is left is under *For the other developer* in `maintainer-answers.md`.
 - The packages in the lock have the fixes for GitHub's alerts, which are about `master`, but for docutils, which only building the docs uses.
@@ -35,14 +35,14 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
   - ~~Workorder PDFs~~: removed on 2026-12-27.
 - [x] **Test events that belong together:** programs, groups and an event's occurrences. Tests added in `ccfbdedf`, and the maintainer tried them on the site (2026-12-28).
 - [x] **A last look at the pages and the permissions,** only for what is new since the last ones. Done 2026-12-28: a mechanical sweep opened 846 pages on a copy with no server error, and the UI pass checked the permissions of what was new.
-- [ ] **The Treasurer looks over** *Profit and loss* and *Balance sheet* (`analytics-before-snipe.md`), and says whether services at $0 on the FY27 list are meant to be free. They are (the maintainer, 2026-12-28); the statements are still to be looked over.
+- [ ] **Dillan looks over** *Profit and loss* and *Balance sheet* (`analytics-before-snipe.md`), the two statements added 2026-12-27 (the maintainer, 2026-12-28). The rest of finance was built by the former Treasurer and the Treasurer has used it for months. Services at $0 on the FY27 list are meant to be free (the maintainer, 2026-12-28).
 - [ ] **Review the plans under *Waiting for review*** in `README.md`, or say they are done.
 - [ ] **Answer what holds the deploy up** under *For the other developer* in `maintainer-answers.md`: development data (9). CI on MariaDB (5) is set up. Slack's upload method (3) is settled: the unused upload code was removed. The others can wait.
 - [x] **Open these in a browser** (`maintainer-answers.md`): multi-bill charges, *Keys* and *Radio checkout*, *Billing*, and the meeting form. The maintainer did, 2026-12-28: they look fine.
 
 ## 2. Run the checks that have never run
-- [ ] **CI on this branch:** the maintainer asks for the pull request into `master` when ready, after the migrations are collapsed (2026-12-28). Until then CI runs only for `master` and `dev`.
-- [x] **CI on MariaDB 10.5** (decided 2026-12-17), beside SQLite, in `.github/workflows/django-ci.yml`. Set up 2026-12-28: a job of its own on Python 3.12, for `master` and `dev` like the SQLite one. The 31 tests that failed only on MySQL were fixed first, and one of them was a real difference: the API answered a too-big event id with nothing on MySQL, not a 400. It has not run on GitHub yet; the first push to `master` or the deploy's pull request will show it.
+- [ ] **CI on this branch:** the maintainer asks for the pull request into `master` when ready, after the migrations are collapsed (2026-12-28). Until then CI runs on `claudes-plan` only when pressed.
+- [x] **CI on MariaDB 10.5** (decided 2026-12-17), beside SQLite, in `.github/workflows/django-ci.yml`. Set up 2026-12-28: a job of its own on Python 3.12, for `master` like the SQLite one. The 31 tests that failed only on MySQL were fixed first, and one of them was a real difference: the API answered a too-big event id with nothing on MySQL, not a 400. Its first run on GitHub, on `claudes-plan` by hand, passed 2026-12-28.
 - [x] **Look at two bills drawn by the real WeasyPrint:** one that is SGA-funded, and one from 2025 with a discount. Drawn on a Mac with WeasyPrint 52.5 from a copy of the database and looked over by the maintainer 2026-12-28: the rows, totals, font and page break are right.
 
 ## 3. Settle the data and the migrations

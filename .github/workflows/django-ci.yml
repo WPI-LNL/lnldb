@@ -1,11 +1,12 @@
 name: Django CI
 
 on:
+  # Only master and what merges into it, to save Actions minutes; any other branch by hand (Run workflow)
   push:
-    branches: [ master, dev ]
+    branches: [ master ]
   pull_request:
-    branches: [ master, dev ]
-  workflow_dispatch:  # a Run workflow button, for claudes-plan, which isn't tested on every push
+    branches: [ master ]
+  workflow_dispatch:
 
 permissions:
   contents: read
