@@ -190,10 +190,61 @@ Large changes get a plan in `docs/plans/` first (see `docs/plans/README.md`).
 
 ## On the server
 
-- `docs/develop/deploy.rst` covers how to deploy, what the server needs and what to check by hand afterwards.
-- `python manage.py collectstatic` copies static files to the web server's folder.
-- `python manage.py run_scheduled_jobs` runs every 15 minutes and sends the site's timed emails and reminders. `--list` shows each job and when it last ran.
-- WPI login (django-saml2-auth) needs the Linux packages `xmlsec1` and `xmlsec1-openssl`.
+`docs/develop/deploy.rst` is the full guide: what the server needs, every setting, the Apache lines, scheduled jobs, backups and each kind of release, step by step with what to expect. This is the outline.
+
+### What production runs
+
+- **Red Hat Enterprise Linux 8** (the development VM runs Rocky 8, which is the same).
+- **Apache httpd with Passenger.** Passenger runs `passenger_wsgi.py` from the site's folder with the virtual environment's Python. `PassengerAppRoot` and `PassengerPython` in Apache's site config name those two paths; restart the site with `touch tmp/restart.txt`.
+- **Python 3.12**, in its own virtual environment outside the site's folder. Never move it: an editable package in it breaks on a new path.
+- **MariaDB 10.5.** The database must be `utf8mb4` (`utf8mb4_unicode_ci`). A `latin1` one can't save an emoji or a name like Ł or 李, and the tables a migration makes take the database's default.
+- The club's public website is a separate static site at `/`. LNLDB is under `/db/`.
+
+### Packages from the operating system
+
+`pip` can't install these:
+
+- `python3.12` and `python3.12-devel`, a C compiler and `pkg-config`, to build `mysqlclient`.
+- `mariadb-connector-c-devel`, so `mysqlclient` is built against MariaDB's own library. Built against MySQL's, it fails on MariaDB.
+- Cairo and Pango, for WeasyPrint, which draws every PDF. RHEL 8 stops at Pango 1.42, which is why WeasyPrint is held at 52.5.
+- `xmlsec1` and `xmlsec1-openssl`, for signing in through Microsoft.
+
+Then, in the virtual environment: `pip install -r requirements_server.txt`. That file is the site's packages without the developer tools, plus what only the server uses (`mysqlclient`); never install `requirements.txt` there.
+
+### Folders
+
+| Folder | What is in it | Who reads it |
+|---|---|---|
+| The site's folder | The checkout, `.env`, `tmp/restart.txt`, and `runtime/` for the scheduled jobs' lock file | The site's user only |
+| `STATIC_ROOT` | Styles, scripts and fonts, written by `collectstatic` | Apache serves it, so every folder must be readable by all |
+| `MEDIA_ROOT` | Public uploads: film posters, officers' photos, pictures in Markdown | Apache serves it |
+| `PRIVATE_MEDIA_ROOT` | Event and meeting files, invoices, receipts, bank exports, card access requests | The site's user only (`chmod 700`); the site sends each file after checking who asks |
+
+Run `collectstatic` with a normal `umask` (`022`). Folders it makes under `077` are refused by Apache, and every page loses its styles.
+
+### Settings
+
+Server settings go in `.env` in the site's folder, never in the repository. A server must have `SECRET_KEY` (its own, long and random), `DEBUG=False` and `DATABASE_URL` (`mysql://user:password@localhost/<database>`, with a password's special characters percent-encoded), and should have `EMAIL_URL`, `SENTRY_DSN`, the folders above, Microsoft sign-in (`SAML2_*`), WPI's directory (`GRAPH_API_*`) and Slack (`SLACK_*`). "Settings a server must have" in `deploy.rst` lists them all. `python manage.py check --deploy` says what is still missing.
+
+### The cron job
+
+Everything the site does on a schedule (meeting notices, marking events Happened, surveys, crew invites, closing check-ins, the Treasurer's digests, reminders) runs from one command. Install it once with `crontab -e`, as the site's user, with the server's own paths:
+
+```
+*/15 * * * * cd /path/to/lnldb && /path/to/venv/bin/python manage.py run_scheduled_jobs
+```
+
+- The site works out which jobs are due and remembers when each last ran. Adding a job is a code change, never a new cron line.
+- `python manage.py run_scheduled_jobs --list` shows each job and when it last ran, and so does *Scheduled jobs* in the admin. The admin's front page tells superusers when no run has happened for an hour.
+- Only one run goes at a time, through a lock file in `runtime/`.
+- Cron mails what a run prints to the site's user: a line for each job that did something, and the error of one that failed.
+- Its emails are real. A server that shouldn't send any (a test server) leaves out `EMAIL_URL`, and the emails are printed instead.
+
+### A release
+
+In short: back up the database, pull, install packages if they changed, `python manage.py migrate`, `python manage.py load_reference` (the club's lists; it only adds what is missing), `python manage.py collectstatic --noinput`, then `touch tmp/restart.txt`. Releases with many migrations close the site first. "A routine release" and the sections after it in `deploy.rst` give each step, how to back up and put the backup back, and the checks to do by hand afterward (signing in, PDFs, uploads, the admin).
+
+The Apache config also needs a few lines of ours, all in `deploy.rst`: compressing and caching the static files, how long browsers keep posters and photos, HTTP/2 and keep-alive, and a rule refusing the private folders while they are still under the media folder.
 
 ## Questions
 
