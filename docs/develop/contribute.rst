@@ -274,7 +274,8 @@ A migration changes tables and moves rows production already has. It doesn't see
 kinds, categories, groups and their grants and the rest) are in each app's ``reference.json``, which
 ``python manage.py load_reference`` loads after ``migrate`` (``data/reference.py`` explains the format):
 
-- A new list, or a new row in one, goes in the reference file.
+- A new row goes in the reference file. A new list goes there too, with its ``Spec`` in ``tools/devdata/export.py``:
+  the allow-list of the columns that may be committed, which the tests check every file against.
 - A new permission for Officer goes in the Officer group's ``permissions`` in ``accounts/reference.json``. The load adds
   a missing grant to a group and never takes one away.
 - Only a change to a row production already has, which the load never overwrites, is a rows migration.
@@ -282,6 +283,10 @@ kinds, categories, groups and their grants and the rest) are in each app's ``ref
 The test database loads the ``everywhere`` lists by itself; the ``installs`` lists are for new installs and production,
 since tests make those rows themselves. ``data/tests/test_reference.py`` fails if a migration made a reference row,
 and runs ``load_reference --check --tests-only`` on the test database to fail on anything missing or different.
+
+Records to develop on are not reference data. A new model gets invented rows in its app's ``devdata.py`` in the same
+change, and a new required field a value there (:doc:`dev-data`, "Invented data"); ``data/tests/test_devdata.py``
+fails until it has them, or a line in ``NO_ROWS`` says why not.
 
 Production is MySQL, so run it there as well before a migration is merged. Start a MariaDB on your own machine (see
 :doc:`dev-data`) and name the database to copy:

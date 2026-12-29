@@ -42,7 +42,7 @@ If there is no MariaDB here, don't install one without asking. Say plainly that 
 ## 4. Read the results
 
 - **FAIL**: fix it. Never edit a committed migration to make a failure go away.
-- **WARN**: decide whether it is meant, and say why. Rows left behind after a rollback are often fine for a seed. Rows lost are not.
+- **WARN**: decide whether it is meant, and say why. Rows a rows migration changed staying changed after a rollback is often fine. Rows lost are not.
 - **NOT RUN**: not checked. Put it in your report; never count it as passed.
 - **The list under each `ok`** is everything the migration changed. Read it against what the migration is supposed to do. A row count that dropped, a table you didn't expect or a group that gained a permission is a bug even though the line says `ok`.
 

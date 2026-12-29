@@ -6,7 +6,7 @@
     python manage.py devdata --public-events    # and real public events, from the live site's API
 
 It runs ``load_reference`` first. Running it again adds only what is missing. It refuses with ``DEBUG`` off, and on a
-database holding people, clients or events it didn't make, such as a copy of production.
+database holding many people, clients or events it didn't make, such as a copy of production.
 """
 import reversion
 from django.conf import settings
@@ -30,8 +30,9 @@ class Command(BaseCommand):
             raise CommandError('devdata only runs with DEBUG on: it is for development databases.')
         found = foreign_rows()
         if found:
-            raise CommandError('This database holds %s that devdata did not make. It only fills a database of its own '
-                               '(migrate a new one first).' % ' and '.join(found))
+            raise CommandError('This database holds many %s that devdata did not make, so it looks like a copy of '
+                               'production. devdata only fills a development database. Run load_reference for the '
+                               "club's lists alone." % ' and '.join(found))
         call_command('load_reference', stdout=self.stdout)
         # The apps' own functions send emails, some once the rows are saved; keep them in memory, so none goes anywhere.
         with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'), \

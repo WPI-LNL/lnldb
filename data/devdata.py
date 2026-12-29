@@ -5,8 +5,8 @@ Each app's part is ``<app>/devdata.py``, with a ``make(made)`` that adds its row
 running the command again adds nothing. Everything is invented: people, clients, events, prices and money. Rooms,
 services and kinds come from the reference files.
 
-The command refuses a database holding people, clients or events it didn't make (``foreign_rows``), so it never mixes
-invented rows into a copy of production."""
+The command refuses a database holding many people, clients or events it didn't make (``foreign_rows``), so it never
+mixes invented rows into a copy of production. A few, such as the developer's own account, are fine."""
 from datetime import datetime, time, timedelta
 from importlib import import_module
 
@@ -68,9 +68,15 @@ class Made:
         return timezone.make_aware(datetime.combine(self.today + timedelta(days=days), time(hour)))
 
 
+#: How many people, clients or events of others a development database may hold. A developer's own account and the
+#: events they try the site with stay under it; a copy of production holds thousands.
+FOREIGN_LIMIT = 50
+
+
 def foreign_rows():
-    """The kinds of row the database holds that devdata didn't make: people, clients or events. An event or client that
-    ``import_real_events`` made is allowed, since ``devdata --public-events`` brings them."""
+    """The kinds of row the database holds more than ``FOREIGN_LIMIT`` of that devdata didn't make: people, clients
+    or events. An event or client that ``import_real_events`` made counts as its own, since ``devdata
+    --public-events`` brings them."""
     from django.contrib.auth import get_user_model
     from django.db.models import Q
 
@@ -80,12 +86,12 @@ def foreign_rows():
 
     ours = Q(internal_notes__contains=MARKER) | Q(internal_notes__contains=IMPORT_MARKER)
     found = []
-    if get_user_model().objects.exclude(username__in=USERNAMES).exists():
-        found.append('people')
-    if Organization.objects.exclude(Q(notes__contains=MARKER) | Q(notes__contains=IMPORT_MARKER)).exists():
-        found.append('clients')
-    if BaseEvent.objects.non_polymorphic().exclude(ours).exists():
-        found.append('events')
+    for name, others in (
+            ('people', get_user_model().objects.exclude(username__in=USERNAMES)),
+            ('clients', Organization.objects.exclude(Q(notes__contains=MARKER) | Q(notes__contains=IMPORT_MARKER))),
+            ('events', BaseEvent.objects.non_polymorphic().exclude(ours))):
+        if others[:FOREIGN_LIMIT + 1].count() > FOREIGN_LIMIT:
+            found.append(name)
     return found
 
 

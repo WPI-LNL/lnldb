@@ -15,11 +15,13 @@ def make(made):
     room = Location.objects.filter(available_for_meetings=True).order_by('pk').first()
     members = [made.people[key] for key in ('officer', 'active', 'projectionist', 'associate')]
     meetings = {}
-    for kind, days, attendance in ((general, -14, members), (general, -7, members[:3]), (exec_type, -6, members[:1]),
-                                   (general, 7, ()), (exec_type, 8, ())):
-        moment = made.at(days, 17)
-        meetings[days], created = Meeting.objects.get_or_create(meeting_type=kind, datetime=moment, defaults={
-            'location': room, 'agenda': 'Announcements, then the coming events.'})
+    # Found by their agenda, which names each one, since the dates move with the day devdata first ran.
+    for number, (kind, days, attendance) in enumerate(((general, -14, members), (general, -7, members[:3]),
+                                                       (exec_type, -6, members[:1]), (general, 7, ()),
+                                                       (exec_type, 8, ())), start=1):
+        meetings[days], created = Meeting.objects.get_or_create(
+            meeting_type=kind, agenda='Sample meeting %d: announcements, then the coming events.' % number,
+            defaults={'location': room, 'datetime': made.at(days, 17)})
         if created:
             meetings[days].attendance.set(attendance)
             if days < 0:

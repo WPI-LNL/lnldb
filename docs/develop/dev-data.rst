@@ -20,14 +20,21 @@ for each role (superuser, Officer, Active, Associate, Alumni, Away, Inactive, a 
 clients, a price list with made-up prices, events in every status with their services, crew, hours, reports and
 surveys, meetings, trainings, card access, a laptop and a year of finance's books. It prints the usernames and their
 one shared password. Running it again adds only what is missing, so run it after every ``migrate``. It refuses with
-``DEBUG`` off, and on a database holding people, clients or events it didn't make, so it never mixes into a copy of
-production. ``--public-events`` also runs ``import_real_events`` (below).
+``DEBUG`` off, and on a database holding more than 50 people, clients or events it didn't make, so it never mixes into
+a copy of production. Your own account and the events you try the site with are fine. ``--public-events`` also runs ``import_real_events`` (below).
 
 **A new model gets its sample rows** in its app's ``devdata.py``: a ``make(made)`` that finds each row by a name before
 making it, and may use what earlier apps made (``made.people``, ``made.clients``, ``made.events``; the order is
-``APPS`` in ``data/devdata.py``). ``data/tests/test_devdata.py`` fails on a model with no rows, unless ``NO_ROWS``
-there says why (a file someone uploads, a log the site writes). The same tests run ``devdata`` twice and open every
-menu entry as the sample Officer.
+``APPS`` in ``data/devdata.py``, where a new app's name goes too). A new required field needs a value there, or
+``devdata`` stops. ``data/tests/test_devdata.py`` fails on a model of any app in the repository with no rows, unless
+``NO_ROWS`` there says why (a file someone uploads, a log the site writes). The same tests run ``devdata`` twice and
+open every menu entry as the sample Officer.
+
+**A list or a record?** A row the club keeps and edits in the admin, which a new install needs (a room, a kind, a
+category, a group's grants), is a club's list: it goes in the app's ``reference.json`` (below), never in
+``devdata.py`` and never in a migration. A row that stands for something that happened or someone (an event, a
+person, a bill, a meeting) is a record: production has its own, and a development database gets invented ones from
+``devdata.py``.
 
 **Never commit real data** in a ``devdata.py``: no real person, client, event, price or figure. Rooms, services and
 kinds come from the reference files and may be real.
@@ -48,6 +55,12 @@ would write with the people's names, usernames, addresses and phone numbers and 
 copy, lists each hit without saying who matched, and writes nothing while a hit is not accepted. A hit that is public,
 such as a room named after someone or a common word that is also a name, is accepted by adding its text as a line of
 ``tools/devdata/accepted.txt``. Read the files' diff before committing them.
+
+**Adding to the lists by hand.** A new row goes straight in the file. A new list also needs its ``Spec`` in
+``export.py``, the allow-list: which columns are committed and which identify a row; ``data/tests/test_reference.py``
+fails on a file that holds anything else. Production gets a new row at the next deploy's ``load_reference``. An export
+run before that would leave the row out, so in the diff, keep any row the branch added that production doesn't have
+yet.
 
 Real event names, from the public API
 -------------------------------------

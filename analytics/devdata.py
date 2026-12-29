@@ -10,8 +10,8 @@ from events.models import Rental
 def make(made):
     Milestone.objects.get_or_create(label='Sample price list', defaults={
         'day': made.today - timedelta(days=200), 'notes': 'Invented for development.'})
-    HourValue.objects.get_or_create(day=made.today.replace(month=1, day=1), defaults={
-        'hourly': Decimal('15.00'), 'source': 'Invented for development.'})
+    HourValue.objects.get_or_create(source='Invented for development.', defaults={
+        'hourly': Decimal('15.00'), 'day': made.today.replace(month=1, day=1)})
     rental = Rental.objects.filter(event=made.events['Sample Charity Gala']).order_by('pk').first()
     kind = ChargeKind.objects.filter(takes_equipment=True, purpose='hired').first()
     gear = list(EquipmentType.objects.order_by('order', 'pk')[:2])

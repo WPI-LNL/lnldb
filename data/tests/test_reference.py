@@ -41,10 +41,7 @@ class ReferenceTests(TestCase):
     def test_no_migration_makes_reference_rows(self):
         # The test runner looked before it loaded the lists. A migration never seeds: rows go in the reference files.
         from data.test_runner import MADE_BY_MIGRATIONS
-        made = json.loads(os.environ.get(MADE_BY_MIGRATIONS, 'null'))
-        if made is None:
-            self.skipTest('The test database was kept from an earlier run.')
-        self.assertEqual(made, [])
+        self.assertEqual(json.loads(os.environ.get(MADE_BY_MIGRATIONS, '[]')), [])
 
     def test_the_test_database_holds_the_everywhere_lists(self):
         out = io.StringIO()

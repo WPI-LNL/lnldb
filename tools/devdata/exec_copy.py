@@ -22,7 +22,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 DATABASE = 'lnldb_exec_copy'
@@ -40,13 +40,13 @@ def load_dump(server, dump):
     """Drop and make the copy's database on the MariaDB, and load the dump into it."""
     parts = urlsplit(server)
     client = ['mysql', '--host=%s' % (parts.hostname or '127.0.0.1'), '--port=%s' % (parts.port or 3306),
-              '--user=%s' % (parts.username or 'root')]
-    if parts.password:
-        client.append('--password=%s' % parts.password)
+              '--user=%s' % unquote(parts.username or 'root')]
+    # In the environment, not on the command line, where anyone on the machine could read it.
+    env = {**os.environ, 'MYSQL_PWD': unquote(parts.password)} if parts.password else None
     subprocess.run(client + ['-e', 'DROP DATABASE IF EXISTS %s; CREATE DATABASE %s CHARACTER SET utf8mb4' % (
-        DATABASE, DATABASE)], check=True)
+        DATABASE, DATABASE)], env=env, check=True)
     with open(dump, 'rb') as handle:
-        subprocess.run(client + [DATABASE], stdin=handle, check=True)
+        subprocess.run(client + [DATABASE], stdin=handle, env=env, check=True)
 
 
 def copy(source_url, target):

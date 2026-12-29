@@ -1,7 +1,8 @@
 """Production's events, clients, categories and crew moved into the new columns and tables, before 0023 drops the old
 ones. A new database has no rows here, so this does nothing there and makes no reference rows: the club's lists come
-from ``manage.py load_reference``. Where a move needs a list's row (kinds, client categories, terms) it loads just
-that list first, from the reference files.
+from ``manage.py load_reference``. Where a move needs a list's rows (kinds, client categories, terms) it makes them
+itself, from copies below of what the reference files held when it was written, so a later change to the files or the
+loader can't change what it does.
 
 The steps, each from the migration that first did it before the collapse (``docs/plans/dev-data.md``):
 
@@ -29,9 +30,52 @@ from django.utils import timezone
 BATCH = 500
 
 
-def load_list(apps, model):
-    from data.reference import load
-    load(apps=apps, models=[model])
+#: The kinds and client categories as ``events/reference.json`` gave them on 2026-12-29, every field, since the load
+#: later finds each by its name and fills nothing in.
+_KIND = dict(active=True, billable=True, needs_crew=True, client_facing=True, checkin_allowed=True,
+             counts_for_activity=True, times_required=True, counts_in_stats=True, needs_cc_report=True,
+             priced_by_gear=False, subtype_required=False, quote_terms='', default_visibility='members',
+             default_start=None, default_end=None, default_lnl_own=False)
+KINDS = {
+    'Event': dict(_KIND, order=10, purpose='default', default_visibility='public'),
+    'Film': dict(_KIND, order=20, purpose='film', default_visibility='public', default_start=datetime.time(20),
+                 default_end=datetime.time(23), default_lnl_own=True),
+    'Rental': dict(_KIND, order=30, purpose='', needs_crew=False, needs_cc_report=False, priced_by_gear=True,
+                   quote_terms='The renter is responsible for all equipment from pick-up until it is returned to Lens '
+                               'and Lights, and will be charged to repair or replace anything lost, stolen or damaged '
+                               'in that time.'),
+    'Internal': dict(_KIND, order=40, purpose='', billable=False, client_facing=False, needs_cc_report=False,
+                     subtype_required=True),
+    'Placeholder': dict(_KIND, order=50, purpose='not-ours', billable=False, needs_crew=False, client_facing=False,
+                        checkin_allowed=False, counts_for_activity=False, times_required=False, counts_in_stats=False,
+                        needs_cc_report=False),
+    'Test / Joke': dict(_KIND, order=60, purpose='test', billable=False, client_facing=False,
+                        counts_for_activity=False, times_required=False, counts_in_stats=False, needs_cc_report=False),
+}
+CLIENT_CATEGORIES = {
+    'WPI Student Organization': dict(order=1, expects_sga_funding=True, counts_as='student_org'),
+    'WPI Department': dict(order=2, expects_sga_funding=False, counts_as='department'),
+    'External': dict(order=3, expects_sga_funding=False, counts_as='external'),
+    'Joke/Test': dict(order=4, expects_sga_funding=False, counts_as=''),
+    'LNL itself': dict(order=5, expects_sga_funding=False, counts_as='internal'),
+}
+#: WPI's terms from fall 2026 to spring 2028, from ``events/data/wpi_terms.csv``: one of them is on during the deploy.
+TERMS = (
+    ('A', 2026, datetime.date(2026, 8, 20), datetime.date(2026, 10, 9)),
+    ('B', 2026, datetime.date(2026, 10, 19), datetime.date(2026, 12, 11)),
+    ('C', 2027, datetime.date(2027, 1, 13), datetime.date(2027, 3, 5)),
+    ('D', 2027, datetime.date(2027, 3, 15), datetime.date(2027, 5, 5)),
+    ('A', 2027, datetime.date(2027, 8, 19), datetime.date(2027, 10, 8)),
+    ('B', 2027, datetime.date(2027, 10, 18), datetime.date(2027, 12, 10)),
+    ('C', 2028, datetime.date(2028, 1, 12), datetime.date(2028, 3, 3)),
+    ('D', 2028, datetime.date(2028, 3, 13), datetime.date(2028, 5, 3)),
+)
+
+
+def make_rows(apps, label, rows):
+    model = apps.get_model(*label.split('.'))
+    for name, values in rows.items():
+        model.objects.get_or_create(name=name, defaults=values)
 
 
 # Categories ------------------------------------------------------------------------------------------------------
@@ -75,7 +119,7 @@ def kinds(apps, schema_editor):
     events = apps.get_model('events', 'BaseEvent')._base_manager
     if not events.exists():
         return
-    load_list(apps, 'events.eventkind')
+    make_rows(apps, 'events.eventkind', KINDS)
     EventKind = apps.get_model('events', 'EventKind')
     ids = {name: EventKind.objects.get(name=name).pk for name in ('Event', 'Film', 'Test / Joke')}
     events.update(kind_id=ids['Event'])
@@ -249,7 +293,7 @@ def clients(apps, schema_editor):
     Organization = apps.get_model('events', 'Organization')
     if not Organization.objects.exists():
         return
-    load_list(apps, 'events.clientcategory')
+    make_rows(apps, 'events.clientcategory', CLIENT_CATEGORIES)
     named = {c.name: c for c in apps.get_model('events', 'ClientCategory').objects.all()}
     Organization.objects.filter(category__isnull=True, personal=True).update(category=named['External'])
     blank = Organization.objects.filter(category__isnull=True)
@@ -266,12 +310,11 @@ def clients(apps, schema_editor):
 def office_hours(apps, schema_editor):
     """Office hours of people still on exec go to the term whose classes are on today, or the next to start; the
     others are deleted."""
-    from events.management.commands.load_terms import read_terms
     OfficeHour, Term = apps.get_model('events', 'OfficeHour'), apps.get_model('events', 'Term')
     OfficeHour.objects.filter(officer__exec_position__isnull=True).delete()
     if not OfficeHour.objects.exists():
         return
-    for letter, year, start, end in read_terms():
+    for letter, year, start, end in TERMS:
         Term.objects.get_or_create(term=letter, year=year, defaults={'classes_start': start, 'classes_end': end})
     today = datetime.date.today()
     terms = Term.objects.exclude(term__in=('E1', 'E2')).order_by('classes_start')

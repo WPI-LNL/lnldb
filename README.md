@@ -176,6 +176,7 @@ Then open http://localhost:8100. The server only shows the last build, so after 
 - **Branches:** branch from `claudes-plan` and open the pull request into it. `master` is production, and gets `claudes-plan` in one deploy.
 - **Migrations:** never edit a migration that has been committed, because people migrate their own databases as soon as a commit lands. Add a new one. Every migration has to work on MySQL and roll back.
 - **Reference data:** the club's lists (categories, groups and the like) are in each app's `reference.json`, never in a migration. A new row goes in the file; changing a row production already has also takes a rows migration, since the load never overwrites.
+- **Sample data:** a new model gets invented rows in its app's `devdata.py` in the same change, and a new required field a value there; `data/tests/test_devdata.py` fails until it has them. Never a real person, client, event or figure.
 - **Packages:** `requirements.txt` and `requirements_server.txt` are generated. Change the lists in `requirements/` and regenerate both; "Dependencies" in `contribute.rst` has the commands.
 - **Pages:** read `PRODUCT.md` and `DESIGN.md` first. Every page has to work in light and dark mode, and menus come only from `data/navigation.py`.
 - **Docs:** when you change how something works, update its page in `docs/reference/` in the same change.

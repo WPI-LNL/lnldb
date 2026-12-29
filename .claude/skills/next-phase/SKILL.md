@@ -24,7 +24,8 @@ If nothing is open, start building. Check `git status` first, and don't mix the 
 
 - Write tests along with the code, including one for each rule the phase adds.
 - Something wrong outside the phase goes in the plan as a follow-up, not in the diff, unless the phase can't work without it.
-- A new model field or a change to seeded data needs a migration. Use the `check-migration` skill.
+- A new model or field needs a migration. Use the `check-migration` skill. A migration never seeds: a new row of a club's list goes in the app's `reference.json`, and only a change to a row production already has is a rows migration.
+- A new model gets sample rows in its app's `devdata.py` (or a reason in `NO_ROWS`), and a new required field a value there. Run `python manage.py test data.tests.test_devdata`.
 - A change to anything people see: use the `check-page` skill.
 
 ## 4. Check it

@@ -8,34 +8,49 @@ import os
 
 from django.apps import apps
 from django.db import connections
-from django.db.models.signals import post_migrate
+from django.db.models.signals import post_migrate, pre_migrate
 from django.test.runner import DiscoverRunner
 
 from data.reference import EVERYWHERE, entries, load
 
 
+def _apps_with_models():
+    return [config for config in apps.get_app_configs() if config.models_module]
+
+
+def count_before(sender, **kwargs):
+    # pre_migrate comes once per app, all before the first migration runs.
+    if sender is _apps_with_models()[0]:
+        global _before
+        _before = reference_counts()
+
+
 def load_reference(sender, **kwargs):
     # post_migrate comes once per app; the last one comes after every permission is made. Parallel workers copy the
-    # database after this, so each copy has the lists.
-    if sender is [config for config in apps.get_app_configs() if config.models_module][-1]:
-        # A database kept from an earlier run (--keepdb) has every list already, and says nothing. Parallel workers
-        # are new processes, which get the environment.
-        missing = any(what == 'missing' for _, what in load(tier=EVERYWHERE, check=True).counts)
-        os.environ[MADE_BY_MIGRATIONS] = json.dumps(made_by_migrations() if missing else None)
+    # database after this, so each copy has the lists, and they are new processes, which get the environment.
+    if sender is _apps_with_models()[-1]:
+        after = reference_counts()
+        os.environ[MADE_BY_MIGRATIONS] = json.dumps(sorted(label for label, count in after.items()
+                                                           if count > _before.get(label, 0)))
         load(tier=EVERYWHERE)
         load_test_year()
 
 
-#: The environment variable holding, as JSON, the reference lists that had rows before the load, which only a migration
-#: can have made (``made_by_migrations``), or null on a database kept from an earlier run.
+#: The environment variable holding, as JSON, the reference lists that gained rows while the test database migrated,
+#: which only a migration can have done. A kept database (``--keepdb``) is counted too: only its new migrations run.
 MADE_BY_MIGRATIONS = 'LNL_REFERENCE_MADE_BY_MIGRATIONS'
+_before = {}
 
 
-def made_by_migrations():
-    """The labels of the reference lists that have rows. A migration never seeds: a new list or row goes in the
-    reference files."""
-    labels = {entry['model'] for entry in entries()}
-    return sorted(label for label in labels if apps.get_model(label)._base_manager.exists())
+def reference_counts():
+    """How many rows each reference list has, by label; 0 for a table not made yet. A migration never seeds: a new
+    list or row goes in the reference files."""
+    tables = set(connections['default'].introspection.table_names())
+    counts = {}
+    for label in {entry['model'] for entry in entries()}:
+        model = apps.get_model(label)
+        counts[label] = model._base_manager.count() if model._meta.db_table in tables else 0
+    return counts
 
 
 #: The academic year the test database gets: the one a migration seeded before the collapse.
@@ -66,8 +81,10 @@ class TestRunner(DiscoverRunner):
                     root, ext = os.path.splitext(name)
                     for copy in glob.glob(f'{glob.escape(root)}_*{ext}'):
                         os.remove(copy)
+        pre_migrate.connect(count_before, dispatch_uid='count_before')
         post_migrate.connect(load_reference, dispatch_uid='load_reference')
         try:
             return super().setup_databases(**kwargs)
         finally:
             post_migrate.disconnect(dispatch_uid='load_reference')
+            pre_migrate.disconnect(dispatch_uid='count_before')
