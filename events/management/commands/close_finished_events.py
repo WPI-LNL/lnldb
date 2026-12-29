@@ -18,7 +18,7 @@ class Command(BaseCommand):
         parser.add_argument('--dry-run', action='store_true', help="List them and change nothing.")
 
     def handle(self, *args, **options):
-        from finance.billing import closable_items, close_item, close_refusal
+        from finance.billing import closable_items, close_item, close_refusal, closing_events
 
         closed = 0
         for item in closable_items():
@@ -28,8 +28,11 @@ class Command(BaseCommand):
                 self.stdout.write('Left open, %s: %s' % (refusal, names))
                 continue
             if options['dry_run']:
-                self.stdout.write('Would close: %s' % names)
-                closed += len(item.events)
+                closing = closing_events(item)
+                if closing:
+                    self.stdout.write('Would close: %s' % ', '.join(
+                        '%s (%s)' % (event.event_name, event.pk) for event in closing))
+                closed += len(closing)
                 continue
             with reversion.create_revision():
                 closed += len(close_item(item, None))

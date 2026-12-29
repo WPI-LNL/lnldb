@@ -102,6 +102,11 @@ and any history of accounts and laptops are emptied, so exec makes an account to
 ``python manage.py createsuperuser``. Hand the file on privately and delete it, and the dump, when done. It took under
 a minute on the dump of 2026-12-28.
 
+The script makes its database ``utf8mb4``, but production's is ``latin1``, so it doesn't rehearse the character set step
+of the first release (``deploy.rst``), and a problem that only shows on a ``latin1`` database won't show here. To load a
+dump into MariaDB as production has it, make the database first with the line ``SHOW CREATE DATABASE`` gives on
+production. The full rehearsal is on the VM (``deploy.rst``, "Rehearsing on the VM").
+
 ``dumpdata_polymorphic.py``, ``clean_dump.py`` and ``loaddata_quiet.py`` are the older way, through a ``dumpdata``
 export loaded at production's own commit. Each says at its top how it is used.
 

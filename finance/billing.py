@@ -1145,17 +1145,24 @@ def close_item(item, user):
     change "Closed" in the events' history. Returns the events closed. One on
     a multi-bill that isn't reviewed is left as it is.
     """
-    closed = []
+    closed = closing_events(item)
+    for event in closed:
+        move(event, State.CLOSED, user)
+    return closed
+
+
+def closing_events(item):
+    """
+    The events on ``item`` that :func:`close_item` would close: still open,
+    and able to move to Closed. What ``close_finished_events --dry-run``
+    counts, so it says what the real run will do.
+    """
     # Fetched again through the polymorphic manager, as the event page fetches
     # the event it closes, so each is saved, and kept in its history, as the
     # kind of event it really is.
     events = (BaseEvent.objects.filter(pk__in=[event.pk for event in item.events]).exclude(state__in=LOCKED)
               .order_by('datetime_start', 'pk'))
-    for event in events:
-        if State.CLOSED in moves(event):
-            move(event, State.CLOSED, user)
-            closed.append(event)
-    return closed
+    return [event for event in events if State.CLOSED in moves(event)]
 
 
 def sync_lnl_own(event, user):

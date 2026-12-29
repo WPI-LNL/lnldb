@@ -53,21 +53,24 @@ After the code has stopped changing, in this order.
 - [ ] **Rehearse the finance books import** on the server (done on a Mac, 2026-12-29: 2,394 rows on the exec copy, `dev-data.md`) on a MariaDB copy of production that has been migrated (`finance-books-transfer.md`, "The move"). The books are on the Treasurer's laptop, which runs an old commit. Production's bills stay, so the import leaves the file's billing out (decided 2026-12-17; the `--take-billing` option was deleted 2026-12-28). The move itself is after the deploy.
 
 ## 4. Rehearse on a server like production
-The largest piece left. Nothing in `docs/develop/deploy.rst` about the first release has been tried on a server.
-- [ ] Set the server up like production: SSO, email, cron, the static website and private files.
-- [ ] Do the whole of "The first release of finance and the events overhaul" in `docs/develop/deploy.rst` on it, from a copy of production, and time it. Correct the page as you go.
-- [ ] Put the backup back once, on the server, so the way back is known to work there.
-- [ ] Do every check under "Checks after a release" in `docs/develop/deploy.rst`.
+Rehearsed on the development VM on 2026-12-29 (`dev-data.md`, phase 6), but for the way back. `docs/develop/deploy.rst`, "The first release", now gives every step with what that run gave, and "Rehearsing on the VM" how the VM was set up.
+- [x] Set the server up like production: SSO, email, cron, the static website and private files. (2026-12-29: the VM moved from MySQL 8 to MariaDB 10.5.29, its database made `latin1` as production's.)
+- [x] Do the whole of "The first release of finance and the events overhaul" in `docs/develop/deploy.rst` on it, from a copy of production, and time it. Correct the page as you go. (2026-12-29: about 15 minutes of commands. It found production's `latin1` database, empty stylesheets from `collectstatic`, `private_files` failing from the command line, the backup's `umask` hiding the new static folders from Apache, and uploads no row points at; all fixed or written in.)
+- [ ] Put the backup back once, on the server, so the way back is known to work there. "Undoing the first release" in `deploy.rst` has the steps, the private files' way back included; the VM is left as the release left it, with its backup, for this.
+- [x] Do every check under "Checks after a release" in `docs/develop/deploy.rst`. (2026-12-29, but the meeting notice and Slack message, since the VM sends neither, and the API's ETag.)
+- [ ] Check that production's `http` site doesn't serve the app while the `https` one is closed: on the VM it answered 403.
 - [ ] Record the web server's upload size limit in `docs/develop/deploy.rst`: the books import page should say it (`finance-books-transfer.md`, Phase 2).
 - [ ] **Test the WPI IDs from Entra** (decided 2026-12-19; `docs/reference/accounts.rst`, "WPI IDs"):
   1. The Graph app may read `employeeId`: find a person who has no account yet in a people picker (an attendance or client picker). The account it makes should have their WPI ID. Blank means the app lacks `User.Read.All`, so ask ITS.
   2. A first login fills it: have someone with no account on the dev server log in through Microsoft (or delete a test account of your own in the admin first), and check their new account has their WPI ID. Only a new account is looked up; later logins never ask the directory.
   3. A lookup that fails doesn't stop a login: set `GRAPH_API_SECRET` to something wrong, restart, and have someone with no account log in. The login works, the ID stays blank and the error is in the log. Put the secret back.
-  4. The import: run `python manage.py import_wpi_ids` on the server and read what it lists: the matches (username and directory address), the doubtful ones and why, the IDs already on another account, and the accounts whose username is only a directory nickname (a sign the people pickers made second accounts). Fix what needs fixing by hand, then run it with `--save` and check a few profiles. Use `--replace` only if the IDs that differ look like junk.
+  4. The import (on the VM, 2026-12-29: 1,212 filled, 42 doubtful, 2,599 not in the directory, saved): run `python manage.py import_wpi_ids` on the server and read what it lists: the matches (username and directory address), the doubtful ones and why, the IDs already on another account, and the accounts whose username is only a directory nickname (a sign the people pickers made second accounts). Fix what needs fixing by hand, then run it with `--save` and check a few profiles. Use `--replace` only if the IDs that differ look like junk.
   5. A card swipe at check-in finds someone whose ID came from the import.
 - [ ] Go through the site as an officer, a crew chief, a member and a client.
 
 ## 5. Settle with people
+- [ ] **Mark the films for `projection_cleanup`** before the day: its list from the VM (195 events, `~/events-to-mark.csv` there), an `x` in the move column of each real film (`deploy.rst`, first release, before the day, 5).
+- [ ] **Find the private file for `load_analytics_choices`**: it is on the machine the analytics work was done on, not the maintainer's Mac.
 None of this needs code first, so it can start now.
 - [ ] **Review and update the words of every email** with the officers they belong to, using the preview under People, *Emails* (`emails.md`, Follow-ups; decided 2026-12-17 to settle before the deploy). Phase 1 changed the look, not the words. The letters' words (`emails/letters.py`) can also be changed by their officers on the site after the deploy; any other email's new words go into its template, so they ship with the release.
 - [ ] **Which visibility each event kind and subtype should have** (`calendar-feed.md`, question 3): ask the officers. The feed itself was decided and built 2026-12-18 (one `feed.ics` as on production, members' events); it follows whatever visibility is set.
@@ -95,6 +98,10 @@ Follow "The first release of finance and the events overhaul" in `docs/develop/d
 - [ ] `projection_cleanup` moves only the events a person marks as movies. Some, such as a movie on the quad, are Events on purpose (`projection-by-kind.md`).
 
 ## 8. After the deploy
+- [ ] **Ask the Treasurer about the old unpaid bills** (rehearsal, 2026-12-29): `close_finished_events` leaves open the event bills from 2019 to 2022 with nothing received against them, so they stay on the Billing page as reviewed. Were they paid outside the books, or never? Close or write off each.
+- [ ] **The 29 rows whose files production lost** (18 event files, 10 meeting files from 2023, a `test.txt`; `private_files check` lists them): delete the rows, or leave them pointing at nothing.
+- [ ] **The uploads no row points at**, moved to `/home/lnl/orphaned_uploads` on the day: keep or delete.
+- [ ] **Delete the copies of production on the VM** once the rehearsals are over: `/var/lib/mysql-8.0-aside`, the dumps and `before-release.sql`, and `~/orphaned_uploads`.
 - [ ] **Move the finance books in** from the Treasurer's laptop, as rehearsed.
 - [ ] **Set the card reminder** (bug sweep 2, decided 2026-12-18): *Remind about cards after (days)* in Temp ID settings starts blank, which means never, so nobody is reminded to bring a physical temp card back until it is set. Set it when the cards are entered.
 - [x] **The training types' placeholder descriptions and the leftover `test` group** go with `clean_production` on the day (`dev-data.md`, phase 5).

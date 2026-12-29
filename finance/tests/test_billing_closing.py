@@ -111,6 +111,18 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
         self.assertContains(response, 'Closed 2 events: Film 1, Film 2.')
         self.assertTrue(all(BaseEvent.objects.get(pk=film.pk).closed for film in films))
 
+    def test_the_one_time_command_counts_in_its_dry_run_what_it_then_closes(self):
+        films = [show('Film %s' % n, start=days_ago(40)) for n in (1, 2, 3)]
+        multibill(films, paid_days_ago=2)
+        filed(films[0], '300.00', days_ago(3))
+        BaseEvent.objects.filter(pk=films[2].pk).update(state='closed')
+        dry, real = StringIO(), StringIO()
+        call_command('close_finished_events', '--dry-run', stdout=dry)
+        self.assertIn('Would close 2 events.', dry.getvalue())
+        self.assertNotIn('Film 3', dry.getvalue())
+        call_command('close_finished_events', stdout=real)
+        self.assertIn('Closed 2 events.', real.getvalue())
+
     def anyway(self, response, reason='Written off'):
         return {'override-tokens': response.context['override'].initial['tokens'],
                 'override-confirm': 'on', 'override-reason': reason}

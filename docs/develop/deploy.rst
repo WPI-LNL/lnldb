@@ -93,7 +93,8 @@ To move a server's files, as the user that owns the site, with a folder outside 
     python manage.py private_files orphans          # files no row points at, to look through by hand
 
 Each file keeps its path, so no row changes, and going back before ``delete-public`` is only taking the line out of
-``.env``. A row whose stored name is not a path inside the folder is listed and left alone. Open an event's file, a
+``.env``. After it, copy the files back first (``rsync -a <private>/ <MEDIA_ROOT>/``), since code from before the move
+looks for them only in ``MEDIA_ROOT``. A row whose stored name is not a path inside the folder is listed and left alone. Open an event's file, a
 meeting's file and a receipt on the site before deleting the public copies. ``orphans`` looks in all five private folders (``eventuploads``, ``eventdocuments``, ``meeting_uploads``,
 ``access-requests`` and ``finance``).
 
@@ -454,11 +455,19 @@ The first release of finance and the events overhaul
 
 This one is both of the above: the migrations that take production from ``master``'s tables to today's, collapsed into
 a few for each app before the deploy (``docs/plans/dev-data.md``), and nearly every package. ``docs/plans/deploy.md``
-has the decisions behind it and the longer list for afterward. It was rehearsed on 2026-12-29 on a VM set up like
-production (Rocky 8, MariaDB 10.5.29, the same Apache and Passenger), from a dump of production; the times below are
-that VM's. From closing the site to moving the private files took about ten minutes of commands.
+has the decisions behind it and the longer list for afterward.
 
-Before the day:
+It was rehearsed on 2026-12-29 on a VM set up like production (`Rehearsing on the VM`_), from production's dump of
+2026-12-28. Every step below says what that run gave, under **Expect**. Production on the day will differ a little
+(a few more events, people and files), so a count near the one given is right; one far from it, an error, or a step
+that asks something not written here is a reason to stop and look before going on. From closing the site to the cron
+line took about 15 minutes of commands, plus the time to read each list.
+
+Run everything as ``lnl``, from ``/home/lnl/lnldb`` unless it says otherwise, with ``python`` meaning
+``/home/lnl/env/bin/python``. ``root`` means MariaDB's root account (``mysql -u root -p``).
+
+Before the day
+--------------
 
 1. Copy what is worth keeping of production's onboarding screens and custom pages out of its admin. The migration
    ``pages.0007_remove_pages`` drops both.
@@ -467,80 +476,245 @@ Before the day:
    wizard link to ``/contact``, ``/join-slack``, ``/bible``, ``/crew``, ``/work-announcements/``, ``/legal/privacy/`` and
    ``/legal/opt-out``. LNLDB has no such pages, so each needs one on the public website or a redirect.
 3. In ``.env``, add ``SLACK_SIGNING_SECRET`` and ``SENTRY_DSN``. The code that is live now ignores them.
+4. Check that production is as the steps expect. **Expect:** ``git status`` clean on ``master`` (only ``.env~`` and
+   ``tmp/`` untracked); ``passenger_wsgi.py`` says ``VENV_DIR = '/home/lnl/env'``; ``python3.12 --version`` works;
+   ``crontab -l`` has no live line (on 2026-12-29 only a commented-out ``touch`` of ``restart.txt``); and
+   ``SHOW CREATE DATABASE lnldb2012`` says ``latin1``.
+5. Mark the films for ``projection_cleanup`` (step 13) ahead of the day. Make its list on a copy of production
+   (``python manage.py projection_cleanup list events.csv`` on the VM after a rehearsal) and put an ``x`` in the
+   ``move`` column of each event that is really a film. The ids are production's, and its ``version`` column makes
+   ``move`` refuse an event that changed since. **Expect:** about 195 events.
+6. Have ready on the server: the private file for ``load_analytics_choices``, the Treasurer's username, and the
+   Treasurer's books file for after the day (step 16).
 
-On the day:
+On the day
+----------
 
-4. Take out the crontab lines for ``send_start_end`` and ``scrape_ldap``, if they are there: neither command exists any
-   more. On 2026-12-29 production's crontab had neither, only a commented-out line. There is no line for
-   ``run_scheduled_jobs`` yet, so there is none to comment out.
-5. Follow `A release that changes Python or replaces most packages`_, steps 1 to 6, with two changes.
+1. **Close the site.** In ``/etc/httpd/conf.d/vhosts.conf``, in the ``https`` site's ``<VirtualHost>``, add the two
+   lines from :ref:`deploy-many-migrations`, then ``sudo apachectl configtest && sudo systemctl reload httpd``. If the
+   crontab has a live line, comment it out. **Expect:** ``Syntax OK``, and
+   ``curl -s -o /dev/null -w '%{http_code}\n' https://lnl.wpi.edu/db/`` gives ``503``. (On the VM, its ``http`` site
+   gave ``403``, not the app; check that production's ``http`` site doesn't serve the app, or close it too.)
 
-   After the backup and before ``migrate``, as ``root``, make the database full Unicode. Production's database was
-   made ``latin1``, so 22 of its tables are, and every table a migration makes would be too: a name with an emoji or a
-   letter outside Western Europe (Ł, 李) could then not be saved. This sets the database's default to what its other
-   tables use and converts the 22 (6 seconds):
+2. **Back up** (:ref:`deploy-backup`), in ``/home/lnl``:
 
    .. code-block:: bash
 
+       cd ~
+       git -C /home/lnl/lnldb rev-parse HEAD > before-release.commit
+       (umask 077
+        mysqldump --single-transaction -u root -p lnldb2012 > before-release.sql
+        mysql -u root -p -N -e 'SHOW CREATE DATABASE lnldb2012' > before-release.txt)
+       tail -1 before-release.sql; ls -la before-release.sql; cat before-release.txt
+
+   **Expect:** ``-- Dump completed on ...``, about 85 MB with ``-rw-------``, and a create line ending ``DEFAULT
+   CHARACTER SET latin1 COLLATE latin1_swedish_ci``. About 10 seconds. If the create line says anything else, stop:
+   putting the backup back needs this one.
+
+3. **Make the database full Unicode**, as ``root``. Production's database was made ``latin1``, so 22 of its tables
+   are, and every table a migration makes would be too: a name with an emoji or a letter outside Western Europe (Ł,
+   李) could then not be saved. This sets the database's default to what its other tables use and converts the 22:
+
+   .. code-block:: bash
+
+       cd ~
        mysql -u root -p -N lnldb2012 -e "select concat('ALTER TABLE \`', table_name, '\` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;') from information_schema.tables where table_schema = database() and table_collation like 'latin1%'" > convert.sql
-       wc -l convert.sql                                  # 22 on 2026-12-29
+       wc -l convert.sql
        (echo "ALTER DATABASE lnldb2012 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; SET FOREIGN_KEY_CHECKS=0;"; cat convert.sql) | mysql -u root -p lnldb2012
-       mysql -u root -p -N lnldb2012 -e "select count(*) from information_schema.columns where table_schema = database() and character_set_name = 'latin1'"   # 0
+       mysql -u root -p -N lnldb2012 -e "select table_collation, count(*) from information_schema.tables where table_schema = database() group by 1; select count(*) from information_schema.columns where table_schema = database() and character_set_name = 'latin1'"
 
-   And keep the site closed after ``load_reference`` until the clean-up has run and the private files have moved (step
-   6), so nobody holds a grant they shouldn't and nothing is uploaded to the public folder while it is open:
+   **Expect:** ``22 convert.sql``; then ``utf8mb4_unicode_ci 146`` and ``0``. Under a second of work.
+
+4. **The code and a new environment** (`A release that changes Python or replaces most packages`_, steps 2 and 3):
 
    .. code-block:: bash
 
-       python manage.py clean_production                  # lists what goes; read it
+       cd /home/lnl/lnldb
+       git fetch origin && git checkout master && git pull --ff-only && git rev-parse --short HEAD
+       mv /home/lnl/env /home/lnl/env-previous
+       python3.12 -m venv /home/lnl/env
+       /home/lnl/env/bin/pip install --upgrade pip
+       /home/lnl/env/bin/pip install -r requirements_server.txt
+       mkdir -p tmp
+
+   **Expect:** the commit just merged; ``Successfully installed ...`` with Django 5.2 and ``mysqlclient`` built
+   against MariaDB, and no error. About 30 seconds. Never move ``/home/lnl/env`` anywhere but ``env-previous`` and back:
+   ``master``'s environment loads ``django-ajax-selects`` through a link to its own path.
+
+5. **Check before migrating:** ``python manage.py check`` and ``python manage.py migrate --plan``. **Expect:**
+   ``System check identified no issues (0 silenced).``; the plan starts at ``events.0019_move_bills_to_finance`` and
+   lists 28 migrations (``python manage.py migrate --plan | grep -c '^[a-z_]*\.[0-9]'``).
+
+6. **Migrate:** ``time python manage.py migrate``, then
+   ``python manage.py showmigrations | grep -c '\[ \]'``. **Expect:** no traceback, ``0`` left. 1 minute 44 seconds on
+   the VM. If it stops, don't migrate backward: put the backup back (`Undoing the first release`_).
+
+7. **The club's lists:** ``python manage.py load_reference``. It runs ``load_terms`` too. **Expect:** a line per list
+   it added to (for example ``finance.suggestionrule: 73 added``, ``finance.spendcategory: 13 added``), ending
+   ``64 terms added, 0 changed, 0 kept as they were; 42 academic days added.`` About 4 seconds.
+
+8. **The clean-up**, site still closed. Read the list, then apply it, then run it again:
+
+   .. code-block:: bash
+
+       python manage.py clean_production                  # lists what goes; changes nothing
        python manage.py clean_production --apply
+       python manage.py clean_production | grep -v '^To merge by hand'
 
    It takes away the grants this release takes from Officer and the AVP group, deletes every permission no code
    defines and the ``test`` group, removes links to clients that are gone and placeholder descriptions, and drops the
-   tables no code uses. It ends with rooms and extras that share a name, to merge by hand in the admin later.
+   tables no code uses. **Expect** the first run to say: Officer loses 1 grant (``accounts.add_officer``), AVP loses
+   23 (billing's); 184 permissions no code defines go; the ``test`` group goes with 507 grants and 0 members; 3 rows
+   of ``events_organization_associated_users`` and 1 of ``..._associated_orgs`` go; 4 training types' placeholder
+   descriptions are emptied; 10 tables are dropped (``auth_user`` and its two, the five CAS tables,
+   ``south_migrationhistory``, ``inventory_equipmentuserguide``); and it ends with 4 pairs to merge by hand (two rooms
+   *Alden Memorial Hall* and two *Rental* in the building *None*, two *SL 305*, two extras *Truss-mounted
+   Projector*). The third run prints only ``Printing only; nothing changes without --apply.`` 3 seconds.
 
-   On the VM: installing the packages took 32 seconds, ``migrate`` 1 minute 44, ``load_reference`` 4 seconds, the
-   clean-up 3 and ``collectstatic`` 2.
-
-   After ``collectstatic``, check that Apache can read every static file. This release adds ``static/vendor``, and
-   a folder made under a strict ``umask`` is refused (403). The second line prints the file names of any that aren't
-   200; it should print nothing:
-
-   .. code-block:: bash
-
-       find /home/lnl/public_html/static -type d ! -perm -o+x      # nothing; if any, chmod -R a+rX the folder
-       curl -s https://lnl.wpi.edu/local/login/ | grep -o '/static/[^"'"'"' )]*' | sort -u | while read u; do curl -s -o /dev/null -w "%{http_code} $u\n" "https://lnl.wpi.edu$u"; done | grep -v '^200'
-6. Move the private files, which also adds ``PRIVATE_MEDIA_ROOT`` (`Private files`_), to ``/home/lnl/private_media``
-   (``mkdir`` it with ``chmod 700``). On the dump of 2026-12-28, 1,426 files moved in 38 seconds. 29 rows (18 event
-   files, 10 meeting files from 2023 and a ``test.txt``) name files production had already lost, so ``check`` lists
-   them and stops with "29 files are missing": that is expected, and nothing to undo. After ``delete-public``, move what
-   ``orphans`` lists under the public folder (uploads whose rows are gone, which Apache would still serve) out of
-   ``public_html`` into a folder only ``lnl`` reads, rather than deleting them:
+9. **Static files, search and restart:**
 
    .. code-block:: bash
 
-       python manage.py private_files orphans | awk '/public_html\/media:/{p=1;next} /files no row points at/{p=0} p && /^  No row: /{sub(/^  No row: /,""); print}' > ~/orphans.txt
-       (umask 077; mkdir -p /home/lnl/orphaned_uploads)
-       rsync -a --remove-source-files --files-from=$HOME/orphans.txt /home/lnl/public_html/media/ /home/lnl/orphaned_uploads/
-       python manage.py private_files orphans               # 0 in both folders
-7. Run these, reading what each lists before running it for real. Each command's file says what it does:
+       umask                                               # 0022, or 0002; never 0077
+       python manage.py collectstatic --noinput
+       find /home/lnl/public_html/static -type d ! -perm -o+x
+       python manage.py buildwatson meetings.Meeting
+       touch tmp/restart.txt
 
-   .. code-block:: bash
+   **Expect:** about 300 files copied and post-processed; ``find`` prints nothing (if it prints folders, run
+   ``chmod -R a+rX /home/lnl/public_html/static``: Apache refuses them, and the site loses Bootstrap and jQuery);
+   ``Refreshed 997 search entry(s)``. The site still answers 503.
 
-       python manage.py load_terms
-       python manage.py import_wpi_ids                          # lists only; --save writes
-       python manage.py close_finished_events --dry-run
-       python manage.py clear_old_call_times --dry-run          # then without --dry-run
-       python manage.py projection_cleanup list events.csv      # then "move events.csv"
-       python manage.py load_analytics_choices <file> --dry-run
+10. **Move the private files** (`Private files`_), site still closed, so nothing is uploaded to the public folder
+    meanwhile:
 
-8. Last, add the line for ``run_scheduled_jobs`` (`Scheduled jobs`_). Its first run acts at once: it marks past confirmed
-   events Happened, sends the survey for events of the last 30 days, and closes old check-ins and asks each person when
-   they left.
-9. Once the release has settled, take out of ``.env`` what nothing reads any more: ``AWS_S3_HOST``, ``CAS_SERVER_URL``,
-   ``CCC_PASS``, ``CRYPTO_KEY``, ``RT_API_KEY``, ``SNIPE_USERNAME``, ``SNIPE_PASSWORD``, everything that starts with
-   ``MDM_``, ``SPOTIFY_`` or ``TFV_``, and every ``SLACK_TARGET_`` line but ``SLACK_TARGET_EXEC``. Going back to the old code needs
-   them.
+    .. code-block:: bash
+
+        mkdir -p /home/lnl/private_media && chmod 700 /home/lnl/private_media
+        python manage.py private_files copy --to /home/lnl/private_media --dry-run | grep -v '^  '
+        python manage.py private_files copy --to /home/lnl/private_media | grep -v '^  '
+        echo 'PRIVATE_MEDIA_ROOT=/home/lnl/private_media' >> .env
+        touch tmp/restart.txt
+        python manage.py private_files check | grep -v '^  '
+
+    **Expect:** ``Copied 1426, already there 0.``, after 29 lines ``In neither folder`` (18 event files, 10 meeting
+    files from 2023 and a ``./test.txt``: production had already lost them, so nothing is wrong); about 1.9 GB in
+    ``/home/lnl/private_media``; ``check`` says ``1426 files open from /home/lnl/private_media`` and stops with
+    ``CommandError: 29 files are missing``, the same 29. 38 seconds.
+
+11. **Open the site and look at the files.** Take the two lines out of ``vhosts.conf`` and reload Apache. **Expect:**
+    ``https://lnl.wpi.edu/db/`` answers 200 or 302, and every page has its styles and icons (if not, see step 9). In a
+    browser, signed in, open a file on an event's *Resources* tab, a meeting's file and a closed-minutes file. They
+    open. Then take a private file's public address (``f=$(cd /home/lnl/public_html/media && find eventuploads -type f
+    | head -1)``) and remove the public copies:
+
+    .. code-block:: bash
+
+        curl -s -o /dev/null -w '%{http_code}\n' "https://lnl.wpi.edu/media/$f"      # 200: still public
+        python manage.py private_files delete-public --dry-run | grep -v '^  '
+        python manage.py private_files delete-public | grep -v '^  '
+        curl -s -o /dev/null -w '%{http_code}\n' "https://lnl.wpi.edu/media/$f"      # 404: gone
+        python manage.py private_files orphans | grep -v '^  '
+
+    **Expect:** ``Deleted 1426 public copies.``; ``200`` then ``404``; ``public_html/media`` from about 3.1 GB to 1.2
+    GB; the same files still open on the site. ``orphans`` lists files in the private folders that no row points at:
+    0 under ``private_media`` and 266 under ``public_html/media`` (261 event uploads, 5 meeting files, 1.1 GB). Move
+    those out of the public folder, keeping them:
+
+    .. code-block:: bash
+
+        python manage.py private_files orphans | awk '/public_html\/media:/{p=1;next} /files no row points at/{p=0} p && /^  No row: /{sub(/^  No row: /,""); print}' > ~/orphans.txt
+        wc -l < ~/orphans.txt
+        (umask 077; mkdir -p /home/lnl/orphaned_uploads)
+        rsync -a --remove-source-files --files-from=$HOME/orphans.txt /home/lnl/public_html/media/ /home/lnl/orphaned_uploads/
+        python manage.py private_files orphans
+
+    **Expect:** ``266``, then ``0 files no row points at`` for both folders.
+
+12. **WPI IDs:** ``python manage.py import_wpi_ids | tail -3``, then with ``--save``. **Expect:**
+    ``Directory: 71432 people. Accounts: 4066. Filled 1212, replaced 0, same 85, kept 2, no ID in the directory 126, ID
+    on another account 0, doubtful 42, not in the directory 2599.`` The doubtful ones (a personal email on a WPI
+    username, a changed last name) are never saved; most of those not in the directory are alumni. Then ``Saved.``
+
+13. **The rest of the one-time commands**, each read before it runs for real:
+
+    .. code-block:: bash
+
+        python manage.py close_finished_events --dry-run | tail -1      # then without --dry-run
+        python manage.py clear_old_call_times --dry-run                 # then without --dry-run
+        python manage.py projection_cleanup move events.csv             # the file marked before the day
+        python manage.py load_analytics_choices <file> --dry-run        # then without --dry-run; then delete the file
+
+    **Expect:** ``close_finished_events`` closes 329 events, and lists before that the bills it leaves open because
+    nothing has been received against them (event bills from 2019 to 2022; ask the Treasurer about them after the
+    day). ``clear_old_call_times``: 8 call times. ``projection_cleanup move``: the events marked; it refuses any that
+    changed since the list was made. ``load_analytics_choices`` was not rehearsed (its file was elsewhere).
+
+14. **Scheduled jobs.** Run them once by hand, then add the cron line (`Scheduled jobs`_):
+
+    .. code-block:: bash
+
+        python manage.py run_scheduled_jobs | grep -E '^[a-z0-9-]+: '
+        crontab -e    # */15 * * * * cd /home/lnl/lnldb && /home/lnl/env/bin/python manage.py run_scheduled_jobs
+
+    The first run acts on the backlog at once, and its emails are real. **Expect** about: ``close-check-ins: 1
+    check-in closed.``, ``find-25live-events: 16 events found.``, ``mark-events-happened: 5 events happened.``,
+    ``send-crew-invites: 8 calendar entries sent.``, ``send-surveys: 2 surveys sent.``, so about a dozen emails, and a
+    lock file ``runtime/lnldb-jobs-*.lock``. 11 seconds. After 15 minutes, *Scheduled jobs* in the admin shows each job's
+    last run.
+
+15. **Check by hand** (`Checks after a release`_). On the VM, signing in through Microsoft, the PDFs, a WPI ID from
+    the directory, a private upload, the admin and an event's history, ``/crew`` and the calendar feed all worked.
+
+16. **After the day: the Treasurer's books.** Once the site is up, ``python manage.py finance_books check <file>
+    --people credit --credit-to <the Treasurer's username>``, then ``import`` with the same options
+    (``docs/plans/finance-books-transfer.md``, "The move"). **Expect** (the file of 2026-12-28): two lines ``Balances
+    differ`` on the 226-AG fund, *Event costs awaiting payment* and *Legacy*, a ``Rows:`` line, ``Nothing stops this
+    import.``, then ``Imported: 2394 rows. Logged as books transfer 1.`` 4 seconds. The differences are a bill the
+    laptop has as paid and production doesn't: settle it with the Treasurer (step 5 of the move).
+
+17. Once the release has settled, take out of ``.env`` what nothing reads any more: ``AWS_S3_HOST``, ``CAS_SERVER_URL``,
+    ``CCC_PASS``, ``CRYPTO_KEY``, ``RT_API_KEY``, ``SNIPE_USERNAME``, ``SNIPE_PASSWORD``, everything that starts with
+    ``MDM_``, ``SPOTIFY_`` or ``TFV_``, and every ``SLACK_TARGET_`` line but ``SLACK_TARGET_EXEC``. Going back to the old
+    code needs them. Delete ``~/before-release.sql`` once there is no going back.
+
+Undoing the first release
+-------------------------
+
+Not yet rehearsed. Close the site and comment out the cron line, then:
+
+1. Put the database back (:ref:`deploy-backup`): as ``root``, ``DROP DATABASE lnldb2012;`` and the create line in
+   ``~/before-release.txt`` at the ``mysql`` prompt, then ``mysql -u root -p lnldb2012 < ~/before-release.sql``.
+   **Expect:** 132 rows in ``django_migrations``, and 22 ``latin1`` tables and 124 ``utf8mb4`` ones again.
+2. The code and the environment: ``git checkout $(cat ~/before-release.commit)``, ``mv /home/lnl/env
+   /home/lnl/env-new``, ``mv /home/lnl/env-previous /home/lnl/env``.
+3. The files, if ``delete-public`` ran: ``master`` looks for every file in ``public_html/media``. Copy them back with
+   ``rsync -a /home/lnl/private_media/ /home/lnl/public_html/media/`` and comment out ``PRIVATE_MEDIA_ROOT`` in ``.env``.
+   Before ``delete-public``, taking the line out is enough.
+4. ``python manage.py collectstatic --noinput``, ``touch tmp/restart.txt``, open the site. **Expect:**
+   ``showmigrations`` shows nothing waiting, and an event's page and its file open.
+
+Rehearsing on the VM
+--------------------
+
+The development VM was set up to match production for the rehearsal of 2026-12-29. What had to
+change, so a later rehearsal starts from the same place:
+
+- **MariaDB 10.5.29, not MySQL.** The VM had MySQL 8, which takes the same commands but made the database
+  ``utf8mb4_0900_ai_ci`` and so hid the ``latin1`` problem. On Rocky 8: stop and disable ``mysqld``, move
+  ``/var/lib/mysql`` aside, ``dnf remove`` the ``mysql*`` packages, ``dnf module reset mysql``, ``dnf module enable
+  mariadb:10.5`` (the default stream is 10.3), and install ``mariadb-server``, ``mariadb`` and
+  ``mariadb-connector-c-devel``. Root signs in through ``sudo mysql`` (``unix_socket``) as well as with a password.
+- **The database as production's:** made with production's create line (``latin1``), the site's account given
+  production's grants, and production's dump loaded (35 seconds). Then ``mysqlclient`` rebuilt against MariaDB's
+  library (``pip install --force-reinstall --no-deps --no-binary mysqlclient``).
+- **The environment at ``/home/lnl/env``** and ``passenger_wsgi.py`` as committed: Apache names that path too. ``tmp/``
+  made in the site's folder.
+- **Nothing reaches anyone:** no ``EMAIL_URL`` (emails are printed), no Slack token and no ``SENTRY_DSN``. The VM does
+  hold the Graph and 25Live credentials, and the copy holds everyone's data: treat it as production.
+- **The media folder** copied from production with ``rsync`` (3.1 GB), and the address ``lnl.wpi.edu`` pointed at the
+  VM in the hosts file of the machine used to browse it.
+- **A snapshot** of the VM before the release, to go back to and run it again.
 
 
 Checks after a release
@@ -549,21 +723,25 @@ Checks after a release
 The tests mock everything that talks to an outside service, and real WeasyPrint only runs in CI, never against the
 server's own Pango. After a release that changes packages, check by hand:
 
+Each says what to expect; "(VM)" marks the ones that passed in the rehearsal of 2026-12-29.
+
 - Log out, and sign in once through Microsoft after the release, with a superuser ready at ``/local/login/`` in case it
-  is refused.
+  is refused. Expect to land back on the site signed in. (VM)
 - Open a 2025-style event invoice, an older event's bill, a multi-bill invoice and a Funding Request Report Form with
-  a PDF receipt in it (all drawn by WeasyPrint).
+  a PDF receipt in it (all drawn by WeasyPrint). Expect each PDF to open with its text and logo, not a server error.
+  (VM, the bills)
 - Add someone who has never logged in, by picking them from WPI's directory in a people picker, and check their account
-  has their WPI ID, read from the directory's ``employeeId``.
+  has their WPI ID, read from the directory's ``employeeId``. (VM)
 - Send a meeting notice. Set your own notices to Slack in Preferences, have someone put you on a test event's crew, and
-  check that the message comes.
-- Add a file to an event and open it.
-- Open ``lnl.wpi.edu/crew`` on a phone: it should end at the check-in page.
-- Subscribe to a calendar feed.
-- Open the admin and an event's History page.
+  check that the message comes. Not tried on the VM, which sends no email or Slack.
+- Add a file to an event and open it. Expect it to open, and its ``/media/...`` address to give 404: it went to the
+  private folder. (VM)
+- Open ``lnl.wpi.edu/crew`` on a phone: it should end at the check-in page. (VM)
+- Subscribe to a calendar feed. Expect an ``.ics`` file of events. (VM)
+- Open the admin and an event's History page. (VM)
 - Ask the API the same thing twice through the front web server, the second time with the first answer's ``ETag``:
   ``curl -s -o /dev/null -D - https://lnl.wpi.edu/api/v1/officers`` and then the same with
   ``-H 'If-None-Match: <the ETag it printed>'``. The second answers ``304``. Don't use ``curl -I`` here: it asks with
   ``HEAD``, and only an answer to a ``GET`` carries an ``ETag``. Every such answer also carries
   ``Cache-Control: no-cache`` (``api.views.Unchanged``), and a proxy that rewrites ETags would quietly turn this off.
-  Worked out here, not yet tried on the server.
+  Worked out here, not yet tried on the server or the VM.
