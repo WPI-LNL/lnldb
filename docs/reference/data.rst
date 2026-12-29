@@ -199,6 +199,16 @@ Advisor's, Technical Director's and Webmaster's sections to their positions by e
 The box above every section that asks a member to read the repeater guidelines isn't a section: it shows to each member
 who hasn't answered, at every visit, and the admin can't turn it off (:doc:`accounts`).
 
+Commands for a database's rows
+------------------------------
+- ``load_reference`` adds the club's lists from each app's ``reference.json`` (``data/reference.py``), after every
+  ``migrate``.
+- ``devdata`` fills a development database with those and invented rows from each app's ``devdata.py``
+  (``data/devdata.py``, :doc:`../develop/dev-data`).
+- ``clean_production`` runs once, on deploy day after ``load_reference``: it takes away the grants this release takes
+  from Officer and the AVP group, the permissions no code defines and the ``test`` group, links to clients that are
+  gone, placeholder descriptions and the tables no code uses. Without ``--apply`` it only prints (:doc:`../develop/deploy`).
+
 Models
 ------
 .. automodule:: data.models

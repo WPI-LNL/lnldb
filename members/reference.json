@@ -15,19 +15,19 @@
    {
     "name": "Batten Training",
     "external": false,
-    "description": "[Kevin give me a description to put here]",
+    "description": "",
     "authorizes_above_stage": true
    },
    {
     "name": "Truss Training",
     "external": false,
-    "description": "[Kevin give me a description to put here]",
+    "description": "",
     "authorizes_above_stage": false
    },
    {
     "name": "Pallet Jack Training",
     "external": false,
-    "description": "[Kevin give me a description to put here]",
+    "description": "",
     "authorizes_above_stage": false
    },
    {

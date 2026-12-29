@@ -97,8 +97,8 @@ Follow "The first release of finance and the events overhaul" in `docs/develop/d
 ## 8. After the deploy
 - [ ] **Move the finance books in** from the Treasurer's laptop, as rehearsed.
 - [ ] **Set the card reminder** (bug sweep 2, decided 2026-12-18): *Remind about cards after (days)* in Temp ID settings starts blank, which means never, so nobody is reminded to bring a physical temp card back until it is set. Set it when the cards are entered.
-- [ ] **Clear the placeholder description of the *Lift Training* training type** in the admin (*Members* > *Training types*, added 2026-12-28): it names a person, so `tools/devdata/export.py` refuses to run until it is gone (`dev-data.md`, phase 2).
-- [ ] **Delete the leftover `test` group** in the admin, *Groups*, if production has one (bug sweep 2, decided 2026-12-18). Nobody should be in it.
+- [x] **The training types' placeholder descriptions and the leftover `test` group** go with `clean_production` on the day (`dev-data.md`, phase 5).
+- [ ] **Merge the rooms and extras that share a name** in the admin, which `clean_production` lists at its end: two rooms *Alden Memorial Hall* and two *Rental* in the building named *None*, two *SL 305* in Salisbury Labs (one for events, one for meetings) and two *Truss-mounted Projector* extras (one hidden). Merging moves the events and meetings of one row onto the other (decided 2026-12-29: by hand, not by the command).
 - [ ] **Set up analytics** (`event-analytics.md`, built 2026-12-24), while sorting the clients:
   1. `load_terms` and `load_analytics_choices` ran on the day.
   2. Put the club's own client in the category *LNL itself*, on its page. It is in the student organization one, from its fund. No migration does it: the maintainer chose to do it by hand (2026-12-26).
@@ -121,7 +121,7 @@ Follow "The first release of finance and the events overhaul" in `docs/develop/d
 - [ ] Delete the old remote branches and close the stale pull requests (Dependabot, pyup, the old feature branches), and deal with the Dependabot alerts.
 - [ ] Dead code: delete the empty `spotify` and `pages` apps once production has migrated (`dead-code-cleanup.md`, phases 3 and 7).
 - [ ] Settle where branches come from after the deploy. It isn't decided.
-- [ ] Delete the commands that ran once and their tests: `close_finished_events` (`events-overhaul.md`, M12), `clear_old_call_times` (`crew-invites.md`, Phase 1) and `projection_cleanup`.
+- [ ] Delete the commands that ran once and their tests: `close_finished_events` (`events-overhaul.md`, M12), `clear_old_call_times` (`crew-invites.md`, Phase 1), `projection_cleanup` and `clean_production` (`dev-data.md`, phase 5).
 
 ## Long-term projects, after the deploy
 Slack integration (including the old TODO to add new active members to the active channel, `accounts/views.py`), Snipe-IT integration, prices, wear and depreciation worked out from the gear in it (`pricing.md`, which lists everything that waits), SharePoint integration, the event intake forms, quoting on the web, moving to PostgreSQL, moving to RHEL 9 with a newer Python and WeasyPrint (and the rest of the PDFs onto WeasyPrint), LNLDB as the sign-in for Snipe-IT, the wiki and Vaultwarden, email alias management, an MCP server for LNLDB, and TF tickets. Event series (`event-series.md`) stays parked.

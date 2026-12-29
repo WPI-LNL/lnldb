@@ -457,7 +457,17 @@ On the day:
 
 4. Take out the crontab lines for ``send_start_end`` and ``scrape_ldap``, if they are there: neither command exists any
    more. There is no line for ``run_scheduled_jobs`` yet, so there is none to comment out.
-5. Follow `A release that changes Python or replaces most packages`_, steps 1 to 6.
+5. Follow `A release that changes Python or replaces most packages`_, steps 1 to 6, but keep the site closed after
+   ``load_reference`` until the clean-up has run, so nobody holds a grant they shouldn't while it is open:
+
+   .. code-block:: bash
+
+       python manage.py clean_production                  # lists what goes; read it
+       python manage.py clean_production --apply
+
+   It takes away the grants this release takes from Officer and the AVP group, deletes every permission no code
+   defines and the ``test`` group, removes links to clients that are gone and placeholder descriptions, and drops the
+   tables no code uses. It ends with rooms and extras that share a name, to merge by hand in the admin later.
 6. Move the private files, which also adds ``PRIVATE_MEDIA_ROOT`` (`Private files`_).
 7. Run these, reading what each lists before running it for real. Each command's file says what it does:
 

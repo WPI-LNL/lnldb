@@ -73,29 +73,24 @@ production.
 
 The scripts are in ``tools/devdata/``. Each one explains itself at the top.
 
-1. **Load the dump into MariaDB** of the same version as production, so ``DATABASE_URL`` can point at it. A portable
-   MariaDB in its own folder is enough.
-2. **Check out the code production runs** in a separate worktree (``git worktree add``), and dump from there, so the
-   models match the data:
+**The exec copy** is the dump taken through deploy day and made into a SQLite file, by one script. Start a MariaDB of
+production's version (the "whole suite on MySQL" part of :doc:`contribute` says how, in Docker), put its ``mysql``
+client on your ``PATH``, and from the top of the repository, at the code the copy is for:
 
-   .. code-block:: bash
+.. code-block:: bash
 
-       python <lnldb>/tools/devdata/dumpdata_polymorphic.py --natural-foreign --natural-primary \
-           --exclude contenttypes --exclude auth.permission --exclude sessions --exclude watson \
-           -o runtime/prod.json
+    uv run --no-project --python .venv/bin/python --with mysqlclient tools/devdata/exec_copy.py \
+        runtime/<the dump>.sql runtime/exec-copy.db --mysql mysql://root@127.0.0.1:3307
 
-   Plain ``dumpdata`` gets events wrong. Their managers are polymorphic, so it writes no ``events.baseevent`` rows
-   and every event twice, and a many-to-many link to events (multi-bills) crashes it. ``--all`` doesn't help.
-3. **Clean the export** with ``clean_dump.py``. It drops or empties links to models that no longer exist, and
-   removes permissions the code no longer defines. Otherwise ``loaddata`` stops on them.
-4. **Make a new SQLite file at the production commit**: migrate it, ``flush`` it, then load with
-   ``loaddata_quiet.py``. That pauses the search index; plain ``loaddata`` fails on it. Use
-   ``--settings`` or ``DATABASE_URL`` to point at the new file, never at ``runtime/lnldb.db``.
-5. **Fix the site rows.** ``migrate`` creates ``example.com`` as site 1, and production's site loads as site 2. Point
-   both redirect tables at site 1 (``redirects.Redirect`` and ``data.ResizedRedirect``) before deleting site 2, since
-   deleting a site deletes its redirects, then give site 1 production's domain.
-6. **Check out your branch and migrate the copy.** This is the rehearsal: a migration that fails here fails in
-   production. Then run ``python manage.py buildwatson``.
+It loads the dump into a database of its own there, runs ``migrate``, ``load_reference`` and
+``clean_production --apply`` as the deploy does (a rehearsal: what fails here fails in production), then copies every
+table into the new file with the same ids. Sessions and API tokens are left out, and laptop passwords, every password
+and any history of accounts and laptops are emptied, so exec makes an account to sign in with:
+``python manage.py createsuperuser``. Hand the file on privately and delete it, and the dump, when done. It took under
+a minute on the dump of 2026-12-28.
+
+``dumpdata_polymorphic.py``, ``clean_dump.py`` and ``loaddata_quiet.py`` are the older way, through a ``dumpdata``
+export loaded at production's own commit. Each says at its top how it is used.
 
 Moving finance work onto a copy
 -------------------------------
