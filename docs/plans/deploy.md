@@ -97,6 +97,7 @@ Follow "The first release of finance and the events overhaul" in `docs/develop/d
 ## 8. After the deploy
 - [ ] **Move the finance books in** from the Treasurer's laptop, as rehearsed.
 - [ ] **Set the card reminder** (bug sweep 2, decided 2026-12-18): *Remind about cards after (days)* in Temp ID settings starts blank, which means never, so nobody is reminded to bring a physical temp card back until it is set. Set it when the cards are entered.
+- [ ] **Clear the placeholder description of the *Lift Training* training type** in the admin (*Members* > *Training types*, added 2026-12-28): it names a person, so `tools/devdata/export.py` refuses to run until it is gone (`dev-data.md`, phase 2).
 - [ ] **Delete the leftover `test` group** in the admin, *Groups*, if production has one (bug sweep 2, decided 2026-12-18). Nobody should be in it.
 - [ ] **Set up analytics** (`event-analytics.md`, built 2026-12-24), while sorting the clients:
   1. `load_terms` and `load_analytics_choices` ran on the day.
