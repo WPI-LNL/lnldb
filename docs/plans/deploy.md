@@ -47,10 +47,10 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 
 ## 3. Settle the data and the migrations
 After the code has stopped changing, in this order.
-- [ ] **Reference data out of migrations, and the fixtures**: the sanitized and exec sets (see Decisions).
-- [ ] **Collapse the migrations** (see Decisions) after the reference data leaves them, so it is done once, and when the maintainer asks (2026-12-28). Built 2026-12-29 on `dev-data-collapse` and checked against the baseline of production's dump (`dev-data.md`, phase 3); merge it into `claudes-plan` after review.
-- [ ] **Take a new copy of production** for the rehearsals once the code is done (the maintainer, 2026-12-28). The one on hand is from 2026-12-03.
-- [ ] **Rehearse the finance books import** on a MariaDB copy of production that has been migrated (`finance-books-transfer.md`, "The move"). The books are on the Treasurer's laptop, which runs an old commit. Production's bills stay, so the import leaves the file's billing out (decided 2026-12-17; the `--take-billing` option was deleted 2026-12-28). The move itself is after the deploy.
+- [x] **Reference data out of migrations, and the fixtures** (2026-12-29): each app's `reference.json` and `load_reference`, `devdata` for invented records, and the exec copy from `tools/devdata/exec_copy.py` (`dev-data.md`).
+- [x] **Collapse the migrations** (2026-12-29): a tables, a rows and a drops migration per app, checked against the baseline of production's dump and merged into `claudes-plan` (`dev-data.md`, phase 3). From here a committed migration is never edited again.
+- [ ] **Take a new copy of production** for the rehearsals once the code is done (the maintainer, 2026-12-28). The one on hand is from 2026-12-28.
+- [ ] **Rehearse the finance books import** on the server (done on a Mac, 2026-12-29: 2,394 rows on the exec copy, `dev-data.md`) on a MariaDB copy of production that has been migrated (`finance-books-transfer.md`, "The move"). The books are on the Treasurer's laptop, which runs an old commit. Production's bills stay, so the import leaves the file's billing out (decided 2026-12-17; the `--take-billing` option was deleted 2026-12-28). The move itself is after the deploy.
 
 ## 4. Rehearse on a server like production
 The largest piece left. Nothing in `docs/develop/deploy.rst` about the first release has been tried on a server.

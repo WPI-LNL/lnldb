@@ -10,6 +10,7 @@ Everything built so far is merged into `claudes-plan` and pushed (as of 2026-12-
 
 | Plan | What it is | Where it stands |
 |---|---|---|
+| [dev-data.md](dev-data.md) | Reference data from one load command instead of migrations, the collapse of `claudes-plan`'s migrations, the maintainer's database from a production dump, `devdata` for everyone else, and the rehearsal on the VM | Phases 0 to 5 done and merged 2026-12-29; phase 6, the rehearsal, waits for the VM |
 | [maintainer-answers.md](maintainer-answers.md) | The maintainer's latest decisions on how work is done, every area and every page, newer than any plan or review here, and the questions saved for the other developer | Answered 2026-12-24 and 25 |
 | [analytics-before-snipe.md](analytics-before-snipe.md) | Analytics that needs no gear values: services and prices, SGA-funded events beside the rest, what a year would cost on another price list, one rule for what is Finance's and what is Analytics', and a profit and loss and a balance sheet without depreciation, and a yearly spending target | Built 2026-12-27; the Treasurer has yet to look over the two statements |
 | [maintainer-changes.md](maintainer-changes.md) | Building those answers: events, finance, people and what every page shares | Built 2026-12-25 and merged into `claudes-plan`; three migrations |
@@ -28,7 +29,6 @@ Everything built so far is merged into `claudes-plan` and pushed (as of 2026-12-
 |---|---|---|
 | [analytics-review.md](analytics-review.md) | What the maintainer's own review of analytics asked for: figures and words put right, a page that ends at any fiscal year and narrows by client type, kind and service, a list of the events behind a figure, SGA-funded work on one report, kept copies of reports, and what the crew's hours are worth | All five phases built 2026-12-24 on `analytics-phases` and merged into `claudes-plan` (f14d2cea). Film attendance is an open question. Waits for review |
 | [event-analytics.md](event-analytics.md) | The `analytics` app: charts of what LNL did in tabs (Overview, Timing, Clients, Money, Crew), a Reports tab split from finance's, and a yearly workbook. A larger earlier version on `origin/event-analytics` was never merged and was the source of parts | Every phase built 2026-12-24 on `analytics-phases` and merged into `claudes-plan` (f14d2cea). Waits for review |
-| [dev-data.md](dev-data.md) | Reference data from one load command instead of migrations, the collapse of `claudes-plan`'s migrations, the maintainer's database from a production dump, `devdata` for everyone else, and the rehearsal on the VM | Phases 0 to 2 done; phases 3 (the collapse), 4 (`devdata`) and 5 (the exec copy and `clean_production`) built 2026-12-29 on `dev-data-collapse`, waiting for review |
 
 ## Parked
 
