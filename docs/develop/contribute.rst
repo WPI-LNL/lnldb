@@ -307,7 +307,12 @@ it there yourself. It makes and drops a database of its own, ``test_lnldb``:
 A parallel run copies the test database with ``mysqldump`` and ``mysql``, so the MariaDB client has to be on your
 ``PATH``. MySQL 8's ``mysqldump`` can't read MariaDB. On a Mac with Homebrew's MariaDB Connector/C 3.4, the driver
 sometimes crashes a test process (a segmentation fault in ``mysql_free_result``, in a different test each time), and the
-run then waits forever with no output. Stop it and run it again.
+run then waits forever with no output. ``tools/checks/mysql_suite.sh`` runs the suite in a Linux container with Debian's
+driver instead, as the server and CI have. It needs Docker, and takes the MariaDB's port and then the test arguments:
+
+.. code-block:: bash
+
+    tools/checks/mysql_suite.sh 3307 --parallel 8
 
 Every test passes there. A test that passes on SQLite and fails on MySQL is usually one of these: it expects the first
 row to be number 1 (use the row's own ``pk``), looks for SQLite's quotes in a query, makes a name longer than its column
