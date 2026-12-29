@@ -12,13 +12,16 @@ Four things, done together because they share one source of reference data:
 
 ## Decisions (maintainer, 2026-12-28)
 - **Reference data comes from one load command**, never from migrations. The club's lists (rooms, services, kinds, client categories, spend categories and the rest) live in committed files. One command loads them: it finds each row by its name, adds what is missing and never overwrites. A new install runs it after `migrate`, the test database runs it by itself, and production runs it on deploy day. Migrations only change tables and move rows production already has. This carries out the decision of 2026-12-16 that seeds leave the migrations.
-- **The collapse is per app: one migration for the tables, then one for production's rows** where they must move, plus whatever order between apps forces. Rows and tables stay apart, as every migration here must.
+- **The collapse is per app, in three steps: the new tables and columns, then production's rows, then the drops** (changed from two steps after phase 0, 2026-12-28), plus whatever order between apps forces. Rows and tables stay apart, as every migration here must.
+- **A rows migration that needs a seeded row calls the loader** for just that list (kinds, client categories, the current term), so its values are written once, in the reference files. The loader therefore works with a migration's historical models as well as the real ones.
+- **Every grant production loses goes in the clean-up command,** printed first: Officer's `add_officer`, AVP's billing grants, `event_images` and `create_org_event`, the grants for removed features and the `test` group. Migrations only add. The site is closed from `migrate` until the command has run, so nobody holds a grant they shouldn't while it is open.
+- **The Workday fund numbers and worktags are public** and go in the committed reference files. Prices still don't.
 - **`master`'s migrations are kept as they are.** Production has run them. The collapse starts from them.
 - **Every development database is thrown away and rebuilt,** the maintainer's `runtime/lnldb.db` too. Nothing in it is kept: the Treasurer's books are on the Treasurer's laptop and move in after the deploy (`finance-books-transfer.md`).
 - **The two data sets are planned here, fresh.** Dillan has not started them. Exec gets a real copy: the dump migrated into SQLite, as the maintainer's own, handed on privately. Everyone else gets `devdata`.
 - **Nobody has unmerged work with migrations** (Dillan included), so the collapse need not wait for a branch.
 - **Production's old rows are cleaned by a one-time command,** run on deploy day after the load and rehearsed on the VM: groups and grants for removed features, retired services, stale lists. It prints what it would remove and removes only when told. What it removes is decided from phase 0 and the first export.
-- **The last commit before the collapse is tagged** (`pre-collapse`). The Treasurer's laptop database is migrated and exported at that tag, since after the collapse its migration names match nothing. The export file carries its own format version, so production's import reads it the same way (`finance-books-transfer.md`, "The move").
+- **The Treasurer's books are exported before the collapse** (2026-12-28). The Treasurer has stopped work until the deploy, so the maintainer's copy of the laptop's database is final. A copy of it was migrated and exported at `bac0bb32`, and the file is kept in `runtime/books/`. After the collapse the laptop's migration names match nothing, so this is the export production imports. The file carries its own format version, so a later change to finance's models is met by an upgrade in `finance/books/upgrades.py` (`finance-books-transfer.md`, "The move").
 - **The maintainer runs the export,** on a copy made from the dump, so nobody needs the server for it. This answers `maintainer-answers.md` question 9.
 - **The development VM** is where the deploy is built toward and rehearsed (`deploy.md`, step 4).
 
@@ -27,6 +30,7 @@ Four things, done together because they share one source of reference data:
 - **Groups and their permissions become reference data.** The load adds a missing group or grant and never removes one, so production gets what `claudes-plan` grants on deploy day, and a later grant reaches it at the next deploy. That replaces `groups.json` and the catch-up migrations, and root `CLAUDE.md`'s rule on permissions is reworded when this is built.
 - **The deploy runs the load after every `migrate`,** not only the first time, so a new row in the lists reaches production with the code that needs it.
 - **Export by allow-list.** `tools/devdata/export.py` names the tables and columns it takes; anything not named stays out. It ends with a leak check: every string it wrote is compared with the people, emails, phone numbers, client names and worktags in the database it read, and it refuses to finish while a hit is unaccepted. Its file is reviewed by the maintainer before it is committed.
+- **A settings row's empty fields are filled by the load.** A settings row (`MembershipSettings`, `EventRules` and the like) is made blank the first time anything reads it, so if a page or job reads one before the load, the load would otherwise skip it for good. The load fills only fields that are empty; a value someone set is kept.
 - **Rows are named, never numbered.** A room is its building and name, a price its list and service. That is what makes the load safe on a database people have edited.
 - **Renames are found by reading, not by `makemigrations`.** It takes a renamed field or model for one removed and one added, which would lose production's column. Phase 0 lists every rename and row move, and each goes into the collapse by hand.
 
@@ -44,7 +48,7 @@ Load the dump into MariaDB 10.5 in Docker and migrate it through today's migrati
 **Docs, in this phase and the next:** "Migrations" in `contribute.rst` says a migration never seeds: a new list goes in the reference files, a new permission on Officer goes there too, and only a change to a row production already has is a rows migration. Root `CLAUDE.md`'s rules on seeded data and on permissions are reworded to match. A test fails when a migration after the collapse makes rows in a reference table.
 
 ### 3. The collapse
-Each app's migrations after `master`'s last are replaced by its tables migration from `makemigrations`, with the renames from phase 0 written in, and a rows migration for each move phase 0 kept. The seeds are dropped. The shells `spotify` and `pages` keep only the migration that drops their tables. Checks: the dump migrated through the collapsed set plus the load gives the phase 1 baseline, table by table; each app goes forward and back on an empty database and on MySQL (`check_migration.py`); and the whole suite passes on SQLite and MariaDB. The maintainer says when, since it ends the rule that a committed migration is never edited for this one time.
+Each app's migrations after `master`'s last are replaced by three: its new tables and columns (from `makemigrations`, with the renames from phase 0 written in), its rows migration for the moves phase 0 kept, and its drops. The seeds are dropped. The shells `spotify` and `pages` keep only the migration that drops their tables. Checks: the dump migrated through the collapsed set plus the load gives the phase 1 baseline, table by table; each app goes forward and back on an empty database and on MySQL (`check_migration.py`); and the whole suite passes on SQLite and MariaDB. The maintainer says when, since it ends the rule that a committed migration is never edited for this one time.
 
 ### 4. `devdata` for every developer
 `python manage.py devdata` loads the reference data, makes one invented account for each role (superuser, Officer, Active, Associate, Alumni, Away, Inactive, projectionist, a client's contact) with one shared password it prints, an invented price list (the real one is never committed), and invented clients and events in every state, meetings, trainings and finance books, each app's part in `<app>/devdata.py`. `devdata --public-events` brings in real public events, which is `import_real_events` made part of it. It refuses with `DEBUG` off or on a database holding rows it did not make. The old `fixtures/` go. Tests: running it twice makes no duplicates, every model has rows afterwards or a reason not to, every menu entry opens for the sample Officer, and the reference files hold only allow-listed columns and no email address.
@@ -52,10 +56,33 @@ Each app's migrations after `master`'s last are replaced by its tables migration
 **Docs, in this phase and the next:** `dev-data.rst` is rewritten: how to start (`migrate`, `devdata`, `runserver`), how a new model gets its sample rows in `<app>/devdata.py`, how the maintainer refreshes the reference files with the export, and what may never be committed.
 
 ### 5. The exec copy, and production's clean-up
-The exec copy is the phase 1 database, made again from a fresh dump by one script in `tools/devdata/`, with the steps in `dev-data.rst`: kept in `runtime/`, handed on privately, deleted when done. Sessions and laptop passwords are emptied in it. The clean-up command for production is written here, from what phase 0 and the export found, and run on the copy.
+The exec copy is the phase 1 database, made again from a fresh dump by one script in `tools/devdata/`, with the steps in `dev-data.rst`: kept in `runtime/`, handed on privately, deleted when done. Sessions and laptop passwords are emptied in it. The clean-up command for production is written here, from what phase 0 and the export found, and run on the copy: every grant production loses, then the leftovers.
 
 ### 6. Rehearse on the development VM
-From a fresh dump, the whole of the deploy in `docs/develop/deploy.rst` on the VM, timed: `migrate`, the load, the steps by hand in `deploy.md`, then "Checks after a release". The clean-up command runs after the load. The finance books import is rehearsed on the same copy, from an export made at the `pre-collapse` tag (`finance-books-transfer.md`).
+From a fresh dump, the whole of the deploy in `docs/develop/deploy.rst` on the VM, timed: `migrate`, the load, the steps by hand in `deploy.md`, then "Checks after a release". The clean-up command runs after the load. The finance books import is rehearsed on the same copy, from the export of 2026-12-28 (`finance-books-transfer.md`).
+
+## What phase 0 found (2026-12-28)
+`claudes-plan` adds 306 migrations; 120 change rows. Read one by one, and the points that depend on production checked against the dump (groups, grants and list names only).
+
+**The shape is three steps per app, not two.** The moves read columns and tables that the same change drops (an event's old status fields, `EventCCInstance`, `Organization.personal`), so each app needs its new tables and columns first, then its rows, then the drops. A kind is added empty, filled, then required.
+
+**Moves that need a seeded row.** These create what they need themselves, with every value the reference file has, since the load later finds the row by name and fills nothing in:
+- `events` 0025: every event gets a kind, so the kinds Event, Film and Test / Joke must exist.
+- `events` 0072: every client gets a category from its old fields, so External, WPI Student Organization and WPI Department must exist.
+- `events` 0081: office hours are put in today's term, so the term covering the deploy must exist.
+- `events` 0036 and the three after it are written straight to the final crew shape (one crew chief row and its department per person and category), which needs no crew role.
+
+**What the load can't do, so stays a rows step:** filling new fields on production's own rows (categories' order, purpose and projection mark, a client's category), renaming production's permission labels (`events` 0096, 0104 and 0111, `projection` 0017), relabeling the bills' content types from events to finance (`finance` 0003, before the load), copying what production's AVP group holds onto Officer (`events` 0104), meeting types' notice hours (`meetings` 0013) and the moves in `accounts` (phone format, stand-in links, paper agreements, unusable passwords) and `members` 0007.
+
+**Grants production has that `claudes-plan` takes away:** Officer's `add_officer` (`data` 0033), AVP's billing grants (`events` 0126), `event_images` and `create_org_event` (`events` 0127). Grants for removed features stay on some groups, and production has a `test` group holding hundreds.
+
+**Data dropped on purpose:** the old equipment inventory, the `pages` app's pages and onboarding screens (saved by hand first, `deploy.md` step 6), the crew chief's old setup place, the old status word, and office hours of people not on exec.
+
+**Only for development databases, dropped:** among others `accounts` 0045 (the dump shows production never had those grants), the seeds of tables dropped later (crew roles, file types), and every fix to a row a seed of this branch made, whose final values go into the reference files instead.
+
+**Reference data, roughly:** events' kinds, subtypes, location roles, survey questions, client categories, terms, calendar notes, report prompts, call questions and rules; finance's spend categories, partition codes, fund and revenue sources, suggestion rules, Workday funds and settings; analytics' charge kinds, equipment types and rules; meeting types, PIT levels, letters, Home sections, quick links, club details, group roles and membership settings; and every group's grants. Load order matters: categories before survey questions, PIT levels and meeting types before membership settings.
+
+**On deploy day and rehearsal day the results differ** where a move reads today's date (`events` 0028, which marks events as happened, and 0081's term). The baseline is compared with that in mind.
 
 ## Boundaries
 - Nothing here changes production until the deploy. The export only reads.
@@ -67,4 +94,5 @@ The six fixture files were a copy of production's lists kept by hand and loaded 
 
 ## Progress
 - 2026-12-10: audit and first plan.
+- 2026-12-28: the dump of production loaded into MariaDB 10.5 on the maintainer's Mac; its migrations are exactly `master`'s. The Treasurer's books exported from a migrated copy of the laptop's database: no receipts or kept invoices, nothing missing. Phase 0 done: three agents read the 120 row migrations; findings above, checked against the dump where they depend on production.
 - 2026-12-28: rewritten with the maintainer's decisions: the load command, the collapse, the maintainer's database from a dump, the data sets planned fresh, the rehearsal on the VM. Nothing built.
