@@ -163,7 +163,7 @@ class HomeSectionAdminTests(TestCase):
         terms.forget()
 
     def test_every_section_is_seeded(self):
-        self.assertEqual(HomeSection.objects.count(), 11)  # the ten first ones and Radios (data 0029)
+        self.assertEqual(HomeSection.objects.count(), 11)  # the ten first ones and Radios, from data/reference.json
 
     def test_switched_off_section_is_not_built(self):
         HomeSection.objects.filter(key='term').update(active=False)
@@ -243,7 +243,7 @@ class RoleSectionTests(TestCase):
         self.assertContains(response, 'Waiting for billing review')
 
     def test_the_migration_links_interim_and_elect_positions_by_title(self):
-        covered = importlib.import_module('accounts.migrations.0024_link_stand_ins').covered
+        covered = importlib.import_module('accounts.migrations.0016_production_rows').covered
         self.assertEqual([covered(t) for t in ('Interim Treasurer', 'Treasurer-Elect', 'Treasurer')],
                          ['Treasurer', 'Treasurer', None])
 
@@ -379,7 +379,7 @@ class PresidentAndVPSectionTests(TestCase):
         self.assertEqual(section.rows[0]['asked'], 0)
 
     def test_radios_show_only_to_the_repeater_manager(self):
-        """The Radios tally is the Repeater Manager's, in their own block at the top (data 0029 and 0031)."""
+        """The Radios tally is the Repeater Manager's, in their own block at the top (data/reference.json)."""
         from accounts.models import Radio, RadioMove
         from accounts import radios
         someone = _member('edit_mdc', 'use_radio')

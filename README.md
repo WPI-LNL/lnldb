@@ -70,14 +70,12 @@ Then activate it. Do this in every new terminal before running anything else:
 
 ```
 python manage.py migrate
-python manage.py loaddata fixtures/groups.json fixtures/locations.json fixtures/meetings.json fixtures/officers.json fixtures/projection.json fixtures/services.json
-python manage.py load_terms
+python manage.py load_reference
 python manage.py createsuperuser
 ```
 
-- `migrate` makes the database at `runtime/lnldb.db` and applies every migration. Finance's categories, funds and rules come in with its migrations.
-- `loaddata` adds the groups and their permissions, locations, meeting types, officer positions, PIT levels and services. Run it once, on a new database only.
-- `load_terms` adds WPI's terms from A16 on and the days that change classes.
+- `migrate` makes the database at `runtime/lnldb.db` and applies every migration.
+- `load_reference` adds the club's lists from each app's `reference.json`: the groups and their permissions, rooms, services, kinds, categories, meeting types, officer positions, PIT levels, finance's categories, funds and rules, and the rest, then WPI's terms from A16 on and the days that change classes. It only adds what is missing, so run it again after every `migrate`.
 - `createsuperuser` makes the account you log in with.
 
 ### 5. Run it
@@ -179,7 +177,7 @@ Then open http://localhost:8100. The server only shows the last build, so after 
 
 - **Branches:** branch from `claudes-plan` and open the pull request into it. `master` is production, and gets `claudes-plan` in one deploy.
 - **Migrations:** never edit a migration that has been committed, because people migrate their own databases as soon as a commit lands. Add a new one. Every migration has to work on MySQL and roll back.
-- **Reference data:** changing seeded data (categories, groups and the like) takes two changes: the seed, so new installs are right, and a data migration for existing databases.
+- **Reference data:** the club's lists (categories, groups and the like) are in each app's `reference.json`, never in a migration. A new row goes in the file; changing a row production already has also takes a rows migration, since the load never overwrites.
 - **Packages:** `requirements.txt` and `requirements_server.txt` are generated. Change the lists in `requirements/` and regenerate both; "Dependencies" in `contribute.rst` has the commands.
 - **Pages:** read `PRODUCT.md` and `DESIGN.md` first. Every page has to work in light and dark mode, and menus come only from `data/navigation.py`.
 - **Docs:** when you change how something works, update its page in `docs/reference/` in the same change.

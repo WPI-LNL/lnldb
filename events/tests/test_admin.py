@@ -2,14 +2,12 @@
 price lists and next year's, how clients sort, who may use the actions, and how much an event's rows ask the database."""
 import datetime
 import uuid
-from importlib import import_module
 from types import SimpleNamespace
 from unittest import mock
 
 import reversion
-from django.apps import apps
 from django.contrib.admin import site
-from django.contrib.auth.models import Group, Permission
+from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db import connection
 from django.test import SimpleTestCase
@@ -551,18 +549,6 @@ class ClientSortingTests(ViewTestCase):
             for field in ('submitted_by', 'contact', 'lnl_contact', 'user'):
                 self.assertContains(page, 'data-field-name="%s"' % field)
             self.assertNotContains(page, str(someone))
-
-    def test_an_officer_with_the_admin_may_say_what_a_category_counts_as(self):
-        category, url = ClientCategory.objects.get(name='External'), 'admin:events_clientcategory_change'
-        officer = Group.objects.get_or_create(name='Officer')[0]
-        self.user.is_superuser, self.user.is_staff = False, True
-        self.user.save()
-        self.user.groups.set([officer])
-        address = reverse(url, args=[category.pk])
-        migration = import_module('events.migrations.0102_officers_edit_client_categories')
-        for step, status in ((migration.take_back, 403), (migration.let_officers, 200), (migration.take_back, 403)):
-            step(apps, None)
-            self.assertEqual(self.client.get(address).status_code, status)
 
 
 class WhoOpensAnEventTests(ViewTestCase):

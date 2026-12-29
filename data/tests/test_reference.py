@@ -1,6 +1,8 @@
 """The reference files and their loader (``data/reference.py``, ``manage.py load_reference``)."""
 import importlib.util
 import io
+import json
+import os
 import re
 
 from django.contrib.auth.models import Group, Permission
@@ -22,8 +24,15 @@ def allow_list():
 
 
 class ReferenceTests(TestCase):
-    def test_the_files_hold_what_todays_migrations_seed(self):
-        # The test runner loaded the everywhere lists after migrating, so this also says that load added nothing.
+    def test_no_migration_makes_reference_rows(self):
+        # The test runner looked before it loaded the lists. A migration never seeds: rows go in the reference files.
+        from data.test_runner import MADE_BY_MIGRATIONS
+        made = json.loads(os.environ.get(MADE_BY_MIGRATIONS, 'null'))
+        if made is None:
+            self.skipTest('The test database was kept from an earlier run.')
+        self.assertEqual(made, [])
+
+    def test_the_test_database_holds_the_everywhere_lists(self):
         out = io.StringIO()
         call_command('load_reference', '--check', '--tests-only', stdout=out)
         self.assertEqual(out.getvalue().strip(), 'Nothing missing or different.')

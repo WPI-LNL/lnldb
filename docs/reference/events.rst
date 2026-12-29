@@ -14,7 +14,8 @@ Words used here
 - **Service**: something LNL charges for, at a level. Services belong to a **category** (Lighting, Sound, Projection,
   Rigging, Power, Misc). Categories are edited in the admin and can be called anything: what code needs to know about one is
   its ``purpose`` (``Category.Purpose``), which the old discount, a 2012 event's extras, and search on old
-  events read. Migration 0104 filled it in from the names code used to look for. Several categories may have one purpose, so one can be split
+  events read. ``events/reference.json`` gives each category its purpose, and migration ``events`` 0022_production_rows
+  filled it in on production's categories from the names code used to look for. Several categories may have one purpose, so one can be split
   without changing what an old event came to. The last with a purpose keeps it, and one with a purpose can't be deleted.
 - **Extra**: an add-on to a service, such as a mirror ball, charged per item.
 - **One-off**: a charge or credit typed in for one event (``EventArbitrary``).
@@ -278,11 +279,9 @@ against trainings. Code reads the tier and the department, never a role.
   someone already following can still remove it (``event_page._in_calendar``).
 
 ``event.chiefs`` is the event's crew chiefs, and ``crew.chiefs_of(user)`` what someone is chief of. Old crew chiefs were
-moved over by events migration 0056 as chiefs of the category their note named, not ticked as lead. Migration 0061 split
-every row covering several departments into one row per department, with the role names of that department as its text;
-the first department keeps the row's hours, check-ins and interest. Migration 0063 dropped the crew row's note and
-override reason and the suggested role's training. Migrations 0064 and 0065 renamed the named crew tier to assigned
-crew, stored as ``assigned``.
+moved over by migration ``events`` 0022_production_rows as chiefs of the category their note named, not ticked as
+lead, one row per department, with the role names of that department as its text; the first department keeps the row's
+hours, check-ins and interest. The named crew tier is stored as ``assigned``.
 
 **Who came** (``crew.turnout``) is on the Crew tab: every chief, assigned crew member and stagehand who signed up, and
 anyone who walked up and checked in, each with whether they are here, came (and their hours), or didn't check in once
@@ -339,16 +338,15 @@ crew (films are left out, and an event in a group goes in as its group), and edi
 department, with a role to split it, such as Sound with FOH and Monitors, and a pitch), the services it shows, the
 picture and its own questions. A card lists the event's parts shown on the calendar, such as a rehearsal, or a group's
 events, with their times. The call's introduction is Markdown, and like all Markdown on the site it shows a picture only
-from this site. The standard questions are kept in the admin (*Crew chief call questions*, seeded by migration 0098,
-edited by officers and the AVP since 0114): each is asked about each event (``per_event``, migration 0100), and copied
+from this site. The standard questions are kept in the admin (*Crew chief call questions*, from ``events/reference.json``,
+edited by officers and the AVP): each is asked about each event (``per_event``), and copied
 onto every card put in a call, or asked once, and copied into each new call. Changing them never changes a call already
 made. A call moves from draft to published, open and closed (``calls.MOVES``); an open call past its closing time counts
 as closed, and reopening it clears that time. Only a draft can be deleted. A card warns exec when members can't see its
 event yet (it stays off their view of the call), when it isn't confirmed or is called off, and when it has nothing to
 tick. Removing a department or a question that members answered says how many did and takes a second click, since their
 answers go with it. The call's, a card's, its lines' and a slide's boxes keep what someone else saved while the page was
-open (``data.since_opened.LineSinceOpened``). The picture is the event's or the group's (``Event2019.picture``, ``EventGroup.picture``; migration 0103 moved the
-cards' pictures there), set from the card or from the event's or the group's *More* menu by whoever makes calls or
+open (``data.since_opened.LineSinceOpened``). The picture is the event's or the group's (``Event2019.picture``, ``EventGroup.picture``), set from the card or from the event's or the group's *More* menu by whoever makes calls or
 decks, copied by Duplicate, and kept as a private file under ``eventuploads/pictures/``, shrunk to fit 1600x1600 and
 saved as WebP (``data.images.PrivatePictureField``). The site sends nothing about a call.
 
@@ -383,7 +381,7 @@ also to someone already on the crew; exec tells people.
 
 **GBM slides** (``events/decks.py``, ``docs/plans/gbm-slides.md``) are decks for each general body meeting, under
 Events, *Slides*. Exec (``events.make_slide_decks``, the Officer group) makes a deck, its title starting as the next
-GBM's date (a meeting of the type ticked *The GBM* in the admin, meetings 0015), adds events still to come that need crew, single events of a group or the group,
+GBM's date (a meeting of the type ticked *The GBM* in the admin), adds events still to come that need crew, single events of a group or the group,
 and orders them: each goes in by date among the slides there, then the up and down buttons move it. *Make slides* on a
 call starts a deck with the call's events that members see. A deck keeps only which events, their order, the VP's line on each and the
 overrides (``DeckSlide``); everything else is read from the event every time a slide is drawn (``decks.slide``): the
@@ -468,7 +466,7 @@ put it back unless the report already says the same. Typing never writes over a 
 beside the buttons always says which of the two it is. The box is ``forms.ReportEditor``: the site's markdown editor,
 taller and with a placeholder, and its Preview button is labeled. Where reports are read, each is headed with its author
 and what they were crew chief of on the event (``CCReport.departments``). The suggestions above it are ``ReportPrompt``
-rows, edited in the admin (seeded by migration 0083, which lets officers edit them). A report can be written or changed
+rows, edited in the admin by officers (from ``events/reference.json``). A report can be written or changed
 at any time, on a closed event too, and only an open event's reports can be deleted. Handing one in, changing it and
 deleting it are in the event's history (for a group's, in that of each of its events), by whose it is and never what it
 says. A draft isn't.
@@ -681,7 +679,7 @@ would see it and might be billed.
   chief hears that the files changed.
 
 **Renting LNL's gear out** (``docs/plans/equipment-rentals.md``). A kind with *Rents out LNL's gear* ticked
-(``EventKind.priced_by_gear``; the seeded Rental kind, by migration 0086) has no services: it is quoted and billed for
+(``EventKind.priced_by_gear``; the Rental kind in ``events/reference.json``) has no services: it is quoted and billed for
 the gear on its pull list. A pull list line (``PullItem``) on such an event can have a price each (``unit_price``), for
 each week, day or the whole rental (``per``), charged for ``periods`` of them; with ``periods`` empty it is the event's
 start to end by the clock on the wall, in whole weeks or days, rounded up and at least one (``PullItem.period_count``).
@@ -700,8 +698,8 @@ or keeps its pull list; everyone else who can open the event sees the pull list 
 (``PullItem.returned``), is ticked when it returns, so what went out is kept (``files.mark_pulled`` takes either). Once
 the event's end has passed, a line out and not back puts "N not back" on the Gear tab (``progress.tab_flags``, from
 ``crew.still_out``) and a warning above its lines, until it is closed or called off. Any kind can carry terms printed under the total
-on its estimates, quotes and bills (``EventKind.quote_terms``, in the admin); the Rental kind is seeded with one saying
-the renter answers for lost or damaged gear (migration 0088). Copying a pull list keeps prices only onto a kind priced
+on its estimates, quotes and bills (``EventKind.quote_terms``, in the admin); the Rental kind in ``events/reference.json`` has one saying
+the renter answers for lost or damaged gear. Copying a pull list keeps prices only onto a kind priced
 item by item, and works out how many weeks or days again from the new dates. Someone who may not set prices, or
 doesn't see what the gear costs on the event copied from, copies the lines without them.
 
@@ -709,8 +707,8 @@ doesn't see what the gear costs on the event copied from, copies the lines witho
 multi-bill. Each service, extra, fee and discount keeps its price or percentage on its own row, and the rental fee's
 percentage goes on the event, so a price list can change without touching it. Which categories a fee or discount covers is
 kept on its row too (``frozen_categories``), and each service's and extra's own category on its (``frozen_category``), so
-changing either in the admin leaves a quote alone. That part began with migration 0103. An event quoted or billed before
-it has none kept, and its discounts go by today's categories until it is quoted or billed again. A gear line's price is typed, so it needs
+changing either in the admin leaves a quote alone. An event billed before the deploy, whose prices migration ``finance``
+0003_production_rows froze, has no categories kept, and its discounts go by today's categories until it is quoted or billed again. A gear line's price is typed, so it needs
 no freezing, but a priced line with no ``periods`` gets the number worked out from the dates, so moving them later
 doesn't change what was quoted. Before that, prices are read live from the list. A line added or changed after the
 freeze takes today's price until the next quote or bill, and the Billing tab names it. *Reprice*
@@ -762,7 +760,7 @@ Services are dragged into order on the services page; quotes and bills follow it
 questions for the client (``ServicePrompt``, edited on the service in the admin), answered on the services page with a
 box for notes. The notes are drawn with the ``notes`` markdown style (``MARKDOWN_DEUX_STYLES`` in settings), where a new
 line is kept and a bare link is clickable, on the event page. Sub-rentals (gear LNL hires in) don't record
-which company they come from: the vendor list was removed (migration 0084).
+which company they come from: the vendor list was removed.
 
 Officers who can see billing see *Costs from finance* on a group's page, and on an event's when they can't open the subledger: what has
 been paid for it and what is encumbered, such as a film's rights.
@@ -927,7 +925,7 @@ admin. Code reads a kind's boxes, never its name:
      - Printed under the total on its estimates, quotes and bills
    * - ``subtype_required``
      - The event form refuses a new event of this kind, or one changed to it, with no sub-type, and names the Film
-       kind, so a film shown for members isn't saved as Internal (ticked for Internal by migration 0120). Events
+       kind, so a film shown for members isn't saved as Internal (ticked for Internal in ``events/reference.json``). Events
        saved before keep saving without one. Untick it to let one through. The services page also warns when
        something that isn't a film books projection.
    * - ``default_visibility``
@@ -943,15 +941,15 @@ change the kind of the ones ticked.
 
 ``CalendarNote`` holds things that belong on calendars but aren't events, such as WPI academic days: a title, a first
 and last day and an audience. Officers add several at once with *Add notes* on the Calendar page, a row each
-(``views/notes.py``, the ``add_calendarnote`` permission, given to the Officer group by migration 0070), and change or
+(``views/notes.py``, the ``add_calendarnote`` permission, which the Officer group has from ``accounts/reference.json``), and change or
 delete one by clicking it on the calendar. Both pages also open from the Secretary's *Terms and meetings*, and go back
 to the page they came from (``?next=``). The admin still has them, and copies a year's notes 52 weeks forward.
 
-``Term`` holds WPI's terms: A to D and E-Terms 1 and 2, each with its first and last day of classes (migration 0078;
-0079 adds 2026 to 2027 and that year's academic days as public notes, and lets officers edit terms). Every term from A16
+``Term`` holds WPI's terms: A to D and E-Terms 1 and 2, each with its first and last day of classes; officers may
+edit them. Every term from A16
 on is in ``events/data/wpi_terms.csv``, from WPI's published calendars (the revised ones where WPI changed a year, as in
 2020 to 2021, with a note on any date to check), and the coming year's academic days are in ``wpi_days.csv``. ``python
-manage.py load_terms`` adds what a database doesn't have, keeps a term typed in with other dates (``--update`` sets it
+manage.py load_terms`` (which ``load_reference`` runs too) adds what a database doesn't have, keeps a term typed in with other dates (``--update`` sets it
 to the file's), and has ``--dry-run``. A new year is new rows in the files and the command run again, not a migration;
 it can also still be typed into the admin. ``events/terms.py`` says which term any day counts in: a break stays with the
 term that just ended, except that the weeks before A are A from the day after E-Term 2 ends (orientation) and C counts
@@ -980,7 +978,7 @@ A slot shows on the calendars on its term's days of classes, and on the profile 
 for the term now, so between terms those two show the next term's set. It shows only while its officer holds an ``accounts.Officer`` position, so someone who
 leaves exec drops off at once. One with no term never shows. The ``office-hours-reminders`` job emails everyone on exec who can set them (``manage_hours``)
 on the first day of classes, and again a week later those with none for the term. A run whose email couldn't be sent is
-tried again each hour that day. Migration 0081 put the slots of
+tried again each hour that day. Migration ``events`` 0022_production_rows put production's slots of
 people then on exec into the term of the day it ran, and deleted the rest.
 
 Event rules
@@ -1129,7 +1127,7 @@ Client categories
 -----------------
 
 Each client has a category (``ClientCategory``): WPI Student Organization, WPI Department, External, Joke/Test or LNL
-itself to start with, edited in the admin by officers who can open it (migration 0102). Officers set it on the client form; a client's own form doesn't have it. Code
+itself to start with, edited in the admin by officers who can open it. Officers set it on the client form; a client's own form doesn't have it. Code
 reads a category's boxes, never its name. A warning comes both ways (``clients.sga_warning``). One is when an event that isn't ticked SGA-funded would charge a
 client that counts as a student organization (below: its category, else its Workday fund) or whose category *Expects SGA
 funding*. The other is when an event is ticked SGA-funded but its payer's category is neither, which would charge nobody
@@ -1147,8 +1145,8 @@ says nothing (Joke/Test) leaves it to the fund. Whoever may set an event's fundi
 where it came from on the event's Billing tab, and can count that one event as something else there, with a reason
 (``flow.set_counts_as``), closed or not, because it changes no money. LNL's own categories aren't offered, since the
 event's LNL's own box says that. When a client's category and fund disagree, the
-client's page says so to those who can see its billing (``clients.fund_mismatch``). Migration 0072 filled in existing
-clients: Personal ones became External, fund 810 a student organization and any other fund a department, and the rest
+client's page says so to those who can see its billing (``clients.fund_mismatch``). Migration ``events`` 0022_production_rows
+filled in production's clients: Personal ones became External, fund 810 a student organization and any other fund a department, and the rest
 were left blank. ``manage.py load_analytics_choices <file>`` fills in the blank ones from a private list of clients.
 
 The Clients page lists clients that aren't archived, filtered by category. Whoever may archive a client
@@ -1162,7 +1160,7 @@ fetched again as the pickers change and when the page is shown again, so details
 the time to bring a client's details up to date, with the client on the phone or in the email being typed in.
 
 The site never asks a client to check its details. The yearly check that did (an email each year to the person in
-charge, and its check page) was removed by migrations 0076 and 0077: a client's details are best brought up to date
+charge, and its check page) was removed: a client's details are best brought up to date
 when an event is made for it, and finance confirms the worktag with the client for every bill. Officers can still record
 that they checked a client's billing details by hand (``OrgBillingVerificationEvent``, the *verify* page).
 
@@ -1179,8 +1177,7 @@ up, and otherwise *Will not be sent*, with the reason when it is only that the r
 with a link to the event's Survey tab. The Surveys page's response rate is out of the past year's events whose requester is asked (``surveys.asked``: the box on, a requester with an email address, not canceled with its costs billed), plus any other that was answered anyway. A page that comes back because a question was missed keeps the ratings already
 picked.
 
-A group with *One survey for the whole group* (``EventGroup.one_survey``, on for a new group; groups made before
-events 0118 were left off by 0125) has one survey instead of one for
+A group with *One survey for the whole group* (``EventGroup.one_survey``, on for a new group) has one survey instead of one for
 each of its events. The job leaves its events out of ``surveys.due`` and sends the group's once every event is over or
 called off and the last ended within the send window (``surveys.group_due``), to each different requester the events
 would have asked, but not one already sent a survey about one of them (``surveys.group_recipients``). Its link is

@@ -1,18 +1,16 @@
 """Club details in the admin: what pages, emails and PDFs say comes from its row, and a row that isn't there breaks
 nothing. Every address and place here is invented."""
-import importlib
 import json
 import re
 from pathlib import Path
 from unittest import mock
 
-from django.apps import apps
 from django.contrib.auth.models import Permission
 from django.core import mail
 from django.db import DatabaseError, connection
 from django.template import Context, Template
 from django.template.loader import render_to_string
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
@@ -119,17 +117,6 @@ class RowTests(ViewTestCase):
     def test_there_is_never_a_second_row(self):
         ClubDetails.objects.create(phone='1')
         self.assertEqual(list(ClubDetails.objects.values_list('pk', 'phone')), [(1, '1')])
-
-    def test_the_row_starts_from_the_settings_a_site_has(self):
-        migration = importlib.import_module('data.migrations.0032_club_details')
-        ClubDetails.objects.all().delete()
-        with override_settings(EMAIL_TARGET_T='money@example.com', REPEATER_GUIDELINES_URL='https://example.com/radios'):
-            migration.make_the_row(apps, None)
-        club = ClubDetails.objects.get()
-        self.assertEqual((club.treasurer_email, club.repeater_guidelines_url, club.secretary_email),
-                         ('money@example.com', 'https://example.com/radios', 'lnl-s@wpi.edu'))
-        migration.make_the_row(apps, None)
-        self.assertEqual(ClubDetails.objects.get().treasurer_email, 'money@example.com')
 
 
 class AdminTests(ViewTestCase):

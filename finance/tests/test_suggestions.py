@@ -273,7 +273,7 @@ class TermWindowTests(TestCase):
         terms.forget()  # another test's rows, rolled back, may still be cached
 
     def test_a_typed_in_term_gives_its_own_days(self):
-        """ Migration 0079 seeds A26: classes from Aug 20, and B26 from Oct 19. """
+        """ The test database has A26: classes from Aug 20, and B26 from Oct 19. """
         self.assertEqual(term_window('Fall Concert A26', datetime.date(2026, 10, 1)),
                          (datetime.date(2026, 7, 30), datetime.date(2026, 11, 8)))
 

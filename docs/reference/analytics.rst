@@ -272,7 +272,7 @@ at once. In order:
    Several types make it the mixed type, unless the others go with the first. With none it is the type no rule places.
 
 ``ChargeKind``, ``EquipmentType`` (with its purchase price, upkeep and how much of the hiring it would replace) and
-``ChargeRule`` are lists edited in the admin, seeded by migration 0005 with words any club would use. A rule that names
+``ChargeRule`` are lists edited in the admin, from ``analytics/reference.json``, with words any club would use. A rule that names
 a real event or client is added on the site and never committed. Only gear has an equipment type or parts. The list of
 rules shows a pattern that is only words with ``|`` between them as words with commas. A rule's own page has the pattern.
 

@@ -4,8 +4,9 @@ tests, a mixin that clears the cached table reads, and the events and bills the
 billing tests build.
 
 Spend categories, fund sources and revenue sources are rows now rather than
-enum members, so tests look them up by slug. The rows themselves are created by
-the seed data migration, which runs when the test database is built.
+enum members, so tests look them up by slug. The rows themselves come from
+finance/reference.json, which the test runner loads when the test database is
+built.
 """
 import datetime
 import unittest

@@ -45,8 +45,7 @@ A new server also needs the ones for Microsoft sign-in (``SAML2_ENABLED`` and ``
 
 These are optional: ``EMAIL_TIMEOUT``, how many seconds to wait for a mail server that stops answering (20);
 ``STUDENT_AUTO_ID=True``, which fills in WPI IDs from WPI's directory; ``GA_ID``, the site's Google Analytics number;
-``REPEATER_GUIDELINES_URL``, the guidelines members agree to before using radios (LNL's wiki), read once, when the
-database is made, and changed after that in the admin (*Club details*); and ``ALLOWED_HOSTS``, only
+and ``ALLOWED_HOSTS``, only
 if the site has another address than ``lnl.wpi.edu``. What it lists goes before ``lnl.wpi.edu``, and the first one builds
 full links and is the only one Markdown shows pictures from, so put ``lnl.wpi.edu`` first in it.
 
@@ -440,14 +439,14 @@ makes it work again as it was. Once the release has run without trouble for a wh
 The first release of finance and the events overhaul
 ====================================================
 
-This one is both of the above: over 200 migrations, and nearly every package. ``docs/plans/deploy.md`` has the decisions
-behind it and the longer list for afterward. Migrating took between four and seven minutes on a laptop, and migrating
-backward on real rows stopped partway, at ``events.0022``. None of this section has been tried on the server.
+This one is both of the above: the migrations that take production from ``master``'s tables to today's, collapsed into
+a few for each app before the deploy (``docs/plans/dev-data.md``), and nearly every package. ``docs/plans/deploy.md``
+has the decisions behind it and the longer list for afterward. None of this section has been tried on the server.
 
 Before the day:
 
 1. Copy what is worth keeping of production's onboarding screens and custom pages out of its admin. The migration
-   ``pages.0009`` drops both.
+   ``pages.0007_remove_pages`` drops both.
 2. Open *Redirects* in production's admin (they are rows there, not code). Each one that leads to a page of the club's
    public website needs that page to exist: ``/workorder/`` goes to one. The letters, the emails and the new member
    wizard link to ``/contact``, ``/join-slack``, ``/bible``, ``/crew``, ``/work-announcements/``, ``/legal/privacy/`` and

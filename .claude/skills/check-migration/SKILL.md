@@ -1,6 +1,6 @@
 ---
 name: check-migration
-description: Check that an LNLDB migration is safe before it is committed or merged - no committed migration edited, applies and rolls back on an empty database, on a copy of real rows and on MySQL, and seed changes reach existing installs. Use whenever a migration is added or changed, when models change, when seeded reference data changes, or when asked whether a branch is safe to deploy.
+description: Check that an LNLDB migration is safe before it is committed or merged - no committed migration edited, applies and rolls back on an empty database, on a copy of real rows and on MySQL. Use whenever a migration is added or changed, when models change, or when asked whether a branch is safe to deploy.
 ---
 
 # Check a migration
@@ -22,7 +22,6 @@ From the top of the repository, with your virtualenv's Python (`.venv/bin/python
 <venv python> tools/checks/check_migration.py                          # migrations not committed yet
 <venv python> tools/checks/check_migration.py --base claudes-plan      # everything this branch adds to claudes-plan
 <venv python> tools/checks/check_migration.py finance.0022             # one by name
-<venv python> tools/checks/check_migration.py --seed-edit finance.0002 # after editing a seed on purpose
 ```
 
 With no arguments it sees only migrations git doesn't have yet; once yours is committed, name it or use `--base`. `--db <file>` picks the database it copies.

@@ -70,8 +70,8 @@ Follow "Page layout" in the reference doc: every page extends `finance/base_fina
 
 ## Migrations
 
-- The finance migrations were squashed twice while the app had not been deployed: `0004` keeps its `replaces` list, and `0001` has none on purpose (its docstring says why). Don't squash again without asking the maintainer, and keep that list.
-- Reference data (spend categories, fund and revenue sources, partition codes, suggestion rules, Workday funds) is in `finance/reference.json`, and until the collapse also seeded in `0002_seed_reference_data` (the root CLAUDE.md's rule on the club's lists). A change to rows production already has is a rows migration, which has to rename what survives, create what is new, move transactions and FR lines off retired rows before deleting them (those foreign keys are `PROTECT`), and re-point suggestion rules first: theirs is `CASCADE`, so deleting a spend category deletes its rules without a word.
+- The finance migrations were collapsed with the rest of `claudes-plan`'s before the deploy (`docs/plans/dev-data.md`, phase 3): `0001` takes the bills over from events, `0002` makes the tables and `0003` moves production's rows. Don't squash again without asking the maintainer.
+- Reference data (spend categories, fund and revenue sources, partition codes, suggestion rules, Workday funds) is in `finance/reference.json` (the root CLAUDE.md's rule on the club's lists). A change to rows production already has is a rows migration, which has to rename what survives, create what is new, move transactions and FR lines off retired rows before deleting them (those foreign keys are `PROTECT`), and re-point suggestion rules first: theirs is `CASCADE`, so deleting a spend category deletes its rules without a word.
 
 ## Workday and SGA facts that explain the code
 

@@ -1,8 +1,8 @@
 """Clear the call times on crew rows of events still to come, and of groups with an event still to come.
 
-Run once, by hand, at the deploy (``docs/plans/crew-invites.md``, Phase 1). Migration 0046 copied the old crew chief
-"setup" time into ``Position.call_time``. That box was required, so it holds whatever got past the form and says nothing
-about when to arrive, and calendar invites would start at it. Past events keep theirs as history. Each row is saved with
+Run once, by hand, at the deploy (``docs/plans/crew-invites.md``, Phase 1). Migration ``events`` 0022_production_rows
+copies the old crew chief "setup" time into ``Position.call_time``. That box was required, so it holds whatever got past
+the form and says nothing about when to arrive, and calendar invites would start at it. Past events keep theirs as history. Each row is saved with
 a history entry, and nobody is told, since nobody changes::
 
     python manage.py clear_old_call_times --dry-run

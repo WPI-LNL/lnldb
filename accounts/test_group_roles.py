@@ -1,11 +1,9 @@
 """Groups are found by their role (``GroupRole``), never by their name."""
 import datetime
 import re
-from importlib import import_module
 from pathlib import Path
 from unittest import mock
 
-from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -226,23 +224,12 @@ class WhereRolesComeFromTests(TestCase):
         self.assertFalse(other.roles.exists())
 
     def test_the_fixture_brings_them_on_a_new_install(self):
-        """Its Officer group lands on the number the migrations gave Repeater Manager. Loaded twice, it changes nothing."""
+        """Its Officer group lands on the number accounts/reference.json gives Repeater Manager. Loaded twice, it changes nothing."""
         for _ in range(2):
             call_command('loaddata', 'fixtures/groups.json', verbosity=0)
             self.assertEqual(dict(GroupRole.objects.values_list('role', 'group__name')),
                              {role.value: role.label for role in Role})
             self.assertEqual((GroupRole.objects.count(), missing_roles()), (len(Role), []))
-
-    def test_the_migration_reads_todays_names_and_leaves_out_what_is_not_there(self):
-        GroupRole.objects.all().delete()
-        Group.objects.all().delete()
-        with mock.patch.object(GroupRole, 'take_up'):
-            Group.objects.bulk_create(Group(name=name) for name in (
-                'Officer', 'Active', 'Example', 'Projection Facilities Liaison', 'Facilities Liaison'))
-        import_module('accounts.migrations.0039_group_roles').by_name(apps, None)
-        self.assertCountEqual(GroupRole.objects.values_list('role', 'group__name'), [
-            ('officer', 'Officer'), ('active', 'Active'), ('facilities-liaison', 'Projection Facilities Liaison'),
-            ('facilities-liaison', 'Facilities Liaison')])
 
 
 class QueryTests(RoleCase):

@@ -141,18 +141,18 @@ class PitLevelPurposeTests(TestCase):
 class FillTests(TestCase):
     """ What the migrations give the rows that are already there. """
 
-    def fill(self, name):
-        import_module(name).fill(apps, None)
+    def fill(self, name, step='fill'):
+        getattr(import_module(name), step)(apps, None)
 
     def test_a_category_gets_the_purpose_its_name_had_in_code(self):
         rows = {name: Category.objects.create(name=name) for name in ('Lighting', 'Misc', 'lighting', 'Video')}
-        self.fill('events.migrations.0105_category_purpose')
+        self.fill('events.migrations.0022_production_rows', 'categories')
         self.assertEqual({name: Category.objects.get(pk=row.pk).purpose for name, row in rows.items()},
                          {'Lighting': 'lighting', 'Misc': 'misc', 'lighting': '', 'Video': ''})
 
     def test_the_license_and_the_practical_are_told_from_the_other_levels(self):
         for short in ('P1', 'P', 'PP', 'L'):
             PITLevel.objects.create(name_short=short, name_long=short)
-        self.fill('projection.migrations.0020_pitlevel_purpose')
+        self.fill('projection.migrations.0009_production_rows')
         self.assertEqual(dict(PITLevel.objects.values_list('name_short', 'purpose')),
                          {'P1': '', 'P': '', 'PP': 'practical', 'L': 'license'})

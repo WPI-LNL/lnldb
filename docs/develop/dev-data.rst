@@ -14,8 +14,8 @@ meeting types, officer positions, the groups and their permissions, Home's secti
 rest, from each app's ``reference.json``. It only adds what is missing, so run it again after every ``migrate``. It ends
 with ``load_terms``, which adds WPI's terms from fall 2016 on and the academic days from 2026-27 on, from
 ``events/data/`` (see the events reference, "Terms"). ``--check`` changes nothing and lists what your database lacks or
-has with other values. The old ``fixtures/`` still load with ``loaddata`` (the README has the command) until
-``devdata`` replaces them.
+has with other values. The old ``fixtures/`` hold nothing the reference files don't, and loading them after
+``load_reference`` stops on the groups, so don't. ``devdata`` replaces them.
 
 The maintainer refreshes the reference files from a copy of production with ``tools/devdata/export.py``, which takes
 only what its allow-list names and never people, clients, events, prices or history. It then compares every string it

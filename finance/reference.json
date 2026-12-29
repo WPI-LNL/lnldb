@@ -292,6 +292,7 @@
   "model": "finance.suggestionrule",
   "key": [
    "match_field",
+   "match_mode",
    "pattern",
    "spend_category"
   ],

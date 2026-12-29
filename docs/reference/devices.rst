@@ -14,8 +14,8 @@ How it works
 - *Laptops* (``/db/laptops/``, under Equipment) lists the rest with ``devices.view_laptop``. Each has the buttons the
   person may use: *Show password* (``devices.retrieve_user_password``), *Show admin password*
   (``devices.retrieve_admin_password``) and *Who looked* (``devices.view_laptop_history``), the log, fifty to a page
-  with a box to find a person. Active members and officers may see both passwords (``fixtures/groups.json``, and
-  migration ``devices`` 0015 for an Active group already there).
+  with a box to find a person. Active members and officers may see both passwords (``accounts/reference.json``, which
+  ``load_reference`` adds to groups already there).
 - Pressing a password button is what is logged (``LaptopPasswordRetrieval``), with who, when and which password. The
   buttons post, and a password page opened any other way (such as coming back from signing in) goes back to the
   list, so only a press on the list shows a password and makes a line in the log. The

@@ -20,7 +20,7 @@ UTC = datetime.timezone.utc
 
 
 class TermTests(ViewTestCase):
-    """Migration 0079 seeds 2026 to 2027, so these read WPI's real dates."""
+    """The test database has 2026 to 2027 from events/data/ (data/test_runner.py), so these read WPI's real dates."""
 
     def setUp(self):
         super().setUp()
@@ -170,7 +170,7 @@ class TermCodeTests(TestCase):
         self.assertEqual([str(row) for row in Term.objects.all()], [period.code for period in terms.periods()])
 
     def test_a_moment_counts_by_its_day_where_lnl_is(self):
-        """Migration 0079 seeds 2026 to 2027: 10 PM on New Year's Eve is still B-Term, though the stored time is the
+        """The test database has 2026 to 2027: 10 PM on New Year's Eve is still B-Term, though the stored time is the
         next day's."""
         self.assertEqual(terms.term_for(datetime.datetime(2027, 1, 1, 3, 0, tzinfo=UTC)).code, 'B26')
         self.assertEqual(terms.term_for(datetime.datetime(2027, 1, 1, 6, 0, tzinfo=UTC)).code, 'C27')

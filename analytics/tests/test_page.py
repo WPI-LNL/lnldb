@@ -39,24 +39,6 @@ class PermissionTests(ViewTestCase):
         self.assertEqual(Permission.objects.filter(content_type__app_label='analytics',
                                                    content_type__model='analytics').count(), 2)
 
-    def test_an_earlier_branchs_permission_of_the_same_name_is_removed(self):
-        """Migration 0002: a database that ran the old analytics branch has ``view_analytics`` on another model too,
-        and a lookup by app and codename that finds two is an error page for everyone but a superuser."""
-        from importlib import import_module
-        from django.apps import apps
-        from django.contrib.auth.models import Group
-        from django.contrib.contenttypes.models import ContentType
-        from permission.utils.permissions import perm_to_permission
-        old = Permission.objects.create(content_type=ContentType.objects.create(app_label='analytics', model='access'),
-                                        codename='view_analytics', name='See event analytics')
-        readers = Group.objects.create(name='Example readers')
-        readers.permissions.add(old)
-        with self.assertRaises(Permission.MultipleObjectsReturned):
-            perm_to_permission('analytics.view_analytics')
-        import_module('analytics.migrations.0002_drop_old_branch_permissions').drop_old(apps, None)
-        self.assertEqual(perm_to_permission('analytics.view_analytics').name, 'See analytics')
-        self.assertFalse(readers.permissions.exists())
-
 
 class PageTests(PageShows, ViewTestCase):
     """The Overview tab."""

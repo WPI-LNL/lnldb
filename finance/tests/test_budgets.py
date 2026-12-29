@@ -53,7 +53,7 @@ def charge(line, amount='-100.00', op='OT-B1', fund_slug='sga_fr'):
 
 
 class FundSettingTests(TestCase):
-    """ The migration carried the yes/no across and pointed SGA's budget fund at budgets. """
+    """ finance/reference.json points each fund at what it draws on, SGA's budget fund at budgets. """
 
     def test_seeded_funds_draw_on_the_right_lines(self):
         draws = dict(FundSource.objects.values_list('slug', 'draws_on'))

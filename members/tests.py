@@ -607,21 +607,6 @@ class TrainingTests(ViewTestCase):
         self.assertContains(resp, reverse("members:training:trainee-expire", args=[self.trainee.pk]))
         self.assertContains(resp, reverse("members:training:revoke", args=[self.trainee.pk]))
 
-    def test_officers_get_new_permissions(self):
-        # The fixture a new install loads, and the migration for databases that have an Officer group already
-        import importlib
-        import json
-        migration = importlib.import_module('members.migrations.0008_officer_training_permissions')
-        wanted = {codename for codename, _, _ in migration.OFFICER_PERMISSIONS}
-        with open('fixtures/groups.json', encoding='utf-8') as fixture:
-            officer = next(g for g in json.load(fixture) if g['model'] == 'auth.group' and g['fields']['name'] == 'Officer')
-        self.assertTrue(wanted <= {p[0] for p in officer['fields']['permissions'] if p[1] == 'members'})
-
-        from django.apps import apps
-        group, _ = Group.objects.get_or_create(name='Officer')
-        migration.grant_to_officers(apps, None)
-        self.assertTrue(wanted <= set(group.permissions.values_list('codename', flat=True)))
-
     def test_the_record_that_counts_is_valid_then_never_expires_then_expires_last(self):
         # Which of a person's records of one type counts
         old_type = self.training_type

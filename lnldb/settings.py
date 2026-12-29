@@ -185,8 +185,6 @@ SAML2_AUTH = {
 }
 
 LOGIN_BACKGROUND = env.str('LOGIN_BACKGROUND', None)
-# Only the first value of the link in Club details (data.ClubDetails), copied there by migration data/0032. Change it there.
-REPEATER_GUIDELINES_URL = env.str('REPEATER_GUIDELINES_URL', 'https://wiki.lnl.wpi.edu/policies/radios')
 
 # Database options that are always the same, so they aren't environment variables.
 for key in DATABASES:

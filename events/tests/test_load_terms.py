@@ -1,6 +1,5 @@
 """WPI's terms and academic days in events/data/, and the load_terms command that adds them."""
 import datetime
-import importlib
 import io
 from io import StringIO
 from unittest import mock
@@ -30,10 +29,6 @@ class TermsFileTests(TestCase):
         for before, after in zip(rows, rows[1:]):
             self.assertLess(before[3], after[2], (before, after))
         self.assertEqual((rows[0][:2], rows[-1][:2]), (('A', 2016), ('E2', 2028)))
-
-    def test_it_agrees_with_the_terms_a_migration_seeded(self):
-        seeded = importlib.import_module('events.migrations.0079_seed_2026_27_terms').TERMS
-        self.assertLessEqual(set(seeded), set(read_terms()))
 
     def test_every_day_is_a_valid_public_note(self):
         for title, start, end in read_days():

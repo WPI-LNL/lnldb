@@ -147,9 +147,9 @@ the Secretary tab's *Terms and meetings* (``accounts/secretary.py``, see :doc:`a
 still to book (``meetings/terms.py``):
 
 - A meeting type is **public** when it has a ``public_name``, such as "General Body Meetings (GBMs)", set in the admin
-  with a ``public_order``. General and Exec have one from migration 0005. A public type also gets its own box in the
+  with a ``public_order``. General and Exec have one, from ``meetings/reference.json``. A public type also gets its own box in the
   calendars' *Meetings* menu; the rest share *Other*.
-- Apart from that, ``public_calendar`` (*On the public calendar*, ticked for every type, migration 0007) says whether a
+- Apart from that, ``public_calendar`` (*On the public calendar*, ticked by default) says whether a
   type's meetings are on the public calendar and in the public ``.ics`` feed (``events.entries.meetings(public=True)``).
   Unticking one keeps it to members.
 - **Who reads them:** ``public_meetings`` is the public types' rows in the term now (``events.terms.term_now``: the

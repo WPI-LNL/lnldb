@@ -172,18 +172,3 @@ class StillHereTests(ViewTestCase):
                     'main-approved': 'on'})
                 self.client.post(reverse('projection:cancel-request', args=[asked.pk]))
             self.assertEqual(len(mail.outbox), emails)
-
-
-class PermissionMigrationTests(ViewTestCase):
-    def test_officers_get_edit_mdc_and_a_database_with_no_officers_is_left_alone(self):
-        from importlib import import_module
-        from django.apps import apps
-        grant = import_module('accounts.migrations.0037_officers_edit_mdc').grant
-        Group.objects.filter(name='Officer').delete()
-        grant(apps, None)
-        self.assertFalse(Group.objects.filter(name='Officer').exists())
-        officer = Group.objects.create(name='Officer')
-        officer.permissions.add(Permission.objects.get(codename='view_member'))
-        for _ in range(2):
-            grant(apps, None)
-            self.assertCountEqual(officer.permissions.values_list('codename', flat=True), ['view_member', 'edit_mdc'])

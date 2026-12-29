@@ -25,7 +25,7 @@ from finance.models.basics import CENTS, ZERO, money
 # payment) is the Treasurer's; the event keeps its price and its review.
 #
 # The tables keep their events_* names from before they moved here (migration
-# 0003_bills_from_events), and the events app still reaches them as
+# 0001_bills_from_events), and the events app still reaches them as
 # event.billings and event.multibillings.
 #
 # Bills, multi-bills and their charges have a history (django-reversion), so

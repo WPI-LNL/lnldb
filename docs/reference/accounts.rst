@@ -64,7 +64,7 @@ Preferences
 - ``crew_invites`` (*Events I'm on the crew of*, ticked at first) decides whether the invite job sends their calendar
   entries for the events they crew, each in an email of its own (``events/invites.py``).
 - Meeting invites are on while any ``meeting_invite_subscriptions`` are ticked, or ``meeting_invites_all``; there is no
-  separate switch (accounts migration 0043 dropped the old ``meeting_invites`` column). ``meeting_invites_all`` (*Every kind of meeting, new kinds
+  separate switch (``accounts`` 0017_drop_old_columns dropped the old ``meeting_invites`` column). ``meeting_invites_all`` (*Every kind of meeting, new kinds
   too*, off at first) sends invites for every kind, kinds made later included. While it is ticked the page shows every
   kind ticked and locked (``static/js/meeting-invites.js``), and the form keeps the kinds already saved, so unticking it
   brings back the person's own picks. ``meetings.views.send_invite`` sends to anyone with ``meeting_invites_all``, or
@@ -162,8 +162,8 @@ look. A change reaches every worker within a minute.
   with no Officer group leaves officer titles, staff status and Slack alone and says so, and with no Associate group
   says that no welcome email was sent.
 - **A group made with a role's name takes the role** if no group has it (``GroupRole.take_up``), so a database or a test
-  that makes its groups by hand works. Renaming a group never does. ``fixtures/groups.json`` brings the roles with the
-  groups, and migration 0039 gave them to the groups that had the names.
+  that makes its groups by hand works. Renaming a group never does. ``accounts/reference.json`` brings the roles with the
+  groups (``load_reference``), as ``fixtures/groups.json`` does.
 
 Radio IDs
 ---------
@@ -187,7 +187,7 @@ the name a radio shows for it. *Members* keeps the list to *Active and officers*
 Members without an MDC are left out of both. LNL's own radios (``Radio``), such as spares that aren't any one
 member's, follow the members in the table and in both files: the radio name is the radio's name in capitals, cut to 12
 characters (``Radio.mdc_name``), and the XPR contact name is its name cut to 16. Whoever has ``accounts.edit_mdc``
-(the Repeater Manager and Officer groups; migration ``accounts.0037`` gives it to an Officer group from before) adds, changes and removes them on *Edit radios* (``/db/members/mdc/radios/``,
+(the Repeater Manager and Officer groups, from ``accounts/reference.json``) adds, changes and removes them on *Edit radios* (``/db/members/mdc/radios/``,
 ``accounts.views.radios``), opened from the Checkout view; the admin has them too. Radios only read an MDC's first
 four characters, so the form refuses a radio whose first four match a member's or another radio's
 (``accounts.models.mdc_key``). Radios are compared by what the table holds once saved, so an MDC can move from one
@@ -213,13 +213,13 @@ on paper or *Revoked*. ``User.repeater_ok`` is true for either kind of agreed.
 
 - New members are asked in onboarding and may choose *Not now*. Anyone in LNL can answer later on
   ``/db/members/mdc/agreement/`` (``accounts.views.repeater_agreement``), which Checkout links to.
-- Migration ``accounts`` 0030 counted everyone who already had an MDC as agreed on paper.
+- Migration ``accounts`` 0016_production_rows counted everyone who already had an MDC as agreed on paper.
 - Anyone in LNL still *Not asked* sees a notice at the top of Home at every visit, with *Read and agree* and *Not
   now*, until they answer (``events.views.indices.admin``, R17). That covers people already here with no MDC, and new
   members who left onboarding before its last step.
 - One agreement lasts: nothing asks again when the guidelines change. Someone with ``accounts.edit_mdc`` can change
   anyone's answer, and their MDC, on *Edit profile*. The Repeater Manager group has that permission and not
-  ``accounts.change_user`` (``fixtures/groups.json`` and migration ``accounts`` 0028), so its members change only those
+  ``accounts.change_user`` (``accounts/reference.json``), so its members change only those
   two fields there.
 - Radio IDs lists, for whoever has ``accounts.edit_mdc``, the Officers, Active and Away members who agreed and have no
   MDC (``mdc.waiting_for_mdc``), and those never asked (``mdc.not_agreed``; *Not now* isn't listed). Home counts
@@ -246,8 +246,7 @@ on it, which can't be edited.
   (``events.tell.tell_always``).
 - Home's Radios box counts members' radios to approve.
 - Neither log (``RadioChange``, nor ``RadioMove`` for LNL's radios) can be edited or deleted on its own. Deleting a
-  radio in the admin takes its logs with it, after the confirmation page lists them (``RadioAdmin`` and migration
-  ``accounts`` 0032); that is the deliberate way to remove a radio added by mistake.
+  radio in the admin takes its logs with it, after the confirmation page lists them (``RadioAdmin``); that is the deliberate way to remove a radio added by mistake.
 
 Radio checkout
 --------------
@@ -259,7 +258,7 @@ charger, what a check found missing and the log's table are shared with the lock
 ``partials/_move_log.html``):
 
 - Anyone with ``accounts.use_radio`` may check a radio in or hand it off. Active, Officer, Alumni and Repeater
-  Manager have it (migration ``accounts`` 0028 and ``fixtures/groups.json``). Only someone with it who has also agreed
+  Manager have it (``accounts/reference.json``). Only someone with it who has also agreed
   to the repeater guidelines can take one out or be handed one (``radios.may_hold``).
 - Checking out or in asks the person to tick the other radios they can see in the charger: those marked for checkout
   that nobody holds. Each one not ticked is saved as missing on that log entry, and shows *Missing* on the Checkout
@@ -364,8 +363,8 @@ Every list is by last name. These are suggestions: nobody's group changes until 
 (``?year=2026`` for 2026 to 2027): a card for each term with its days of classes, its weekly meetings
 (``meetings.TermMeeting``, see :doc:`meetings`) and the calendar notes in the days it counts, and above them *Rooms to
 book*. Its pages change a term's days of classes, a term's meetings, and add a new year's terms. Each needs
-``events.change_term`` as well as ``change_membership``, and adding a year needs ``events.add_term`` too; events
-migration 0079 gave the Officer group both terms permissions. Making a weekly meeting's meetings for the term needs
+``events.change_term`` as well as ``change_membership``, and adding a year needs ``events.add_term`` too; the Officer
+group has both terms permissions (``accounts/reference.json``). Making a weekly meeting's meetings for the term needs
 ``meetings.create_mtg`` as well, and moving them after a change ``meetings.edit_mtg`` (:doc:`meetings`). The edit buttons show only to someone who has them.
 Notes are added and changed on the Calendar page's own pages, which come back here.
 

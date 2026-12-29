@@ -8,11 +8,10 @@ With no arguments it checks the migrations that are not committed yet. Name some
 or give ``--base claudes-plan`` to check everything the branch adds to it. It
 
 1. fails if a migration that was already committed has been edited, since databases that ran it never run it again.
-   A change to comments only is fine, and so is a seed you name with ``--seed-edit`` when a new migration goes with it;
+   A change to comments only is fine;
 2. fails if a model has changed and no migration says so;
 3. takes an empty database, and then a copy of yours, to just before the new migrations, then forward, back and
-   forward again, and compares the tables, rows and group permissions at each stop;
-4. after a seed edit, checks that an existing install and a new one end up with the same rows.
+   forward again, and compares the tables, rows and group permissions at each stop.
 
 Production is MySQL, which can't undo a table change that fails halfway, so a new migration is not done until it has
 passed there too. Start a MariaDB of production's version on this machine (docs/develop/dev-data.rst), then:
@@ -23,20 +22,15 @@ passed there too. Start a MariaDB of production's version on this machine (docs/
 It copies the database named in the address into one of its own and drops that copy at the end. With no database in
 the address, it tries an empty one only.
 
-It prints row counts and names of tables and groups. After a seed edit it also prints the seeded rows that differ,
-from databases built from the migrations alone. No row of yours is
-printed, except that a database error may quote a value. The exit code is 1 if anything failed.
+It prints row counts and names of tables and groups. No row of yours is printed, except that a database error may quote a value. The exit code is 1 if anything failed.
 """
 import argparse
 import ast
 import contextlib
-import io
 import json
 import re
 import secrets
-import subprocess
 import sys
-import tarfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -114,29 +108,20 @@ def full_names(given, known):
     return names
 
 
-def check_edits(report, refs, seed_edits, new):
-    """Step 1. Returns whether a seed was edited on purpose, which step 4 then checks."""
+def check_edits(report, refs):
+    """Step 1."""
     changed, missing = set(), set()
     for ref in refs:
         more_changed, more_missing = edited_since(ref)
         changed |= more_changed
         missing |= more_missing
     for name in sorted(changed):
-        app = name.split('.')[0]
-        if name not in seed_edits:
-            report.line('FAIL', '%s was already committed and has been edited. Databases that ran it will never run '
-                                'it again.\nPut it back and add a new migration. If it is seed data, also see '
-                                '--seed-edit.' % name)
-        elif not any(other.startswith(app + '.') for other in new):
-            report.line('FAIL', '%s is an edited seed with no new migration in %s to bring existing databases into '
-                                'line.' % (name, app))
-        else:
-            report.line('ok', '%s is an edited seed, and a new migration goes with it.' % name)
+        report.line('FAIL', '%s was already committed and has been edited. Databases that ran it will never run '
+                            'it again.\nPut it back and add a new migration.' % name)
     for name in sorted(missing):
         report.line('FAIL', '%s was already committed and is gone.' % name)
     if not changed and not missing:
         report.line('ok', 'No committed migration was edited.')
-    return bool(changed & set(seed_edits))
 
 
 def check_models(report, folder):
@@ -196,41 +181,13 @@ def compare(report, label, result):
             label, '\n'.join(differ)))
 
 
-def work(folder, env, command, *arguments, code_root=ROOT):
+def work(folder, env, command, *arguments):
     """Run migration_worker and return what it wrote."""
     out = folder / ('%s.json' % secrets.token_hex(4))
-    result = run_django([HERE / 'migration_worker.py', command, out, *arguments], env, code_root)
+    result = run_django([HERE / 'migration_worker.py', command, out, *arguments], env)
     if result.returncode:
         raise CheckError(last_lines(result.stderr))
     return json.loads(out.read_text(encoding='utf8'))
-
-
-def check_seed(report, folder, ref):
-    """Step 4: an install that ran the old seed ends up with the same rows as a new one."""
-    old_code = folder / 'old-code'
-    old_code.mkdir()
-
-    archive = subprocess.run(['git', 'archive', ref], cwd=ROOT, capture_output=True, check=True).stdout
-    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-        tar.extractall(old_code, filter='data')
-    existing, fresh = sqlite_url(folder / 'existing.db'), sqlite_url(folder / 'fresh.db')
-    work(folder, django_env(folder, existing, old_code), 'rows', code_root=old_code)
-    upgraded = work(folder, django_env(folder, existing), 'rows')
-    new = work(folder, django_env(folder, fresh), 'rows')
-    differences = []
-    for table in sorted(set(upgraded) | set(new)):
-        theirs, ours = upgraded.get(table, {}), new.get(table, {})
-        differences += ['%s, only on an existing install: %s' % (table, row)
-                        for row in sorted(theirs) if theirs[row] > ours.get(row, 0)]
-        differences += ['%s, only on a new install: %s' % (table, row)
-                        for row in sorted(ours) if ours[row] > theirs.get(row, 0)]
-    if differences:
-        report.line('FAIL', 'An existing install and a new one end up with different rows.\n%s%s' % (
-            '\n'.join(differences[:20]),
-            '\nand %s more' % (len(differences) - 20) if len(differences) > 20 else ''))
-    else:
-        report.line('ok', 'An existing install and a new one end up with the same rows. Links between rows and dates '
-                          'are not compared.')
 
 
 @contextlib.contextmanager
@@ -319,8 +276,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('names', nargs='*', help='migrations to check, such as finance.0022. Uncommitted ones if none')
     parser.add_argument('--base', default='HEAD', help='check everything added since this branch or commit')
-    parser.add_argument('--seed-edit', action='append', default=[], metavar='NAME',
-                        help='a committed seed you edited on purpose, such as finance.0002')
     parser.add_argument('--db', type=Path, help='the SQLite file to copy, in place of runtime/lnldb.db')
     parser.add_argument('--mysql', metavar='URL', help='a MySQL server on this machine, with a database to copy')
     options = parser.parse_args()
@@ -330,7 +285,7 @@ def main():
     # Compare with where the branch left the base, so work merged into the base since then is not counted as missing.
     base = git('merge-base', options.base, 'HEAD').strip()
     new = full_names(options.names, here) or sorted(set(here) - set(migrations_at(base)))
-    seed_edited = check_edits(report, {base, 'HEAD'}, full_names(options.seed_edit, here), new)
+    check_edits(report, {base, 'HEAD'})
     with scratch_folder() as folder:
         check_models(report, folder)
         if new:
@@ -338,8 +293,6 @@ def main():
             check_roundtrips(report, folder, options, new)
         else:
             print('\nThere is no new migration to check. Name one, or give --base.')
-        if seed_edited:
-            check_seed(report, folder, base)
     print('\n' + ('Something failed.' if report.failed else 'Nothing that ran failed.'))
     return 1 if report.failed else 0
 

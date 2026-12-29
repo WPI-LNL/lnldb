@@ -68,8 +68,7 @@ end date WPI refuses loses nothing. Saving keeps them in step (``Access.save``):
 until its end date, and removed access isn't in it. While a new date waits, the list shows WPI's date under it and
 Change says which is which. If WPI refuses the new date, *Refused, drop it* puts the access back to *active* with
 WPI's date, and its note says which date was refused and why (``bulk.settle``). Taking it away while a new date waits
-asks WPI to remove it, and *Keep access* puts back WPI's date. Migrations 0018 and 0019 add these and fill them in: access
-that is active or on its way out starts in WPI's system until its end date.
+asks WPI to remove it, and *Keep access* puts back WPI's date.
 
 **Remove access**, in Change's header while the access is active or waiting to be sent, takes it away early and asks why
 (``views.access_remove``); the reason goes in its note. Access WPI has becomes *to remove*, for the next request, and
@@ -230,11 +229,11 @@ Who can do what
    * - ``access.change_keyring``
      - Change rings in the admin, and set any ring's reminder
 
-The Officer group holds them all, and also adds rings in the admin (migrations ``0002``, ``0005``, ``0008`` and
-``0010``, and ``fixtures/groups.json``). The Active and Alumni groups hold ``access.use_keyring`` (``0010`` and
-``0015``). Asking for a temp ID needs no permission, only the Active, Officer or Alumni role (:doc:`accounts`, "Group roles"). Handing a card
+The Officer group holds them all, and also adds rings in the admin. The Active and Alumni groups hold
+``access.use_keyring``. The grants are in ``accounts/reference.json``, which ``load_reference`` adds. Asking for a temp
+ID needs no permission, only the Active, Officer or Alumni role (:doc:`accounts`, "Group roles"). Handing a card
 over needs ``access.approve_tempidrequest``. Levels, reasons and Temp ID settings are changed only in the admin, by
-officers (migration ``data`` 0033). A level or reason the settings name can't be deleted until they name another. Nor can a reason somebody's
+officers. A level or reason the settings name can't be deleted until they name another. Nor can a reason somebody's
 access is held for, or a physical temp ID with a log.
 
 Models

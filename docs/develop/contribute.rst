@@ -270,9 +270,6 @@ This checks the migrations you have not committed yet, or everything your branch
 fails if a committed migration was edited or a model change has no migration. Then it takes the new ones forward, back
 and forward again, on an empty database and on a copy of yours, and lists everything they changed.
 
-If you edited seeded data on purpose, name the seed with ``--seed-edit finance.0002``. It then also checks that an
-existing install ends up with the same rows as a new one.
-
 A migration changes tables and moves rows production already has. It doesn't seed. The club's lists (rooms, services,
 kinds, categories, groups and their grants and the rest) are in each app's ``reference.json``, which
 ``python manage.py load_reference`` loads after ``migrate`` (``data/reference.py`` explains the format):
@@ -283,10 +280,8 @@ kinds, categories, groups and their grants and the rest) are in each app's ``ref
 - Only a change to a row production already has, which the load never overwrites, is a rows migration.
 
 The test database loads the ``everywhere`` lists by itself; the ``installs`` lists are for new installs and production,
-since tests make those rows themselves. Until the migrations are collapsed before the deploy, the seeds stay in them,
-and the files must hold what they make: ``data/tests/test_reference.py`` runs ``load_reference --check --tests-only``
-on the test database and fails on anything missing or different. So a change to a seeded list is, for now, both a
-change to its file and a migration.
+since tests make those rows themselves. ``data/tests/test_reference.py`` fails if a migration made a reference row,
+and runs ``load_reference --check --tests-only`` on the test database to fail on anything missing or different.
 
 Production is MySQL, so run it there as well before a migration is merged. Start a MariaDB on your own machine (see
 :doc:`dev-data`) and name the database to copy:

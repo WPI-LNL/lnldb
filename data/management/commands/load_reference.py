@@ -34,5 +34,6 @@ class Command(BaseCommand):
                 self.stdout.write('%s: %d %s' % (model, count, what))
             if not loader.counts:
                 self.stdout.write('Nothing missing or different.' if check else 'Nothing to add.')
-            if tier == INSTALLS:
-                call_command('load_terms', dry_run=check, stdout=self.stdout)
+        # Outside the revision above, so the history says which of the two loaded what.
+        if tier == INSTALLS:
+            call_command('load_terms', dry_run=check, stdout=self.stdout)

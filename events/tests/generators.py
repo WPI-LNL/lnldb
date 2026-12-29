@@ -197,9 +197,9 @@ class OrgFactory(DjangoModelFactory):
 
 
 def clear_academic_calendar(test=None):
-    """Take away the WPI terms and calendar notes migration 0079 seeds, for a test that counts what is on a calendar.
-    Pass the test, so the cached terms are forgotten again when it ends: rolling its rows back sends no signal, and
-    the next test in the same process would otherwise see this one's terms."""
+    """Take away the WPI terms and calendar notes the test database gets (``data/test_runner.py``), for a test that
+    counts what is on a calendar. Pass the test, so the cached terms are forgotten again when it ends: rolling its
+    rows back sends no signal, and the next test in the same process would otherwise see this one's terms."""
     CalendarNote.objects.all().delete()
     Term.objects.all().delete()
     terms.forget()

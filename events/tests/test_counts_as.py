@@ -1,11 +1,9 @@
 """What finance and analytics count an event's client as: the order of the rule, and who may change it for one event."""
-import importlib
 import io
 import json
 import os
 import tempfile
 
-from django.apps import apps
 from django.contrib.auth.models import Permission
 from django.core.management import CommandError, call_command
 from django.urls import reverse
@@ -56,12 +54,6 @@ class CountsAsTests(ViewTestCase):
     def test_a_client_that_is_lnl_itself_makes_its_events_lnls_own(self):
         self.org.category = self.lnl
         self.assertEqual(client_type_for(self.event), ClientType.INTERNAL)
-
-    def test_a_category_for_lnl_itself_that_says_nothing_is_filled_in(self):
-        ClientCategory.objects.filter(pk=self.lnl.pk).update(counts_as='')
-        importlib.import_module('events.migrations.0101_lnl_itself_counts_as_lnls_own').say(apps, None)
-        self.lnl.refresh_from_db()
-        self.assertEqual((self.lnl.name, self.lnl.counts_as), ('LNL itself', 'internal'))
 
     def test_a_multi_bill_goes_by_the_category_of_who_it_is_billed_to(self):
         self.org.category = self.department

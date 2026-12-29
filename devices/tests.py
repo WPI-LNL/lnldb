@@ -1,10 +1,6 @@
 """The laptop pages: who may open the list, the passwords and the log, and that each look at a password is logged."""
-import importlib
-from io import StringIO
 
-from django.apps import apps
-from django.contrib.auth.models import Group, Permission
-from django.core.management import call_command
+from django.contrib.auth.models import Permission
 from django.urls.base import reverse
 
 from data.tests.util import ViewTestCase
@@ -60,18 +56,6 @@ class LaptopTestCase(ViewTestCase):
         self.assertEqual((len(page.context['retrievals']), page.context['retrievals'].paginator.num_pages), (50, 2))
         self.assertNotContains(page, "Zimmer")
         self.assertEqual(list(self.client.get(url, {'q': 'zoe zim'}).context['retrievals']), [first])
-
-    def test_active_members_may_see_the_admin_password(self):
-        grant = importlib.import_module('devices.migrations.0015_active_members_see_the_admin_password').grant_to_active
-        grant(apps, None)  # no Active group: nothing to do
-        active = Group.objects.create(name="Active")
-        for _ in range(2):  # safe to run again
-            grant(apps, None)
-        self.assertEqual([permission.codename for permission in active.permissions.all()], ['retrieve_admin_password'])
-        # The fixture's Active has a pk of its own, which this one may not have, and names are unique
-        Group.objects.filter(pk=active.pk).update(name="Active before the fixture")
-        call_command('loaddata', 'fixtures/groups.json', stdout=StringIO())
-        self.assertTrue(Group.objects.get(name="Active").permissions.filter(codename='retrieve_admin_password').exists())
 
     def test_more_laptops_and_lookups_ask_the_database_no_more(self):
         self.user.user_permissions.add(*Permission.objects.filter(

@@ -1,6 +1,6 @@
 """
-Hands the bills -- Billing, MultiBilling and the two email records -- over to
-the finance app, which takes them in finance 0003_bills_from_events.
+Hands the bills (Billing, MultiBilling and the two email records) over to
+the finance app, which takes them in finance 0001_bills_from_events.
 
 Only Django's record of which app owns them changes. No table is created,
 dropped, renamed or copied: finance declares the same events_* table names

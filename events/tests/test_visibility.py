@@ -316,7 +316,7 @@ class KindFormTests(EventViewTestCase):
         """Internal needs one, so a film shown for members isn't saved as Internal. An event that already is keeps
         saving without one, and an admin can untick the box."""
         self.allow('edit_event_flags')
-        self.assertTrue(kind('Internal').subtype_required)  # ticked by events 0120
+        self.assertTrue(kind('Internal').subtype_required)  # ticked in events/reference.json
         page = self.post(kind=kind('Internal').pk)
         self.assertContains(page, "Choose what sort of Internal event this is. A film shown for members is a Film.",
                             status_code=400)

@@ -333,17 +333,6 @@ class AdminExportTests(BooksFixture, TestCase):
         call_command('loaddata', 'fixtures/groups.json', verbosity=0)
         self.assertTrue(Group.objects.get(name='Officer').permissions.filter(codename='transfer_books').exists())
 
-    def test_the_migration_gives_officers_the_permission_and_keeps_what_they_had(self):
-        import importlib
-        from django.apps import apps as live
-        migration = importlib.import_module('finance.migrations.0017_officers_transfer_books')
-        officer = Group.objects.create(name='Officer')
-        officer.permissions.add(Permission.objects.get(codename='view_subledger'))
-        Permission.objects.filter(codename='transfer_books').delete()
-        migration.grant_to_officers(live, None)
-        self.assertEqual(set(officer.permissions.values_list('codename', flat=True)),
-                         {'view_subledger', 'transfer_books'})
-
 
 class CommandTests(BooksFixture, TestCase):
 

@@ -20,7 +20,7 @@ def _person(*groups, perms=()):
 
 class QuickLinkTests(TestCase):
     def setUp(self):
-        QuickLink.objects.all().delete()        # the migration's seed
+        QuickLink.objects.all().delete()        # the ones from data/reference.json
         self.officers = Group.objects.get_or_create(name='Officer')[0]
         self.wiki = QuickLink.objects.create(name='Wiki', url='https://wiki.example.org/', order=2)
         self.exec = QuickLink.objects.create(name='Exec files', url='https://files.example.org/', order=1)
@@ -70,12 +70,3 @@ class QuickLinkTests(TestCase):
     def test_editors_get_no_edit_link(self):
         self.client.force_login(_person('Active', perms=['change_quicklink']))
         self.assertNotContains(self.client.get('/db/'), '/admin/data/quicklink/')
-
-
-class QuickLinkSeedTests(TestCase):
-    def test_migration_seeds_the_old_links(self):
-        names = list(QuickLink.objects.values_list('name', flat=True))
-        self.assertEqual(names, ['Wiki', 'SharePoint', 'Exec SharePoint', 'Slack', 'Snipe-IT'])
-        exec_link = QuickLink.objects.get(name='Exec SharePoint')
-        # Shown only to its group, or switched off when that group didn't exist.
-        self.assertTrue(exec_link.groups.exists() or not exec_link.active)

@@ -9,7 +9,6 @@ what the Treasurer would do next.
 """
 import csv
 import datetime
-import importlib
 import io
 import pathlib
 import re
@@ -19,7 +18,6 @@ from unittest import mock
 
 import reversion
 from django.apps import apps
-from django.contrib.auth.models import Group, Permission
 from django.contrib.messages import constants as message_levels
 from django.contrib.messages.storage.base import Message
 from django.contrib.messages.storage.cookie import MessageDecoder, MessageEncoder
@@ -505,67 +503,6 @@ class CrossYearOnTheSplitPageTests(Entry, FinanceViewTestCase):
         self.charged.refresh_from_db()
         self.assertEqual(self.charged.description, 'Saved from the split')
         self.assertEqual(self.charged.fr_line_target, self.line)
-
-
-class OfficerPermissionsTests(TestCase):
-    """ Nothing gave the finance permissions to an Officer on an existing database. """
-
-    def setUp(self):
-        self.migration = importlib.import_module('finance.migrations.0006_officer_finance_permissions')
-        self.officer = Group.objects.create(name='Officer')
-
-    def held(self):
-        return set(self.officer.permissions.values_list('codename', flat=True))
-
-    def test_officers_get_all_nine(self):
-        self.migration.grant_to_officers(apps, None)
-        self.assertEqual(self.held(), {codename for codename, _ in self.migration.OFFICER_PERMISSIONS})
-
-    def test_what_they_held_is_kept(self):
-        kept = Permission.objects.get(codename='bill_event')
-        self.officer.permissions.add(kept)
-        self.migration.grant_to_officers(apps, None)
-        self.assertIn('bill_event', self.held())
-
-    def test_permissions_not_created_yet_are_made(self):
-        """ Django makes them after migrations, so a first deploy gets here without them. """
-        Permission.objects.filter(content_type__app_label='finance').delete()
-        self.migration.grant_to_officers(apps, None)
-        self.assertEqual(Permission.objects.get(codename='view_subledger').name, 'View the financial subledger')
-        self.assertEqual(Permission.objects.get(codename='view_fundingrequest').name,
-                         'Can view funding request')
-
-    def test_with_no_officer_group_there_is_nothing_to_do(self):
-        self.officer.roles.all().delete()  # a group with a role can't be deleted
-        self.officer.delete()
-        self.migration.grant_to_officers(apps, None)
-        self.assertFalse(Group.objects.filter(name='Officer').exists())
-
-    def test_it_matches_the_fixture(self):
-        import json
-        with open('fixtures/groups.json', encoding='utf-8') as fixture:
-            groups = json.load(fixture)
-        officer = next(group for group in groups if group['fields']['name'] == 'Officer')
-        finance = {row[0] for row in officer['fields']['permissions'] if row[1] == 'finance'}
-        # These came later, with migrations of their own: 0017_officers_transfer_books, 0027_workday_funds,
-        # 0030_officer_kept_reports, 0032_officer_spending_targets, and events 0104 for what the AVP held of bills.
-        avp = {'%s_%s' % (action, model) for action in ('add', 'change', 'delete', 'view')
-               for model in ('billing', 'billingemail', 'multibilling', 'multibillingemail')}
-        funds = importlib.import_module('finance.migrations.0027_workday_funds')
-        later = {'transfer_books'} | {'%s_%s' % (action, model) for model, _, actions in funds.GRANTS for action in actions}
-        later |= {'%s_keptreport' % action for action in ('change', 'delete', 'view')}
-        later |= {'%s_spendingtarget' % action for action in ('add', 'change', 'delete', 'view')}
-        lists = importlib.import_module('data.migrations.0033_officers_edit_every_list')
-        later |= {'%s_%s' % (action, model) for model, actions in lists.OFFICER['finance'].items() for action in actions}
-        # finance 0033 took the service colors' away with their table.
-        gone = {'%s_servicecolor' % action for action in ('add', 'change', 'delete', 'view')}
-        self.assertEqual(finance, ({codename for codename, _ in self.migration.OFFICER_PERMISSIONS} | later | avp) - gone)
-
-    def test_the_funds_migration_grants_a_group_that_is_there(self):
-        funds = importlib.import_module('finance.migrations.0027_workday_funds')
-        funds.grant(apps, None)
-        self.assertEqual(self.held(), {'%s_%s' % (action, model) for model, _, actions in funds.GRANTS
-                                       for action in actions})
 
 
 class BillingInTheMenuTests(FinanceViewTestCase):

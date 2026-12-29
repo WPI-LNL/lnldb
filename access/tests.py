@@ -56,16 +56,6 @@ class SuggestedEndTests(TestCase):
             with self.subTest(wrong), self.assertRaises(ValidationError):
                 AccessReason(name='Wrong', ends=AccessReason.NEXT_YEAR, **{'month': 2, 'day': 1, **wrong}).full_clean()
 
-    def test_the_reasons_there_were_kept_may_31(self):
-        from importlib import import_module
-        from django.apps import apps
-        # What they held was never read, so it is written over; the other kinds keep theirs
-        AccessReason.objects.update(month=2, day=3)
-        import_module('access.migrations.0023_graduation_month_and_day').may_31(apps, None)
-        self.graduation.refresh_from_db()
-        self.february.refresh_from_db()
-        self.assertEqual([(r.month, r.day) for r in (self.graduation, self.february)], [(5, 31), (2, 3)])
-
     def test_a_graduation_reason_uses_its_own_month_and_day(self):
         december = reason('Winter graduate', AccessReason.GRADUATION, month=12, day=15)
         self.assertEqual(december.suggest_end(self.student, TODAY), datetime.date(2032, 12, 15))
@@ -375,16 +365,6 @@ class AccessPageTests(ViewTestCase):
             self.assertTrue(any('Card access' in line for line in menu), show)
             switch = [line for line in page.splitlines() if 'aria-current="true"' in line and 'btn-outline' in line]
             self.assertTrue(any('>%s<' % label in line for line in switch), show)
-
-    def test_officers_get_the_permissions(self):
-        """Migration 0002 lets officers manage access, not levels or reasons. It names the removed reader permissions
-        too, which open nothing."""
-        officer, _ = Group.objects.get_or_create(name='Officer')
-        from importlib import import_module
-        from django.apps import apps
-        import_module('access.migrations.0002_officers_access_permissions').grant_to_officers(apps, None)
-        held = set(officer.permissions.filter(content_type__app_label='access').values_list('codename', flat=True))
-        self.assertEqual(held, {'view_access', 'add_access', 'change_access', 'view_reader', 'change_reader'})
 
 
 class BulkRequestTests(ViewTestCase):
@@ -719,14 +699,6 @@ class TempIDTests(ViewTestCase):
         made = TempIDRequest.objects.get()
         self.assertEqual((made.person, made.asked_by), (other, self.user))
 
-    def test_officers_get_the_temp_id_permissions(self):
-        officer, _ = Group.objects.get_or_create(name='Officer')
-        from importlib import import_module
-        from django.apps import apps
-        import_module('access.migrations.0005_officers_temp_id_permissions').grant_to_officers(apps, None)
-        self.assertEqual(set(officer.permissions.filter(content_type__model='tempidrequest').values_list(
-            'codename', flat=True)), {'approve_tempidrequest', 'put_in_tempidrequest'})
-
 
 class ReminderTests(ViewTestCase):
     """A new crew chief of a coming event who isn't covered is told to ask for a temp ID; exec see the rest."""
@@ -1005,14 +977,6 @@ class TempCardTests(ViewTestCase):
             self.assertEqual(remind_physical_temp_ids(), '1 reminder sent.')
         self.assertEqual(len(mail.outbox), 1)
 
-    def test_officers_get_the_card_permissions(self):
-        officer, _ = Group.objects.get_or_create(name='Officer')
-        from importlib import import_module
-        from django.apps import apps
-        import_module('access.migrations.0008_officers_temp_card_permissions').grant_to_officers(apps, None)
-        self.assertEqual(set(officer.permissions.filter(content_type__model='tempcard').values_list(
-            'codename', flat=True)), {'view_tempcard', 'add_tempcard', 'change_tempcard'})
-
 
 class LockboxTests(ViewTestCase):
     """The lockbox: checking rings out, in and handing them off, the box check, who is told, the reminder and who may
@@ -1166,19 +1130,6 @@ class LockboxTests(ViewTestCase):
         self.assertEqual(run(datetime.date(2030, 5, 1)), '')
         KeyRing.objects.filter(pk=self.ring.pk).update(owner=self.officer, remind_days=None)
         self.assertEqual(run(datetime.date(2030, 5, 1)), '')
-
-    def test_active_officers_and_alumni_get_the_lockbox_permissions(self):
-        active, _ = Group.objects.get_or_create(name='Active')
-        officer, _ = Group.objects.get_or_create(name='Officer')
-        from importlib import import_module
-        from django.apps import apps
-        import_module('access.migrations.0010_key_ring_permissions').grant(apps, None)
-        self.assertEqual(list(active.permissions.values_list('codename', flat=True)), ['use_keyring'])
-        alumni, _ = Group.objects.get_or_create(name='Alumni')
-        import_module('access.migrations.0015_alumni_use_key_rings').grant_to_alumni(apps, None)
-        self.assertEqual(list(alumni.permissions.values_list('codename', flat=True)), ['use_keyring'])
-        self.assertTrue({'use_keyring', 'change_keyring'} <= set(
-            officer.permissions.values_list('codename', flat=True)))
 
     def test_the_log_names_each_move_and_what_the_check_found(self):
         self.move('out', in_box=[self.other.pk])

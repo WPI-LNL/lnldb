@@ -1,0 +1,736 @@
+"""From master's last migration to today's models."""
+import django.core.validators
+import django.db.models.deletion
+import django.utils.timezone
+import finance.models.basics
+import finance.models.bills
+import finance.models.workday
+import mptt.fields
+from decimal import Decimal
+from django.conf import settings
+from django.db import migrations, models
+
+
+class Migration(migrations.Migration):
+
+    dependencies = [
+        ('accounts', '__first__'),
+        ('contenttypes', '0002_remove_content_type_name'),
+        ('events', '0021_new_tables_and_columns'),
+        ('finance', '0001_bills_from_events'),
+    ]
+
+    operations = [
+        migrations.CreateModel(
+            name='BudgetCategory',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('name', models.CharField(max_length=96)),
+                ('sort_order', models.PositiveIntegerField(default=0, verbose_name='Order')),
+            ],
+            options={
+                'verbose_name': 'budget category',
+                'verbose_name_plural': 'budget categories',
+                'ordering': ('sort_order', 'name', 'pk'),
+            },
+        ),
+        migrations.CreateModel(
+            name='ColumnAlias',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('canonical', models.CharField(help_text='The name the importer knows the column by. Pick one.', max_length=64, verbose_name='Importer field')),
+                ('alias', models.CharField(help_text='The column heading as Workday now writes it. Case, punctuation and extra spaces are ignored when matching.', max_length=128, unique=True, verbose_name='Header in the export')),
+                ('notes', models.TextField(blank=True)),
+            ],
+            options={
+                'verbose_name': 'CSV column alias',
+                'verbose_name_plural': 'CSV column aliases',
+                'ordering': ('canonical', 'alias'),
+            },
+        ),
+        migrations.CreateModel(
+            name='FinanceSettings',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('fiscal_year_start_month', models.PositiveSmallIntegerField(choices=[(1, 'January'), (2, 'February'), (3, 'March'), (4, 'April'), (5, 'May'), (6, 'June'), (7, 'July'), (8, 'August'), (9, 'September'), (10, 'October'), (11, 'November'), (12, 'December')], default=7, help_text="WPI's runs July–June, so FY26 is Jul 2025 – Jun 2026 and is named for the year it ends in. Changing this moves every transaction ever recorded into different fiscal years, so change it only if WPI moves its year.", verbose_name='Fiscal year starts in')),
+                ('fiscal_years_back', models.PositiveSmallIntegerField(default=6, help_text='How many previous fiscal years the filter bar offers.', verbose_name='Past years in the picker')),
+                ('fiscal_years_forward', models.PositiveSmallIntegerField(default=1, help_text='How many upcoming fiscal years to offer, for encumbrances and awards booked ahead of time.', verbose_name='Future years in the picker')),
+                ('digest_client_days', models.PositiveSmallIntegerField(default=14, help_text='The weekly billing digest lists a bill the client has not answered this many days after it was last sent, by email or otherwise, so you can send it again.', verbose_name='Billing digest: waiting on client after (days)')),
+                ('digest_approval_days', models.PositiveSmallIntegerField(default=21, help_text='The weekly billing digest lists an ISD still waiting for the client to approve it this many days after it was created in Workday.', verbose_name='Billing digest: waiting on approval after (days)')),
+                ('encumbrance_close_percent', models.PositiveSmallIntegerField(default=25, help_text='A Workday line in the queue warns about an open encumbrance whose amount is this close to its own. Raise it to be warned about more of them, and lower it for fewer. It changes only the warning.', validators=[django.core.validators.MaxValueValidator(100)], verbose_name='Warn about encumbrances within (%)')),
+                ('encumbrance_stretch_percent', models.PositiveSmallIntegerField(default=10, help_text='How much more than its encumbrance a charge may be, as a percent of the charge, and still be covered and close it. Past that, the rest of the line stays in the queue. Encumbrances within it are also suggested first. Matches already made stay as they are.', validators=[django.core.validators.MaxValueValidator(100)], verbose_name='Stretch an encumbrance by up to (%)')),
+            ],
+            options={
+                'verbose_name': 'finance configuration',
+                'verbose_name_plural': 'finance configuration',
+            },
+        ),
+        migrations.CreateModel(
+            name='FundingRequest',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('kind', models.CharField(choices=[('request', 'Funding request'), ('budget', 'Budget')], db_index=True, default='request', help_text='A funding request is for one purpose and paid back after the spending; a budget covers the whole fiscal year and is deposited at its start.', max_length=16, verbose_name='Type')),
+                ('name', models.CharField(max_length=192)),
+                ('reference', models.CharField(blank=True, help_text="As SGA numbers it: the body that approved it (A for Appropriations Committee, F for Financial Board, S for Senate, E for Exec), the fiscal year, and the request's number, such as A.27.16. When SGA's number came with ? for the letter, enter it that way.", max_length=64, verbose_name='SGA reference #')),
+                ('fiscal_year', models.PositiveIntegerField(db_index=True, default=finance.models.basics.current_fiscal_year)),
+                ('date_submitted', models.DateField(blank=True, null=True)),
+                ('date_approved', models.DateField(blank=True, null=True)),
+                ('is_projection', models.BooleanField(default=False, verbose_name='Projection request')),
+                ('closed', models.BooleanField(default=False, help_text='A closed request leaves the dashboard burndown and is no longer offered for new spending.')),
+                ('notes', models.TextField(blank=True)),
+                ('owed_at_books_start', models.DecimalField(decimal_places=2, default=Decimal('0.00'), help_text="Only for a request whose spending began before the subledger's books start: what SGA still owed LNL for it on that day, spent and not yet reimbursed. A negative figure is what SGA had overpaid. Leave at zero when every charge against the request is in the ledger.", max_digits=10, verbose_name='Owed by SGA when the books started')),
+                ('created_on', models.DateTimeField(auto_now_add=True)),
+            ],
+            options={
+                'verbose_name': 'funding request',
+                'ordering': ('-fiscal_year', 'name'),
+                'permissions': (('manage_fundingrequest', 'Create and edit funding requests'),),
+            },
+        ),
+        migrations.CreateModel(
+            name='FundSource',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('name', models.CharField(max_length=96, unique=True)),
+                ('slug', models.SlugField(help_text='Used in links and by the importer. Changing it breaks saved links and bookmarks.', max_length=48, unique=True)),
+                ('sort_order', models.PositiveIntegerField(default=0, help_text='Lower numbers appear first in dropdowns.')),
+                ('is_active', models.BooleanField(default=True, help_text='Untick to retire an option. Records that have it keep it; it stops being offered for new ones.')),
+                ('description', models.TextField(blank=True)),
+                ('workday_fund_codes', models.CharField(blank=True, help_text="Comma-separated Fund codes from the export that mean this fund and only this fund. A line whose Fund matches is filled in automatically, so only list a code that names this fund alone. The code on all of LNL's spending says nothing about whose money it was. Leave blank and this fund is never chosen for you.", max_length=192, verbose_name='Workday fund codes')),
+                ('draws_on', models.CharField(blank=True, choices=[('', 'Nothing'), ('request', 'Funding requests'), ('budget', 'Budgets')], default='', help_text="Money SGA grants line by line has to come off one of those lines, or the balance drifts. Spending from a fund set to funding requests should name a funding request line, and from one set to budgets a budget line; from any other fund it names neither. Anything else can be saved with a reason. SGA's own payments in and out name the request or budget they're for.", max_length=16, verbose_name='Charged to lines of')),
+                ('is_default', models.BooleanField(default=False, help_text='The fund an expense is filled in with when neither the memo nor the Fund worktag identifies one. The queue marks it as a default, so it gets checked. Tick it on exactly one fund.', verbose_name='Fill this in when nothing else says')),
+                ('behaviour', models.CharField(choices=[('carries', 'Carries forward'), ('returns', 'Unspent returns to SGA at year end'), ('reimbursed', 'Reimbursed by SGA after spending')], default='carries', help_text="What happens to this money on June 30. Legacy and the Projection mandatory transfer carry forward; the SGA budget's unspent balance goes back to SGA; a funding request is reimbursed after the spending, so its balance runs negative until SGA pays.", max_length=16, verbose_name='At year end')),
+                ('workday_tracking_values', models.CharField(blank=True, help_text='Comma-separated values of the Tracking worktag that mean this fund, e.g. "SGA Funding Request". Exports from FY27 on carry it, and a line whose Tracking matches has this fund filled in.', max_length=255, verbose_name='Workday Tracking values')),
+            ],
+            options={
+                'verbose_name': 'fund source',
+                'ordering': ('sort_order', 'name'),
+                'abstract': False,
+            },
+        ),
+        migrations.CreateModel(
+            name='PartitionCode',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('code', models.CharField(help_text='The organization code as Workday writes it, e.g. 226-AG. A trailing description in the export is ignored when matching.', max_length=32, unique=True)),
+                ('is_projection', models.BooleanField(default=False, help_text='Checked: money on this code is Projection spending unless told otherwise. Unchecked: Event Production unless told otherwise. An entry can still be counted on the other side; the field below says when that needs a reason.', verbose_name='Projection side')),
+                ('crossing_requires_reason', models.BooleanField(default=False, help_text='Off: moving money off this side is allowed and only shows a warning. That is right for the main account, where a Projection purchase paid out of it and reimbursed by SGA is normal. On: it is still allowed, but the entry cannot be saved without saying why. Turn this on for the account SGA funds for Projection directly.', verbose_name='Counting it on the other side needs an explanation')),
+                ('worktag', models.CharField(default='student_organization', help_text='Which Workday worktag carries this code. Real exports put it in Student Organization, not Ledger Account.', max_length=48)),
+                ('notes', models.TextField(blank=True)),
+            ],
+            options={
+                'verbose_name': 'partition code',
+                'ordering': ('code',),
+            },
+        ),
+        migrations.CreateModel(
+            name='SpendCategory',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('name', models.CharField(max_length=96, unique=True)),
+                ('slug', models.SlugField(help_text='Used in links and by the importer. Changing it breaks saved links and bookmarks.', max_length=48, unique=True)),
+                ('sort_order', models.PositiveIntegerField(default=0, help_text='Lower numbers appear first in dropdowns.')),
+                ('is_active', models.BooleanField(default=True, help_text='Untick to retire an option. Records that have it keep it; it stops being offered for new ones.')),
+                ('color', models.CharField(default='#BAB0AC', help_text='Used for this category everywhere it appears in a chart.', max_length=7, validators=[django.core.validators.RegexValidator('^#[0-9A-Fa-f]{6}$', 'Use a six-digit hex color such as #4E79A7.')], verbose_name='Chart color')),
+                ('description', models.TextField(blank=True)),
+                ('is_event_passthrough', models.BooleanField(default=False, help_text='The category an expense gets when it names its event, such as a sub-rental hired for one show and passed through. Filled in automatically.', verbose_name='Use for costs billed to an event')),
+            ],
+            options={
+                'verbose_name': 'LNL spend category',
+                'verbose_name_plural': 'LNL spend categories',
+                'ordering': ('sort_order', 'name'),
+                'abstract': False,
+            },
+        ),
+        migrations.CreateModel(
+            name='WorkdayFund',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('number', models.PositiveIntegerField(help_text="Workday's number for it: 810 for 810-FD. It can't change once a client, an event or a bill has it. If Workday renumbers a fund, add the new number and retire this one.", unique=True)),
+                ('name', models.CharField(help_text='What the forms call it. The number is added after it.', max_length=64)),
+                ('is_student_org', models.BooleanField(default=False, help_text="A client paying from it counts as a student organization, and one paying from any other fund as a department. Only used when the client's category doesn't say what its events count as. Past years are counted again too.", verbose_name="Student organizations' fund")),
+                ('sort_order', models.PositiveIntegerField(default=0, help_text='Lower numbers appear first in dropdowns.')),
+                ('is_active', models.BooleanField(default=True, help_text='Untick to retire a fund. Records that have it keep it; it stops being offered for new ones.')),
+            ],
+            options={
+                'verbose_name': 'Workday fund',
+                'ordering': ('sort_order', 'number'),
+            },
+        ),
+        migrations.AlterModelOptions(
+            name='billing',
+            options={'ordering': ('-date_billed', 'date_paid'), 'verbose_name': 'bill'},
+        ),
+        migrations.AlterModelOptions(
+            name='multibilling',
+            options={'ordering': ('-date_billed', 'date_paid'), 'verbose_name': 'multi-bill'},
+        ),
+        migrations.AlterModelOptions(
+            name='multibillingemail',
+            options={'verbose_name': 'multi-bill email'},
+        ),
+        migrations.AddField(
+            model_name='billing',
+            name='fund_charged',
+            field=models.PositiveIntegerField(blank=True, help_text='The Workday fund the ISD charges, such as 110.', null=True, verbose_name='Fund'),
+        ),
+        migrations.AddField(
+            model_name='billing',
+            name='isd_amount',
+            field=models.DecimalField(blank=True, decimal_places=2, help_text='What the ISD charges.', max_digits=8, null=True, verbose_name='ISD amount'),
+        ),
+        migrations.AddField(
+            model_name='billing',
+            name='isd_entered_by',
+            field=models.ForeignKey(blank=True, editable=False, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL, verbose_name='ISD entered by'),
+        ),
+        migrations.AddField(
+            model_name='billing',
+            name='isd_entered_on',
+            field=models.DateField(blank=True, null=True, verbose_name='ISD entered on'),
+        ),
+        migrations.AddField(
+            model_name='billing',
+            name='isd_number',
+            field=models.CharField(blank=True, db_index=True, help_text='The number Workday gave the Internal Service Delivery, such as 25000001-ISD.', max_length=20, null=True, verbose_name='ISD number'),
+        ),
+        migrations.AddField(
+            model_name='billing',
+            name='paid_note',
+            field=models.CharField(blank=True, help_text='How it was paid, when no payment received in Workday covers it: cash, a check, or a bill from before the books start.', max_length=200, verbose_name='How it was paid'),
+        ),
+        migrations.AddField(
+            model_name='billing',
+            name='sent_note',
+            field=models.CharField(blank=True, help_text='How the bill reached the client, such as handed over at a meeting.', max_length=200, verbose_name='How it was sent'),
+        ),
+        migrations.AddField(
+            model_name='billing',
+            name='sent_on',
+            field=models.DateField(blank=True, help_text='When the bill reached the client some other way than its email from lnldb.', null=True, verbose_name='Sent on'),
+        ),
+        migrations.AddField(
+            model_name='billing',
+            name='worktag_charged',
+            field=models.CharField(blank=True, help_text='The worktag the ISD charges, such as 1234-CC.', max_length=20, verbose_name='Worktag'),
+        ),
+        migrations.AddField(
+            model_name='billing',
+            name='worktag_entered_on',
+            field=models.DateField(blank=True, help_text="When the Treasurer recorded the worktag, for a client who sent it by email rather than through the bill's form.", null=True),
+        ),
+        migrations.AddField(
+            model_name='multibilling',
+            name='attach_event_invoices',
+            field=models.BooleanField(default=False, help_text="Follow the bill's invoice with each event's own itemized invoice. The download and every email get the same document.", verbose_name="Add each event's invoice"),
+        ),
+        migrations.AddField(
+            model_name='multibilling',
+            name='description',
+            field=models.TextField(blank=True, help_text='Shown on the invoice under the name.'),
+        ),
+        migrations.AddField(
+            model_name='multibilling',
+            name='fund_charged',
+            field=models.PositiveIntegerField(blank=True, help_text='The Workday fund the ISD charges, such as 110.', null=True, verbose_name='Fund'),
+        ),
+        migrations.AddField(
+            model_name='multibilling',
+            name='isd_amount',
+            field=models.DecimalField(blank=True, decimal_places=2, help_text='What the ISD charges.', max_digits=8, null=True, verbose_name='ISD amount'),
+        ),
+        migrations.AddField(
+            model_name='multibilling',
+            name='isd_entered_by',
+            field=models.ForeignKey(blank=True, editable=False, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL, verbose_name='ISD entered by'),
+        ),
+        migrations.AddField(
+            model_name='multibilling',
+            name='isd_entered_on',
+            field=models.DateField(blank=True, null=True, verbose_name='ISD entered on'),
+        ),
+        migrations.AddField(
+            model_name='multibilling',
+            name='isd_number',
+            field=models.CharField(blank=True, db_index=True, help_text='The number Workday gave the Internal Service Delivery, such as 25000001-ISD.', max_length=20, null=True, verbose_name='ISD number'),
+        ),
+        migrations.AddField(
+            model_name='multibilling',
+            name='name',
+            field=models.CharField(blank=True, help_text='What the bill is for, such as "Fall films". Shown on the invoice and in the email\'s subject.', max_length=128),
+        ),
+        migrations.AddField(
+            model_name='multibilling',
+            name='paid_note',
+            field=models.CharField(blank=True, help_text='How it was paid, when no payment received in Workday covers it: cash, a check, or a bill from before the books start.', max_length=200, verbose_name='How it was paid'),
+        ),
+        migrations.AddField(
+            model_name='multibilling',
+            name='sent_note',
+            field=models.CharField(blank=True, help_text='How the bill reached the client, such as handed over at a meeting.', max_length=200, verbose_name='How it was sent'),
+        ),
+        migrations.AddField(
+            model_name='multibilling',
+            name='sent_on',
+            field=models.DateField(blank=True, help_text='When the bill reached the client some other way than its email from lnldb.', null=True, verbose_name='Sent on'),
+        ),
+        migrations.AddField(
+            model_name='multibilling',
+            name='worktag_charged',
+            field=models.CharField(blank=True, help_text='The worktag the ISD charges, such as 1234-CC.', max_length=20, verbose_name='Worktag'),
+        ),
+        migrations.AddField(
+            model_name='multibilling',
+            name='worktag_entered_on',
+            field=models.DateField(blank=True, help_text="When the Treasurer recorded the worktag, for a client who sent it by email rather than through the bill's form.", null=True),
+        ),
+        migrations.AddField(
+            model_name='multibillingemail',
+            name='invoice',
+            field=models.FileField(blank=True, editable=False, upload_to=finance.models.bills.sent_invoice_name),
+        ),
+        migrations.AlterField(
+            model_name='multibilling',
+            name='org',
+            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.PROTECT, related_name='multibillings', to='events.organization', verbose_name='Bill to'),
+        ),
+        migrations.CreateModel(
+            name='BooksTransfer',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('direction', models.CharField(choices=[('export', 'Export'), ('import', 'Import')], max_length=6)),
+                ('at', models.DateTimeField(auto_now_add=True)),
+                ('file_name', models.CharField(max_length=255)),
+                ('sha256', models.CharField(max_length=64, verbose_name='SHA-256')),
+                ('format_version', models.PositiveSmallIntegerField()),
+                ('release', models.CharField(blank=True, help_text='The lnldb commit that ran it.', max_length=64)),
+                ('with_files', models.BooleanField(default=True, help_text='Whether receipts and kept invoices were in the file.')),
+                ('counts', models.JSONField(blank=True, default=dict, help_text='Rows in each CSV.')),
+                ('report', models.JSONField(blank=True, default=dict, help_text='For an import: what the check found.')),
+                ('decisions', models.JSONField(blank=True, default=dict, help_text='For an import: what was decided on the check page.')),
+                ('by', models.ForeignKey(blank=True, help_text='Empty when it was run from the command line.', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL)),
+            ],
+            options={
+                'verbose_name': 'books transfer',
+                'verbose_name_plural': 'books exports and imports',
+                'ordering': ('-at', '-pk'),
+                'permissions': (('transfer_books', 'Export the books file, or import one (with superuser)'),),
+            },
+        ),
+        migrations.CreateModel(
+            name='FiscalYearClose',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('fiscal_year', models.PositiveIntegerField(unique=True)),
+                ('closed_on', models.DateTimeField(auto_now_add=True)),
+                ('snapshot', models.JSONField(blank=True, default=dict, help_text="Every account's cash and fund balances at the moment of closing.")),
+                ('notes', models.TextField(blank=True)),
+                ('closed_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='finance_year_closes', to=settings.AUTH_USER_MODEL)),
+            ],
+            options={
+                'verbose_name': 'fiscal year close',
+                'ordering': ('-fiscal_year',),
+                'permissions': (('close_fiscalyear', 'Close a fiscal year and record its year-end transfers'),),
+            },
+        ),
+        migrations.CreateModel(
+            name='FRLineItem',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('name', models.CharField(max_length=192)),
+                ('description', models.TextField(blank=True, help_text='What this line covers, in the words used on the SGA request')),
+                ('amount_requested', models.DecimalField(blank=True, decimal_places=2, help_text='What LNL asked SGA for on this line.', max_digits=10, null=True, validators=[django.core.validators.MinValueValidator(Decimal('0.00'))], verbose_name='Requested')),
+                ('amount_awarded', models.DecimalField(blank=True, decimal_places=2, help_text='What SGA approved. Leave blank while the line is pending SGA approval; enter 0 if SGA denied it.', max_digits=10, null=True, validators=[django.core.validators.MinValueValidator(Decimal('0.00'))], verbose_name='Approved')),
+                ('sort_order', models.PositiveIntegerField(default=0)),
+                ('number', models.CharField(blank=True, help_text="A budget line's four-digit Request ID, as SGA gives it. Workday memos quote it: Velcro restock, consumables, (4521).", max_length=4, validators=[django.core.validators.RegexValidator('^\\d{4}$', "A budget line's Request ID is four digits, like 4521.")], verbose_name='Request ID')),
+                ('is_projection', models.BooleanField(default=False, help_text="A budget line's side. A funding request's lines are on its request's side.", verbose_name='Projection')),
+                ('undergraduates', models.PositiveIntegerField(blank=True, help_text="SGA's Budget Report Form asks for it for each line.", null=True, verbose_name='Undergraduates who benefited')),
+                ('category', models.ForeignKey(blank=True, help_text='The category a budget line is nested under.', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='lines', to='finance.budgetcategory')),
+                ('funding_request', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='line_items', to='finance.fundingrequest')),
+                ('lnl_spend_category', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='fr_line_items', to='finance.spendcategory', verbose_name='Expected spend category')),
+            ],
+            options={
+                'verbose_name': 'funding request line item',
+                'ordering': ('sort_order', 'pk'),
+            },
+        ),
+        migrations.AddField(
+            model_name='budgetcategory',
+            name='funding_request',
+            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='budget_categories', to='finance.fundingrequest'),
+        ),
+        migrations.CreateModel(
+            name='KeptReport',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('slug', models.SlugField(help_text='Which report it is.', max_length=40)),
+                ('title', models.CharField(max_length=120)),
+                ('period', models.CharField(help_text='What it covers, in words.', max_length=120)),
+                ('address', models.CharField(blank=True, help_text='The choices it was made with.', max_length=500)),
+                ('filename', models.CharField(max_length=160)),
+                ('figures', models.TextField(help_text="The report's tables, as CSV.")),
+                ('note', models.CharField(blank=True, help_text='What it was kept for.', max_length=120)),
+                ('kept_on', models.DateTimeField(auto_now_add=True)),
+                ('kept_by', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL)),
+            ],
+            options={
+                'ordering': ('-kept_on', '-pk'),
+                'abstract': False,
+            },
+        ),
+        migrations.CreateModel(
+            name='MultiBillingCharge',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('kind', models.CharField(choices=[('oneoff', 'One-off charge or credit'), ('rental', 'Sub-rental'), ('percent', 'Percentage fee or discount')], default='oneoff', max_length=8)),
+                ('description', models.CharField(max_length=128)),
+                ('quantity', models.PositiveSmallIntegerField(default=1)),
+                ('unit_price', models.DecimalField(blank=True, decimal_places=2, help_text='Negative for a credit.', max_digits=8, null=True)),
+                ('rental_fee_percent', models.DecimalField(blank=True, decimal_places=2, help_text='The sub-rental fee added to a sub-rental, fixed when the fee was added so a later change to the default pricelist does not reprice the bill.', max_digits=5, null=True)),
+                ('percent', models.DecimalField(blank=True, decimal_places=2, help_text="Of the events' total. Negative for a discount.", max_digits=5, null=True)),
+                ('multibilling', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='charges', to='finance.multibilling')),
+            ],
+            options={
+                'verbose_name': 'multi-bill charge',
+                'ordering': ('pk',),
+            },
+        ),
+        migrations.CreateModel(
+            name='NoBillNeeded',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('reason', models.CharField(choices=[('sga-funded', 'SGA-funded'), ('not-applicable', 'Billing not applicable'), ('lnl', "LNL's own event"), ('other', 'Other')], max_length=16)),
+                ('note', models.TextField(blank=True, help_text='Why, in a sentence. Needed when the reason is Other.')),
+                ('decided_on', models.DateTimeField(default=django.utils.timezone.now)),
+                ('automatic', models.BooleanField(default=False, editable=False, help_text='Recorded by the site, not chosen by the Treasurer.')),
+                ('decided_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL)),
+                ('event', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='no_bill_needed', to='events.baseevent')),
+            ],
+            options={
+                'verbose_name': 'no bill needed',
+                'verbose_name_plural': 'no bill needed',
+            },
+        ),
+        migrations.CreateModel(
+            name='FundTransfer',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('date', models.DateField(default=django.utils.timezone.localdate)),
+                ('amount', models.DecimalField(decimal_places=2, max_digits=12, validators=[django.core.validators.MinValueValidator(Decimal('0.01'))])),
+                ('kind', models.CharField(choices=[('transfer', 'Transfer'), ('opening', 'Opening balance'), ('year_end', 'Year-end close')], default='transfer', max_length=16)),
+                ('description', models.CharField(help_text='Why the money moved. Shown to auditors.', max_length=255)),
+                ('created_on', models.DateTimeField(auto_now_add=True)),
+                ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='finance_transfers', to=settings.AUTH_USER_MODEL)),
+                ('fiscal_year_close', models.ForeignKey(blank=True, help_text='The close that wrote this, which takes it away again if reopened.', null=True, on_delete=django.db.models.deletion.CASCADE, related_name='transfers', to='finance.fiscalyearclose')),
+                ('from_fund', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='transfers_out', to='finance.fundsource', verbose_name='From')),
+                ('to_fund', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='transfers_in', to='finance.fundsource', verbose_name='To')),
+                ('account', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='fund_transfers', to='finance.partitioncode')),
+            ],
+            options={
+                'verbose_name': 'fund transfer',
+                'ordering': ('-date', '-pk'),
+            },
+        ),
+        migrations.AddField(
+            model_name='fundsource',
+            name='account',
+            field=models.ForeignKey(blank=True, help_text="The Workday account this money sits in. The carry-forward fund held in an account is that account's own money: a line nothing else identifies is settled to it, and it absorbs the account's opening balance.", null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='funds', to='finance.partitioncode', verbose_name='Held in'),
+        ),
+        migrations.CreateModel(
+            name='BalanceCheckpoint',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('as_of', models.DateField(help_text="The day Workday's figure is for. Lines dated that day are counted in it.", verbose_name='As of the end of')),
+                ('balance', models.DecimalField(decimal_places=2, help_text="The account's balance exactly as Workday shows it.", max_digits=12, verbose_name='Workday balance')),
+                ('note', models.CharField(blank=True, help_text='Where the figure came from, if that is worth saying.', max_length=255)),
+                ('entered_on', models.DateTimeField(auto_now_add=True)),
+                ('entered_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='finance_checkpoints', to=settings.AUTH_USER_MODEL)),
+                ('account', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='checkpoints', to='finance.partitioncode')),
+            ],
+            options={
+                'verbose_name': 'Workday balance',
+                'ordering': ('account__code', '-as_of'),
+            },
+        ),
+        migrations.CreateModel(
+            name='ProjectTag',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('name', models.CharField(max_length=128)),
+                ('description', models.TextField(blank=True)),
+                ('is_projection', models.BooleanField(default=False, help_text='Projects belonging to the Projection partition', verbose_name='Projection project')),
+                ('archived', models.BooleanField(default=False)),
+                ('created_on', models.DateTimeField(auto_now_add=True)),
+                ('lft', models.PositiveIntegerField(editable=False)),
+                ('rght', models.PositiveIntegerField(editable=False)),
+                ('tree_id', models.PositiveIntegerField(db_index=True, editable=False)),
+                ('level', models.PositiveIntegerField(editable=False)),
+                ('parent', mptt.fields.TreeForeignKey(blank=True, help_text='Leave blank to create a top-level project', null=True, on_delete=django.db.models.deletion.PROTECT, related_name='children', to='finance.projecttag', verbose_name='Parent project')),
+            ],
+            options={
+                'verbose_name': 'project tag',
+                'permissions': (('manage_projecttag', 'Create and edit project tags'),),
+            },
+        ),
+        migrations.CreateModel(
+            name='PurchaseOrder',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('number', models.CharField(help_text="Workday's number, e.g. 26100578-PO.", max_length=32, unique=True)),
+                ('supplier', models.CharField(blank=True, max_length=255)),
+                ('requester', models.CharField(blank=True, max_length=255)),
+                ('document_date', models.DateField(blank=True, help_text='The day the PO was raised: when the money was committed.', null=True)),
+                ('status', models.CharField(blank=True, help_text="Workday's PO Status: Issued, Closed…", max_length=32)),
+                ('total', models.DecimalField(blank=True, decimal_places=2, max_digits=12, null=True, verbose_name='Total PO amount')),
+                ('first_seen_on', models.DateTimeField(auto_now_add=True)),
+                ('last_seen_on', models.DateTimeField(blank=True, help_text='The last upload of the report that listed it.', null=True)),
+                ('source_file', models.CharField(blank=True, max_length=255)),
+                ('last_seen_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL)),
+            ],
+            options={
+                'verbose_name': 'purchase order',
+                'ordering': ('-document_date', '-number'),
+            },
+        ),
+        migrations.CreateModel(
+            name='Encumbrance',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('description', models.CharField(help_text='What the purchase is.', max_length=255)),
+                ('receipt_file', models.FileField(blank=True, null=True, upload_to='finance/receipts/%Y/%m/', verbose_name='Receipt or quote')),
+                ('created_on', models.DateTimeField(auto_now_add=True)),
+                ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='encumbrances', to=settings.AUTH_USER_MODEL)),
+                ('purchase_order', models.ForeignKey(blank=True, help_text='The Workday purchase order this encumbrance is for.', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='encumbrances', to='finance.purchaseorder')),
+            ],
+            options={
+                'ordering': ('-created_on', '-pk'),
+            },
+        ),
+        migrations.CreateModel(
+            name='PurchaseOrderLine',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('line_number', models.PositiveIntegerField()),
+                ('item', models.TextField(blank=True, verbose_name='Item description')),
+                ('memo', models.TextField(blank=True, verbose_name='Line memo')),
+                ('workday_spend_category', models.CharField(blank=True, max_length=128)),
+                ('extended', models.DecimalField(decimal_places=2, default=0, help_text='The goods.', max_digits=12, verbose_name='Extended amount')),
+                ('freight', models.DecimalField(decimal_places=2, default=0, help_text="This line's share of the PO's freight, by size.", max_digits=12)),
+                ('tax', models.DecimalField(decimal_places=2, default=0, max_digits=12)),
+                ('other', models.DecimalField(decimal_places=2, default=0, max_digits=12, verbose_name='Other charges')),
+                ('obligation', models.DecimalField(decimal_places=2, default=0, help_text='Goods, freight, tax and other charges: what Workday will charge for the line.', max_digits=12, verbose_name='Obligation amount')),
+                ('invoiced', models.DecimalField(decimal_places=2, default=0, max_digits=12, verbose_name='Invoiced PO amount')),
+                ('workday_remaining', models.DecimalField(decimal_places=2, default=0, max_digits=12, verbose_name='Obligation amount remaining')),
+                ('last_obligation', models.DecimalField(blank=True, decimal_places=2, help_text='The obligation amount the upload before the last one showed, to tell a changed line.', max_digits=12, null=True)),
+                ('receipt_status', models.CharField(blank=True, max_length=64)),
+                ('payment_status', models.CharField(blank=True, max_length=64)),
+                ('invoices', models.JSONField(blank=True, default=list, help_text='Every supplier invoice on the line: [{"kind", "number", "amount"}].')),
+                ('worktags', models.JSONField(blank=True, default=dict, help_text='The Worktags column (Tracking, Student Organization…), verbatim.')),
+                ('purchase_order', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='lines', to='finance.purchaseorder')),
+            ],
+            options={
+                'verbose_name': 'purchase order line',
+                'ordering': ('purchase_order', 'line_number'),
+            },
+            bases=(finance.models.workday.AccountLine, models.Model),
+        ),
+        migrations.CreateModel(
+            name='RevenueSource',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('name', models.CharField(max_length=96, unique=True)),
+                ('slug', models.SlugField(help_text='Used in links and by the importer. Changing it breaks saved links and bookmarks.', max_length=48, unique=True)),
+                ('sort_order', models.PositiveIntegerField(default=0, help_text='Lower numbers appear first in dropdowns.')),
+                ('is_active', models.BooleanField(default=True, help_text='Untick to retire an option. Records that have it keep it; it stops being offered for new ones.')),
+                ('description', models.TextField(blank=True)),
+                ('credits_fund', models.ForeignKey(blank=True, help_text="The fund this kind of income normally adds to. Picking the source fills it in, and putting the money anywhere else needs a reason. When the fund draws on funding requests, the income should name the request it reimburses. Leave blank for income that is simply the account's own money.", null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='revenue_sources', to='finance.fundsource', verbose_name='Goes into')),
+            ],
+            options={
+                'verbose_name': 'non-event revenue source',
+                'ordering': ('sort_order', 'name'),
+                'abstract': False,
+            },
+        ),
+        migrations.CreateModel(
+            name='RuleOverride',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('object_id', models.PositiveIntegerField()),
+                ('rule', models.CharField(help_text='Which check, as finance.checks.RULES names it.', max_length=64)),
+                ('message', models.TextField(help_text='What the page said when it was overridden.')),
+                ('fingerprint', models.CharField(blank=True, help_text='The value the check was about. A different value asks again.', max_length=255)),
+                ('reason', models.TextField(help_text='Why it was saved anyway, in the words of whoever did.')),
+                ('created_on', models.DateTimeField(auto_now_add=True)),
+                ('cleared_on', models.DateTimeField(blank=True, help_text='When a later save stopped tripping the check, so the override was no longer needed. Blank while it is in effect.', null=True)),
+                ('content_type', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='contenttypes.contenttype')),
+                ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='finance_overrides', to=settings.AUTH_USER_MODEL)),
+            ],
+            options={
+                'verbose_name': 'override',
+                'ordering': ('-created_on', '-pk'),
+            },
+        ),
+        migrations.CreateModel(
+            name='SpendingTarget',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('fiscal_year', models.PositiveIntegerField(default=finance.models.basics.current_fiscal_year, help_text='Four digits, by the year it ends in: 2027 for FY27.', validators=[django.core.validators.MinValueValidator(2000), django.core.validators.MaxValueValidator(2100)])),
+                ('amount', models.DecimalField(decimal_places=2, max_digits=10, validators=[django.core.validators.MinValueValidator(Decimal('0.00'))])),
+                ('note', models.CharField(blank=True, max_length=200)),
+                ('spend_category', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='targets', to='finance.spendcategory')),
+            ],
+            options={
+                'ordering': ('-fiscal_year', 'spend_category'),
+            },
+        ),
+        migrations.CreateModel(
+            name='SuggestionRule',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('match_field', models.CharField(choices=[('ledger_account', 'Workday ledger account'), ('spend_category', "Workday's own spend category"), ('supplier', 'Supplier or employee name'), ('memo', 'Memo text')], default='spend_category', help_text='Which part of the imported line to look at.', max_length=24)),
+                ('match_mode', models.CharField(choices=[('exact', 'Is exactly: the whole value, such as "Rent - Equipment"'), ('starts', 'Starts with (such as the account number 71100)'), ('contains', 'Contains: a guess about wording'), ('word', 'Contains the whole word: a guess about wording')], default='exact', help_text="Exact and starts-with count as lookups: what they find is filled into the queue's form, because the export itself said it. Contains counts as a guess and is only ever offered as a chip to click.", max_length=12, verbose_name='Match how')),
+                ('pattern', models.CharField(help_text='Text to look for. Case-insensitive; surrounding spaces are ignored.', max_length=128)),
+                ('confidence', models.CharField(choices=[('high', 'High: pre-select it'), ('medium', 'Medium'), ('low', 'Low: offer it as a guess')], default='high', max_length=8)),
+                ('priority', models.PositiveIntegerField(default=100, help_text='Lower numbers are checked first. Put specific rules above general ones.')),
+                ('is_active', models.BooleanField(default=True)),
+                ('notes', models.CharField(blank=True, max_length=192)),
+                ('spend_category', models.ForeignKey(help_text='The category to suggest when this rule matches.', on_delete=django.db.models.deletion.CASCADE, related_name='suggestion_rules', to='finance.spendcategory')),
+            ],
+            options={
+                'verbose_name': 'spend category suggestion rule',
+                'ordering': ('priority', 'pk'),
+            },
+        ),
+        migrations.CreateModel(
+            name='WorkdayTransaction',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('operational_transaction', models.CharField(blank=True, db_index=True, help_text="Workday's reference for the document this line belongs to. One invoice covers many lines, and journal entries carry none at all, so this is a grouping label, not an identifier.", max_length=128, verbose_name='Operational Transaction')),
+                ('accounting_date', models.DateField(db_index=True)),
+                ('net_amount', models.DecimalField(decimal_places=2, help_text="Workday 'Credit Minus Debit'. Positive = revenue, negative = expense.", max_digits=12, verbose_name='Net amount')),
+                ('supplier', models.CharField(blank=True, max_length=255)),
+                ('employee', models.CharField(blank=True, max_length=255)),
+                ('memo', models.TextField(blank=True, help_text='Journal Line Memo + Header Memo, concatenated')),
+                ('worktags_json', models.JSONField(blank=True, default=dict, help_text='The other Workday columns (fund, cost center, ledger account, spend category, program...), kept as exported for suggestions and checks.', verbose_name='Workday worktags')),
+                ('row_fingerprint', models.CharField(blank=True, db_index=True, editable=False, help_text='Content hash of the exported line: date, amount, payee, memo and worktags', max_length=64, verbose_name='Row fingerprint')),
+                ('fingerprint_ordinal', models.PositiveIntegerField(default=1, editable=False, help_text='Which occurrence of an otherwise identical line this is. Two separate charges that Workday exports identically are occurrence 1 and 2.', verbose_name='Occurrence')),
+                ('imported_on', models.DateTimeField(auto_now_add=True)),
+                ('source_file', models.CharField(blank=True, max_length=255)),
+                ('imported_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='workday_imports', to=settings.AUTH_USER_MODEL)),
+            ],
+            options={
+                'verbose_name': 'Workday transaction',
+                'ordering': ('-accounting_date', '-pk'),
+                'permissions': (('import_workdaytransaction', 'Import Workday CSV exports'),),
+            },
+            bases=(finance.models.workday.AccountLine, models.Model),
+        ),
+        migrations.CreateModel(
+            name='ParsedTransaction',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('amount', models.DecimalField(decimal_places=2, help_text='Positive = money in, negative = money out. Must be non-zero.', max_digits=12)),
+                ('status', models.CharField(choices=[('pending', 'Pending'), ('settled', 'Settled')], db_index=True, default='pending', max_length=16)),
+                ('is_projection', models.BooleanField(db_index=True, default=False, help_text='Which activity the money was for, which is not always which account paid. Starts from the org code on the bank line and from the funding request, and can be changed.', verbose_name='Projection partition')),
+                ('effective_date', models.DateField(db_index=True, default=django.utils.timezone.localdate)),
+                ('description', models.CharField(blank=True, max_length=255)),
+                ('audit_explanation', models.TextField(blank=True, help_text='Why this money moved. Shown to auditors.')),
+                ('receipt_file', models.FileField(blank=True, null=True, upload_to='finance/receipts/%Y/%m/', verbose_name='Receipt')),
+                ('held_before_match', models.DecimalField(blank=True, decimal_places=2, editable=False, help_text='What this encumbrance line held just before the charge that finished it, which is what undoing that charge puts back.', max_digits=12, null=True)),
+                ('returned_to_encumbrance', models.DecimalField(blank=True, decimal_places=2, editable=False, help_text='What this credit put back on the encumbrance its purchase was drawn from, which undoing the credit takes off again.', max_digits=12, null=True)),
+                ('created_on', models.DateTimeField(auto_now_add=True)),
+                ('updated_on', models.DateTimeField(auto_now=True)),
+                ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='subledger_entries', to=settings.AUTH_USER_MODEL)),
+                ('encumbrance', models.ForeignKey(blank=True, help_text='The encumbrance this entry was written as a line of.', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='lines', to='finance.encumbrance')),
+                ('fr_line_target', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='allocations', to='finance.frlineitem', verbose_name='Funding request line')),
+                ('fund_source', models.ForeignKey(blank=True, help_text='The fund this money came out of, or, for money coming in, the fund it adds to.', null=True, on_delete=django.db.models.deletion.PROTECT, related_name='entries', to='finance.fundsource')),
+                ('funding_request', models.ForeignKey(blank=True, help_text="SGA's own payment for a funding request: the request a reimbursement repays, or the one SGA took money back for. Spending against a request names one of its lines instead.", null=True, on_delete=django.db.models.deletion.PROTECT, related_name='sga_payments', to='finance.fundingrequest', verbose_name='SGA funding request')),
+                ('linked_event', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='subledger_entries', to='events.baseevent', verbose_name='Linked event')),
+                ('linked_multibill', models.ForeignKey(blank=True, help_text='A payment for a multi-bill. Each of its events is credited with its share, by price, as the bill is split.', null=True, on_delete=django.db.models.deletion.PROTECT, related_name='subledger_entries', to='finance.multibilling', verbose_name='Linked multi-bill')),
+                ('refund_of', models.ForeignKey(blank=True, help_text='The original purchase this credit reverses', null=True, on_delete=django.db.models.deletion.PROTECT, related_name='refunds', to='finance.parsedtransaction', verbose_name='Refund of')),
+                ('project_tag', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='transactions', to='finance.projecttag')),
+                ('po_line', models.ForeignKey(blank=True, help_text='The Workday purchase order line this was encumbered for.', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='entries', to='finance.purchaseorderline', verbose_name='PO line')),
+                ('non_event_revenue_type', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='entries', to='finance.revenuesource', verbose_name='Non-event revenue type')),
+                ('lnl_spend_category', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='entries', to='finance.spendcategory', verbose_name='LNL spend category')),
+                ('parent_transaction', models.ForeignKey(blank=True, help_text='The Workday line this entry belongs to. Blank while this is a pending encumbrance.', null=True, on_delete=django.db.models.deletion.CASCADE, related_name='slices', to='finance.workdaytransaction')),
+            ],
+            options={
+                'verbose_name': 'subledger entry',
+                'verbose_name_plural': 'subledger entries',
+                'ordering': ('-effective_date', '-pk'),
+                'permissions': (('view_subledger', 'View the financial subledger'), ('edit_subledger', 'Create and edit subledger entries'), ('settle_subledger', 'Settle Workday lines'), ('view_subledger_receipts', 'View uploaded receipts')),
+            },
+        ),
+        migrations.AddConstraint(
+            model_name='budgetcategory',
+            constraint=models.UniqueConstraint(fields=('funding_request', 'name'), name='finance_budget_category_name_unique'),
+        ),
+        migrations.AddConstraint(
+            model_name='multibillingcharge',
+            constraint=models.CheckConstraint(condition=models.Q(models.Q(('kind', 'percent'), ('percent__isnull', False), ('unit_price__isnull', True)), models.Q(models.Q(('kind', 'percent'), _negated=True), ('percent__isnull', True), ('unit_price__isnull', False)), _connector='OR'), name='finance_multibill_charge_priced_by_kind'),
+        ),
+        migrations.AddConstraint(
+            model_name='multibillingcharge',
+            constraint=models.CheckConstraint(condition=models.Q(('kind', 'rental'), ('rental_fee_percent__isnull', True), _connector='OR'), name='finance_multibill_charge_fee_on_rentals_only'),
+        ),
+        migrations.AddConstraint(
+            model_name='nobillneeded',
+            constraint=models.CheckConstraint(condition=models.Q(models.Q(('reason', 'other'), _negated=True), models.Q(('note', ''), _negated=True), _connector='OR'), name='finance_no_bill_needed_other_has_a_note'),
+        ),
+        migrations.AddConstraint(
+            model_name='fundtransfer',
+            constraint=models.CheckConstraint(condition=models.Q(('amount__gt', 0)), name='finance_transfer_amount_positive'),
+        ),
+        migrations.AddConstraint(
+            model_name='fundtransfer',
+            constraint=models.CheckConstraint(condition=models.Q(('from_fund', models.F('to_fund')), _negated=True), name='finance_transfer_between_two_funds'),
+        ),
+        migrations.AddConstraint(
+            model_name='balancecheckpoint',
+            constraint=models.UniqueConstraint(fields=('account', 'as_of'), name='finance_one_balance_per_account_per_day'),
+        ),
+        migrations.AddConstraint(
+            model_name='purchaseorderline',
+            constraint=models.UniqueConstraint(fields=('purchase_order', 'line_number'), name='finance_po_line_once'),
+        ),
+        migrations.AddIndex(
+            model_name='ruleoverride',
+            index=models.Index(fields=['content_type', 'object_id'], name='finance_override_record'),
+        ),
+        migrations.AddConstraint(
+            model_name='spendingtarget',
+            constraint=models.UniqueConstraint(fields=('fiscal_year', 'spend_category'), name='one_target_a_year', violation_error_message='That category has a target for that year already.'),
+        ),
+        migrations.AddConstraint(
+            model_name='workdaytransaction',
+            constraint=models.UniqueConstraint(fields=('row_fingerprint', 'fingerprint_ordinal'), name='finance_workday_line_occurrence_once'),
+        ),
+        migrations.AddConstraint(
+            model_name='parsedtransaction',
+            constraint=models.CheckConstraint(condition=models.Q(('amount', 0), _negated=True), name='finance_slice_amount_nonzero'),
+        ),
+        migrations.AddConstraint(
+            model_name='parsedtransaction',
+            constraint=models.CheckConstraint(condition=models.Q(('parent_transaction__isnull', False), ('status', 'pending'), _connector='OR'), name='finance_encumbrance_must_be_pending'),
+        ),
+        migrations.AddConstraint(
+            model_name='parsedtransaction',
+            constraint=models.CheckConstraint(condition=models.Q(models.Q(('amount__gt', 0), ('refund_of__isnull', True)), models.Q(('linked_multibill__isnull', True), ('non_event_revenue_type__isnull', True)), _connector='OR'), name='finance_no_revenue_routing_on_expense'),
+        ),
+        migrations.AddConstraint(
+            model_name='parsedtransaction',
+            constraint=models.CheckConstraint(condition=models.Q(('linked_multibill__isnull', True), models.Q(('linked_event__isnull', True), ('non_event_revenue_type__isnull', True)), _connector='OR'), name='finance_multibill_payment_names_only_the_bill'),
+        ),
+        migrations.AddConstraint(
+            model_name='parsedtransaction',
+            constraint=models.CheckConstraint(condition=models.Q(('amount__lt', 0), ('refund_of__isnull', False), models.Q(('fr_line_target__isnull', True), ('lnl_spend_category__isnull', True)), _connector='OR'), name='finance_no_expense_routing_on_revenue'),
+        ),
+        migrations.AddConstraint(
+            model_name='parsedtransaction',
+            constraint=models.CheckConstraint(condition=models.Q(('refund_of__isnull', True), ('amount__gt', 0), _connector='OR'), name='finance_refund_must_be_positive'),
+        ),
+        migrations.AddConstraint(
+            model_name='parsedtransaction',
+            constraint=models.CheckConstraint(condition=models.Q(('funding_request__isnull', True), ('fr_line_target__isnull', True), _connector='OR'), name='finance_sga_payment_is_not_a_charge'),
+        ),
+    ]

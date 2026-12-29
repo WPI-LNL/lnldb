@@ -114,8 +114,8 @@ def clamped_percent(part, whole):
 
 # The account codes that say which side of the partition a line starts on are
 # rows in the PartitionCode table, editable from the admin, because Workday can
-# change both the codes and the worktag they live in. Migration 0002 seeds 226-AG
-# and 315-AG from its own list. DEFAULT_PARTITION_WORKTAG is where to look for the
+# change both the codes and the worktag they live in. finance/reference.json
+# holds 226-AG and 315-AG. DEFAULT_PARTITION_WORKTAG is where to look for the
 # code while the table is empty.
 #
 # A code is a starting position, not a lock: see PartitionCode. A 315-AG line

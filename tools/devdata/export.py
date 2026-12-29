@@ -56,10 +56,10 @@ from data.reference import APPS, EVERYWHERE, INSTALLS, ROOT  # noqa: E402
 Spec = namedtuple('Spec', 'model key fields tier rows links fill_empty note fixed skip_clients',
                   defaults=(None, None, False, None, None, False))
 
-#: Home sections today's migrations make on every database; the others are made only beside an officer position.
+#: Home sections every database gets, tests' too; the others are made only beside an officer position.
 SEEDED_SECTIONS = ('checkin', 'owed', 'next', 'meeting', 'chief', 'approve', 'requests', 'money', 'term', 'soon',
                    'radios')
-#: The grants accounts 0028 gives Repeater Manager on every database. Production's other grants come with installs.
+#: The grants Repeater Manager has on every database, tests' too. Production's other grants come with installs.
 REPEATER_GRANTS = Q(codename__in=('use_radio', 'edit_mdc', 'view_member'))
 SURVEY = ['text', 'short_label', 'type', 'choices', 'area', 'skip_if_free', 'active', 'order', 'old_field']
 KIND = ['name', 'order', 'active', 'purpose', 'billable', 'needs_crew', 'client_facing', 'checkin_allowed',
@@ -106,7 +106,7 @@ SPECS = [
     Spec('finance.partitioncode', ['code'], None, EVERYWHERE),
     Spec('finance.fundsource', ['slug'], None, EVERYWHERE),
     Spec('finance.revenuesource', ['slug'], None, EVERYWHERE),
-    Spec('finance.suggestionrule', ['match_field', 'pattern', 'spend_category'], None, EVERYWHERE),
+    Spec('finance.suggestionrule', ['match_field', 'match_mode', 'pattern', 'spend_category'], None, EVERYWHERE),
     Spec('finance.workdayfund', ['number'], None, EVERYWHERE),
     Spec('finance.financesettings', ['pk'], None, EVERYWHERE, fill_empty=True),
     # analytics

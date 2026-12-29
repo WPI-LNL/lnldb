@@ -1,4 +1,4 @@
-"""The admin's Home sections: a section whose migration made no row can be given one, and no other row can be added."""
+"""The admin's Home sections: a section the reference load made no row for can be given one, and no other row can be added."""
 from django.test import TestCase
 from django.urls import reverse
 
@@ -13,7 +13,7 @@ class MissingRowTests(TestCase):
         self.client.force_login(UserFactory.create(password='x', is_superuser=True, is_staff=True))
 
     def test_a_section_with_no_row_can_be_given_one_where_it_already_sat(self):
-        # With no officer position called Secretary, the migration made this section no row
+        # The tests' database has no officer positions, so the load made this section no row
         self.assertFalse(HomeSection.objects.filter(key='minutes').exists())
         self.assertContains(self.client.get(reverse('admin:data_homesection_changelist')), ADD)
         response = self.client.post(ADD, {'key': 'minutes', 'active': 'on', 'order': '0'})

@@ -3,15 +3,12 @@
 check_migration runs it in its own process, once per database, and reads the JSON file it writes.
 
     migration_worker.py roundtrip <out.json> finance.0022_example ...
-    migration_worker.py rows <out.json>
 """
-import datetime
 import hashlib
 import json
 import sys
 import time
 import traceback
-from collections import Counter
 
 import django
 
@@ -159,25 +156,8 @@ def roundtrip(names):
     return result
 
 
-def rows():
-    """Bring the database up to date and list every row, without keys and dates, which differ between installs."""
-    call_command('migrate', verbosity=0, interactive=False)
-    found = {}
-    for table in club_tables():
-        with connection.cursor() as cursor:
-            cursor.execute('SELECT * FROM %s' % connection.ops.quote_name(table))
-            names = [column[0] for column in cursor.description]
-            lines = Counter()
-            for row in cursor.fetchall():
-                lines[', '.join('%s=%r' % (name, value) for name, value in sorted(zip(names, row))
-                                if name != 'id' and not name.endswith('_id')
-                                and not isinstance(value, (datetime.date, datetime.time)))] += 1
-        found[table] = lines
-    return found
-
-
 if __name__ == '__main__':
     command, out, *arguments = sys.argv[1:]
-    report = roundtrip(arguments) if command == 'roundtrip' else rows()
+    report = roundtrip(arguments)
     with open(out, 'w', encoding='utf8') as handle:
         json.dump(report, handle)

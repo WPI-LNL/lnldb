@@ -139,7 +139,6 @@ from events.models.surveys import (
     PostEventSurvey,
 )
 from events.models.calls import (
-    call_picture_name,
     CrewCall,
     CallOption,
     CallChoice,
@@ -238,7 +237,6 @@ __all__ = [
     'SurveyResponse',
     'SurveyAnswer',
     'PostEventSurvey',
-    'call_picture_name',
     'CrewCall',
     'CallOption',
     'CallChoice',

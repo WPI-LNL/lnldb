@@ -511,8 +511,8 @@ class LoadAnyTests(Catalog, TestCase):
 # The terms of 2025 to 2026, for whoever tests by term
 # ---------------------------------------------------------------------------
 
-#: Invented days of classes for 2025 to 2026. Migration 0079 seeds A26 on, so
-#: with these every day from A25 has a term.
+#: Invented days of classes for 2025 to 2026. The test database has A26 on
+#: (data/test_runner.py), so with these every day from A25 has a term.
 TERMS_2025 = (('A', 2025, (8, 21), (10, 10)), ('B', 2025, (10, 20), (12, 12)),
               ('C', 2026, (1, 14), (3, 6)), ('D', 2026, (3, 16), (5, 6)),
               ('E1', 2026, (5, 21), (6, 26)), ('E2', 2026, (7, 7), (8, 10)))

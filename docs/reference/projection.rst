@@ -18,7 +18,8 @@ How it works
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``
   takes it away, and nobody then lists them as having it. Bulk entry gives a level back on the row someone has already,
   with its first date. The list by PIT and the PDF tell the license and the passed practical from the other levels
-  by their ``purpose`` (``PITLevel.Purpose``, filled in by migration 0020), so any level can be renamed. A level with a purpose
+  by their ``purpose`` (``PITLevel.Purpose``, in ``projection/reference.json``, and filled in on production's levels by
+  migration ``projection`` 0009_production_rows), so any level can be renamed. A level with a purpose
   is no column of the grid. Several may have the same one, the last with a purpose keeps it, and one with a purpose can't be
   deleted, nor can one somebody has passed or the membership settings name. The querysets both pages share are
   ``grid_levels``, ``holding`` and ``ALUMNI`` in ``projection/models.py``.
@@ -90,8 +91,7 @@ How it works
   chosen. Other projection services booked by hand stay, so one night can also be on 16mm.
   A night's name has the format only for a film gauge: ``LNL Presents: Jaws in 35mm #1``, but ``LNL Presents: Jaws
   #1`` in digital (``night_name``, ``is_gauge``). A typed format (*Jaws in 35mm*, *Jaws (35mm)*, *on DCP*) is read to a
-  service by ``format_for``: a gauge to that gauge, anything else to digital. Migrations ``0011`` to ``0013`` read the
-  old typed formats the same way.
+  service by ``format_for``: a gauge to that gauge, anything else to digital.
 - **Editing a film showing renames its nights** while *Rename its nights to match* is ticked (the default, on Edit only;
   ``film_showings.rename_nights``): each night not closed or billed is named from it, numbered soonest first, and a
   group named for the old title, or the event's, takes the new one, after its series if it had one. So do the showing
@@ -100,8 +100,7 @@ How it works
   nights) lists every film showing, those still to show first, with *Show* buttons for all of them, only those
   advertised, or only those not (``?advertised=yes`` or ``no``). Adding,
   editing and attaching take ``add_filmshowing`` and ``change_filmshowing``, and Delete ``delete_filmshowing``; deleting
-  one or taking a night off it leaves the events alone. The Officer group has all four (migration 0009, renamed by
-  0015, and ``fixtures/groups.json``); give them to another group, such as AHP, in the admin.
+  one or taking a night off it leaves the events alone. The Officer group has all four (``accounts/reference.json``); give them to another group, such as AHP, in the admin.
 - **An event's page** has *Attach to a film showing* in its *More* menu (``film_showing_views.event_film_showing``,
   ``change_filmshowing``), a list of the film showings with a night within 60 days of the event or none yet, the one
   whose next night comes soonest first, each with the days of its nights (``forms.EventFilmShowingForm``), and a link to every film showing, newest

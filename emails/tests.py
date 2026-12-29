@@ -1,9 +1,7 @@
 """The emails (docs/reference/emails.rst): every template renders and keeps the layout rules, the letters officers
 edit, and the preview page."""
-from importlib import import_module
 
 from data.tests.util import ViewTestCase
-from django.apps import apps
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.db import connection
@@ -19,7 +17,6 @@ from events.tests.generators import Event2019Factory
 from finance.models import Billing
 import pathlib
 import re
-from types import SimpleNamespace
 from unittest import mock
 
 from . import letters, previews
@@ -302,42 +299,6 @@ class WelcomeNumbersTests(TestCase):
         for name in ('one lighting', 'one DJ', 'one sound'):
             self.assertIn(name, words)
         self.assertTrue(words.endswith(' event among them'), words)
-
-    def test_a_saved_letter_changes_only_where_it_has_the_old_sentence(self):
-        change = import_module('emails.migrations.0011_welcome_numbers_and_slack_welcome')
-        welcome, slack = Letter.objects.filter(key='welcome'), Letter.objects.filter(key='slack-welcome')
-        for before, after in (('To join, %s Bye' % change.OLD, 'To join, %s Bye' % change.NEW),
-                              ('Attend 4 meetings.', 'Attend 4 meetings.')):
-            welcome.update(body=before)
-            slack.update(subject='Our own')
-            change.forward(apps, None)
-            self.assertEqual((welcome.get().body, slack.get().subject), (after, 'Our own'))
-            change.back(apps, None)
-            self.assertEqual((welcome.get().body, slack.exists()), (before, False))
-            change.forward(apps, None)
-        self.assertEqual(slack.get().body, change.SLACK[2])
-
-    def test_the_bill_letters_sign_as_the_site_does_unless_reworded(self):
-        change = import_module('emails.migrations.0012_bill_letters_signature')
-        editor = SimpleNamespace(connection=connection)
-        for key in ('bill', 'multibill'):
-            self.assertTrue(Letter.objects.get(key=key).body.endswith('\nWPI Lens and Lights Treasurer'))
-        bill = Letter.objects.filter(key='bill')
-        for before, after in (('Pay us.\n\nWPI Lens & Lights Treasurer', 'Pay us.\n\nWPI Lens and Lights Treasurer'),
-                              ('Pay us.\n\nThe Lens & Lights bursar', 'Pay us.\n\nThe Lens & Lights bursar')):
-            bill.update(body=before)
-            change.resign(change.OLD, change.NEW)(apps, editor)
-            self.assertEqual(bill.get().body, after)
-            change.resign(change.NEW, change.OLD)(apps, editor)
-            self.assertEqual(bill.get().body, before)
-
-    def test_officers_may_see_the_list_and_no_longer_once_rolled_back(self):
-        change = import_module('emails.migrations.0011_welcome_numbers_and_slack_welcome')
-        officer = Group.objects.create(name='Officer')
-        change.let_officers_look(apps, None)
-        self.assertEqual([p.codename for p in officer.permissions.all()], ['view_letter'])
-        change.stop_them(apps, None)
-        self.assertFalse(officer.permissions.exists())
 
 
 class EmailPreviewPageTests(ViewTestCase):

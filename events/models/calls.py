@@ -14,11 +14,6 @@ from events.models.event import BaseEvent, EventGroup
 from events.models.services import Category, Service
 
 
-def call_picture_name(instance, filename):
-    """Unused: where a card's picture was stored before pictures moved to the event (migration 0097 still names it)."""
-    return '/'.join(['eventuploads', 'calls', str(instance.call_id), random_file_name(filename)])
-
-
 @reversion.register()
 class CrewCall(models.Model):
     """A call for crew chief interest: events and groups exec picks, which members say they would chief, answering the

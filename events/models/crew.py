@@ -16,7 +16,7 @@ from events.models.services import Category
 
 class ReportPrompt(models.Model):
     """One suggestion of what to put in a crew chief report, listed above the box on the page every report is written
-    on. Edited in the admin; seeded by migration 0083."""
+    on. Edited in the admin; the list is in ``events/reference.json``."""
     text = models.CharField(max_length=200)
     order = models.PositiveSmallIntegerField(default=100, help_text="Lowest first.")
 

@@ -13,7 +13,7 @@ from events.models.basics import fund_name
 
 class ClientCategory(models.Model):
     """What sort of client one is, such as a WPI student organization or someone from outside WPI. Edited in the admin,
-    and seeded by migrations 0072 and 0100.
+    and listed in ``events/reference.json``.
 
     Code reads the boxes, never the name. ``counts_as`` is what finance and analytics count its clients' events as
     (``finance.models.client_type_answer``), before any Workday fund: a client can have the student organization fund on

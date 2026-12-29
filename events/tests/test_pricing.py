@@ -149,7 +149,8 @@ class FreezingTests(Priced, TestCase):
         self.assertComesTo(170 + 5 + 230)
 
     def test_an_event_frozen_before_categories_were_keeps_its_price_until_it_is_billed_again(self):
-        """Quoted or billed before migration 0103, it has no categories of its own, so its discounts go by today's."""
+        """Billed before the deploy, it has frozen prices but no categories of its own (finance 0003_production_rows),
+        so its discounts go by today's."""
         pricing.freeze(self.event)
         self.event.serviceinstance_set.update(frozen_category=None)
         self.event.extrainstance_set.update(frozen_category=None)

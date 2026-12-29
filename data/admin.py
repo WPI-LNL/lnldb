@@ -99,8 +99,8 @@ class HomeSectionAdmin(PicksMixin, VersionAdmin):
     """
     Home's sections: shown or not, their order within their place, and which groups, officer positions or role groups
     see them. The sections themselves are code (events/home.py), so there is one row per section and none is deleted
-    here. One is added only for a section that has no row yet: its migration makes none where the officer position it
-    looks for is missing.
+    here. One is added only for a section that has no row yet, such as a role's section on a database without officer
+    positions, which the reference load gives none.
     """
     copies = False
     list_display = ('__str__', 'where', 'order', 'active', 'seen_by', 'roles')

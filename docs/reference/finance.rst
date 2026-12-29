@@ -411,99 +411,27 @@ Treasurer's questions:
    has now (*What the work was worth*).
 5. **Older exports**: importing Workday lines from earlier years, every one settled by hand.
 
-The stages were built through forty-one migrations, all against one
-development database, and none of them had ever run anywhere else. They were
-collapsed twice before the app was first deployed, into four, and the rest have
-been added since:
+The stages were built through many migrations, all against development
+databases. They were collapsed into three before the app was first deployed:
 
 ==========================================  ======================================================
 Migration                                   What it does
 ==========================================  ======================================================
-``0001_initial``                            The tables of the ledger, the queue, funds and
-                                            funding requests
-``0002_seed_reference_data``                What a new install starts with: spend categories,
-                                            funds and how each behaves at year end, revenue
-                                            sources and the fund each goes into, account codes,
-                                            suggestion rules and the settings row
-``0003_bills_from_events``                  Takes the bills over from the events app; see *The
+``0001_bills_from_events``                  Takes the bills over from the events app; see *The
                                             bills moved here from the events app*
-``0004_…_squashed_0021_…`` (see below)      Every schema change since: billing, encumbrances,
-                                            revenue sources, the SGA paperwork, and the forecast's
-                                            removal
-``0005_sga_budgets``                        SGA budgets: a request's kind, budget categories,
-                                            requested and approved on every line, a budget line's
-                                            Request ID, side and undergraduates,
-                                            ``FundSource.draws_on`` in place of the yes/no
-                                            ``requires_funding_request``, and no project on a line
-``0006_officer_finance_permissions``        Gives the Officer group the finance permissions on a
-                                            database that already has the group; see *Who holds
-                                            them*
-``0007_held_before_match``                  What an encumbrance line held before the charge that
-                                            finished it, for undoing that charge
-``0008_purchase_orders``                    Workday's purchase orders and their lines, and the
-                                            PO an encumbrance and each of its lines is for; see
-                                            *Encumbrances from purchase orders*
-``0009_returned_to_encumbrance``            What a credit put back on an encumbrance, so undoing
-                                            the credit takes exactly that off again
-``0010_rule_overrides``                     ``RuleOverride``: a check saved past, with its reason;
-                                            see *Checks, fixed rules and overrides*
-``0011_isd_not_unique``                     An ISD number no longer has to be unique, so one ISD
-                                            on two bills can be saved past its check
-``0012_no_bill_needed_automatic``           Marks a *No bill needed* the site made by itself
-                                            (``automatic``)
-``0013_freeze_billed_prices``               Freezes the prices of every event that already has a
+``0002_new_tables_and_columns``             Every table and column of the app: the ledger, the
+                                            queue, funds, funding requests, encumbrances and
+                                            purchase orders, the books file's log, kept reports
+                                            and spending targets, and the lists
+``0003_production_rows``                    Freezes the prices of every event that already has a
                                             bill
-``0014_kept_invoices``                      The invoice each multi-bill email sent, kept with it
-``0015_wording``                            Help texts reworded; no change to the tables
-``0016_books_transfer``                     The log of books file exports and imports, and the
-                                            ``transfer_books`` permission; see *The books file*
-``0017_officers_transfer_books``            Gives the Officer group ``transfer_books`` on a
-                                            database that already has the group
-``0018_help_text_wording``                  Help texts and rule choices reworded; no change to
-                                            the tables
-``0019_help_text_wording_2``                More help texts reworded, and an invented example ISD
-                                            number; no change to the tables
-``0020_help_text_wording_3``                Help texts of the settings, funds, revenue sources and
-                                            spend categories reworded; no change to the tables
-``0021_american_spelling``                  American spelling in help texts and in *Service color*;
-                                            no change to the tables
-``0022_help_text_wording_4``                Help texts of the billing digest, funds and revenue
-                                            sources brought up to date; no change to the tables
-``0023_help_text_wording_5``                Help texts of the column alias, a request's *Closed*
-                                            box, and the fund and line of an entry corrected; no
-                                            change to the tables
-``0024_help_text_wording_6``                Help text of the student organization fund says it is
-                                            read only when the client's category gives no answer;
-                                            no change to the tables
-``0025_bill_names_and_project_tags_kept``   A project tag in use can't be deleted; names in the admin
-``0026_service_colors``                     A color row for the lighting, sound and projection
-                                            categories that had none, in the colors code drew them;
-                                            a new install gets them from ``fixtures/services.json``
-``0027_workday_funds``                      Workday's funds become rows, seeded with the eight the
-                                            code had and the student organization fund marked;
-                                            that setting is dropped, and how close an encumbrance
-                                            must be to warn or to stretch joins the settings
-``0028_names_in_sentence_case``             Names of the lists in the admin; no change to the
-                                            tables
-``0029_kept_report``                        Reports kept as they stood
-``0030_officer_kept_reports``               Lets the Officer group note, open and delete those in
-                                            the admin, on a database that already has the group
-``0031_spending_target``                    What exec means to spend on a category in a year, set in
-                                            the admin and shown by analytics
-``0032_officer_spending_targets``           Lets the Officer group set those, on a database that
-                                            already has the group
-``0033_drop_service_color_permissions``     The service colors' permissions go, and every grant of
-                                            them
-``0034_no_service_colors``                  The service colors' table goes: nothing drew with it
 ==========================================  ======================================================
 
-Tables and seed rows are kept in separate files because production runs on
-MySQL, where creating a table cannot be rolled back. The first collapse, into
-``0001`` and ``0002``, kept the old names, so it has no ``replaces`` list; the
-docstring of ``0001_initial`` explains why. The second changed the names, so
-``0004_multibill_names_and_charges_squashed_0021_encumbrance_no_date`` lists
-the eighteen migrations it replaces, and a database that ran them all counts it
-as applied without running anything. Any change from here on
+Tables and rows are kept in separate migrations because production runs on
+MySQL, where a change to a table cannot be rolled back. No migration makes the
+app's lists or gives a group a permission: the lists are in
+``finance/reference.json`` and the grants in ``accounts/reference.json``, both
+added by ``manage.py load_reference`` after ``migrate``. Any change from here on
 is a new migration; see *Changing reference data*.
 
 
@@ -2373,7 +2301,7 @@ below what is spent is a check too. Totals
 (``FundingRequest.total_awarded``, :class:`~finance.models.LineTotals`) add up
 the decided lines and count the pending ones; ``approved_known`` is false only
 when none is decided. Lines have no project: requests and budgets don't need
-one, and migration ``0005`` dropped ``FRLineItem.project_tag``.
+one, and ``FRLineItem`` has no ``project_tag``.
 
 A budget's deposit and the money it returns are SGA's payments naming it, in
 the same ``ParsedTransaction.funding_request`` box a reimbursement uses: money
@@ -2383,7 +2311,7 @@ reached Workday. ``sga_receivables`` and the FR Report Form leave budgets out:
 SGA never owes on one.
 
 **Charging.** Spending from a fund whose ``draws_on`` is ``budget`` (SGA
-Budget, set by migration ``0005_sga_budgets``) names a budget line, and spending
+Budget) names a budget line, and spending
 from other funds doesn't (``line_charge_problem``). Money coming into that fund
 names the budget (SGA's deposit), and money out of it with no line is
 money returned to SGA, naming the budget too. Each is a check that can be saved
@@ -3033,7 +2961,7 @@ that arrives later names the ISD and is matched by it. The ISD form stops on a
 number already on a bill of either kind, on a number not in Workday's format,
 and on a worktag that doesn't look like one; all three are checks, because
 Workday does sometimes pay two bills with one ISD. So the column is indexed but
-not unique (migration ``0011_isd_not_unique``), and a payment whose ISD is on
+not unique, and a payment whose ISD is on
 two bills is matched to neither: the queue row says which bills, to split it
 between them (:func:`~finance.billing.bills_with_isd`).
 
@@ -3878,21 +3806,19 @@ Who holds them
 ~~~~~~~~~~~~~~
 
 Declaring a permission on a model creates the row; it does not put it in
-anybody's hands. The grants live in ``fixtures/groups.json``, which is what
-``manage.py loaddata fixtures/*.json`` applies when a database is built. A
-database that already exists gets them from migration
-``0006_officer_finance_permissions``, because ``loaddata`` replaces each
-group's permissions wholesale and is not something to run on a live site
-(``0017_officers_transfer_books`` does the same for ``transfer_books``):
+anybody's hands. The grants live in ``accounts/reference.json``, which
+``manage.py load_reference`` applies after ``migrate``. On a database that
+already has the group it adds only the grants that are missing and removes
+none, so it is safe to run on a live site:
 
 ===================  =========================================================
 Group                Finance permissions
 ===================  =========================================================
 Officer              All ten, with the admin's own permissions on
-                     ``WorkdayFund`` and ``FinanceSettings`` (``0027``),
-                     ``KeptReport`` (``0030``) and ``SpendingTarget``
-                     (``0032``), and on the other lists. The Treasurer is an
-                     Officer, and this is the Treasurer's tool.
+                     ``WorkdayFund``, ``FinanceSettings``, ``KeptReport``
+                     and ``SpendingTarget``, and on the other lists. The
+                     Treasurer is an Officer, and this is the Treasurer's
+                     tool.
 Every other group    None. Active members cannot see the finance pages.
 ===================  =========================================================
 
@@ -3917,18 +3843,19 @@ be unfinished.
 Setting up a new install
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. ``python manage.py migrate`` creates the tables and seeds the reference data:
-   spend categories, funds, revenue sources, the two account codes and the
-   suggestion rules. All of it can be edited in the admin afterwards.
-2. Load ``fixtures/groups.json`` with the other fixtures. It is what gives
-   Officers the finance permissions; see *Who holds them*.
-3. In the admin, open *Finance lists and settings* > *Finance configuration* and check
+1. ``python manage.py migrate`` creates the tables, and
+   ``python manage.py load_reference`` adds the reference data from
+   ``finance/reference.json``: spend categories, funds, revenue sources, the
+   two account codes and the suggestion rules. All of it can be edited in the
+   admin afterwards. The same load gives Officers the finance permissions,
+   from ``accounts/reference.json``; see *Who holds them*.
+2. In the admin, open *Finance lists and settings* > *Finance configuration* and check
    the month the fiscal year starts, and in *Workday funds* that 810 is
    marked as student organizations'.
-4. **Import as far back as you mean to settle.** The books start on the first
+3. **Import as far back as you mean to settle.** The books start on the first
    day of the fiscal year of the earliest line on file, and every imported line
    joins the queue, so importing FY19 puts every year since in it.
-5. On the *Balances* tab, record a Workday balance for each account (today's
+4. On the *Balances* tab, record a Workday balance for each account (today's
    is enough) and, if an account held SGA money when the books started, its
    opening split.
 
@@ -4115,7 +4042,7 @@ The bills moved here from the events app
 
 ``Billing``, ``MultiBilling`` and their two email records used to be events
 models. Two migrations move them, ``events 0019_move_bills_to_finance`` and
-``finance 0003_bills_from_events``, and neither touches a bill table.
+``finance 0001_bills_from_events``, and neither touches a bill table.
 ``sqlmigrate`` prints no SQL for either.
 
 * **The tables stay as they are.** Each model names the ``events_*`` table it
@@ -4171,27 +4098,23 @@ Changing reference data
 ~~~~~~~~~~~~~~~~~~~~~~~
 
 A Treasurer changes the vocabularies in the admin; see *What is editable without
-a deploy*. Changing what an install starts with is a developer's job, and it is
-two jobs, because ``0002_seed_reference_data`` has already run on every existing
-install and Django never runs a migration twice:
+a deploy*. Changing what an install starts with is a developer's job. The
+lists are in ``finance/reference.json``, which ``manage.py load_reference``
+loads after ``migrate``. It adds a row that is missing and never overwrites or
+deletes one, so:
 
-1. Edit the seed, so a new database starts right.
-2. Write a new data migration that brings an existing database to the same
-   place. Rename what survives; create what is new; move entries and funding
-   request lines off a retired row before deleting it, since the foreign keys
-   are ``PROTECT``; and repoint any suggestion rule the change contradicts.
+1. A new row is only a change to the file. The next load adds it everywhere.
+2. A change to a row that databases already have is the file and a new rows
+   migration. Rename what survives; move entries and funding request lines off
+   a retired row before deleting it, since the foreign keys are ``PROTECT``;
+   and repoint any suggestion rule the change contradicts.
 
 **A green test run says nothing about whether such a change reached a real
-install**, because the suite builds a fresh database from the seed every time.
-A catching-up migration should change only what still matches what was seeded,
-so a Treasurer's own edits survive. Four migrations did exactly this before
-the history was collapsed, and are worth copying from git.
-``0006_revenue_sources`` and ``0007_sga_budget_source_name`` (in commit
-``9634c6b``) show the pattern, and so does
-``0016_revenue_sources_and_category_names`` (in commit ``8ae61ca``).
-``0004_current_spend_categories`` (in ``9634c6b``) overwrites on purpose,
-because the Treasurer asked for a new list, and its docstring explains how it
-keeps that safe.
+install**, because the suite builds a fresh database from the file every time.
+A catching-up migration should change only what still matches the old row, so
+a Treasurer's own edits survive. Several did exactly this before the
+migrations were collapsed (commits ``9634c6b`` and ``8ae61ca``), and are worth
+copying from git.
 
 Adding to the app
 ~~~~~~~~~~~~~~~~~
@@ -4212,9 +4135,9 @@ show is already the next day there.
 as a formula when the file is opened in Excel.
 
 **A permission** does nothing until a group holds it. Add it to the Officer
-group in ``fixtures/groups.json``, to the assertion in
-``finance/tests/test_rollups.py``, and to a data migration for databases that
-already exist; see *Who holds them*.
+group in ``accounts/reference.json``, which ``load_reference`` adds to
+databases that already exist too, in ``fixtures/groups.json``, and to the
+assertion in ``finance/tests/test_rollups.py``; see *Who holds them*.
 
 **A report** is a function in :mod:`finance.reports` that returns a
 :class:`~finance.reports.Report`. Add it to :data:`~finance.reports.REPORTS`

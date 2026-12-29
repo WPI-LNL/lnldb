@@ -6,8 +6,9 @@ what they agreed to, and a price list or a discount can change without touching 
 added or changed afterwards is priced from the list until the next freeze: a revised quote or a correction bill.
 ``reprice`` undoes it all on purpose.
 
-The categories are frozen only since migration 0103. An event quoted or billed before it has none, and a discount on it
-still covers what the discount covers today, until the event is quoted or billed again.
+Migration ``finance`` 0003_production_rows froze the prices of events billed before the deploy, but not their
+categories. Such an event has none, and a discount on it still covers what the discount covers today, until the event is
+quoted or billed again.
 
 The sums themselves are ``Event2019.cost_total`` and its parts, which read a frozen price when there is one. Finance works
 the same sums out in bulk in ``finance/activity.py``, so a change to one is a change to both.

@@ -55,10 +55,9 @@ asks the database more as it grows.
 superusers, officer positions, the site's address, and records whose own pages keep them in step (finance's money records,
 card access and temp ID requests). The AVP edits every list about events, clients and prices. On an event, the AVP keeps what comes before billing
 (reviewing it, its charges, price list, payer and SGA funding, quotes and seeing its prices) and leaves billing,
-closing and clients' billing checks to the Treasurer and officers (``events/0126``). Migrations ``events/0104``,
-``events/0114`` and ``data/0033`` give both groups this, ``fixtures/groups.json`` gives officers the same on a new install, and
-``SUPERUSERS`` in ``data/tests/test_admin_site.py`` names what is left out. A new list needs its permissions in both places,
-or a line there.
+closing and clients' billing checks to the Treasurer and officers. ``accounts/reference.json`` gives both groups this,
+and ``load_reference`` adds it to a database that already has the groups. ``SUPERUSERS`` in
+``data/tests/test_admin_site.py`` names what is left out. A new list needs its permissions in the file, or a line there.
 
 Club details
 ------------
@@ -76,13 +75,12 @@ one of these addresses into a template: ``data/tests/test_club_details.py`` fail
 a request or scheduled job, and each time in any other command. With no row it gives the fields' defaults. The row can't be deleted, and
 there is never a second.
 
-Migration ``0032`` made the row from the settings that held these before (``EMAIL_TARGET_T`` and the others), so a site
-that had changed one kept its value. Those settings are gone. Some addresses stay in ``lnldb/settings.py``:
+``load_reference`` makes the row from ``data/reference.json``, and fills in only the fields that are empty on a row that
+is there. These used to be settings (``EMAIL_TARGET_T`` and the others), which are gone. Some addresses stay in ``lnldb/settings.py``:
 
 - The From addresses, because the mail server only sends from an address it has been set up for.
 - ``WEBMASTER_EMAIL``, for error mail, which has to go out when the database is down. ``500.html`` types its address for
   the same reason.
-- ``REPEATER_GUIDELINES_URL`` is only a new site's first value.
 
 Quick links
 -----------
@@ -96,8 +94,8 @@ outside LNL never see quick links. ``QuickLink.objects.visible_to(user)`` applie
 A full address (``https://...``) opens in a new tab; a page on the LNLDB (``/db/...``) opens in place. The color
 tints the chip behind the icon and is mixed toward the text color for the icon, so any color stays readable in
 light and dark mode. Links are edited only in the Django admin; Home has no button for it. An old version of a link, a Home section, a
-redirect or a website notice can be put back from its *History* there. Migration
-``data/migrations/0011_quicklink.py`` seeded the links Home used to have written into its template.
+redirect or a website notice can be put back from its *History* there. The links Home starts with are in
+``data/reference.json``.
 
 Home sections
 -------------
@@ -108,20 +106,21 @@ events, next meeting, needs a chief, waiting for approval, and a client's upcomi
 (billing and money, this term); and the foot (what is on in the next few days, ``LANDING_TIMEDELTA`` hours rounded
 to days).
 
-``HomeSection`` (admin: *Home and the website > Home sections*) has one row per section, seeded by
-``data/migrations/0012_homesection.py``. A row can take its section off Home (*Shown*), move it within its place
+``HomeSection`` (admin: *Home and the website > Home sections*) has one row per section, from
+``data/reference.json``. A row can take its section off Home (*Shown*), move it within its place
 (*Order*), and keep it to some groups. Groups only narrow a section: it still needs the permission its own page checks.
 A section with no row shows in its default order, so a section added in code appears without a migration. The sections
 themselves are code (``HOME_SECTIONS`` in ``data/models.py``), so the admin deletes no row, and adds one only for a
-section that has none: the migrations make no row for a role's section where they don't find its officer position.
+section that has none: a role's section comes with its officer position (in the file's ``installs`` tier), so a
+database without the position, such as the tests', has no row for it.
 
 A row can also be tied to officer positions (*Positions*, ``accounts.Officer``), which makes the section that role's
 work (``docs/plans/home-by-role.md``). It then shows only to the people who hold one of those positions or stand in
 for one (an interim or officer-elect position, whose *Stands in for* names it), in a box of its own at the top of
 Home headed with the person's own position title (``.lnl-role``). Nobody else sees it, whatever their permissions;
-the page it links to stays open to them. It still needs its page's permission too. ``data/migrations/0016`` tied
-*Requests waiting for an answer* to Vice President and *Billing and money* to Treasurer, and
-``accounts/migrations/0024`` set *Stands in for* on each "Interim X" and "X-Elect" position to "X", both by exact
+the page it links to stays open to them. It still needs its page's permission too. ``data/reference.json`` ties
+*Requests waiting for an answer* to Vice President and *Billing and money* to Treasurer, and ``accounts``
+0016_production_rows set *Stands in for* on each "Interim X" and "X-Elect" position production had to "X", by exact
 title and only where a position was found.
 
 For a role that is a group rather than an officer position (Repeater Manager), a row can be tied to *Role groups*
@@ -146,7 +145,7 @@ permission. *Groups* only narrows a section in its usual place.
 - **Crew wanted** (the Vice President's) lists Event Production's coming events with wanted crew rows nobody fills
   yet, and how many have asked, from the Crew wanted page (``events.interest.openings``). Above
   them, for those who read the answers (``events.see_crew_interest``), it counts the answers to each open call for
-  crew chief interest, each linking to its *Answers* page. (These were a section of their own until ``data`` ``0039``.)
+  crew chief interest, each linking to its *Answers* page.
 - **Card access** (the President's) counts access waiting to go to the SAO (``access.change_access``) and temp ID
   requests waiting for approval (``access.approve_tempidrequest``).
 
@@ -192,13 +191,10 @@ permission. *Groups* only narrows a section in its usual place.
   radios out of the charger and missing from it, linking to the Checkout view; and radio IDs two people or radios
   share, members who agreed to the repeater guidelines with no radio ID and members who haven't answered, linking to
   Radio IDs (:doc:`accounts`, "Radio checkout"). It needs ``accounts.edit_mdc``. Repeater Manager is a group, not an
-  officer position: ``data/migrations/0029`` kept the section to the group, and ``0031`` moved it to the group's role
-  block at the top of Home.
+  officer position: ``data/reference.json`` keeps the section to the group's role, in its block at the top of Home.
 
-``data/migrations/0018`` tied the President's and Vice President's sections to their positions by exact title, as
-``0016`` did the first two, ``0020`` the Treasurer's, ``0022`` the Head Projectionist's, ``0024`` the
-Secretary's and ``0027`` the Advisor's, the Technical Director's and the Webmaster's (rolling any of them but
-``0016`` back also removes a row it made and nobody changed).
+``data/reference.json`` ties the President's, Vice President's, Treasurer's, Head Projectionist's, Secretary's,
+Advisor's, Technical Director's and Webmaster's sections to their positions by exact title.
 
 The box above every section that asks a member to read the repeater guidelines isn't a section: it shows to each member
 who hasn't answered, at every visit, and the admin can't turn it off (:doc:`accounts`).

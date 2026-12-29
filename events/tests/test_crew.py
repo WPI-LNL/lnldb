@@ -1192,7 +1192,7 @@ class NoLeadJobQueryTests(Categories, TestCase):
 
 
 class OldCallTimeTests(TestCase):
-    """The one-time clean-up of the call times migration 0046 copied from the old required setup box."""
+    """The one-time clean-up of the call times events 0022_production_rows copies from the old required setup box."""
 
     def test_clears_only_rows_still_to_come_and_tells_nobody(self):
         from io import StringIO

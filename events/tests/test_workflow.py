@@ -694,7 +694,7 @@ class MigrationRuleTests(TestCase):
     """ The order the old fields are read in, for events from before statuses. """
 
     def test_old_flags_come_to_these_statuses(self):
-        status_of = importlib.import_module('events.migrations.0028_fill_statuses').status_of
+        status_of = importlib.import_module('events.migrations.0022_production_rows').status_of
         now = timezone.now()
 
         def asked(word='Pro', ended=True, pk=1, **flags):

@@ -51,8 +51,8 @@ change the type of a session recorded under the wrong one.
   tab. Its authorized callers are the active accounts in
   a group with the Officer, *Facilities Liaison* or *Authorized Caller* role (:doc:`accounts`, "Group roles"). The last
   two can each be several groups.
-- Officers get all of these from ``fixtures/groups.json``; migration ``members.0008`` gives an existing Officer group
-  the change and delete permissions.
+- Officers get all of these from ``accounts/reference.json``, which ``load_reference`` adds to an existing Officer
+  group too.
 
 Models
 ------

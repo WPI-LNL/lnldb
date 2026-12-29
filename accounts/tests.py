@@ -1304,23 +1304,6 @@ class AccountsWithoutSharedPeopleTests(ViewTestCase):
         Category.objects.create(name='Video', required_for_activation=True)
         self.assertEqual(asked(), (one, ['Power', 'Rigging', 'Video']))
 
-    def test_the_membership_settings_start_from_the_level_and_meeting_found_by_name(self):
-        make_the_row = importlib.import_module('accounts.migrations.0036_membership_settings_row').make_the_row
-        models.MembershipSettings.objects.all().delete()
-        make_the_row(apps, None)
-        rules = models.MembershipSettings.objects.get()
-        self.assertEqual((rules.activation_level, rules.meeting_type), (None, None))
-        level = PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=0)
-        general = MeetingType.objects.create(name="General")
-        make_the_row(apps, None)  # a row already there is kept
-        self.assertIsNone(models.MembershipSettings.objects.get().activation_level)
-        models.MembershipSettings.objects.all().delete()
-        make_the_row(apps, None)
-        rules = models.MembershipSettings.objects.get()
-        self.assertEqual((rules.activation_level, rules.meeting_type), (level, general))
-        self.assertEqual((rules.activation_events, rules.activation_meetings, rules.activation_weeks), (5, 3, 17))
-        self.assertEqual((rules.inactive_hours, rules.inactive_meetings, rules.inactive_weeks), (4, 4, 8))
-
     def test_a_reset_link_refuses_a_weak_password_and_takes_a_good_one(self):
         person = UserFactory.create(email='local@example.com', is_superuser=False)
         person.set_password('Quiet-harbor-41')
@@ -1576,7 +1559,7 @@ class DirectoryTests(test.TestCase):
 
     def test_accounts_with_a_blank_password_are_given_an_unusable_one(self):
         blank, local = models.User.objects.create(username='pexample'), UserFactory.create()
-        importlib.import_module('accounts.migrations.0033_unusable_passwords').forward(apps, None)
+        importlib.import_module('accounts.migrations.0016_production_rows').passwords(apps, None)
         blank.refresh_from_db()
         local.refresh_from_db()
         self.assertFalse(blank.has_usable_password())
