@@ -221,7 +221,7 @@ One at a time, each stopping for review.
 
 1. Deploy to production and migrate.
 2. The Treasurer stops work on the laptop and sends its database file.
-3. Migrate a copy of it to the release being deployed, so the export is made by the same code production runs, and export from the copy (`manage.py finance_books export`).
+3. Migrate a copy of it at the `pre-collapse` tag and export from the copy (`manage.py finance_books export`). After the migrations are collapsed (`dev-data.md`), the laptop's migration names match nothing, so the export is made by the last code that knows them. The file's format version tells the import how to read it.
 4. In production, `manage.py finance_books check FILE`, which changes nothing, then `manage.py finance_books import FILE --as <username>`. The import leaves the file's billing out, so production's bills stay.
 5. Compare Balances with the Treasurer. A bill the laptop has as paid and production doesn't is marked in production if it really was paid (the 2026-12-16 rehearsal found one).
 6. Keep the books file and the laptop's database somewhere safe. From here the books live in production.

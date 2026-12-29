@@ -216,5 +216,5 @@ The maintainer wasn't sure of these and asked to save them. Nobody has decided t
 6. ~~**A profile's Slack part:** load it after the page, since it asks Slack twice?~~ Answered 2026-12-28: yes. *Built.*
 7. **Crew invites** (`crew-invites.md`): answered 2026-12-28 and built. Kept here only as the record.
 8. ~~**Event series** (`event-series.md`): its five questions.~~ Answered 2026-12-28: a someday idea, for both crew chiefs and officers; the old link stays deleted.
-9. **Development data** (`dev-data.md`), asked again 2026-12-28 and left for later: who runs the export, the Webmaster on the server or the maintainer on a copy? Which rooms and services count as in use is decided from the first export.
+9. ~~**Development data** (`dev-data.md`): who runs the export?~~ Answered 2026-12-28: the maintainer, on a copy made from a dump. The plan is rewritten with the rest of that day's answers. Which rooms and services count as in use is decided from the first export.
 10. **Slack as a whole** (flagged by the maintainer 2026-12-25; a long-term pipe dream, 2026-12-28): all of the site's Slack integration needs thought before more is built on it. Numbers 3 and 6 belong to it, and so does what to do for someone who chose Slack alone and isn't on it. That last part is done (2026-12-28): when Slack can't find them, they get the email.
