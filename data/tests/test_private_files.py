@@ -125,7 +125,8 @@ class MoveCommandTests(TwoFolders, TestCase):
 
     def run_step(self, *args, **kwargs):
         out = StringIO()
-        call_command('private_files', *args, stdout=out, **kwargs)
+        # skip_checks=False: as from the command line, which runs Django's system checks first.
+        call_command('private_files', *args, stdout=out, skip_checks=False, **kwargs)
         return out.getvalue()
 
     def at(self, folder):
@@ -250,3 +251,17 @@ class PrivateSettingTests(TwoFolders, TestCase):
         for inside in ('', self.public, os.path.join(self.public, 'private')):
             with override_settings(PRIVATE_MEDIA_ROOT=inside):
                 self.assertEqual([w.id for w in private_files_are_private(None)], ['data.W001'])
+
+
+class CommandsKeepDjangosMethodsTests(SimpleTestCase):
+    def test_no_command_replaces_a_method_django_calls(self):
+        """A step named like ``check`` replaces Django's system check, and the command then fails from the command line
+        while ``call_command``, which skips that check, still passes."""
+        from django.core.management import get_commands, load_command_class
+        from django.core.management.base import BaseCommand
+        ours = {name: app for name, app in get_commands().items() if not app.startswith('django')}
+        kept = ('check', 'execute', 'run_from_argv', 'create_parser', 'print_help', 'get_version', 'check_migrations')
+        classes = {name: type(load_command_class(app, name)) for name, app in ours.items()}
+        replaced = sorted('%s.%s' % (name, method) for name, cls in classes.items() for method in kept
+                          if method in vars(cls) and vars(cls)[method] is not getattr(BaseCommand, method))
+        self.assertEqual(replaced, [])

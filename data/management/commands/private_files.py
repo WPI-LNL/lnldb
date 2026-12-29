@@ -61,7 +61,8 @@ class Command(BaseCommand):
         if not settings.MEDIA_ROOT:
             raise CommandError('Files are not on this server\'s disk, so there is nothing to move.')
         self.dry_run = options['dry_run']
-        getattr(self, options['step'].replace('-', '_'))(options)
+        # Each step is a method named step_<step>: a method named check would replace Django's own system check.
+        getattr(self, 'step_' + options['step'].replace('-', '_'))(options)
 
     def public(self, name):
         return inside(settings.MEDIA_ROOT, name)
@@ -75,7 +76,7 @@ class Command(BaseCommand):
             raise CommandError('%s is inside the public folder.' % root)
         return root
 
-    def copy(self, options):
+    def step_copy(self, options):
         root = self.private_root(options)
         copied = already = 0
         missing, outside = [], []
@@ -96,7 +97,7 @@ class Command(BaseCommand):
         self.report('In neither folder', missing)
         self.report('Not a name in the folder, left alone', outside)
 
-    def check(self, options):
+    def step_check(self, options):
         storage = private_storage()
         opened, missing = 0, []
         for row, name in stored_names():
@@ -111,7 +112,7 @@ class Command(BaseCommand):
         if missing:
             raise CommandError('%d files are missing.' % len(missing))
 
-    def delete_public(self, options):
+    def step_delete_public(self, options):
         root = self.private_root(options)
         deleted, kept = 0, []
         for row, name in stored_names():
@@ -127,7 +128,7 @@ class Command(BaseCommand):
         self.stdout.write('%s %d public copies.' % ('Would delete' if self.dry_run else 'Deleted', deleted))
         self.report('Kept, with no identical private copy', kept)
 
-    def orphans(self, options):
+    def step_orphans(self, options):
         known = {os.path.normpath(name) for row, name in stored_names()}
         roots = {os.path.realpath(settings.MEDIA_ROOT)}
         if settings.PRIVATE_MEDIA_ROOT:

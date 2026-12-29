@@ -59,6 +59,8 @@ class HashedStaticStorage(ManifestStaticFilesStorage):
 
     def _save(self, name, content):
         if name.endswith('.css'):
+            # Working out the hashed name read the file to its end, so start again from the top.
+            content.seek(0)
             css = content.read().decode('utf-8')
             content = ContentFile(re.sub(r'/\*(?!!).*?\*/', '', css, flags=re.DOTALL).encode('utf-8'))
         return super()._save(name, content)
