@@ -513,7 +513,16 @@ On the day:
 6. Move the private files, which also adds ``PRIVATE_MEDIA_ROOT`` (`Private files`_), to ``/home/lnl/private_media``
    (``mkdir`` it with ``chmod 700``). On the dump of 2026-12-28, 1,426 files moved in 38 seconds. 29 rows (18 event
    files, 10 meeting files from 2023 and a ``test.txt``) name files production had already lost, so ``check`` lists
-   them and stops with "29 files are missing": that is expected, and nothing to undo.
+   them and stops with "29 files are missing": that is expected, and nothing to undo. After ``delete-public``, move what
+   ``orphans`` lists under the public folder (uploads whose rows are gone, which Apache would still serve) out of
+   ``public_html`` into a folder only ``lnl`` reads, rather than deleting them:
+
+   .. code-block:: bash
+
+       python manage.py private_files orphans | awk '/public_html\/media:/{p=1;next} /files no row points at/{p=0} p && /^  No row: /{sub(/^  No row: /,""); print}' > ~/orphans.txt
+       (umask 077; mkdir -p /home/lnl/orphaned_uploads)
+       rsync -a --remove-source-files --files-from=$HOME/orphans.txt /home/lnl/public_html/media/ /home/lnl/orphaned_uploads/
+       python manage.py private_files orphans               # 0 in both folders
 7. Run these, reading what each lists before running it for real. Each command's file says what it does:
 
    .. code-block:: bash
