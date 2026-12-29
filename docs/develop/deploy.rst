@@ -351,14 +351,15 @@ once the release has settled.
 
 .. code-block:: bash
 
-    umask 077                                      # only you can read the file
-    mysqldump --single-transaction -u root -p <database> > before-release.sql
+    (umask 077                                     # only you can read the files; in brackets, so it ends here
+     mysqldump --single-transaction -u root -p <database> > before-release.sql
+     mysql -u root -p -N -e 'SHOW CREATE DATABASE <database>' > before-release.txt)
     tail -1 before-release.sql                     # "Dump completed on ...", or it stopped partway
-    mysql -u root -p -N -e 'SHOW CREATE DATABASE <database>' > before-release.txt
     cat before-release.txt                         # production's says latin1 until the first release below
 
 Take the create line in the same go as the dump, before anything changes the database: putting the backup back
-makes the database again with it.
+makes the database again with it. Keep the ``umask`` inside the brackets. Left on in the shell, it makes every folder
+``collectstatic`` creates unreadable to Apache, and the site loses Bootstrap and jQuery (found in the rehearsal).
 
 Load it once into a database of another name, to know that it can be read, and drop that one again. Putting it back is
 the same with the real name. ``<create line>`` is the ``CREATE DATABASE`` line in ``before-release.txt``. Type the first
@@ -500,6 +501,15 @@ On the day:
 
    On the VM: installing the packages took 32 seconds, ``migrate`` 1 minute 44, ``load_reference`` 4 seconds, the
    clean-up 3 and ``collectstatic`` 2.
+
+   After ``collectstatic``, check that Apache can read every static file. This release adds ``static/vendor``, and
+   a folder made under a strict ``umask`` is refused (403). The second line prints the file names of any that aren't
+   200; it should print nothing:
+
+   .. code-block:: bash
+
+       find /home/lnl/public_html/static -type d ! -perm -o+x      # nothing; if any, chmod -R a+rX the folder
+       curl -s https://lnl.wpi.edu/local/login/ | grep -o '/static/[^"'"'"' )]*' | sort -u | while read u; do curl -s -o /dev/null -w "%{http_code} $u\n" "https://lnl.wpi.edu$u"; done | grep -v '^200'
 6. Move the private files, which also adds ``PRIVATE_MEDIA_ROOT`` (`Private files`_), to ``/home/lnl/private_media``
    (``mkdir`` it with ``chmod 700``). On the dump of 2026-12-28, 1,426 files moved in 38 seconds. 29 rows (18 event
    files, 10 meeting files from 2023 and a ``test.txt``) name files production had already lost, so ``check`` lists
