@@ -344,15 +344,21 @@ check out the older commit.
 Backing up the database, and putting it back
 --------------------------------------------
 
-As a database account that may make and drop databases (the site's own may not), from a folder the web server doesn't
-serve. The file holds everybody's data, so delete it once the release has settled.
+As ``root``, from a folder the web server doesn't serve (``/home/lnl``, not ``public_html``). The site's own account
+can't: ``mysqldump`` stops on the tablespaces, which need the ``PROCESS`` privilege (``--no-tablespaces`` gets round
+that), and it may not make or drop a database to put the backup back. The file holds everybody's data, so delete it
+once the release has settled.
 
 .. code-block:: bash
 
     umask 077                                      # only you can read the file
-    mysqldump --single-transaction -u <account> -p <database> > before-release.sql
+    mysqldump --single-transaction -u root -p <database> > before-release.sql
     tail -1 before-release.sql                     # "Dump completed on ...", or it stopped partway
-    mysql -u <account> -p -N -e 'SHOW CREATE DATABASE <database>' > before-release.txt
+    mysql -u root -p -N -e 'SHOW CREATE DATABASE <database>' > before-release.txt
+    cat before-release.txt                         # production's says latin1 until the first release below
+
+Take the create line in the same go as the dump, before anything changes the database: putting the backup back
+makes the database again with it.
 
 Load it once into a database of another name, to know that it can be read, and drop that one again. Putting it back is
 the same with the real name. ``<create line>`` is the ``CREATE DATABASE`` line in ``before-release.txt``. Type the first
@@ -371,7 +377,8 @@ Always drop it first. Loaded over a database that has begun to migrate, the back
 behind. Whatever was saved on the site after the backup is gone, so decide soon after a release.
 
 Rehearsed on a laptop with MariaDB 10.5, on a copy of production moved partway through the migrations: every table, row
-and column came back as before, in under a minute. Never tried on the server.
+and column came back as before, in under a minute. On a VM set up like production (2026-12-29) the dump took 10
+seconds and loading it 35.
 
 .. _deploy-many-migrations:
 
@@ -404,7 +411,12 @@ A release that changes Python or replaces most packages
 When the Python version changes, or when most packages move at once (the move from Django 4.2 to 5.2 is one), build a new
 virtual environment instead of installing over the old one. Packages the project has dropped stay behind in an old
 environment, and an install over it can leave a mix of versions no one has tested. ``<venv>`` is ``/home/lnl/env`` and the
-site's folder ``/home/lnl/lnldb``: ``passenger_wsgi.py`` has both written in it.
+site's folder ``/home/lnl/lnldb``: ``passenger_wsgi.py`` has both written in it, and Apache's site
+(``/etc/httpd/conf.d/vhosts.conf``) has ``PassengerAppRoot /home/lnl/lnldb`` and ``PassengerPython
+/home/lnl/env/bin/python``. So ``tmp/restart.txt`` in the site's folder is the file that restarts it (make ``tmp`` if it
+isn't there). Never move an environment to another path to keep it: one installed from ``master``'s requirements loads
+``django-ajax-selects`` through a link to its own path, and the site then fails to start. Moving it aside and back, as
+below, is fine.
 
 1. Note the commit that is live now (``git rev-parse HEAD``), take the site down in Apache
    (:ref:`deploy-many-migrations`) and back up the database (:ref:`deploy-backup`). A process that Passenger starts
@@ -441,7 +453,9 @@ The first release of finance and the events overhaul
 
 This one is both of the above: the migrations that take production from ``master``'s tables to today's, collapsed into
 a few for each app before the deploy (``docs/plans/dev-data.md``), and nearly every package. ``docs/plans/deploy.md``
-has the decisions behind it and the longer list for afterward. None of this section has been tried on the server.
+has the decisions behind it and the longer list for afterward. It was rehearsed on 2026-12-29 on a VM set up like
+production (Rocky 8, MariaDB 10.5.29, the same Apache and Passenger), from a dump of production; the times below are
+that VM's. From closing the site to moving the private files took about ten minutes of commands.
 
 Before the day:
 
@@ -456,9 +470,24 @@ Before the day:
 On the day:
 
 4. Take out the crontab lines for ``send_start_end`` and ``scrape_ldap``, if they are there: neither command exists any
-   more. There is no line for ``run_scheduled_jobs`` yet, so there is none to comment out.
-5. Follow `A release that changes Python or replaces most packages`_, steps 1 to 6, but keep the site closed after
-   ``load_reference`` until the clean-up has run, so nobody holds a grant they shouldn't while it is open:
+   more. On 2026-12-29 production's crontab had neither, only a commented-out line. There is no line for
+   ``run_scheduled_jobs`` yet, so there is none to comment out.
+5. Follow `A release that changes Python or replaces most packages`_, steps 1 to 6, with two changes.
+
+   After the backup and before ``migrate``, as ``root``, make the database full Unicode. Production's database was
+   made ``latin1``, so 22 of its tables are, and every table a migration makes would be too: a name with an emoji or a
+   letter outside Western Europe (Ł, 李) could then not be saved. This sets the database's default to what its other
+   tables use and converts the 22 (6 seconds):
+
+   .. code-block:: bash
+
+       mysql -u root -p -N lnldb2012 -e "select concat('ALTER TABLE \`', table_name, '\` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;') from information_schema.tables where table_schema = database() and table_collation like 'latin1%'" > convert.sql
+       wc -l convert.sql                                  # 22 on 2026-12-29
+       (echo "ALTER DATABASE lnldb2012 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; SET FOREIGN_KEY_CHECKS=0;"; cat convert.sql) | mysql -u root -p lnldb2012
+       mysql -u root -p -N lnldb2012 -e "select count(*) from information_schema.columns where table_schema = database() and character_set_name = 'latin1'"   # 0
+
+   And keep the site closed after ``load_reference`` until the clean-up has run and the private files have moved (step
+   6), so nobody holds a grant they shouldn't and nothing is uploaded to the public folder while it is open:
 
    .. code-block:: bash
 
@@ -468,7 +497,13 @@ On the day:
    It takes away the grants this release takes from Officer and the AVP group, deletes every permission no code
    defines and the ``test`` group, removes links to clients that are gone and placeholder descriptions, and drops the
    tables no code uses. It ends with rooms and extras that share a name, to merge by hand in the admin later.
-6. Move the private files, which also adds ``PRIVATE_MEDIA_ROOT`` (`Private files`_).
+
+   On the VM: installing the packages took 32 seconds, ``migrate`` 1 minute 44, ``load_reference`` 4 seconds, the
+   clean-up 3 and ``collectstatic`` 2.
+6. Move the private files, which also adds ``PRIVATE_MEDIA_ROOT`` (`Private files`_), to ``/home/lnl/private_media``
+   (``mkdir`` it with ``chmod 700``). On the dump of 2026-12-28, 1,426 files moved in 38 seconds. 29 rows (18 event
+   files, 10 meeting files from 2023 and a ``test.txt``) name files production had already lost, so ``check`` lists
+   them and stops with "29 files are missing": that is expected, and nothing to undo.
 7. Run these, reading what each lists before running it for real. Each command's file says what it does:
 
    .. code-block:: bash
