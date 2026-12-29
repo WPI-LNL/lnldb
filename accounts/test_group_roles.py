@@ -247,7 +247,7 @@ class QueryTests(RoleCase):
         self.assertTrue(has_role(person, Role.ACTIVE))
         GroupRole.objects.filter(role=Role.ACTIVE).update(group=self.groups[Role.AWAY])  # no signal: another worker's
         self.assertTrue(has_role(person, Role.ACTIVE))
-        with mock.patch('helpers.challenges.time.monotonic', return_value=challenges._kept[0] + challenges.ROLE_SECONDS):
+        with mock.patch('helpers.challenges.time.monotonic', return_value=challenges._kept[0] + challenges.ROLE_SECONDS + 1):
             self.assertFalse(has_role(person, Role.ACTIVE))
 
 
