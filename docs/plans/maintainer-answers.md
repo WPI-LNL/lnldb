@@ -57,7 +57,7 @@ Asked 2026-12-24 and 25, while the agent files were checked against the code. St
 - `view_analytics` is enough to see billed amounts. Keep.
 - **Finance or Analytics goes by who it is for** (2026-12-27). Finance has what the Treasurer needs to do the books, and statements made from them. Analytics has what exec uses to decide, money trends included, so three of the finance dashboard's panels moved there.
 - **Analytics may show yearly totals of the ledger** to someone who can see the books (2026-12-27), and never a line of it. It read none of it before.
-- No forecasting unless asked. A small chart that helps the task at hand may be proposed and added. Film attendance waits.
+- No forecasting unless asked. A small chart that helps the task at hand may be proposed and added. Film attendance waited until 2026-12-29, and is planned in `film-attendance.md`.
 
 ## People, meetings and access
 

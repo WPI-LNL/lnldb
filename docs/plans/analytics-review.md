@@ -38,7 +38,7 @@ The maintainer went through every analytics page, report and the workbook on a l
 
 ## Open
 
-- **Film attendance and cost per person** (R3). Choices to weigh: read a file exported from CampusGroups for each night, or type the one number from it; and take the rights cost from the expenses finance has linked to the event, which would be the first time analytics reads the ledger (D6 and D7 of `event-analytics.md` say it never does), or have finance's own reports give cost per person. The maintainer will ask the other developer (2026-12-28).
+- **Film attendance and cost per person** (R3). Choices to weigh: read a file exported from CampusGroups for each night, or type the one number from it; and take the rights cost from the expenses finance has linked to the event, which would be the first time analytics reads the ledger (D6 and D7 of `event-analytics.md` say it never does), or have finance's own reports give cost per person. The maintainer will ask the other developer (2026-12-28). *Planned 2026-12-29 in `film-attendance.md`: a typed number, costs linked to the film showing, and a per-film total in analytics.*
 
 ## Progress
 
