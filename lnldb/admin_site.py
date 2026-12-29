@@ -109,6 +109,7 @@ SECTIONS = (
         'analytics.ChargeRule',
         'analytics.EquipmentType',
         'analytics.HourValue',
+        'analytics.MemberCount',
         'analytics.Milestone',
         'analytics.KeptReport',
     )),

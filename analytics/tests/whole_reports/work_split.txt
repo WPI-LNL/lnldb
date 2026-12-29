@@ -26,7 +26,7 @@ TABLE Clients | empty: No events in this period
     Music Department | Departments and outside clients | 1 | 300.00 | 0.00 | 24.0 -> /db/clients/N/
     No client on file | Not classified | 1 | 100.00 | 0.00 | 8.0
 WARNING 1 event worth $100.00 cannot be placed: the client has no category that says, and neither it nor the event has a Workday fund, so it is left out of the department and outside share. Counting them all as departmental would make it 60.0%; all as student organizations, 52.0%. Giving the client a category places them.
-WARNING No client is in a category that counts as LNL's own, so events for the club's own client count as another client's. Set its category to LNL itself on the client's page.
+WARNING LNL's own events are counted as a student organization's or a department's here, because no client's category counts as LNL itself. Open LNL's client page and set its category to one that does.
 NOTE Service value is what the events app would charge for LNL's own services and extras, after its discounts and fees: what the work is worth at full rates, whether or not anybody was billed for it. Prices are the ones frozen on the event when it was quoted or billed, or else its price list's. Sub-rentals, one-off charges and LNL's own gear rented out are left out.
 NOTE An event ticked LNL's own is LNL's own. Any other counts as its own category says, or else its client's. With no category that says, Workday fund 810 is a student organization and any other fund is a department or an outside client, billed at full rates. The fund is read from the event, or else from its client.
 NOTE Each show's discounts and fees are shared out across the services they apply to, so the services add up to the show's value to the cent.

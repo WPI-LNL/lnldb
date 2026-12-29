@@ -34,6 +34,12 @@
     var MARK = 3;
     /* Milestones nearer than this have their numbers one under the other, each this far down. */
     var NEAR = 14;
+    /* A heatmap's row, the tallest one is stretched to, its widest column, and the room its axes take below and beside the cells, in pixels. */
+    var HEAT_ROW = 26;
+    var HEAT_ROW_MOST = 64;
+    var HEAT_EDGE = 48;
+    var HEAT_COLUMN = 160;
+    var HEAT_SIDE = 80;
 
     /* A series in its color. The labels the answer calls muted (a day no term covers) are gray, the token the answer
        names as quiet: gray bars, and for lines the gray points of the series' second dataset (apart). */
@@ -207,7 +213,8 @@
     /* The axis of figures. */
     function figuresAxis(answer) {
         if (answer.shape === 'heat') { return columnsAxis(answer); }
-        var axis = {ticks: {beginAtZero: true, callback: writer(answer)}};
+        /* Figures along the bottom are never tilted: Chart.js leaves some out where they wouldn't fit. */
+        var axis = {ticks: {beginAtZero: true, maxRotation: 0, callback: writer(answer)}};
         /* Percents of a bar fill it, and rounding must not add a step past 100. */
         if (answer.whole) { axis.ticks.max = 100; }
         if (answer.unit !== 'money') {
@@ -330,7 +337,29 @@
         };
     }
 
+    /* A heatmap's cells are the same size on every chart: its box is as tall as its rows need and no wider than its
+       columns do, so a few rows aren't stretched tall nor many squeezed thin. Any other chart keeps the stylesheet's. */
+    function fit(canvas, answer) {
+        var heat = answer.shape === 'heat';
+        var box = canvas.parentNode;
+        box.style.maxWidth = heat ? answer.series.length * HEAT_COLUMN + HEAT_SIDE + 'px' : '';
+        box.style.height = box.style.maxHeight = '';
+        /* Any chart grows to fill its card. A heatmap starts at the height its rows need and stops where they would be
+           taller than HEAT_ROW_MOST, so a few rows beside a tall chart fill their card and aren't stretched. */
+        box.style.flex = heat ? '1 0 auto' : '';
+        if (!heat) { return; }
+        /* Column names too long for their cells are tilted (columnsAxis), and take their length from the rows' room. */
+        var context = canvas.getContext('2d');
+        context.font = Chart.defaults.global.defaultFontSize + 'px ' + Chart.defaults.global.defaultFontFamily;
+        var widest = Math.max.apply(null, answer.series.map(function (series) { return context.measureText(series.label).width; }));
+        var tilted = widest + 6 > (box.clientWidth - HEAT_SIDE) / answer.series.length;
+        var edge = HEAT_EDGE + (tilted ? widest : 0);
+        box.style.height = answer.labels.length * HEAT_ROW + edge + 'px';
+        box.style.maxHeight = answer.labels.length * HEAT_ROW_MOST + edge + 'px';
+    }
+
     function draw(canvas, answer) {
+        fit(canvas, answer);
         var leads = opens(canvas, answer);
         var across = isAcross(answer);
         var stacked = ['stacked', 'range', 'heat'].indexOf(answer.shape) !== -1;

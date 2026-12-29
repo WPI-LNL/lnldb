@@ -30,9 +30,9 @@ from finance.models import (ZERO, Billing, ClientType, dollars, fiscal_year_boun
                             workday_funds)
 from finance.reports import Column, Period, Report, Row, Section, Stat, parse_period, percent, plural, short_year
 
-from . import charges, crew, what_if
-from .charts import (CLIENT_GROUPS, COUNTED_NOTE, NO_CLIENT, ONLY_VISIBLE_NOTE, OUTSIDE, SERVICE_VALUE_NOTE, YEARS, Choice,
-                     client_group, day_of, find_visible, narrowing, only_visible, own_client_warning, seen_by, span,
+from . import charges, clients, crew, what_if
+from .charts import (CLIENT_GROUPS, COUNTED_NOTE, NO_CLIENT, ONLY_VISIBLE_NOTE, OUTSIDE, SERVICE_VALUE_NOTE, WHICH, YEARS, Choice,
+                     client_group, day_of, find_visible, narrowing, only_visible, own_client_warning, seen_by, served, span,
                      upto_select, year_labels)
 from .models import EquipmentType
 
@@ -653,7 +653,7 @@ def _year_row(label, figures, ask, **about):
     return Row({'line': label, **{'y%d' % year: figures.get(year, nothing) for year in ask.years}}, **about)
 
 
-def _same_years(ask):
+def same_years(ask):
     """What an address needs for its page to cover the years this one does."""
     return urlencode({'years': len(ask.years), **({'upto': ask.fiscal_year} if ask.past else {})})
 
@@ -664,11 +664,17 @@ def _report(slug, ask, columns, sections, **more):
 
 
 def clients_report(ask):
-    """Every client LNL worked for, with its events and their service value each year. Only events whose client the reader
-    may see, and the rest on one line without a name."""
-    work = activity.load_work(ask.first_day, ask.today, ask.today, billed=False, costs=False)
+    """Every client LNL worked for, with its events and their service value each year, narrowed as the tabs are. Only
+    events whose client the reader may see, and the rest on one line without a name. With ``WHICH`` on new, only the
+    clients the Clients tab's *New clients* tile counts: other than LNL itself, with their first event on file in the
+    last year shown."""
+    work = activity.load_work(ask.first_day, ask.today, ask.today, billed=False, costs=False,
+                              filters=narrowing(ask, ask.first_day))
     find_visible(ask, work)
     counts, values, about = defaultdict(Counter), defaultdict(Counter), {}
+    if WHICH.of(ask) == 'new':
+        first = clients.first_years(ask)
+        work = [item for item in served(work) if first.get(item.client.pk) == ask.fiscal_year]
     for item in work:
         key = _client_key(item, ask.may_see(item.event.pk))
         counts[key][fiscal_year_for(item.day)] += 1
@@ -709,7 +715,7 @@ def crew_report(ask):
         warnings.append(format_html(
             '{} left out, with far more hours than the event lasted. <a href="{}?{}">To check</a> lists them.',
             plural(loaded.impossible, 'row of hours is', 'rows of hours are'),
-            reverse('analytics:report', args=['checks']), _same_years(ask)))
+            reverse('analytics:report', args=['checks']), same_years(ask)))
     return _report('crew', ask, [Column('line', 'Crew')] + _year_columns(ask),
                    [_crew_each_year(loaded, ask), _crew_by_department(loaded, ask), *_crew_worth(loaded, ask),
                     _crew_training(loaded, ask), _crew_each_term(loaded, ask)],
@@ -824,7 +830,7 @@ def charges_report(ask):
     if unsure:
         if ask.user.has_perm('analytics.edit_analytics'):
             unsure = format_html('{} <a href="{}?{}">What charges were for</a>', unsure, reverse('analytics:charges'),
-                                 _same_years(ask))
+                                 same_years(ask))
         warnings.append(unsure)
     return _report('charges', ask, [Column('line', 'Charge')] + _year_columns(ask, Column.MONEY), [
         Section('What it was for', [
@@ -1013,8 +1019,10 @@ REPORTS = OrderedDict((
                       'Fiscal year or any dates', dated(events_report), takes_dates=True, narrowed=True)),
     ('what-if', Listed('What if', 'What events would come to on another price list, with a percent on top if you like.',
                        'Fiscal year or any dates', dated(what_if.report, what_if.menus), takes_dates=True)),
-    ('clients', Listed('Clients', 'Every client, with its events and what they were worth each year.',
-                       LAST_FEW, by_year(clients_report))),
+    ('clients', Listed('Clients', 'Every client, or the new ones, with its events and what they were worth each year.',
+                       LAST_FEW, lambda ask: Opened(clients_report(ask),
+                                                    [YEARS.select(ask), upto_select(ask), WHICH.select(ask)]),
+                       narrowed=True)),
     ('charges', Listed('Charges', 'Sub-rentals by type, and every charge by what it was for.',
                        LAST_FEW, by_year(charges_report))),
     ('crew', Listed('Crew', 'Hours, people and crew chief reports each year and term.',

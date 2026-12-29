@@ -6,7 +6,7 @@ from django.contrib import admin
 from finance.admin import KeptCopyAdmin
 from helpers.admin import KeepsPurposeMixin, VersionAdmin
 
-from .models import ChargeKind, ChargeRule, EquipmentType, HourValue, KeptReport, Milestone
+from .models import ChargeKind, ChargeRule, EquipmentType, HourValue, KeptReport, MemberCount, Milestone
 
 
 @admin.register(Milestone)
@@ -82,3 +82,11 @@ class HourValueAdmin(VersionAdmin):
     """What an hour of a volunteer's work is worth, for the Crew tab's What the hours are worth."""
     list_display = ('day', 'hourly', 'source')
     search_fields = ('source',)
+
+
+@admin.register(MemberCount)
+class MemberCountAdmin(VersionAdmin):
+    """How many members each group had on a day, for the Crew tab's Members chart. A job adds them; type in older terms."""
+    list_display = ('day', 'role', 'people')
+    list_filter = ('role',)
+    date_hierarchy = 'day'

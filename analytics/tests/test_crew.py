@@ -1,17 +1,19 @@
 """The Crew tab's charts, on invented events and people: hours, how they are shared, who stays, chiefs and reports."""
 from decimal import Decimal
 
+from django.contrib.auth.models import Group
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
 from analytics import crew
-from analytics.models import HourValue
+from analytics.models import HourValue, MemberCount
 from analytics.tests.util import Shows
 from events.models import CCReport, CrewAttendanceRecord, Hours, Position
 from events.states import State
 from events.tests.generators import UserFactory
 from finance.tests.test_activity import show, when
+from members.models import Trainee, Training, TrainingType
 from projection.models import PitInstance, PITLevel, Projectionist
 
 
@@ -57,6 +59,50 @@ class CrewTests(Shows, TestCase):
         answer = self.answer('training')
         self.assertEqual([series.label for series in answer.series], ['Level One', 'Level Two'])
         self.assertEqual(self.figures(answer), {'Level One': [0, 1, 1], 'Level Two': [0, 0, 1]})
+
+    def test_members_are_the_last_count_of_each_year_and_today_s(self):
+        active, alumni, other = (Group.objects.create(name=name) for name in ('Active', 'Alumni', 'Example group'))
+        self.ada.groups.add(active, alumni, other)  # in two groups: one in each, and neither twice
+        self.ben.groups.add(active)
+        self.cy.groups.add(active)
+        self.cy.is_active = False  # a deactivated account counts nowhere
+        self.cy.save()
+        for day, people in ((when(2025, 10, 1), 10), (when(2026, 3, 1), 12)):
+            MemberCount.objects.create(day=day.date(), role='active', people=people)
+        MemberCount.objects.create(day=when(2026, 3, 1).date(), role='away', people=99)  # kept, never drawn
+        answer = self.answer('members', per='year')
+        self.assertEqual(self.figures(answer), {'Active': [None, 12, 2], 'Associate': [None, None, 0],
+                                                'Alumni': [None, None, 1]})
+        # A year read as it stood has no count of today's.
+        self.assertEqual(self.figures(self.answer('members', per='year', past=True))['Active'], [None, 12, None])
+        self.assertEqual(self.answer('members').labels[-1], 'A26 so far')
+
+    def test_keeping_a_day_s_count_twice_keeps_one(self):
+        self.ada.groups.add(Group.objects.create(name='Associate'))
+        day = when(2026, 10, 2).date()
+        MemberCount.keep(day)
+        self.ben.groups.add(Group.objects.get(name='Associate'))
+        MemberCount.keep(day)
+        self.assertEqual(list(MemberCount.objects.filter(people__gt=0).values_list('role', 'people')), [('associate', 2)])
+        self.assertEqual(MemberCount.objects.count(), 6)
+
+    def test_trainings_are_people_sessions_or_the_ones_revoked_by_type(self):
+        lift, truss = (TrainingType.objects.create(name=name, description='Invented') for name in ('Lift', 'Truss'))
+
+        def session(kind, day, *people):
+            held = Training.objects.create(training_type=kind, date=day.date(), recorded_by=self.ada)
+            return [Trainee.objects.create(training=held, person=person) for person in people]
+        session(lift, when(2025, 10, 1), self.ada, self.ben, self.cy)
+        session(lift, when(2025, 11, 1), self.ada)
+        gone, back = session(truss, when(2025, 12, 1), self.ben, self.cy)
+        gone.revoke(self.ada, 'Invented reason')
+        Trainee.objects.filter(pk=gone.pk).update(revoked_on=when(2026, 9, 1))
+        back.revoke(self.ada, 'Invented reason')
+        back.restore(self.ada, 'Invented reason')
+        self.assertEqual(self.figures(self.answer('trainings')),
+                         {'Lift': [0, 4, 0], 'Truss': [0, 2, 0], 'People a session': [None, 2.0, None]})
+        self.assertEqual(self.figures(self.answer('trainings', trained='sessions')), {'Lift': [0, 2, 0], 'Truss': [0, 1, 0]})
+        self.assertEqual(self.figures(self.answer('trainings', trained='revoked')), {'Truss': [0, 0, 1]})
 
     def test_someone_worked_with_hours_or_a_check_in_and_counts_once(self):
         CrewAttendanceRecord.objects.create(event=self.film, user=self.cy)

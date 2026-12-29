@@ -65,6 +65,8 @@ HIDE, ONLY, AS = 'hide-', 'only-', 'as-'
 BETWEEN, NO_PART, SHARE = '|', 'none', 'percent'
 #: A chart's Show menu has at least this many parts, and names at most this many, the biggest.
 FEWEST_PARTS, MOST_PARTS = 3, 60
+#: What a tile counts, where a report lists them (``tile``).
+EVENTS, CLIENTS, NEW_CLIENTS = 'events', 'clients', 'new-clients'
 #: The groups too small to name, added up.
 OTHER = 'Other'
 #: LNL's fee on sub-rentals, which belongs to no service.
@@ -202,7 +204,7 @@ class Answer:
     @property
     def height(self):
         """The class that makes room for every row, or '' for the usual height."""
-        rows = len(self.labels) if self.shape in (HEAT, BARS) else 0
+        rows = len(self.labels) if self.shape == BARS else 0  # a heatmap's box is sized by its rows (analytics.js)
         return 'is-tallest' if rows > VERY_MANY_ROWS else 'is-tall' if rows > MANY_ROWS else ''
 
     def rows(self):
@@ -417,6 +419,8 @@ PER = Choice('per', 'Per', (('term', 'Term'), ('year', 'Fiscal year')))
 FEE = Choice('fee', 'Service value', (('with', 'With rental fee'), ('without', 'Without rental fee')))
 #: Every tab can be narrowed to events SGA funds, or to the rest.
 FUNDING = Choice('funding', 'Funding', (('all', 'Any'), ('funded', 'SGA-funded'), ('other', 'Not SGA-funded')))
+#: Whether the Clients report lists every client or only the ones new in its last year.
+WHICH = Choice('which', 'Show', (('all', 'Every client'), ('new', 'New in the last year')))
 
 
 def asked(request, narrows=False):
@@ -800,8 +804,8 @@ def own_client_warning():
     fund says, and its events are a student organization's or a department's on every page. '' when one is."""
     if Organization.objects.filter(category__counts_as=ClientCategory.CountsAs.INTERNAL).exists():
         return ''
-    return ("No client is in a category that counts as LNL's own, so events for the club's own client count as another "
-            "client's. Set its category to LNL itself on the client's page.")
+    return ("LNL's own events are counted as a student organization's or a department's here, because no client's "
+            "category counts as LNL itself. Open LNL's client page and set its category to one that does.")
 
 
 def not_choices(picks, selects):
@@ -817,7 +821,11 @@ def not_choices(picks, selects):
     return found
 
 
-def tile(ask, label, now, then, kind=Column.NUMBER):
-    """A figure of this fiscal year so far, with the one of the same days of last year (``then``, if any) under it."""
-    return Stat('%s, %s' % (label, ask.this_year.label), now,
+def tile(ask, label, now, then, kind=Column.NUMBER, leads=''):
+    """A figure of this fiscal year so far, with the one of the same days of last year (``then``, if any) under it.
+    ``leads`` says what it counts, where a report lists them: ``EVENTS``, ``CLIENTS`` or ``NEW_CLIENTS``. The page makes
+    the figure a link to that list, narrowed as the page is (``views._tile_links``)."""
+    stat = Stat('%s, %s' % (label, ask.this_year.label), now,
                 '%s in %s' % (intcomma(then), ask.last_year.label) if then is not None else '', kind=kind)
+    stat.leads = leads
+    return stat

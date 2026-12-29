@@ -247,6 +247,21 @@ class PageTests(PageShows, ViewTestCase):
         self.assertIsNone(crew['staying']['links'])
         self.assertIsNone(response.context['payload']['services']['links'])
 
+    def test_a_tile_leads_to_what_it_counts_narrowed_as_the_page_is(self):
+        fresh = new_client()
+        show('First Show', when(2026, 9, 25), fresh)
+        response = self.client.get(reverse('analytics:clients'), {'funding': 'other'})
+        tiles = {stat.label.split(',')[0]: stat for stat in response.context['tiles']}
+        self.assertEqual(tiles['New clients'].value, 1)
+        self.assertContains(response, '<a href="%s" title="List them">' % tiles['New clients'].url.replace('&', '&amp;'))
+        listed = self.client.get(tiles['New clients'].url).context['report'].sections[0].rows
+        self.assertEqual([row.cells['line'] for row in listed], [fresh.name])
+        self.assertIn('funding=other', tiles['Clients'].url)
+        self.assertNotIn('which', tiles['Clients'].url)
+        self.assertIsNone(tiles['Buildings'].url)  # nothing lists buildings
+        events = self.client.get(reverse('analytics:charts')).context['tiles'][0]
+        self.assertEqual(len(self.client.get(events.url).context['report'].sections[0].rows), events.value)
+
     def test_it_says_which_choice_in_the_address_is_not_one(self):
         response = self.client.get(reverse('analytics:charts'), {'building': '99999', 'funding': 'fundded',
                                                                  'projection': 'w'})

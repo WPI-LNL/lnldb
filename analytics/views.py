@@ -21,7 +21,7 @@ from finance.models import money
 from finance.reports import csv_cell
 from finance.downloads import csv_response
 
-from . import charts, clients, crew, overview, services, timing
+from . import charts, clients, crew, overview, reports, services, timing
 from . import money as money_tab
 from .charts import FUNDING, TYPE, Select
 from .models import Milestone
@@ -103,6 +103,18 @@ def _event_links(kept, chart, answer, ask):
     found = [address + '?' + urlencode({**kept, 'from': first.isoformat(), 'to': last.isoformat()})
              if first <= ask.today else None for first, last in spans]
     return (found + [None] * len(answer.labels))[:len(answer.labels)]
+
+
+def _tile_links(tiles, kept, ask):
+    """The tiles, each one that counts something a report lists (``charts.tile``) with the address of that list, narrowed
+    as the page is (``kept``): this fiscal year's events, or the clients of the years the page covers."""
+    clients = reverse('analytics:report', args=['clients']) + '?' + reports.same_years(ask)
+    leads = {charts.EVENTS: reports.events_address(ask.this_year, **kept),
+             charts.CLIENTS: clients + '&' + urlencode(kept) if kept else clients,
+             charts.NEW_CLIENTS: clients + '&' + urlencode({**kept, charts.WHICH.name: 'new'})}
+    for stat in tiles:
+        stat.url = leads.get(stat.leads)
+    return tiles
 
 
 def _csv(chart, answer):
@@ -212,7 +224,7 @@ def page(request, key):
         'chart_tabs': ' '.join(reverse('analytics:' + ('charts' if name == 'overview' else name)) for name in TABS),
         'title': tab.TITLE,
         'cards': cards,
-        'tiles': tab.tiles(loaded, ask),
+        'tiles': _tile_links(tab.tiles(loaded, ask), listed, ask),
         'notes': (*tab.NOTES, charts.ONLY_VISIBLE_NOTE) if charts.only_visible(ask) else tab.NOTES,
         'selects': selects,
         'more': more,

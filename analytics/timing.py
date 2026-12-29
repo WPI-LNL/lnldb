@@ -94,12 +94,12 @@ def _notice(event):
 
 
 def notice(work, ask):
-    """How far ahead events were asked for, each year. The bands are a scale, so they are shades of one color, the
-    shortest notice the strongest."""
+    """How far ahead events were asked for, each year. Each band has a color of its own: five shades of one color
+    couldn't be told apart in dark mode."""
     counts = Counter()
     for item in in_years(work, ask):
         counts[fiscal_year_for(item.day), _notice(item.event)] += 1
-    names = [(words, SHADES[-1 - index]) for index, (words, _) in enumerate(NOTICE)] + [(ENTERED_AFTER, GRAY)]
+    names = [(words, COLORS[index]) for index, (words, _) in enumerate(NOTICE)] + [(ENTERED_AFTER, GRAY)]
     return Answer(year_labels(ask), [Series(name, [counts[year, name] for year in ask.years], color) for name, color in names],
                   'Fiscal year', shape=STACKED, spans=year_spans(ask),
                   covers='Events held, by how long before they started they were put in.')
@@ -157,7 +157,7 @@ def tiles(work, ask):
         return percent(sum(1 for days in known if days < SHORT), len(known)) if known else None
     before = short(then)
     return [
-        tile(ask, 'Events', len(now), len(then)),
+        tile(ask, 'Events', len(now), len(then), leads=charts.EVENTS),
         tile(ask, 'Under two weeks ahead', short(now), '%s%%' % before if before is not None else None, kind=Column.PERCENT),
         tile(ask, 'Most at once', at_once(now)[0], at_once(then)[0]),
     ]

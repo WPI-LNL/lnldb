@@ -222,9 +222,13 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
 .lnl-bulk-checkin input[name="id"] { letter-spacing: .2em; }
 
 /* Analytics: the box a chart is drawn in, the line under it saying what it counts, and the figures folded under that. */
-.lnl-chart { position: relative; height: 20rem; }
-.lnl-chart.is-tall { height: 30rem; }
-.lnl-chart.is-tallest { height: 60rem; }
+/* Two cards side by side are the same height, so the chart of the shorter one grows to fill its card and nothing is left
+   empty under it. The canvas is laid over its box: the box's height is the stylesheet's, never what was drawn last. */
+.card-body:has(> .lnl-chart) { display: flex; flex-direction: column; }
+.lnl-chart { position: relative; height: 20rem; flex: 1 0 20rem; }
+.lnl-chart.is-tall { height: 30rem; flex-basis: 30rem; }
+.lnl-chart.is-tallest { height: 60rem; flex-basis: 60rem; }
+.lnl-chart > canvas { position: absolute; inset: 0; }
 /* On a phone a chart's menus and the page's sit two to a line, each under its label. */
 @media screen and (max-width: 575.98px) {
     .lnl-chart-menus { gap: .5rem .75rem; }
@@ -233,7 +237,8 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
 }
 /* While a choice's page (analytics.js) or a calendar's events are on their way, what they replace fades, after a moment so a quick one never does. */
 :is(.content, .lnl-calendar)[aria-busy="true"] { opacity: .55; transition: opacity .15s linear .2s; }
-.lnl-chart-covers { margin: .5rem 0; font-size: var(--lnl-fs-caption); color: var(--bs-secondary-color); }
+/* The line under a chart is small type, so the site's 75ch reading width left it a third of a wide chart. */
+.content .lnl-chart-covers { max-width: 110ch; margin: .5rem 0; font-size: var(--lnl-fs-caption); color: var(--bs-secondary-color); }
 .lnl-figures > summary { cursor: pointer; color: var(--bs-link-color); }
 /* The menus used less often, on a line of their own under the rest. */
 .lnl-more-filters { flex-basis: 100%; }

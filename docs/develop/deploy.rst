@@ -288,6 +288,10 @@ ended (the server restarted) is marked as failed too, with "Did not finish."
        (``manage.py billing_digest``)
      - Monday at 8 AM
      - ``finance/jobs.py``
+   * - ``count-members``
+     - Keeps how many people each membership group has that day, for the Members chart on analytics' Crew tab
+     - Monday at 3 AM
+     - ``analytics/jobs.py``
    * - ``remind-physical-temp-ids``
      - Reminds whoever has a physical temp ID the set number of days after its request ended, and again every that many
        days until it's back

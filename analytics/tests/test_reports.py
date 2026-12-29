@@ -88,10 +88,10 @@ class WorkSplitTests(Catalog, TestCase):
         self.assertNotIn('Departments and outside clients', rows)
 
     def test_it_warns_until_a_client_counts_as_lnls_own(self):
-        self.assertIn("counts as LNL's own", self.report.warnings[-1])
+        self.assertIn("counts as LNL itself", self.report.warnings[-1])
         OrgFactory.create(name='The Club', category=ClientCategory.objects.get(counts_as='internal'))
         report = work_split(Period.for_fiscal_year(2026, TODAY), TODAY)
-        self.assertFalse([warning for warning in report.warnings if "counts as LNL's own" in warning])
+        self.assertFalse([warning for warning in report.warnings if "counts as LNL itself" in warning])
 
     def test_who_the_work_was_for(self):
         rows = {row.cells['group']: row.cells for row in self.table('Who the work was for').rows}

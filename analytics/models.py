@@ -1,5 +1,5 @@
 """What analytics keeps in the database: its two permissions, the days marked on its charts, what charges are for, what
-an hour of a volunteer's work is valued at, and the reports somebody chose to keep as they stood.
+an hour of a volunteer's work is valued at, how many members each group had on a day, and the reports somebody chose to keep as they stood.
 
 A **charge** is anything on an event or a bill that isn't a service or an extra: a sub-rental, a one-off charge, a charge on
 a multi-bill, a priced line of a pull list. ``ChargeRule`` rows say what each is for, worked out whenever a page needs it
@@ -9,11 +9,13 @@ import re
 
 import reversion
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 
 from finance.kept import KeptCopy
+from helpers.challenges import MEMBER_ROLES, still_here, with_role
 
 
 class Analytics(models.Model):
@@ -225,3 +227,35 @@ class HourValue(models.Model):
 
     def __str__(self):
         return '%s from %s' % (self.hourly, self.day)
+
+
+@reversion.register()
+class MemberCount(models.Model):
+    """How many people were in a membership group on a day, for the Crew tab's Members chart. Nothing else keeps who
+    was Active in a past term. A scheduled job adds a day's rows each Monday (``analytics/jobs.py``), and an earlier term
+    can be typed in the admin from the club's own records."""
+    ROLES = tuple((role.value, role.label) for role in MEMBER_ROLES)
+
+    day = models.DateField(help_text="The day they were counted. A term shows the last count in it.")
+    role = models.CharField(max_length=30, choices=ROLES, verbose_name="group")
+    people = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ('day', 'role')
+        unique_together = ('day', 'role')
+
+    def __str__(self):
+        return '%d %s on %s' % (self.people, self.get_role_display(), self.day)
+
+    @staticmethod
+    def now():
+        """How many people are in each membership group today, by role. A deactivated account counts in none."""
+        return dict(get_user_model().objects.filter(still_here(), with_role(*MEMBER_ROLES)).order_by()
+                    .values_list('groups__roles__role').annotate(models.Count('pk', distinct=True)))
+
+    @classmethod
+    def keep(cls, day):
+        """Keep today's counts as ``day``'s, over any already kept for it."""
+        counts = cls.now()
+        for role in MEMBER_ROLES:
+            cls.objects.update_or_create(day=day, role=role, defaults={'people': counts.get(role, 0)})

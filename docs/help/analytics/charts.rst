@@ -161,7 +161,11 @@ Nobody is named here.
 - **How the work is shared** has how many people did a little and how many did a lot.
 - **Who stays** follows the people who started each year: the share of them who worked again one, two or more years on.
 - **New people** has how many worked, and were crew chief, for the first time.
+- **Members** has how many people were Active, Associate and Alumni at the last count in each term, and today. The
+  site counts them each Monday. An officer can type in an older term's in the admin, under *Member counts*.
 - **Events with a crew chief** shows how many events had one and how many had none.
+- **Trainings** has the people trained each year, by type. Under *Count* you can see the sessions held or the
+  trainings revoked.
 - **Projectionist training** shows how many Projectionist in Training levels were passed each year, by level.
 - **Crew chief reports** shows how many are written and how many are missing.
 

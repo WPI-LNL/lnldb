@@ -173,7 +173,8 @@ two weeks ahead, and the most running at once.
 The Clients tab
 ---------------
 
-``/db/analytics/clients/``. The tiles are clients, new clients and buildings.
+``/db/analytics/clients/``. The tiles are clients, new clients and buildings. *New clients* is a link to the Clients
+report showing only those (``?which=new``), so the figure's clients are one press away.
 
 - **New and returning clients.** A client is new in the fiscal year of its first event on file, as the one billed or as
   a client on it, in any year (``clients.first_years``). LNL's own events are left out.
@@ -303,12 +304,28 @@ the chart says so and the report has no such table. No figure for an hour is wri
 they were passed in and their level, in the levels' own order. The Crew report has them as a table. It is the
 one thing analytics reads from projection. The menus at the top don't narrow it, since a level isn't an event's.
 
+*Members* is how many people the Active, Associate and Alumni groups had in each term or fiscal year. Nothing else keeps
+who was in a group in the past, so analytics keeps the counts itself (``analytics.models.MemberCount``: a day, a group by
+its role, and a number). The ``count-members`` job adds a day's rows each Monday, for every membership role, and a term
+shows the last count in it. The term that is on shows today's, counted as the page is drawn
+(``MemberCount.now``: ``with_role`` and ``still_here``, so a deactivated account counts nowhere). A term from before the
+job started has no figure until somebody types one in the admin, under *Member counts*, from the club's own records.
+The groups overlap, so they are lines.
+
+*Trainings* reads ``members.models.Trainee``, the people recorded in training sessions, by the session's type and
+fiscal year. *Count* is the people trained (with the people a session in the table), the sessions held, or the
+trainings revoked, which go by the year they were revoked. One restored since is no longer revoked, and one revoked in
+the admin with no date can't be placed, so neither is counted. Workshops are gone from the site: a training session is
+what there is to count.
+
 - **Crew-hours by term.** By department, or how many people worked (hours or a check-in). *General* is hours under no
   department. *Per* is the term or the fiscal year.
 - **How the work is shared.** People by how many hours they worked that year, and the share the busiest ten did.
 - **Who stays.** A heatmap: of the people whose first hours on file were in each year, the share who worked again in
   each year after. It follows at least six years, whatever *Years* says.
 - **New people.** Who worked, and who was crew chief, for the first time on file.
+- **Members.** Active, Associate and Alumni at the last count in each term or fiscal year, and today.
+- **Trainings.** People trained, sessions held or trainings revoked each fiscal year, by type.
 - **Events with a crew chief.** Events held, of kinds that need crew, with a crew chief and without.
 - **Crew chief reports.** Written and missing, by ``events.reports.duties``, the rule the Hall of Shame reads.
 
@@ -388,6 +405,15 @@ in no category, events held that needed crew and have nobody's hours in, rows of
 equipment types with no purchase price, and, for whoever may see events' billing, bills below zero. Each is put right by
 a person, where its link leads. It also warns, as every tab, the split report and *Events* do, while no client is in a
 category that counts as LNL's own (``charts.own_client_warning``).
+
+A tile that counts something a report lists is a link to that list, narrowed as the page is (``charts.tile``'s
+``leads`` and ``views._tile_links``): *Events* to the Events report for this fiscal year so far, *Clients* to the Clients
+report, and *New clients* to the Clients report with *Show* on *New in the last year*. The Clients report takes the
+menus that narrow a tab, as Events does, so its rows are the ones the tile counted. A tile of money, of buildings or of
+people leads nowhere: no report lists those, and the Crew tab names nobody.
+
+A heatmap's cells are the same size on every chart. ``analytics.js`` (``fit``) makes its box as tall as its rows need
+and no wider than its columns do, so the stylesheet's chart heights are for the other shapes.
 
 A choice in the address that isn't one (a mistyped or outdated link) shows what the page opens on. A tab says so at the
 top (``charts.not_choices``), as does *Events* for the menus it shares with the tabs. The other reports say so only of

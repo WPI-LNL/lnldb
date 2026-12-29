@@ -6,6 +6,9 @@ nobody. **Hours count** on an event whose kind counts toward activation (``count
 plus ``SETUP_AND_STRIKE``: it is in no figure here, because one typed wrong can bend a whole year. **What the hours
 are worth** is each row's hours at the hourly value in effect on its day (``HourValue``, typed in the admin).
 **Projectionist training** is the PIT levels passed (``projection.models.PitInstance``) that still stand.
+**Members** is how many people each membership group had when last counted (``MemberCount``), and **Trainings** the people
+recorded in training sessions (``members.models.Trainee``). The menus at the top narrow neither, since neither is an
+event's.
 """
 import bisect
 import datetime
@@ -13,7 +16,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.db.models import Exists, Min, OuterRef
+from django.db.models import Exists, Min, OuterRef, Q
 from django.utils import timezone
 from django.utils.functional import cached_property
 
@@ -22,12 +25,14 @@ from events.reports import duties
 from events.states import WENT_AHEAD
 from finance.models import ZERO, fiscal_year_bounds, fiscal_year_for, money, started_between
 from finance.reports import percent, plural, short_year
+from helpers.challenges import Role
+from members.models import Trainee, Training
 from projection.models import PitInstance
 
 from .charts import (COLORS, COUNT, GRAY, HEAT, LINES, MONEY, MOST, NO_TERM, PER, SHADES, STACKED, YEARS, Answer, Chart, Choice,
                      Series, columns, day_of, drop_empty_no_term, during, is_narrowed, narrowing, picked, tile, with_other,
                      year_labels, year_spans)
-from .models import HourValue
+from .models import HourValue, MemberCount
 
 TITLE = 'Crew'
 #: Hours allowed beyond an event's length for setting up and striking: three days. Twelve hours left out ordinary build
@@ -42,6 +47,9 @@ FOLLOWED = 6
 COUNTED = Choice('crew', 'Count', (('hours', 'Crew-hours'), ('people', 'People who worked'),
                                    ('worth', 'What the hours are worth')))
 GENERAL, OTHER = 'General', 'Other'
+#: The membership groups the Members chart draws, by role. The counts of the others are kept too.
+MEMBERS = (Role.ACTIVE, Role.ASSOCIATE, Role.ALUMNI)
+TRAINED = Choice('trained', 'Count', (('people', 'People trained'), ('sessions', 'Sessions held'), ('revoked', 'Revoked')))
 #: How the figures here and in the Crew report are worked out.
 COUNTING_NOTES = (
     "Hours count on an event whose kind counts toward activation, even one that was called off after people had worked. "
@@ -74,6 +82,14 @@ class CheckedIn:
     """Someone who checked in to an event, and its day."""
     person: int
     day: datetime.date
+
+
+@dataclass
+class Counted:
+    """How many people a membership group had on a day."""
+    day: datetime.date
+    role: str
+    people: int
 
 
 class Crew:
@@ -149,6 +165,25 @@ class Crew:
         """``(the day a PIT level was passed, the level's name, its place)``."""
         return list(PitInstance.objects.filter(valid=True, created_on__range=(self.first, self.ask.today)).order_by()
                     .values_list('created_on', 'pit_level__name_long', 'pit_level__ordering'))
+
+    @cached_property
+    def members(self):
+        """A ``Counted`` for each count kept of the groups in ``MEMBERS``, oldest first, and then today's."""
+        kept = [Counted(*row) for row in MemberCount.objects.filter(
+            day__range=(self.first, self.ask.today), role__in=MEMBERS).order_by('day').values_list('day', 'role', 'people')]
+        if not self.ask.past:
+            now = MemberCount.now()
+            kept += [Counted(self.ask.today, role, now.get(role, 0)) for role in MEMBERS]
+        return kept
+
+    @cached_property
+    def trainees(self):
+        """``(the session, its day, its type's name, when it was revoked or None)`` for each person recorded in a
+        training session in these years, and each one revoked whenever the session was."""
+        # The sessions are asked for by themselves: test_dates takes a field named date behind a relation for a date lookup.
+        held = Training.objects.filter(date__range=(self.first, self.ask.today)).order_by()
+        return list(Trainee.objects.filter(Q(training__in=held) | Q(revoked=True))
+                    .order_by().values_list('training', 'training__date', 'training__training_type__name', 'revoked_on'))
 
     def worth(self, row):
         """What a row of hours is worth at the value in effect on its day, or the first one for a day before any."""
@@ -396,6 +431,60 @@ def training(crew, ask):
                          + _not_narrowed(ask))
 
 
+def members(crew, ask):
+    """How many people each membership group had in each term or fiscal year: the last count in it."""
+    labels, spans, column = columns(ask)
+    found = {role: [None] * len(labels) for role in MEMBERS}
+    for each in crew.members:  # oldest first, so the last count of a term is the one left
+        if column(each) is not None:
+            found[each.role][column(each)] = each.people
+    series = [Series(role.label, found[role], color) for role, color in zip(MEMBERS, COLORS)]
+    labels = drop_empty_no_term(ask, labels, series)
+    return Answer(labels, series, PER.words(ask), shape=LINES, muted=(NO_TERM,), spans=spans, empty='No counts',
+                  missing='Not counted',
+                  covers='People in each group at the last count in the %s, and today. Counted each Monday; older ones '
+                         'are typed in the admin under Member counts. Someone in two groups counts in both.'
+                         % PER.words(ask).lower())
+
+
+def trainings(crew, ask):
+    """Training by type each fiscal year: the people recorded in sessions, the sessions, or the trainings revoked."""
+    what = TRAINED.of(ask)
+    people, sessions, revoked, held = Counter(), Counter(), Counter(), set()
+    for session, day, name, revoked_on in crew.trainees:
+        people[fiscal_year_for(day), name] += 1
+        if session not in held:
+            held.add(session)
+            sessions[fiscal_year_for(day), name] += 1
+        if revoked_on:
+            revoked[fiscal_year_for(day_of(revoked_on)), name] += 1
+    counts = {'people': people, 'sessions': sessions, 'revoked': revoked}[what]
+    totals = Counter()
+    for (year, name), number in counts.items():
+        if year in ask.years:
+            totals[name] += number
+    ranked = sorted(totals, key=lambda name: (-totals[name], name))
+    kept, rest, colors = picked(ask, 'trainings', ranked)
+    series = [Series(name, [counts[year, name] for year in ask.years], colors[name]) for name in kept]
+    if rest:
+        series.append(Series(OTHER, [sum(counts[year, name] for name in rest) for year in ask.years], colors[OTHER]))
+    if what == 'people':
+        in_year = [(sum(people[year, name] for name in ranked), sum(sessions[year, name] for name in ranked))
+                   for year in ask.years]
+        series.append(Series('People a session', [round(came / ran, 1) if ran else None for came, ran in in_year], GRAY,
+                             drawn=False))
+    covers = {
+        'people': 'People recorded in a training session, by type and the year of the session. One revoked since still '
+                  'counts.',
+        'sessions': 'Training sessions with anyone recorded in them, by type.',
+        'revoked': 'Trainings revoked, by type and the year they were revoked. One restored since, or revoked with no '
+                   'date, is left out.',
+    }[what]
+    return Answer(year_labels(ask), series, 'Fiscal year', shape=STACKED, empty='No training on file', missing='No sessions',
+                  title='Trainings: %s' % TRAINED.words(ask).lower(), parts=(('Type', with_other(ranked)),), spans=year_spans(ask),
+                  covers=covers + _not_narrowed(ask))
+
+
 #: Every chart on the tab, in the order the page shows them.
 CHARTS = (
     Chart('crew-hours', 'Crew-hours by term', by_term, lambda ask: [COUNTED.select(ask), PER.select(ask)], wide=True,
@@ -403,7 +492,9 @@ CHARTS = (
     Chart('sharing', 'How the work is shared', sharing, all_years=True),
     Chart('staying', 'Who stays', staying, all_years=True, events=False),
     Chart('newcomers', 'New people', newcomers, all_years=True, events=False),
+    Chart('members', 'Members', members, lambda ask: [PER.select(ask)], all_years=True, events=False),
     Chart('chiefs', 'Events with a crew chief', covered, all_years=True),
+    Chart('trainings', 'Trainings', trainings, lambda ask: [TRAINED.select(ask)], all_years=True, events=False),
     Chart('training', 'Projectionist training', training, all_years=True, events=False),
     Chart('reports', 'Crew chief reports', written, all_years=True),
 )

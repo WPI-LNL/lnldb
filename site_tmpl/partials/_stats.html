@@ -1,11 +1,11 @@
-{# A row of stat tiles from finance.reports.Stat rows. Takes "stats". Finance's and analytics' reports and the analytics charts draw their tiles with it. #}
+{# A row of stat tiles from finance.reports.Stat rows. Takes "stats". Finance's and analytics' reports and the analytics charts draw their tiles with it. A stat with a "url" is a link to what it counts. #}
 {% load finance_extras humanize %}
 <div class="lnl-stats">
     {% for stat in stats %}
         <div class="lnl-stat">
             <div class="lnl-stat-label">{{ stat.label }}</div>
             <div class="lnl-stat-value {{ stat.tone }}">
-                {% if stat.value.is_unknown %}<span class="fin-unknown" title="Not known yet">?</span>{% elif stat.value is None %}<span class="lnl-na" title="Does not apply here">&mdash;</span>{% elif stat.kind == 'money' %}{{ stat.value|money }}{% elif stat.kind == 'percent' %}{{ stat.value }}%{% elif stat.kind == 'number' %}{{ stat.value|intcomma }}{% else %}{{ stat.value }}{% endif %}
+                {% if stat.url %}<a href="{{ stat.url }}" title="List them">{% endif %}{% if stat.value.is_unknown %}<span class="fin-unknown" title="Not known yet">?</span>{% elif stat.value is None %}<span class="lnl-na" title="Does not apply here">&mdash;</span>{% elif stat.kind == 'money' %}{{ stat.value|money }}{% elif stat.kind == 'percent' %}{{ stat.value }}%{% elif stat.kind == 'number' %}{{ stat.value|intcomma }}{% else %}{{ stat.value }}{% endif %}{% if stat.url %}</a>{% endif %}
             </div>
             {% if stat.sub %}<div class="lnl-stat-sub">{{ stat.sub }}</div>{% endif %}
         </div>

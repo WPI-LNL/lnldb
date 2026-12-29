@@ -14,7 +14,7 @@ from finance.models import fiscal_year_for, started_between
 from finance.reports import short_year
 
 from . import charts
-from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, GRAY, HEAT, LINES, NO_TERM, PER, STACKED, YEARS, Answer, Chart,
+from .charts import (BARS, CLIENTS, COLORS, COUNT, COUNTED_NOTE, GRAY, HEAT, LINES, NEW_CLIENTS, NO_TERM, PER, STACKED, YEARS, Answer, Chart,
                      Choice, Series, columns, day_of, drop_empty_no_term, during, in_years, narrowing, none_seen,
                      only_visible, served, span, tile, year_labels, year_spans)
 from .crew import hours_on
@@ -244,4 +244,5 @@ def tiles(work, ask):
         clients = {item.client.pk for item in served(held)}
         figures.append((len(clients), sum(1 for pk in clients if first.get(pk) == year),
                         len({building_of(item) for item in held} - {NO_BUILDING})))
-    return [tile(ask, label, now, then) for label, now, then in zip(('Clients', 'New clients', 'Buildings'), *figures)]
+    return [tile(ask, label, now, then, leads=leads) for label, leads, now, then in zip(
+        ('Clients', 'New clients', 'Buildings'), (CLIENTS, NEW_CLIENTS, ''), *figures)]
