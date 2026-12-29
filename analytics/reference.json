@@ -1,0 +1,560 @@
+[
+ {
+  "model": "analytics.chargekind",
+  "key": [
+   "name"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "name": "Sub-rentals",
+    "order": 10,
+    "takes_equipment": true,
+    "purpose": "hired"
+   },
+   {
+    "name": "Rental transport",
+    "order": 20,
+    "takes_equipment": true,
+    "purpose": ""
+   },
+   {
+    "name": "LNL's rental fee",
+    "order": 30,
+    "takes_equipment": false,
+    "purpose": "rental-fee"
+   },
+   {
+    "name": "LNL's gear rented out",
+    "order": 40,
+    "takes_equipment": true,
+    "purpose": "own-gear"
+   },
+   {
+    "name": "Fee or surcharge",
+    "order": 50,
+    "takes_equipment": false,
+    "purpose": ""
+   },
+   {
+    "name": "Discount or credit",
+    "order": 60,
+    "takes_equipment": false,
+    "purpose": ""
+   },
+   {
+    "name": "Film rights",
+    "order": 70,
+    "takes_equipment": false,
+    "purpose": ""
+   },
+   {
+    "name": "Not placed",
+    "order": 80,
+    "takes_equipment": false,
+    "purpose": "unknown"
+   }
+  ]
+ },
+ {
+  "model": "analytics.equipmenttype",
+  "key": [
+   "name"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "name": "Video wall",
+    "order": 10,
+    "purpose": "",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   },
+   {
+    "name": "Staging",
+    "order": 20,
+    "purpose": "",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   },
+   {
+    "name": "Projector and screen",
+    "order": 30,
+    "purpose": "",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   },
+   {
+    "name": "Lighting",
+    "order": 40,
+    "purpose": "",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": [
+     [
+      "Power and cable"
+     ]
+    ]
+   },
+   {
+    "name": "Wireless mics and IEMs",
+    "order": 50,
+    "purpose": "",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   },
+   {
+    "name": "Sound and backline",
+    "order": 60,
+    "purpose": "",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   },
+   {
+    "name": "Rigging, truss and drape",
+    "order": 70,
+    "purpose": "",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   },
+   {
+    "name": "Video switching",
+    "order": 80,
+    "purpose": "",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   },
+   {
+    "name": "Power and cable",
+    "order": 90,
+    "purpose": "",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   },
+   {
+    "name": "Tents",
+    "order": 100,
+    "purpose": "",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   },
+   {
+    "name": "Captioning",
+    "order": 110,
+    "purpose": "",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   },
+   {
+    "name": "Computer",
+    "order": 120,
+    "purpose": "",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   },
+   {
+    "name": "Production by the day",
+    "order": 130,
+    "purpose": "",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   },
+   {
+    "name": "Transport",
+    "order": 140,
+    "purpose": "",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   },
+   {
+    "name": "Mixed package",
+    "order": 150,
+    "purpose": "mixed",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   },
+   {
+    "name": "Not placed",
+    "order": 160,
+    "purpose": "unknown",
+    "replace_percent": 100,
+    "notes": "",
+    "goes_with": []
+   }
+  ]
+ },
+ {
+  "model": "analytics.chargerule",
+  "key": [
+   "order"
+  ],
+  "tier": "everywhere",
+  "note": "A rule has no name, so it is found by its order. Renumbering the rules makes the load add them again.",
+  "rows": [
+   {
+    "order": 10,
+    "active": true,
+    "pattern": "rental (fee|surcharge)",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": [
+     "LNL's rental fee"
+    ],
+    "equipment": null,
+    "is_word": false,
+    "notes": "LNL's own fee on hired gear, typed as a line before the fee was worked out for you"
+   },
+   {
+    "order": 20,
+    "active": true,
+    "pattern": "",
+    "event_pattern": "",
+    "source": "",
+    "credit": true,
+    "kind": [
+     "Discount or credit"
+    ],
+    "equipment": null,
+    "is_word": false,
+    "notes": "Any line below zero"
+   },
+   {
+    "order": 30,
+    "active": true,
+    "pattern": "equipment usage|technical production period",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": [
+     "LNL's gear rented out"
+    ],
+    "equipment": null,
+    "is_word": false,
+    "notes": "LNL's gear charged by the day to another group"
+   },
+   {
+    "order": 40,
+    "active": true,
+    "pattern": "rights|blu-ray|swank",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": [
+     "Film rights"
+    ],
+    "equipment": null,
+    "is_word": false,
+    "notes": "Showing rights and discs for a film"
+   },
+   {
+    "order": 50,
+    "active": true,
+    "pattern": "transport|transit|shipping",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": [
+     "Rental transport"
+    ],
+    "equipment": null,
+    "is_word": false,
+    "notes": "Getting hired gear to campus and back"
+   },
+   {
+    "order": 60,
+    "active": true,
+    "pattern": "",
+    "event_pattern": "",
+    "source": "rental",
+    "credit": false,
+    "kind": [
+     "Sub-rentals"
+    ],
+    "equipment": null,
+    "is_word": false,
+    "notes": "Every rental line is hired-in gear"
+   },
+   {
+    "order": 70,
+    "active": true,
+    "pattern": "rental|backline|caption|media player|tents",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": [
+     "Sub-rentals"
+    ],
+    "equipment": null,
+    "is_word": false,
+    "notes": "Hired gear typed as a one-off charge, before rental lines existed"
+   },
+   {
+    "order": 80,
+    "active": true,
+    "pattern": "surcharge|fee|late",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": [
+     "Fee or surcharge"
+    ],
+    "equipment": null,
+    "is_word": false,
+    "notes": "Late booking and other fees"
+   },
+   {
+    "order": 110,
+    "active": true,
+    "pattern": "transport|transit|shipping",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Transport"
+    ],
+    "is_word": false,
+    "notes": "A truck or shipping"
+   },
+   {
+    "order": 120,
+    "active": true,
+    "pattern": "caption",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Captioning"
+    ],
+    "is_word": false,
+    "notes": "Live captioning, hired as a service"
+   },
+   {
+    "order": 130,
+    "active": true,
+    "pattern": "equipment usage|technical production period|daily pricing",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Production by the day"
+    ],
+    "is_word": false,
+    "notes": "A whole production charged by the day"
+   },
+   {
+    "order": 140,
+    "active": true,
+    "pattern": "backline",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Sound and backline"
+    ],
+    "is_word": false,
+    "notes": "Band gear"
+   },
+   {
+    "order": 150,
+    "active": true,
+    "pattern": "touch screen",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Lighting"
+    ],
+    "is_word": false,
+    "notes": "A lighting console's touch screen"
+   },
+   {
+    "order": 160,
+    "active": true,
+    "pattern": "^(?=.*(rigging|truss))(?=.*for .*light)",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Rigging, truss and drape"
+    ],
+    "is_word": false,
+    "notes": "Truss hired to hang the lights from"
+   },
+   {
+    "order": 170,
+    "active": true,
+    "pattern": "macbook",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Computer"
+    ],
+    "is_word": false,
+    "notes": "A laptop to run playback"
+   },
+   {
+    "order": 210,
+    "active": true,
+    "pattern": "video wall|media player",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Video wall"
+    ],
+    "is_word": true,
+    "notes": "LED walls and their players"
+   },
+   {
+    "order": 220,
+    "active": true,
+    "pattern": "stage|staging|runway",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Staging"
+    ],
+    "is_word": true,
+    "notes": "Stage decks and runways"
+   },
+   {
+    "order": 230,
+    "active": true,
+    "pattern": "projector|screen|lasor",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Projector and screen"
+    ],
+    "is_word": true,
+    "notes": "Projectors and screens"
+   },
+   {
+    "order": 240,
+    "active": true,
+    "pattern": "light|lustr|gio|source 4|fader wing|moving spot|uplight|cmd_key|dmx|touch screen",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Lighting"
+    ],
+    "is_word": true,
+    "notes": "Fixtures, consoles and their parts"
+   },
+   {
+    "order": 250,
+    "active": true,
+    "pattern": "iem|ulx|wireless|headset mic|microphone|antenna",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Wireless mics and IEMs"
+    ],
+    "is_word": true,
+    "notes": "Radio mics and in-ear monitors"
+   },
+   {
+    "order": 260,
+    "active": true,
+    "pattern": "speaker|line array|sound|console|mixing|dm3|kw122|cable package|backline|ddj|usb di|xlr|mic stand|clear-com",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Sound and backline"
+    ],
+    "is_word": true,
+    "notes": "Speakers, desks and their cable"
+   },
+   {
+    "order": 270,
+    "active": true,
+    "pattern": "rigging|truss|drape|curtain",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Rigging, truss and drape"
+    ],
+    "is_word": true,
+    "notes": "Truss, motors, drape"
+   },
+   {
+    "order": 280,
+    "active": true,
+    "pattern": "switcher",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Video switching"
+    ],
+    "is_word": true,
+    "notes": "Video switchers"
+   },
+   {
+    "order": 290,
+    "active": true,
+    "pattern": "power|edison|powercon",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Power and cable"
+    ],
+    "is_word": true,
+    "notes": "Distribution and cable"
+   },
+   {
+    "order": 300,
+    "active": true,
+    "pattern": "tent",
+    "event_pattern": "",
+    "source": "",
+    "credit": false,
+    "kind": null,
+    "equipment": [
+     "Tents"
+    ],
+    "is_word": true,
+    "notes": "Tents"
+   }
+  ]
+ }
+]

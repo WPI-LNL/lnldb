@@ -1,0 +1,1263 @@
+[
+ {
+  "model": "finance.spendcategory",
+  "key": [
+   "slug"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "name": "Equipment - Capital",
+    "slug": "equipment_capital",
+    "sort_order": 0,
+    "is_active": true,
+    "color": "#E15759",
+    "description": "Gear expensive enough to be carried as an asset rather than written off in the year it was bought.",
+    "is_event_passthrough": false
+   },
+   {
+    "name": "Equipment - Non Capital",
+    "slug": "equipment_noncapital",
+    "sort_order": 1,
+    "is_active": true,
+    "color": "#FF9D9A",
+    "description": "Ordinary gear purchases: everything bought outright and expensed this year.",
+    "is_event_passthrough": false
+   },
+   {
+    "name": "Maintenance and Repair",
+    "slug": "repairs",
+    "sort_order": 2,
+    "is_active": true,
+    "color": "#F28E2B",
+    "description": "Putting existing gear back into service, and the servicing that keeps it there.",
+    "is_event_passthrough": false
+   },
+   {
+    "name": "Consumables",
+    "slug": "consumables",
+    "sort_order": 3,
+    "is_active": true,
+    "color": "#4E79A7",
+    "description": "Stock that gets used up: tape, gel, batteries, cable ties, lamps.",
+    "is_event_passthrough": false
+   },
+   {
+    "name": "Food",
+    "slug": "food",
+    "sort_order": 4,
+    "is_active": true,
+    "color": "#F1CE63",
+    "description": "",
+    "is_event_passthrough": false
+   },
+   {
+    "name": "Software and Subscriptions",
+    "slug": "software",
+    "sort_order": 5,
+    "is_active": true,
+    "color": "#59A14F",
+    "description": "Licences and anything billed on a recurring basis.",
+    "is_event_passthrough": false
+   },
+   {
+    "name": "Films Expenses",
+    "slug": "film_rights",
+    "sort_order": 6,
+    "is_active": true,
+    "color": "#B07AA1",
+    "description": "The cost of running a film: the rights, getting the print here and back again, and the popcorn and posters that go with it.",
+    "is_event_passthrough": false
+   },
+   {
+    "name": "Merch",
+    "slug": "merch",
+    "sort_order": 7,
+    "is_active": true,
+    "color": "#FABFD2",
+    "description": "Crew apparel and anything sold or given away.",
+    "is_event_passthrough": false
+   },
+   {
+    "name": "Club Operations",
+    "slug": "club_operations",
+    "sort_order": 8,
+    "is_active": true,
+    "color": "#79706E",
+    "description": "Running the club rather than running a show: printing, marketing, recruiting, internal events, gifts, travel, office supplies and the like.",
+    "is_event_passthrough": false
+   },
+   {
+    "name": "Safety and Inspections",
+    "slug": "safety",
+    "sort_order": 9,
+    "is_active": true,
+    "color": "#86BCB6",
+    "description": "Keeping people safe and proving it: PPE, first aid, and the chain motor and rigging inspections that have to happen on a schedule.",
+    "is_event_passthrough": false
+   },
+   {
+    "name": "Adjustments",
+    "slug": "adjustments",
+    "sort_order": 10,
+    "is_active": true,
+    "color": "#8CD17D",
+    "description": "Only for mis-billed lines and for making the books balance. Nothing was really bought, so anything filed here is a correction of something that was.",
+    "is_event_passthrough": false
+   },
+   {
+    "name": "Event - Sub-Rental",
+    "slug": "event_subrental",
+    "sort_order": 11,
+    "is_active": true,
+    "color": "#76B7B2",
+    "description": "Gear hired in for one show and charged straight on to that show. Filled in automatically when an expense names the event it was incurred for, because the linked event already says everything a category could.",
+    "is_event_passthrough": true
+   },
+   {
+    "name": "Event - Other",
+    "slug": "event_other",
+    "sort_order": 12,
+    "is_active": true,
+    "color": "#A0CBE8",
+    "description": "Use for costs billed to an event.",
+    "is_event_passthrough": false
+   }
+  ]
+ },
+ {
+  "model": "finance.partitioncode",
+  "key": [
+   "code"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "code": "226-AG",
+    "is_projection": false,
+    "crossing_requires_reason": false,
+    "worktag": "student_organization",
+    "notes": "Lens & Light Club — Event Production"
+   },
+   {
+    "code": "315-AG",
+    "is_projection": true,
+    "crossing_requires_reason": true,
+    "worktag": "student_organization",
+    "notes": "Projection"
+   }
+  ]
+ },
+ {
+  "model": "finance.fundsource",
+  "key": [
+   "slug"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "name": "SGA Funding Request",
+    "slug": "sga_fr",
+    "sort_order": 0,
+    "is_active": true,
+    "description": "Out-of-cycle SGA funding requests. LNL spends first and SGA reimburses what was actually spent, so the balance is negative until SGA pays.",
+    "workday_fund_codes": "",
+    "draws_on": "request",
+    "is_default": false,
+    "behaviour": "reimbursed",
+    "account": [
+     "226-AG"
+    ],
+    "workday_tracking_values": "SGA Funding Request"
+   },
+   {
+    "name": "SGA Budget",
+    "slug": "sga_budget",
+    "sort_order": 1,
+    "is_active": true,
+    "description": "The annual SGA budget. Deposited before the year's spending; whatever is unspent on June 30 goes back to SGA.",
+    "workday_fund_codes": "",
+    "draws_on": "budget",
+    "is_default": false,
+    "behaviour": "returns",
+    "account": [
+     "226-AG"
+    ],
+    "workday_tracking_values": "SGA Budget"
+   },
+   {
+    "name": "Legacy",
+    "slug": "legacy",
+    "sort_order": 2,
+    "is_active": true,
+    "description": "LNL's own money: event billing and everything else LNL earns. Carries forward from one year to the next.",
+    "workday_fund_codes": "220, 250, 500, 120",
+    "draws_on": "",
+    "is_default": true,
+    "behaviour": "carries",
+    "account": [
+     "226-AG"
+    ],
+    "workday_tracking_values": "Student Org Legacy Funds"
+   },
+   {
+    "name": "SGA Mandatory Transfer",
+    "slug": "sga_mandatory",
+    "sort_order": 3,
+    "is_active": true,
+    "description": "Projection's yearly SGA mandatory transfer into 315-AG. Deposited automatically, and carries forward.",
+    "workday_fund_codes": "",
+    "draws_on": "",
+    "is_default": false,
+    "behaviour": "carries",
+    "account": [
+     "315-AG"
+    ],
+    "workday_tracking_values": ""
+   }
+  ]
+ },
+ {
+  "model": "finance.revenuesource",
+  "key": [
+   "slug"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "name": "SGA Funding Request Reimbursement",
+    "slug": "sga_fr_reimbursement",
+    "sort_order": 0,
+    "is_active": true,
+    "description": "SGA paying back what LNL spent on a funding request -- actual spending, never the award. The memo quotes the request, e.g. F.26.86.",
+    "credits_fund": [
+     "sga_fr"
+    ]
+   },
+   {
+    "name": "SGA Budget",
+    "slug": "sga_baseline",
+    "sort_order": 1,
+    "is_active": true,
+    "description": "The annual SGA budget, deposited before the year's spending. Whatever is unspent on June 30 goes back to SGA.",
+    "credits_fund": [
+     "sga_budget"
+    ]
+   },
+   {
+    "name": "SGA Mandatory Transfer",
+    "slug": "sga_mandatory",
+    "sort_order": 2,
+    "is_active": true,
+    "description": "Projection's yearly allocation into 315-AG. It carries forward.",
+    "credits_fund": [
+     "sga_mandatory"
+    ]
+   },
+   {
+    "name": "Donations",
+    "slug": "donations",
+    "sort_order": 3,
+    "is_active": true,
+    "description": "",
+    "credits_fund": null
+   },
+   {
+    "name": "Asset Liquidation",
+    "slug": "asset_liquidation",
+    "sort_order": 4,
+    "is_active": true,
+    "description": "",
+    "credits_fund": null
+   },
+   {
+    "name": "Cash Sale and Deposits",
+    "slug": "cash_deposits",
+    "sort_order": 5,
+    "is_active": true,
+    "description": "",
+    "credits_fund": null
+   },
+   {
+    "name": "Other",
+    "slug": "other",
+    "sort_order": 6,
+    "is_active": true,
+    "description": "",
+    "credits_fund": null
+   }
+  ]
+ },
+ {
+  "model": "finance.suggestionrule",
+  "key": [
+   "match_field",
+   "pattern",
+   "spend_category"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Supplies",
+    "spend_category": [
+     "consumables"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Supplies - Office",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Supplies - Outreach and Events",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Supplies - Medical",
+    "spend_category": [
+     "safety"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Supplies - Personal Protection Equipment (PPE)",
+    "spend_category": [
+     "safety"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Audio Visual Equipment",
+    "spend_category": [
+     "equipment_noncapital"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Equipment - General",
+    "spend_category": [
+     "equipment_noncapital"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Equipment - Laboratory",
+    "spend_category": [
+     "equipment_noncapital"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Furniture & Fixtures",
+    "spend_category": [
+     "equipment_noncapital"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Hardware - Computers & Workstations",
+    "spend_category": [
+     "equipment_noncapital"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Hardware - Network & Security",
+    "spend_category": [
+     "equipment_noncapital"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Capital Equipment",
+    "spend_category": [
+     "equipment_capital"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Software",
+    "spend_category": [
+     "software"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Subscriptions & Memberships",
+    "spend_category": [
+     "software"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Maintenance - Equipment Repair",
+    "spend_category": [
+     "repairs"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Maintenance - Preventative - Equipment",
+    "spend_category": [
+     "repairs"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Hardware - Repairs & Maintenance",
+    "spend_category": [
+     "repairs"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Rent - Equipment",
+    "spend_category": [
+     "event_subrental"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Food",
+    "spend_category": [
+     "food"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Internal Service Chartwells Catering IDT",
+    "spend_category": [
+     "food"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Printing",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Printing IDT",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Postage & Shipping",
+    "spend_category": [
+     "film_rights"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Postage IDT",
+    "spend_category": [
+     "film_rights"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Uniform",
+    "spend_category": [
+     "merch"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Gifts",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Prizes & Awards",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Event Sponsorship",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "exact",
+    "pattern": "Hosted Events and Conferences by WPI",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 5,
+    "is_active": true,
+    "notes": "Workday spend category, matched exactly"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "70000",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Interdepartmental Transfers - IDT"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "71050",
+    "spend_category": [
+     "merch"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Uniform Expense"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "71100",
+    "spend_category": [
+     "consumables"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Supplies"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "71200",
+    "spend_category": [
+     "film_rights"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Postage & Shipping -- overwhelmingly film prints going back"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "71500",
+    "spend_category": [
+     "event_subrental"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Rent - Equipment"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "72000",
+    "spend_category": [
+     "software"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Subscriptions & Memberships"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "73100",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Travel"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "73200",
+    "spend_category": [
+     "food"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Food"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "73400",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Entertainment and Gifts"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "74100",
+    "spend_category": [
+     "repairs"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Repairs & Maintenance"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "74600",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Event Sponsorship"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "74800",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Other Expenses"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "74900",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Miscellaneous Fees"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "75000",
+    "spend_category": [
+     "safety"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Professional Services -- LNL buys its inspections under this account"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "79600",
+    "spend_category": [
+     "software"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "IT Hardware & Software"
+   },
+   {
+    "match_field": "ledger_account",
+    "match_mode": "starts",
+    "pattern": "79700",
+    "spend_category": [
+     "equipment_noncapital"
+    ],
+    "confidence": "high",
+    "priority": 10,
+    "is_active": true,
+    "notes": "Equipment Expense"
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "chain motor",
+    "spend_category": [
+     "safety"
+    ],
+    "confidence": "high",
+    "priority": 20,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "chain hoist",
+    "spend_category": [
+     "safety"
+    ],
+    "confidence": "high",
+    "priority": 20,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "inspection",
+    "spend_category": [
+     "safety"
+    ],
+    "confidence": "high",
+    "priority": 20,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "capital",
+    "spend_category": [
+     "equipment_capital"
+    ],
+    "confidence": "high",
+    "priority": 25,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "repair",
+    "spend_category": [
+     "repairs"
+    ],
+    "confidence": "high",
+    "priority": 30,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "maintenance",
+    "spend_category": [
+     "repairs"
+    ],
+    "confidence": "high",
+    "priority": 30,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "subscription",
+    "spend_category": [
+     "software"
+    ],
+    "confidence": "high",
+    "priority": 30,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "licen",
+    "spend_category": [
+     "software"
+    ],
+    "confidence": "high",
+    "priority": 30,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "shipping",
+    "spend_category": [
+     "film_rights"
+    ],
+    "confidence": "high",
+    "priority": 30,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "freight",
+    "spend_category": [
+     "film_rights"
+    ],
+    "confidence": "high",
+    "priority": 30,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "postage",
+    "spend_category": [
+     "film_rights"
+    ],
+    "confidence": "high",
+    "priority": 30,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "rental",
+    "spend_category": [
+     "event_subrental"
+    ],
+    "confidence": "high",
+    "priority": 30,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "catering",
+    "spend_category": [
+     "food"
+    ],
+    "confidence": "high",
+    "priority": 30,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "merch",
+    "spend_category": [
+     "merch"
+    ],
+    "confidence": "high",
+    "priority": 30,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "apparel",
+    "spend_category": [
+     "merch"
+    ],
+    "confidence": "high",
+    "priority": 30,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "safety",
+    "spend_category": [
+     "safety"
+    ],
+    "confidence": "high",
+    "priority": 30,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "marketing",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 35,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "advertis",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 35,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "gift",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 35,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "travel",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 35,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "hardware",
+    "spend_category": [
+     "equipment_noncapital"
+    ],
+    "confidence": "high",
+    "priority": 40,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "equipment",
+    "spend_category": [
+     "equipment_noncapital"
+    ],
+    "confidence": "high",
+    "priority": 45,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "supply",
+    "spend_category": [
+     "consumables"
+    ],
+    "confidence": "high",
+    "priority": 50,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "consumable",
+    "spend_category": [
+     "consumables"
+    ],
+    "confidence": "high",
+    "priority": 50,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "software",
+    "spend_category": [
+     "software"
+    ],
+    "confidence": "high",
+    "priority": 30,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "food",
+    "spend_category": [
+     "food"
+    ],
+    "confidence": "high",
+    "priority": 30,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "printing",
+    "spend_category": [
+     "club_operations"
+    ],
+    "confidence": "high",
+    "priority": 35,
+    "is_active": true,
+    "notes": ""
+   },
+   {
+    "match_field": "spend_category",
+    "match_mode": "contains",
+    "pattern": "supplies",
+    "spend_category": [
+     "consumables"
+    ],
+    "confidence": "high",
+    "priority": 50,
+    "is_active": true,
+    "notes": ""
+   }
+  ]
+ },
+ {
+  "model": "finance.workdayfund",
+  "key": [
+   "number"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "number": 810,
+    "name": "Student Organization",
+    "is_student_org": true,
+    "sort_order": 10,
+    "is_active": true
+   },
+   {
+    "number": 110,
+    "name": "Operating",
+    "is_student_org": false,
+    "sort_order": 20,
+    "is_active": true
+   },
+   {
+    "number": 220,
+    "name": "Gift",
+    "is_student_org": false,
+    "sort_order": 30,
+    "is_active": true
+   },
+   {
+    "number": 250,
+    "name": "Gift",
+    "is_student_org": false,
+    "sort_order": 40,
+    "is_active": true
+   },
+   {
+    "number": 500,
+    "name": "Gift",
+    "is_student_org": false,
+    "sort_order": 50,
+    "is_active": true
+   },
+   {
+    "number": 210,
+    "name": "Grant",
+    "is_student_org": false,
+    "sort_order": 60,
+    "is_active": true
+   },
+   {
+    "number": 900,
+    "name": "Project",
+    "is_student_org": false,
+    "sort_order": 70,
+    "is_active": true
+   },
+   {
+    "number": 120,
+    "name": "Designated",
+    "is_student_org": false,
+    "sort_order": 80,
+    "is_active": true
+   }
+  ]
+ },
+ {
+  "model": "finance.financesettings",
+  "key": [
+   "pk"
+  ],
+  "tier": "everywhere",
+  "fill_empty": true,
+  "rows": [
+   {
+    "pk": 1,
+    "fiscal_year_start_month": 7,
+    "fiscal_years_back": 6,
+    "fiscal_years_forward": 1,
+    "digest_client_days": 14,
+    "digest_approval_days": 21,
+    "encumbrance_close_percent": 25,
+    "encumbrance_stretch_percent": 10
+   }
+  ]
+ }
+]

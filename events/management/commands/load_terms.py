@@ -1,8 +1,8 @@
 """Load WPI's terms and academic days from the files in ``events/data/`` into the database.
 
 ``wpi_terms.csv`` has every term from A16 on, with its first and last day of classes from WPI's published academic
-calendars; ``wpi_days.csv`` has the days that change classes (holidays, alternate schedules, commencement) for years
-not yet in a migration, as public calendar notes. Reference data lives in these files rather than in migrations, so a
+calendars; ``wpi_days.csv`` has the days that change classes (holidays, alternate schedules, commencement) from
+2026-27 on, as public calendar notes. Reference data lives in these files rather than in migrations, so a
 new year is a new row and the command run again::
 
     python manage.py load_terms --dry-run

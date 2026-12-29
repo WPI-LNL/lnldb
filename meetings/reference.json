@@ -1,0 +1,137 @@
+[
+ {
+  "model": "meetings.meetingtype",
+  "key": [
+   "name"
+  ],
+  "tier": "installs",
+  "rows": [
+   {
+    "name": "General",
+    "public_name": "General Body Meetings (GBMs)",
+    "public_order": 1,
+    "public_calendar": true,
+    "notice_hours": 24,
+    "is_gbm": true,
+    "archived": false
+   },
+   {
+    "name": "Exec",
+    "public_name": "Open Executive Board Meetings (Exec)",
+    "public_order": 2,
+    "public_calendar": true,
+    "notice_hours": 24,
+    "is_gbm": false,
+    "archived": false
+   },
+   {
+    "name": "Training",
+    "public_name": "",
+    "public_order": 100,
+    "public_calendar": true,
+    "notice_hours": null,
+    "is_gbm": false,
+    "archived": false
+   },
+   {
+    "name": "Committee",
+    "public_name": "",
+    "public_order": 100,
+    "public_calendar": true,
+    "notice_hours": null,
+    "is_gbm": false,
+    "archived": true
+   },
+   {
+    "name": "Social",
+    "public_name": "",
+    "public_order": 100,
+    "public_calendar": true,
+    "notice_hours": null,
+    "is_gbm": false,
+    "archived": false
+   },
+   {
+    "name": "Pricelist Committee",
+    "public_name": "",
+    "public_order": 100,
+    "public_calendar": true,
+    "notice_hours": null,
+    "is_gbm": false,
+    "archived": false
+   },
+   {
+    "name": "PR Committee",
+    "public_name": "",
+    "public_order": 100,
+    "public_calendar": true,
+    "notice_hours": null,
+    "is_gbm": false,
+    "archived": false
+   },
+   {
+    "name": "TEC",
+    "public_name": "",
+    "public_order": 100,
+    "public_calendar": true,
+    "notice_hours": null,
+    "is_gbm": false,
+    "archived": false
+   },
+   {
+    "name": "BRC",
+    "public_name": "",
+    "public_order": 100,
+    "public_calendar": true,
+    "notice_hours": null,
+    "is_gbm": false,
+    "archived": false
+   },
+   {
+    "name": "Projection Committee",
+    "public_name": "",
+    "public_order": 100,
+    "public_calendar": true,
+    "notice_hours": null,
+    "is_gbm": false,
+    "archived": false
+   },
+   {
+    "name": "60th Reunion Committee",
+    "public_name": "",
+    "public_order": 100,
+    "public_calendar": true,
+    "notice_hours": null,
+    "is_gbm": false,
+    "archived": false
+   },
+   {
+    "name": "Documentation",
+    "public_name": "",
+    "public_order": 100,
+    "public_calendar": true,
+    "notice_hours": null,
+    "is_gbm": false,
+    "archived": false
+   },
+   {
+    "name": "NEL",
+    "public_name": "",
+    "public_order": 100,
+    "public_calendar": true,
+    "notice_hours": null,
+    "is_gbm": false,
+    "archived": false
+   },
+   {
+    "name": "Banquets and Happenings",
+    "public_name": "",
+    "public_order": 100,
+    "public_calendar": true,
+    "notice_hours": null,
+    "is_gbm": false,
+    "archived": false
+   }
+  ]
+ }
+]

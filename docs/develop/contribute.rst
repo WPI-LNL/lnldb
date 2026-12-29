@@ -273,6 +273,21 @@ and forward again, on an empty database and on a copy of yours, and lists everyt
 If you edited seeded data on purpose, name the seed with ``--seed-edit finance.0002``. It then also checks that an
 existing install ends up with the same rows as a new one.
 
+A migration changes tables and moves rows production already has. It doesn't seed. The club's lists (rooms, services,
+kinds, categories, groups and their grants and the rest) are in each app's ``reference.json``, which
+``python manage.py load_reference`` loads after ``migrate`` (``data/reference.py`` explains the format):
+
+- A new list, or a new row in one, goes in the reference file.
+- A new permission for Officer goes in the Officer group's ``permissions`` in ``accounts/reference.json``. The load adds
+  a missing grant to a group and never takes one away.
+- Only a change to a row production already has, which the load never overwrites, is a rows migration.
+
+The test database loads the ``everywhere`` lists by itself; the ``installs`` lists are for new installs and production,
+since tests make those rows themselves. Until the migrations are collapsed before the deploy, the seeds stay in them,
+and the files must hold what they make: ``data/tests/test_reference.py`` runs ``load_reference --check --tests-only``
+on the test database and fails on anything missing or different. So a change to a seeded list is, for now, both a
+change to its file and a migration.
+
 Production is MySQL, so run it there as well before a migration is merged. Start a MariaDB on your own machine (see
 :doc:`dev-data`) and name the database to copy:
 

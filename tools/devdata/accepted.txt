@@ -1,0 +1,279 @@
+N/A
+Alden Memorial
+Alumni Gymnasium
+Bartlett Center
+Fuller Laboratories
+Campus Center
+Off Campus
+Harrington Auditorium
+Founders Hall
+Kaven Hall
+Kinnicutt Hall
+Sanford Riley Hall
+Morgan Hall
+Olin Hall
+Sports & Recreation Center
+Stratton Hall
+[NOT LISTED]
+George C. Gordon Library
+Faraday Hall
+Fuller Labs
+Hughes House
+Unity Hall
+Goat's Head
+Alden Hall
+Union Station, Worcester
+Higgins House Great Hall
+Harrington
+Alden SB
+Office
+Riley Commons
+Campus Center Patio / Grill area
+Perreault Hall UPR
+Perreault Hall LWR
+Odeum All
+Quad (Rain Location: Campus Center)
+Sigma Pi House
+Odeum A&B
+Little Theatre
+Quad (Rain Location: Alden)
+First Unitarian Church
+Higgins House West Courtyard
+Quad (Rain Location: Harrington)
+SL 115 (Kinnicutt Hall)
+President's House
+Morgan Room
+Courts All
+Gordon Library 3rd Floor
+Rec Center Traffic Circle
+Rec Center Carr Plaza
+Mechanics Hall
+Quad (Rain Location: Riley Commons)
+Spaulding Recital Hall
+Morgan Terrace
+Green Zone
+Odeum A
+Janet Earle Room
+All Floors
+Odeum All (Rain Location:Harrington)  
+Harrington Patio
+Kazin Conference Room
+ '08 Lounge/'61 Conference Room 
+Chair's Room
+Oliver Active Learning Classroom
+Hagglund Room
+Beckett Conference Room
+Zoom - https://lnl.wpi.edu/meet/
+Quad (Rain Location: Fuller Upper)
+Peterson Room
+Riley Commons Truss Closet
+Perreault Hall Upper
+Worcester Area Mission Society (WAMS)
+Taylor Room
+Worcester PopUp
+Green Room
+Little Theatre Lawn
+Academic Resource Center
+Lighting
+lighting
+Rental
+Have a person backstage dedicated to managing the succession and prep of multiple acts in a stage show.
+Small Inputs
+House System
+Small Speakers
+Basic Area Lighting
+Basic Stage Lighting
+Focused Area Lighting
+Dynamic Stage Lighting
+Dynamic Area Lighting
+One feature-length film showing on our Christie CP2210 digital projector.\r\n(2023 pricing)
+Pizza Services
+Small Wireless Mics Package
+Medium Wireless Mics Package
+Large Wireless Mics Package
+Small Stage Monitor Speaker Package
+Small Static Stage Lighting
+Large Static Stage Lighting
+Small Static Area Lighting
+Large Static Area Lighting
+Small Dynamic Area Lighting
+Large Dynamic Area Lighting
+House Truss Rigging
+Small Truss Rigging
+Large Truss Rigging
+Small Video Switching
+Small Projector
+Sound: See Parent Event
+Lighting: See Parent Event
+Rigging: See Parent Event
+Video: See Parent Event
+Wireless Microphone
+Get rid of that pesky cord! Make sure your audience can hear you wherever you are. We have a variety of different types of transmitters that allow a performer hold, clip, or wear their microphone. Contact lnl-vp@wpi.edu for further information.
+Truss-mounted Projector
+We will mount a projector to our truss and provide you with an HDMI input.  This is great if you want a projector to be flown overhead instead of on a cart on the floor.
+A single, stationary light illuminating a specific spot that is not already lit by stage or area lighting. Great for a photobooth or banner on the wall.
+50ft String Lights (configurable color)
+It has mirrors
+A Capella (Theatremix) Software (Per Week)
+Additional Wireless Mic
+Add an additional wireless mic
+Rigging Tower
+16-foot rigging tower for hanging truss or lighting instruments.
+Additional input in a different location from the video switcher (i.e. on stage)
+Film
+film
+The renter is responsible for all equipment from pick-up until it is returned to Lens and Lights, and will be charged to repair or replace anything lost, stolen or damaged in that time.
+Test / Joke
+test
+WPI Student Organization
+student_org
+Joke/Test
+LNL itself
+How would you rate what Lens and Lights did for your event overall?
+How satisfied were you with the lighting?
+Lighting quality
+lighting_quality
+Lens and Lights was responsive to my communications.
+It was easy to work out which services to ask for.
+When interacting with the crew, they were helpful and respectful.
+The price matched what I was quoted and was fair for what was provided.
+Price appropriate
+price_appropriate
+I would use Lens and Lights in the future.
+How it was requested
+Via the website at lnl.wpi.edu/workorder\nEmailed lnl@wpi.edu\nEmailed an LNL representative directly\nBy phone\nIn person\nOther
+work_order_method
+work_order_experience
+How would you rate the workorder tool's clarity and ease of use?
+work_order_ease
+work_order_comments
+How was it set up, and roughly with what?
+What changed at the last minute, and what went wrong?
+Was it the size it was booked as?
+Which service do you want to be crew chief for the most? Which part of it do you want to focus on, and which parts are you less comfortable with?
+Is there anyone you are looking to work with, or not work with?
+This is a quote of the expected charges based on the current information from the client. Charges may change based on a variety of factors, including additional requests or information from the client, even those received day-of at the event. We will do our best to inform the listed contact of any charges in advance, but this is not guaranteed.
+This is an estimate of the charges based on the current information from the client. It is not a quote: charges may change based on a variety of factors, including additional requests or information from the client, even those received day-of at the event. We will do our best to inform the listed contact of any charges in advance, but this is not guaranteed.
+These are the expected charges based on what the client has told us so far. They may change if the events do. We will do our best to tell the listed contact about any change in advance.
+Gear expensive enough to be carried as an asset rather than written off in the year it was bought.
+Putting existing gear back into service, and the servicing that keeps it there.
+Stock that gets used up: tape, gel, batteries, cable ties, lamps.
+Licences and anything billed on a recurring basis.
+film_rights
+The cost of running a film: the rights, getting the print here and back again, and the popcorn and posters that go with it.
+Crew apparel and anything sold or given away.
+Running the club rather than running a show: printing, marketing, recruiting, internal events, gifts, travel, office supplies and the like.
+Keeping people safe and proving it: PPE, first aid, and the chain motor and rigging inspections that have to happen on a schedule.
+Only for mis-billed lines and for making the books balance. Nothing was really bought, so anything filed here is a correction of something that was.
+Event - Sub-Rental
+Gear hired in for one show and charged straight on to that show. Filled in automatically when an expense names the event it was incurred for, because the linked event already says everything a category could.
+226-AG
+student_organization
+Lens & Light Club — Event Production
+Out-of-cycle SGA funding requests. LNL spends first and SGA reimburses what was actually spent, so the balance is negative until SGA pays.
+The annual SGA budget. Deposited before the year's spending; whatever is unspent on June 30 goes back to SGA.
+LNL's own money: event billing and everything else LNL earns. Carries forward from one year to the next.
+Student Org Legacy Funds
+Projection's yearly SGA mandatory transfer into 315-AG. Deposited automatically, and carries forward.
+SGA paying back what LNL spent on a funding request -- actual spending, never the award. The memo quotes the request, e.g. F.26.86.
+The annual SGA budget, deposited before the year's spending. Whatever is unspent on June 30 goes back to SGA.
+Projection's yearly allocation into 315-AG. It carries forward.
+Cash Sale and Deposits
+cash_deposits
+Supplies - Office
+Equipment - General
+Internal Service Chartwells Catering IDT
+ledger_account
+Postage & Shipping -- overwhelmingly film prints going back
+Professional Services -- LNL buys its inspections under this account
+IT Hardware & Software
+rental
+Student Organization
+Grant
+Rental transport
+LNL's rental fee
+rental-fee
+LNL's gear rented out
+Film rights
+Wireless mics and IEMs
+Rigging, truss and drape
+rental (fee|surcharge)
+LNL's own fee on hired gear, typed as a line before the fee was worked out for you
+Any line below zero
+LNL's gear charged by the day to another group
+Showing rights and discs for a film
+Getting hired gear to campus and back
+Every rental line is hired-in gear
+rental|backline|caption|media player|tents
+Hired gear typed as a one-off charge, before rental lines existed
+A truck or shipping
+Live captioning, hired as a service
+A whole production charged by the day
+A lighting console's touch screen
+^(?=.*(rigging|truss))(?=.*for .*light)
+Truss hired to hang the lights from
+A laptop to run playback
+LED walls and their players
+iem|ulx|wireless|headset mic|microphone|antenna
+speaker|line array|sound|console|mixing|dm3|kw122|cable package|backline|ddj|usb di|xlr|mic stand|clear-com
+rigging|truss|drape|curtain
+Truss, motors, drape
+General
+General Body Meetings (GBMs)
+Committee
+Pricelist Committee
+PR Committee
+Projection Committee
+60th Reunion Committee
+Written Test
+[Kevin give me a description to put here]
+Truss Training
+Pallet Jack Training
+This training covers how to safely use a chain motor to stack road cases.
+President
+Vice President
+Technical Director
+Head Projectionist
+Interim President
+Interim Vice President
+Interim Technical Director
+Interim Head Projectionist
+Vice President-Elect
+President-Elect
+Technical Director-Elect
+Head Projectionist-Elect
+Active
+Alumni
+Committee Leader
+active
+alumni
+https://wiki.lnl.wpi.edu/
+film-details
+film-week
+gr-lnl-needcc and lnl-active
+508-831-5595
+Student Activities Office
+Worcester, MA
+https://wiki.lnl.wpi.edu/policies/radios
+https://lnl.wpi.edu/legal/privacy/
+https://lnl.wpi.edu/legal/opt-out
+https://wpi0.sharepoint.com/sites/gr-lnl/Event%20Photos/Forms/Thumbnails.aspx?view=7&q=
+Listed Authorized Callers are the only members authorized to request access or green/red-light doors on behalf of LNL by calling dispatch. All requests for access on behalf of LNL by unauthorized individuals should be ignored and LNL should be notified at {email}.
+Listed below are the only members who have the training and authorization to access the Above-Stage area of Alden and perform stage rigging with the supervision of an authorized caller.
+welcome
+Welcome to LNL!
+Hi {first_name},\n\nThanks for coming to your first LNL event or meeting. Here's how to find your way around.\n\n**Slack**: join our Slack at https://lnl.wpi.edu/join-slack. It's where we announce events and chat.\n\n**Meetings**:\n{meetings}\n\n**Events calendar**: our calendar, with setup times and places, is at https://lnl.wpi.edu/list.\n\n**Work announcements**: before each event, the person in charge of setup (the crew chief, or CC) sends a Slack message in [#work-announcements](https://lnl.wpi.edu/work-announcements/) with the details. Come help at any event.\n\n**LNLDB**: our member website and database, https://lnl.wpi.edu/db, has every event's details and the meetings.\n\n**Active membership**: active members can be crew chiefs and vote at meetings. To become one, attend {meetings_needed} and work {events_needed}{kinds_needed}. Before your first projection event, write to our Head Projectionist at lnl-hp@wpi.edu to book a projection booth training (PIT1).\n\n**Checking in**: check in and out of events at https://lnl.wpi.edu/crew so they count towards becoming active.\n\n**Find something to do**: Crew wanted, under Events on LNLDB, lists the crew events still need.\n\n**Tech Bible**: want to learn what all the jargon means and how we do things? Look at the Tech Bible at https://lnl.wpi.edu/bible. Make sure to sign in with Microsoft!\n\n**Where we are**:\n- **CC Office**: third floor of the Campus Center. Walk all the way past the Odeum and turn right at the elevator. Our sound equipment is kept there, and it's where we hang out.\n- **Alden Sub(basement)**: take the elevator in Alden down to the SB floor. Our lighting equipment is stored there.\n- **Fuller Projection Booth**: in Fuller Labs, right next to the Upper Perreault Hall door. We run the film projectors here.\n\nQuestions? Write to our Secretary at lnl-s@wpi.edu. See you soon!\n\nSecretary\nWPI Lens and Lights
+Hi all,\n\nThe next {meeting_type} meeting is {date} at {time} in {place}.\n\nSee you there!
+Thanks for working with WPI Lens and Lights on {event}. How did it go? The survey takes only a few minutes.
+Your CC report for **{event}** isn't in yet.\n\nReports tell next year's crew chiefs what worked and what to watch for, and tell exec how to bill for what was used. Write it while you still remember.
+bill
+Invoice for LNL services for {event}
+Dear {client},\n\nAttached is the invoice for {event}. Pay through Workday with the button below, or at {pay_link}. We can't take cash, checks or cards.\n\nQuestions? Reply to this email.\n\nThanks for having us.\n\n{treasurer}\nWPI Lens and Lights Treasurer
+Invoice for LNL services: {bill}
+Dear {client},\n\nAttached is one invoice for {what}, for a total of {total}:\n{events}\n\n{itemized}\n\nTo pay through Workday, reply with the funding source and the worktag to charge (it looks like 1234-CC or 123-AG). We'll then send an Internal Service Delivery for you to approve in Workday. We can't take cash, checks or cards.\n\nQuestions? Reply to this email.\n\nThanks for having us.\n\n{treasurer}\nWPI Lens and Lights Treasurer
+slack-welcome
+Welcome to the LNL Slack!
+We use Slack for most day-to-day talk. A few things to get you started:\n\n---\n\n*Default channels*\n\n• #general: LNL news for the whole club.\n\n• #random: anything off-topic.\n\n• #work-announcements: setups and strikes.\n\n---\n\n*Tips*\n\n>*Reply in threads.* It keeps everyone's notifications down.\n\n>Mention someone to get their attention, such as @lnl for the LNL Laptop.
+Late Fee (< 2 weeks)
+Off-campus Event Fee
+Student Organization Event Discount

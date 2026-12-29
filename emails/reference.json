@@ -1,0 +1,46 @@
+[
+ {
+  "model": "emails.letter",
+  "key": [
+   "key"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "key": "welcome",
+    "subject": "Welcome to LNL!",
+    "body": "Hi {first_name},\n\nThanks for coming to your first LNL event or meeting. Here's how to find your way around.\n\n**Slack**: join our Slack at https://lnl.wpi.edu/join-slack. It's where we announce events and chat.\n\n**Meetings**:\n{meetings}\n\n**Events calendar**: our calendar, with setup times and places, is at https://lnl.wpi.edu/list.\n\n**Work announcements**: before each event, the person in charge of setup (the crew chief, or CC) sends a Slack message in [#work-announcements](https://lnl.wpi.edu/work-announcements/) with the details. Come help at any event.\n\n**LNLDB**: our member website and database, https://lnl.wpi.edu/db, has every event's details and the meetings.\n\n**Active membership**: active members can be crew chiefs and vote at meetings. To become one, attend {meetings_needed} and work {events_needed}{kinds_needed}. Before your first projection event, write to our Head Projectionist at lnl-hp@wpi.edu to book a projection booth training (PIT1).\n\n**Checking in**: check in and out of events at https://lnl.wpi.edu/crew so they count towards becoming active.\n\n**Find something to do**: Crew wanted, under Events on LNLDB, lists the crew events still need.\n\n**Tech Bible**: want to learn what all the jargon means and how we do things? Look at the Tech Bible at https://lnl.wpi.edu/bible. Make sure to sign in with Microsoft!\n\n**Where we are**:\n- **CC Office**: third floor of the Campus Center. Walk all the way past the Odeum and turn right at the elevator. Our sound equipment is kept there, and it's where we hang out.\n- **Alden Sub(basement)**: take the elevator in Alden down to the SB floor. Our lighting equipment is stored there.\n- **Fuller Projection Booth**: in Fuller Labs, right next to the Upper Perreault Hall door. We run the film projectors here.\n\nQuestions? Write to our Secretary at lnl-s@wpi.edu. See you soon!\n\nSecretary\nWPI Lens and Lights"
+   },
+   {
+    "key": "meeting-notice",
+    "subject": "{meeting_type} meeting on {date}",
+    "body": "Hi all,\n\nThe next {meeting_type} meeting is {date} at {time} in {place}.\n\nSee you there!"
+   },
+   {
+    "key": "survey",
+    "subject": "Post-event survey for {event}",
+    "body": "Thanks for working with WPI Lens and Lights on {event}. How did it go? The survey takes only a few minutes."
+   },
+   {
+    "key": "report-reminder",
+    "subject": "",
+    "body": "Your CC report for **{event}** isn't in yet.\n\nReports tell next year's crew chiefs what worked and what to watch for, and tell exec how to bill for what was used. Write it while you still remember."
+   },
+   {
+    "key": "bill",
+    "subject": "Invoice for LNL services for {event}",
+    "body": "Dear {client},\n\nAttached is the invoice for {event}. Pay through Workday with the button below, or at {pay_link}. We can't take cash, checks or cards.\n\nQuestions? Reply to this email.\n\nThanks for having us.\n\n{treasurer}\nWPI Lens and Lights Treasurer"
+   },
+   {
+    "key": "multibill",
+    "subject": "Invoice for LNL services: {bill}",
+    "body": "Dear {client},\n\nAttached is one invoice for {what}, for a total of {total}:\n{events}\n\n{itemized}\n\nTo pay through Workday, reply with the funding source and the worktag to charge (it looks like 1234-CC or 123-AG). We'll then send an Internal Service Delivery for you to approve in Workday. We can't take cash, checks or cards.\n\nQuestions? Reply to this email.\n\nThanks for having us.\n\n{treasurer}\nWPI Lens and Lights Treasurer"
+   },
+   {
+    "key": "slack-welcome",
+    "subject": "Welcome to the LNL Slack!",
+    "body": "We use Slack for most day-to-day talk. A few things to get you started:\n\n---\n\n*Default channels*\n\n• #general: LNL news for the whole club.\n\n• #random: anything off-topic.\n\n• #work-announcements: setups and strikes.\n\n---\n\n*Tips*\n\n>*Reply in threads.* It keeps everyone's notifications down.\n\n>Mention someone to get their attention, such as @lnl for the LNL Laptop."
+   }
+  ]
+ }
+]

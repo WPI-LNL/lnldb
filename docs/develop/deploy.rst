@@ -331,6 +331,7 @@ From the site's folder, as the user that owns it, with the virtual environment's
     pip install -r requirements_server.txt         # only if requirements_server.txt changed
     python manage.py migrate --plan                # read what is about to run
     python manage.py migrate
+    python manage.py load_reference                # adds new rows of the club's lists; --check first to read them
     python manage.py collectstatic --noinput       # before the restart: the site reads the files' names when it starts
     touch tmp/restart.txt                          # Passenger restarts the site on its next request
 
@@ -427,7 +428,7 @@ site's folder ``/home/lnl/lnldb``: ``passenger_wsgi.py`` has both written in it.
        <venv>/bin/python manage.py check
        <venv>/bin/python manage.py migrate --plan
 
-5. ``migrate``, ``collectstatic --noinput`` and ``touch tmp/restart.txt``, as in a routine release. Then bring the site
+5. ``migrate``, ``load_reference``, ``collectstatic --noinput`` and ``touch tmp/restart.txt``, as in a routine release. Then bring the site
    back in Apache.
 6. Check by hand what the tests cannot (below).
 

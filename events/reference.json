@@ -1,0 +1,3124 @@
+[
+ {
+  "model": "events.building",
+  "key": [
+   "name"
+  ],
+  "tier": "installs",
+  "rows": [
+   {
+    "name": "None",
+    "shortname": "N/A"
+   },
+   {
+    "name": "Atwater Kent",
+    "shortname": "AK"
+   },
+   {
+    "name": "Alden Memorial",
+    "shortname": "AH"
+   },
+   {
+    "name": "Alumni Gymnasium",
+    "shortname": "AG"
+   },
+   {
+    "name": "Bartlett Center",
+    "shortname": "BC"
+   },
+   {
+    "name": "Fuller Laboratories",
+    "shortname": "FL"
+   },
+   {
+    "name": "Campus Center",
+    "shortname": "CC"
+   },
+   {
+    "name": "Off Campus",
+    "shortname": "OC"
+   },
+   {
+    "name": "Harrington Auditorium",
+    "shortname": "HA"
+   },
+   {
+    "name": "Outdoors",
+    "shortname": "O"
+   },
+   {
+    "name": "Founders Hall",
+    "shortname": "FH"
+   },
+   {
+    "name": "Higgins House",
+    "shortname": "HH"
+   },
+   {
+    "name": "Higgins Laboratories",
+    "shortname": "HL"
+   },
+   {
+    "name": "Kaven Hall",
+    "shortname": "KH"
+   },
+   {
+    "name": "Kinnicutt Hall",
+    "shortname": "KH"
+   },
+   {
+    "name": "Sanford Riley Hall",
+    "shortname": "RH"
+   },
+   {
+    "name": "Morgan Hall",
+    "shortname": "MH"
+   },
+   {
+    "name": "Olin Hall",
+    "shortname": "OH"
+   },
+   {
+    "name": "Greek Houses",
+    "shortname": "GH"
+   },
+   {
+    "name": "Salisbury Labs",
+    "shortname": "SL"
+   },
+   {
+    "name": "Sports & Recreation Center",
+    "shortname": "REC"
+   },
+   {
+    "name": "Stratton Hall",
+    "shortname": "SH"
+   },
+   {
+    "name": "[NOT LISTED]",
+    "shortname": "∅"
+   },
+   {
+    "name": "George C. Gordon Library",
+    "shortname": "Lib"
+   },
+   {
+    "name": "Faraday Hall",
+    "shortname": "FD"
+   },
+   {
+    "name": "Innovation Studio",
+    "shortname": "IS"
+   },
+   {
+    "name": "Fuller Labs",
+    "shortname": "FL"
+   },
+   {
+    "name": "Hughes House",
+    "shortname": "HU"
+   },
+   {
+    "name": "Unity Hall",
+    "shortname": "UH"
+   },
+   {
+    "name": "Stoddard",
+    "shortname": "Stod"
+   }
+  ]
+ },
+ {
+  "model": "events.location",
+  "key": [
+   "building",
+   "name"
+  ],
+  "tier": "installs",
+  "rows": [
+   {
+    "building": [
+     "Founders Hall"
+    ],
+    "name": "Goat's Head",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Patio",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Alden Memorial"
+    ],
+    "name": "Alden Hall",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Higgins House"
+    ],
+    "name": "Higgins House East Courtyard",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Off Campus"
+    ],
+    "name": "Union Station, Worcester",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Higgins House"
+    ],
+    "name": "Higgins House Great Hall",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Harrington Auditorium"
+    ],
+    "name": "Harrington",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": true
+   },
+   {
+    "building": [
+     "Alden Memorial"
+    ],
+    "name": "Alden SB",
+    "setup_only": true,
+    "show_in_wo_form": false,
+    "available_for_meetings": false,
+    "holds_equipment": true
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Office",
+    "setup_only": true,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": true
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Odeum B&C",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Sanford Riley Hall"
+    ],
+    "name": "Riley Commons",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Morgan Hall"
+    ],
+    "name": "Pulse on Dining",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Fountain",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Salisbury Labs"
+    ],
+    "name": "SL 305",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Atwater Kent"
+    ],
+    "name": "AK 116",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Campus Center Patio / Grill area",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Off Campus"
+    ],
+    "name": "Club Maxine",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Harrington Auditorium"
+    ],
+    "name": "Court Floor",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Fuller Laboratories"
+    ],
+    "name": "Perreault Hall UPR",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Kaven Hall"
+    ],
+    "name": "2nd Floor Hallway",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Fuller Laboratories"
+    ],
+    "name": "Perreault Hall LWR",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Odeum All",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": true
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Library Parking lot",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Quad (Rain Location: Campus Center)",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Bartlett Center"
+    ],
+    "name": "Exterior ",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Greek Houses"
+    ],
+    "name": "Sigma Pi House",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Higgins House"
+    ],
+    "name": "Higgins House Library",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Morgan Hall"
+    ],
+    "name": "The Wedge",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Higgins Laboratories"
+    ],
+    "name": "HL 218",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Off Campus"
+    ],
+    "name": "St. Spyridon Church",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Odeum A&B",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Harrington Auditorium"
+    ],
+    "name": "Forkey Conference",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Sanford Riley Hall"
+    ],
+    "name": "Little Theatre",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Everywhere!",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Quad (Rain Location: Wedge)",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Quad (Rain Location: Alden)",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Off Campus"
+    ],
+    "name": "First Unitarian Church",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Higgins House"
+    ],
+    "name": "Higgins House West Courtyard",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Patio (Rain Location: Stage)",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "The Turf",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Higgins House"
+    ],
+    "name": "Higgins House Lower Lawn",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Seal",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Atwater Kent"
+    ],
+    "name": "Pumkin Lounge",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Higgins House"
+    ],
+    "name": "Higgins House East Lawn",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Quad (Rain Location: Harrington)",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Salisbury Labs"
+    ],
+    "name": "SL 115 (Kinnicutt Hall)",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Food Court Stage",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Bookstore",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Olin Hall"
+    ],
+    "name": "Olin 107",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Off Campus"
+    ],
+    "name": "President's House",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Fuller Laboratories"
+    ],
+    "name": "Booth",
+    "setup_only": true,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": true
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Quad (Rain Location: Rec)",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Morgan Room",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Atwater Kent"
+    ],
+    "name": "AK 233",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Atwater Kent"
+    ],
+    "name": "AK 219",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Sports & Recreation Center"
+    ],
+    "name": "Track Level",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Salisbury Labs"
+    ],
+    "name": "SL 402",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Stratton Hall"
+    ],
+    "name": "SH 308",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Bartlett Center"
+    ],
+    "name": "Interior",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Sports & Recreation Center"
+    ],
+    "name": "Robot Pits",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Sports & Recreation Center"
+    ],
+    "name": "Courts All",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Sports & Recreation Center"
+    ],
+    "name": "Courts Mondo",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Sports & Recreation Center"
+    ],
+    "name": "Courts Hardwood",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Sports & Recreation Center"
+    ],
+    "name": "Atrium",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "[NOT LISTED]"
+    ],
+    "name": "[NOT LISTED]",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Quad (Rain Location: CANCEL EVENT)",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Higgins Gardens Reflection Pond",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "George C. Gordon Library"
+    ],
+    "name": "Gordon Library 3rd Floor",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Rec Center Traffic Circle",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Rec Center Carr Plaza",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Off Campus"
+    ],
+    "name": "Mechanics Hall",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Quad (Rain Location: Riley Commons)",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Alden Memorial"
+    ],
+    "name": "Spaulding Recital Hall",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Sports & Recreation Center"
+    ],
+    "name": "Schwaber Dance Studio",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Quad Tent ",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Morgan Terrace",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Sports & Recreation Center"
+    ],
+    "name": "Green Zone",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Main Level",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Odeum A",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Odeum B",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Odeum C",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Faraday Hall"
+    ],
+    "name": "Farquad",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Alden Memorial"
+    ],
+    "name": "Janet Earle Room",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "All Floors",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Odeum All (Rain Location:Harrington)  ",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Stratton Hall"
+    ],
+    "name": "SH 202",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Atwater Kent"
+    ],
+    "name": "Atwater Kent, 3rd Floor Hallway",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Higgins House"
+    ],
+    "name": "Higgins House East Courtyard (Rain Location: CC Stage)",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Harrington Auditorium"
+    ],
+    "name": "Harrington Patio",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Sports & Recreation Center"
+    ],
+    "name": "Kazin Conference Room",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Sports & Recreation Center"
+    ],
+    "name": " '08 Lounge/'61 Conference Room ",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Freeman Plaza",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Salisbury Labs"
+    ],
+    "name": "SL105",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Off Campus"
+    ],
+    "name": "First Baptist Church",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Beech Tree",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Chair's Room",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Innovation Studio"
+    ],
+    "name": "Oliver Active Learning Classroom",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Salisbury Labs"
+    ],
+    "name": "SL 104",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Atwater Kent"
+    ],
+    "name": "AK 232",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Hagglund Room",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Hughes House"
+    ],
+    "name": "Hughes House",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Salisbury Labs"
+    ],
+    "name": "SL 406",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Fuller Laboratories"
+    ],
+    "name": "Beckett Conference Room",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "George C. Gordon Library"
+    ],
+    "name": "Library Tech Suite 111",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "George C. Gordon Library"
+    ],
+    "name": "Library Tech Suite 120",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "George C. Gordon Library"
+    ],
+    "name": "Library Tech Suite 112",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Off Campus"
+    ],
+    "name": "Zoom - Virtual Meeting",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "None"
+    ],
+    "name": "Zoom - https://lnl.wpi.edu/meet/",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Quad (Rain Location: Fuller Upper)",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Salisbury Labs"
+    ],
+    "name": "SL 407",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Unity Hall"
+    ],
+    "name": "UH 420",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Unity Hall"
+    ],
+    "name": "UH 500",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Unity Hall"
+    ],
+    "name": "UH 520",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Unity Hall"
+    ],
+    "name": "UH 400",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Off Campus"
+    ],
+    "name": "ArtsWorcester (44 Portland St)",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Gateway Parking Lot",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Peterson Room",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Sanford Riley Hall"
+    ],
+    "name": "Riley Commons Truss Closet",
+    "setup_only": true,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": true
+   },
+   {
+    "building": [
+     "Unity Hall"
+    ],
+    "name": "UH 344",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Fuller Labs"
+    ],
+    "name": "Perreault Hall Upper",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Off Campus"
+    ],
+    "name": "Worcester Area Mission Society (WAMS)",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Stoddard"
+    ],
+    "name": "Stoddard Quad",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Quad (Rain Location: RESCHEDULE)",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Taylor Room",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Off Campus"
+    ],
+    "name": "Worcester PopUp",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Campus Center"
+    ],
+    "name": "Mid-century",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Innovation Studio"
+    ],
+    "name": "IS 205",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Alden Memorial"
+    ],
+    "name": "Green Room",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": true,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Outdoors"
+    ],
+    "name": "Little Theatre Lawn",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Unity Hall"
+    ],
+    "name": "Academic Resource Center",
+    "setup_only": false,
+    "show_in_wo_form": true,
+    "available_for_meetings": false,
+    "holds_equipment": false
+   },
+   {
+    "building": [
+     "Founders Hall"
+    ],
+    "name": "Basement",
+    "setup_only": false,
+    "show_in_wo_form": false,
+    "available_for_meetings": false,
+    "holds_equipment": true
+   }
+  ]
+ },
+ {
+  "model": "events.category",
+  "key": [
+   "name"
+  ],
+  "tier": "installs",
+  "rows": [
+   {
+    "name": "Lighting",
+    "order": 10,
+    "purpose": "lighting",
+    "required_for_activation": true,
+    "is_projection": false
+   },
+   {
+    "name": "Sound",
+    "order": 20,
+    "purpose": "sound",
+    "required_for_activation": true,
+    "is_projection": false
+   },
+   {
+    "name": "Projection",
+    "order": 30,
+    "purpose": "projection",
+    "required_for_activation": true,
+    "is_projection": true
+   },
+   {
+    "name": "Power",
+    "order": 50,
+    "purpose": "power",
+    "required_for_activation": false,
+    "is_projection": false
+   },
+   {
+    "name": "Misc",
+    "order": 90,
+    "purpose": "misc",
+    "required_for_activation": false,
+    "is_projection": false
+   },
+   {
+    "name": "Stage Management",
+    "order": 100,
+    "purpose": "",
+    "required_for_activation": false,
+    "is_projection": false
+   },
+   {
+    "name": "Rigging",
+    "order": 40,
+    "purpose": "rigging",
+    "required_for_activation": false,
+    "is_projection": false
+   },
+   {
+    "name": "Video",
+    "order": 100,
+    "purpose": "",
+    "required_for_activation": false,
+    "is_projection": false
+   }
+  ]
+ },
+ {
+  "model": "events.service",
+  "key": [
+   "longname"
+  ],
+  "tier": "installs",
+  "rows": [
+   {
+    "longname": "Rental",
+    "category": [
+     "Misc"
+    ],
+    "help_desc": "",
+    "enabled_event2012": true,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Stage Management",
+    "category": [
+     "Stage Management"
+    ],
+    "help_desc": "Have a person backstage dedicated to managing the succession and prep of multiple acts in a stage show.",
+    "enabled_event2012": true,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Small Inputs",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Medium Inputs",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Large Inputs",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "House System",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Small Speakers",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Large Speakers",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Subwoofer Speakers",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Stage Monitors",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Area Fills",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Basic Area Lighting",
+    "category": [
+     "Lighting"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Uplighting",
+    "category": [
+     "Lighting"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Haze",
+    "category": [
+     "Lighting"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Basic Rigging",
+    "category": [
+     "Rigging"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Advanced Rigging",
+    "category": [
+     "Rigging"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Power Distribution",
+    "category": [
+     "Power"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Basic Stage Lighting",
+    "category": [
+     "Lighting"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "70mm",
+    "category": [
+     "Projection"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "35mm",
+    "category": [
+     "Projection"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "16mm",
+    "category": [
+     "Projection"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Projector and Screen",
+    "category": [
+     "Video"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Popcorn Services",
+    "category": [
+     "Misc"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Cookie Services",
+    "category": [
+     "Misc"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Trucking Services",
+    "category": [
+     "Misc"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Audio Out for Livestream",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Power for Camera",
+    "category": [
+     "Power"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Focused Area Lighting",
+    "category": [
+     "Lighting"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Extra Large Speakers",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Dynamic Stage Lighting",
+    "category": [
+     "Lighting"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Dynamic Area Lighting",
+    "category": [
+     "Lighting"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Digital Projection",
+    "category": [
+     "Projection"
+    ],
+    "help_desc": "One feature-length film showing on our Christie CP2210 digital projector.\r\n(2023 pricing)",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Pizza Services",
+    "category": [
+     "Misc"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Video Wall",
+    "category": [
+     "Video"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Comms",
+    "category": [
+     "Misc"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Medium Speakers",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Stereo Recording",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Multitrack Recording",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Small Wireless Mics Package",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Medium Wireless Mics Package",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Large Wireless Mics Package",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Music Festival Equipment Package",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Small Stage Monitor Speaker Package",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Large Stage Monitor Speaker Package",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Area Fill Speakers",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Small Static Stage Lighting",
+    "category": [
+     "Lighting"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Large Static Stage Lighting",
+    "category": [
+     "Lighting"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Small Static Area Lighting",
+    "category": [
+     "Lighting"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Large Static Area Lighting",
+    "category": [
+     "Lighting"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Small Dynamic Area Lighting",
+    "category": [
+     "Lighting"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Large Dynamic Area Lighting",
+    "category": [
+     "Lighting"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "House Truss Rigging",
+    "category": [
+     "Rigging"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Small Truss Rigging",
+    "category": [
+     "Rigging"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Large Truss Rigging",
+    "category": [
+     "Rigging"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Single Video Input",
+    "category": [
+     "Video"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Small Video Switching",
+    "category": [
+     "Video"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Large Video Switching",
+    "category": [
+     "Video"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "House Projector",
+    "category": [
+     "Video"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Small Projector",
+    "category": [
+     "Video"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Inflatable Screen",
+    "category": [
+     "Video"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Sound: See Parent Event",
+    "category": [
+     "Sound"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Lighting: See Parent Event",
+    "category": [
+     "Lighting"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Rigging: See Parent Event",
+    "category": [
+     "Rigging"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Video: See Parent Event",
+    "category": [
+     "Video"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   },
+   {
+    "longname": "Remote Closed Captioning",
+    "category": [
+     "Video"
+    ],
+    "help_desc": "",
+    "enabled_event2012": false,
+    "enabled_event2019": true
+   }
+  ]
+ },
+ {
+  "model": "events.extra",
+  "key": [
+   "name"
+  ],
+  "tier": "installs",
+  "rows": [
+   {
+    "name": "Wireless Microphone",
+    "category": [
+     "Sound"
+    ],
+    "desc": "Get rid of that pesky cord! Make sure your audience can hear you wherever you are. We have a variety of different types of transmitters that allow a performer hold, clip, or wear their microphone. Contact lnl-vp@wpi.edu for further information.",
+    "checkbox": false,
+    "services": [
+     [
+      "Large Inputs"
+     ],
+     [
+      "Medium Inputs"
+     ],
+     [
+      "Small Inputs"
+     ]
+    ],
+    "cost": "0.00"
+   },
+   {
+    "name": "Truss-mounted Projector",
+    "category": [
+     "Lighting"
+    ],
+    "desc": "We will mount a projector to our truss and provide you with an HDMI input.  This is great if you want a projector to be flown overhead instead of on a cart on the floor.",
+    "checkbox": true,
+    "services": [
+     [
+      "Advanced Rigging"
+     ],
+     [
+      "Basic Rigging"
+     ]
+    ],
+    "cost": "0.00"
+   },
+   {
+    "name": "Special / Spotlight",
+    "category": [
+     "Lighting"
+    ],
+    "desc": "A single, stationary light illuminating a specific spot that is not already lit by stage or area lighting. Great for a photobooth or banner on the wall.",
+    "checkbox": false,
+    "services": [
+     [
+      "Basic Area Lighting"
+     ],
+     [
+      "Basic Stage Lighting"
+     ],
+     [
+      "Uplighting"
+     ]
+    ],
+    "cost": "0.00"
+   },
+   {
+    "name": "Multi-track Recording",
+    "category": [
+     "Sound"
+    ],
+    "desc": "Multi-track audio recording",
+    "checkbox": true,
+    "services": [
+     [
+      "Large Inputs"
+     ],
+     [
+      "Medium Inputs"
+     ],
+     [
+      "Small Inputs"
+     ]
+    ],
+    "cost": "0.00"
+   },
+   {
+    "name": "50ft String Lights (configurable color)",
+    "category": [
+     "Lighting"
+    ],
+    "desc": "50ft String Lights (configurable color)",
+    "checkbox": false,
+    "services": [
+     [
+      "Advanced Rigging"
+     ],
+     [
+      "Basic Rigging"
+     ]
+    ],
+    "cost": "0.00"
+   },
+   {
+    "name": "Mirror Ball",
+    "category": [
+     "Lighting"
+    ],
+    "desc": "It has mirrors",
+    "checkbox": false,
+    "services": [
+     [
+      "Dynamic Area Lighting"
+     ],
+     [
+      "Dynamic Stage Lighting"
+     ]
+    ],
+    "cost": "0.00"
+   },
+   {
+    "name": "A Capella (Theatremix) Software (Per Week)",
+    "category": [
+     "Sound"
+    ],
+    "desc": "Theatremix - https://theatremix.com/",
+    "checkbox": false,
+    "services": [
+     [
+      "Large Inputs"
+     ],
+     [
+      "Medium Inputs"
+     ],
+     [
+      "Small Inputs"
+     ]
+    ],
+    "cost": "0.00"
+   },
+   {
+    "name": "Additional Wireless Mic",
+    "category": [
+     "Sound"
+    ],
+    "desc": "Add an additional wireless mic",
+    "checkbox": false,
+    "services": [
+     [
+      "Large Inputs"
+     ],
+     [
+      "Large Wireless Mics Package"
+     ],
+     [
+      "Medium Inputs"
+     ],
+     [
+      "Medium Wireless Mics Package"
+     ],
+     [
+      "Small Inputs"
+     ],
+     [
+      "Small Wireless Mics Package"
+     ]
+    ],
+    "cost": "0.00"
+   },
+   {
+    "name": "Rigging Tower",
+    "category": [
+     "Rigging"
+    ],
+    "desc": "16-foot rigging tower for hanging truss or lighting instruments.",
+    "checkbox": false,
+    "services": [
+     [
+      "Area Fill Speakers"
+     ],
+     [
+      "Dynamic Stage Lighting"
+     ],
+     [
+      "House Truss Rigging"
+     ],
+     [
+      "Large Dynamic Area Lighting"
+     ],
+     [
+      "Large Speakers"
+     ],
+     [
+      "Large Static Area Lighting"
+     ],
+     [
+      "Large Static Stage Lighting"
+     ],
+     [
+      "Large Truss Rigging"
+     ],
+     [
+      "Small Dynamic Area Lighting"
+     ],
+     [
+      "Small Static Area Lighting"
+     ],
+     [
+      "Small Static Stage Lighting"
+     ],
+     [
+      "Small Truss Rigging"
+     ]
+    ],
+    "cost": "0.00"
+   },
+   {
+    "name": "Remote Input",
+    "category": [
+     "Video"
+    ],
+    "desc": "Additional input in a different location from the video switcher (i.e. on stage)",
+    "checkbox": false,
+    "services": [
+     [
+      "House Projector"
+     ],
+     [
+      "Large Video Switching"
+     ],
+     [
+      "Single Video Input"
+     ],
+     [
+      "Small Projector"
+     ],
+     [
+      "Small Video Switching"
+     ]
+    ],
+    "cost": "0.00"
+   },
+   {
+    "name": "Auxiliary Output",
+    "category": [
+     "Video"
+    ],
+    "desc": "Additional video display (i.e. confidence or backstage monitor)",
+    "checkbox": false,
+    "services": [
+     [
+      "House Projector"
+     ],
+     [
+      "Large Video Switching"
+     ],
+     [
+      "Single Video Input"
+     ],
+     [
+      "Small Projector"
+     ],
+     [
+      "Small Video Switching"
+     ]
+    ],
+    "cost": "0.00"
+   },
+   {
+    "name": "Per-Day Technical Production Package",
+    "category": [
+     "Misc"
+    ],
+    "desc": "Per-Day Technical Production Package",
+    "checkbox": false,
+    "services": [
+     [
+      "Rental"
+     ]
+    ],
+    "cost": "0.00"
+   }
+  ]
+ },
+ {
+  "model": "events.fee",
+  "key": [
+   "name"
+  ],
+  "tier": "installs",
+  "rows": [
+   {
+    "name": "Late Fee (< 2 weeks)",
+    "categories": [
+     [
+      "Lighting"
+     ],
+     [
+      "Misc"
+     ],
+     [
+      "Power"
+     ],
+     [
+      "Projection"
+     ],
+     [
+      "Rigging"
+     ],
+     [
+      "Sound"
+     ],
+     [
+      "Stage Management"
+     ],
+     [
+      "Video"
+     ]
+    ]
+   },
+   {
+    "name": "Late Fee (< 1 week)",
+    "categories": [
+     [
+      "Lighting"
+     ],
+     [
+      "Misc"
+     ],
+     [
+      "Power"
+     ],
+     [
+      "Projection"
+     ],
+     [
+      "Rigging"
+     ],
+     [
+      "Sound"
+     ],
+     [
+      "Stage Management"
+     ],
+     [
+      "Video"
+     ]
+    ]
+   },
+   {
+    "name": "Outdoor Event Fee",
+    "categories": [
+     [
+      "Lighting"
+     ],
+     [
+      "Misc"
+     ],
+     [
+      "Power"
+     ],
+     [
+      "Projection"
+     ],
+     [
+      "Rigging"
+     ],
+     [
+      "Sound"
+     ],
+     [
+      "Stage Management"
+     ],
+     [
+      "Video"
+     ]
+    ]
+   },
+   {
+    "name": "Off-campus Event Fee",
+    "categories": [
+     [
+      "Lighting"
+     ],
+     [
+      "Misc"
+     ],
+     [
+      "Power"
+     ],
+     [
+      "Projection"
+     ],
+     [
+      "Rigging"
+     ],
+     [
+      "Sound"
+     ],
+     [
+      "Stage Management"
+     ],
+     [
+      "Video"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "model": "events.discount",
+  "key": [
+   "name"
+  ],
+  "tier": "installs",
+  "rows": [
+   {
+    "name": "Combo Event Discount",
+    "categories": [
+     [
+      "Lighting"
+     ],
+     [
+      "Sound"
+     ]
+    ],
+    "required_categories": [
+     [
+      "Lighting"
+     ],
+     [
+      "Sound"
+     ]
+    ]
+   },
+   {
+    "name": "Student Organization Event Discount",
+    "categories": [
+     [
+      "Lighting"
+     ],
+     [
+      "Misc"
+     ],
+     [
+      "Power"
+     ],
+     [
+      "Projection"
+     ],
+     [
+      "Rigging"
+     ],
+     [
+      "Sound"
+     ],
+     [
+      "Stage Management"
+     ],
+     [
+      "Video"
+     ]
+    ],
+    "required_categories": []
+   }
+  ]
+ },
+ {
+  "model": "events.eventkind",
+  "key": [
+   "name"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "name": "Event",
+    "order": 10,
+    "active": true,
+    "purpose": "default",
+    "billable": true,
+    "needs_crew": true,
+    "client_facing": true,
+    "checkin_allowed": true,
+    "counts_for_activity": true,
+    "times_required": true,
+    "counts_in_stats": true,
+    "needs_cc_report": true,
+    "priced_by_gear": false,
+    "subtype_required": false,
+    "quote_terms": "",
+    "default_visibility": "public",
+    "default_start": null,
+    "default_end": null,
+    "default_lnl_own": false
+   },
+   {
+    "name": "Film",
+    "order": 20,
+    "active": true,
+    "purpose": "film",
+    "billable": true,
+    "needs_crew": true,
+    "client_facing": true,
+    "checkin_allowed": true,
+    "counts_for_activity": true,
+    "times_required": true,
+    "counts_in_stats": true,
+    "needs_cc_report": true,
+    "priced_by_gear": false,
+    "subtype_required": false,
+    "quote_terms": "",
+    "default_visibility": "public",
+    "default_start": "20:00:00",
+    "default_end": "23:00:00",
+    "default_lnl_own": true
+   },
+   {
+    "name": "Rental",
+    "order": 30,
+    "active": true,
+    "purpose": "",
+    "billable": true,
+    "needs_crew": false,
+    "client_facing": true,
+    "checkin_allowed": true,
+    "counts_for_activity": true,
+    "times_required": true,
+    "counts_in_stats": true,
+    "needs_cc_report": false,
+    "priced_by_gear": true,
+    "subtype_required": false,
+    "quote_terms": "The renter is responsible for all equipment from pick-up until it is returned to Lens and Lights, and will be charged to repair or replace anything lost, stolen or damaged in that time.",
+    "default_visibility": "members",
+    "default_start": null,
+    "default_end": null,
+    "default_lnl_own": false
+   },
+   {
+    "name": "Internal",
+    "order": 40,
+    "active": true,
+    "purpose": "",
+    "billable": false,
+    "needs_crew": true,
+    "client_facing": false,
+    "checkin_allowed": true,
+    "counts_for_activity": true,
+    "times_required": true,
+    "counts_in_stats": true,
+    "needs_cc_report": false,
+    "priced_by_gear": false,
+    "subtype_required": true,
+    "quote_terms": "",
+    "default_visibility": "members",
+    "default_start": null,
+    "default_end": null,
+    "default_lnl_own": false
+   },
+   {
+    "name": "Placeholder",
+    "order": 50,
+    "active": true,
+    "purpose": "not-ours",
+    "billable": false,
+    "needs_crew": false,
+    "client_facing": false,
+    "checkin_allowed": false,
+    "counts_for_activity": false,
+    "times_required": false,
+    "counts_in_stats": false,
+    "needs_cc_report": false,
+    "priced_by_gear": false,
+    "subtype_required": false,
+    "quote_terms": "",
+    "default_visibility": "members",
+    "default_start": null,
+    "default_end": null,
+    "default_lnl_own": false
+   },
+   {
+    "name": "Test / Joke",
+    "order": 60,
+    "active": true,
+    "purpose": "test",
+    "billable": false,
+    "needs_crew": true,
+    "client_facing": false,
+    "checkin_allowed": true,
+    "counts_for_activity": false,
+    "times_required": false,
+    "counts_in_stats": false,
+    "needs_cc_report": false,
+    "priced_by_gear": false,
+    "subtype_required": false,
+    "quote_terms": "",
+    "default_visibility": "members",
+    "default_start": null,
+    "default_end": null,
+    "default_lnl_own": false
+   }
+  ]
+ },
+ {
+  "model": "events.eventsubtype",
+  "key": [
+   "kind",
+   "name"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "kind": [
+     "Internal"
+    ],
+    "name": "Training",
+    "order": 10,
+    "active": true,
+    "default_visibility": ""
+   },
+   {
+    "kind": [
+     "Internal"
+    ],
+    "name": "Setup",
+    "order": 20,
+    "active": true,
+    "default_visibility": "public"
+   },
+   {
+    "kind": [
+     "Internal"
+    ],
+    "name": "Strike",
+    "order": 30,
+    "active": true,
+    "default_visibility": "public"
+   },
+   {
+    "kind": [
+     "Internal"
+    ],
+    "name": "Maintenance",
+    "order": 40,
+    "active": true,
+    "default_visibility": ""
+   },
+   {
+    "kind": [
+     "Film"
+    ],
+    "name": "Internal showing",
+    "order": 50,
+    "active": true,
+    "default_visibility": "members"
+   }
+  ]
+ },
+ {
+  "model": "events.locationrole",
+  "key": [
+   "name"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "name": "Main",
+    "order": 10,
+    "purpose": "main"
+   },
+   {
+    "name": "Rain",
+    "order": 20,
+    "purpose": "rain"
+   },
+   {
+    "name": "Alternate",
+    "order": 30,
+    "purpose": ""
+   },
+   {
+    "name": "Load-in",
+    "order": 40,
+    "purpose": ""
+   },
+   {
+    "name": "Storage",
+    "order": 50,
+    "purpose": ""
+   }
+  ]
+ },
+ {
+  "model": "events.clientcategory",
+  "key": [
+   "name"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "name": "WPI Student Organization",
+    "order": 1,
+    "expects_sga_funding": true,
+    "counts_as": "student_org"
+   },
+   {
+    "name": "WPI Department",
+    "order": 2,
+    "expects_sga_funding": false,
+    "counts_as": "department"
+   },
+   {
+    "name": "External",
+    "order": 3,
+    "expects_sga_funding": false,
+    "counts_as": "external"
+   },
+   {
+    "name": "Joke/Test",
+    "order": 4,
+    "expects_sga_funding": false,
+    "counts_as": ""
+   },
+   {
+    "name": "LNL itself",
+    "order": 5,
+    "expects_sga_funding": false,
+    "counts_as": "internal"
+   }
+  ]
+ },
+ {
+  "model": "events.surveyquestion",
+  "key": [
+   "old_field"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "text": "How would you rate what Lens and Lights did for your event overall?",
+    "short_label": "Services quality",
+    "type": "rating",
+    "choices": "",
+    "area": "overall",
+    "skip_if_free": false,
+    "active": true,
+    "order": 10,
+    "old_field": "services_quality"
+   },
+   {
+    "text": "How satisfied were you with the lighting?",
+    "short_label": "Lighting quality",
+    "type": "rating",
+    "choices": "",
+    "area": "crew",
+    "skip_if_free": false,
+    "active": true,
+    "order": 20,
+    "old_field": "lighting_quality"
+   },
+   {
+    "text": "How satisfied were you with the sound?",
+    "short_label": "Sound quality",
+    "type": "rating",
+    "choices": "",
+    "area": "crew",
+    "skip_if_free": false,
+    "active": true,
+    "order": 30,
+    "old_field": "sound_quality"
+   },
+   {
+    "text": "Lens and Lights was responsive to my communications.",
+    "short_label": "Communication responsiveness",
+    "type": "agreement",
+    "choices": "",
+    "area": "vp",
+    "skip_if_free": false,
+    "active": true,
+    "order": 40,
+    "old_field": "communication_responsiveness"
+   },
+   {
+    "text": "It was easy to work out which services to ask for.",
+    "short_label": "Choosing services",
+    "type": "agreement",
+    "choices": "",
+    "area": "pricelist",
+    "skip_if_free": false,
+    "active": true,
+    "order": 50,
+    "old_field": "pricelist_ux"
+   },
+   {
+    "text": "My event was set up and the crew was ready on time.",
+    "short_label": "Setup on time",
+    "type": "agreement",
+    "choices": "",
+    "area": "crew",
+    "skip_if_free": false,
+    "active": true,
+    "order": 60,
+    "old_field": "setup_on_time"
+   },
+   {
+    "text": "When interacting with the crew, they were helpful and respectful.",
+    "short_label": "Crew was helpful",
+    "type": "agreement",
+    "choices": "",
+    "area": "crew",
+    "skip_if_free": false,
+    "active": true,
+    "order": 70,
+    "old_field": "crew_respectfulness"
+   },
+   {
+    "text": "The price matched what I was quoted and was fair for what was provided.",
+    "short_label": "Price appropriate",
+    "type": "agreement",
+    "choices": "",
+    "area": "pricelist",
+    "skip_if_free": true,
+    "active": true,
+    "order": 80,
+    "old_field": "price_appropriate"
+   },
+   {
+    "text": "I would use Lens and Lights in the future.",
+    "short_label": "Client would return",
+    "type": "agreement",
+    "choices": "",
+    "area": "overall",
+    "skip_if_free": false,
+    "active": true,
+    "order": 90,
+    "old_field": "customer_would_return"
+   },
+   {
+    "text": "Is there anything else you would like us to know, good or bad?",
+    "short_label": "Comments",
+    "type": "text",
+    "choices": "",
+    "area": "",
+    "skip_if_free": false,
+    "active": true,
+    "order": 100,
+    "old_field": "comments"
+   },
+   {
+    "text": "How did you submit the workorder?",
+    "short_label": "How it was requested",
+    "type": "choice",
+    "choices": "Via the website at lnl.wpi.edu/workorder\nEmailed lnl@wpi.edu\nEmailed an LNL representative directly\nBy phone\nIn person\nOther",
+    "area": "",
+    "skip_if_free": false,
+    "active": false,
+    "order": 110,
+    "old_field": "work_order_method"
+   },
+   {
+    "text": "How would you rate your overall experience using the workorder tool?",
+    "short_label": "Workorder tool",
+    "type": "rating",
+    "choices": "",
+    "area": "",
+    "skip_if_free": false,
+    "active": false,
+    "order": 120,
+    "old_field": "work_order_experience"
+   },
+   {
+    "text": "How would you rate the workorder tool's clarity and ease of use?",
+    "short_label": "Workorder ease",
+    "type": "rating",
+    "choices": "",
+    "area": "",
+    "skip_if_free": false,
+    "active": false,
+    "order": 130,
+    "old_field": "work_order_ease"
+   },
+   {
+    "text": "Is there anything about the workorder tool you would like to see us improve?",
+    "short_label": "Workorder comments",
+    "type": "text",
+    "choices": "",
+    "area": "",
+    "skip_if_free": false,
+    "active": false,
+    "order": 140,
+    "old_field": "work_order_comments"
+   }
+  ]
+ },
+ {
+  "model": "events.surveyquestion",
+  "key": [
+   "old_field"
+  ],
+  "tier": "installs",
+  "fill_empty": true,
+  "rows": [
+   {
+    "old_field": "lighting_quality",
+    "category": [
+     "Lighting"
+    ]
+   },
+   {
+    "old_field": "sound_quality",
+    "category": [
+     "Sound"
+    ]
+   }
+  ]
+ },
+ {
+  "model": "events.reportprompt",
+  "key": [
+   "text"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "text": "How was it set up, and roughly with what?",
+    "order": 10
+   },
+   {
+    "text": "What changed at the last minute, and what went wrong?",
+    "order": 20
+   },
+   {
+    "text": "Was it the size it was booked as?",
+    "order": 30
+   }
+  ]
+ },
+ {
+  "model": "events.callquestion",
+  "key": [
+   "call",
+   "option",
+   "text"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "call": null,
+    "option": null,
+    "text": "Which services are you interested in being crew chief for?",
+    "kind": "departments",
+    "choices": "",
+    "required": true,
+    "order": 10,
+    "active": false,
+    "per_event": true
+   },
+   {
+    "call": null,
+    "option": null,
+    "text": "Which service do you want to be crew chief for the most? Which part of it do you want to focus on, and which parts are you less comfortable with?",
+    "kind": "long",
+    "choices": "",
+    "required": false,
+    "order": 20,
+    "active": true,
+    "per_event": true
+   },
+   {
+    "call": null,
+    "option": null,
+    "text": "Is there anyone you are looking to work with, or not work with?",
+    "kind": "long",
+    "choices": "",
+    "required": false,
+    "order": 30,
+    "active": true,
+    "per_event": true
+   },
+   {
+    "call": null,
+    "option": null,
+    "text": "Any other comments, questions or concerns?",
+    "kind": "long",
+    "choices": "",
+    "required": false,
+    "order": 40,
+    "active": true,
+    "per_event": true
+   }
+  ]
+ },
+ {
+  "model": "events.eventrules",
+  "key": [
+   "pk"
+  ],
+  "tier": "everywhere",
+  "fill_empty": true,
+  "rows": [
+   {
+    "pk": 1,
+    "survey_send_days": 30,
+    "survey_open_days": 60,
+    "report_reminder_days": "1, 8, 15, 22",
+    "check_in_hours": 5,
+    "missing_payer_days": 21,
+    "missing_chief_days": 7,
+    "quote_days": 7,
+    "quote_note": "This is a quote of the expected charges based on the current information from the client. Charges may change based on a variety of factors, including additional requests or information from the client, even those received day-of at the event. We will do our best to inform the listed contact of any charges in advance, but this is not guaranteed.",
+    "invite_merge_hours": 4,
+    "invite_long_hours": 18,
+    "estimate_note": "This is an estimate of the charges based on the current information from the client. It is not a quote: charges may change based on a variety of factors, including additional requests or information from the client, even those received day-of at the event. We will do our best to inform the listed contact of any charges in advance, but this is not guaranteed.",
+    "group_quote_note": "These are the expected charges based on what the client has told us so far. They may change if the events do. We will do our best to tell the listed contact about any change in advance."
+   }
+  ]
+ }
+]

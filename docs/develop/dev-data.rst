@@ -5,15 +5,24 @@ Data to develop on
 A fresh checkout's database is empty, and many pages can't be judged with nothing in them. There are three levels of
 data to work with, from none at all to a full copy of production. Use the lowest one that answers your question.
 
-Fixtures and seeds (anyone)
-===========================
+The club's lists (anyone)
+=========================
 
-``python manage.py migrate`` then ``python manage.py loaddata`` with every file in ``fixtures/`` (the README has the
-command, which works in any shell) gives the groups, permissions and other reference data the site expects. The finance
-app seeds its own reference data (spend categories, fund and revenue sources, suggestion rules) in its migrations, and
-so do events (client categories) and analytics (what charges can be for, and the rules that sort them).
-``python manage.py load_terms`` adds WPI's terms from fall 2016 on and the coming year's academic days, from
-``events/data/`` (see the events reference, "Terms").
+``python manage.py migrate`` then ``python manage.py load_reference`` gives the club's lists: rooms and buildings,
+services and extras (with no prices: those are 0 until you set them), kinds, client and spend categories, funds,
+meeting types, officer positions, the groups and their permissions, Home's sections and quick links, the letters and the
+rest, from each app's ``reference.json``. It only adds what is missing, so run it again after every ``migrate``. It ends
+with ``load_terms``, which adds WPI's terms from fall 2016 on and the academic days from 2026-27 on, from
+``events/data/`` (see the events reference, "Terms"). ``--check`` changes nothing and lists what your database lacks or
+has with other values. The old ``fixtures/`` still load with ``loaddata`` (the README has the command) until
+``devdata`` replaces them.
+
+The maintainer refreshes the reference files from a copy of production with ``tools/devdata/export.py``, which takes
+only what its allow-list names and never people, clients, events, prices or history. It then compares every string it
+would write with the people's names, usernames, addresses and phone numbers and the clients' names and worktags in the
+copy, lists each hit without saying who matched, and writes nothing while a hit is not accepted. A hit that is public,
+such as a room named after someone or a common word that is also a name, is accepted by adding its text as a line of
+``tools/devdata/accepted.txt``. Read the files' diff before committing them.
 
 Real event names, from the public API (anyone)
 ==============================================

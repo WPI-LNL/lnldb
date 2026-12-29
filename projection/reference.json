@@ -1,0 +1,71 @@
+[
+ {
+  "model": "projection.pitlevel",
+  "key": [
+   "name_short"
+  ],
+  "tier": "installs",
+  "rows": [
+   {
+    "name_short": "P1",
+    "name_long": "PIT1",
+    "ordering": 0,
+    "purpose": ""
+   },
+   {
+    "name_short": "P2",
+    "name_long": "PIT2",
+    "ordering": 1,
+    "purpose": ""
+   },
+   {
+    "name_short": "P3",
+    "name_long": "PIT3",
+    "ordering": 2,
+    "purpose": ""
+   },
+   {
+    "name_short": "P4",
+    "name_long": "PIT4",
+    "ordering": 3,
+    "purpose": ""
+   },
+   {
+    "name_short": "P5",
+    "name_long": "PIT5",
+    "ordering": 4,
+    "purpose": ""
+   },
+   {
+    "name_short": "P6",
+    "name_long": "PIT6",
+    "ordering": 5,
+    "purpose": ""
+   },
+   {
+    "name_short": "PP",
+    "name_long": "Past Practical",
+    "ordering": 7,
+    "purpose": "practical"
+   },
+   {
+    "name_short": "L",
+    "name_long": "Licensed",
+    "ordering": 8,
+    "purpose": "license"
+   },
+   {
+    "name_short": "PW",
+    "name_long": "Written Test",
+    "ordering": 6,
+    "purpose": ""
+   },
+   {
+    "name_short": "P",
+    "name_long": "Practical",
+    "ordering": 7,
+    "purpose": ""
+   }
+  ]
+ }
+]

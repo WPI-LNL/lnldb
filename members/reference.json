@@ -1,0 +1,65 @@
+[
+ {
+  "model": "members.trainingtype",
+  "key": [
+   "name"
+  ],
+  "tier": "installs",
+  "rows": [
+   {
+    "name": "Lift Training",
+    "external": false,
+    "description": "",
+    "authorizes_above_stage": false
+   },
+   {
+    "name": "Batten Training",
+    "external": false,
+    "description": "[Kevin give me a description to put here]",
+    "authorizes_above_stage": true
+   },
+   {
+    "name": "Truss Training",
+    "external": false,
+    "description": "[Kevin give me a description to put here]",
+    "authorizes_above_stage": false
+   },
+   {
+    "name": "Pallet Jack Training",
+    "external": false,
+    "description": "[Kevin give me a description to put here]",
+    "authorizes_above_stage": false
+   },
+   {
+    "name": "Power Training",
+    "external": false,
+    "description": "Training for CAM taps",
+    "authorizes_above_stage": false
+   },
+   {
+    "name": "Power Trainer Training",
+    "external": false,
+    "description": "Able to give power training to members",
+    "authorizes_above_stage": false
+   },
+   {
+    "name": "WPI First Aid",
+    "external": true,
+    "description": "First Aid Training",
+    "authorizes_above_stage": false
+   },
+   {
+    "name": "WPI Authorized Driver",
+    "external": true,
+    "description": "WPI Authorized Driver",
+    "authorizes_above_stage": false
+   },
+   {
+    "name": "Case Stacking Training",
+    "external": false,
+    "description": "This training covers how to safely use a chain motor to stack road cases.",
+    "authorizes_above_stage": false
+   }
+  ]
+ }
+]

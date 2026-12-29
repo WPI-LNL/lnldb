@@ -1,0 +1,431 @@
+[
+ {
+  "model": "data.quicklink",
+  "key": [
+   "url"
+  ],
+  "tier": "everywhere",
+  "note": "Without \"active\": the seed hides a link for a group that is missing, as on the test database.",
+  "rows": [
+   {
+    "name": "Wiki",
+    "url": "https://wiki.lnl.wpi.edu/",
+    "icon": "journal-text",
+    "colour": "#4e79a7",
+    "order": 10
+   },
+   {
+    "name": "SharePoint",
+    "url": "https://wpi0.sharepoint.com/sites/gr-lnl/",
+    "icon": "folder2-open",
+    "colour": "#038387",
+    "order": 20
+   },
+   {
+    "name": "Exec SharePoint",
+    "url": "https://wpi0.sharepoint.com/sites/gr-lnl-exec/",
+    "icon": "shield-lock",
+    "colour": "#6f42c1",
+    "order": 30
+   },
+   {
+    "name": "Slack",
+    "url": "https://wpilnl.slack.com/",
+    "icon": "slack",
+    "colour": "#611f69",
+    "order": 40
+   },
+   {
+    "name": "Snipe-IT",
+    "url": "https://lnl-rt.wpi.edu/",
+    "icon": "box-seam",
+    "colour": "#f28e2b",
+    "order": 50
+   }
+  ]
+ },
+ {
+  "model": "data.quicklink",
+  "key": [
+   "url"
+  ],
+  "tier": "installs",
+  "rows": [
+   {
+    "url": "https://wpi0.sharepoint.com/sites/gr-lnl-exec/",
+    "groups": [
+     [
+      "Officer"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "model": "data.homesection",
+  "key": [
+   "key"
+  ],
+  "tier": "everywhere",
+  "rows": [
+   {
+    "key": "checkin",
+    "active": true,
+    "order": 10,
+    "groups": [],
+    "role_groups": []
+   },
+   {
+    "key": "owed",
+    "active": true,
+    "order": 10,
+    "groups": [],
+    "role_groups": []
+   },
+   {
+    "key": "next",
+    "active": true,
+    "order": 20,
+    "groups": [],
+    "role_groups": []
+   },
+   {
+    "key": "meeting",
+    "active": true,
+    "order": 30,
+    "groups": [],
+    "role_groups": []
+   },
+   {
+    "key": "chief",
+    "active": true,
+    "order": 40,
+    "groups": [],
+    "role_groups": []
+   },
+   {
+    "key": "approve",
+    "active": true,
+    "order": 50,
+    "groups": [],
+    "role_groups": []
+   },
+   {
+    "key": "requests",
+    "active": true,
+    "order": 60,
+    "groups": [],
+    "role_groups": []
+   },
+   {
+    "key": "money",
+    "active": true,
+    "order": 10,
+    "groups": [],
+    "role_groups": []
+   },
+   {
+    "key": "term",
+    "active": true,
+    "order": 20,
+    "groups": [],
+    "role_groups": []
+   },
+   {
+    "key": "soon",
+    "active": true,
+    "order": 10,
+    "groups": [],
+    "role_groups": []
+   },
+   {
+    "key": "radios",
+    "active": true,
+    "order": 50,
+    "groups": [],
+    "role_groups": [
+     [
+      "Repeater Manager"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "model": "data.homesection",
+  "key": [
+   "key"
+  ],
+  "tier": "installs",
+  "rows": [
+   {
+    "key": "approve",
+    "positions": [
+     [
+      "Vice President"
+     ]
+    ]
+   },
+   {
+    "key": "money",
+    "positions": [
+     [
+      "Treasurer"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "model": "data.homesection",
+  "key": [
+   "key"
+  ],
+  "tier": "installs",
+  "rows": [
+   {
+    "key": "chief-week",
+    "active": true,
+    "order": 42,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Vice President"
+     ]
+    ]
+   },
+   {
+    "key": "crew",
+    "active": true,
+    "order": 44,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Vice President"
+     ]
+    ]
+   },
+   {
+    "key": "access",
+    "active": true,
+    "order": 30,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "President"
+     ]
+    ]
+   },
+   {
+    "key": "payers",
+    "active": true,
+    "order": 46,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Treasurer"
+     ]
+    ]
+   },
+   {
+    "key": "unpaid",
+    "active": true,
+    "order": 48,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Treasurer"
+     ]
+    ]
+   },
+   {
+    "key": "year",
+    "active": true,
+    "order": 15,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Treasurer"
+     ]
+    ]
+   },
+   {
+    "key": "film-details",
+    "active": true,
+    "order": 52,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Head Projectionist"
+     ]
+    ]
+   },
+   {
+    "key": "projectionists",
+    "active": true,
+    "order": 54,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Head Projectionist"
+     ]
+    ]
+   },
+   {
+    "key": "film-week",
+    "active": true,
+    "order": 56,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Head Projectionist"
+     ]
+    ]
+   },
+   {
+    "key": "unadvertised",
+    "active": true,
+    "order": 58,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Head Projectionist"
+     ]
+    ]
+   },
+   {
+    "key": "notices",
+    "active": true,
+    "order": 62,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Secretary"
+     ]
+    ]
+   },
+   {
+    "key": "attendance",
+    "active": true,
+    "order": 64,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Secretary"
+     ]
+    ]
+   },
+   {
+    "key": "minutes",
+    "active": true,
+    "order": 66,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Secretary"
+     ]
+    ]
+   },
+   {
+    "key": "membership",
+    "active": true,
+    "order": 40,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Secretary"
+     ]
+    ]
+   },
+   {
+    "key": "put-in",
+    "active": true,
+    "order": 68,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Advisor"
+     ]
+    ]
+   },
+   {
+    "key": "trainings",
+    "active": true,
+    "order": 70,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Technical Director"
+     ]
+    ]
+   },
+   {
+    "key": "jobs",
+    "active": true,
+    "order": 72,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Webmaster"
+     ]
+    ]
+   },
+   {
+    "key": "member-details",
+    "active": true,
+    "order": 74,
+    "groups": [],
+    "role_groups": [],
+    "positions": [
+     [
+      "Webmaster"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "model": "data.clubdetails",
+  "key": [
+   "pk"
+  ],
+  "tier": "everywhere",
+  "fill_empty": true,
+  "note": "The club's email addresses are left out: a new install gets the fields' defaults.",
+  "rows": [
+   {
+    "pk": 1,
+    "chiefs_needed_lists": "gr-lnl-needcc and lnl-active",
+    "phone": "508-831-5595",
+    "care_of": "Student Activities Office",
+    "street": "100 Institute Road",
+    "city": "Worcester, MA",
+    "zip_code": "01609-2280",
+    "repeater_guidelines_url": "https://wiki.lnl.wpi.edu/policies/radios",
+    "privacy_url": "https://lnl.wpi.edu/legal/privacy/",
+    "opt_out_url": "https://lnl.wpi.edu/legal/opt-out",
+    "photos_url": "https://wpi0.sharepoint.com/sites/gr-lnl/Event%20Photos/Forms/Thumbnails.aspx?view=7&q=",
+    "slack_url": "https://wpilnl.slack.com",
+    "callers_note": "Listed Authorized Callers are the only members authorized to request access or green/red-light doors on behalf of LNL by calling dispatch. All requests for access on behalf of LNL by unauthorized individuals should be ignored and LNL should be notified at {email}.",
+    "stage_note": "Listed below are the only members who have the training and authorization to access the Above-Stage area of Alden and perform stage rigging with the supervision of an authorized caller."
+   }
+  ]
+ }
+]

@@ -10,7 +10,7 @@ The test suite can't tell you a migration is safe. It builds a fresh database ev
 ## 1. Read the migration first
 
 - **Was the file already committed?** Check `git log -- <file>`. If so, put it back and write a new migration. People migrate as soon as a commit lands, and Django never runs a migration twice.
-- **Does it change seeded reference data?** That takes two changes: edit the seed, so new installs are right, and add a data migration that brings existing databases into line. The seeds leave alone any row someone edited in the admin, so the new migration has to rename and remove rows itself, not only add them.
+- **Does it seed rows?** A migration never seeds: a new list or row goes in the app's `reference.json` (root CLAUDE.md, the club's lists). Only a change to rows production already has is a rows migration, and since the load never overwrites a row someone edited, that migration renames and removes rows itself.
 - **Does it touch the events models?** Read `docs/plans/events-overhaul-dependencies.md`, because finance's money records depend on them.
 - **Can it roll back?** Every `RunPython` needs a reverse. Use `migrations.RunPython.noop` only when leaving the rows there is harmless and going forward again still works.
 
