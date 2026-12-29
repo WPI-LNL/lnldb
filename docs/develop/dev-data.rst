@@ -56,8 +56,9 @@ The scripts are in ``tools/devdata/``. Each one explains itself at the top.
 4. **Make a new SQLite file at the production commit**: migrate it, ``flush`` it, then load with
    ``loaddata_quiet.py``. That pauses the search index; plain ``loaddata`` fails on it. Use
    ``--settings`` or ``DATABASE_URL`` to point at the new file, never at ``runtime/lnldb.db``.
-5. **Fix the site rows.** ``migrate`` creates ``example.com`` as site 1, and production's site loads as site 2. Make
-   site 1 production's domain and point the redirect tables' ``site_id`` at it.
+5. **Fix the site rows.** ``migrate`` creates ``example.com`` as site 1, and production's site loads as site 2. Point
+   both redirect tables at site 1 (``redirects.Redirect`` and ``data.ResizedRedirect``) before deleting site 2, since
+   deleting a site deletes its redirects, then give site 1 production's domain.
 6. **Check out your branch and migrate the copy.** This is the rehearsal: a migration that fails here fails in
    production. Then run ``python manage.py buildwatson``.
 
