@@ -344,6 +344,9 @@ class EventViewSet(Unchanged, viewsets.ReadOnlyModelViewSet):
         start = self.request.query_params.get('start', None)
         end = self.request.query_params.get('end', None)
         if event_id:
+            # An id bigger than the column holds is a bad request: SQLite overflows on it, but MySQL would find nothing.
+            if int(event_id) >= 2 ** 31:
+                raise OverflowError(event_id)
             return queryset.filter(pk=event_id)
         if not (name or location_slug or start or end):
             # With no filter at all, only the events that are not over yet.

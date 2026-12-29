@@ -1,5 +1,5 @@
 """The test case every app's view tests are built on (docs/develop/contribute.rst, "Views"), and ``grant`` to give
-a user permissions."""
+a user permissions, and ``sql_of`` to read the queries a test caught."""
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.db import connection
@@ -11,6 +11,12 @@ def grant(user, *codenames):
     """Gives ``user`` these permissions, by codename. A codename no model has, or two have, fails the test."""
     for codename in codenames:
         user.user_permissions.add(Permission.objects.get(codename=codename))
+
+
+def sql_of(queries):
+    """The SQL of each query a ``CaptureQueriesContext`` caught, with MySQL's backtick quotes made SQLite's double
+    ones, so a test can look for ``FROM "events_event2019"`` on either database."""
+    return [query['sql'].replace('`', '"') for query in queries]
 
 
 class ViewTestCase(TestCase):

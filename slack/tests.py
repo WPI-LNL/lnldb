@@ -286,7 +286,7 @@ class SlackViews(ViewTestCase):
                         },
                         "style": "primary",
                         "url": "https://lnl.wpi.edu" + reverse("events:detail", args=[self.event.pk]),
-                        "action_id": "cc-add-1"
+                        "action_id": "cc-add-%s" % self.event.pk
                     },
                     {
                         "type": "button",
@@ -296,7 +296,7 @@ class SlackViews(ViewTestCase):
                             "emoji": True
                         },
                         "url": "https://lnl.wpi.edu" + reverse("my:report", args=[self.event.pk]),
-                        "action_id": "cc-report-1"
+                        "action_id": "cc-report-%s" % self.event.pk
                     }
                 ]
             }
@@ -338,7 +338,7 @@ class SlackViews(ViewTestCase):
                         },
                         "style": "primary",
                         "url": "https://lnl.wpi.edu" + reverse("my:report", args=[self.event.pk]),
-                        "action_id": "cc-report-1"
+                        "action_id": "cc-report-%s" % self.event.pk
                     }
                 ]
             }
@@ -375,7 +375,7 @@ class SlackViews(ViewTestCase):
                         },
                         "style": "primary",
                         "url": "https://lnl.wpi.edu" + reverse('events:detail', args=[self.event.pk]),
-                        "action_id": "edited-event-1"
+                        "action_id": "edited-event-%s" % self.event.pk
                     }
                 ]
             }

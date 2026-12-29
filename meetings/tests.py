@@ -4,7 +4,7 @@ import datetime
 
 from django.test import TestCase
 from data.models import ClubDetails
-from data.tests.util import ViewTestCase
+from data.tests.util import ViewTestCase, sql_of
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
@@ -426,7 +426,7 @@ class MeetingsViewTest(ViewTestCase):
         }
 
         self.assertRedirects(self.client.post(reverse("meetings:new"), valid_data),
-                             reverse("meetings:detail", args=[3]))
+                             reverse("meetings:detail", args=[models.Meeting.objects.latest('pk').pk]))
 
     def test_writing_a_notice_takes_send_mtg_notice(self):
         recipient = models.TargetEmailList.objects.create(name="Test", email="test@wpi.edu")
@@ -1573,4 +1573,4 @@ class NoticeFormDefaultsTest(ViewTestCase):
                 with CaptureQueriesContext(connection) as queries:
                     page = str(form_class(meeting, instance=instance)['events'])
                 self.assertEqual(page.count('Gala'), 2)
-                self.assertEqual(len([q for q in queries if 'FROM "events_event2019"' in q['sql']]), 1)
+                self.assertEqual(len([sql for sql in sql_of(queries) if 'FROM "events_event2019"' in sql]), 1)

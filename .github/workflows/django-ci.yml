@@ -5,6 +5,7 @@ on:
     branches: [ master, dev ]
   pull_request:
     branches: [ master, dev ]
+  workflow_dispatch:  # a Run workflow button, for claudes-plan, which isn't tested on every push
 
 permissions:
   contents: read
@@ -48,6 +49,45 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         COVERALLS_FLAG_NAME: ${{ matrix.python-version }}
         COVERALLS_PARALLEL: true
+  mariadb:
+    name: Tests on MariaDB 10.5
+    # What production runs. SQLite allows queries that MySQL refuses; see "The whole suite on MySQL" in docs/develop/contribute.rst.
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.5
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 1
+          MARIADB_DATABASE: lnldb
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      DATABASE_URL: mysql://root@127.0.0.1:3306/lnldb
+    steps:
+    - uses: actions/checkout@v7
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"  # what the server runs
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+    - name: Install the MariaDB client, the driver's library and WeasyPrint's system libraries
+      # A parallel run copies the test database with mysqldump and mysql. The runner's own MySQL 8 mysqldump can't read
+      # MariaDB, so the MariaDB client replaces it.
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y mariadb-client pkg-config libmysqlclient-dev libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libharfbuzz-subset0
+        mysqldump --version
+    - name: Install dependencies
+      # The server's lock (it has mysqlclient) and the developers' lock (the test tools). Both come from requirements/base.in.
+      run: uv pip install --system -r requirements_server.txt -r requirements.txt
+    - name: Run tests
+      run: python manage.py test --parallel
   coveralls:
     name: Indicate completion to coveralls.io
     needs: build

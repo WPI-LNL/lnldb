@@ -16,7 +16,7 @@ from events.tests.generators import (Event2019Factory, EventFactory, LeadFactory
                                      UserFactory)
 from meetings.models import Meeting, MeetingType
 
-from .util import ViewTestCase, grant
+from .util import ViewTestCase, grant, sql_of
 
 
 class MatchingTests(SimpleTestCase):
@@ -369,7 +369,7 @@ class SearchPageTests(ViewTestCase):
         # A filtered search of one kind reads that kind's names once, for the counts on the chips and for the list.
         with CaptureQueriesContext(connection) as queries:
             self.assertOk(self.client.get(reverse('search'), {'q': 'fling', 'in': 'events', 'when': 'upcoming'}))
-        reads = [q for q in queries if 'FROM "events_location"' in q['sql'] and 'WHERE' not in q['sql']]
+        reads = [sql for sql in sql_of(queries) if 'FROM "events_location"' in sql and 'WHERE' not in sql]
         self.assertEqual(len(reads), 1)
 
     def test_kept_names_are_one_persons_and_go_when_a_record_is_saved(self):

@@ -19,8 +19,8 @@ narrows an answer goes in the query string, as in ``/api/v1/office-hours?day=3``
 - ``200`` comes with a list of rows, even when there is only one. ``/api/v1/events`` gives at most 200, the first by
   id: narrow it by name, place or time for the rest.
 - ``204`` means nothing was found, and has no body. ``/api/v1/officers`` answers ``404`` instead.
-- ``400`` means a value could not be read, such as a time that isn't one. ``/api/v1/notifications`` also answers
-  ``400`` with no ``page_id``, and ``404`` unless ``project_id`` is ``LNL``.
+- ``400`` means a value could not be read, such as a time that isn't one or an id too big to be one.
+  ``/api/v1/notifications`` also answers ``400`` with no ``page_id``, and ``404`` unless ``project_id`` is ``LNL``.
 - Every answer carries an ``ETag`` and ``Cache-Control: no-cache``, so a browser asks each time and nothing it shows is
   old. A caller that sends the ``ETag`` back in ``If-None-Match``, which a browser does by itself, gets
   ``304 Not Modified`` with no body while a ``200`` or ``204`` answer is the same.

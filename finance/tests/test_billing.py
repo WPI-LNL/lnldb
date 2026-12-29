@@ -121,7 +121,7 @@ class BillingViewTests(ViewTestCase):
         }
 
         self.assertRedirects(self.client.post(reverse("finance:bill-new", args=[self.e.pk]), anyway(data_email)),
-                             reverse("finance:bill-email", args=[self.e.pk, 1]))
+                             reverse("finance:bill-email", args=[self.e.pk, self.e.billings.latest('pk').pk]))
 
         self.assertRedirects(self.client.post(reverse("finance:bill-new", args=[self.e.pk]), anyway(data_no_email)),
                              reverse("events:detail", args=[self.e.pk]) + "#billing")

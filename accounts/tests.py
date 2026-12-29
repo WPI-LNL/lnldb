@@ -21,7 +21,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from io import StringIO
 
-from data.tests.util import ViewTestCase
+from data.tests.util import ViewTestCase, sql_of
 from events import crew, groups
 from events.tests.generators import (UserFactory, OrgFactory, EventFactory, Event2019Factory, LeadFactory,
                                      LocationFactory, ServiceFactory, crew_row, term_around)
@@ -80,10 +80,10 @@ class AccountsTestCase(ViewTestCase):
             'save': 'Save Changes'
         }
 
-        self.assertRedirects(self.client.post(reverse("accounts:add"), data), reverse("accounts:detail",
-                                                                                      args=[3]))
-        self.assertRedirects(self.client.post(reverse("accounts:add"), no_pass), reverse("accounts:detail",
-                                                                                         args=[4]))
+        self.assertRedirects(self.client.post(reverse("accounts:add"), data), reverse(
+            "accounts:detail", args=[models.User.objects.get(username='chiefsupervisor').pk]))
+        self.assertRedirects(self.client.post(reverse("accounts:add"), no_pass), reverse(
+            "accounts:detail", args=[models.User.objects.get(username='person').pk]))
         # Only a superuser sets someone else's password; an account with none has an unusable one, not a blank one
         self.assertNotIn('password1', self.client.get(reverse("accounts:add")).context['form'].fields)
         for username in ('chiefsupervisor', 'person'):
@@ -95,14 +95,14 @@ class AccountsTestCase(ViewTestCase):
 
     def test_user_update_view(self):
         # By default, shouldn't have permission
-        self.assertOk(self.client.get(reverse("accounts:update", args=[2])), 403)
+        self.assertOk(self.client.get(reverse("accounts:update", args=[self.user2.pk])), 403)
 
         change_user = Permission.objects.get(codename="change_user")
         read_user = Permission.objects.get(codename="view_user")  # Needed to view details on redirect
         self.user.user_permissions.add(change_user)
         self.user.user_permissions.add(read_user)
 
-        self.assertOk(self.client.get(reverse("accounts:update", args=[2])))
+        self.assertOk(self.client.get(reverse("accounts:update", args=[self.user2.pk])))
 
         new_user = {
             'username': 'example',
@@ -115,8 +115,8 @@ class AccountsTestCase(ViewTestCase):
             'save': 'Update Member and Return'
         }
 
-        self.assertRedirects(self.client.post(reverse("accounts:update", args=[2]), new_user),
-                             reverse("accounts:detail", args=[2]))
+        self.assertRedirects(self.client.post(reverse("accounts:update", args=[self.user2.pk]), new_user),
+                             reverse("accounts:detail", args=[self.user2.pk]))
 
         # Class year is checked but not required when both users are LNL members
         self.associate.user_set.add(self.user)
@@ -139,23 +139,23 @@ class AccountsTestCase(ViewTestCase):
             'save': 'Update Member and Return'
         }
 
-        self.assertOk(self.client.get(reverse("accounts:update", args=[2])))
+        self.assertOk(self.client.get(reverse("accounts:update", args=[self.user2.pk])))
         # Class year is optional, even for LNL members
-        self.assertRedirects(self.client.post(reverse("accounts:update", args=[2]), member_data),
-                             reverse("accounts:detail", args=[2]))
+        self.assertRedirects(self.client.post(reverse("accounts:update", args=[self.user2.pk]), member_data),
+                             reverse("accounts:detail", args=[self.user2.pk]))
         self.user2.refresh_from_db()
         self.assertIsNone(self.user2.class_year)
 
         member_data['class_year'] = timezone.localdate().year + 7
         
         # max year is 6 years in the future
-        self.assertContains(self.client.post(reverse("accounts:update", args=[2]), member_data),
+        self.assertContains(self.client.post(reverse("accounts:update", args=[self.user2.pk]), member_data),
                              "Class year must be no greater than 6 years in the future")
 
         member_data['class_year'] = '1962'
 
-        self.assertRedirects(self.client.post(reverse("accounts:update", args=[2]), member_data),
-                             reverse("accounts:detail", args=[2]))
+        self.assertRedirects(self.client.post(reverse("accounts:update", args=[self.user2.pk]), member_data),
+                             reverse("accounts:detail", args=[self.user2.pk]))
 
         # Test with officer group change (this test should be skipped in production)
         change_group = Permission.objects.get(codename="change_membership")
@@ -166,8 +166,8 @@ class AccountsTestCase(ViewTestCase):
         self.user2.save()
 
         if settings.SLACK_TOKEN in [None, '']:
-            self.assertRedirects(self.client.post(reverse("accounts:update", args=[2]), member_data),
-                                 reverse("accounts:detail", args=[2]))
+            self.assertRedirects(self.client.post(reverse("accounts:update", args=[self.user2.pk]), member_data),
+                                 reverse("accounts:detail", args=[self.user2.pk]))
             self.user2.refresh_from_db()
             self.assertFalse(models.Officer.objects.filter(user=self.user2).exists())
 
@@ -347,7 +347,7 @@ class AccountsTestCase(ViewTestCase):
 
     def test_user_detail_view(self):
         # Should be allowed to view own profile
-        self.assertOk(self.client.get(reverse("accounts:detail", args=[1])))
+        self.assertOk(self.client.get(reverse("accounts:detail", args=[self.user.pk])))
 
         # Should not be allowed to view user profile without view_user permission
         self.assertOk(self.client.get(reverse("accounts:detail", args=[self.user2.pk])), 403)
@@ -384,7 +384,7 @@ class AccountsTestCase(ViewTestCase):
         permission = Permission.objects.get(codename="view_user")
         self.user.user_permissions.add(permission)
 
-        self.assertRedirects(self.client.get(reverse("accounts:me")), reverse("accounts:detail", args=[1]))
+        self.assertRedirects(self.client.get(reverse("accounts:me")), reverse("accounts:detail", args=[self.user.pk]))
 
     def test_mdc(self):
 
@@ -484,7 +484,7 @@ class AccountsTestCase(ViewTestCase):
         # Checking the MDCs against the members' reads the members once, however many radios the table has
         with CaptureQueriesContext(connection) as asked:
             save(*({'name': 'Spare %d' % number, 'mdc': 'AB12', 'notes': ''} for number in range(4)))
-        self.assertEqual(len([query for query in asked if '"mdc" IS NULL' in query['sql']]), 1)
+        self.assertEqual(len([sql for sql in sql_of(asked) if '"mdc" IS NULL' in sql]), 1)
         self.assertEqual(forms.RadioForm({'name': 'Spare 1', 'mdc': 'ab12x', 'notes': ''}).errors['mdc'],
                          ["Sam Member already has AB12. Change theirs first if it is moving to this radio."])
         # An MDC a member already sends is refused, by its first four characters and in any case
@@ -943,7 +943,7 @@ class AccountsTestCase(ViewTestCase):
     def test_password_set_view(self):
 
         # Change own password (superuser)
-        self.assertOk(self.client.get(reverse("accounts:password", args=[1])))
+        self.assertOk(self.client.get(reverse("accounts:password", args=[self.user.pk])))
 
         data = {
             'new_password1': 'Password.1',
@@ -953,12 +953,12 @@ class AccountsTestCase(ViewTestCase):
 
         # A password that is too short, all numbers or a common one is refused
         for weak in ('a', '8675309123', 'password123'):
-            page = self.client.post(reverse("accounts:password", args=[1]),
+            page = self.client.post(reverse("accounts:password", args=[self.user.pk]),
                                     {'new_password1': weak, 'new_password2': weak, 'save': 'Set Password'})
             self.assertTrue(page.context['form'].errors, weak)
 
         # Should send to login page on success (rendered as view - status should be 200)
-        self.assertOk(self.client.post(reverse("accounts:password", args=[1]), data))
+        self.assertOk(self.client.post(reverse("accounts:password", args=[self.user.pk]), data))
 
         # Their own, not being a superuser: the old one is asked for, but only of someone who has one
         for password, form in ((make_password('12345'), PasswordChangeForm), ('', SetPasswordForm),
@@ -966,9 +966,9 @@ class AccountsTestCase(ViewTestCase):
             models.User.objects.filter(pk=self.user.pk).update(is_superuser=False, password=password)
             self.user.refresh_from_db()
             self.client.force_login(self.user)
-            page = self.client.get(reverse("accounts:password", args=[1]))
+            page = self.client.get(reverse("accounts:password", args=[self.user.pk]))
             self.assertIs(type(page.context['form']), form)
-        self.assertContains(page, '<a class="lnl-page-back" href="%s">' % reverse("accounts:detail", args=[1]))
+        self.assertContains(page, '<a class="lnl-page-back" href="%s">' % reverse("accounts:detail", args=[self.user.pk]))
 
         # Non-superuser should not be allowed to set password for someone else
         another_user = UserFactory.create(password="789")
@@ -1194,7 +1194,7 @@ class AccountsWithoutSharedPeopleTests(ViewTestCase):
         """The SQL a page ran."""
         with CaptureQueriesContext(connection) as asked:
             self.assertOk(self.client.get(url), status)
-        return [query['sql'] for query in asked]
+        return sql_of(asked)
 
     def test_a_profile_asks_only_for_what_it_shows(self):
         """Stats are for members and office hours for people on exec, so a client's page looks for neither."""

@@ -1434,13 +1434,15 @@ class EventListBasicViewTest(ViewTestCase):
         # 11:59 and midnight in Worcester. In UTC, so the file names no time zone it would then have to describe
         start, end = b'20191231T165900Z', b'20200101T050000Z'
 
+        pk = str(self.e.pk).encode()
+
         # Test with no attendees
         now = timezone.now().strftime('%Y%m%dT%H%M%SZ').encode('utf-8')
         expected = b'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//WPI Lens and Lights//LNLDB//EN\r\n' \
                    b'METHOD:PUBLISH\r\nBEGIN:VEVENT\r\nSUMMARY:Test Event\r\nDTSTART:' + \
                    start + b'\r\nDTEND:' + end + b'\r\nDTSTAMP:' + now + \
-                   b'\r\nUID:event1@lnldb\r\nDESCRIPTION:http://lnl.wpi.edu/db/events/view/1/\r\nLOCATION:\r\n' \
-                   b'URL:http://lnl.wpi.edu/db/events/view/1/\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
+                   b'\r\nUID:event' + pk + b'@lnldb\r\nDESCRIPTION:http://lnl.wpi.edu/db/events/view/' + pk + b'/\r\nLOCATION:\r\n' \
+                   b'URL:http://lnl.wpi.edu/db/events/view/' + pk + b'/\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
         output = cal.generate_ics([self.e], None)
         self.assertEqual(output, expected)
 
@@ -1451,10 +1453,10 @@ class EventListBasicViewTest(ViewTestCase):
         expected = b'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//WPI Lens and Lights//LNLDB//EN\r\n' \
                    b'METHOD:REQUEST\r\nBEGIN:VEVENT\r\nSUMMARY:Test Event\r\nDTSTART:' + \
                    start + b'\r\nDTEND:' + end + b'\r\nDTSTAMP:' + now + \
-                   b'\r\nUID:event1@lnldb\r\nSEQUENCE:' + sequence + \
-                   b'\r\nDESCRIPTION:http://lnl.wpi.edu/db/events/view/1/\r\nLOCATION:\r\n' \
+                   b'\r\nUID:event' + pk + b'@lnldb\r\nSEQUENCE:' + sequence + \
+                   b'\r\nDESCRIPTION:http://lnl.wpi.edu/db/events/view/' + pk + b'/\r\nLOCATION:\r\n' \
                    b'ORGANIZER;CN="WPI Lens and Lights":mailto:lnl-no-reply@wpi.edu\r\n' \
-                   b'URL:http://lnl.wpi.edu/db/events/view/1/\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
+                   b'URL:http://lnl.wpi.edu/db/events/view/' + pk + b'/\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
         output = cal.generate_ics([self.e], None, True)
         self.assertEqual(output, expected)
 
@@ -1469,10 +1471,10 @@ class EventListBasicViewTest(ViewTestCase):
         expected = b'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//WPI Lens and Lights//LNLDB//EN\r\n' \
                    b'METHOD:PUBLISH\r\nBEGIN:VEVENT\r\nSUMMARY:Test Event\r\nDTSTART:' + \
                    start + b'\r\nDTEND:' + end + b'\r\nDTSTAMP:' + now + \
-                   b'\r\nUID:event1@lnldb\r\nATTENDEE;CN="Test User";ROLE=REQ-PARTICIPANT;' \
+                   b'\r\nUID:event' + pk + b'@lnldb\r\nATTENDEE;CN="Test User";ROLE=REQ-PARTICIPANT;' \
                    b'RSVP=FALSE:MAILTO:abc@foo.com\r\nATTENDEE;CN="Test User";ROLE=OPT-PARTICIPANT;' \
-                   b'RSVP=FALSE:MAILTO:abc@foo.com\r\nDESCRIPTION:http://lnl.wpi.edu/db/events/view/1/\r\nLOCATION:\r\n' \
-                   b'URL:http://lnl.wpi.edu/db/events/view/1/\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
+                   b'RSVP=FALSE:MAILTO:abc@foo.com\r\nDESCRIPTION:http://lnl.wpi.edu/db/events/view/' + pk + b'/\r\nLOCATION:\r\n' \
+                   b'URL:http://lnl.wpi.edu/db/events/view/' + pk + b'/\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
         output = cal.generate_ics([self.e], [attendee1, attendee2, attendee3])
         self.assertEqual(output, expected)
 

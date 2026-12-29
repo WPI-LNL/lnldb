@@ -9,7 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from data.tests.util import ViewTestCase, grant
+from data.tests.util import ViewTestCase, grant, sql_of
 from events.models import CalendarNote, Term
 from events.tests.generators import LocationFactory, clear_academic_calendar
 from meetings.models import MeetingType, TermMeeting
@@ -255,7 +255,7 @@ class MakingMeetingsPageTests(ViewTestCase):
         """ The row is locked before the weeks already made are read, so two clicks at once can't both find none. """
         with CaptureQueriesContext(connection) as queries:
             self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]), {'on': ['2058-01-16']})
-        asked = [query['sql'] for query in queries]
+        asked = sql_of(queries)
         making = max(index for index, sql in enumerate(asked) if sql.startswith('SAVEPOINT')
                      and any(later.startswith('INSERT INTO "meetings_meeting"') for later in asked[index:]))
         self.assertIn('FROM "meetings_termmeeting"', asked[making + 1])

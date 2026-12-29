@@ -217,8 +217,13 @@ Python 3.12 and 3.14:
 - ``flake8 --select F,E722 .``: unused and undefined names, and a bare ``except``;
 - ``python manage.py makemigrations --check --dry-run``: a model change with no migration.
 
-There is no ``dev`` branch now, and nothing runs for ``claudes-plan``, where work goes. Run the whole suite yourself
-before you open a pull request, and again after a merge.
+A second job runs the whole suite on MariaDB 10.5, what production runs, on Python 3.12 only. It installs both
+``requirements_server.txt`` (for the MySQL driver) and ``requirements.txt`` (for the test tools).
+
+There is no ``dev`` branch now, and pushes to ``claudes-plan``, where work goes, run nothing. To test it on GitHub, both
+jobs, press *Run workflow* on the workflow's page under *Actions* and pick the branch, or run
+``gh workflow run django-ci.yml --ref claudes-plan``. That is the easy way to run the suite on MariaDB, too. Run the
+whole suite yourself before you open a pull request, and again after a merge.
 
 The suite also reads the templates, styles and scripts for the rules in :doc:`front-end`. After using an icon for the
 first time, add it to the small icon font, or its test fails:
@@ -279,19 +284,25 @@ Production is MySQL, so run it there as well before a migration is merged. Start
 The whole suite on MySQL
 ------------------------
 
-SQLite allows queries that MySQL refuses, and CI only has SQLite. A total compared with a column of its own row is one:
-it works in a list and fails in ``.exists()``, which selects no columns. So after a change to how finance or the event
-lists ask the database, run the suite there too. It makes and drops a database of its own, ``test_lnldb``:
+SQLite allows queries that MySQL refuses. A total compared with a column of its own row is one: it works in a list and
+fails in ``.exists()``, which selects no columns. CI runs the suite on MariaDB for ``master`` and ``dev`` (see "What
+GitHub checks"), but not for other branches, so after a change to how finance or the event lists ask the database, run
+it there yourself. It makes and drops a database of its own, ``test_lnldb``:
 
 .. code-block:: bash
 
     DATABASE_URL=mysql://root@127.0.0.1:3307/lnldb uv run --no-project --python .venv/bin/python \
-        --with mysqlclient python manage.py test --parallel 8
+        --with mysqlclient --with tblib python manage.py test --parallel 8
 
-About 30 tests fail there for reasons of their own: they expect the first row to be number 1, look for SQLite's quotes
-in a query, or make a name longer than its column. One that searches may find another test's rows, since MySQL doesn't
-roll the search index back. What to look for is a ``django.db.utils`` error that isn't about a
-name's length.
+A parallel run copies the test database with ``mysqldump`` and ``mysql``, so the MariaDB client has to be on your
+``PATH``. MySQL 8's ``mysqldump`` can't read MariaDB. On a Mac with Homebrew's MariaDB Connector/C 3.4, the driver
+sometimes crashes a test process (a segmentation fault in ``mysql_free_result``, in a different test each time), and the
+run then waits forever with no output. Stop it and run it again.
+
+Every test passes there. A test that passes on SQLite and fails on MySQL is usually one of these: it expects the first
+row to be number 1 (use the row's own ``pk``), looks for SQLite's quotes in a query, makes a name longer than its column
+(SQLite doesn't check lengths), or searches for a word another test's rows also have. Otherwise look for a
+``django.db.utils`` error: that is a query MySQL refuses, and a bug in the code.
 
 With Claude Code
 ----------------

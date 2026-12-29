@@ -174,7 +174,7 @@ class OldBillTests(Bills):
     @skipUnless(WEASYPRINT_DRAWS, 'WeasyPrint needs pango')
     def test_a_long_bill_with_a_long_name_runs_onto_a_second_page_and_keeps_its_total(self):
         event = self.old_bill()
-        event.event_name = 'An Example Show With A Name As Long As The Box Lets Anybody Type ' * 2
+        event.event_name = ('An Example Show With A Name As Long As The Box Lets Anybody Type ' * 2)[:128]  # the column's length
         event.save()
         for number in range(60):
             event.arbitraryfees.create(key_name='Example charge number %d' % number, key_value=D('1.01'), key_quantity=1)

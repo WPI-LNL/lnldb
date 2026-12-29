@@ -205,33 +205,33 @@ class APIViewTest(ViewTestCase):
         time_past = now - timezone.timedelta(hours=1)
         time_future = now + timezone.timedelta(hours=1)
 
-        Event2019Factory.create(event_name="Test Event", location=location1, datetime_start=now,
-                                datetime_end=time_future, description="An event", approved=True)
-        Event2019Factory.create(event_name="Another Event", location=location2, datetime_start=time_past,
-                                datetime_end=time_future, approved=True)
-        Event2019Factory.create(event_name="Past Event", location=location1, datetime_start=time_past,
-                                datetime_end=time_past, approved=True)
+        test = Event2019Factory.create(event_name="Test Event", location=location1, datetime_start=now,
+                                       datetime_end=time_future, description="An event", approved=True)
+        another = Event2019Factory.create(event_name="Another Event", location=location2, datetime_start=time_past,
+                                          datetime_end=time_future, approved=True)
+        past = Event2019Factory.create(event_name="Past Event", location=location1, datetime_start=time_past,
+                                       datetime_end=time_past, approved=True)
 
         now_str = timezone.localtime(now).strftime("%Y-%m-%dT%H:%M:%S%z")
         time_past_str = timezone.localtime(time_past).strftime("%Y-%m-%dT%H:%M:%S%z")
         time_future_str = timezone.localtime(time_future).strftime("%Y-%m-%dT%H:%M:%S%z")
 
         # Default response should be just the events that are not over yet (the factory makes them Public)
-        default_response = '[{"id":1,"event_name":"Test Event","description":"An event","location":"CC Office",' \
+        default_response = '[{"id":%d,' % test.pk + '"event_name":"Test Event","description":"An event","location":"CC Office",' \
                            '"datetime_start":"' + now_str + '","datetime_end":"' + time_future_str + '","time_unknown":false},' \
-                           '{"id":2,"event_name":"Another Event","description":null,"location":"Dunkin Donuts",' \
+                           '{"id":%d,' % another.pk + '"event_name":"Another Event","description":null,"location":"Dunkin Donuts",' \
                            '"datetime_start":"' + time_past_str + '","datetime_end":"' + time_future_str + '","time_unknown":false}]'
 
         self.assertEqual(self.client.get("/api/v1/events").content.decode('utf-8'), default_response)
 
         # Test filter by name
-        name_response = '[{"id":1,"event_name":"Test Event","description":"An event","location":"CC Office",' \
+        name_response = '[{"id":%d,' % test.pk + '"event_name":"Test Event","description":"An event","location":"CC Office",' \
                         '"datetime_start":"' + now_str + '","datetime_end":"' + time_future_str + '","time_unknown":false}]'
 
         self.assertEqual(self.client.get("/api/v1/events", {"name": "test"}).content.decode('utf-8'), name_response)
 
         # Test filter by location
-        location_response = '[{"id":2,"event_name":"Another Event","description":null,"location":"Dunkin Donuts",' \
+        location_response = '[{"id":%d,' % another.pk + '"event_name":"Another Event","description":null,"location":"Dunkin Donuts",' \
                             '"datetime_start":"' + time_past_str + '","datetime_end":"' + time_future_str + '","time_unknown":false}]'
 
         self.assertEqual(self.client.get("/api/v1/events", {"location": "dunkin"}).content.decode('utf-8'),
@@ -239,7 +239,7 @@ class APIViewTest(ViewTestCase):
         # A word in the building's name finds every place in it, past events too, in one query however many places
         with CaptureQueriesContext(connection) as queries:
             found = self.client.get("/api/v1/events", {"location": "campus"}).json()
-        self.assertEqual(([event['id'] for event in found], len(queries)), ([1, 2, 3], 1))
+        self.assertEqual(([event['id'] for event in found], len(queries)), ([test.pk, another.pk, past.pk], 1))
         self.assertOk(self.client.get("/api/v1/events", {"location": "nowhere"}), 204)
 
         # Test filter by start or end time (match)
@@ -250,9 +250,9 @@ class APIViewTest(ViewTestCase):
         self.assertEqual(self.client.get("/api/v1/events", {"end": end}).content.decode('utf-8'), default_response)
 
         # Test both start and end time
-        time_response = '[{"id":2,"event_name":"Another Event","description":null,"location":"Dunkin Donuts",' \
+        time_response = '[{"id":%d,' % another.pk + '"event_name":"Another Event","description":null,"location":"Dunkin Donuts",' \
                         '"datetime_start":"' + time_past_str + '","datetime_end":"' + time_future_str + '","time_unknown":false},' \
-                        '{"id":3,"event_name":"Past Event","description":null,"location":"CC Office",' \
+                        '{"id":%d,' % past.pk + '"event_name":"Past Event","description":null,"location":"CC Office",' \
                         '"datetime_start":"' + time_past_str + '","datetime_end":"' + time_past_str + '","time_unknown":false}]'
 
         self.assertEqual(self.client.get("/api/v1/events", {"start": str(time_past + timezone.timedelta(hours=-1)),
@@ -263,7 +263,7 @@ class APIViewTest(ViewTestCase):
                                          ).content.decode('utf-8'), default_response)
 
         # Test getting an event by its ID
-        self.assertEqual(self.client.get("/api/v1/events", {"id": "1"}).content.decode('utf-8'), name_response)
+        self.assertEqual(self.client.get("/api/v1/events", {"id": test.pk}).content.decode('utf-8'), name_response)
 
     def test_the_sitemap_lists_only_redirects_marked_for_it(self):
         # Check that we get 204 if there are no redirects to return

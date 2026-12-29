@@ -609,24 +609,24 @@ class ProjViewTest(ViewTestCase):
         request2.save()
 
         # The user should not be able to cancel a request without permission
-        self.assertOk(self.client.get(reverse("projection:cancel-request", args=[1])), 403)
+        self.assertOk(self.client.get(reverse("projection:cancel-request", args=[request.pk])), 403)
 
         permission = Permission.objects.get(codename="view_pits")
         self.user.user_permissions.add(permission)
 
         # Says whose request it is, and Keep it leads somewhere even when the page was opened from an email
-        page = self.client.get(reverse("projection:cancel-request", args=[1]))
+        page = self.client.get(reverse("projection:cancel-request", args=[request.pk]))
         self.assertContains(page, str(self.user))
         self.assertContains(page, '<a class="btn btn-outline-secondary" href="%s">Keep it</a>' % reverse("projection:pit-request"))
 
-        self.assertRedirects(self.client.post(reverse("projection:cancel-request", args=[1])),
+        self.assertRedirects(self.client.post(reverse("projection:cancel-request", args=[request.pk])),
                              reverse("projection:pit-request"))
 
         # Check redirect on edit perms
         permission = Permission.objects.get(codename="edit_pits")
         self.user.user_permissions.add(permission)
 
-        self.assertRedirects(self.client.post(reverse("projection:cancel-request", args=[2])),
+        self.assertRedirects(self.client.post(reverse("projection:cancel-request", args=[request2.pk])),
                              reverse("projection:pit-schedule"))
 
     def test_a_level_taken_away_is_not_licensed_and_nobody_is_listed_twice(self):
@@ -679,15 +679,15 @@ class ProjViewTest(ViewTestCase):
         request.save()
 
         # The user should not have permission to mark a PIT as complete by default
-        self.assertOk(self.client.get(reverse("projection:pit-complete", args=[1])), 403)
+        self.assertOk(self.client.get(reverse("projection:pit-complete", args=[request.pk])), 403)
 
         permission = Permission.objects.get(codename="edit_pits")
         self.user.user_permissions.add(permission)
 
         # Only POST requests are permitted
-        self.assertOk(self.client.get(reverse("projection:pit-complete", args=[1])), 405)
+        self.assertOk(self.client.get(reverse("projection:pit-complete", args=[request.pk])), 405)
 
-        self.assertRedirects(self.client.post(reverse("projection:pit-complete", args=[1])),
+        self.assertRedirects(self.client.post(reverse("projection:pit-complete", args=[request.pk])),
                              reverse('projection:pit-schedule'))
 
         self.assertFalse(models.PitRequest.objects.filter(pk=request.pk).exists())
@@ -735,8 +735,8 @@ class BulkFilmsTests(ViewTestCase):
         }
 
     def post(self, auto_approve, follow=False, data=None):
-        return self.client.post(("%s?" + self.picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=" + auto_approve + "&save=Continue") %
-                                (reverse("projection:add-films"), self.user.pk), data or self.valid_data, follow=follow)
+        return self.client.post(("%s?" + self.picks + "contact=%s&billing=%s&date_first=2020-01-01&date_second=2020-01-08&auto_approve=" + auto_approve + "&save=Continue") %
+                                (reverse("projection:add-films"), self.user.pk, self.org.pk), data or self.valid_data, follow=follow)
 
     def test_the_page_needs_add_bulk_events(self):
         # Refused without the permission

@@ -21,6 +21,7 @@ from django.db.models.sql import Query
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from data.tests.util import sql_of
 from events.models import BaseEvent, EventArbitrary, Rental, Service, ServiceInstance
 from events.tests.generators import CategoryFactory, OrgFactory
 from events.views.event_page import _books
@@ -284,7 +285,7 @@ class SuggestedAtOnceTests(SeasonFixture, CacheResetMixin, FinanceViewTestCase):
             found = {line.pk: plain(suggest_all(line, rules=rules, candidates=candidates)) for line in lines}
         self.assertEqual(found, wanted)
         self.assertLess(len(together), len(alone))
-        self.asked = [query['sql'] for query in together]
+        self.asked = sql_of(together)
         return wanted
 
     def test_events_named_in_memos(self):

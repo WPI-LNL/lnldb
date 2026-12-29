@@ -212,7 +212,7 @@ The maintainer wasn't sure of these and asked to save them. Nobody has decided t
 2. ~~**Charges:** crew chiefs can change an event's. Should only officers?~~ Answered 2026-12-28: officers only.
 3. ~~**Slack uploads:** move to Slack's new upload method (`files_upload_v2`), since Slack is ending the one the site uses?~~ Answered 2026-12-28: nothing sent files any more, so the upload code was removed.
 4. ~~**The largest files:** split finance's and events' models and forms, one at a time?~~ Answered 2026-12-28: yes, now, one at a time, starting with `finance/models.py`.
-5. **CI:** run the tests on MariaDB, what production runs? `deploy.md` says yes (2026-12-17).
+5. ~~**CI:** run the tests on MariaDB, what production runs?~~ Answered 2026-12-28: yes, as a job beside SQLite, for `master` and `dev` only, since `claudes-plan` moves too fast to test every push. *Built.*
 6. ~~**A profile's Slack part:** load it after the page, since it asks Slack twice?~~ Answered 2026-12-28: yes. *Built.*
 7. **Crew invites** (`crew-invites.md`): answered 2026-12-28 and built. Kept here only as the record.
 8. ~~**Event series** (`event-series.md`): its five questions.~~ Answered 2026-12-28: a someday idea, for both crew chiefs and officers; the old link stays deleted.

@@ -68,6 +68,8 @@ class LaptopTestCase(ViewTestCase):
         for _ in range(2):  # safe to run again
             grant(apps, None)
         self.assertEqual([permission.codename for permission in active.permissions.all()], ['retrieve_admin_password'])
+        # The fixture's Active has a pk of its own, which this one may not have, and names are unique
+        Group.objects.filter(pk=active.pk).update(name="Active before the fixture")
         call_command('loaddata', 'fixtures/groups.json', stdout=StringIO())
         self.assertTrue(Group.objects.get(name="Active").permissions.filter(codename='retrieve_admin_password').exists())
 

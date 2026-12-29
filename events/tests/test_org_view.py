@@ -234,7 +234,8 @@ class OrgViewTest(EventViewTestCase):
                        "worktag": "test"}
         self.assertOk(self.client.post(url, sample_data))  # not a worktag
         sample_data['worktag'] = "1234-AB"
-        self.assertRedirects(self.client.post(url, sample_data), reverse("orgs:detail", args=[2]))
+        self.assertRedirects(self.client.post(url, sample_data),
+                             reverse("orgs:detail", args=[models.Organization.objects.get(name="SAMPLE").pk]))
         self.assertTrue(models.Organization.objects.filter(**sample_data).exists())
 
     def test_editing_a_client_takes_edit_org_and_says_what_wasnt_saved(self):
