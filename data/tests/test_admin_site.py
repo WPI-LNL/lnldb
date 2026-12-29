@@ -11,7 +11,6 @@ from django.contrib.admin.templatetags.admin_urls import admin_urlname
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
-from django.core import management
 from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -22,7 +21,8 @@ from access.models import Access, AccessReason, AccessRequest, TempCard, TempCar
 from accounts.acting import BEGAN
 from accounts.models import MembershipSettings, User
 from data.models import HomeSection, QuickLink
-from data.tests.test_fixtures import avp_permissions
+from data.reference import load
+from data.tests.test_reference import avp_permissions
 from data.tests.util import ViewTestCase
 from events.admin import SeesAllOfAnEvent
 from events.models import BaseEvent, CallQuestion, EventKind, Location, LocationRole, Organization, Quote
@@ -94,9 +94,9 @@ def a_row(model, depth=0):
 class EveryPageTests(ViewTestCase):
     @classmethod
     def setUpTestData(cls):
-        management.call_command('loaddata', 'fixtures/groups.json', verbosity=0)
-        Group.objects.create(name='AVP').permissions.set([*avp_permissions(), *Permission.objects.filter(
-            codename__in=[name.split('.')[1] for name in SeesAllOfAnEvent.SEES_ALL])])
+        load(models=['auth.group'])
+        Group.objects.get(name='AVP').permissions.add(*avp_permissions(), *Permission.objects.filter(
+            codename__in=[name.split('.')[1] for name in SeesAllOfAnEvent.SEES_ALL]))
 
     def setUp(self):
         super().setUp()

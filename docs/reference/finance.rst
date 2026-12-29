@@ -319,7 +319,7 @@ Where                                        What it holds
                                              ``encumbrance.js``, ``fr_lines.js``, ``budget.js``,
                                              ``ledger.js``, ``charts.js``, ``po_review.js``,
                                              ``billing.js``
-``fixtures/groups.json``                     Who holds the finance permissions
+``accounts/reference.json``                  Who holds the finance permissions
 ===========================================  ===========================================================
 
 Page layout
@@ -3684,8 +3684,7 @@ removing it on its finance page does, and the page says so first.
 One table has a default in code, so a fresh install works before anyone
 configures anything: :data:`finance.importers.COLUMN_ALIASES` holds the column
 spellings already seen. A row always wins over it, so the code is a starting
-point rather than a constraint. The colors of the familiar three service lines
-are rows, from ``fixtures/services.json``.
+point rather than a constraint.
 
 Reads that sit on hot paths (the partition lock runs on every save, the fiscal
 year on every row of every page) are cached in module state and dropped by a
@@ -4136,8 +4135,8 @@ as a formula when the file is opened in Excel.
 
 **A permission** does nothing until a group holds it. Add it to the Officer
 group in ``accounts/reference.json``, which ``load_reference`` adds to
-databases that already exist too, in ``fixtures/groups.json``, and to the
-assertion in ``finance/tests/test_rollups.py``; see *Who holds them*.
+databases that already exist too, and to the assertion in
+``finance/tests/test_rollups.py``; see *Who holds them*.
 
 **A report** is a function in :mod:`finance.reports` that returns a
 :class:`~finance.reports.Report`. Add it to :data:`~finance.reports.REPORTS`

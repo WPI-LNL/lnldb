@@ -1,7 +1,6 @@
 """Film showings and their nights (docs/plans/films.md): reading old names, the pages and who may use them, attaching
 any kind of event, the poster upload, the public films page, and the bulk film form's film showings."""
 import io
-import json
 import shutil
 import datetime
 import tempfile
@@ -110,9 +109,11 @@ class FilmPageTests(ViewTestCase):
         self.assertEqual(self.client.post(reverse('projection:film-showing-delete', args=[self.film_showing.pk])).status_code, 403)
 
     def test_officers_get_the_permissions_on_a_new_database(self):
-        officer = next(g for g in json.load(open('fixtures/groups.json')) if g['fields']['name'] == 'Officer')
+        from data.reference import entries
+        officer = next(row['permissions'] for entry in entries(models=['auth.group']) for row in entry['rows']
+                       if row['name'] == 'Officer')
         for codename in ('add_filmshowing', 'change_filmshowing', 'delete_filmshowing', 'view_filmshowing'):
-            self.assertIn([codename, 'projection', 'filmshowing'], officer['fields']['permissions'])
+            self.assertIn('projection.' + codename, officer)
 
     def test_a_new_film_from_an_event_is_filled_in_and_finds_its_other_showings(self):
         self.grant('add_filmshowing', 'change_filmshowing', 'view_filmshowing')

@@ -6,6 +6,7 @@ import os
 import re
 
 from django.contrib.auth.models import Group, Permission
+from django.db.models import Q
 from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.loader import MigrationLoader
@@ -21,6 +22,19 @@ def allow_list():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.SPECS
+
+
+def avp_permissions():
+    """What the AVP group holds, as the reference files give it (``accounts/reference.json``). The tests don't load
+    the group: a new database needs none for an elected office."""
+    named = Q(pk__in=[])
+    for entry in entries(models=['auth.group']):
+        for row in entry['rows']:
+            if row['name'] == 'AVP':
+                for name in row['permissions']:
+                    app, codename = name.split('.')
+                    named |= Q(content_type__app_label=app, codename=codename)
+    return Permission.objects.filter(named)
 
 
 class ReferenceTests(TestCase):
@@ -77,3 +91,10 @@ class ReferenceTests(TestCase):
                         self.assertEqual(float(row[name]), 0, entry['model'])
                     elif '*' not in allowed[entry['model']]:
                         self.assertIn(name, allowed[entry['model']] | {'pk'}, entry['model'])
+
+    def test_officers_hold_what_the_avp_does(self):
+        load(models=['auth.group'])
+        officers = Permission.objects.filter(group__name='Officer', content_type__app_label='events')
+        self.assertFalse(avp_permissions().exclude(group__name='Officer'), "Officers can do whatever the AVP can")
+        self.assertEqual(officers.filter(content_type__model__in=('term', 'calendarnote')).exclude(
+            codename__startswith='view').count(), 6)

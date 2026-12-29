@@ -7,7 +7,6 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.management import call_command
 from django.db.models import ProtectedError
 from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import reverse
@@ -223,10 +222,11 @@ class WhereRolesComeFromTests(TestCase):
         other.save()
         self.assertFalse(other.roles.exists())
 
-    def test_the_fixture_brings_them_on_a_new_install(self):
-        """Its Officer group lands on the number accounts/reference.json gives Repeater Manager. Loaded twice, it changes nothing."""
+    def test_the_reference_files_bring_them_on_a_new_install(self):
+        """accounts/reference.json gives every role its group. Loaded twice, it changes nothing."""
+        from data.reference import load
         for _ in range(2):
-            call_command('loaddata', 'fixtures/groups.json', verbosity=0)
+            load(models=['auth.group', 'accounts.grouprole'])
             self.assertEqual(dict(GroupRole.objects.values_list('role', 'group__name')),
                              {role.value: role.label for role in Role})
             self.assertEqual((GroupRole.objects.count(), missing_roles()), (len(Role), []))

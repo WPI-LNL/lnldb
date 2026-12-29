@@ -70,13 +70,11 @@ Then activate it. Do this in every new terminal before running anything else:
 
 ```
 python manage.py migrate
-python manage.py load_reference
-python manage.py createsuperuser
+python manage.py devdata
 ```
 
 - `migrate` makes the database at `runtime/lnldb.db` and applies every migration.
-- `load_reference` adds the club's lists from each app's `reference.json`: the groups and their permissions, rooms, services, kinds, categories, meeting types, officer positions, PIT levels, finance's categories, funds and rules, and the rest, then WPI's terms from A16 on and the days that change classes. It only adds what is missing, so run it again after every `migrate`.
-- `createsuperuser` makes the account you log in with.
+- `devdata` adds the club's lists (`load_reference`: the groups and their permissions, rooms, services, kinds, categories, meeting types, officer positions, finance's categories, funds and rules, WPI's terms and the rest, from each app's `reference.json`), then invented people, clients, events, meetings, trainings and books to try the pages on. It prints the accounts you can sign in as, one for each role, and their shared password. Run it again after every `migrate`: it only adds what is missing.
 
 ### 5. Run it
 
@@ -88,15 +86,15 @@ Open http://localhost:8000/db/ and log in. The members' side is under `/db/`. Th
 
 ## Data to develop on
 
-A new database is mostly empty, and many pages can't be judged with nothing in them. There are three levels, and the lowest one that answers your question is the one to use:
+Many pages can't be judged with nothing in them. There are three levels of data, and the lowest one that answers your question is the one to use:
 
-1. **The setup above.** Groups, locations, terms and finance's reference data, with no events.
-2. **Real event names.** `python manage.py import_real_events` brings in names, dates and locations from the live site's public API. It needs no account, and everything it imports is already public. `--dry-run` shows what it would add.
+1. **The setup above.** The club's lists and invented records of every kind, with an account for each role.
+2. **Real event names.** `python manage.py devdata --public-events` also brings in names, dates and locations from the live site's public API. It needs no account, and everything it imports is already public.
 3. **A copy of production.** For a migration rehearsal or a question only real data can answer, ask the Webmaster. The scripts that load it are in `tools/devdata/`.
 
 `docs/develop/dev-data.rst` has the details for each.
 
-Never put real data anywhere public. Screenshots, fixtures, pull requests and docs use invented names and figures, because the repository is public.
+Never put real data anywhere public. Screenshots, tests, pull requests and docs use invented names and figures, because the repository is public.
 
 ## Settings
 

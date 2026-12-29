@@ -330,7 +330,8 @@ class AdminExportTests(BooksFixture, TestCase):
         self.assertFalse(BooksTransfer.objects.get().with_files)
 
     def test_officers_hold_the_permission(self):
-        call_command('loaddata', 'fixtures/groups.json', verbosity=0)
+        from data.reference import load
+        load(models=['auth.group'])
         self.assertTrue(Group.objects.get(name='Officer').permissions.filter(codename='transfer_books').exists())
 
 

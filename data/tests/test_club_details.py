@@ -1,6 +1,5 @@
 """Club details in the admin: what pages, emails and PDFs say comes from its row, and a row that isn't there breaks
 nothing. Every address and place here is invented."""
-import json
 import re
 from pathlib import Path
 from unittest import mock
@@ -18,6 +17,7 @@ from accounts.forms import RepeaterAgreementForm
 from crispy_forms.utils import render_crispy_form
 from data.jobs import run_due
 from data.models import ClubDetails
+from data.reference import entries
 from data.tests.util import ViewTestCase
 from emails.generators import BillingEmailGenerator, DefaultLNLEmailGenerator
 from events import tell
@@ -125,10 +125,10 @@ class AdminTests(ViewTestCase):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=('change_clubdetails', 'change_eventrules')))
 
     def test_an_officer_may_change_both(self):
-        officer = next(group['fields']['permissions'] for group in json.loads(Path('fixtures/groups.json').read_text('utf-8'))
-                       if group['fields']['name'] == 'Officer')
-        self.assertIn(['change_clubdetails', 'data', 'clubdetails'], officer)
-        self.assertIn(['change_eventrules', 'events', 'eventrules'], officer)
+        officer = next(row['permissions'] for entry in entries(models=['auth.group']) for row in entry['rows']
+                       if row['name'] == 'Officer')
+        self.assertIn('data.change_clubdetails', officer)
+        self.assertIn('events.change_eventrules', officer)
 
     def test_an_address_that_could_break_an_email_is_refused(self):
         url = reverse('admin:data_clubdetails_change', args=[1])

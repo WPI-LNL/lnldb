@@ -163,7 +163,7 @@ look. A change reaches every worker within a minute.
   says that no welcome email was sent.
 - **A group made with a role's name takes the role** if no group has it (``GroupRole.take_up``), so a database or a test
   that makes its groups by hand works. Renaming a group never does. ``accounts/reference.json`` brings the roles with the
-  groups (``load_reference``), as ``fixtures/groups.json`` does.
+  groups (``load_reference``).
 
 Radio IDs
 ---------

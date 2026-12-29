@@ -21,9 +21,9 @@ matters and the one that silently regresses.
 
 **Officers must be able to reach the app at all.** Every finance permission is
 declared on a model, but a declared permission grants nothing until a group
-holds it. ``fixtures/groups.json`` is what a fresh install loads, and finance
-was missing from it entirely, so the whole app was superuser-only on any
-newly built database, which no view test can detect because view tests grant
+holds it. A fresh install's groups come from ``accounts/reference.json``
+(once ``fixtures/groups.json``, which lacked finance entirely, so the whole
+app was superuser-only on any newly built database), which no view test can detect because view tests grant
 their own permissions.
 """
 import datetime
@@ -31,11 +31,11 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth.models import Group
-from django.core.management import call_command
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
+from data.reference import load
 from events.tests.generators import Event2019Factory
 from finance.calculators import event_prices
 from finance.models import (FRLineItem, FundingRequest, ParsedTransaction, ProjectTag,
@@ -242,14 +242,15 @@ class GroupFixtureTest(TestCase):
     The permissions a fresh install actually grants.
 
     Declaring a permission on a model creates the row; it does not put it in
-    anybody's hands. ``README.md`` builds a new database with
-    ``loaddata fixtures/*.json``, so this fixture is the only thing standing
-    between a working install and a finance app no Officer can open.
+    anybody's hands. A new database gets its groups from
+    ``accounts/reference.json`` (``load_reference``), so that file is the only
+    thing standing between a working install and a finance app no Officer can
+    open.
     """
 
     #: Every permission the finance views and templates gate on. Kept as a
     #: literal rather than derived from the models, so that deleting a
-    #: permission somewhere and dropping it from the fixture cannot agree with
+    #: permission somewhere and dropping it from the file cannot agree with
     #: each other and pass.
     REQUIRED = {
         'view_subledger', 'edit_subledger', 'settle_subledger',
@@ -260,17 +261,17 @@ class GroupFixtureTest(TestCase):
     }
 
     def _held_by(self, group_name):
-        """ The finance permissions one group holds after loading the fixture. """
+        """ The finance permissions one group holds after loading the groups. """
         group = Group.objects.get(name=group_name)
         return set(group.permissions.filter(content_type__app_label='finance')
                    .values_list('codename', flat=True))
 
     def setUp(self):
-        call_command('loaddata', 'fixtures/groups.json', verbosity=0)
+        load(models=['auth.group'])
 
     def test_officers_get_every_finance_permission(self):
         self.assertEqual(self.REQUIRED - self._held_by('Officer'), set(),
-                         "fixtures/groups.json does not grant Officers these finance "
+                         "accounts/reference.json does not grant Officers these finance "
                          "permissions, so a fresh install cannot use the app")
 
     def test_only_officers_get_finance_permissions(self):

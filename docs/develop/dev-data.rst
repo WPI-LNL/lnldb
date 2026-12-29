@@ -2,20 +2,45 @@
 Data to develop on
 ==================
 
-A fresh checkout's database is empty, and many pages can't be judged with nothing in them. There are three levels of
-data to work with, from none at all to a full copy of production. Use the lowest one that answers your question.
+A fresh checkout's database is empty, and many pages can't be judged with nothing in them. There are two levels of
+data to work with: invented data anyone can make, and a copy of production. Use the first unless only real data
+answers your question.
 
-The club's lists (anyone)
-=========================
+Invented data (anyone)
+======================
 
-``python manage.py migrate`` then ``python manage.py load_reference`` gives the club's lists: rooms and buildings,
-services and extras (with no prices: those are 0 until you set them), kinds, client and spend categories, funds,
-meeting types, officer positions, the groups and their permissions, Home's sections and quick links, the letters and the
-rest, from each app's ``reference.json``. It only adds what is missing, so run it again after every ``migrate``. It ends
-with ``load_terms``, which adds WPI's terms from fall 2016 on and the academic days from 2026-27 on, from
-``events/data/`` (see the events reference, "Terms"). ``--check`` changes nothing and lists what your database lacks or
-has with other values. The old ``fixtures/`` hold nothing the reference files don't, and loading them after
-``load_reference`` stops on the groups, so don't. ``devdata`` replaces them.
+.. code-block:: bash
+
+    python manage.py migrate
+    python manage.py devdata
+    python manage.py runserver
+
+``devdata`` first runs ``load_reference`` (below), then adds invented rows from each app's ``devdata.py``: an account
+for each role (superuser, Officer, Active, Associate, Alumni, Away, Inactive, a projectionist and a client's contact),
+clients, a price list with made-up prices, events in every status with their services, crew, hours, reports and
+surveys, meetings, trainings, card access, a laptop and a year of finance's books. It prints the usernames and their
+one shared password. Running it again adds only what is missing, so run it after every ``migrate``. It refuses with
+``DEBUG`` off, and on a database holding people, clients or events it didn't make, so it never mixes into a copy of
+production. ``--public-events`` also runs ``import_real_events`` (below).
+
+**A new model gets its sample rows** in its app's ``devdata.py``: a ``make(made)`` that finds each row by a name before
+making it, and may use what earlier apps made (``made.people``, ``made.clients``, ``made.events``; the order is
+``APPS`` in ``data/devdata.py``). ``data/tests/test_devdata.py`` fails on a model with no rows, unless ``NO_ROWS``
+there says why (a file someone uploads, a log the site writes). The same tests run ``devdata`` twice and open every
+menu entry as the sample Officer.
+
+**Never commit real data** in a ``devdata.py``: no real person, client, event, price or figure. Rooms, services and
+kinds come from the reference files and may be real.
+
+The club's lists
+----------------
+
+``python manage.py load_reference`` gives the club's lists: rooms and buildings, services and extras (with no prices:
+those are 0 until you set them, and ``devdata`` makes a sample list), kinds, client and spend categories, funds, meeting
+types, officer positions, the groups and their permissions, Home's sections and quick links, the letters and the rest,
+from each app's ``reference.json``. It only adds what is missing. It ends with ``load_terms``, which adds WPI's terms
+from fall 2016 on and the academic days from 2026-27 on, from ``events/data/`` (see the events reference, "Terms").
+``--check`` changes nothing and lists what your database lacks or has with other values.
 
 The maintainer refreshes the reference files from a copy of production with ``tools/devdata/export.py``, which takes
 only what its allow-list names and never people, clients, events, prices or history. It then compares every string it
@@ -24,14 +49,15 @@ copy, lists each hit without saying who matched, and writes nothing while a hit 
 such as a room named after someone or a common word that is also a name, is accepted by adding its text as a line of
 ``tools/devdata/accepted.txt``. Read the files' diff before committing them.
 
-Real event names, from the public API (anyone)
-==============================================
+Real event names, from the public API
+-------------------------------------
 
-``python manage.py import_real_events`` imports events from the live site's public API: the name, date and location of
-the events anyone may see. It needs no account, and everything it brings in is already public. Use it to try matching
-memos against real event names, which is what invented names can't test. It takes the
-current fiscal year unless you give ``--fiscal-year`` (or ``--start`` and ``--end``). ``--dry-run`` shows what it would
-do, and ``--clear`` removes what it made. It refuses to run with ``DEBUG`` off. Run it with ``--help`` for the rest.
+``python manage.py import_real_events`` (or ``devdata --public-events``) imports events from the live site's public
+API: the name, date and location of the events anyone may see. It needs no account, and everything it brings in is
+already public. Use it to try matching memos against real event names, which is what invented names can't test. It
+takes the current fiscal year unless you give ``--fiscal-year`` (or ``--start`` and ``--end``). ``--dry-run`` shows
+what it would do, and ``--clear`` removes what it made. It refuses to run with ``DEBUG`` off. Run it with ``--help``
+for the rest.
 
 A copy of production (with the webmaster)
 =========================================
