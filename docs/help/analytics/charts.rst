@@ -25,9 +25,11 @@ How a Tab Works
   soon as you pick something.
 - **Years** sets how many fiscal years are shown. On *Overview* it is on the first chart, the only one it changes.
 - **Building** and **Funding** keep only the events in one building, or only the ones SGA funds (or doesn't).
+- **Building, Client type, Kind of event and Service take several.** Tick as many as you like, and the page keeps the
+  events that fit any of them. The menu stays open while you tick. Untick them all to see everything again.
 - **More filters** opens four more menus. *Up to* ends the page at an earlier fiscal year, read as it stood on its last
   day. *Client type*, *Kind of event* and *Service* keep only the events for one sort of client, of one kind, or that
-  booked one service. Pick a *Service* and *Service or add-on* appears, to keep only the events that booked one thing in
+  booked one service. Pick one *Service* and *Service or add-on* appears, to keep only the events that booked one thing in
   it. If you can see every client, *Client* is a box to type a client's name in. They stay open while one of them is
   narrowing the page.
 - **The menus at the top follow you** from tab to tab. To send somebody what you see, copy the address.

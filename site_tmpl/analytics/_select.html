@@ -1,7 +1,23 @@
 {% comment %}
 One choice on the analytics page, drawn from an analytics.charts.Select. Takes "select". The page is drawn again as soon as it changes.
 Without autocomplete a browser going Back leaves it on what was picked last, which is not what the page shows.
+One that takes several is a menu of boxes to tick. What is ticked goes in a hidden box, joined by commas, which is what the
+form sends. On a tab of charts analytics.js hears the tick first and draws the page in place, with the menu still open.
 {% endcomment %}
+{% if select.several %}
+<div class="lnl-filter" data-lnl-pick="{{ select.name }}">
+    <span class="lnl-filter-label" id="l-{{ select.name }}">{{ select.label }}</span>
+    <input type="hidden" name="{{ select.name }}" value="{{ select.picked|join:',' }}" autocomplete="off">
+    <div class="dropdown">
+        <button type="button" class="form-select lnl-pick-button" id="f-{{ select.name }}" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-labelledby="l-{{ select.name }} f-{{ select.name }}">{{ select.words }}</button>
+        <div class="dropdown-menu lnl-cal-menu lnl-show-menu">
+            <div class="lnl-show-list" role="group" aria-labelledby="l-{{ select.name }}">
+                {% for value, label in select.options|slice:"1:" %}<label class="lnl-cal-option"><input type="checkbox" class="form-check-input" value="{{ value }}"{% if value in select.picked %} checked{% endif %} autocomplete="off" onchange="var m=this.closest('[data-lnl-pick]'),b=m.querySelector('input[type=hidden]');b.value=Array.prototype.map.call(m.querySelectorAll('input:checked'),function(x){return x.value}).join(',');b.form.submit()"> {{ label }}</label>{% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
 <div class="lnl-filter">
     <label for="f-{{ select.name }}">{{ select.label }}</label>
     <select id="f-{{ select.name }}" class="form-select" name="{{ select.name }}" autocomplete="off" onchange="this.form.submit()">
@@ -9,3 +25,4 @@ Without autocomplete a browser going Back leaves it on what was picked last, whi
         {% else %}{% for value, label in select.options %}<option value="{{ value }}"{% if value == select.chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}{% endif %}
     </select>
 </div>
+{% endif %}

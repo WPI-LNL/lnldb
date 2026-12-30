@@ -84,4 +84,4 @@ class ClientsTests(Shows, TestCase):
     def test_nothing_declined_is_not_the_same_as_no_events(self):
         self.assertEqual(self.by_year('declined')[1].empty, 'None declined')
         self.assertIn('None of them is SGA-funded.', self.by_year('declined')[1].covers)
-        self.assertEqual(self.answer('funded', building=999999).empty, 'No events')
+        self.assertEqual(self.answer('funded', building=(999999,)).empty, 'No events')

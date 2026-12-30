@@ -99,7 +99,8 @@ class TabTests(PageShows, ViewTestCase):
     def test_a_menu_isnt_filled_in_by_the_browser(self):
         """Going Back, it would say what was picked last while the page shows something else."""
         page = self.client.get(address('overview')).content.decode()
-        self.assertEqual(page.count('onchange="this.form.submit()"'), page.count('autocomplete="off" onchange='))
+        self.assertEqual(page.count(' onchange="'), page.count('autocomplete="off" onchange='))
+        self.assertGreater(page.count(' onchange="'), 10)
 
     def test_odd_events_open_on_every_tab_and_report(self):
         nowhere = show('Nobody Nowhere', when(2026, 9, 5))
@@ -129,7 +130,8 @@ class TabTests(PageShows, ViewTestCase):
                     response = self.client.get(address(key), params)
                     self.assertEqual(response.context['tiles'][0].value, options, (key, params))
             response = self.client.get(address(key), {'building': hall.building.pk, 'funding': 'other'})
-            self.assertContains(response, '<option value="%d" selected>Example Hall</option>' % hall.building.pk)
+            self.assertContains(response, 'value="%d" checked autocomplete="off"' % hall.building.pk)
+            self.assertContains(response, '<input type="hidden" name="building" value="%d"' % hall.building.pk)
             self.assertContains(response, '<option value="other" selected>Not SGA-funded</option>')
 
     def test_one_clients_pages_are_the_same_with_and_without_the_events_the_reader_cant_see(self):

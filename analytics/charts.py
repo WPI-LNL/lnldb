@@ -284,8 +284,9 @@ class Ask:
     end at (``past``). ``years`` are the fiscal years a chart of years or terms covers, in order. ``term`` is the term the
     second chart follows and ``against`` what it is compared with (``YEAR_BEFORE``, ``NOTHING`` or a term's code).
     ``partition`` is the Event Production and Projection switch (``show``, ``hide`` or ``only``) and ``user`` who is
-    reading. ``building``, ``kind`` and ``client`` are ids the page is narrowed to, ``service`` a category's name and ``item`` one
-    service or extra of it, keyed as a ``finance.activity.Line`` is (``('service', pk)``), each None for all. ``kept`` is ``narrowing``'s own: the first day it read, and the events from then on that the choices only
+    reading. ``building`` and ``kind`` are the ids the page is narrowed to, ``service`` the categories' names and ``types``
+    the client groups in words, each a tuple of any of them, and ``client`` one client's id and ``item`` one service or
+    extra, keyed as a ``finance.activity.Line`` is (``('service', pk)``), each None for all. ``kept`` is ``narrowing``'s own: the first day it read, and the events from then on that the choices only
     code can read keep.
 
     The rest are filled in by a tab's ``load``: ``visible`` is the ids of the events this reader may see by name (None
@@ -301,6 +302,7 @@ class Ask:
     building: object = None
     kind: object = None
     service: object = None
+    types: object = None
     item: object = None
     client: object = None
     kept: object = None
@@ -365,13 +367,38 @@ class Ask:
 class Select:
     """One choice a chart offers: the name it has in the address, its label, its options and the one chosen. ``grouped``
     is the options again as the menu lists them, in ``(heading, options)`` groups, '' for no heading. ``quiet`` is what an
-    address may ask for that isn't on the menu and needs no warning."""
+    address may ask for that isn't on the menu and needs no warning. One that takes ``several`` is a menu of boxes to
+    tick: ``chosen`` is then the values ticked, joined by commas as the address has them, or the first option's with none
+    ticked, which is every one."""
     name: str
     label: str
     options: tuple
     chosen: str
     grouped: tuple = ()
     quiet: tuple = ()
+    several: bool = False
+
+    @property
+    def picked(self):
+        """The values chosen: the ones ticked, or the one the menu is on."""
+        if not self.several:
+            return (self.chosen,)
+        return tuple(self.chosen.split(',')) if self.chosen != self.options[0][0] else ()
+
+    @property
+    def words(self):
+        """What is chosen, as the menu says it."""
+        names = dict(self.options)
+        return ', '.join(names[value] for value in self.picked) or self.options[0][1]
+
+
+def several(name, label, options, asked_for):
+    """A menu to tick any of ``options`` in, the first of which is every one: what ``asked_for`` (the address's
+    ``3,7``) has of them. Anything else it has is left out, and ``not_choices`` says so."""
+    offered = [value for value, _ in options[1:]]
+    wanted = (asked_for or '').split(',')
+    return Select(name, label, tuple(options), ','.join(value for value in offered if value in wanted) or options[0][0],
+                  several=True)
 
 
 @dataclass(frozen=True)
@@ -460,10 +487,12 @@ def upto_select(ask):
                   str(ask.fiscal_year) if ask.past else '')
 
 
-def building_select(ask, places):
-    """The building every tab can be narrowed to: any of ``places`` (``buildings``)."""
-    return Select('building', 'Building', (('', 'Every building'), *((str(pk), name) for pk, name in places)),
-                  str(ask.building or ''))
+def building_select(ask, places, asked_for):
+    """The buildings every tab can be narrowed to, any of ``places`` (``buildings``), and ``ask`` narrowed to the ones
+    the address asks for."""
+    select = several('building', 'Building', (('', 'Every building'), *((str(pk), name) for pk, name in places)), asked_for)
+    ask.building = tuple(int(pk) for pk in select.picked) or None
+    return select
 
 
 def buildings():
@@ -530,9 +559,9 @@ def _asked_of_the_database(ask):
     """The choices a query can make."""
     found = [projection_q(ask.partition)]
     if ask.building is not None:
-        found.append(Q(location__building=ask.building))
+        found.append(Q(location__building__in=ask.building))
     if ask.kind is not None:
-        found.append(Q(kind=ask.kind))
+        found.append(Q(kind__in=ask.kind))
     if ask.client is not None:
         # Asked of the clients' own table: joined to the events, one billed to this client came once for each client on it.
         on = BaseEvent.org.through.objects.filter(organization=ask.client).values('baseevent')
@@ -545,10 +574,8 @@ def _asked_of_the_database(ask):
 
 
 def _only_code_can_say(ask):
-    """The client type the page is narrowed to, in words, or whether a service or a client is picked: the choices no
-    query can make."""
-    return (TYPE.of(ask) != 'all' and TYPE.words(ask) or ask.service is not None or ask.item is not None
-            or ask.client is not None)
+    """Whether a client type, a service or a client is picked: the choices no query can make."""
+    return bool(ask.types) or ask.service is not None or ask.item is not None or ask.client is not None
 
 
 def _kept(ask, found, since):
@@ -561,15 +588,14 @@ def _kept(ask, found, since):
     than were read has them all read again."""
     if not _only_code_can_say(ask):
         return None
-    of_type = TYPE.of(ask) != 'all' and TYPE.words(ask)
     read_from = ask.kept[0] if ask.kept is not None else None
     if ask.kept is None or read_from is not None and (since is None or since < read_from):
-        who = bool(of_type) or ask.client is not None
+        who = bool(ask.types) or ask.client is not None
         days = [started_between(since)] if since is not None else []
         ask.kept = since, [item.event.pk for item in activity.load_any([*found, *days], booked=ask.service is not None or ask.item is not None,
                                                                         clients=who)
-                           if (not of_type or client_group(item) == of_type)
-                           and (ask.service is None or ask.service in item.booked)
+                           if (not ask.types or client_group(item) in ask.types)
+                           and (ask.service is None or not item.booked.isdisjoint(ask.service))
                            and (ask.item is None or ask.item in item.items)
                            and (ask.client is None or item.client is not None and item.client.pk == ask.client)]
     return ask.kept[1]
@@ -881,10 +907,16 @@ def not_choices(picks, selects):
     found = []
     for select in selects:
         asked_for = picks.get(select.name)
-        if (select.options and asked_for and asked_for not in select.quiet
-                and asked_for not in [value for value, _ in select.options]):
+        if not select.options or not asked_for or asked_for in select.quiet:
+            continue
+        offered = [value for value, _ in select.options]
+        # A menu of boxes says which of the ones asked for it doesn't have.
+        wrong = [value for value in (asked_for.split(',') if getattr(select, 'several', False) else [asked_for])
+                 if value not in offered]
+        if wrong:
             found.append('%s "%s" is not a choice here, so this shows %s.'
-                         % (select.label, asked_for, dict(select.options)[select.chosen]))
+                         % (select.label, ','.join(wrong), select.words if isinstance(select, Select)
+                            else dict(select.options)[select.chosen]))
     return found
 
 

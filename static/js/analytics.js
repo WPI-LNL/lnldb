@@ -567,6 +567,29 @@
         window.jQuery(document).on('killed', 'form.lnl-chart-menus .results_on_deck', pickedClient);
     }
 
+    /* A menu of boxes to tick (analytics/_select.html): what is ticked goes in its hidden box, joined by commas, and the
+       page is drawn again with the menu still open, so several can be ticked one after another. Heard on the way down,
+       as the menus above are, before the box's own onchange sends the form. */
+    var PICK = '[data-lnl-pick]';
+    document.addEventListener('change', function (event) {
+        var box = event.target;
+        var menu = box.type === 'checkbox' && box.closest('form.lnl-chart-menus ' + PICK);
+        if (!menu) { return; }
+        event.stopPropagation();
+        var name = menu.getAttribute('data-lnl-pick');
+        var sent = menu.querySelector('input[type="hidden"]');
+        sent.value = boxes(menu).filter(function (each) { return each.checked; })
+            .map(function (each) { return each.value; }).join(',');
+        var asked = new URLSearchParams(new FormData(sent.form));
+        asked.delete('client_text');
+        go(onto(window.location.pathname + '?' + asked.toString(), [name]), {push: true, focus: function () {
+            var next = document.querySelector('[data-lnl-pick="' + name + '"]');
+            if (!next) { return null; }
+            bootstrap.Dropdown.getOrCreateInstance(next.querySelector('[data-bs-toggle]')).show();
+            return boxes(next).filter(function (each) { return each.value === box.value; })[0];
+        }});
+    }, true);
+
     /* ---- A chart's Show menu -----------------------------------------------
        What is ticked goes in the address as the names taken off (hide-<chart>), or as the ones left on (only-<chart>)
        when those are fewer, joined by |. The names are analytics/charts.py's. The menu is part of what is drawn again,

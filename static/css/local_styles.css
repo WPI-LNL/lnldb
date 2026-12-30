@@ -247,6 +247,8 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
 /* A chart's Show menu: its list scrolls, and the buttons over it stay. */
 .lnl-show-menu .lnl-show-list { max-height: 18rem; overflow-y: auto; margin: 0 -.35rem; padding: 0 .35rem; }
 .lnl-show-menu > .form-control { width: 100%; margin-bottom: .5rem; }
+/* A menu of boxes to tick, with the look of the one-choice menus beside it. What is ticked is cut short, not wrapped. */
+.lnl-pick-button { width: auto; max-width: 16rem; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lnl-show-all { display: flex; gap: 1rem; margin-bottom: .35rem; }
 .lnl-show-all .btn { padding-right: 0; padding-left: 0; }
 .lnl-show-menu .lnl-cal-option { overflow-wrap: anywhere; }

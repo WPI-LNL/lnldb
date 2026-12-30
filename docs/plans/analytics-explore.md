@@ -1,6 +1,6 @@
 # Analytics: Explore, more to count, and a report by person
 
-**Status:** All six phases built 2026-12-29, uncommitted, and waiting for one review of the whole. Every decision below is the maintainer's, made or accepted that day. "Open" lists what is still to settle before a merge.
+**Status:** All six phases built 2026-12-29 and committed (018a4e6e), waiting for one review of the whole. Filters that take several were added after, at the maintainer's word, uncommitted. Every decision below is the maintainer's, made or accepted that day. "Open" lists what is still to settle before a merge.
 
 It is built in the `analytics-fixes` worktree, on its branch, one phase at a time, after the Members and Trainings charts and the tiles that link to lists (c172ea0f). Merging into `claudes-plan` is the maintainer's step.
 
@@ -200,3 +200,4 @@ Also to settle before the branch is merged: another worktree may add an analytic
   - **Phase 6, the Queue.** One count of the lines waiting in other fiscal years on the same side. Under the first figure: "N more in other fiscal years", a link to every year. In place of *Queue is clear* when the year is empty: "Nothing to settle in this fiscal year. N lines wait in other fiscal years. Show all years". Nothing new with every year shown or nothing waiting elsewhere. **The Treasurer has not seen these words.**
   - Checked: the whole suite, 5,866 tests, passes but the one that always fails on Windows. `check_migration.py` on `0004`: forward, back and forward on an empty SQLite and on a copy. `check_page.py` on eleven addresses (Explore three ways, Crew, Timing, Services, Money, the Reports list, People, the Queue with and without lines) in light and dark, at desktop and phone width: 44 of 44 ok, and five looked at by eye.
   - Not checked: anything on MySQL (no server on this machine), so `0003` and `0004` and the suite there are still owed. The docs build. The picker by keyboard alone and on a phone.
+- 2026-12-29: the six phases committed as 018a4e6e. Then, asked for by the maintainer: *Building*, *Client type*, *Kind of event* and *Service* each take several, as a menu of boxes to tick (`charts.several`, `Select.several`), joined by commas in the address, keeping the events that fit any. One value in an old link still works. *Service or add-on* is offered with one category ticked. Funding, the count, split and per menus stay one choice. Tried in a browser on a tab; the menu stays open as the page redraws. Uncommitted.

@@ -193,6 +193,36 @@ class PageTests(PageShows, ViewTestCase):
         crew = self.client.get(reverse('analytics:crew'), {'client': self.department.pk})
         self.assertContains(crew, 'Every client')
 
+    def test_a_filter_takes_several_and_keeps_the_events_that_fit_any(self):
+        def events(**params):
+            answer = self.drawn(per='year', **params).get('over-time')
+            return self.total(answer) if answer else 0
+        film = EventKind.for_purpose(EventKind.Purpose.FILM).pk
+        other = BaseEvent.objects.get(event_name='Fall Show 2').kind_id
+        lighting, sound = (Category.objects.get(name=name).pk for name in ('Lighting', 'Sound'))
+        self.assertEqual(events(type='student_org,department'), 3)
+        self.assertEqual(events(type='department,internal'), 2)
+        self.assertEqual(events(kind='%d,%d' % (film, other)), events(kind=film) + events(kind=other))
+        self.assertEqual(events(service='%d,%d' % (lighting, sound)), 2)
+        buildings = sorted({event.location.building_id for event in BaseEvent.objects.all()})
+        self.assertEqual(events(building=','.join(map(str, buildings))), 4)
+        # One that isn't a choice is said and left out; the rest still narrow.
+        response = self.get(type='department,nothing')
+        self.assertEqual(response.context['tiles'][0].value, 1)
+        self.assertContains(response, 'Client type &quot;nothing&quot; is not a choice here, so this shows Departments.')
+        # The menu is boxes to tick, with what is ticked in the one box the form sends, and the links carry it.
+        response = self.get(type='student_org,department')
+        self.assertContains(response, '<input type="hidden" name="type" value="student_org,department"')
+        self.assertContains(response, 'value="department" checked')
+        self.assertContains(response, 'Student organizations, Departments</button>')
+        self.assertIn('type=student_org%2Cdepartment', next(link for link in response.context['cards'][0]['links'] if link))
+        listed = self.client.get(reverse('analytics:report', args=['events']), {'type': 'student_org,department', 'fy': '2027'})
+        self.assertContains(listed, 'Fall Show 2')
+        self.assertNotContains(listed, 'Club Picnic')
+        # The one service or add-on is offered only with one category picked.
+        self.assertContains(self.get(service=lighting), 'Service or add-on')
+        self.assertNotContains(self.get(service='%d,%d' % (lighting, sound)), 'Service or add-on')
+
     def test_one_service_or_extra_narrows_every_chart_and_the_list_of_events(self):
         def events(**params):
             answer = self.drawn(per='year', **params).get('over-time')

@@ -66,19 +66,20 @@ def _item_select(ask, category, params):
 
 def _more(ask, params):
     """Narrow ``ask`` by the menus under More filters, and return them: the year the page ends at, who the events were
-    for, their kind, a service category they booked and, once one is picked, one service or extra of it. One client is
-    asked for by a link and has a menu only then, to let go."""
-    kinds = list(EventKind.objects.values_list('pk', 'name'))
-    services = list(Category.objects.values_list('pk', 'name'))
-    ask.kind = _one_of(kinds, params.get('kind'))[0]
-    service, ask.service = _one_of(services, params.get('service'))
-    found = [charts.upto_select(ask), TYPE.select(ask),
-             Select('kind', 'Kind of event', (('', 'Every kind'), *((str(pk), name) for pk, name in kinds)),
-                    str(ask.kind or '')),
-             Select('service', 'Service', (('', 'Every service'), *((str(pk), name) for pk, name in services)),
-                    str(service or ''))]
-    if service is not None:
-        found.append(_item_select(ask, service, params))
+    for, their kinds, the service categories they booked and, with one category picked, one service or extra of it. Each
+    of the first three takes several, and keeps the events that fit any of them. One client is asked for by a link and
+    has a menu only then, to let go."""
+    kinds = [(str(pk), name) for pk, name in EventKind.objects.values_list('pk', 'name')]
+    services = [(str(pk), name) for pk, name in Category.objects.values_list('pk', 'name')]
+    types = charts.several(TYPE.name, TYPE.label, TYPE.options, ask.picks.get(TYPE.name))
+    kind = charts.several('kind', 'Kind of event', (('', 'Every kind'), *kinds), params.get('kind'))
+    service = charts.several('service', 'Service', (('', 'Every service'), *services), params.get('service'))
+    ask.types = tuple(dict(TYPE.options)[value] for value in types.picked) or None
+    ask.kind = tuple(int(pk) for pk in kind.picked) or None
+    ask.service = tuple(dict(services)[pk] for pk in service.picked) or None
+    found = [charts.upto_select(ask), types, kind, service]
+    if len(service.picked) == 1:
+        found.append(_item_select(ask, int(service.picked[0]), params))
     if params.get('client', '').isdecimal():
         ask.client, name = _one_of(Organization.objects.filter(pk=params['client']).values_list('pk', 'name'),
                                    params['client'])
@@ -100,7 +101,6 @@ def _ask(request, places):
     """What the address asks for. Anything it asks for wrongly falls back to what the page opens on."""
     ask, params = charts.asked(request, narrows=True), request.GET
     ask.partition = params.get('projection') if params.get('projection') in PARTITION else 'show'
-    ask.building = next((pk for pk, _ in places if str(pk) == params.get('building')), None)
     started = charts.started_terms(ask.today)
     ask.term = (next((period for period in started if period.code == params.get('term')), None)
                 or terms.term_for(ask.today) or (started[0] if started else None))
@@ -114,8 +114,9 @@ def narrowed(request):
     menus, the ones under More filters)``. The tabs and the list of events both ask here, so they count the same events."""
     places = charts.buildings()
     ask = _ask(request, places)
+    building = charts.building_select(ask, places, request.GET.get('building'))
     more = _more(ask, request.GET)
-    return ask, [charts.building_select(ask, places), FUNDING.select(ask)], more
+    return ask, [building, FUNDING.select(ask)], more
 
 
 def _listed(ask, selects):

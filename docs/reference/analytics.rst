@@ -87,7 +87,10 @@ and extras, and keeps the events that booked the one picked (``?item=service-12`
 ``finance.activity.Work.items``). One of another category is the category alone, without a warning. *Client* is the
 site's client picker (``events.lookups.OrgLookup``) for whoever holds ``events.view_org``; anybody else narrows to one
 client when a link asks for it (``?client=``), as before. All of them are
-filters on the load (``charts.narrowing``), so they cut the events before any chart sees them. A building has the name
+filters on the load (``charts.narrowing``), so they cut the events before any chart sees them. *Building*, *Client type*,
+*Kind of event* and *Service* each take several (``charts.several``): a menu of boxes to tick, which keeps the events
+that fit any of the ones ticked and goes in the address joined by commas (``?type=student_org,department``). *Service
+or add-on* is offered with one category ticked. A building has the name
 it has on file, and only one with an event in it is offered. The two charts of *Crew* that follow people through every
 event, and *Projectionist training*, aren't narrowed, and say so.
 
