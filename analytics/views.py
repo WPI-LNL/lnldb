@@ -103,7 +103,7 @@ def _client_picker(ask):
     return AutoCompleteSelectWidget('Orgs').render('client', ask.client, {'id': 'f-client', 'class': 'form-control'})
 
 
-def _ask(request, places):
+def _ask(request):
     """What the address asks for. Anything it asks for wrongly falls back to what the page opens on."""
     ask, params = charts.asked(request, narrows=True), request.GET
     ask.partition = params.get('projection') if params.get('projection') in PARTITION else 'show'
@@ -119,7 +119,7 @@ def narrowed(request):
     """What a page narrowed by the menus at the top of every tab is asked for: ``(the Ask, the Building and Funding
     menus, the ones under More filters)``. The tabs and the list of events both ask here, so they count the same events."""
     places = charts.buildings()
-    ask = _ask(request, places)
+    ask = _ask(request)
     building = charts.building_select(ask, places, request.GET.get('building'))
     more = _more(ask, request.GET)
     return ask, [building, FUNDING.select(ask)], more
@@ -173,7 +173,10 @@ def _group_links(kept, chart, answer, ask):
     """Where each label of a chart of buildings, services, kinds, client types or clients leads: that group's events in
     the days the chart covers, narrowed as the page is (``kept``). None for a label that is no one group (Other)."""
     name, values = GROUPS[answer.first]
-    values = values(answer.labels)
+    # Several charts of a tab are of buildings or of services: the list is read for the first and kept on the ask.
+    found = ask.__dict__.setdefault('group_values', {})
+    key = (answer.first, tuple(answer.labels) if name == 'client' else ())
+    values = found[key] if key in found else found.setdefault(key, values(answer.labels))
     first = ask.first_day if chart.all_years else ask.this_year.first
     days = {'from': first.isoformat(), 'to': ask.this_year.last.isoformat()}
     address = reverse('analytics:report', args=['events'])
@@ -346,9 +349,9 @@ def page(request, key):
     cards = [_card(listed, chart, loaded, ask, milestones, request.GET) for chart in offered]
     _fill_rows(cards)
     # The menus at the top change every chart: the tab's own, and the building and funding every tab can be narrowed to.
-    selects = [*tab.selects(ask), *top]
     # The ones every tab has stand in the bar under the tabs, and the ones this tab chose for itself under that.
     own = tab.selects(ask)
+    selects = [*own, *top]
     held = bar(request, ask, top, more, _client_picker(ask),
                settings=[choice.select(ask) for choice in getattr(tab, 'SETTINGS', ())])
     return render(request, 'analytics/charts.html', {
