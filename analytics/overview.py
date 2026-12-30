@@ -10,12 +10,9 @@ from finance.models import ZERO, ClientType, dollars
 from finance.reports import Column, plural
 
 from . import charts
-from .charts import (BARS, CLIENT_GROUPS, CLIENTS, COLORS, COUNTED_NOTE, COUNTS, EVENTS, FEE, GRAY, LINES, MONEY, MORE_NOTES, NO_CLIENT,
-                     NOTHING, PER, SPLITS, VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Choice, Select, Series, Switch,
+from .charts import (BARS, CLIENT_GROUPS, CLIENTS, COLORS, COUNTED_NOTE, EVENTS, FEE, GRAY, LINES, MORE_NOTES, NO_CLIENT,
+                     NOTHING, PER, SPLITS, VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Choice, Select, Series, Split, Switch,
                      columns, counting_for, during, none_seen, over_columns, served, started_terms, tile)
-# What the first chart is split by moved to charts.py for Explore to share. Its tests still name these three here.
-from .charts import NOTHING_BOOKED, Split, _by_service  # noqa: F401
-from .crew import hours_on
 
 TITLE = 'Overview'
 #: What the foot of the tab says.
@@ -215,22 +212,12 @@ def selects(ask):
 
 def load(ask):
     """The shows, and which of this year's this reader may see the client of. The older ones have only what the first
-    chart reads (``COUNT`` and ``SPLIT``): no prices while it counts events, and nothing of what they booked while it
-    splits them by kind. The same goes for one-off charges and hired gear, the crew's hours and the client categories'
-    names."""
-    count, split = COUNTS[COUNT], SPLITS[SPLIT]
-    priced = count.unit == MONEY
-    work = charts.load(ask, priced=priced, booked=split.booked, related=split.related, costs=count.costs,
-                       followed=[term for term in (ask.term, ask.compared) if term is not None])
-    if count.hours:
-        ask.hours = hours_on(work)
-    if split.categories:
-        ask.categories = charts.client_categories()
+    chart reads, which counts events by kind: no prices, and nothing of what they booked."""
+    work = charts.load(ask, followed=[term for term in (ask.term, ask.compared) if term is not None])
     stages = {'booked': ['Booked'], 'all': list(STAGES), 'none': []}[COMING.of(ask)]
     # A year that is over has nothing still to come.
     stages = [] if ask.past else stages
-    coming = (charts.load_coming(ask, [state for stage in stages for state in STAGES[stage][0]], priced, count.costs)
-              if stages else [])
+    coming = charts.load_coming(ask, [state for stage in stages for state in STAGES[stage][0]], False) if stages else []
     ask.coming = {stage: [item for item in coming if item.event.state in STAGES[stage][0]] for stage in stages}
     charts.find_visible(ask, during(work, ask.this_year))
     return work

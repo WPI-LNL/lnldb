@@ -389,7 +389,12 @@ class Select:
         """The values chosen: the ones ticked, or the one the menu is on."""
         if not self.several:
             return (self.chosen,)
-        return tuple(self.chosen.split(',')) if self.chosen != self.options[0][0] else ()
+        return tuple(self.chosen.split(',')) if self.is_set else ()
+
+    @property
+    def is_set(self):
+        """Whether the menu is off its first choice, which is what it opens on."""
+        return self.chosen != self.options[0][0]
 
     @property
     def words(self):
@@ -456,6 +461,8 @@ YEARS = Choice('years', 'Years', (('3', 'Last 3'), ('5', 'Last 5'), ('10', 'Last
 #: The first fiscal year a page covers, in the address. Without it a page covers the last three, or as many as ``YEARS``
 #: says, which is all an address could say before any first year could be picked.
 SINCE = 'since'
+#: No year at or before this one is taken from an address: the club's records start well after it.
+EARLIEST = 1990
 #: What a chart has a column for.
 PER = Choice('per', 'Per', (('term', 'Term'), ('year', 'Fiscal year'), ('month', 'Month')))
 #: Whether service value has LNL's fee on sub-rentals added.
@@ -478,14 +485,14 @@ def asked(request, narrows=False):
     today = timezone.localdate()
     upto = request.GET.get('upto', '')
     # isdecimal, not isdigit: a superscript two is a digit that int() can't read.
-    past = upto.isdecimal() and 1990 < int(upto) < fiscal_year_for(today)
+    past = upto.isdecimal() and EARLIEST < int(upto) < fiscal_year_for(today)
     if past:
         today = fiscal_year_bounds(int(upto))[1]
     this = fiscal_year_for(today)
     # The first year asked for, or else as many years as an older address says (?years=5), or the usual three. A first
     # year after the last is no span, so that too is the usual three: the last year was moved back past it.
     since = request.GET.get(SINCE, '')
-    first = int(since) if since.isdecimal() and 1990 < int(since) <= this else this - int(YEARS.picked(request.GET)) + 1
+    first = int(since) if since.isdecimal() and EARLIEST < int(since) <= this else this - int(YEARS.picked(request.GET)) + 1
     years = tuple(range(first, this + 1))
     picks = request.GET if narrows else {name: value for name, value in request.GET.items()
                                          if name not in (FUNDING.name, TYPE.name)}

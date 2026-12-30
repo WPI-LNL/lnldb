@@ -142,7 +142,7 @@ class OverTimeTests(Shows, TestCase):
         # Lighting and sound together take 15% off, shared between them: 340 and 255.
         self.assertEqual(self.figures(answer)['Lighting'][0], Decimal('340.00'))
         # An event with no service has no value, so it adds no series that is always zero.
-        self.assertNotIn(overview.NOTHING_BOOKED, self.figures(answer))
+        self.assertNotIn(charts.NOTHING_BOOKED, self.figures(answer))
 
     def test_sga_funded_events_stand_beside_the_rest_in_each_fiscal_year(self):
         self.book(show('Funded Gala', when(2026, 9, 25), self.student, is_sga_funded=True), self.l2)

@@ -81,7 +81,7 @@ def keep(request, slug):
     # What it was narrowed to and priced on: nothing in the figures says, and two copies would read the same.
     said = [report.period, report.dates if report.dates != report.period else '']
     if listed.narrowed:
-        said += [select.words for select in narrow if select.chosen != select.options[0][0]]
+        said += [select.words for select in narrow if select.is_set]
         said.append({'hide': 'Event Production', 'only': 'Projection'}.get(request.GET.get('projection')))
     else:  # Event activity's count of events or of money: its other menus are in its dates
         said += [dict(select.options)[select.chosen] for select in built.selects if select.name == 'measure']

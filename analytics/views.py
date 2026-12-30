@@ -132,12 +132,12 @@ def bar(request, ask, top=(), more=(), picker='', years=True, settings=()):
     address that lets it go: those menus, and any of ``settings`` (a choice that follows the reader and may have no menu
     on this page, such as the rental fee)."""
     period = charts.period_selects(ask) if years else ()
-    on = [select for select in (*top, *more, *settings) if select.chosen != select.options[0][0]]
+    on = [select for select in (*top, *more, *settings) if select.is_set]
     return {
         'years': period, 'bar': list(top), 'client_picker': picker,
         # The picker stands in for the menu that only lets a client go: two boxes of one name would send both.
         'more': [select for select in more if not picker or select.name != 'client'],
-        'more_open': any(select.chosen != select.options[0][0] for select in more),
+        'more_open': any(select.is_set for select in more),
         'chips': [(select.label, select.words, _address(request.GET, {select.name: None})) for select in on],
         'chip_names': ' '.join(select.name for select in on),
         'clear': _address(request.GET, {select.name: None for select in on}),
@@ -153,7 +153,7 @@ def _listed(ask, selects):
     """What narrows the page, as the list of events takes it in its address: each menu that isn't on its first choice,
     and the partition switch. A choice asked for wrongly narrows nothing, so it isn't passed on."""
     kept = {select.name: select.chosen for select in selects
-            if select.name in LISTED and select.chosen != select.options[0][0]}
+            if select.name in LISTED and select.is_set}
     return {**kept, 'projection': ask.partition} if ask.partition != 'show' else kept
 
 
