@@ -80,15 +80,16 @@ class TabTests(PageShows, ViewTestCase):
     def test_every_choice_a_tab_offers_opens(self):
         for key in TABS:
             context = self.client.get(address(key)).context
-            for select in [*context['selects'], *(each for card in context['cards'] for each in card['selects'])]:
+            for select in [*context['bar'], *context['selects'],
+                           *(each for card in context['cards'] for each in card['selects'])]:
                 for value, _ in select.options:
                     self.assertOk(self.client.get(address(key), {select.name: value}))
 
     def test_junk_empty_and_repeated_choices_open_as_if_unasked(self):
         for key in TABS:
             context = self.client.get(address(key)).context
-            names = {select.name for select in [*context['selects'], *(each for card in context['cards']
-                                                                       for each in card['selects'])]}
+            names = {select.name for select in [*context['bar'], *context['selects'],
+                                                *(each for card in context['cards'] for each in card['selects'])]}
             for junk in ('', 'junk', '-1', '9' * 30, '\x00', '\u0663', "'\"<b>"):
                 for params in ({name: junk for name in [*names, 'projection', 'csv-of']}, {name: [junk, junk] for name in names}):
                     response = self.client.get(address(key), params)

@@ -21,8 +21,9 @@ How a Tab Works
 
 - **The figures at the top** (three, or four on *Services* and *Money*) are this fiscal year so far. Under each is the
   same figure for the same dates last year.
-- **The menus at the top** change every chart on the tab. A menu on a chart changes only that chart. The page changes as
-  soon as you pick something.
+- **The bar under the tabs** is the same on every tab: *Building*, *Funding*, *Partition* and *More filters*. A row of
+  menus under it is this tab's own, and changes every chart on it. A menu on a chart changes only that chart. The page changes as soon as
+  you pick something.
 - **Years** sets how many fiscal years are shown. On *Overview* it is on the first chart, the only one it changes.
 - **Building** and **Funding** keep only the events in one building, or only the ones SGA funds (or doesn't).
 - **Building, Client type, Kind of event and Service take several.** Tick as many as you like, and the page keeps the

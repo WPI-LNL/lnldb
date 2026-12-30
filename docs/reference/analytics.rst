@@ -54,7 +54,10 @@ How it works
 The menus
 ---------
 
-A menu sits with what it changes: at the top of a tab when it changes every chart there, else on its chart. The page is
+A menu sits with what it changes. The ones every tab has (*Building*, *Funding*, the partition switch and *More
+filters*) are in the bar joined to the tab row, the ``area_bar`` block finance's fiscal year and side are in. One a tab
+chose for itself (its ``selects``: *Years*, *Service value*, Explore's four) is at the top of the page under the bar,
+even where most tabs have it, and any other is on its chart. ``analytics.js`` draws the bar again with the page. The page is
 drawn again as soon as one is picked. Each is a ``charts.Choice``, except the ones made from what is on file (the
 building, the kind of event, the service, the client, the year a page ends at and the terms), which are a
 ``charts.Select`` made where they are read.
@@ -478,7 +481,7 @@ and no wider than its columns do, so the stylesheet's chart heights are for the 
 
 A choice in the address that isn't one (a mistyped or outdated link) shows what the page opens on. A tab says so at the
 top (``charts.not_choices``), as does *Events* for the menus it shares with the tabs. The other reports say so only of
-dates they can't read. The menus at the top of a tab follow to the next tab, in
+dates they can't read. The menus in the bar under the tabs, and *Years* and *Service value*, follow to the next tab, in
 the address (``Area.carry`` in ``data/navigation.py``).
 
 *Yearly workbook* is the same figures as an Excel file (``analytics/workbook.py``), for whoever has

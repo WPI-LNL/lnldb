@@ -81,8 +81,21 @@ class PageTests(PageShows, ViewTestCase):
 
     def test_a_menu_at_the_top_goes_to_the_top_and_not_to_the_chart_changed_last(self):
         """An empty address would keep the #chart- a chart's own menu left there."""
-        self.assertContains(self.get(), '<form class="lnl-filters lnl-chart-menus d-print-none" method="get" '
-                                        'action="%s">' % reverse('analytics:charts'), count=1)
+        self.assertContains(self.get(), 'id="analytics-bar" method="get" action="%s"' % reverse('analytics:charts'),
+                            count=1)
+
+    def test_the_bar_has_only_what_every_tab_has_and_a_tabs_own_menus_are_under_it(self):
+        """The bar is the one finance has under its tabs. Each form keeps the other's choices."""
+        for key in views.TABS:
+            context = self.client.get(reverse('analytics:' + ('charts' if key == 'overview' else key))).context
+            self.assertEqual([select.name for select in context['bar']], ['building', 'funding'], key)
+        response = self.client.get(reverse('analytics:explore'), {'funding': 'other', 'split': 'building'})
+        self.assertIn('years', [select.name for select in response.context['selects']])
+        page = response.content.decode()
+        bar, own = page.split('id="analytics-bar"')[1].split('container-fluid content')
+        self.assertIn('<input type="hidden" name="split" value="building">', bar)
+        self.assertIn('lnl-partition', bar)
+        self.assertIn('<input type="hidden" name="funding" value="other">', own[:own.index('id="chart-')])
 
     def test_the_script_keeps_what_a_browser_showed_to_be_needed(self):
         script = Path(finders.find('js/analytics.js')).read_text(encoding='utf8')
@@ -138,13 +151,13 @@ class PageTests(PageShows, ViewTestCase):
         response = self.get(fee='without', count='value')
         self.assertContains(response, '<option value="without" selected>Without rental fee</option>')
         self.assertContains(response, 'Service value by term')
-        self.assertContains(response, '<input type="hidden" name="fee" value="without">', count=2)
+        # The two charts with menus, and the bar under the tabs.
+        self.assertContains(response, '<input type="hidden" name="fee" value="without">', count=3)
 
     def test_years_sits_on_the_one_chart_it_changes(self):
         response = self.get()
         self.assertContains(response, 'id="f-years"', count=1)
-        self.assertEqual([select.name for select in response.context['selects']],
-                         ['fee', 'building', 'funding'])
+        self.assertEqual([select.name for select in response.context['selects']], ['fee'])
         self.assertIn('years', response.context['cards'][0]['names'])
 
     def test_each_choice_changes_the_figures_and_is_kept_in_the_address(self):
@@ -471,7 +484,7 @@ class MoneyPageTests(PageShows, ViewTestCase):
         self.assertOk(response)
         self.assertEqual([card['title'] for card in response.context['cards']],
                          ['What the work was worth', 'The typical event', 'Sub-rentals', 'Buy or rent'])
-        self.assertEqual([select.name for select in response.context['selects']], ['years', 'fee', 'building', 'funding'])
+        self.assertEqual([select.name for select in response.context['selects']], ['years', 'fee'])
         self.assertContains(response, 'SGA-funded, not charged, FY27 to date')
         self.assertContains(response, escape(SERVICE_VALUE_NOTE), count=1)
         # No group has enough events for a bar, so the page says so in place of an empty chart.

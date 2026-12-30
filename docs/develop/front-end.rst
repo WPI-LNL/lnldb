@@ -390,7 +390,7 @@ Block                   What goes in it
                         only their icons. More than two there go in one menu, as Balances' *Record* does.
 ``page_top``            What comes before the header: a warning.
 ``page_head_class``     A class for the header, for the rare page that needs one. ``is-greeting`` is Home's.
-``area_bar``            What narrows the lists and reports of an area, joined to its tab row: finance's fiscal year and side. A
+``area_bar``            What narrows the lists and reports of an area, joined to its tab row: finance's fiscal year and side, and the filters every analytics tab has. A
                         form or a record it doesn't narrow leaves it empty.
 ``page``                Everything under the header.
 ======================  =============================================================================================

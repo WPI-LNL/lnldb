@@ -442,6 +442,9 @@
        The address changes as it would have, so Back, a bookmark and a reload work as before. Anything that goes wrong
        follows the link the usual way. */
     var CONTENT = '.container-fluid.content';
+    /* The bar under the tabs, with what narrows every tab. It is outside the content, and drawn again with it. */
+    var BAR = '#analytics-bar';
+    var DETAILS = BAR + ' details, ' + CONTENT + ' details';
     var TABS = '.lnl-tabs-wrap a[href]';
     var LINKS = TABS + ', .lnl-partition a[href], [data-lnl-switch] a[href]';
     /* A page fetched when the pointer rested on its link is used if it is asked for within this long. */
@@ -512,7 +515,7 @@
 
     /* What the reader had opened (Figures, More filters), by where it is on the page. */
     function opened() {
-        return Array.prototype.map.call(document.querySelectorAll(CONTENT + ' details'), function (each) { return each.open; });
+        return Array.prototype.map.call(document.querySelectorAll(DETAILS), function (each) { return each.open; });
     }
 
     function go(url, how) {
@@ -531,12 +534,14 @@
             retab(next);
             ahead = {};
             content.replaceWith(fresh);
+            var bar = document.querySelector(BAR);
+            if (bar && next.querySelector(BAR)) { bar.replaceWith(next.querySelector(BAR)); }
             document.title = next.title;
             if (how.push) { window.history.pushState(null, '', url); }
             shownAt = here();
             /* The same tab has the same cards in the same places, so what was open stays open. */
             if (same) {
-                Array.prototype.forEach.call(document.querySelectorAll(CONTENT + ' details'), function (each, index) {
+                Array.prototype.forEach.call(document.querySelectorAll(DETAILS), function (each, index) {
                     if (open[index]) { each.open = true; }
                 });
             }
@@ -545,7 +550,7 @@
                script dresses the name in it when it hears one was added (lnl.js, "Pickers"). */
             if (window.jQuery) {
                 window.jQuery(window).trigger('init-autocomplete');
-                window.jQuery(CONTENT + ' .lnl-picker .results_on_deck').trigger('added');
+                window.jQuery(BAR + ' .lnl-picker .results_on_deck').trigger('added');
             }
             /* At once: the site scrolls smoothly, which here would be the old place sliding away under a new page. */
             if (how.top) { window.scrollTo({top: 0, behavior: 'instant'}); }

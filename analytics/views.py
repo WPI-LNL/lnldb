@@ -94,7 +94,7 @@ def _client_picker(ask):
     narrows a page to a client by a link, as before."""
     if not ask.user.has_perm('events.view_org'):
         return ''
-    return AutoCompleteSelectWidget('Orgs').render('client', ask.client, {'id': 'f-client'})
+    return AutoCompleteSelectWidget('Orgs').render('client', ask.client, {'id': 'f-client', 'class': 'form-control'})
 
 
 def _ask(request, places):
@@ -269,6 +269,8 @@ def page(request, key):
     _fill_rows(cards)
     # The menus at the top change every chart: the tab's own, and the building and funding every tab can be narrowed to.
     selects = [*tab.selects(ask), *top]
+    # The ones every tab has stand in the bar under the tabs, and the ones this tab chose for itself under that.
+    bar, own = top, tab.selects(ask)
     picker = _client_picker(ask)
     return render(request, 'analytics/charts.html', {
         'key': key,
@@ -278,13 +280,15 @@ def page(request, key):
         'cards': cards,
         'tiles': _tile_links(tab.tiles(loaded, ask), listed, ask),
         'notes': (*tab.NOTES, charts.ONLY_VISIBLE_NOTE) if charts.only_visible(ask) else tab.NOTES,
-        'selects': selects,
+        'bar': bar,
+        'selects': own,
         # The picker stands in for the menu that only lets a client go: two boxes of one name would send both.
         'more': [select for select in more if not picker or select.name != 'client'],
         'client_picker': picker,
         'more_open': any(select.chosen != select.options[0][0] for select in more),
         'warnings': _warnings(request, [*selects, *more, *(select for card in cards for select in card['selects'])]),
-        'page_names': [select.name for select in (*selects, *more)],
+        'bar_names': [select.name for select in (*bar, *more)],
+        'page_names': [select.name for select in own],
         'kept': [(name, value) for name, value in request.GET.items() if value and name not in NOT_KEPT],
         'payload': {card['chart'].key: {**card['answer'].payload(), 'links': card['links']}
                     for card in cards if not card['answer'].is_empty},
