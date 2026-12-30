@@ -230,11 +230,16 @@
     function columnsAxis(answer) {
         return {
             ticks: {min: 0, max: answer.series.length, stepSize: 0.5, autoSkip: false, maxRotation: 60,
-                callback: function (value) { return value % 1 ? answer.series[Math.floor(value)].label : ''; }},
+                callback: function (value) {
+                    if (!(value % 1)) { return ''; }
+                    /* A name too long for its cell is on several lines (fit). */
+                    return (answer.columnLines || [])[Math.floor(value)] || answer.series[Math.floor(value)].label;
+                }},
             /* Chart.js tilts the names by the room between two ticks, which here is half a cell. */
             afterCalculateTickRotation: function (scale) {
-                var widest = Math.max.apply(null, answer.series.map(function (series) {
-                    return scale.ctx.measureText(series.label).width;
+                var widest = Math.max.apply(null, answer.series.map(function (series, index) {
+                    return Math.max.apply(null, [].concat((answer.columnLines || [])[index] || series.label).map(
+                        function (line) { return scale.ctx.measureText(line).width; }));
                 }));
                 if (widest + 6 <= 2 * (scale.getPixelForTick(1) - scale.getPixelForTick(0))) { scale.labelRotation = 0; }
             }
@@ -243,11 +248,14 @@
 
     /* The axis of names down the side of a chart that goes across. A long name would be cut off at the canvas's edge,
        and on a phone would leave the bars little room. The table under the chart has it whole. */
+    function shortName(canvas, label) {
+        /* By the room its card has, which is known before the chart is sized: a heatmap is sized by its names (fit). */
+        var most = canvas.parentNode.parentNode.clientWidth < NARROW ? SHORT_LABEL : LONG_LABEL;
+        return String(label).length > most ? String(label).slice(0, most - 1) + '\u2026' : String(label);
+    }
+
     function namesAxis(canvas, answer) {
-        var axis = {ticks: {callback: function (label) {
-            var most = canvas.clientWidth < NARROW ? SHORT_LABEL : LONG_LABEL;
-            return String(label).length > most ? String(label).slice(0, most - 1) + '\u2026' : label;
-        }}};
+        var axis = {ticks: {callback: function (label) { return shortName(canvas, label); }}};
         /* A heatmap's rows touch, with no line between them. */
         return answer.shape !== 'heat' ? axis :
             Object.assign(axis, {categoryPercentage: 1, barPercentage: 1, gridLines: {display: false}});
@@ -342,18 +350,37 @@
     function fit(canvas, answer) {
         var heat = answer.shape === 'heat';
         var box = canvas.parentNode;
-        box.style.maxWidth = heat ? answer.series.length * HEAT_COLUMN + HEAT_SIDE + 'px' : '';
-        box.style.height = box.style.maxHeight = '';
+        box.style.maxWidth = box.style.height = box.style.maxHeight = '';
         /* Any chart grows to fill its card. A heatmap starts at the height its rows need and stops where they would be
            taller than HEAT_ROW_MOST, so a few rows beside a tall chart fill their card and aren't stretched. */
         box.style.flex = heat ? '1 0 auto' : '';
         if (!heat) { return; }
-        /* Column names too long for their cells are tilted (columnsAxis), and take their length from the rows' room. */
         var context = canvas.getContext('2d');
         context.font = Chart.defaults.global.defaultFontSize + 'px ' + Chart.defaults.global.defaultFontFamily;
-        var widest = Math.max.apply(null, answer.series.map(function (series) { return context.measureText(series.label).width; }));
-        var tilted = widest + 6 > (box.clientWidth - HEAT_SIDE) / answer.series.length;
-        var edge = HEAT_EDGE + (tilted ? widest : 0);
+        function widestOf(names) {
+            return Math.max.apply(null, names.map(function (name) { return context.measureText(name).width; }).concat(0));
+        }
+        var widest = widestOf(answer.series.map(function (series) { return series.label; }));
+        /* The room the rows' names take beside the cells: as long as the longest, and never less than HEAT_SIDE. A
+           column is as wide as its name needs where that is more than HEAT_COLUMN, so a few long names lie flat. */
+        var side = Math.max(HEAT_SIDE, widestOf(answer.labels.map(function (label) { return shortName(canvas, label); })) + 24);
+        box.style.maxWidth = answer.series.length * Math.max(HEAT_COLUMN, widest + 16) + side + 'px';
+        /* A column's name too long for its cell goes on several lines, broken between words. Only where one word is
+           still too long are the names whole and tilted (columnsAxis), and take their length from the rows' room. */
+        var room = (box.clientWidth - side) / answer.series.length - 6;
+        var most = 1;
+        var lines = answer.series.map(function (series) {
+            var made = [];
+            String(series.label).split(' ').forEach(function (word) {
+                var longer = made.length ? made[made.length - 1] + ' ' + word : word;
+                if (made.length && context.measureText(longer).width <= room) { made[made.length - 1] = longer; } else { made.push(word); }
+            });
+            most = Math.max(most, made.length);
+            return made;
+        });
+        var tilted = widestOf([].concat.apply([], lines)) > room;
+        answer.columnLines = tilted ? null : lines;
+        var edge = HEAT_EDGE + (tilted ? widest : (most - 1) * Chart.defaults.global.defaultFontSize * 1.2);
         box.style.height = answer.labels.length * HEAT_ROW + edge + 'px';
         box.style.maxHeight = answer.labels.length * HEAT_ROW_MOST + edge + 'px';
     }
