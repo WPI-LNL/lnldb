@@ -232,7 +232,7 @@ added.
   (``Work.adjustments``), so one that covered nothing on an event isn't counted there. The 15% for lighting and sound
   together, from before price lists had discounts, is a rule in code and has a row of its own.
 - **Services booked.** The events that booked each service of one category, by term or year. An event that booked
-  several counts under each, and once in *Other*. *Show* makes it the category's extras.
+  several counts under each, and once in *Other*. *Count* makes it the category's extras.
 - **Prices across lists.** The price of each service of a category on the six newest price lists. It reads the price
   lists and no event, so the menus at the top don't change it.
 
@@ -585,6 +585,7 @@ template or script.
    ``HEAT``) and ``covers``, the few words under the chart that say what it counts. A chart of terms or years gives its
    ``spans`` too, for the milestones.
 2. Add ``Chart('its-key', 'Its title', the_function)`` to ``CHARTS``. ``wide=True`` gives it the page's whole width.
+   The others stand two to a row, and the last of an odd run of them takes its whole row (``views._fill_rows``).
    ``all_years=True`` says it reads ``ask.years``.
 3. Write one test for its sums in ``analytics/tests/``. ``test_tabs.py`` already checks every chart with no events, on
    invented events and for the number of queries.

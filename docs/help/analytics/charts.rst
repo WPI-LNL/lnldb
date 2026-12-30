@@ -110,7 +110,7 @@ Services
 - **Fees and discounts** has a row for each and a box for each year. *Count* is how many events had it, or the dollars it
   took off or added.
 - **Services booked** shows how many events booked each service of one category. Pick the category with *Service*. Use it
-  to see events moving between the small, medium and large sizes. Set *Show* to *Extras* for the category's add-ons.
+  to see events moving between the small, medium and large sizes. Set *Count* to *Extras* for the category's add-ons.
 - **Prices across lists** shows what each service costs on the six newest price lists. It is the lists themselves, so
   nothing at the top changes it.
 

@@ -34,7 +34,7 @@
 {# The tabs analytics.js draws in place of this one, by their addresses. #}
 <div class="row g-3" data-lnl-chart-tabs="{{ chart_tabs }}">
 {% for card in cards %}
-    <div class="{% if card.chart.wide %}col-12{% else %}col-lg-6{% endif %}">
+    <div class="{% if card.wide %}col-12{% else %}col-lg-6{% endif %}">
     <div class="card h-100 mb-0" id="chart-{{ card.chart.key }}">
         <div class="card-header"><h2 class="card-title">{{ card.title }}</h2></div>
         <div class="card-body">

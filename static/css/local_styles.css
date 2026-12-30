@@ -234,6 +234,9 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
     .lnl-chart-menus { gap: .5rem .75rem; }
     .lnl-chart-menus > .lnl-filter { flex: 1 1 40%; flex-direction: column; align-items: stretch; gap: .25rem; }
     .lnl-chart-menus > .lnl-filter:has(> [data-lnl-switch]) { flex-basis: 100%; }
+    /* A menu of boxes to tick fills its half of the line, as the one-choice menus beside it do. */
+    .lnl-chart-menus .lnl-pick-button { width: 100%; max-width: none; }
+    .lnl-chart-menus .lnl-picker input[type="text"] { width: 100%; }
 }
 /* While a choice's page (analytics.js) or a calendar's events are on their way, what they replace fades, after a moment so a quick one never does. */
 :is(.content, .lnl-calendar)[aria-busy="true"] { opacity: .55; transition: opacity .15s linear .2s; }

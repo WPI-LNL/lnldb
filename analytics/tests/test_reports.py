@@ -689,6 +689,7 @@ class PeopleTests(PageShows, ViewTestCase):
         report = response.context['report']
         rows = [row.cells for row in report.sections[0].rows]
         self.assertEqual([row['person'] for row in rows], ['Ada Example', '=ben+1'])
+        self.assertContains(response, 'placeholder="Find a person"')
         ada, ben = rows
         self.assertEqual((ada['hours'], ada['events'], ada['chief'], ada['reports'], ada['meetings'], ada['first']),
                          (Decimal('9.5'), 3, 1, 1, 1, 'FY26'))

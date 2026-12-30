@@ -26,7 +26,7 @@ EXTRAS = 'Extras'
 ORIGINAL = 'Original 15% discount'
 #: What *Fees and discounts* counts.
 #: Which of a category's things Services booked counts.
-BOOKED = Choice('booked-of', 'Show', (('services', 'Services'), ('extras', 'Extras')))
+BOOKED = Choice('booked-of', 'Count', (('services', 'Services'), ('extras', 'Extras')))
 CHANGED = Choice('changed', 'Count', (('events', 'Events'), ('dollars', 'Dollars')))
 #: What the foot of the tab says.
 NOTES = (

@@ -44,10 +44,11 @@
             </form>
             {% if narrowed %}<div class="lnl-filter">{% include 'partials/_projection_filter.html' %}</div>{% endif %}
         {% endif %}
-        {% if report.slug == 'clients' %}
+        {# The two reports with a row for each name, which can run to hundreds. #}
+        {% if report.slug == 'clients' or report.slug == 'people' %}
             <div class="lnl-filter">
-                <label for="f-find" class="visually-hidden">Find a client</label>
-                <input id="f-find" class="form-control lnl-find" type="search" placeholder="Find a client" data-lnl-find="#report-tables" data-lnl-find-none="#report-none" autocomplete="off">
+                <label for="f-find" class="visually-hidden">Find a {% if report.slug == 'people' %}person{% else %}client{% endif %}</label>
+                <input id="f-find" class="form-control lnl-find" type="search" placeholder="Find a {% if report.slug == 'people' %}person{% else %}client{% endif %}" data-lnl-find="#report-tables" data-lnl-find-none="#report-none" autocomplete="off">
             </div>
         {% endif %}
     </div>
@@ -61,6 +62,6 @@
     {% for warning in report.warnings %}<div class="alert alert-warning" role="status">{{ warning }}</div>{% endfor %}
     {% if report.stats %}{% include 'partials/_stats.html' with stats=report.stats %}{% endif %}
     <div id="report-tables">{% include 'partials/_report_tables.html' %}</div>
-    {% if report.slug == 'clients' %}<p class="lnl-empty-state" id="report-none" hidden>No matches.</p>{% endif %}
+    {% if report.slug == 'clients' or report.slug == 'people' %}<p class="lnl-empty-state" id="report-none" hidden>No matches.</p>{% endif %}
     {% if report.notes %}{% include 'partials/_notes.html' with notes=report.notes %}{% endif %}
 {% endblock %}

@@ -217,6 +217,22 @@ def _card(kept, chart, loaded, ask, milestones, params):
             'rows': [(label, values, link) for (label, values), link in zip(answer.rows(), links)]}
 
 
+def _fill_rows(cards):
+    """Say how wide each card is drawn. Half-width cards stand two to a row, so the last of an odd run of them takes the
+    whole row, in place of half a row left empty. Which cards a reader has depends on what they may see."""
+    run = []
+    for card in [*cards, None]:
+        if card is not None and not card['chart'].wide:
+            card['wide'] = False
+            run.append(card)
+            continue
+        if len(run) % 2:
+            run[-1]['wide'] = True
+        run = []
+        if card is not None:
+            card['wide'] = True
+
+
 def _warnings(request, selects):
     """What the reader should know before reading a figure: a choice in the address that isn't one, and a setup that
     bends every figure."""
@@ -250,6 +266,7 @@ def page(request, key):
     milestones = list(Milestone.objects.all())
     listed = _listed(ask, [*top, *more])
     cards = [_card(listed, chart, loaded, ask, milestones, request.GET) for chart in offered]
+    _fill_rows(cards)
     # The menus at the top change every chart: the tab's own, and the building and funding every tab can be narrowed to.
     selects = [*tab.selects(ask), *top]
     picker = _client_picker(ask)

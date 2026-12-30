@@ -11,7 +11,7 @@ from django.contrib.staticfiles import finders
 from django.urls import reverse
 from django.utils.html import escape
 
-from analytics import overview
+from analytics import overview, views
 from analytics.charts import SERVICE_VALUE_NOTE
 from analytics.reports import activity_trends
 from analytics.tests.util import PageShows, new_client
@@ -192,6 +192,22 @@ class PageTests(PageShows, ViewTestCase):
         self.assertEqual(response.context['tiles'][0].value, 1)
         crew = self.client.get(reverse('analytics:crew'), {'client': self.department.pk})
         self.assertContains(crew, 'Every client')
+
+    def test_an_odd_run_of_half_width_cards_ends_with_one_that_fills_its_row(self):
+        def card(wide):
+            return {'chart': mock.Mock(wide=wide)}
+        for widths, drawn in (((False, False), [False, False]), ((False,), [True]),
+                              ((True, False, False, False, True, False), [True, False, False, True, True, True])):
+            cards = [card(wide) for wide in widths]
+            views._fill_rows(cards)
+            self.assertEqual([each['wide'] for each in cards], drawn)
+        for key in views.TABS:
+            cards = self.client.get(reverse('analytics:charts' if key == 'overview' else 'analytics:' + key)).context['cards']
+            halves, row = 0, []
+            for each in cards:
+                halves = 0 if each['wide'] else halves + 1
+                row.append(halves)
+            self.assertEqual(halves % 2, 0, key)
 
     def test_a_filter_takes_several_and_keeps_the_events_that_fit_any(self):
         def events(**params):
