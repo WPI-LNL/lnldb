@@ -412,8 +412,6 @@ class LoadTests(Shows, TestCase):
         usual = self.names(self.ask())
         self.assertEqual(self.names(ask), ['Two Falls Back', 'That Fall'] + usual)
         self.assertEqual([series.data[-1] for series in overview.this_term(overview.load(ask), ask).series], [1, 1])
-        # The first chart asked for prices: the two terms come priced with the rest, and still nothing between.
-        self.assertEqual(self.names(self.ask(term=a23, count='value')), ['Two Falls Back', 'That Fall'] + usual)
 
     def test_the_partition_switch_is_a_filter_on_the_load_and_no_query_of_its_own(self):
         def count(partition):

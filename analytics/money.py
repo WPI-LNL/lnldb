@@ -270,7 +270,8 @@ def buy_or_rent(loaded, ask):
 CHARTS = (
     Chart('worth', 'What the work was worth', by_year, wide=True, all_years=True),
     Chart('typical', 'The typical event', typical, lambda ask: [TYPICAL_OF.select(ask), TYPICAL.select(ask)], wide=True,
-          all_years=True),
+          # It leaves out the events with nothing priced, which a list of a group's events would have.
+          all_years=True, events=False),
     Chart('charges', 'Sub-rentals', spending, lambda ask: [SPENDING.select(ask)], all_years=True),
     Chart('buy-or-rent', 'Buy or rent', buy_or_rent, all_years=True),
     *payments.CHARTS,
@@ -287,4 +288,4 @@ def tiles(loaded, ask):
     return [tile(ask, label, total(ask.this_year, part), dollars(total(ask.last_year, part)), kind=Column.MONEY,
                  leads=leads)
             for label, part, leads in ((worth.label, None, EVENTS), (CHARGED, CHARGED, '#worth'),
-                                       (NOT_CHARGED, NOT_CHARGED, 'report:sga'), (OWN, OWN, '#worth'))]
+                                       (NOT_CHARGED, NOT_CHARGED, '#worth'), (OWN, OWN, '#worth'))]

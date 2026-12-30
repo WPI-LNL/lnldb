@@ -16,7 +16,7 @@ from analytics.charts import SERVICE_VALUE_NOTE
 from analytics.reports import activity_trends
 from analytics.tests.util import PageShows, new_client
 from data.tests.util import ViewTestCase
-from events.models import BaseEvent, Category, EventKind, Service
+from events.models import BaseEvent, Building, Category, EventKind, Service
 from events.tests.generators import OrgFactory
 from finance import activity
 from finance.tests.test_activity import TODAY, show, when
@@ -413,9 +413,21 @@ class PageTests(PageShows, ViewTestCase):
                 listed = len(self.client.get(link).context['report'].sections[0].rows)
                 self.assertTrue(listed == count or key == 'clients' and listed > count, link)
         self.assertContains(self.get(), 'Click a service for its events.')
+        # On a page narrowed to a service a bar counts the events that booked both, which no address can say.
+        narrowed = {card['chart'].key: card for card in self.get(service=Category.objects.first().pk).context['cards']}
+        self.assertFalse(any(narrowed['services']['links'] or ()))
+        self.assertTrue(all(narrowed['clients']['links']))
+        # This fiscal year by its number is no mistake, and a setting that isn't one is said.
+        self.assertEqual(self.get(upto='2027').context['warnings'], self.get().context['warnings'])
+        self.assertIn('fee', ' '.join(self.get(fee='bogus').context['warnings']).lower())
         # A building, a kind and a client type lead the same way, and a table of prices counts no events.
+        # Two buildings of one name are one bar, which a link to either would list too few events for.
         clients = {card['chart'].key: card for card in self.client.get(reverse('analytics:clients')).context['cards']}
-        self.assertIn('building=', next(link for link in clients['buildings']['links'] if link))
+        self.assertFalse(any(clients['buildings']['links'] or ()))
+        held = BaseEvent.objects.filter(location__isnull=False).first()
+        Building.objects.filter(pk=held.location.building_id).update(name='Hall of Tests')
+        clients = {card['chart'].key: card for card in self.client.get(reverse('analytics:clients')).context['cards']}
+        self.assertIn('building=%d' % held.location.building_id, next(link for link in clients['buildings']['links'] if link))
         table = self.client.get(reverse('analytics:explore'), {'split': 'client', 'and': 'kind'}).context['cards'][1]
         self.assertIn('type=', next(link for link in table['links'] if link))
         prices = self.client.get(reverse('analytics:services')).context['cards'][-1]
@@ -445,7 +457,8 @@ class PageTests(PageShows, ViewTestCase):
         self.assertEqual((tiles['Buildings'].url, tiles['Buildings'].url_title), ('#chart-buildings', 'See the chart'))
         self.assertContains(response, '<a href="#chart-buildings" title="See the chart">')
         worth = self.client.get(reverse('analytics:charts')).context['tiles'][1]
-        self.assertEqual(self.client.get(worth.url).context['report'].stats[1].value, worth.value - 0)
+        self.assertEqual(worth.url, self.client.get(reverse('analytics:charts')).context['tiles'][0].url)
+        self.assertEqual(self.client.get(worth.url).context['report'].stats[1].value, worth.value)
         # A report opens only for whoever may open it: the one that names people asks for more.
         self.assertEqual([bool(stat.url) for stat in self.client.get(reverse('analytics:crew')).context['tiles']],
                          [True, False, True])

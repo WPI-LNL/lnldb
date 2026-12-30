@@ -48,7 +48,7 @@ class FindsTests(ViewTestCase):
         self.assertIn('count=hours', explore.context['presets'][0][1])
 
     def test_a_narrowed_page_says_so_and_each_can_be_let_go(self):
-        self.assertNotContains(self.client.get(reverse('analytics:charts')), 'Narrowed to')
+        self.assertEqual(self.client.get(reverse('analytics:charts')).context['chips'], [])
         response = self.client.get(reverse('analytics:charts'), {'funding': 'other', 'type': 'student_org'})
         self.assertEqual([(label, words) for label, words, _ in response.context['chips']],
                          [('Funding', 'Not SGA-funded'), ('Client type', 'Student organizations')])

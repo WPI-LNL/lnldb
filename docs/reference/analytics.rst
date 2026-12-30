@@ -493,7 +493,9 @@ a chart did. A chart whose labels are years or terms (an ``Answer`` with ``spans
 table under the chart, and the bar itself (``views._event_links``, and ``opens`` in ``analytics.js``). A chart whose
 labels are buildings, services, kinds of event, client types or clients (``views.GROUPS``, by ``Answer.first``) links
 each to that group's events in the days the chart covers, narrowed as the page is and to the group
-(``views._group_links``). A label that is no one group (*Other*, *No place given*) has no link. A chart the menus
+(``views._group_links``). A label that is no one group (*Other*, *No place given*) has no link, and neither has a name two buildings or two
+service categories share, nor any service on a page already narrowed to a service, whose bar counts the events that
+booked both. A chart the menus
 don't narrow, or one that counts no events, says ``events=False`` in its row of ``CHARTS`` and has no links. A row of *Who the work was for* links
 there too, and so does a client's row of *SGA-funded work* (``reports.events_address``). To link another figure to its
 events, call ``events_address`` with the period and any of the choices a tab takes.
@@ -512,7 +514,8 @@ year*. The Clients report takes the
 menus that narrow a tab, as Events does, so its rows are the ones the tile counted. Any other tile says where it leads in its ``leads`` too: ``report:`` and a report's name opens that report on the
 years the page covers, or on this fiscal year for a report of one, and only for a reader who may open it (*People who
 worked* asks for ``analytics.view_people``); ``#`` and a chart's key goes to the chart on the same tab that says more
-(*Buildings*, *Most at once*). A tile of service value leads to this fiscal year's events, whose values add up to it.
+(*Buildings*, *Most at once*). A tile of service value leads to this fiscal year's events, the ones it adds up. Their values in that list leave the
+rental fee out, as every report does, so they add up to the tile only *Without rental fee*.
 
 A heatmap's cells are the same size on every chart. ``analytics.js`` (``fit``) makes its box as tall as its rows need
 and no wider than its columns do, so the stylesheet's chart heights are for the other shapes.

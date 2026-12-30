@@ -163,19 +163,32 @@ def _listed(ask, selects):
 #: What a chart's labels are (``Answer.first``) where the list of events can be narrowed to one of them: the name in
 #: the address, and what gives each label's value there.
 GROUPS = {
-    'Building': ('building', lambda labels: {name: pk for pk, name in charts.buildings()}),
-    'Service': ('service', lambda labels: {name: pk for pk, name in Category.objects.values_list('pk', 'name')}),
-    'Kind of event': ('kind', lambda labels: {name: pk for pk, name in EventKind.objects.values_list('pk', 'name')}),
+    'Building': ('building', lambda labels: _named(charts.buildings())),
+    'Service': ('service', lambda labels: _named(Category.objects.values_list('pk', 'name'))),
+    'Kind of event': ('kind', lambda labels: _named(EventKind.objects.values_list('pk', 'name'))),
     'Client type': (TYPE.name, lambda labels: {label: value for value, label in TYPE.options[1:]}),
     # A client's name is its own: no two have one.
     'Client': ('client', lambda labels: dict(Organization.objects.filter(name__in=labels).values_list('name', 'pk'))),
 }
 
 
+def _named(rows):
+    """The id of each name in ``(id, name)`` rows, and None for a name two rows have: a chart adds those up as one, and a
+    link to one of them would list fewer events than its bar."""
+    found = {}
+    for pk, name in rows:
+        found[name] = None if name in found else pk
+    return found
+
+
 def _group_links(kept, chart, answer, ask):
     """Where each label of a chart of buildings, services, kinds, client types or clients leads: that group's events in
-    the days the chart covers, narrowed as the page is (``kept``). None for a label that is no one group (Other)."""
+    the days the chart covers, narrowed as the page is (``kept``). None for a label that is no one group (Other), and for
+    every service on a page already narrowed to a service or to one thing booked: its bar counts the events that booked
+    both, which an address can't say."""
     name, values = GROUPS[answer.first]
+    if name == 'service' and ('service' in kept or 'item' in kept):
+        return [None] * len(answer.labels)
     # Several charts of a tab are of buildings or of services: the list is read for the first and kept on the ask.
     found = ask.__dict__.setdefault('group_values', {})
     key = (answer.first, tuple(answer.labels) if name == 'client' else ())
@@ -354,8 +367,8 @@ def page(request, key):
     # The ones every tab has stand in the bar under the tabs, and the ones this tab chose for itself under that.
     own = tab.selects(ask)
     selects = [*own, *top]
-    held = bar(request, ask, top, more, _client_picker(ask),
-               settings=[choice.select(ask) for choice in getattr(tab, 'SETTINGS', ())])
+    settings = [choice.select(ask) for choice in getattr(tab, 'SETTINGS', ())]
+    held = bar(request, ask, top, more, _client_picker(ask), settings=settings)
     return render(request, 'analytics/charts.html', {
         **held,
         # A tab of many charts lists them, so what it holds is seen without scrolling through it.
@@ -372,7 +385,7 @@ def page(request, key):
         'tiles': _tile_links(tab.tiles(loaded, ask), listed, ask),
         'notes': (*tab.NOTES, charts.ONLY_VISIBLE_NOTE) if charts.only_visible(ask) else tab.NOTES,
         'selects': own,
-        'warnings': _warnings(request, [*held['years'], *selects, *more,
+        'warnings': _warnings(request, [*held['years'], *settings, *selects, *more,
                                         *(select for card in cards for select in card['selects'])]),
         'page_names': [select.name for select in own],
         'payload': {card['chart'].key: {**card['answer'].payload(), 'links': card['links']}

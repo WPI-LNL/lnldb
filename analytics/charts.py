@@ -524,7 +524,9 @@ def period_selects(ask):
                                                                    or int(asked_for) == usual) else ())
     upto = Select('upto', 'to', (('', '%s so far' % short_year(now)),
                                  *((str(year), short_year(year)) for year in range(now - 1, oldest - 1, -1))),
-                  str(ask.fiscal_year) if ask.past else '')
+                  str(ask.fiscal_year) if ask.past else '',
+                  # This fiscal year by its number is the same as not asked.
+                  quiet=(str(now),))
     return since, upto
 
 
