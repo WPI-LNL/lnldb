@@ -456,7 +456,8 @@ class Choice:
         return Select(self.name, self.label, self.options, self.of(ask))
 
 
-#: How many fiscal years a chart or a report covers.
+#: How many fiscal years a page covers when it is not told its first: the usual three, the workbook's menu, and what
+#: an older address asks for (``?years=5``).
 YEARS = Choice('years', 'Years', (('3', 'Last 3'), ('5', 'Last 5'), ('10', 'Last 10')))
 #: The first fiscal year a page covers, in the address. Without it a page covers the last three, or as many as ``YEARS``
 #: says, which is all an address could say before any first year could be picked.
@@ -740,7 +741,7 @@ TYPE = Choice('type', 'Client type', (('all', 'Any'), *((kind.value, label) for 
 
 @dataclass(frozen=True)
 class Counting:
-    """What the first chart counts: its label, how the line under the chart says it, its unit, and a show's figure.
+    """What Explore counts: its label, how the line under the chart says it, its unit, and a show's figure.
     ``rental_fee`` says the figure has LNL's fee on sub-rentals in it, which belongs to no service. ``in_services`` says
     the figure is made of the show's services, so it can be shared out among them and still add up.
 
@@ -766,7 +767,7 @@ class Counting:
 
 #: What the crew-hours of a chart are said to be, wherever they are counted.
 HOURS_NOTE = 'Crew-hours are a floor until every event has its hours in.'
-#: What the first chart can count. To add a comparison, add a row. One in ``MONEY`` has the older shows loaded with prices.
+#: What Explore can count. To add a comparison, add a row. One in ``MONEY`` has the older shows loaded with prices.
 #: Charged and Not charged are the SGA-funded work report's figures, under its words.
 COUNTS = {
     'events': Counting('Events', 'Events held', COUNT, lambda item: 1),

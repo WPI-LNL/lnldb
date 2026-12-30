@@ -126,7 +126,7 @@ def kept(request, pk):
 @require_GET
 def report(request, slug):
     """One report, or with ``?format=csv`` its tables as a file. ``?fy=`` is the fiscal year for the ones that take one,
-    ``?from=&to=`` any dates for those that take them, and ``?years=`` how many years the others cover."""
+    ``?from=&to=`` any dates for those that take them, and ``?since=`` and ``?upto=`` the first and last year the others cover."""
     listed, built, narrow, held = _opened(request, slug)
     if request.GET.get('format') == 'csv':
         return csv_response(as_csv(built.report), built.report.filename)

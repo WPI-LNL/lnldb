@@ -99,7 +99,7 @@ class WorkbookAgreesTests(Shows, TestCase):
 
 
 class EarlierYearTests(PageShows, ViewTestCase):
-    """With *Up to* an earlier year, a report and the page it sends its reader to cover the same years."""
+    """With an earlier last year (``?upto=``), a report and the page it sends its reader to cover the same years."""
 
     def setUp(self):
         super().setUp()

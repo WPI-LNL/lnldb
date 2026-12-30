@@ -26,7 +26,7 @@ How it works
 - Nothing worked out is saved to be read back. The database holds only what people typed or chose to keep: milestones,
   the lists that sort charges, what somebody said a charge was for, what an hour of a volunteer's work is valued at,
   and the reports somebody kept a copy of.
-- A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``services.py``, ``money.py``, ``crew.py``) with a
+- A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``services.py``, ``money.py``, ``crew.py``, ``explore.py``) with a
   ``TITLE``, ``selects``, a ``load``, its ``CHARTS``, ``tiles`` and ``NOTES``. ``analytics/charts.py`` says what each
   is, and has what the tabs share. One view (``analytics.views.page``) and one template draw them all, from
   ``views.TABS``.
@@ -70,7 +70,7 @@ under the bar, and any other is on its chart and changes only that chart. A repo
 the same bar with the parts they take: the years on a report of several, and the rest on one narrowed as the tabs are.
 A report of one fiscal year has no bar, and its own menu for the year. ``analytics.js`` draws the bar again with the
 page. The page is drawn again as soon as one is picked. Each is a ``charts.Choice``, except the ones made from what is on file (the
-building, the kind of event, the service, the client, the year a page ends at and the terms), which are a
+building, the kind of event, the service, the client, the first and last year of a page and the terms), which are a
 ``charts.Select`` made where they are read.
 
 A menu, the *Partition* switch and a tab draw the page in place (``go`` in ``analytics.js``): the script fetches the
@@ -246,7 +246,7 @@ report showing only those (``?which=new``), so the figure's clients are one pres
 - **Where events are.** The ten busiest buildings this fiscal year, beside the same dates of last year.
 - **What each building books.** A heatmap of the events in the ten busiest buildings that used each service, over the
   years chosen.
-- **SGA-funded beside the rest.** By term or year, one of four things (*Count*) for the events SGA funds and for the
+- **SGA-funded beside the rest.** By term, year or month, one of four things (*Count*) for the events SGA funds and for the
   others. *Declined* and *Canceled* are a percent of every event put in that would have started by now, whatever became
   of it (``clients._put_in`` asks for those itself, since the rest of the page loads only events held). *Days of notice*
   is the middle event's (``timing.days_ahead``), and *Crew-hours an event* is the average of the events with hours in
@@ -266,7 +266,7 @@ added.
   events it was on, or what it took off or added (*Count*). The figures are the amounts the price was made with
   (``Work.adjustments``), so one that covered nothing on an event isn't counted there. The 15% for lighting and sound
   together, from before price lists had discounts, is a rule in code and has a row of its own.
-- **Services booked.** The events that booked each service of one category, by term or year. An event that booked
+- **Services booked.** The events that booked each service of one category, by term, year or month. An event that booked
   several counts under each, and once in *Other*. *Count* makes it the category's extras.
 - **Prices across lists.** The price of each service of a category on the six newest price lists. It reads the price
   lists and no event, so the menus at the top don't change it.
@@ -368,7 +368,7 @@ the chart says so and the report has no such table. No figure for an hour is wri
 they were passed in and their level, in the levels' own order. The Crew report has them as a table. It is the
 one thing analytics reads from projection. The menus at the top don't narrow it, since a level isn't an event's.
 
-*Members* is how many people the Active, Associate and Alumni groups had in each term or fiscal year. Nothing else keeps
+*Members* is how many people the Active, Associate and Alumni groups had in each term, fiscal year or month. Nothing else keeps
 who was in a group in the past, so analytics keeps the counts itself (``analytics.models.MemberCount``: a day, a group by
 its role, and a number). The ``count-members`` job adds a day's rows each Monday, for every membership role, and a term
 shows the last count in it. The term that is on shows today's, counted as the page is drawn
@@ -383,12 +383,12 @@ the admin with no date can't be placed, so neither is counted. Workshops are gon
 what there is to count.
 
 - **Crew-hours by term.** By department, or how many people worked (hours or a check-in). *General* is hours under no
-  department. *Per* is the term or the fiscal year.
+  department. *Per* is the term, the fiscal year or the month.
 - **How the work is shared.** People by how many hours they worked that year, and the share the busiest ten did.
 - **Who stays.** A heatmap: of the people whose first hours on file were in each year, the share who worked again in
   each year after. It follows at least six years, whatever the first year in *Years* says.
 - **New people.** Who worked, and who was crew chief, for the first time on file.
-- **Members.** Active, Associate and Alumni at the last count in each term or fiscal year, and today. Its *Per* is its
+- **Members.** Active, Associate and Alumni at the last count in each term, fiscal year or month, and today. Its *Per* is its
   own (``?members-per=``), apart from the one on *Crew-hours*, so each changes only its chart.
 - **Trainings.** People trained, sessions held or trainings revoked each fiscal year, by type.
 - **Events with a crew chief.** Events held, of kinds that need crew, with a crew chief and without.
@@ -487,7 +487,7 @@ the admin a copy is given a note, which the list shows under its title, or delet
 changed, its figures show there only to somebody who may read it on the site, and the admin's list can't be narrowed by
 them.
 
-*Events* is the list behind a figure (``reports.events_report``). It is the one report marked ``narrowed`` in
+*Events* is the list behind a figure (``reports.events_report``). With *Clients*, it is a report marked ``narrowed`` in
 ``REPORTS``: it takes the menus of a tab, by the same names in the address (``views.narrowed``), so it counts the events
 a chart did. A chart whose labels are years or terms (an ``Answer`` with ``spans``) links each to it: the label in the
 table under the chart, and the bar itself (``views._event_links``, and ``opens`` in ``analytics.js``). A chart whose
@@ -639,8 +639,8 @@ A chart that offers a choice of its own makes a ``Choice``, gives ``Chart`` a fu
 ("What is on a chart, and percents"). Give the ``Answer`` its ``parts`` if it names only the biggest of its groups, and
 its ``whole`` if it isn't a stack and its figures are part of something.
 
-Another thing for the first chart to count is a row in ``COUNTS`` (``charts.py``), and another way to split it a row in
-``SPLITS`` (``overview.py``). A row says what it reads, and the tab's ``load`` loads that and nothing else. A split that
+Another thing for Explore to count is a row in ``COUNTS`` (``charts.py``), and another way to split it a row in
+``SPLITS`` (``charts.py``). A row says what it reads, and the tab's ``load`` loads that and nothing else. A split that
 reads which services a show booked says ``booked=True``, so the shows older than last fiscal year are loaded with those
 for it, one that reads something of the event's says what in ``related``, and one that names client categories says
 ``categories``. A count in ``MONEY`` gets their prices without being told, one that reads one-off charges or hired gear

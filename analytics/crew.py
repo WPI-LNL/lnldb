@@ -437,7 +437,7 @@ def training(crew, ask):
 
 
 def members(crew, ask):
-    """How many people each membership group had in each term or fiscal year: the last count in it. Its Per is its own
+    """How many people each membership group had in each term, fiscal year or month: the last count in it. Its Per is its own
     (``MEMBERS_PER``), read here as the one every chart of terms reads."""
     ask = replace(ask, picks={**dict(ask.picks.items()), PER.name: MEMBERS_PER.of(ask)})
     labels, spans, column = columns(ask)

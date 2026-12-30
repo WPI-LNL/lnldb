@@ -71,7 +71,7 @@ def _item_select(ask, category, params):
 
 
 def _more(ask, params):
-    """Narrow ``ask`` by the menus under More filters, and return them: the year the page ends at, who the events were
+    """Narrow ``ask`` by the menus under More filters, and return them: who the events were
     for, their kinds, the service categories they booked and, with one category picked, one service or extra of it. Each
     of the first three takes several, and keeps the events that fit any of them. One client is asked for by a link and
     has a menu only then, to let go."""
@@ -116,7 +116,7 @@ def _ask(request):
 
 
 def narrowed(request):
-    """What a page narrowed by the menus at the top of every tab is asked for: ``(the Ask, the Building and Funding
+    """What a page narrowed by the bar every tab has is asked for: ``(the Ask, the Building and Funding
     menus, the ones under More filters)``. The tabs and the list of events both ask here, so they count the same events."""
     places = charts.buildings()
     ask = _ask(request)
@@ -348,7 +348,6 @@ def page(request, key):
     listed = _listed(ask, [*top, *more])
     cards = [_card(listed, chart, loaded, ask, milestones, request.GET) for chart in offered]
     _fill_rows(cards)
-    # The menus at the top change every chart: the tab's own, and the building and funding every tab can be narrowed to.
     # The ones every tab has stand in the bar under the tabs, and the ones this tab chose for itself under that.
     own = tab.selects(ask)
     selects = [*own, *top]

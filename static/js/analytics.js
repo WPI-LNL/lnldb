@@ -334,7 +334,7 @@
         };
     }
 
-    /* A bar or point of a chart of years or terms opens the events held in it. The table under the chart has the same
+    /* A bar, a point or a cell that has a link opens the events it counted: a year's, a term's, a building's. The table under the chart has the same
        links, for a keyboard. */
     function opens(canvas, answer) {
         function link(elements) { return answer.links && elements && elements.length ? answer.links[elements[0]._index] : null; }

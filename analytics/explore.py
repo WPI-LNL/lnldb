@@ -1,7 +1,7 @@
 """The Explore tab: one thing counted, split one way over time and two ways in a table, all picked by the reader.
 
 It answers the question nobody built a chart for. What can be counted and how it can be split are the rows of
-``charts.COUNTS`` and ``charts.SPLITS``, which the first Overview chart reads too, so a new row shows on both.
+``charts.COUNTS`` and ``charts.SPLITS``, so a new row there is a new choice here.
 """
 from collections import Counter
 

@@ -3,7 +3,8 @@ See the Charts
 ==============
 
 *Analytics* shows how LNL is doing in a few charts. Open it from *Analytics* in the top bar. There is a tab for each
-topic: *Overview*, *Timing*, *Clients*, *Services*, *Money* and *Crew*. *Reports*, the last tab, has tables to
+topic: *Overview*, *Timing*, *Clients*, *Services*, *Money* and *Crew*, and *Explore* for a question of your own.
+*Reports*, the last tab, has tables to
 print or download (see :doc:`reports`).
 
 .. caution::
@@ -23,7 +24,7 @@ How a Tab Works
   question under *Where to find* on *Overview*, or use the row of links under a tab's figures, one for each chart.
 - **Applied**, in the bar, lists what is narrowing the page. Click one to let it go, or *Clear all*.
 - **Try**, on *Explore*, has ready-made questions that set its menus.
-- **The figures at the top** (three, or four on *Services* and *Money*) are this fiscal year so far. Under each is the
+- **The figures at the top** (one to four of them) are this fiscal year so far. Under each is the
   same figure for the same dates last year.
 - **The bar under the tabs** is the same on every tab, and what you pick there goes with you from tab to tab: *Years*,
   *Building*, *Funding*, *Partition* and *More filters*. A row of menus under it is this tab's own, and changes every
@@ -39,7 +40,7 @@ How a Tab Works
   booked one service. Pick one *Service* and *Service or add-on* appears, to keep only the events that booked one thing in
   it. If you can see every client, *Client* is a box to type a client's name in. They stay open while one of them is
   narrowing the page.
-- **The menus at the top follow you** from tab to tab. To send somebody what you see, copy the address.
+- **What the bar is set to follows you** from tab to tab. To send somebody what you see, copy the address.
 - **Partition** shows everything, only *Event Production*, or only *Projection* (the films).
 - **Show**, on a chart, is what the chart has on it: services, clients, buildings and so on. Untick one to take it off,
   or click its name under the chart. *Hide all*, then tick a few, to compare only those. A long list has a box to find a
@@ -65,14 +66,6 @@ Overview
   events that are booked and still to come. *Still to come* can add the ones not confirmed yet, or leave both out. To
   count something else, or split it another way, click the link under the chart: it opens *Explore* on the same years.
 
-  *Count* can be events, service value, full price, what was charged, what was not charged, or crew-hours. Full price is
-  service value with one-off charges, sub-rentals and LNL's own gear rented out. An SGA-funded event is charged only its
-  one-off charges and sub-rentals, and the rest of its full price is *Not charged*. Every other event counts as charged
-  in full, LNL's own too. These come from prices, not bills, and match the *SGA-funded work* report. Crew-hours are the
-  hours typed in, so they are too low until every event has its hours.
-
-  *Split by* can be the kind of event, the client type, the service, the building, SGA-funded or not, or the client
-  category. *No category* is the events whose client has no category yet, and LNL's own.
 - **One term against another** adds up the events week by week through each term. It opens on this term and the same one
   a year before. Click another *Term*, or pick another *Year*, and it stays beside the year before. *Against* picks any
   other term, or *Nothing* for one line. The chart's title is the two terms.
@@ -88,8 +81,9 @@ Overview
     *Service value* is what LNL's services and extras come to after discounts and fees. It is what the work was worth,
     not what was billed or paid.
 
-    The *Service value* menu, on *Overview*, *Services* and *Money*, adds LNL's fee on sub-rentals or leaves it out. The page
-    opens with it. Choose *Without rental fee* to compare with the reports, which never have it.
+    The *Service value* menu adds LNL's fee on sub-rentals or leaves it out. The page
+    opens with it. The menu is at the top of *Money*, on *Explore* while it counts service value, and on *What the
+    value is made of* under *Services*. Choose *Without rental fee* to compare with the reports, which never have it.
 
 
 Timing
@@ -124,7 +118,7 @@ Services
   fee on sub-rentals.
 - **Fees and discounts** has a row for each and a box for each year. *Count* is how many events had it, or the dollars it
   took off or added.
-- **Services booked** shows how many events booked each service of one category. Pick the category with *Service*. Use it
+- **Services booked** shows how many events booked each service of one category. Pick the category with *Category*. Use it
   to see events moving between the small, medium and large sizes. Set *Count* to *Extras* for the category's add-ons.
 - **Prices across lists** shows what each service costs on the six newest price lists. It is the lists themselves, so
   nothing at the top changes it.
@@ -213,6 +207,15 @@ Explore
 For a question no chart answers. Pick what to *Count*, what to *Split by*, and *Per* term, year or month. While you
 count service value, *Service value* says whether the rental fee is in it.
 
+*Count* can be events, service value, full price, what was charged, what was not charged, or crew-hours. Full price is
+service value with one-off charges, sub-rentals and LNL's own gear rented out. An SGA-funded event is charged only its
+one-off charges and sub-rentals, and the rest of its full price is *Not charged*. Every other event counts as charged
+in full, LNL's own too. These come from prices, not bills, and match the *SGA-funded work* report. Crew-hours are the
+hours typed in, so they are too low until every event has its hours.
+
+*Split by* can be the kind of event, the client type, the service, the building, SGA-funded or not, or the client
+category. *No category* is the events whose client has no category yet, and LNL's own.
+
 - **The first chart** is that count over time, split the way you picked.
 - **The table** splits the same count two ways at once, over all the years shown. Pick the second split with *And by*,
   such as buildings down the side and services across. The darker the box, the bigger the figure.
@@ -249,4 +252,4 @@ Things That Look Odd
 - **A yellow line at the top saying something "is not a choice here"** means the link you followed asked for something
   that isn't there any more, such as a building that was deleted. The page shows that menu's first choice.
 
-`Last Modified: December 27, 2026`
+`Last Modified: December 30, 2026`
