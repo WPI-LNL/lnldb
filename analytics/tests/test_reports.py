@@ -306,7 +306,16 @@ class PageTests(PageShows, ViewTestCase):
         clients = self.rows('clients', 'Events')
         self.assertEqual(clients['Masque'].cells['y2027'], 3)
         self.assertEqual(clients["Events you can't see"].cells['y2027'], 1)
-        self.assertEqual(self.get('clients').context['report'].sections[0].total.cells['y2027'], 4)
+        report = self.get('clients').context['report']
+        self.assertEqual(report.sections[0].total.cells['y2027'], 4)
+        # A row is one line, with who the client counts as in a column of its own, and the totals are tiles at the top.
+        self.assertEqual([column.label for column in report.sections[0].columns[:2]], ['Client', 'Client type'])
+        self.assertEqual({row.cells.get('type') for row in report.sections[0].rows if row.url},
+                         {'Student organizations', 'Departments'})
+        self.assertFalse(any(row.note for row in report.sections[0].rows))
+        self.assertEqual([(stat.label, stat.value) for stat in report.stats][:2],
+                         [('Clients', len([row for row in report.sections[0].rows if row.url])),
+                          ('Events', sum(report.sections[0].total.cells['y%d' % year] for year in (2025, 2026, 2027)))])
         self.allow('view_hidden_event')
         self.assertEqual(self.rows('clients', 'Events')['Music Department'].cells['y2027'], 1)
 

@@ -453,8 +453,9 @@ PER = Choice('per', 'Per', (('term', 'Term'), ('year', 'Fiscal year'), ('month',
 FEE = Choice('fee', 'Service value', (('with', 'With rental fee'), ('without', 'Without rental fee')))
 #: Every tab can be narrowed to events SGA funds, or to the rest.
 FUNDING = Choice('funding', 'Funding', (('all', 'Any'), ('funded', 'SGA-funded'), ('other', 'Not SGA-funded')))
-#: Whether the Clients report lists every client or only the ones new in its last year.
-WHICH = Choice('which', 'Show', (('all', 'Every client'), ('new', 'New in the last year')))
+#: Whether the Clients report lists every client, the ones with an event in its last year, or the ones new in it.
+WHICH = Choice('which', 'Show', (('all', 'Every client'), ('year', 'With an event in the last year'),
+                                 ('new', 'New in the last year')))
 
 
 def asked(request, narrows=False):

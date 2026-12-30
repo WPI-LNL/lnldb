@@ -144,7 +144,7 @@ def _tile_links(tiles, kept, ask):
     as the page is (``kept``): this fiscal year's events, or the clients of the years the page covers."""
     clients = reverse('analytics:report', args=['clients']) + '?' + reports.same_years(ask)
     leads = {charts.EVENTS: reports.events_address(ask.this_year, **kept),
-             charts.CLIENTS: clients + '&' + urlencode(kept) if kept else clients,
+             charts.CLIENTS: clients + '&' + urlencode({**kept, charts.WHICH.name: 'year'}),
              charts.NEW_CLIENTS: clients + '&' + urlencode({**kept, charts.WHICH.name: 'new'})}
     for stat in tiles:
         stat.url = leads.get(stat.leads)

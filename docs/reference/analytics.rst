@@ -467,7 +467,9 @@ category that counts as LNL's own (``charts.own_client_warning``).
 
 A tile that counts something a report lists is a link to that list, narrowed as the page is (``charts.tile``'s
 ``leads`` and ``views._tile_links``): *Events* to the Events report for this fiscal year so far, *Clients* to the Clients
-report, and *New clients* to the Clients report with *Show* on *New in the last year*. The Clients report takes the
+report with *Show* on *With an event in the last year* (``?which=year``), which keeps the clients with an event in the
+last year shown and their earlier years beside it, and *New clients* to the same report with *Show* on *New in the last
+year*. The Clients report takes the
 menus that narrow a tab, as Events does, so its rows are the ones the tile counted. A tile of money, of buildings or of
 people leads nowhere: no report lists those, and the Crew tab names nobody.
 

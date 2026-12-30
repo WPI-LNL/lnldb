@@ -353,7 +353,16 @@ class PageTests(PageShows, ViewTestCase):
         listed = self.client.get(tiles['New clients'].url).context['report'].sections[0].rows
         self.assertEqual([row.cells['line'] for row in listed], [fresh.name])
         self.assertIn('funding=other', tiles['Clients'].url)
-        self.assertNotIn('which', tiles['Clients'].url)
+        # The Clients tile counts this fiscal year's clients, so its list is those and not every client of the years
+        # the report covers. An older client with nothing this year is left out, and the report's own tile agrees.
+        show('Old Show', when(2025, 9, 25), new_client())
+        for address in ('analytics:clients', 'analytics:charts'):
+            clients = next(stat for stat in self.client.get(reverse(address)).context['tiles']
+                           if stat.label.startswith('Clients'))
+            report = self.client.get(clients.url).context['report']
+            self.assertEqual(len([row for row in report.sections[0].rows if row.url]), clients.value, address)
+            self.assertEqual(report.stats[0].value, clients.value)
+            self.assertLess(clients.value, self.client.get(clients.url, {'which': 'all'}).context['report'].stats[0].value)
         self.assertIsNone(tiles['Buildings'].url)  # nothing lists buildings
         events = self.client.get(reverse('analytics:charts')).context['tiles'][0]
         self.assertEqual(len(self.client.get(events.url).context['report'].sections[0].rows), events.value)

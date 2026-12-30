@@ -672,6 +672,11 @@ def clients_report(ask):
                               filters=narrowing(ask, ask.first_day))
     find_visible(ask, work)
     counts, values, about = defaultdict(Counter), defaultdict(Counter), {}
+    if WHICH.of(ask) == 'year':
+        # The clients a tab's Clients tile counts: other than LNL itself, with an event in the last year shown. Their
+        # earlier years stay beside it.
+        theirs = {item.client.pk for item in served(work) if fiscal_year_for(item.day) == ask.fiscal_year}
+        work = [item for item in served(work) if item.client.pk in theirs]
     if WHICH.of(ask) == 'new':
         first = clients.first_years(ask)
         work = [item for item in served(work) if first.get(item.client.pk) == ask.fiscal_year]
@@ -683,20 +688,28 @@ def clients_report(ask):
 
     def row(key, figures):
         if key == HIDDEN:
-            return _year_row(HIDDEN_LINE, figures, ask)
+            return _year_row(HIDDEN_LINE, figures, ask, tone='muted')
         client = about[key].client
         if client is None:
             return _year_row(NO_CLIENT, figures, ask)
-        return _year_row(client.name, figures, ask, note=client_group(about[key]),
-                         url=reverse('orgs:detail', args=[client.pk]))
+        found = _year_row(client.name, figures, ask, url=reverse('orgs:detail', args=[client.pk]))
+        # A column of its own, as on the Events report, so a row is one line and the file has it too.
+        found.cells['type'] = client_group(about[key])
+        return found
 
     def table(title, figures, kind):
         order = sorted(figures, key=lambda key: (key == HIDDEN, -sum(figures[key].values()),
                                                  about[key].client.name if about[key].client else ''))
         return Section(title, [row(key, figures[key]) for key in order], _year_row('All clients', _total(figures), ask),
-                       columns=[Column('line', 'Client')] + _year_columns(ask, kind), empty='No events')
+                       columns=[Column('line', 'Client'), Column('type', 'Client type')] + _year_columns(ask, kind),
+                       empty='No events')
     sections = [table('Events', counts, Column.NUMBER), table('Service value', values, Column.MONEY)]
-    return _report('clients', ask, sections[0].columns, sections, notes=[SERVICE_VALUE_NOTE, client_type_note(), COUNTED_NOTE])
+    named = sum(1 for key in counts if key != HIDDEN and about[key].client is not None)
+    warning = own_client_warning()
+    return _report('clients', ask, sections[0].columns, sections,
+                   stats=[Stat('Clients', named, kind=Column.NUMBER), Stat('Events', len(work), kind=Column.NUMBER),
+                          Stat('Service value', sum((item.value for item in work), ZERO))],
+                   notes=[SERVICE_VALUE_NOTE, client_type_note(), COUNTED_NOTE], warnings=[warning] if warning else [])
 
 
 def _total(groups):

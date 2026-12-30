@@ -33,7 +33,9 @@ Events                                  a fiscal year, or any  The events behind
 What if                                 a fiscal year, or any  What our events would come to on another price list. See
                                         dates                  below.
 Clients                                 3, 5 or 10 years       Every client, with its events and what they were worth
-                                                               each year. Type in *Find a client* to jump to one.
+                                                               each year, with its client type. *Show* keeps only the
+                                                               ones with an event in the last year, or the new ones.
+                                                               Type in *Find a client* to jump to one.
 Charges                                 3, 5 or 10 years       What sub-rentals cost, by sort of gear, and every
                                                                charge by what it was for.
 Crew                                    3, 5 or 10 years       Hours, people and crew chief reports, by year, department
