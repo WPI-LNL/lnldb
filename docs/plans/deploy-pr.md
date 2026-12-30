@@ -56,6 +56,32 @@ The way back is the backup, the previous environment and the previous commit ("U
 
 The server needs one new cron line and new settings in `.env` (`SLACK_SIGNING_SECRET`, `SENTRY_DSN`, `PRIVATE_MEDIA_ROOT`); `README.md`, "On the server", has the outline.
 
+## Issues this closes
+
+GitHub closes an issue on the merge only when its number follows its own keyword, so the line below repeats "closes" for each. 64 issues: those `ui-overhaul-2.md` lists (checked against the code 2026-12-21), and those checked against the code 2026-12-29.
+
+Closes #1036, closes #1034, closes #1020, closes #1016, closes #1011, closes #1010, closes #1009, closes #1007, closes #1006, closes #1004, closes #1002, closes #1001, closes #995, closes #994, closes #987, closes #986, closes #985, closes #984, closes #983, closes #980, closes #978, closes #976, closes #974, closes #973, closes #972, closes #968, closes #965, closes #938, closes #937, closes #916, closes #904, closes #890, closes #888, closes #874, closes #873, closes #865, closes #858, closes #849, closes #818, closes #805, closes #766, closes #758, closes #754, closes #744, closes #741, closes #738, closes #732, closes #724, closes #721, closes #719, closes #707, closes #666, closes #630, closes #612, closes #605, closes #602, closes #598, closes #582, closes #555, closes #527, closes #426, closes #398, closes #384, closes #329.
+
+To close by hand, not through this pull request:
+
+- #1033 (all events only go back to 2016): fixed, but check on production after the deploy that the oldest events can be reached.
+- #108 (worktags checked) and #863 (TechSync named on the site): already true before this branch, or only in production's rows. Check and close with a comment.
+- #182 (the client request email): the request form was removed, so the email no longer exists. Reopen it with the form.
+
+Partly done, to leave open with a comment on what is left:
+
+- #804 (event tables): the columns and phone rows are done; editing in the table and *Needs a chief* covering accepted events are not.
+- #1015 and #956 (radio IDs): several radios per member, exports and LNL's own radios are done; a radio still sends its owner's one MDC.
+- #966 (calendar view): filters by status; not by place or by whether it has happened.
+- #796 (terms on events and calendars): on every calendar and in the event list's filter; the event's own page doesn't say its term.
+- #763 (alumni and crew chief emails): nothing filters alumni out, but the miss was never reproduced.
+- #669 (task list and statuses): the statuses are done; there is no task list.
+- #601 (office hours calendar): on the members' calendar and in the API; no feed of their own.
+- #354 (public list): it shows services; its calendar isn't collapsed.
+- #283 (emails at set times): the scheduled jobs do it; the yearly officer change reminder has no job.
+
+Still open, not built: #1046 (email through a relay, after the deploy), #808, #957, #1022, #1012, #979, #946 (the client request form, after the deploy), #797, #726, #725, #399, #396, #385, #323. #548 and #287 (more feeds, private feeds) were decided against in `calendar-feed.md`: close them as not planned.
+
 ## Open pull requests this makes out of date
 
 Check each against the branch before closing it with a comment: #1045 (finance, which is here), #1029, #932, #1018 and #1049 (packages, all newer here), #926 (Spotify, removed), #1038 (bulk meetings; term meetings does this), #992 (crew chief positions), #999 (canceled events shown apart) and #954 (links as event resources).
