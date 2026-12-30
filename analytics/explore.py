@@ -122,4 +122,5 @@ def tiles(work, ask):
         return whole_hours(figure) if counting.hours else figure
     money = counting.unit == MONEY
     then_words = dollars(total(then)) if money else total(then)
-    return [tile(ask, counting.label, total(now), then_words, kind=Column.MONEY if money else Column.NUMBER), events]
+    return [tile(ask, counting.label, total(now), then_words, kind=Column.MONEY if money else Column.NUMBER,
+                 leads=EVENTS), events]

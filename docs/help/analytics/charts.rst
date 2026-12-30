@@ -47,7 +47,10 @@ How a Tab Works
 - **As**, on a chart, turns its numbers into percents, so years with more events and years with fewer can be compared.
   The line under the chart says what they are a percent of. Point at the chart to see both. Something you took off with
   *Show* isn't in the percents of a stacked bar.
-- **Click a year or a term** on a chart to list the events it counted. The same links are under *Figures*.
+- **Click a year or a term** on a chart to list the events it counted. A building, a service, a kind of event, a
+  client type or a client on a chart opens its events the same way. The same links are under *Figures*.
+- **Click a figure at the top** to see what is behind it: the events or clients it counts, the report that has more,
+  or the chart further down the tab.
 - **Figures**, under each chart, opens a table of the numbers behind it. *Download CSV* there saves them as a file
   a spreadsheet can open.
 - **How these figures are worked out**, at the foot of the tab, says what counts and what doesn't.

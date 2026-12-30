@@ -19,7 +19,7 @@ from finance.reports import Column, plural, short_year
 
 from . import charts, payments
 from .charges import NO_KIND, for_page, hired_by_type, to_sort
-from .charts import (BARS, CLIENT_GROUPS, COLORS, COUNT, COUNTED_NOTE, FEE, GRAY, MONEY, MOST, RANGE, STACKED,
+from .charts import (BARS, CLIENT_GROUPS, COLORS, COUNT, COUNTED_NOTE, EVENTS, FEE, GRAY, MONEY, MOST, RANGE, STACKED,
                      VALUE_NOTES, Answer, Chart, Choice, Series, client_group, counting_for, during, in_years,
                      picked, span, tile, year_labels, year_spans)
 from .crew import hours_on
@@ -284,5 +284,7 @@ def tiles(loaded, ask):
 
     def total(period, part=None):
         return sum((worth.of(item) for item in during(loaded.work, period) if part in (None, _part(item))), ZERO)
-    return [tile(ask, label, total(ask.this_year, part), dollars(total(ask.last_year, part)), kind=Column.MONEY)
-            for label, part in ((worth.label, None), (CHARGED, CHARGED), (NOT_CHARGED, NOT_CHARGED), (OWN, OWN))]
+    return [tile(ask, label, total(ask.this_year, part), dollars(total(ask.last_year, part)), kind=Column.MONEY,
+                 leads=leads)
+            for label, part, leads in ((worth.label, None, EVENTS), (CHARGED, CHARGED, '#worth'),
+                                       (NOT_CHARGED, NOT_CHARGED, 'report:sga'), (OWN, OWN, '#worth'))]

@@ -157,11 +157,38 @@ def _listed(ask, selects):
     return {**kept, 'projection': ask.partition} if ask.partition != 'show' else kept
 
 
+#: What a chart's labels are (``Answer.first``) where the list of events can be narrowed to one of them: the name in
+#: the address, and what gives each label's value there.
+GROUPS = {
+    'Building': ('building', lambda labels: {name: pk for pk, name in charts.buildings()}),
+    'Service': ('service', lambda labels: {name: pk for pk, name in Category.objects.values_list('pk', 'name')}),
+    'Kind of event': ('kind', lambda labels: {name: pk for pk, name in EventKind.objects.values_list('pk', 'name')}),
+    'Client type': (TYPE.name, lambda labels: {label: value for value, label in TYPE.options[1:]}),
+    # A client's name is its own: no two have one.
+    'Client': ('client', lambda labels: dict(Organization.objects.filter(name__in=labels).values_list('name', 'pk'))),
+}
+
+
+def _group_links(kept, chart, answer, ask):
+    """Where each label of a chart of buildings, services, kinds, client types or clients leads: that group's events in
+    the days the chart covers, narrowed as the page is (``kept``). None for a label that is no one group (Other)."""
+    name, values = GROUPS[answer.first]
+    values = values(answer.labels)
+    first = ask.first_day if chart.all_years else ask.this_year.first
+    days = {'from': first.isoformat(), 'to': ask.this_year.last.isoformat()}
+    address = reverse('analytics:report', args=['events'])
+    return [address + '?' + urlencode({**kept, name: values[label], **days}) if values.get(label) is not None else None
+            for label in answer.labels]
+
+
 def _event_links(kept, chart, answer, ask):
-    """Where each label of a chart of years or terms leads: the events held in its days, narrowed as the page is
-    (``kept``). None for a label with no days of its own, or days still to come."""
+    """Where each label of a chart leads: the events it counted, narrowed as the page is (``kept``). A year or a term
+    leads to the events held in its days, and a building, a service, a kind, a client type or a client to its own
+    (``_group_links``). None for a label with neither, or with days still to come."""
     spans = answer.spans if chart.events and answer.shape != charts.RANGE else None
     if not spans:
+        if chart.events and answer.first in GROUPS and not answer.is_empty:
+            return _group_links(kept, chart, answer, ask)
         return [None] * len(answer.labels)
     address = reverse('analytics:report', args=['events'])
     found = [address + '?' + urlencode({**kept, 'from': first.isoformat(), 'to': last.isoformat()})
@@ -170,14 +197,23 @@ def _event_links(kept, chart, answer, ask):
 
 
 def _tile_links(tiles, kept, ask):
-    """The tiles, each one that counts something a report lists (``charts.tile``) with the address of that list, narrowed
-    as the page is (``kept``): this fiscal year's events, or the clients of the years the page covers."""
+    """The tiles, each with where it leads (``charts.tile``): the list a report has of what it counts, narrowed as the
+    page is (``kept``), a report of the years the page covers (``report:crew``) if the reader may open it, or the chart
+    on this page that says more (``#notice``)."""
     clients = reverse('analytics:report', args=['clients']) + '?' + reports.same_years(ask)
     leads = {charts.EVENTS: reports.events_address(ask.this_year, **kept),
              charts.CLIENTS: clients + '&' + urlencode({**kept, charts.WHICH.name: 'year'}),
              charts.NEW_CLIENTS: clients + '&' + urlencode({**kept, charts.WHICH.name: 'new'})}
     for stat in tiles:
-        stat.url = leads.get(stat.leads)
+        stat.url, kind, slug = leads.get(stat.leads), *(stat.leads.partition(':')[::2])
+        if stat.leads.startswith('#'):
+            stat.url, stat.url_title = '#chart-' + stat.leads[1:], 'See the chart'
+        elif kind == 'report' and slug in reports.REPORTS:
+            listed = reports.REPORTS[slug]
+            if not listed.permission or ask.user.has_perm(listed.permission):
+                # A report of one fiscal year opens on this one, and any other on the years the page covers.
+                years = 'fy=%d' % ask.fiscal_year if listed.takes_dates else reports.same_years(ask)
+                stat.url, stat.url_title = reverse('analytics:report', args=[slug]) + '?' + years, 'Open the report'
     return tiles
 
 

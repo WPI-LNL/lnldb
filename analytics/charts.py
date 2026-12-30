@@ -950,8 +950,9 @@ def not_choices(picks, selects):
 
 def tile(ask, label, now, then, kind=Column.NUMBER, leads=''):
     """A figure of this fiscal year so far, with the one of the same days of last year (``then``, if any) under it.
-    ``leads`` says what it counts, where a report lists them: ``EVENTS``, ``CLIENTS`` or ``NEW_CLIENTS``. The page makes
-    the figure a link to that list, narrowed as the page is (``views._tile_links``)."""
+    ``leads`` says where the figure leads: ``EVENTS``, ``CLIENTS`` or ``NEW_CLIENTS`` for the list a report has of what
+    it counts, narrowed as the page is, ``report:`` and a report's name for that report, or ``#`` and a chart's key for
+    the chart on the same tab that says more (``views._tile_links``)."""
     stat = Stat('%s, %s' % (label, ask.this_year.label), now,
                 '%s in %s' % (intcomma(then), ask.last_year.label) if then is not None else '', kind=kind)
     stat.leads = leads

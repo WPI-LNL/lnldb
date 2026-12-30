@@ -518,5 +518,6 @@ def tiles(crew, ask):
 
     def missing(period):
         return sum(1 for day, done in crew.duties if not done and period.first <= day <= period.last)
-    return [tile(ask, label, count(ask.this_year), count(ask.last_year))
-            for label, count in (('Crew-hours', hours), ('People who worked', people), ('Reports missing', missing))]
+    return [tile(ask, label, count(ask.this_year), count(ask.last_year), leads=leads)
+            for label, count, leads in (('Crew-hours', hours, 'report:crew'), ('People who worked', people, 'report:people'),
+                                        ('Reports missing', missing, '#reports'))]

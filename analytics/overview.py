@@ -262,6 +262,6 @@ def tiles(work, ask):
         return len({item.client.pk for item in served(items)})
     return [
         tile(ask, 'Events', len(now), len(then), leads=EVENTS),
-        tile(ask, worth.label, value(now), dollars(value(then)), kind=Column.MONEY),
+        tile(ask, worth.label, value(now), dollars(value(then)), kind=Column.MONEY, leads=EVENTS),
         tile(ask, 'Clients', clients_of(now), clients_of(then), leads=CLIENTS),
     ]

@@ -192,7 +192,8 @@ CHARTS = (
     Chart('adjusted', 'Fees and discounts', adjusted, lambda ask: [CHANGED.select(ask)], all_years=True),
     Chart('booked', 'Services booked', booked, lambda ask: [_category_select(ask, 'booked'), BOOKED.select(ask), PER.select(ask)], wide=True,
           all_years=True),
-    Chart('prices', 'Prices across lists', across_lists, lambda ask: [_category_select(ask, 'prices')], wide=True),
+    Chart('prices', 'Prices across lists', across_lists, lambda ask: [_category_select(ask, 'prices')], wide=True,
+          events=False),
 )
 
 
@@ -208,6 +209,7 @@ def tiles(loaded, ask):
                 sum((each.amount for each in changes if each.kind == DISCOUNT), Decimal(0)),
                 sum((each.amount for each in changes if each.kind == FEES), Decimal(0)))
     now, then = figures(ask.this_year), figures(ask.last_year)
-    return [tile(ask, 'Services booked', now[0], then[0]), tile(ask, 'Extras booked', now[1], then[1]),
-            tile(ask, 'Taken off by discounts', now[2], dollars(then[2]), kind=Column.MONEY),
-            tile(ask, 'Added by fees', now[3], dollars(then[3]), kind=Column.MONEY)]
+    return [tile(ask, 'Services booked', now[0], then[0], leads='#booked'),
+            tile(ask, 'Extras booked', now[1], then[1], leads='#booked'),
+            tile(ask, 'Taken off by discounts', now[2], dollars(then[2]), kind=Column.MONEY, leads='#adjusted'),
+            tile(ask, 'Added by fees', now[3], dollars(then[3]), kind=Column.MONEY, leads='#adjusted')]

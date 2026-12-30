@@ -238,4 +238,4 @@ def tiles(work, ask):
         figures.append((len(clients), sum(1 for pk in clients if first.get(pk) == year),
                         len({building_of(item) for item in held} - {NO_BUILDING})))
     return [tile(ask, label, now, then, leads=leads) for label, leads, now, then in zip(
-        ('Clients', 'New clients', 'Buildings'), (CLIENTS, NEW_CLIENTS, ''), *figures)]
+        ('Clients', 'New clients', 'Buildings'), (CLIENTS, NEW_CLIENTS, '#buildings'), *figures)]

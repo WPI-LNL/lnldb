@@ -389,10 +389,29 @@ class PageTests(PageShows, ViewTestCase):
         listed = self.client.get(link.replace('&amp;', '&')).context['report']
         self.assertEqual(len(listed.sections[0].rows),
                          self.total(self.drawn(per='year', funding='other', projection='hide')['over-time']))
-        # A chart the menus don't narrow leads nowhere, and neither does one of something other than years or terms.
+        # A chart the menus don't narrow leads nowhere.
         crew = {card['chart'].key: card for card in self.client.get(reverse('analytics:crew')).context['cards']}
         self.assertIsNone(crew['staying']['links'])
-        self.assertIsNone(response.context['payload']['services']['links'])
+
+    def test_a_service_a_client_or_a_building_of_a_chart_leads_to_its_own_events(self):
+        cards = {card['chart'].key: card for card in self.get(projection='hide').context['cards']}
+        for key in ('services', 'clients'):
+            answer, links = cards[key]['answer'], cards[key]['links']
+            self.assertTrue(all(links), key)
+            for count, link in zip(answer.series[0].data, links):
+                # The list is the events the bar counted, and the page's own narrowing goes with it. A client's list
+                # has its events LNL ran for itself too, which the chart of clients leaves out.
+                self.assertIn('projection=hide', link)
+                listed = len(self.client.get(link).context['report'].sections[0].rows)
+                self.assertTrue(listed == count or key == 'clients' and listed > count, link)
+        self.assertContains(self.get(), 'Click a service for its events.')
+        # A building, a kind and a client type lead the same way, and a table of prices counts no events.
+        clients = {card['chart'].key: card for card in self.client.get(reverse('analytics:clients')).context['cards']}
+        self.assertIn('building=', next(link for link in clients['buildings']['links'] if link))
+        table = self.client.get(reverse('analytics:explore'), {'split': 'client', 'and': 'kind'}).context['cards'][1]
+        self.assertIn('type=', next(link for link in table['links'] if link))
+        prices = self.client.get(reverse('analytics:services')).context['cards'][-1]
+        self.assertEqual((prices['chart'].key, prices['links']), ('prices', None))
 
     def test_a_tile_leads_to_what_it_counts_narrowed_as_the_page_is(self):
         fresh = new_client()
@@ -414,7 +433,19 @@ class PageTests(PageShows, ViewTestCase):
             self.assertEqual(len([row for row in report.sections[0].rows if row.url]), clients.value, address)
             self.assertEqual(report.stats[0].value, clients.value)
             self.assertLess(clients.value, self.client.get(clients.url, {'which': 'all'}).context['report'].stats[0].value)
-        self.assertIsNone(tiles['Buildings'].url)  # nothing lists buildings
+        # No report lists buildings, so that tile leads to the chart of them. Money leads to the events it adds up.
+        self.assertEqual((tiles['Buildings'].url, tiles['Buildings'].url_title), ('#chart-buildings', 'See the chart'))
+        self.assertContains(response, '<a href="#chart-buildings" title="See the chart">')
+        worth = self.client.get(reverse('analytics:charts')).context['tiles'][1]
+        self.assertEqual(self.client.get(worth.url).context['report'].stats[1].value, worth.value - 0)
+        # A report opens only for whoever may open it: the one that names people asks for more.
+        self.assertEqual([bool(stat.url) for stat in self.client.get(reverse('analytics:crew')).context['tiles']],
+                         [True, False, True])
+        self.allow('view_people')
+        people = self.client.get(reverse('analytics:crew')).context['tiles'][1]
+        self.assertEqual((people.url, people.url_title),
+                         (reverse('analytics:report', args=['people']) + '?since=2025', 'Open the report'))
+        self.assertOk(self.client.get(people.url))
         events = self.client.get(reverse('analytics:charts')).context['tiles'][0]
         self.assertEqual(len(self.client.get(events.url).context['report'].sections[0].rows), events.value)
 

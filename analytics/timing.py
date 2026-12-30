@@ -171,6 +171,7 @@ def tiles(work, ask):
     before = short(then)
     return [
         tile(ask, 'Events', len(now), len(then), leads=charts.EVENTS),
-        tile(ask, 'Under two weeks ahead', short(now), '%s%%' % before if before is not None else None, kind=Column.PERCENT),
-        tile(ask, 'Most at once', at_once(now)[0], at_once(then)[0]),
+        tile(ask, 'Under two weeks ahead', short(now), '%s%%' % before if before is not None else None, kind=Column.PERCENT,
+             leads='#notice'),
+        tile(ask, 'Most at once', at_once(now)[0], at_once(then)[0], leads='#overlaps'),
     ]
