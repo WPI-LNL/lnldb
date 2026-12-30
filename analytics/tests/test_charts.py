@@ -149,8 +149,12 @@ class OverTimeTests(Shows, TestCase):
         # By fiscal year whatever the first chart's Per says, and under the card's own name.
         answer = self.answer('funding', per='month')
         self.assertEqual(answer.labels, ['FY25', 'FY26', 'FY27 so far'])
-        self.assertEqual(self.figures(answer), {'Not SGA-funded': [0, 2, 4], 'SGA-funded': [0, 0, 1]})
+        # LNL's own picnic is on neither side: it is a gray group of its own, on top of the other two.
+        self.assertEqual([(series.label, series.data, series.color) for series in answer.series],
+                         [('SGA-funded', [0, 0, 1], charts.COLORS[1]), ('Not SGA-funded', [0, 2, 3], charts.COLORS[0]),
+                          ("LNL's own events", [0, 0, 1], GRAY)])
         self.assertEqual((answer.title, answer.shape), ('', charts.STACKED))
+        self.assertIn("LNL's own events are apart, in gray.", answer.covers)
 
     def test_by_fiscal_year(self):
         answer = self.answer('over-time', per='year')

@@ -10,7 +10,7 @@ from finance.models import ZERO, ClientType, dollars
 from finance.reports import Column, plural
 
 from . import charts
-from .charts import (BARS, CLIENTS, COLORS, COUNTED_NOTE, COUNTS, EVENTS, FEE, GRAY, LINES, MONEY, MORE_NOTES, NO_CLIENT,
+from .charts import (BARS, CLIENT_GROUPS, CLIENTS, COLORS, COUNTED_NOTE, COUNTS, EVENTS, FEE, GRAY, LINES, MONEY, MORE_NOTES, NO_CLIENT,
                      NOTHING, PER, SPLITS, VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Choice, Select, Series, Switch,
                      columns, counting_for, during, none_seen, over_columns, served, started_terms, tile)
 # What the first chart is split by moved to charts.py for Explore to share. Its tests still name these three here.
@@ -54,12 +54,28 @@ def over_time(work, ask):
     return over_columns(work, ask, 'over-time', counting, split, coming, later)
 
 
+#: The groups of *SGA-funded and not*, from the bottom of the bar up, each in a color that stays its own.
+FUNDED, REST, OWN = (*(dict(charts.FUNDING.options)[key] for key in ('funded', 'other')), CLIENT_GROUPS[ClientType.INTERNAL])
+FUNDING_COLORS = {FUNDED: COLORS[1], REST: COLORS[0], OWN: GRAY}
+
+
+def _funded_or_own(item, counting, ask):
+    """SGA-funded or not, with LNL's own events apart: nobody asked for those, so they say nothing of either side, and
+    there are enough of them to turn the answer round."""
+    label = OWN if item.client_type == ClientType.INTERNAL else FUNDED if item.is_sga_funded else REST
+    return [(label, counting.of(item), FUNDING_COLORS[label])]
+
+
 def by_funding(work, ask):
-    """SGA-funded and not: the events held in each fiscal year shown, the SGA-funded ones apart from the rest. Always by
-    fiscal year, whatever the first chart's Per says. Explore splits anything else it counts the same way."""
+    """SGA-funded and not: the events held in each fiscal year shown, the SGA-funded ones apart from the rest, and LNL's
+    own in gray on top of both. Always by fiscal year, whatever the first chart's Per says."""
     by_year = replace(ask, picks={**dict(ask.picks.items()), PER.name: 'year'})
-    answer = over_columns(work, by_year, 'funding', counting_for(ask, COUNT), SPLITS['funding'])
+    answer = over_columns(work, by_year, 'funding', counting_for(ask, COUNT),
+                          Split(SPLITS['funding'].label, _funded_or_own))
     answer.title = ''  # the card's own, where over_columns would say "Events by fiscal year"
+    answer.series.sort(key=lambda series: list(FUNDING_COLORS).index(series.label))
+    if any(series.label == OWN for series in answer.series):
+        answer.covers += " LNL's own events are apart, in gray."
     return answer
 
 

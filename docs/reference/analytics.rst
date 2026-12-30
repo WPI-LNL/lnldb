@@ -207,9 +207,12 @@ The Overview tab
   *Before classes*, and the days after the week classes end in are one step, *After classes*. A line for a term still
   running stops at today.
 - **SGA-funded and not.** The events held in each fiscal year shown, the SGA-funded ones apart from the rest
-  (``overview.by_funding``). It is Explore's chart split by *SGA-funded or not*, kept here because the question is asked
-  often, and always by fiscal year, whatever *Per* says on the first chart. An event is SGA-funded when the box on it
-  says so.
+  (``overview.by_funding``). It is kept here because the question is asked often, and is always by fiscal year, whatever
+  *Per* says on the first chart. An event is SGA-funded when the box on it says so. LNL's own events
+  (``ClientType.INTERNAL``) are a gray group of their own on top, since nobody asked for those and there are enough of
+  them to turn the answer round. They are only told apart once finance's rule can tell: the *LNL's own* box on the
+  event, or a client category that counts as LNL itself, which the line at the top of the page asks for when no client
+  has one. Explore's *SGA-funded or not* has the two groups alone.
 - **What people book.** The events that booked each service this fiscal year, beside the same dates of last year.
 - **Who we work for.** The ten clients with the most events this fiscal year. LNL's own events are left out.
 
