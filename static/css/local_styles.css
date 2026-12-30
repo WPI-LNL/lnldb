@@ -264,6 +264,12 @@ a.lnl-chip:hover { border-color: var(--bs-secondary-color); }
 /* Overview's questions, in as many columns as fit. */
 .lnl-find-list { columns: 16rem; column-gap: 2rem; margin: 0; padding: 0; list-style: none; }
 .lnl-find-list > li { padding: .125rem 0; break-inside: avoid; }
+/* On a touch screen a chip and a question are as tall as a finger, as the links of a jump row are. */
+@media (pointer: coarse) {
+    a.lnl-chip { padding-top: .6rem; padding-bottom: .6rem; }
+    .lnl-find-list > li { padding: 0; }
+    .lnl-find-list a { display: block; padding: .7rem 0; }
+}
 /* A chart reached by a link stops under the bar, which stays in view. */
 .card[id^="chart-"] { scroll-margin-top: 4.5rem; }
 /* The bar under analytics' tabs scrolls away on a screen too small to give it room. */
