@@ -10,7 +10,8 @@ from finance.models import fiscal_year_for
 from finance.reports import Column, percent
 
 from . import charts
-from .charts import (COLORS, COUNTED_NOTE, GRAY, HEAT, SHADES, STACKED, YEARS, Answer, Chart, Series, day_of, during,
+from .charts import (COLORS, COUNTED_NOTE, GRAY, HEAT, HOURS_NOTE, SHADES, STACKED, YEARS, Answer, Chart, Choice, Series, day_of,
+                     during, whole_hours,
                      in_years, span, tile, year_labels, year_spans)
 
 TITLE = 'Timing'
@@ -30,23 +31,33 @@ NOTES = (
 )
 
 
+#: What Busy weeks counts in each week.
+WEEKS = Choice('weeks', 'Count', (('events', 'Events'), ('hours', 'Crew-hours')))
+
+
 def selects(ask):
     return [YEARS.select(ask)]
 
 
 def load(ask):
     """The shows of the years asked for and the last two, with neither their prices nor who they were for."""
-    return charts.load(ask, recent_priced=False, clients=False)
+    work = charts.load(ask, recent_priced=False, clients=False)
+    if WEEKS.of(ask) == 'hours':
+        from .crew import hours_on  # crew.py is read by clients.py, which reads this file
+        ask.hours = hours_on(work)
+    return work
 
 
 def weeks(work, ask):
-    """Events in each week of each term, a row a term, so a busy week of the year shows as a dark column. The last days of
-    an E-Term can fall in the fiscal year after, so the terms of the years asked for are what counts, not the days."""
+    """Events in each week of each term, or the crew's hours on them, a row a term, so a busy week of the year shows as a
+    dark column. The last days of an E-Term can fall in the fiscal year after, so the terms of the years asked for are
+    what counts, not the days."""
     find, rows, theirs = terms.finder(), {}, set(activity.terms_in(ask.years))
+    by_hours = WEEKS.of(ask) == 'hours'
     for item in work:
         term = find(item.day)
         if term in theirs:
-            rows.setdefault(term, Counter())[terms.week_of(term, item.day)] += 1
+            rows.setdefault(term, Counter())[terms.week_of(term, item.day)] += ask.hours[item.event.pk] if by_hours else 1
     shown = sorted(rows, key=lambda term: term.first)
     longest = max((terms.weeks_in(term) for term in shown), default=0)
     after = longest + 1
@@ -59,12 +70,14 @@ def weeks(work, ask):
         still_to_come = term.last > ask.today and week > terms.week_of(term, ask.today)
         if not_in_term or still_to_come:
             return None
-        return rows[term][week]
+        return whole_hours(rows[term][week]) if by_hours else rows[term][week]
     names = ['Before'] + ['Wk %d' % week for week in range(1, longest + 1)] + ['After']
     return Answer([term.code + (' so far' if term.last > ask.today else '') for term in shown],
                   [Series(name, [cell(term, step) for term in shown], COLORS[0]) for step, name in enumerate(names)],
                   'Term', shape=HEAT, missing='No such week, or not reached yet',
-                  covers='Events starting in each week of the term. Before and After are the days either side of classes.')
+                  covers=('Crew-hours on the events starting in each week of the term. ' + HOURS_NOTE if by_hours
+                          else 'Events starting in each week of the term.')
+                  + ' Before and After are the days either side of classes.')
 
 
 def hours(work, ask):
@@ -140,7 +153,7 @@ def overlaps(work, ask):
 
 #: Every chart on the tab, in the order the page shows them.
 CHARTS = (
-    Chart('weeks', 'Busy weeks', weeks, wide=True, all_years=True),
+    Chart('weeks', 'Busy weeks', weeks, lambda ask: [WEEKS.select(ask)], wide=True, all_years=True),
     Chart('hours', 'When events start', hours, all_years=True),
     Chart('notice', 'How far ahead people ask', notice, all_years=True, tall=True),
     Chart('overlaps', 'Days with events at once', overlaps, wide=True, all_years=True),

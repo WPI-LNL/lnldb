@@ -15,7 +15,7 @@ from finance.reports import short_year
 
 from . import charts
 from .charts import (BARS, CLIENTS, COLORS, COUNT, COUNTED_NOTE, GRAY, HEAT, LINES, NEW_CLIENTS, NO_TERM, PER, STACKED, YEARS, Answer, Chart,
-                     Choice, Series, columns, day_of, drop_empty_no_term, during, in_years, narrowing, none_seen,
+                     Choice, Series, NO_BUILDING, building_of, columns, day_of, drop_empty_no_term, during, in_years, narrowing, none_seen,
                      only_visible, served, span, tile, year_labels, year_spans)
 from .crew import hours_on
 from .timing import days_ahead
@@ -23,7 +23,6 @@ from .timing import days_ahead
 TITLE = 'Clients'
 #: How many clients and buildings a chart names.
 TOP_CLIENTS, TOP_BUILDINGS = 15, 10
-NO_BUILDING = 'No place given'
 #: What the last chart sets SGA-funded events beside the rest by.
 MEASURE = Choice('measure', 'Compare', (('declined', 'Declined'), ('canceled', 'Canceled'), ('notice', 'Days of notice'),
                                         ('hours', 'Crew-hours an event')))
@@ -107,12 +106,6 @@ def regulars(work, ask):
                   'Client', shape=HEAT, covers=covers,
                   empty=none_seen(hidden), parts=(('Client', [names[pk] for pk in ranked]),),
                   whole=lambda year, _: whole.get(year), whole_words="that year's events for clients")
-
-
-def building_of(item):
-    """The name of the building an event is in, or ``NO_BUILDING``."""
-    location = item.event.location
-    return location.building.name if location is not None and location.building is not None else NO_BUILDING
 
 
 def buildings(work, ask):

@@ -20,11 +20,14 @@ from analytics.reports import REPORTS, activity_trends, work_split
 from analytics.tests.util import PageShows, new_client
 from data.tests.util import ViewTestCase
 from events import terms
-from events.models import BaseEvent, ClientCategory, Event2019, EventArbitrary, EventKind, Hours, Rental
+from analytics.views import TABS
+from events.models import (BaseEvent, CCReport, ClientCategory, CrewAttendanceRecord, Event2019, EventArbitrary, EventKind, Hours,
+                           Position, Rental)
 from events.tests.generators import OrgFactory, UserFactory
 from finance.models import Billing, MultiBilling, MultiBillingCharge
 from finance.reports import Period, as_csv
 from finance.tests.test_activity import TODAY, Catalog, show, type_in_terms, when
+from meetings.models import Meeting, MeetingType
 
 
 class WorkSplitTests(Catalog, TestCase):
@@ -247,7 +250,7 @@ class PageTests(PageShows, ViewTestCase):
         for slug in REPORTS:
             self.assertEqual(self.client.get(reverse('analytics:report', args=[slug])).status_code, 403, slug)
         self.assertEqual(self.client.get(reverse('analytics:reports')).status_code, 403)
-        self.allow('view_analytics')
+        self.allow('view_analytics', 'view_people')
         listed = self.client.get(reverse('analytics:reports'))
         for slug, report in REPORTS.items():
             self.assertContains(listed, report.title)
@@ -614,7 +617,7 @@ class PageTests(PageShows, ViewTestCase):
         self.assertIn(Decimal('100'), hired.cells.values())
 
     def test_no_report_asks_more_as_events_are_added(self):
-        self.allow('view_analytics', 'view_hidden_event', 'view_event_billing')
+        self.allow('view_analytics', 'view_hidden_event', 'view_event_billing', 'view_people')
 
         def add(count):
             for number in range(count):
@@ -624,6 +627,83 @@ class PageTests(PageShows, ViewTestCase):
         for slug in REPORTS:
             with self.subTest(slug):
                 self.assertQueriesHold(reverse('analytics:report', args=[slug]), add)
+
+
+class PeopleTests(PageShows, ViewTestCase):
+    """The one report that names people: who may open it, by which door, and what it adds up."""
+
+    def setUp(self):
+        super().setUp()
+        self.ada = UserFactory.create(first_name='Ada', last_name='Example')
+        self.ben = UserFactory.create(first_name='', last_name='', username='=ben+1', is_active=False)
+        again = BaseEvent.objects.get(event_name='Fall Show 2')
+        old = BaseEvent.objects.get(event_name='Fall Show')
+        for event, user, hours in ((self.film, self.ada, '4'), (again, self.ada, '2.5'), (old, self.ada, '3'),
+                                   (self.film, self.ben, '1')):
+            Hours.objects.create(event=event, user=user, hours=Decimal(hours))
+        CrewAttendanceRecord.objects.create(event=Event2019.objects.get(pk=self.hidden.pk), user=self.ben)
+        Position.objects.create(event=self.film, person=self.ada, tier=Position.CHIEF)
+        CCReport.objects.create(event=self.film, crew_chief=self.ada, report='It went well enough to say so.')
+        CCReport.objects.create(event=again, crew_chief=self.ada, report='Not finished with this one.', draft=True)
+        meeting = Meeting.objects.create(datetime=when(2026, 9, 1), meeting_type=MeetingType.objects.create(name='Example'))
+        meeting.attendance.add(self.ada)
+        self.address = reverse('analytics:report', args=['people'])
+
+    def test_it_is_refused_at_every_door_without_its_own_permission(self):
+        def doors(copy):
+            yield self.client.get(self.address)
+            yield self.client.get(self.address, {'format': 'csv'})
+            yield self.client.post(reverse('analytics:keep', args=['people']))
+            yield self.client.get(reverse('analytics:kept', args=[copy.pk]))
+            yield self.client.get(reverse('analytics:kept', args=[copy.pk]), {'format': 'csv'})
+        self.allow('view_analytics', 'view_people')
+        self.client.post(reverse('analytics:keep', args=['people']))
+        copy = KeptReport.objects.get(slug='people')
+        self.assertEqual([door.status_code for door in doors(copy)], [200, 200, 302, 200, 200])
+        self.assertContains(self.client.get(reverse('analytics:reports')), 'Everyone who worked')
+        # The copy is its keeper's, and still closed to them without the permission, on the site and in the admin.
+        for names in (('view_analytics',), ('view_subledger',), ('view_people',),
+                      ('view_analytics', 'view_subledger', 'view_hidden_event', 'view_event_billing', 'view_keptreport')):
+            self.user.user_permissions.clear()
+            self.allow(*names)
+            self.assertEqual([door.status_code for door in doors(copy)], [403] * 5, names)
+            if 'view_people' not in names:
+                listed = self.client.get(reverse('analytics:reports'))
+                self.assertNotContains(listed, 'Everyone who worked')
+                self.assertNotContains(listed, reverse('analytics:kept', args=[copy.pk]))
+        self.user.is_staff = True
+        self.user.save()
+        self.assertEqual(self.client.get(reverse('admin:analytics_keptreport_change', args=[copy.pk])).status_code, 302)
+        self.assertNotContains(self.client.get(reverse('admin:analytics_keptreport_changelist')), 'Ada Example')
+        self.allow('view_people')
+        self.assertEqual(self.client.get(reverse('admin:analytics_keptreport_change', args=[copy.pk])).status_code, 200)
+        # No chart, tab or workbook names anybody, whoever asks.
+        self.allow('view_analytics')
+        for key in TABS:
+            page = self.client.get(reverse('analytics:charts' if key == 'overview' else 'analytics:' + key))
+            self.assertNotContains(page, 'Ada Example')
+
+    def test_a_row_for_each_person_who_worked_adds_up_what_they_did(self):
+        self.allow('view_analytics', 'view_people')
+        response = self.client.get(self.address)
+        report = response.context['report']
+        rows = [row.cells for row in report.sections[0].rows]
+        self.assertEqual([row['person'] for row in rows], ['Ada Example', '=ben+1'])
+        ada, ben = rows
+        self.assertEqual((ada['hours'], ada['events'], ada['chief'], ada['reports'], ada['meetings'], ada['first']),
+                         (Decimal('9.5'), 3, 1, 1, 1, 'FY26'))
+        self.assertEqual((ada['last'], ada['y2026'], ada['y2027']), (when(2026, 9, 12).date(), Decimal('3.0'), Decimal('6.5')))
+        # No name and an account that is off still has a row; a check-in with no hours is an event worked.
+        self.assertEqual((ben['hours'], ben['events'], ben['chief'], ben['meetings']), (Decimal('1.0'), 2, 0, 0))
+        # A row leads to the person only for somebody who may open them.
+        detail = reverse('accounts:detail', args=[self.ada.pk])
+        self.assertNotContains(response, detail)
+        self.allow('view_user')
+        self.assertContains(self.client.get(self.address), detail)
+        # A name that starts like a formula is text in the file.
+        download = self.client.get(self.address, {'format': 'csv'}).content.decode('utf-8-sig')
+        self.assertIn("'=ben+1", download)
+        self.assertNotIn('\n=ben+1', download)
 
 
 class WorkbookTests(PageShows, ViewTestCase):

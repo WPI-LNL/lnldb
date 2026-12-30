@@ -85,6 +85,9 @@ Work the Queue
 The queue lists every line that hasn't been settled yet, newest first, twenty-five to a page. Each row shows the date,
 who was paid or who paid LNL, Workday's memo and the amount, followed by boxes to fill in.
 
+The queue shows one fiscal year at a time. When lines wait in other years, the first figure says how many, and an empty
+year says so in place of *Queue is clear*. Click it to see every year.
+
 Filled-in boxes and suggestions
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

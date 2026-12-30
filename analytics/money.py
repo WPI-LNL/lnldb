@@ -22,6 +22,7 @@ from .charges import NO_KIND, for_page, hired_by_type, to_sort
 from .charts import (BARS, CLIENT_GROUPS, COLORS, COUNT, COUNTED_NOTE, FEE, GRAY, MONEY, MOST, RANGE, STACKED,
                      VALUE_NOTES, YEARS, Answer, Chart, Choice, Series, client_group, counting_for, during, in_years,
                      picked, span, tile, year_labels, year_spans)
+from .crew import hours_on
 from .models import ChargeKind, EquipmentType
 
 TITLE = 'Money'
@@ -44,6 +45,8 @@ NOTES = (
 #: A group with fewer priced events than this has no bar: the middle half of three events says nothing.
 FEWEST = 5
 #: What the typical event can be split by.
+#: What The typical event measures an event by.
+TYPICAL_OF = Choice('typical-of', 'Measure', (('value', 'Service value'), ('hours', 'Crew-hours')))
 TYPICAL = Choice('typical', 'Split by', (('client', 'Client type'), ('kind', 'Kind of event'), ('year', 'Fiscal year')))
 #: What the charges can be split by, and the types or kinds too small to name.
 SPENDING = Choice('charges', 'Split by', (('equipment', 'Equipment type'), ('kind', 'What it was for')))
@@ -62,6 +65,11 @@ class Loaded:
         # What was hired in for each show is wanted whether or not service value has the fee on it.
         hired = () if FEE.of(self.ask) == 'with' else (Prefetch('rentals', to_attr='priced_rentals'),)
         return charts.load(self.ask, priced=True, related=hired)
+
+    @cached_property
+    def hours(self):
+        """The crew-hours on each of them, by the event's id."""
+        return hours_on(self.work)
 
     @cached_property
     def charges(self):
@@ -113,9 +121,13 @@ def _group(item, by):
 
 
 def typical(loaded, ask):
-    """What a typical event is worth in each group: the median and the middle half, which a few large shows don't move as
-    they would an average. An event with nothing priced on it is left out, and the line under the chart counts them."""
-    worth, by, groups, unpriced = _worth(ask), TYPICAL.of(ask), defaultdict(list), 0
+    """What a typical event is worth in each group, or the crew-hours it takes: the median and the middle half, which a few
+    large shows don't move as they would an average. An event with nothing priced on it, or no hours in, is left out, and
+    the line under the chart counts them."""
+    by_hours = TYPICAL_OF.of(ask) == 'hours'
+    by, groups, unpriced = TYPICAL.of(ask), defaultdict(list), 0
+    worth = (lambda item: loaded.hours[item.event.pk]) if by_hours else _worth(ask)
+    shown = (lambda figure: round(float(figure), 1)) if by_hours else money
     for item in in_years(loaded.work, ask):
         value = worth(item)
         if value:
@@ -126,22 +138,24 @@ def typical(loaded, ask):
     for label, values in groups.items():
         low, high = None, None
         if len(values) >= FEWEST:
-            low, _, high = (money(value) for value in statistics.quantiles(values, n=4, method='inclusive'))
-        rows.append((label, low, money(statistics.median(values)), high, len(values), max(values)))
+            low, _, high = (shown(value) for value in statistics.quantiles(values, n=4, method='inclusive'))
+        rows.append((label, low, shown(statistics.median(values)), high, len(values), shown(max(values))))
     # Years in order, so a change from one to the next shows. Any other group by what it comes to.
     rows.sort(key=(lambda row: row[0]) if by == 'year' else (lambda row: (-row[2], row[0])))
     labels, low, median, high, events, largest = map(list, zip(*rows)) if rows else ([],) * 6
-    covers = ('Service value of one event, %s. A bar is the middle half of the events and the mark on it the median.'
-              % span(ask.years))
+    covers = ('%s of one event, %s. A bar is the middle half of the events and the mark on it the median.'
+              % ('Crew-hours' if by_hours else 'Service value', span(ask.years)))
     if any(count < FEWEST for count in events):
         covers += ' A group with fewer than %d events is only in the table.' % FEWEST
     if unpriced:
-        covers += ' %s with nothing priced left out.' % plural(unpriced, 'event', 'events')
-    return Answer(labels, [Series('A quarter came to less than', low, COLORS[0]), Series('Median', median, COLORS[0]),
-                           Series('A quarter came to more than', high, COLORS[0]),
+        covers += ' %s with %s left out.' % (plural(unpriced, 'event', 'events'), 'no hours in' if by_hours else 'nothing priced')
+    less, more = ('A quarter took less than', 'A quarter took more than') if by_hours else (
+        'A quarter came to less than', 'A quarter came to more than')
+    return Answer(labels, [Series(less, low, COLORS[0]), Series('Median', median, COLORS[0]),
+                           Series(more, high, COLORS[0]),
                            Series('Events', events, COLORS[0], unit=COUNT, drawn=False),
                            Series('Largest', largest, COLORS[0], drawn=False)],
-                  TYPICAL.words(ask), unit=MONEY, shape=RANGE, covers=covers,
+                  TYPICAL.words(ask), unit=COUNT if by_hours else MONEY, shape=RANGE, covers=covers,
                   muted=(CLIENT_GROUPS[ClientType.UNKNOWN],), missing='Fewer than %d events' % FEWEST,
                   empty='Too few events to say' if groups else 'No events')
 
@@ -253,7 +267,8 @@ def buy_or_rent(loaded, ask):
 #: Every chart on the Money tab, in the order the page shows them.
 CHARTS = (
     Chart('worth', 'What the work was worth', by_year, wide=True, all_years=True),
-    Chart('typical', 'The typical event', typical, lambda ask: [TYPICAL.select(ask)], wide=True, all_years=True),
+    Chart('typical', 'The typical event', typical, lambda ask: [TYPICAL_OF.select(ask), TYPICAL.select(ask)], wide=True,
+          all_years=True),
     Chart('charges', 'Sub-rentals', spending, lambda ask: [SPENDING.select(ask)], all_years=True),
     Chart('buy-or-rent', 'Buy or rent', buy_or_rent, all_years=True),
     *payments.CHARTS,

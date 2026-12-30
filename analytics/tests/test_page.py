@@ -2,6 +2,7 @@
 import csv
 import io
 import json
+from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
@@ -15,7 +16,7 @@ from analytics.charts import SERVICE_VALUE_NOTE
 from analytics.reports import activity_trends
 from analytics.tests.util import PageShows, new_client
 from data.tests.util import ViewTestCase
-from events.models import Category, EventKind
+from events.models import BaseEvent, Category, EventKind, Service
 from events.tests.generators import OrgFactory
 from finance import activity
 from finance.tests.test_activity import TODAY, show, when
@@ -35,9 +36,9 @@ class PermissionTests(ViewTestCase):
     def test_the_permission_has_no_table_behind_it(self):
         permission = Permission.objects.get(codename='view_analytics')
         self.assertEqual((permission.content_type.app_label, permission.name), ('analytics', 'See analytics'))
-        # Nothing but the app's two permissions: no add, change or delete.
+        # Nothing but the app's three permissions: no add, change or delete.
         self.assertEqual(Permission.objects.filter(content_type__app_label='analytics',
-                                                   content_type__model='analytics').count(), 2)
+                                                   content_type__model='analytics').count(), 3)
 
 
 class PageTests(PageShows, ViewTestCase):
@@ -120,7 +121,8 @@ class PageTests(PageShows, ViewTestCase):
 
     def test_the_page_names_the_tabs_drawn_in_its_place(self):
         """Reports has a stylesheet a tab of charts never read, so the script leaves it to the browser."""
-        paths = [reverse('analytics:' + name) for name in ('charts', 'timing', 'clients', 'services', 'money', 'crew')]
+        paths = [reverse('analytics:' + name) for name in ('charts', 'timing', 'clients', 'services', 'money', 'crew',
+                                                           'explore')]
         self.assertContains(self.get(), 'data-lnl-chart-tabs="%s"' % ' '.join(paths), count=1)
         self.assertNotIn(reverse('analytics:reports'), paths)
 
@@ -190,6 +192,54 @@ class PageTests(PageShows, ViewTestCase):
         self.assertEqual(response.context['tiles'][0].value, 1)
         crew = self.client.get(reverse('analytics:crew'), {'client': self.department.pk})
         self.assertContains(crew, 'Every client')
+
+    def test_one_service_or_extra_narrows_every_chart_and_the_list_of_events(self):
+        def events(**params):
+            answer = self.drawn(per='year', **params).get('over-time')
+            return self.total(answer) if answer else 0
+        lighting, sound = (Category.objects.get(name=name).pk for name in ('Lighting', 'Sound'))
+        hazy = BaseEvent.objects.get(event_name='Fall Show 2')
+        self.book(hazy, haze=2)
+        other = Service.objects.create(longname='L3: Another Lighting', base_cost=Decimal('500.00'), category=self.lighting)
+        self.assertEqual(events(service=lighting), 1)
+        self.assertEqual(events(service=lighting, item='service-%d' % self.l2.pk), 1)
+        self.assertEqual(events(service=lighting, item='service-%d' % other.pk), 0)
+        self.assertEqual(events(service=lighting, item='extra-%d' % self.haze.pk), 1)
+        # One of another category, or junk, is the category alone, and nothing is said about it.
+        for item in ('service-%d' % self.s2.pk, 'extra-%d' % self.haze.pk, 'x'):
+            response = self.get(service=sound, item=item)
+            self.assertEqual(response.context['tiles'][0].value, 1)
+            self.assertNotContains(response, 'is not a choice here')
+        # With no category picked there is no such menu, and nothing is narrowed.
+        self.assertEqual(events(item='service-%d' % self.l2.pk), 4)
+        response = self.get(service=lighting, item='extra-%d' % self.haze.pk)
+        self.assertContains(response, 'Hazer (add-on)')
+        # A bar leads to its events with the same filter, and the list counts the same ones.
+        link = next(link for link in response.context['cards'][0]['links'] if link)
+        self.assertIn('item=extra-%d' % self.haze.pk, link)
+        listed = self.client.get(reverse('analytics:report', args=['events']),
+                                 {'service': lighting, 'item': 'extra-%d' % self.haze.pk, 'fy': '2027'})
+        self.assertContains(listed, 'Fall Show 2')
+        self.assertNotContains(listed, 'A Film')
+
+    def test_whoever_may_look_clients_up_picks_one_by_typing_and_nobody_else_is_offered_it(self):
+        picker = 'data-ajax-select="autocompleteselect"'
+        self.assertNotContains(self.get(), picker)
+        # A link still narrows the page for them, with the menu that lets the client go.
+        response = self.get(client=self.student.pk)
+        self.assertNotContains(response, picker)
+        self.assertContains(response, 'Every client')
+        self.user.user_permissions.add(Permission.objects.get(codename='view_org'))
+        response = self.get()
+        self.assertContains(response, picker, count=1)
+        self.assertContains(response, ' id="f-client"', count=1)
+        # The client the page is narrowed to stands in the picker, and it narrows the page as the link did.
+        response = self.get(client=self.student.pk)
+        self.assertContains(response, ' id="f-client"', count=1)
+        self.assertContains(response, 'value="%d"' % self.student.pk)
+        self.assertNotContains(response, 'Every client')
+        self.assertEqual(response.context['tiles'][0].value, 3)
+        self.assertNotIn('client_text', dict(self.get(client_text='Mas').context['kept']))
 
     def test_what_only_code_can_say_is_asked_of_no_event_older_than_the_page_reads(self):
         """Every event on file was read to narrow a page of three years, which was most of the page's time."""

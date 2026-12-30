@@ -14,6 +14,16 @@ from finance.tests.test_activity import show, when
 class ServicesTests(Shows, TestCase):
     tab = services
 
+    def test_services_booked_counts_a_categorys_extras_when_asked(self):
+        lighting = str(self.lighting.pk)
+        self.book(BaseEvent.objects.get(event_name='Fall Show 2'), haze=2)
+        services_only = self.answer('booked', booked=lighting, per='year')
+        self.assertNotIn('Hazer', self.figures(services_only))
+        answer = self.answer('booked', booked=lighting, per='year', **{'booked-of': 'extras'})
+        self.assertEqual(self.figures(answer), {'Hazer': [0, 0, 1]})
+        self.assertIn('extra', answer.covers)
+        self.assertEqual(answer.parts[0][0], 'Extra')
+
     def setUp(self):
         super().setUp()
         self.before = Pricelist.objects.create(name='Example FY26')

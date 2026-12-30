@@ -27,7 +27,9 @@ How a Tab Works
 - **Building** and **Funding** keep only the events in one building, or only the ones SGA funds (or doesn't).
 - **More filters** opens four more menus. *Up to* ends the page at an earlier fiscal year, read as it stood on its last
   day. *Client type*, *Kind of event* and *Service* keep only the events for one sort of client, of one kind, or that
-  booked one service. They stay open while one of them is narrowing the page.
+  booked one service. Pick a *Service* and *Service or add-on* appears, to keep only the events that booked one thing in
+  it. If you can see every client, *Client* is a box to type a client's name in. They stay open while one of them is
+  narrowing the page.
 - **The menus at the top follow you** from tab to tab. To send somebody what you see, copy the address.
 - **Partition** shows everything, only *Event Production*, or only *Projection* (the films).
 - **Show**, on a chart, is what the chart has on it: services, clients, buildings and so on. Untick one to take it off,
@@ -47,9 +49,18 @@ What you picked is kept in the page's address, so you can bookmark what you are 
 Overview
 --------
 
-- **Events by term** shows each term, or each fiscal year. Change it with *Count*, *Split by* and *Per* above it. The
+- **Events by term** shows each term, fiscal year or month. Change it with *Count*, *Split by* and *Per* above it. The
   pale part of a bar is events that are booked and still to come. *Still to come* can add the ones not confirmed yet, or
   leave both out.
+
+  *Count* can be events, service value, full price, what was charged, what was not charged, or crew-hours. Full price is
+  service value with one-off charges, sub-rentals and LNL's own gear rented out. An SGA-funded event is charged only its
+  one-off charges and sub-rentals, and the rest of its full price is *Not charged*. Every other event counts as charged
+  in full, LNL's own too. These come from prices, not bills, and match the *SGA-funded work* report. Crew-hours are the
+  hours typed in, so they are too low until every event has its hours.
+
+  *Split by* can be the kind of event, the client type, the service, the building, SGA-funded or not, or the client
+  category. *No category* is the events whose client has no category yet, and LNL's own.
 - **One term against another** adds up the events week by week through each term. It opens on this term and the same one
   a year before. Click another *Term*, or pick another *Year*, and it stays beside the year before. *Against* picks any
   other term, or *Nothing* for one line. The chart's title is the two terms.
@@ -68,7 +79,7 @@ Timing
 ------
 
 - **Busy weeks** has a row for each term and a box for each week of it. The darker the box (lighter in dark mode), the
-  more events started that week.
+  more events started that week. Set *Count* to *Crew-hours* to see the hours worked on them.
 - **When events start** does the same for the day of the week and the hour.
 - **How far ahead people ask** is how long before an event it was put in the database.
 - **Days with events at once** counts the days when two or more events ran at the same time. Two that both run past
@@ -97,7 +108,7 @@ Services
 - **Fees and discounts** has a row for each and a box for each year. *Count* is how many events had it, or the dollars it
   took off or added.
 - **Services booked** shows how many events booked each service of one category. Pick the category with *Service*. Use it
-  to see events moving between the small, medium and large sizes.
+  to see events moving between the small, medium and large sizes. Set *Show* to *Extras* for the category's add-ons.
 - **Prices across lists** shows what each service costs on the six newest price lists. It is the lists themselves, so
   nothing at the top changes it.
 
@@ -113,7 +124,8 @@ charts are about those. If you can see the books in Finance, four more show what
   because SGA funds the event, and the work on LNL's own events.
 - **The typical event** shows what one event comes to for each client type, kind of event or fiscal year. The mark is
   the middle event: half came to less and half to more. The bar around it is the middle half of the events, so a few
-  very large ones don't stretch it. The largest is under *Figures*.
+  very large ones don't stretch it. The largest is under *Figures*. Set *Measure* to *Crew-hours* to see how many hours
+  an event takes. Events with no hours in are left out.
 - **Sub-rentals** shows what they cost each year, by sort of gear. Set *Split by* to *What it was for* to see
   every charge that isn't a service.
 - **Buy or rent** shows what hiring each sort of gear costs in an average year. Once somebody types in what buying it
@@ -164,6 +176,8 @@ Nobody is named here.
 - **Members** has how many people were Active, Associate and Alumni at the last count in each term, and today. The
   site counts them each Monday. An officer can type in an older term's in the admin, under *Member counts*.
 - **Events with a crew chief** shows how many events had one and how many had none.
+- **Events with hours in** shows how many have anybody's hours typed in. The fewer that do, the more the crew-hours
+  everywhere here fall short.
 - **Trainings** has the people trained each year, by type. Under *Count* you can see the sessions held or the
   trainings revoked.
 - **Projectionist training** shows how many Projectionist in Training levels were passed each year, by level.
@@ -174,6 +188,17 @@ report lists them.
 
 Crew-hours are only as complete as the hours typed in. The line under the first chart says how many of this year's
 events have none yet, and *To check* lists them.
+
+
+Explore
+-------
+
+For a question no chart answers. Pick what to *Count*, what to *Split by*, and *Per* term, year or month.
+
+- **The first chart** is that count over time, split the way you picked.
+- **The table** splits the same count two ways at once, over all the years shown. Pick the second split with *And by*,
+  such as buildings down the side and services across. The darker the box, the bigger the figure.
+- Copy the address to send somebody what you made.
 
 
 Things That Look Odd

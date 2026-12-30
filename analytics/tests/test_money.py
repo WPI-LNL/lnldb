@@ -6,7 +6,8 @@ from django.test import TestCase
 
 from analytics import money, overview
 from analytics.tests.util import Shows
-from events.models import BaseEvent, Rental
+from events.models import BaseEvent, Hours, Rental
+from events.tests.generators import UserFactory
 from finance.tests.test_activity import show, when
 
 
@@ -65,6 +66,17 @@ class MoneyTests(Shows, TestCase):
         self.assertEqual(rows['Student organizations'], [Decimal('400.00'), Decimal('400.00'), Decimal('595.00'), 8,
                                                          Decimal('595.00')])
         self.assertEqual([unit for _, unit in answer.rows()[0][1]], ['money', 'money', 'money', 'count', 'money'])
+
+    def test_the_typical_event_in_crew_hours_leaves_out_the_ones_with_no_hours_in(self):
+        for event, hours in zip(self.add(5, self.l2), ('2', '4', '4', '6', '10')):
+            Hours.objects.create(event=event, user=UserFactory.create(), hours=hours)
+        answer = self.answer('typical', **{'typical-of': 'hours'})
+        rows = {label: [value for value, _ in cells] for label, cells in answer.rows()}
+        self.assertEqual(rows, {'Student organizations': [4.0, 4.0, 6.0, 5, 10.0]})
+        self.assertEqual({unit for _, unit in answer.rows()[0][1]}, {'count'})
+        # Fall Show, the concert, Fall Show 2, the film, the dinner and the picnic have no hours in.
+        self.assertIn('6 events with no hours in left out.', answer.covers)
+        self.assertIn('Crew-hours of one event', answer.covers)
 
     def test_a_small_group_is_in_the_table_and_has_no_bar(self):
         self.assertTrue(self.answer('typical').is_empty)

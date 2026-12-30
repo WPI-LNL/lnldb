@@ -22,7 +22,7 @@ from django.utils.http import urlencode
 from django.utils.text import get_text_list
 
 from events import terms
-from events.models import BaseEvent, Event2019, Hours, Organization
+from events.models import BaseEvent, CCReport, CrewAttendanceRecord, Event2019, Hours, Organization, Position
 from events.states import UNDECIDED, WENT_AHEAD
 from events.visibility import visible_to
 from finance import activity
@@ -722,6 +722,57 @@ def crew_report(ask):
                    notes=[*crew.COUNTING_NOTES, crew.NOTES[-1]], warnings=warnings)
 
 
+def people_report(ask):
+    """A row for each person who worked in the years asked for: hours, events, crew chief work, meetings, and when they
+    started and last worked. The one place analytics names a person, so it asks for ``analytics.view_people`` at every
+    door (``Listed.permission``) and is in no chart, tab or workbook. Somebody whose account is off still has a row: this
+    is a record of the past."""
+    from django.contrib.auth import get_user_model
+    from meetings.models import Meeting
+    loaded = crew.load(ask)
+    in_years = started_between(ask.first_day, ask.today, field='event__datetime_start')
+    hours, events, last, by_year = Counter(), defaultdict(set), {}, defaultdict(Counter)
+    for row in loaded.worked:
+        if row.day >= ask.first_day:
+            hours[row.person] += row.hours
+            events[row.person].add(row.event)
+            last[row.person] = max(row.day, last.get(row.person, row.day))
+            by_year[row.person][fiscal_year_for(row.day)] += row.hours
+    for person, event, start in CrewAttendanceRecord.objects.filter(
+            in_years, event__kind__counts_for_activity=True).order_by().values_list('user', 'event', 'event__datetime_start'):
+        day = day_of(start)
+        events[person].add(event)
+        last[person] = max(day, last.get(person, day))
+    chief = Counter(Position.objects.filter(in_years, tier=Position.CHIEF, person__in=list(last)).order_by()
+                    .values_list('person', flat=True))
+    written = Counter(CCReport.objects.filter(in_years, draft=False, crew_chief__in=list(last)).order_by()
+                      .values_list('crew_chief', flat=True))
+    meetings = Counter(Meeting.attendance.through.objects.filter(
+        started_between(ask.first_day, ask.today, field='meeting__datetime'), user__in=list(last)).order_by()
+        .values_list('user', flat=True))
+    # Names last and in one query, however many people there are.
+    names = {pk: ' '.join(filter(None, (given.strip(), family.strip()))) or username for pk, given, family, username in
+             get_user_model().objects.filter(pk__in=list(last)).values_list('pk', 'first_name', 'last_name', 'username')}
+    recent = ask.years[-2:]
+    columns = [Column('person', 'Person', Column.TEXT), Column('hours', 'Hours', Column.NUMBER),
+               Column('events', 'Events', Column.NUMBER), Column('chief', 'Times crew chief', Column.NUMBER),
+               Column('reports', 'Reports written', Column.NUMBER), Column('meetings', 'Meetings', Column.NUMBER),
+               Column('first', 'First year', Column.TEXT), Column('last', 'Last worked', Column.DATE),
+               *(Column('y%d' % year, 'Hours, %s' % short_year(year), Column.NUMBER) for year in recent)]
+    linked = ask.user is not None and ask.user.has_perm('accounts.view_user')
+    rows = [Row({'person': names.get(person, 'Deleted account'), 'hours': _tenth(hours[person]),
+                 'events': len(events[person]), 'chief': chief[person], 'reports': written[person],
+                 'meetings': meetings[person],
+                 'first': short_year(min(loaded.years[person])) if loaded.years.get(person) else None,
+                 'last': last[person], **{'y%d' % year: _tenth(by_year[person][year]) for year in recent}},
+                url=reverse('accounts:detail', args=[person]) if linked and person in names else None)
+            for person in sorted(last, key=lambda pk: (-hours[pk], names.get(pk, '').lower(), pk))]
+    return _report('people', ask, columns, [Section('Everyone who worked', rows, empty='Nobody worked in these years.')],
+                   notes=['Most hours first. An event counts with hours in or a check-in. Reports are crew chief reports '
+                          'written for events in these years, drafts left out. Meetings are the ones attended in them. '
+                          'First year is the first with hours in, in any year on file.', *crew.COUNTING_NOTES])
+
+
 def _tenth(hours):
     return Decimal(hours).quantize(Decimal('0.1'))
 
@@ -994,7 +1045,8 @@ def dated(build, menus=lambda ask: ()):
 class Listed:
     """A report on the Reports tab: its title, what it answers, what it covers, and the function that takes the ``Ask``
     and returns it ``Opened``. ``books`` lets in whoever may read finance's reports, for the two that were among them,
-    ``takes_dates`` offers any dates (``?from=&to=``) in place of the year, and ``narrowed`` the menus that narrow a tab."""
+    ``takes_dates`` offers any dates (``?from=&to=``) in place of the year, and ``narrowed`` the menus that narrow a tab.
+    ``permission`` is one more its reader has to hold, whatever else they hold: the People report's."""
     title: str
     summary: str
     covers: str
@@ -1002,6 +1054,7 @@ class Listed:
     books: bool = False
     takes_dates: bool = False
     narrowed: bool = False
+    permission: str = ''
 
 
 LAST_FEW = '3, 5 or 10 fiscal years, up to any year'
@@ -1027,6 +1080,8 @@ REPORTS = OrderedDict((
                        LAST_FEW, by_year(charges_report))),
     ('crew', Listed('Crew', 'Hours, people and crew chief reports each year and term.',
                     LAST_FEW, by_year(crew_report))),
+    ('people', Listed('People', 'Everyone who worked, with their hours, events, crew chief work and meetings.',
+                      LAST_FEW, by_year(people_report), permission='analytics.view_people')),
     ('checks', Listed('To check', 'Records that are probably wrong and bend a figure, with a link to each.',
                       LAST_FEW, by_year(checks_report))),
 ))

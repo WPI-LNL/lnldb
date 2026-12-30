@@ -38,6 +38,9 @@ Charges                                 3, 5 or 10 years       What sub-rentals 
                                                                charge by what it was for.
 Crew                                    3, 5 or 10 years       Hours, people and crew chief reports, by year, department
                                                                and term, and projectionist training. Nobody is named.
+People                                  3, 5 or 10 years       Everyone who worked, by name: hours, events, times as
+                                                               crew chief, reports written and meetings attended. Only
+                                                               for people allowed to see analytics by person.
 To check                                3, 5 or 10 years       Records that are probably wrong. Click one to open it and
                                                                put it right. See below.
 ======================================  =====================  =======================================================

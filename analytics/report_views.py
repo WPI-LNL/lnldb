@@ -23,6 +23,10 @@ from .workbook import build
 
 
 def _may_open(user, listed):
+    """Whether this person may open a report, its file and a kept copy of it. One that names people (``Listed.permission``)
+    asks for that permission as well, of everybody."""
+    if listed.permission and not user.has_perm(listed.permission):
+        return False
     return user.has_perm('analytics.view_analytics') or listed.books and user.has_perm('finance.view_subledger')
 
 

@@ -111,6 +111,7 @@ class TabTests(PageShows, ViewTestCase):
         for params in ({}, {'count': 'value', 'split': 'service'}, {'per': 'year', 'split': 'client'}):
             for key in TABS:
                 self.assertOk(self.client.get(address(key), params))
+        self.allow('view_people')
         for slug in REPORTS:
             self.assertOk(self.client.get(reverse('analytics:report', args=[slug])))
         self.assertEqual(self.client.get(reverse('analytics:workbook')).status_code, 200)

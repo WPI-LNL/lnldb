@@ -6,8 +6,8 @@ events, when, who for and what they booked, and one term against another. *Timin
 ahead people ask. *Clients* has who comes back, where events are, and SGA-funded events beside the rest. *Services* has
 what the work was made of, what is booked, fees and discounts, and each service's price on the newest price lists.
 *Money* has what the work was worth, what a typical event comes to, what sub-rentals cost and, for people who can see the books,
-what came in. *Crew* has the hours worked, who stays, and crew chiefs and their reports. *Reports* has tables to print
-or download. The plans and their decisions are in ``docs/plans/event-analytics.md`` and
+what came in. *Crew* has the hours worked, who stays, and crew chiefs and their reports. *Explore* has one count, split
+one way over time and two ways in a table, all picked by the reader. *Reports* has tables to print or download. The plans and their decisions are in ``docs/plans/event-analytics.md`` and
 ``docs/plans/analytics-before-snipe.md``.
 
 How it works
@@ -41,6 +41,9 @@ How it works
   every event, *Overview* for last fiscal year and this one, and for the older years only when its first chart counts
   service value. *Timing* and *Clients* load none. An event loaded without them has ``lines`` of ``None``.
   ``Work.booked`` still says what it booked where the tab asked for that.
+- One-off charges, hired gear and pull lists are several queries more, and no tab loads them (``costs=False``) but
+  *Overview* while its first chart counts full price, charged or not charged (``Counting.costs``). A figure that reads
+  them on an event loaded without them fails loudly, and never reads as $0.
 - A chart's CSV loads the older years only for a chart marked ``all_years`` in ``CHARTS``, so mark a new chart that
   reads ``ask.years``.
 - Tests, called-off events and events still to come are left out, as in the reports, except where a chart shows what is
@@ -79,7 +82,11 @@ second choice made before the first is drawn is put on top of it (``onto``), so 
 
 At the top of every tab are *Building*, *Funding* (SGA-funded events, or the rest) and the *Partition* switch, which
 opens on everything. *Projection* keeps the films and *Event Production* everything else. Under *More filters* are
-*Client type*, *Kind of event* and *Service*, and one client when a link asks for it (``?client=``). All of them are
+*Client type*, *Kind of event* and *Service*. Once a service category is picked, *Service or add-on* offers its services
+and extras, and keeps the events that booked the one picked (``?item=service-12``, a kind and an id;
+``finance.activity.Work.items``). One of another category is the category alone, without a warning. *Client* is the
+site's client picker (``events.lookups.OrgLookup``) for whoever holds ``events.view_org``; anybody else narrows to one
+client when a link asks for it (``?client=``), as before. All of them are
 filters on the load (``charts.narrowing``), so they cut the events before any chart sees them. A building has the name
 it has on file, and only one with an event in it is offered. The two charts of *Crew* that follow people through every
 event, and *Projectionist training*, aren't narrowed, and say so.
@@ -136,9 +143,26 @@ The Overview tab
 - **Three tiles:** events, service value and clients this fiscal year so far, each with the same dates of last year
   under it. *Clients* counts clients other than LNL itself, so LNL's own events and events with no client are in the
   first two tiles and not in the third.
-- **Events by term.** It opens as events, by kind, per term. *Count* is events or service value, *Split by* is the kind
-  of event, the client type (outside clients apart from departments) or the service, and *Per* is the term or the fiscal
-  year. Service value by service has the rental fee as a group of its own. A term is whole and in the fiscal year its
+- **Events by term.** It opens as events, by kind, per term. *Count* is events, service value, full price, charged, not
+  charged or crew-hours. *Split by* is the kind of event, the client type (outside clients apart from departments), the
+  service, the building, SGA-funded or not, or the client category. *Per* is the term, the fiscal year or the month.
+
+  *Full price*, *Charged* and *Not charged* are ``Work.full_price``, ``Work.charged`` and the difference, the figures
+  and the words of the *SGA-funded work* report, from prices and never bills. An event that isn't SGA-funded counts as
+  charged its full price, LNL's own too. *Crew-hours* are the hours typed in (``crew.hours_on``), a floor until every
+  event has its hours in, and the line under the chart says so.
+
+  *Client category* is the category finance's rule went by (``Work.category``, from ``client_type_answer``): the one
+  set on the event, or else its payer's. Analytics never reads a client's category itself. An event placed by the
+  *LNL's own* box or by a Workday fund has none, and is in a gray *No category*. A building has the name on file.
+
+  By month there is a column for each month of the fiscal years asked for, up to this one, and for a later month only
+  when something is booked in it. Every chart with a *Per* menu has the choice.
+
+  Service value by service has the rental fee as a group of its own. Any other figure isn't made of services, so by
+  service an event's whole figure is under each service it booked, and the groups are lines.
+
+  A term is whole and in the fiscal year its
   classes start in (``finance.activity.terms_in``), so it agrees with the *Event activity* report. *Still to come* adds
   the confirmed events that haven't started (*Booked*) as a paler part of the bar, whatever the split, and the ones not
   confirmed yet if they are asked for (``finance.activity.load_coming``). Nothing else on the page counts them. An event
@@ -160,7 +184,8 @@ The Timing tab
 ``/db/analytics/timing/``. It counts events and never reads a price. The tiles are events, the share put in less than
 two weeks ahead, and the most running at once.
 
-- **Busy weeks.** A heatmap: a row for each term with an event in it, a cell for each week of it. A week a term doesn't
+- **Busy weeks.** A heatmap: a row for each term with an event in it, a cell for each week of it. *Count* makes it the
+  crew's hours on those events, which are read only then. A week a term doesn't
   have, or hasn't come to, has no cell, and one with no events is the palest. An event on a day no term is typed in for
   isn't here.
 - **When events start.** A heatmap of weekday by hour, over the years chosen. An event with ``time_unknown`` is left
@@ -204,7 +229,7 @@ added.
   (``Work.adjustments``), so one that covered nothing on an event isn't counted there. The 15% for lighting and sound
   together, from before price lists had discounts, is a rule in code and has a row of its own.
 - **Services booked.** The events that booked each service of one category, by term or year. An event that booked
-  several counts under each, and once in *Other*.
+  several counts under each, and once in *Other*. *Show* makes it the category's extras.
 - **Prices across lists.** The price of each service of a category on the six newest price lists. It reads the price
   lists and no event, so the menus at the top don't change it.
 
@@ -224,7 +249,8 @@ was spent, and only someone with ``finance.view_subledger`` has them.
   value on the Overview tab. It is not ``Work.charged``, which has sub-rentals in it.
 - **The typical event.** For each client type, kind of event or fiscal year (*Split by*), over the years chosen, a bar
   for the middle half of its events and a mark at the median. An event with nothing priced is left out and counted under
-  the chart. A group with fewer than five priced events (``money.FEWEST``) is in the table and has no bar.
+  the chart. A group with fewer than five priced events (``money.FEWEST``) is in the table and has no bar. *Measure*
+  makes it the crew-hours an event took, with the events that have no hours in left out and counted.
 - **Sub-rentals.** What it cost each year by equipment type, or every charge by what it was for, with LNL's rental
   fee beside them. Credits are only in the table.
 - **Buy or rent.** What hiring each type costs in an average year, over the whole fiscal years chosen. With a purchase
@@ -327,7 +353,27 @@ what there is to count.
 - **Members.** Active, Associate and Alumni at the last count in each term or fiscal year, and today.
 - **Trainings.** People trained, sessions held or trainings revoked each fiscal year, by type.
 - **Events with a crew chief.** Events held, of kinds that need crew, with a crew chief and without.
+- **Events with hours in.** The same events, with anybody's hours in and with none: how far the crew-hours can be
+  trusted.
 - **Crew chief reports.** Written and missing, by ``events.reports.duties``, the rule the Hall of Shame reads.
+
+The Explore tab
+---------------
+
+``/db/analytics/explore/``, ``analytics/explore.py``. For the question nobody built a chart for. The menus at the top
+pick the *Count* (every row of ``charts.COUNTS``), *Split by* and *And by* (every row of ``charts.SPLITS``, or nothing)
+and *Per*. A new row in either list shows here and on the first Overview chart.
+
+- **Over time.** The count in each term, fiscal year or month, split the first way. It is the first Overview chart's
+  answer (``charts.over_columns``) without the events still to come.
+- **Two ways.** A table over the years chosen: the first split down the side, the second across. The biggest twelve
+  and eight groups are named and the rest are *Other*. Service value is shared out among an event's services, so its
+  cells add up to the whole. Any other count is whole under each group, and the line under the table says when an event
+  is under more than one. With no second split it says to pick one.
+
+The load reads only what the count and the splits picked need (``explore.load``): prices for money, one-off charges and
+hired gear for the counts that say ``costs``, hours for crew-hours, and what was booked or the building for a split that
+reads them. The tiles are the count this fiscal year beside the same days of last year, and the events behind it.
 
 The Reports tab
 ---------------
@@ -352,12 +398,22 @@ Clients                                 3, 5 or 10 years       Every client's ev
 Charges                                 3, 5 or 10 years       Sub-rentals by type, and every charge by what it was
                                                                for
 Crew                                    3, 5 or 10 years       Hours, people and crew chief reports by year and term
+People                                  3, 5 or 10 years       Everyone who worked, by name. Asks for
+                                                               ``analytics.view_people`` as well
 To check                                3, 5 or 10 years       Records that are probably wrong, with a link to each
 ======================================  =====================  =======================================================
 
 Each is a function in ``analytics/reports.py`` that returns a finance ``Report``, and a row in ``REPORTS``.
 ``analytics/report_views.py`` works out what was asked for and draws the page or the CSV. ``analytics.view_analytics``
 opens all of them. The first two were finance's, so ``finance.view_subledger`` opens those two as well.
+
+*People* is the one place analytics names a person: a row for everyone with hours or a check-in in the years, with their
+hours, events, times as crew chief, crew chief reports written (drafts left out), meetings attended, first year, the day
+they last worked and the hours of the last two years. Somebody whose account is off still has a row. Its ``Listed`` row
+names ``permission='analytics.view_people'`` ("See analytics by person", held by Officer), which
+``report_views._may_open`` asks for on top of ``view_analytics`` at every door: the list, the page, the CSV, keeping a
+copy, a kept copy, and the kept copies in the admin (``KeptReportAdmin``). It is in no chart, tab or workbook. A row
+links to the person only for a reader who holds ``accounts.view_user``.
 
 No report names an event the reader can't see, or its client. In *Event activity*, *Student organizations and
 departments*, *SGA-funded work*, *Events* and *Clients*, what those events come to is on one line without a name, so the
@@ -508,7 +564,7 @@ Rules every chart keeps
   stack would add up to more events than there were. Service value by service does add up, so it is stacked.
 - A figure for part of a term or a year says so (*B26 so far*). The tiles and the bars beside last year compare it with
   the same dates of last year. A chart of terms or years shows it beside whole ones, which is why it is labeled.
-- No chart names an event or a person. The totals count every event, but on a page narrowed to one client. A chart
+- No chart names an event or a person. Only the *People* report names people, behind a permission of its own. The totals count every event, but on a page narrowed to one client. A chart
   that names clients counts only the events the reader may see (``events.visibility.visible_to``) and says how many it
   left out.
 - Under each chart, *Figures* opens a table of the same numbers and a link to them as a CSV file. A chart on a
@@ -536,8 +592,12 @@ A chart that offers a choice of its own makes a ``Choice``, gives ``Chart`` a fu
 its ``whole`` if it isn't a stack and its figures are part of something.
 
 Another thing for the first chart to count is a row in ``COUNTS`` (``charts.py``), and another way to split it a row in
-``SPLITS`` (``overview.py``). A split that reads which services a show booked says ``booked=True``, so the shows older
-than last fiscal year are loaded with those for it. A count in ``MONEY`` gets their prices without being told.
+``SPLITS`` (``overview.py``). A row says what it reads, and the tab's ``load`` loads that and nothing else. A split that
+reads which services a show booked says ``booked=True``, so the shows older than last fiscal year are loaded with those
+for it, one that reads something of the event's says what in ``related``, and one that names client categories says
+``categories``. A count in ``MONEY`` gets their prices without being told, one that reads one-off charges or hired gear
+says ``costs``, and one that is crew-hours says ``hours``. A count made of an event's services says ``in_services``: only
+that can be shared out by service and stacked. Another *Per* is a branch in ``charts.columns``.
 
 ``static/js/analytics.js`` draws any answer with Chart.js, in the site's colors in both modes, and at once: a chart that
 grows for a second makes every choice feel slow. A series names its color
@@ -573,7 +633,8 @@ Adding a report
    ``dated`` a second function for any ``menus`` that have to stay as they are when the year changes (*What if* has
    two). Any other takes the ``Ask`` and returns an ``Opened``: the report, its menus and what was wrong with the dates
    asked for, if anything.
-2. Add a ``Listed`` row to ``REPORTS``: its title, what it answers, what it covers and the function.
+2. Add a ``Listed`` row to ``REPORTS``: its title, what it answers, what it covers and the function. ``permission`` is
+   one more the reader has to hold, for a report not everybody with ``view_analytics`` should read.
 
 ``analytics/tests/test_reports.py`` then checks that it is listed, opens, downloads, asks for the permission and makes
 no more queries as events are added.
@@ -651,6 +712,14 @@ The Money tab's charts
 The Crew tab's charts
 ---------------------
 .. automodule:: analytics.crew
+    :members:
+    :undoc-members:
+
+-----
+
+The Explore tab
+---------------
+.. automodule:: analytics.explore
     :members:
     :undoc-members:
 

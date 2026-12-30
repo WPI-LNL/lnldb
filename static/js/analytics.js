@@ -510,6 +510,12 @@
                 });
             }
             drawAll(next.getElementById('analytics-charts'));
+            /* The client picker is part of what was drawn again: django-ajax-selects sets it up, and the site's own
+               script dresses the name in it when it hears one was added (lnl.js, "Pickers"). */
+            if (window.jQuery) {
+                window.jQuery(window).trigger('init-autocomplete');
+                window.jQuery(CONTENT + ' .lnl-picker .results_on_deck').trigger('added');
+            }
             /* At once: the site scrolls smoothly, which here would be the old place sliding away under a new page. */
             if (how.top) { window.scrollTo({top: 0, behavior: 'instant'}); }
             var used = how.focus && how.focus();
@@ -547,6 +553,19 @@
             return document.getElementById(menu.id);
         }});
     }, true);
+
+    /* The client picker under More filters says so through jQuery, which a listener like the one above never hears: a
+       client picked changes its hidden box, and one taken out is "killed". Either draws the page again. */
+    if (window.jQuery) {
+        var pickedClient = function () {
+            var form = this.closest('form');
+            var asked = new URLSearchParams(new FormData(form));
+            asked.delete('client_text');  /* what was typed to find it */
+            go(onto(window.location.pathname + '?' + asked.toString(), ['client']), {push: true});
+        };
+        window.jQuery(document).on('change', 'form.lnl-chart-menus input[data-ajax-select]', pickedClient);
+        window.jQuery(document).on('killed', 'form.lnl-chart-menus .results_on_deck', pickedClient);
+    }
 
     /* ---- A chart's Show menu -----------------------------------------------
        What is ticked goes in the address as the names taken off (hide-<chart>), or as the ones left on (only-<chart>)

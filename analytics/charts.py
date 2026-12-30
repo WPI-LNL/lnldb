@@ -1,7 +1,8 @@
 """What every analytics tab is built from: what a chart's answer is, what a page can be asked for, and the shows the
 charts read.
 
-A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``services.py``, ``money.py``, ``crew.py``) and a row in
+A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``services.py``, ``money.py``, ``crew.py``,
+``explore.py``) and a row in
 ``views.TABS``.
 ``views.page`` draws any of them from these names, which every tab has:
 
@@ -23,7 +24,9 @@ Nothing here keeps a rule of its own. Prices and client types are finance's (``f
 (docs/plans/event-analytics.md, D7). Only ``payments.py`` reads the Workday ledger, and only its yearly totals.
 """
 import datetime
-from dataclasses import dataclass, field
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field, replace
+from decimal import Decimal
 from typing import Callable
 
 from django.contrib.humanize.templatetags.humanize import intcomma
@@ -31,11 +34,11 @@ from django.db.models import Min, Prefetch, Q
 from django.utils import timezone
 
 from events import terms
-from events.models import BaseEvent, Building, ClientCategory, Event2019, Organization, projection_q
+from events.models import BaseEvent, Building, ClientCategory, Event2019, EventKind, Organization, projection_q
 from events.visibility import visible_to
 from finance import activity
 from finance.models import ZERO, ClientType, fiscal_year_bounds, fiscal_year_for, started_between
-from finance.reports import Column, Period, Stat, date_words, short_year
+from finance.reports import Column, Period, Stat, date_words, plural, short_year
 
 #: What a series counts.
 COUNT, MONEY, PERCENT = 'count', 'money', 'percent'
@@ -281,13 +284,14 @@ class Ask:
     end at (``past``). ``years`` are the fiscal years a chart of years or terms covers, in order. ``term`` is the term the
     second chart follows and ``against`` what it is compared with (``YEAR_BEFORE``, ``NOTHING`` or a term's code).
     ``partition`` is the Event Production and Projection switch (``show``, ``hide`` or ``only``) and ``user`` who is
-    reading. ``building``, ``kind`` and ``client`` are ids the page is narrowed to and ``service`` a category's name, each
-    None for all. ``kept`` is ``narrowing``'s own: the first day it read, and the events from then on that the choices only
+    reading. ``building``, ``kind`` and ``client`` are ids the page is narrowed to, ``service`` a category's name and ``item`` one
+    service or extra of it, keyed as a ``finance.activity.Line`` is (``('service', pk)``), each None for all. ``kept`` is ``narrowing``'s own: the first day it read, and the events from then on that the choices only
     code can read keep.
 
-    The last three are filled in by a tab's ``load``: ``visible`` is the ids of the events this reader may see by name (None
-    for every one), ``coming`` the shows still to come, by what to call them, and ``first_years`` each client's first fiscal
-    year."""
+    The rest are filled in by a tab's ``load``: ``visible`` is the ids of the events this reader may see by name (None
+    for every one), ``coming`` the shows still to come, by what to call them, ``first_years`` each client's first fiscal
+    year, ``hours`` the crew-hours typed in for each show by its event's id, and ``categories`` the client categories' names
+    by id. The last two are read only when a count or a split needs them."""
     today: object
     years: tuple
     picks: dict = field(default_factory=dict)
@@ -297,6 +301,7 @@ class Ask:
     building: object = None
     kind: object = None
     service: object = None
+    item: object = None
     client: object = None
     kept: object = None
     term: object = None
@@ -304,6 +309,8 @@ class Ask:
     visible: object = None
     coming: dict = field(default_factory=dict)
     first_years: dict = None
+    hours: dict = None
+    categories: dict = None
 
     @property
     def fiscal_year(self):
@@ -414,7 +421,7 @@ class Choice:
 #: How many fiscal years a chart or a report covers.
 YEARS = Choice('years', 'Years', (('3', 'Last 3'), ('5', 'Last 5'), ('10', 'Last 10')))
 #: What a chart has a column for.
-PER = Choice('per', 'Per', (('term', 'Term'), ('year', 'Fiscal year')))
+PER = Choice('per', 'Per', (('term', 'Term'), ('year', 'Fiscal year'), ('month', 'Month')))
 #: Whether service value has LNL's fee on sub-rentals added.
 FEE = Choice('fee', 'Service value', (('with', 'With rental fee'), ('without', 'Without rental fee')))
 #: Every tab can be narrowed to events SGA funds, or to the rest.
@@ -540,12 +547,14 @@ def _asked_of_the_database(ask):
 def _only_code_can_say(ask):
     """The client type the page is narrowed to, in words, or whether a service or a client is picked: the choices no
     query can make."""
-    return TYPE.of(ask) != 'all' and TYPE.words(ask) or ask.service is not None or ask.client is not None
+    return (TYPE.of(ask) != 'all' and TYPE.words(ask) or ask.service is not None or ask.item is not None
+            or ask.client is not None)
 
 
 def _kept(ask, found, since):
     """The ids of the events kept by what no query can say: who an event counts as being for, which service categories
-    it booked and who its client is (``finance.activity.Work``). None with none of those picked.
+    it booked, one service or extra it booked, and who its client is (``finance.activity.Work``). None with none of
+    those picked.
 
     Only the events from ``since`` on are read, which is most of what this costs: a page of three years has no use for
     twenty. It is once a page, as long as the first to ask reads the earliest days. A caller that reads earlier ones
@@ -557,21 +566,23 @@ def _kept(ask, found, since):
     if ask.kept is None or read_from is not None and (since is None or since < read_from):
         who = bool(of_type) or ask.client is not None
         days = [started_between(since)] if since is not None else []
-        ask.kept = since, [item.event.pk for item in activity.load_any([*found, *days], booked=ask.service is not None,
+        ask.kept = since, [item.event.pk for item in activity.load_any([*found, *days], booked=ask.service is not None or ask.item is not None,
                                                                         clients=who)
                            if (not of_type or client_group(item) == of_type)
                            and (ask.service is None or ask.service in item.booked)
+                           and (ask.item is None or ask.item in item.items)
                            and (ask.client is None or item.client is not None and item.client.pk == ask.client)]
     return ask.kept[1]
 
 
-def _hired(ask, priced):
+def _hired(ask, priced, costs=False):
     """What to load with every show. Only the hired gear, in the form ``Work.rental_fee`` reads it: ``costs=True`` would
-    load every other charge as well."""
-    return ('kind', *([Prefetch('rentals', to_attr='priced_rentals')] if FEE.of(ask) == 'with' and priced else []))
+    load every other charge as well, and loads this too."""
+    fee = FEE.of(ask) == 'with' and priced and not costs
+    return ('kind', *([Prefetch('rentals', to_attr='priced_rentals')] if fee else []))
 
 
-def load(ask, priced=False, recent_priced=True, related=(), booked=False, clients=True, followed=()):
+def load(ask, priced=False, recent_priced=True, related=(), booked=False, clients=True, followed=(), costs=False):
     """Every show the page's charts read, loaded once, without their bills or anything but their services and extras
     (and the gear hired in for them, when service value has the rental fee added), and ``related`` besides.
 
@@ -579,14 +590,16 @@ def load(ask, priced=False, recent_priced=True, related=(), booked=False, client
     what a long list costs, unless the tab says a chart reads them (``priced``). A tab that only counts events asks for
     none at all (``recent_priced=False``). ``booked`` loads which services each booked where the prices aren't
     (``Work.booked``), at a fraction of what those take, and ``clients=False`` leaves out who the shows were for.
-    ``followed`` is terms to load whatever years were asked for."""
+    ``followed`` is terms to load whatever years were asked for. ``costs`` loads the priced shows' one-off charges, hired
+    gear and pull lists too, for a count that reads them (``Counting.costs``). Nothing else may ask: they are several
+    queries a show's price doesn't need."""
 
     # The first day read: last fiscal year's, the first of the years asked for, or a term followed from before both.
     since = min(fiscal_year_bounds(ask.fiscal_year - 1)[0], ask.first_day, *(period.first for period in followed))
 
     def shows(days, prices=True):
-        return activity.load_work(None, None, ask.today, billed=False, costs=False, priced=prices, booked=booked,
-                                  clients=clients, related=(*_hired(ask, prices), *related),
+        return activity.load_work(None, None, ask.today, billed=False, costs=costs and prices, priced=prices,
+                                  booked=booked, clients=clients, related=(*_hired(ask, prices, costs), *related),
                                   filters=(days, *narrowing(ask, since)))
     recent, older = stretches(ask, followed)
     if older is None:
@@ -596,9 +609,15 @@ def load(ask, priced=False, recent_priced=True, related=(), booked=False, client
     return shows(older, priced) + shows(recent, recent_priced)
 
 
-def load_coming(ask, states, priced):
+def load_coming(ask, states, priced, costs=False):
     """The shows still to come in these states, narrowed as ``load``'s are."""
-    return activity.load_coming(states, ask.today, _hired(ask, priced), priced, narrowing(ask, ask.today))
+    return activity.load_coming(states, ask.today, _hired(ask, priced, costs), priced, narrowing(ask, ask.today),
+                                costs=costs and priced)
+
+
+def client_categories():
+    """Every client category's name by its id, for a label. One query."""
+    return dict(ClientCategory.objects.values_list('pk', 'name'))
 
 
 def visible(user, events):
@@ -661,12 +680,22 @@ TYPE = Choice('type', 'Client type', (('all', 'Any'), *((kind.value, label) for 
 @dataclass(frozen=True)
 class Counting:
     """What the first chart counts: its label, how the line under the chart says it, its unit, and a show's figure.
-    ``rental_fee`` says the figure has LNL's fee on sub-rentals in it, which belongs to no service."""
+    ``rental_fee`` says the figure has LNL's fee on sub-rentals in it, which belongs to no service. ``in_services`` says
+    the figure is made of the show's services, so it can be shared out among them and still add up.
+
+    ``costs`` says the figure reads the show's one-off charges, hired gear or pull list, so the tab's ``load`` has to ask
+    for them (``load``): a show loaded without them fails loudly and never reads as $0. ``hours`` says it is the crew's
+    hours, which the load reads once onto the ``Ask`` (``counting_for``). ``note`` is what else the line under the chart
+    has to say."""
     label: str
     covers: str
     unit: str
     of: Callable
     rental_fee: bool = False
+    in_services: bool = False
+    costs: bool = False
+    hours: bool = False
+    note: str = ''
 
     @property
     def zero(self):
@@ -674,19 +703,38 @@ class Counting:
         return ZERO if self.unit == MONEY else 0
 
 
+#: What the crew-hours of a chart are said to be, wherever they are counted.
+HOURS_NOTE = 'Crew-hours are a floor until every event has its hours in.'
 #: What the first chart can count. To add a comparison, add a row. One in ``MONEY`` has the older shows loaded with prices.
+#: Charged and Not charged are the SGA-funded work report's figures, under its words.
 COUNTS = {
     'events': Counting('Events', 'Events held', COUNT, lambda item: 1),
-    'value': Counting('Service value', 'Service value of events held', MONEY, lambda item: item.value),
+    'value': Counting('Service value', 'Service value of events held', MONEY, lambda item: item.value, in_services=True),
+    'full': Counting('Full price', 'Full price of events held', MONEY, lambda item: item.full_price, costs=True,
+                     note="Service value, one-off charges, sub-rentals with LNL's fee on them, and LNL's own gear rented "
+                          "out, whether or not anybody was charged."),
+    'charged': Counting('Charged', 'What events held were charged', MONEY, lambda item: item.charged, costs=True,
+                        note="An SGA-funded event is charged its one-off charges and sub-rentals. Any other counts at its "
+                             "full price, LNL's own too, though nobody pays for those. From prices, not bills."),
+    'uncharged': Counting('Not charged', 'What events held were not charged', MONEY,
+                          lambda item: item.full_price - item.charged, costs=True,
+                          note='The full price less what was charged, which only an SGA-funded event has any of.'),
+    # Its figure is looked up on the Ask, which the row can't see: ``counting_for`` gives the one that can.
+    'hours': Counting('Crew-hours', 'Crew-hours typed in for events held', COUNT, None, hours=True, note=HOURS_NOTE),
 }
 #: Service value with LNL's fee on sub-rentals added, in place of ``COUNTS['value']`` when the page asks for it.
 VALUE_WITH_FEE = Counting('Service value with rental fee', 'Service value of events held, with the rental fee', MONEY,
-                          lambda item: item.value + item.rental_fee, rental_fee=True)
+                          lambda item: item.value + item.rental_fee, rental_fee=True, in_services=True)
 
 
 def counting_for(ask, count):
-    """What ``count`` counts. Service value is the one the page's rental fee choice changes."""
-    return VALUE_WITH_FEE if count == 'value' and FEE.of(ask) == 'with' else COUNTS[count]
+    """What ``count`` counts. Service value is the one the page's rental fee choice changes, and crew-hours are looked up
+    in what the tab's ``load`` read (``Ask.hours``, by ``crew.hours_on``)."""
+    if count == 'value' and FEE.of(ask) == 'with':
+        return VALUE_WITH_FEE
+    if COUNTS[count].hours:
+        return replace(COUNTS[count], of=lambda item: ask.hours[item.event.pk])
+    return COUNTS[count]
 
 
 # ---------------------------------------------------------------------------
@@ -708,13 +756,31 @@ def span(years):
     return '%s to %s' % (short_year(years[0]), short_year(years[-1]))
 
 
+def _months(first, last):
+    """The first and last day of each month from the one ``first`` is in to the one ``last`` is in."""
+    found, day = [], first.replace(day=1)
+    while day <= last:
+        following = (day + datetime.timedelta(days=32)).replace(day=1)
+        found.append((day, following - datetime.timedelta(days=1)))
+        day = following
+    return found
+
+
 def columns(ask):
-    """The columns of a chart of terms or fiscal years, whichever ``PER`` says: their labels, the days of each,
-    and a function placing anything with a ``day`` in one (or None, for a day outside them)."""
+    """The columns of a chart of terms, fiscal years or months, whichever ``PER`` says: their labels, the days of each,
+    and a function placing anything with a ``day`` in one (or None, for a day outside them). A term or a month still to
+    come has a column only when something is booked in it."""
     if PER.of(ask) == 'year':
         place = {year: index for index, year in enumerate(ask.years)}
         return year_labels(ask), year_spans(ask), lambda item: place.get(fiscal_year_for(item.day))
     booked = [item.day for shows in ask.coming.values() for item in shows]
+    if PER.of(ask) == 'month':
+        months = [(first, last) for first, last in _months(ask.first_day, fiscal_year_bounds(ask.fiscal_year)[1])
+                  if first <= ask.today or any(first <= day <= last for day in booked)]
+        labels = [first.strftime('%b %Y') + (' to come' if first > ask.today else ' so far' if last > ask.today else '')
+                  for first, last in months]
+        place = {(first.year, first.month): index for index, (first, _) in enumerate(months)}
+        return labels, months, lambda item: place.get((item.day.year, item.day.month))
     shown = [term for term in activity.terms_in(ask.years)
              if term.first <= ask.today or any(term.first <= day <= term.last for day in booked)]
     labels = [term.code + (' to come' if term.first > ask.today else ' so far' if term.last > ask.today else '')
@@ -732,8 +798,9 @@ def columns(ask):
 
 
 def drop_empty_no_term(ask, labels, series):
-    """The labels of a chart of terms, without the No term column when every figure has a term. The series lose it too."""
-    if PER.of(ask) == 'year' or any(each.data[-1] for each in series):
+    """The labels of a chart of terms, without the No term column when every figure has a term. The series lose it too.
+    Only a chart of terms has the column."""
+    if PER.of(ask) != 'term' or any(each.data[-1] for each in series):
         return labels
     for each in series:
         each.data = each.data[:-1]
@@ -829,3 +896,193 @@ def tile(ask, label, now, then, kind=Column.NUMBER, leads=''):
                 '%s in %s' % (intcomma(then), ask.last_year.label) if then is not None else '', kind=kind)
     stat.leads = leads
     return stat
+
+
+# ---------------------------------------------------------------------------
+# A count split one way: the first Overview chart, and Explore
+# ---------------------------------------------------------------------------
+
+#: A place with no building on file.
+NO_BUILDING = 'No place given'
+#: A split's group for an event with no service, and for one no client category answers for.
+NOTHING_BOOKED = 'Nothing booked'
+NO_CATEGORY = 'No category'
+#: What the foot of a tab that offers every count says about the ones that aren't service value.
+MORE_NOTES = (
+    "Full price is service value with one-off charges, sub-rentals, LNL's fee on them and LNL's own gear rented out. "
+    "Charged is what an event's prices charge its client: for an SGA-funded event only its one-off charges and "
+    "sub-rentals, for any other its full price. Not charged is the difference. All three are worked out from prices, "
+    "never from bills, as the SGA-funded work report does.",
+    "Crew-hours are the hours typed in for each event, less any row far longer than its event. An event with none in "
+    "adds nothing, so they are a floor.",
+    "A client category is the one that says who an event counts as being for: the one set on the event, or else its "
+    "client's. An event placed by the LNL's own box or by a Workday fund has none.",
+)
+
+
+def building_of(item):
+    """The name of the building an event is in, or ``NO_BUILDING``."""
+    location = item.event.location
+    return location.building.name if location is not None and location.building is not None else NO_BUILDING
+
+
+def whole_hours(hours):
+    """Hours rounded to a whole number, as the charts and reports show them."""
+    return int(Decimal(hours).quantize(Decimal('1')))
+
+
+@dataclass(frozen=True)
+class Split:
+    """How a count is split. ``parts`` takes a show, what is counted and the ``Ask``, and gives the show's groups
+    as ``(label, figure, color or None)``. A split whose groups overlap (one event books several services) is drawn as
+    lines, never stacked, because a stack would add up to more than there was. Service value is the exception: it is
+    shared out among the services, so it adds up (``Counting.in_services``).
+
+    What a split reads, the tab's ``load`` loads: what a show ``booked``, anything ``related`` to its event, and the
+    client ``categories``' names (``Ask.categories``)."""
+    label: str
+    parts: Callable
+    overlaps: bool = False
+    booked: bool = False
+    related: tuple = ()
+    categories: bool = False
+
+    @property
+    def words(self):
+        """Its label inside a sentence: lower case, but for one that opens with initials (SGA)."""
+        return self.label if self.label[:2].isupper() else self.label.lower()
+
+
+def _by_kind(item, counting, ask):
+    kind = item.event.kind  # every event has one
+    return [(kind.name, counting.of(item), PURPLE if kind.purpose == EventKind.Purpose.FILM else None)]
+
+
+def _by_client_type(item, counting, ask):
+    unknown = item.client_type == ClientType.UNKNOWN
+    return [(client_group(item), counting.of(item), GRAY if unknown else None)]
+
+
+def _by_service(item, counting, ask):
+    names = sorted(item.booked)
+    if counting.in_services:
+        # With no service an event has no value, so by value it is in no group: a series that is always zero.
+        fee = [(RENTAL_FEE, item.rental_fee, None)] if counting.rental_fee and item.rental_fee else []
+        return [(name, item.value_in(name), None) for name in names] + fee
+    if not names:
+        return [(NOTHING_BOOKED, counting.of(item), GRAY)]
+    return [(name, counting.of(item), None) for name in names]
+
+
+def _by_building(item, counting, ask):
+    name = building_of(item)  # as recorded, misspellings and all
+    return [(name, counting.of(item), GRAY if name == NO_BUILDING else None)]
+
+
+def _by_funding(item, counting, ask):
+    return [(dict(FUNDING.options)['funded' if item.is_sga_funded else 'other'], counting.of(item), None)]
+
+
+def _by_category(item, counting, ask):
+    """By the client category finance's rule went by (``Work.category``), never the client's own read here."""
+    name = ask.categories.get(item.category)
+    return [(name or NO_CATEGORY, counting.of(item), None if name else GRAY)]
+
+
+SPLITS = {
+    'kind': Split('Kind of event', _by_kind),
+    'client': Split('Client type', _by_client_type),
+    'service': Split('Service', _by_service, overlaps=True, booked=True),
+    'building': Split('Building', _by_building, related=('location__building',)),
+    'funding': Split('SGA-funded or not', _by_funding),
+    'category': Split('Client category', _by_category, categories=True),
+}
+
+
+def _add_up(ask, work, column, split, counting, width):
+    """Each group's figure in each of ``width`` columns, its color, and its total over them all."""
+    figures, colors, totals = defaultdict(lambda: [counting.zero] * width), {}, Counter()
+    for item in work:
+        index = column(item)
+        if index is None:
+            continue
+        for label, figure, color in split.parts(item, counting, ask):
+            figures[label][index] += figure
+            totals[label] += figure
+            colors[label] = color
+    return figures, colors, totals
+
+
+def _other(ask, work, column, split, counting, figures, rest, overlaps):
+    """The groups too small to name (``rest``), added up as one figure for each column."""
+    width = len(figures[rest[0]])
+    if not overlaps:
+        return [sum((figures[label][index] for label in rest), counting.zero) for index in range(width)]
+    # An event under two of the groups being added up is still one event.
+    other = [counting.zero] * width
+    for item in work:
+        index = column(item)
+        if index is not None and any(part[0] in rest for part in split.parts(item, counting, ask)):
+            other[index] += counting.of(item)
+    return other
+
+
+def _shown(counting, data):
+    """A column's figures as the chart shows them: crew-hours whole, anything else as counted."""
+    return [whole_hours(figure) for figure in data] if counting.hours else data
+
+
+def _notes(counting, split, per, overlaps, coming, later):
+    """The line under a count split one way: what it counts, and what a reader could otherwise take wrongly."""
+    notes = ['%s, by %s.' % (counting.covers, split.words)]
+    if counting.note:
+        notes.append(counting.note)
+    if overlaps:
+        notes.append('An event counts under each service it booked.')
+    if coming:
+        notes.append('Booked is confirmed and still to come.')
+    if later:
+        notes.append('%s after this fiscal year left out.' % plural(later, 'event', 'events'))
+    if per == 'month':
+        notes.append('A month still to come has a column only when something is booked in it.')
+    if per == 'term':
+        notes.append('Each term is whole, in the fiscal year its classes start in, so a few days of July count in the '
+                     'E-Term before, and those of the first year shown are left out.')
+    return ' '.join(notes)
+
+
+def over_columns(work, ask, key, counting, split, coming=(), later=0):
+    """What ``counting`` comes to in each term, fiscal year or month, split one way: the answer of the first Overview chart
+    and of Explore's, by the chart's ``key``. ``coming`` is series of events still to come, to stand beside what was held,
+    and ``later`` how many of those fall in no column."""
+    overlaps = split.overlaps and not counting.in_services
+    labels, spans, column = columns(ask)
+    figures, colors, totals = _add_up(ask, work, column, split, counting, len(labels))
+
+    ranked = sorted(figures, key=lambda label: (-totals[label], label))
+    coming = list(coming)
+    most = MOST - len(coming)
+    kept, rest, colors = picked(ask, key, ranked, most, colors)
+    series = [Series(label, _shown(counting, figures[label]), colors[label]) for label in kept]
+    if rest:
+        other = _other(ask, work, column, split, counting, figures, rest, overlaps)
+        series.append(Series(OTHER, _shown(counting, other), colors[OTHER]))
+    if overlaps:
+        # A line of what was held stops at today. Running on to a term still to come, it would fall to nothing there.
+        for each in series:
+            each.data = [None if index < len(spans) and spans[index][0] > ask.today else figure
+                         for index, figure in enumerate(each.data)]
+    series += coming
+    held = Counter()  # what each column's events come to, which a group that overlaps others is a share of
+    for item in work if overlaps else ():
+        if column(item) is not None:
+            held[labels[column(item)]] += counting.of(item)
+    booked = {each.label for each in coming}  # not held yet, so no part of the events held
+    labels = drop_empty_no_term(ask, labels, series)
+    return Answer(labels, series, PER.words(ask), counting.unit, LINES if overlaps else STACKED,
+                  _notes(counting, split, PER.of(ask), overlaps, coming, later),
+                  title='%s by %s' % (counting.label, PER.words(ask).lower()), muted=(NO_TERM,), spans=spans,
+                  parts=((split.label, with_other(ranked, most)),),
+                  whole=(lambda name, label: None if name in booked else held[label]) if overlaps else None,
+                  whole_words='the events held then' if counting.unit == COUNT and not counting.hours
+                  else 'what the events held then come to')

@@ -31,6 +31,8 @@
                 {{ queue_count }}
             </div>
             <div class="lnl-stat-sub" id="fin-queue-total">{{ queue_total|money }} in the queue</div>
+            {# A fiscal year is picked and lines wait in the others: said here, or a short queue reads as nearly done. #}
+            {% if other_years %}<div class="lnl-stat-sub"><a href="{{ all_years_url }}">{{ other_years }} more in other fiscal years</a></div>{% endif %}
         </div>
 
         {% if can_edit %}
@@ -510,7 +512,11 @@
             {% endif %}
         </div>
     {% empty %}
-        <p class="lnl-empty-state">Queue is clear. Every imported Workday line is settled.</p>
+        {% if other_years %}
+            <p class="lnl-empty-state">Nothing to settle in this fiscal year. {{ other_years }} line{{ other_years|pluralize }} wait{{ other_years|pluralize:"s," }} in other fiscal years. <a href="{{ all_years_url }}">Show all years</a></p>
+        {% else %}
+            <p class="lnl-empty-state">Queue is clear. Every imported Workday line is settled.</p>
+        {% endif %}
     {% endfor %}
 
     {% comment %}

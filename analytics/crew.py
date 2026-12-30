@@ -30,7 +30,8 @@ from members.models import Trainee, Training
 from projection.models import PitInstance
 
 from .charts import (COLORS, COUNT, GRAY, HEAT, LINES, MONEY, MOST, NO_TERM, PER, SHADES, STACKED, YEARS, Answer, Chart, Choice,
-                     Series, columns, day_of, drop_empty_no_term, during, is_narrowed, narrowing, picked, tile, with_other,
+                     Series, columns, day_of, drop_empty_no_term, during, is_narrowed, narrowing, picked, tile, whole_hours,
+                     with_other,
                      year_labels, year_spans)
 from .models import HourValue, MemberCount
 
@@ -278,11 +279,6 @@ def _not_narrowed(ask):
     return ' Every event counts, whatever the menus at the top leave out.' if is_narrowed(ask) else ''
 
 
-def whole_hours(hours):
-    """Hours rounded to a whole number, as the charts and reports show them."""
-    return int(Decimal(hours).quantize(Decimal('1')))
-
-
 def by_term(crew, ask):
     """Crew-hours in each term or fiscal year by department, how many people worked, or what the hours are worth."""
     labels, spans, column = columns(ask)
@@ -295,7 +291,7 @@ def by_term(crew, ask):
     elif COUNTED.of(ask) == 'people':
         series = _people_series(crew, column, len(labels))
         covers = ('People with hours or a check-in. Someone who worked in two %s counts in both.'
-                  % ('years' if PER.of(ask) == 'year' else 'terms'))
+                  % {'year': 'years', 'month': 'months'}.get(PER.of(ask), 'terms'))
     else:
         series, parts = _department_series(ask, crew, column, len(labels))
         covers = 'Hours worked, by department. General is hours under none.' + no_hours(crew, ask)
@@ -409,6 +405,13 @@ def covered(crew, ask):
                       'Events held, of kinds that need crew. None is one with nobody down as crew chief.', 'No events')
 
 
+def hours_in(crew, ask):
+    """How many events that needed crew have anybody's hours in: how far the crew-hours here can be trusted."""
+    return _yes_or_no([(day, worked) for day, _, worked in crew.held], ask, 'Hours in', 'No hours in',
+                      'Events held, of kinds that need crew. Hours in is at least one person with hours typed in.',
+                      'No events')
+
+
 def written(crew, ask):
     """How many of the reports crew chiefs owed are written."""
     return _yes_or_no(crew.duties, ask, 'Written', 'Missing',
@@ -494,6 +497,7 @@ CHARTS = (
     Chart('newcomers', 'New people', newcomers, all_years=True, events=False),
     Chart('members', 'Members', members, lambda ask: [PER.select(ask)], all_years=True, events=False),
     Chart('chiefs', 'Events with a crew chief', covered, all_years=True),
+    Chart('hours-in', 'Events with hours in', hours_in, all_years=True),
     Chart('trainings', 'Trainings', trainings, lambda ask: [TRAINED.select(ask)], all_years=True, events=False),
     Chart('training', 'Projectionist training', training, all_years=True, events=False),
     Chart('reports', 'Crew chief reports', written, all_years=True),

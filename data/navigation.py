@@ -380,7 +380,7 @@ AREAS = [
     ]),
     # Its own area, not a finance tab, so someone can be given the charts without being given the books.
     Area('analytics', 'Analytics', paths=('/db/analytics/',), carry=(
-        'years', 'upto', 'fee', 'building', 'funding', 'type', 'kind', 'service', 'client', 'projection'), tabs=[
+        'years', 'upto', 'fee', 'building', 'funding', 'type', 'kind', 'service', 'item', 'client', 'projection'), tabs=[
         Tab('Overview', 'analytics:charts', 'analytics.view_analytics'),
         Tab('Timing', 'analytics:timing', 'analytics.view_analytics'),
         Tab('Clients', 'analytics:clients', 'analytics.view_analytics'),
@@ -388,6 +388,7 @@ AREAS = [
         Tab('Money', 'analytics:money', 'analytics.view_analytics',
             paths=('/db/analytics/money/', '/db/analytics/charges/')),
         Tab('Crew', 'analytics:crew', 'analytics.view_analytics'),
+        Tab('Explore', 'analytics:explore', 'analytics.view_analytics'),
         # Two of them were finance's, and whoever reads those may still read these two.
         Tab('Reports', 'analytics:reports', ('analytics.view_analytics', 'finance.view_subledger'),
             paths=('/db/analytics/reports/',)),

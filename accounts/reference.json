@@ -233,6 +233,7 @@
      "analytics.delete_milestone",
      "analytics.edit_analytics",
      "analytics.view_analytics",
+     "analytics.view_people",
      "analytics.view_chargekind",
      "analytics.view_chargerule",
      "analytics.view_equipmenttype",

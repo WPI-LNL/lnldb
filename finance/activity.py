@@ -446,6 +446,11 @@ class Work:
     def is_external(self):
         return self._answer.external
 
+    @property
+    def category(self):
+        """ The id of the client category that says who it was for, or ``None`` when none does. """
+        return self._answer.category
+
     @cached_property
     def booked(self):
         """
@@ -455,6 +460,17 @@ class Work:
         """
         extras = (_legacy_extras(self.event) if not hasattr(self.event, 'pricelist_id') else self.event.priced_extras)
         return {item.category.name for item, *_ in (*self.event.priced_services, *extras)}
+
+    @cached_property
+    def items(self):
+        """
+        The services and extras the show booked, each keyed as a :class:`Line`
+        is: ``('service', pk)`` or ``('extra', pk)``. Loaded with ``booked``,
+        so it costs nothing ``booked`` doesn't.
+        """
+        extras = (_legacy_extras(self.event) if not hasattr(self.event, 'pricelist_id') else self.event.priced_extras)
+        return ({(Line.SERVICE, item.pk) for item, *_ in self.event.priced_services}
+                | {(Line.EXTRA, item.pk) for item, *_ in extras})
 
     @cached_property
     def rental_items(self):
@@ -624,12 +640,12 @@ def load_any(filters=(), booked=False, clients=True):
     return [Work(event, None, None) for event in shows]
 
 
-def load_coming(states, today=None, related=(), priced=True, filters=()):
+def load_coming(states, today=None, related=(), priced=True, filters=(), costs=False):
     """
     Every show still to come in one of these ``states``, as :func:`load_work`
     gives the ones that have started. They are bookings and not work done, so
     a reader has to show them apart. Hired gear and one-off charges are left
-    out, and nothing says what was billed.
+    out unless ``costs`` asks for them, and nothing says what was billed.
     """
     today = today or timezone.localdate()
     starts = (Q(datetime_start__gt=timezone.now()) if today == timezone.localdate()
@@ -637,7 +653,7 @@ def load_coming(states, today=None, related=(), priced=True, filters=()):
     book = PriceBook() if priced else None
     shows = [event for event in priced_shows(starts, Q(state__in=states, costs_billed=False, kind__counts_in_stats=True),
                                              *filters, related=('billing_org', *related), priced=priced,
-                                             costs=False)
+                                             costs=costs)
              if isinstance(event, Event2019)]
     _load_clients(shows)
     out = [Work(event, _lines_2019(event, book) if priced else None, None) for event in shows]

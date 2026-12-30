@@ -40,7 +40,9 @@ class AccessTests(PageShows, ViewTestCase):
         yield reverse('analytics:workbook'), {}, {SEE}
         for slug, listed in REPORTS.items():
             for params in ({}, {'format': 'csv'}):
-                yield reverse('analytics:report', args=[slug]), params, {SEE, BOOKS} if listed.books else {SEE}
+                # One that asks for a permission of its own opens for no single permission.
+                alone = set() if listed.permission else {SEE, BOOKS} if listed.books else {SEE}
+                yield reverse('analytics:report', args=[slug]), params, alone
         yield reverse('analytics:charges'), {}, {EDIT}
         yield self.charge, {}, {EDIT}
         for model, name in (('milestone', 'milestone'), ('chargekind', 'chargekind'), ('equipmenttype', 'equipmenttype'),

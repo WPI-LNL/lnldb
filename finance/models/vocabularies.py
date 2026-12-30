@@ -277,8 +277,10 @@ def held(event, relation):
 
 #: What sort of client an event is for: the ``group`` finance sums by (a
 #: :class:`ClientType`), whether it is an outside client, which finance counts
-#: with the departments, and in words where the answer came from.
-ClientAnswer = namedtuple('ClientAnswer', 'group external source')
+#: with the departments, and in words where the answer came from. ``category``
+#: is the id of the client category that answered, the event's own or its
+#: payer's, or ``None`` when the LNL's own box or a Workday fund did.
+ClientAnswer = namedtuple('ClientAnswer', 'group external source category', defaults=(None,))
 
 
 def _counts_as(category_id):
@@ -299,7 +301,7 @@ def _category_answer(category_id, source):
     if not counts_as:
         return None
     external = counts_as == 'external'  # ClientCategory.CountsAs.EXTERNAL, the one ClientType has no word for
-    return ClientAnswer(ClientType.DEPARTMENT if external else ClientType(counts_as), external, source)
+    return ClientAnswer(ClientType.DEPARTMENT if external else ClientType(counts_as), external, source, category_id)
 
 
 def _org_answer(org, event_fund=None):

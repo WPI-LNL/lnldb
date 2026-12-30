@@ -10,7 +10,7 @@ from decimal import Decimal
 from django.utils.functional import cached_property
 
 from events.models import Category, Discount, Fee, Pricelist, ServicePrice
-from finance.activity import DISCOUNT, FEE as FEES
+from finance.activity import DISCOUNT, FEE as FEES, Line
 from finance.models import ZERO, dollars, fiscal_year_for
 from finance.reports import Column, short_year
 
@@ -25,6 +25,8 @@ EXTRAS = 'Extras'
 #: What the discount from before price lists had any is called. It is a rule in code and has no name on file.
 ORIGINAL = 'Original 15% discount'
 #: What *Fees and discounts* counts.
+#: Which of a category's things Services booked counts.
+BOOKED = Choice('booked-of', 'Show', (('services', 'Services'), ('extras', 'Extras')))
 CHANGED = Choice('changed', 'Count', (('events', 'Events'), ('dollars', 'Dollars')))
 #: What the foot of the tab says.
 NOTES = (
@@ -103,13 +105,17 @@ def made_of(loaded, ask):
 
 
 def booked(loaded, ask):
-    """How many events booked each service of one category, by term or year. Lines, because an event can book several."""
+    """How many events booked each service of one category, or each extra of it, by term or year. Lines, because an event
+    can book several."""
     category = _category(loaded, ask, 'booked')
+    extras = BOOKED.of(ask) == 'extras'
+    kind, things = (Line.EXTRA, 'extra') if extras else (Line.SERVICE, 'service')
     labels, spans, column = columns(ask)
     width, using, whole = len(labels), {}, Counter()
     for item in loaded.work:
         index = column(item)
-        names = {line.item.longname for line in item.lines if line.kind == line.SERVICE and line.item.category_id == category}
+        names = {line.item.name if extras else line.item.longname for line in item.lines
+                 if line.kind == kind and line.item.category_id == category}
         if index is None or not names:
             continue
         whole[index] += 1
@@ -126,8 +132,8 @@ def booked(loaded, ask):
     name = loaded.categories.get(category, '')
     labels = drop_empty_no_term(ask, labels, series)
     return Answer(labels, series, PER.words(ask), shape=LINES, muted=(NO_TERM,), spans=spans, empty='Nothing booked',
-                  parts=(('Service', with_other(ranked)),),
-                  covers='Events that booked each %s service. One that booked several counts under each.' % name,
+                  parts=((things.capitalize(), with_other(ranked)),),
+                  covers='Events that booked each %s %s. One that booked several counts under each.' % (name, things),
                   whole=lambda _, label: held[label], whole_words='the events that booked any of them then')
 
 
@@ -183,7 +189,7 @@ def across_lists(loaded, ask):
 CHARTS = (
     Chart('made-of', 'What the value is made of', made_of, lambda ask: [FEE.select(ask)], all_years=True),
     Chart('adjusted', 'Fees and discounts', adjusted, lambda ask: [CHANGED.select(ask)], all_years=True),
-    Chart('booked', 'Services booked', booked, lambda ask: [_category_select(ask, 'booked'), PER.select(ask)], wide=True,
+    Chart('booked', 'Services booked', booked, lambda ask: [_category_select(ask, 'booked'), BOOKED.select(ask), PER.select(ask)], wide=True,
           all_years=True),
     Chart('prices', 'Prices across lists', across_lists, lambda ask: [_category_select(ask, 'prices')], wide=True),
 )

@@ -1,20 +1,19 @@
 """The Overview tab: how many events, one term against another, what people book and who LNL works for."""
-from collections import Counter, defaultdict
-from dataclasses import dataclass
-from typing import Callable
+from collections import Counter
 
 from events import terms
-from events.models import EventKind
 from events.states import UNDECIDED, State
 from finance import activity
 from finance.models import ZERO, ClientType, dollars
 from finance.reports import Column, plural
 
 from . import charts
-from .charts import (BARS, CLIENTS, COLORS, COUNT, COUNTED_NOTE, COUNTS, EVENTS, FEE, GRAY, LINES, MONEY, MOST, NO_CLIENT, NO_TERM, NOTHING,
-                     OTHER, PER, PURPLE, RENTAL_FEE, STACKED, VALUE_NOTES, YEAR_BEFORE, YEARS, Answer, Chart, Choice, Select,
-                     Series, Switch, client_group, columns, counting_for, drop_empty_no_term, during, none_seen,
-                     picked, served, started_terms, tile, with_other)
+from .charts import (BARS, CLIENTS, COLORS, COUNTED_NOTE, COUNTS, EVENTS, FEE, GRAY, LINES, MONEY, MORE_NOTES, NO_CLIENT,
+                     NOTHING, PER, SPLITS, VALUE_NOTES, YEAR_BEFORE, YEARS, Answer, Chart, Choice, Select, Series, Switch,
+                     columns, counting_for, during, none_seen, over_columns, served, started_terms, tile)
+# What the first chart is split by moved to charts.py for Explore to share. Its tests still name these three here.
+from .charts import NOTHING_BOOKED, Split, _by_service  # noqa: F401
+from .crew import hours_on
 
 TITLE = 'Overview'
 #: What the foot of the tab says.
@@ -22,54 +21,15 @@ NOTES = (
     *VALUE_NOTES,
     "An SGA-funded event counts at its full service value, though nobody is charged for it, so service value is not what "
     "was billed or paid.",
+    *MORE_NOTES,
     COUNTED_NOTE,
 )
 #: How many clients "Who we work for" names.
 TOP_CLIENTS = 10
-#: The first chart's group for an event with no service.
-NOTHING_BOOKED = 'Nothing booked'
 #: The steps either side of a term's weeks.
 BEFORE_CLASSES, AFTER_CLASSES = 'Before classes', 'After classes'
 
 
-@dataclass(frozen=True)
-class Split:
-    """How the first chart is split. ``parts`` gives a show's groups as ``(label, figure, color or None)``. A split whose
-    groups overlap when events are counted (one event books several services) is drawn as lines, never stacked, because
-    a stack would add up to more events than there were. A split that reads what a show ``booked`` says so, and
-    the older shows are loaded with it (``load``)."""
-    label: str
-    parts: Callable
-    overlaps: bool = False
-    booked: bool = False
-
-
-def _by_kind(item, counting):
-    kind = item.event.kind  # every event has one
-    return [(kind.name, counting.of(item), PURPLE if kind.purpose == EventKind.Purpose.FILM else None)]
-
-
-def _by_client_type(item, counting):
-    unknown = item.client_type == ClientType.UNKNOWN
-    return [(client_group(item), counting.of(item), GRAY if unknown else None)]
-
-
-def _by_service(item, counting):
-    names = sorted(item.booked)
-    if counting.unit == MONEY:
-        # With no service an event has no value, so by value it is in no group: a series that is always zero.
-        fee = [(RENTAL_FEE, item.rental_fee, None)] if counting.rental_fee and item.rental_fee else []
-        return [(name, item.value_in(name), None) for name in names] + fee
-    if not names:
-        return [(NOTHING_BOOKED, counting.of(item), GRAY)]
-    return [(name, 1, None) for name in names]
-
-
-SPLITS = {
-    'kind': Split('Kind of event', _by_kind),
-    'client': Split('Client type', _by_client_type),
-    'service': Split('Service', _by_service, overlaps=True, booked=True),
-}
 COUNTED = Choice('count', 'Count', tuple((key, row.label) for key, row in COUNTS.items()))
 SPLIT = Choice('split', 'Split by', tuple((key, row.label) for key, row in SPLITS.items()))
 #: What the first chart shows of events still to come, apart from the ones held.
@@ -79,32 +39,14 @@ COMING = Choice('coming', 'Still to come', (('booked', 'Booked'), ('all', 'Booke
 STAGES = {'Booked': ((State.CONFIRMED,), '--lnl-chart-booked'), 'Not confirmed yet': (UNDECIDED, '--lnl-chart-unsure')}
 
 
-def _add_up(work, column, split, counting, width):
-    """Each group's figure in each of ``width`` columns, its color, and its total over them all."""
-    figures, colors, totals = defaultdict(lambda: [counting.zero] * width), {}, Counter()
-    for item in work:
-        index = column(item)
-        if index is None:
-            continue
-        for label, figure, color in split.parts(item, counting):
-            figures[label][index] += figure
-            totals[label] += figure
-            colors[label] = color
-    return figures, colors, totals
-
-
-def _other(work, column, split, counting, figures, rest, overlaps):
-    """The groups too small to name (``rest``), added up as one figure for each column."""
-    width = len(figures[rest[0]])
-    if not overlaps:
-        return [sum((figures[label][index] for label in rest), counting.zero) for index in range(width)]
-    # An event under two of the groups being added up is still one event.
-    other = [0] * width
-    for item in work:
-        index = column(item)
-        if index is not None and any(part[0] in rest for part in split.parts(item, counting)):
-            other[index] += 1
-    return other
+def over_time(work, ask):
+    """Events by term: what LNL did in each term, fiscal year or month, counted or priced, split one way, with the events
+    still to come beside them."""
+    counting, split = counting_for(ask, COUNTED.of(ask)), SPLITS[SPLIT.of(ask)]
+    labels, _, column = columns(ask)
+    coming = _to_come(ask, column, counting, len(labels))
+    later = sum(1 for shows in ask.coming.values() for item in shows if column(item) is None)
+    return over_columns(work, ask, 'over-time', counting, split, coming, later)
 
 
 def _to_come(ask, column, counting, width):
@@ -120,53 +62,6 @@ def _to_come(ask, column, counting, width):
         if any(data):
             found.append(Series(stage, data, STAGES[stage][1]))
     return found
-
-
-def _notes(counting, split, per, overlaps, coming, later):
-    """The line under the first chart: what it counts, and what a reader could otherwise take wrongly."""
-    notes = ['%s, by %s.' % (counting.covers, split.label.lower())]
-    if overlaps:
-        notes.append('An event counts under each service it booked.')
-    if coming:
-        notes.append('Booked is confirmed and still to come.')
-    if later:
-        notes.append('%s after this fiscal year left out.' % plural(later, 'event', 'events'))
-    if per == 'term':
-        notes.append('Each term is whole, in the fiscal year its classes start in, so a few days of July count in the '
-                     'E-Term before, and those of the first year shown are left out.')
-    return ' '.join(notes)
-
-
-def over_time(work, ask):
-    """Events by term: what LNL did in each term or fiscal year, counted or priced, split one way."""
-    counting, split = counting_for(ask, COUNTED.of(ask)), SPLITS[SPLIT.of(ask)]
-    overlaps = split.overlaps and counting.unit == COUNT
-    labels, spans, column = columns(ask)
-    figures, colors, totals = _add_up(work, column, split, counting, len(labels))
-
-    ranked = sorted(figures, key=lambda label: (-totals[label], label))
-    coming = _to_come(ask, column, counting, len(labels))
-    later = sum(1 for shows in ask.coming.values() for item in shows if column(item) is None)
-    most = MOST - len(coming)
-    kept, rest, colors = picked(ask, 'over-time', ranked, most, colors)
-    series = [Series(label, figures[label], colors[label]) for label in kept]
-    if rest:
-        series.append(Series(OTHER, _other(work, column, split, counting, figures, rest, overlaps), colors[OTHER]))
-    if overlaps:
-        # A line of what was held stops at today. Running on to a term still to come, it would fall to nothing there.
-        for each in series:
-            each.data = [None if index < len(spans) and spans[index][0] > ask.today else figure
-                         for index, figure in enumerate(each.data)]
-    series += coming
-    held = Counter(labels[index] for index in map(column, work) if index is not None) if overlaps else None
-    booked = {each.label for each in coming}  # not held yet, so no part of the events held
-    labels = drop_empty_no_term(ask, labels, series)
-    return Answer(labels, series, PER.words(ask), counting.unit, LINES if overlaps else STACKED,
-                  _notes(counting, split, PER.of(ask), overlaps, coming, later),
-                  title='%s by %s' % (counting.label, PER.words(ask).lower()), muted=(NO_TERM,), spans=spans,
-                  parts=((split.label, with_other(ranked, most)),),
-                  whole=(lambda name, label: None if name in booked else held[label]) if overlaps else None,
-                  whole_words='the events held then')
 
 
 def this_term(work, ask):
@@ -290,14 +185,21 @@ def selects(ask):
 
 def load(ask):
     """The shows, and which of this year's this reader may see the client of. The older ones have their prices only when
-    the first chart counts money, and what they booked only when it is split by it."""
-    priced = COUNTS[COUNTED.of(ask)].unit == MONEY
-    work = charts.load(ask, priced=priced, booked=SPLITS[SPLIT.of(ask)].booked,
+    the first chart counts money, and what they booked only when it is split by it. One-off charges and hired gear, the
+    crew's hours and the client categories' names are read only when the first chart's count or split says it reads them."""
+    count, split = COUNTS[COUNTED.of(ask)], SPLITS[SPLIT.of(ask)]
+    priced = count.unit == MONEY
+    work = charts.load(ask, priced=priced, booked=split.booked, related=split.related, costs=count.costs,
                        followed=[term for term in (ask.term, ask.compared) if term is not None])
+    if count.hours:
+        ask.hours = hours_on(work)
+    if split.categories:
+        ask.categories = charts.client_categories()
     stages = {'booked': ['Booked'], 'all': list(STAGES), 'none': []}[COMING.of(ask)]
     # A year that is over has nothing still to come.
     stages = [] if ask.past else stages
-    coming = charts.load_coming(ask, [state for stage in stages for state in STAGES[stage][0]], priced) if stages else []
+    coming = (charts.load_coming(ask, [state for stage in stages for state in STAGES[stage][0]], priced, count.costs)
+              if stages else [])
     ask.coming = {stage: [item for item in coming if item.event.state in STAGES[stage][0]] for stage in stages}
     charts.find_visible(ask, during(work, ask.this_year))
     return work

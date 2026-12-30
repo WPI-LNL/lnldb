@@ -82,6 +82,12 @@ class TooLongIdTests(FinanceViewTestCase):
 
 class QueueTotalTests(FinanceViewTestCase):
 
+    def test_a_year_with_nothing_waiting_anywhere_is_clear_as_before(self):
+        self.grant('view_subledger')
+        page = self.client.get(reverse('finance:queue'), {'fy': '2027'})
+        self.assertContains(page, 'Queue is clear. Every imported Workday line is settled.')
+        self.assertNotContains(page, 'other fiscal years')
+
     def test_the_total_and_count_take_in_every_page(self):
         self.grant('view_subledger')
         for index in range(27):
@@ -89,6 +95,39 @@ class QueueTotalTests(FinanceViewTestCase):
         page = self.client.get(reverse('finance:queue'), {'fy': 'all'})
         self.assertEqual(len(page.context['rows']), 25)
         self.assertEqual((page.context['queue_count'], page.context['queue_total']), (27, Decimal('270.00')))
+
+
+class OtherYearsTests(FinanceViewTestCase):
+    """With a fiscal year picked, the Queue says how many lines wait in the others."""
+
+    def setUp(self):
+        super().setUp()
+        self.grant('view_subledger')
+        self.make_txn(op='OT-A', date=datetime.date(2024, 9, 15))  # FY25
+        self.make_txn(op='OT-B', date=datetime.date(2025, 9, 15))  # FY26
+        self.make_txn(op='OT-C', date=datetime.date(2025, 10, 15))
+
+    def test_an_empty_year_says_how_many_wait_in_the_others_and_links_to_them(self):
+        page = self.client.get(reverse('finance:queue'), {'fy': '2027'})
+        self.assertEqual((page.context['queue_count'], page.context['other_years']), (0, 3))
+        self.assertContains(page, 'Nothing to settle in this fiscal year. 3 lines wait in other fiscal years.')
+        self.assertContains(page, 'href="?fy=all&amp;partition=all"')
+        self.assertNotContains(page, 'Queue is clear')
+
+    def test_a_year_with_lines_says_so_near_the_top(self):
+        page = self.client.get(reverse('finance:queue'), {'fy': '2026'})
+        self.assertEqual((page.context['queue_count'], page.context['other_years']), (2, 1))
+        self.assertContains(page, '1 more in other fiscal years')
+
+    def test_lines_on_the_other_side_are_not_counted(self):
+        page = self.client.get(reverse('finance:queue'), {'fy': '2027', 'partition': 'projection'})
+        self.assertEqual(page.context['other_years'], 0)
+        self.assertContains(page, 'Queue is clear. Every imported Workday line is settled.')
+
+    def test_all_years_says_nothing_new(self):
+        page = self.client.get(reverse('finance:queue'), {'fy': 'all'})
+        self.assertEqual(page.context['other_years'], 0)
+        self.assertNotContains(page, 'other fiscal years')
 
 
 class SavedWithoutSettlingTests(FinanceViewTestCase):

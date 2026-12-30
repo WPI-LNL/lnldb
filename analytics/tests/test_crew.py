@@ -161,6 +161,13 @@ class CrewTests(Shows, TestCase):
         figures = self.figures(self.answer('chiefs'))
         self.assertEqual(figures['Had a crew chief'][1:], [1, 1])
         self.assertGreaterEqual(figures['Had none'][2], 1)
+        # The same events, by whether anybody's hours are in.
+        Hours.objects.create(event=events[1], user=self.ada, hours=Decimal('3'))
+        hours_in = self.figures(self.answer('hours-in'))
+        self.assertEqual([hours_in['Hours in'][index] + hours_in['No hours in'][index] for index in range(3)],
+                         [figures['Had a crew chief'][index] + figures['Had none'][index] for index in range(3)])
+        self.assertGreaterEqual(hours_in['Hours in'][2], 1)
+        self.assertGreaterEqual(hours_in['No hours in'][1], 1)
         self.assertEqual(self.figures(self.answer('newcomers'))['Crew chief for the first time'], [0, 1, 0])
 
     def test_a_chart_reads_only_what_it_draws_and_the_page_reads_each_part_once(self):

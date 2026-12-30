@@ -26,7 +26,7 @@ from events.models import BaseEvent
 from finance.billing import (bill_closed, bill_covered, bills_paid_from, mark_paid_on_settling, payment_offer,
                              unpay_uncovered)
 from finance.calculators import latest_bill
-from finance.filters import back_to, filter_context, get_filter_state
+from finance.filters import FilterState, back_to, filter_context, get_filter_state
 from finance.checks import (OverrideForm, acknowledge, checks_payload, note_override, overrides_for,
                             record_overrides, saved_past, stopped_page, take_checks, trip, unique_checks)
 from finance.encumbrances import (charged_to, credit_spent_since, draw_from_encumbrance, draw_message, draw_po_line,
@@ -90,6 +90,13 @@ def queue(request):
     unreconciled = list(
         state.apply_to_workday(WorkdayTransaction.objects.unreconciled())
         .order_by('-accounting_date', '-pk'))
+
+    # With one fiscal year picked, how many lines wait in the others on the same side, so a short or empty queue isn't
+    # read as nothing left to settle. One count.
+    other_years = 0
+    if state.fiscal_year:
+        other_years = (FilterState(None, state.partition).apply_to_workday(WorkdayTransaction.objects.unreconciled())
+                       .count() - len(unreconciled))
 
     paginator = Paginator(unreconciled, QUEUE_PAGE)
     page = paginator.get_page(request.GET.get('page'))
@@ -167,6 +174,8 @@ def queue(request):
         'rows': rows,
         'page_obj': page,
         'queue_count': paginator.count,
+        'other_years': other_years,
+        'all_years_url': state.url_with(fiscal_year=None),
         # The same figure as the dashboard's; see the note in views/dashboard.py.
         'queue_total': sum((abs(t.net_amount) for t in unreconciled), Decimal('0.00')),
         'autofilled_count': filled,

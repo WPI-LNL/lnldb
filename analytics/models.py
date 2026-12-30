@@ -27,6 +27,7 @@ class Analytics(models.Model):
         permissions = (
             ('view_analytics', 'See analytics'),
             ('edit_analytics', 'Say what charges on events were for'),
+            ('view_people', 'See analytics by person'),
         )
 
 

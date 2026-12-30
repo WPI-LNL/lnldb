@@ -6,6 +6,7 @@ from django.contrib import admin
 from finance.admin import KeptCopyAdmin
 from helpers.admin import KeepsPurposeMixin, VersionAdmin
 
+from .reports import REPORTS
 from .models import ChargeKind, ChargeRule, EquipmentType, HourValue, KeptReport, MemberCount, Milestone
 
 
@@ -74,7 +75,15 @@ class ChargeRuleAdmin(VersionAdmin):
         return words_of(rule.event_pattern, None)
 
 
-admin.site.register(KeptReport, KeptCopyAdmin)
+@admin.register(KeptReport)
+class KeptReportAdmin(KeptCopyAdmin):
+    """Kept copies of analytics' reports. A copy of a report that asks for a permission of its own (the People report)
+    is listed only for somebody who holds it, as on the site."""
+
+    def get_queryset(self, request):
+        closed = [slug for slug, listed in REPORTS.items()
+                  if listed.permission and not request.user.has_perm(listed.permission)]
+        return super().get_queryset(request).exclude(slug__in=closed)
 
 
 @admin.register(HourValue)

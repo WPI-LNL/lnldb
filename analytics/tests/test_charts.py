@@ -10,14 +10,17 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
-from analytics import charts, overview
+from analytics import charts, overview, reports
 from analytics.charts import GRAY, PURPLE
 from analytics.overview import CHARTS
 from analytics.tests.util import Shows
 from events import terms
-from events.models import HAS_PROJECTION, BaseEvent, EventKind, Rental, Service, Term
-from events.tests.generators import CategoryFactory, OrgFactory
+from events.models import (HAS_PROJECTION, BaseEvent, ClientCategory, EventArbitrary, EventKind, Hours, Rental, Service,
+                           Term)
+from events.tests.generators import BuildingFactory, CategoryFactory, LocationFactory, OrgFactory, UserFactory
 from finance.activity import load_work
+from finance.models import reset_finance_cache
+from finance.reports import Period
 from finance.tests.test_activity import TODAY, show, when
 
 class EveryChartTests(Shows, TestCase):
@@ -313,7 +316,10 @@ class LoadTests(Shows, TestCase):
         return [item.event.event_name for item in overview.load(ask)]
 
     def test_shows_older_than_last_fiscal_year_are_priced_only_when_the_first_chart_reads_their_prices(self):
-        self.book(show('Long Ago', when(2020, 9, 10), self.student), self.l2, self.s2)
+        # SGA-funded, with hours in and a one-off charge, so the year has something of everything the first chart can count.
+        old = self.book(show('Long Ago', when(2020, 9, 10), self.student, is_sga_funded=True), self.l2, self.s2)
+        Hours.objects.create(event=old, user=UserFactory.create(), hours=Decimal('3'))
+        EventArbitrary.objects.create(event=old, key_name='Tape', key_value=Decimal('30.00'))
         years = tuple(range(2018, 2028))
         work = overview.load(self.ask(years=years))
         self.assertEqual([item.event.event_name for item in work][:2], ['Long Ago', 'Fall Show'])
@@ -333,7 +339,8 @@ class LoadTests(Shows, TestCase):
                     work = overview.load(ask)
                     for chart in CHARTS:
                         self.assertFalse(chart.answer(work, ask).is_empty, (chart.key, count, split, per))
-                    column = overview.over_time(work, ask).labels.index('FY21' if per == 'year' else 'No term')
+                    column = overview.over_time(work, ask).labels.index(
+                        {'year': 'FY21', 'month': 'Sep 2020'}.get(per, 'No term'))
                     self.assertTrue(sum(series.data[column] for series in overview.over_time(work, ask).series))
 
     def test_the_rental_fee_is_in_service_value_where_it_was_charged_unless_left_out(self):
@@ -356,8 +363,9 @@ class LoadTests(Shows, TestCase):
         fee = Decimal('105.00')  # 15% of the $600 and $100 of truss, and none on the van
         for split in overview.SPLITS:
             plain, plain_total, _ = value(split=split, fee='without')
-            tile, total, figures = value(split=split)
+            tile, total, _ = value(split=split)
             self.assertEqual((tile.value - plain.value, total - plain_total), (fee, fee), split)
+        figures = value(split='service')[2]
         self.assertEqual(plain.label, 'Service value, FY27 to date')
         self.assertEqual(tile.label, 'Service value with rental fee, FY27 to date')
         # Split by service it is a group of its own, since it belongs to none of the services.
@@ -446,3 +454,117 @@ class ComingTests(Shows, TestCase):
         for series in self.answer('over-time', split='service').series:
             self.assertEqual(series.data[-1] is None, series.label != 'Booked', series.label)
             self.assertIsNotNone(series.data[-2], series.label)
+
+
+class MoreToCountTests(Shows, TestCase):
+    """What the first chart can count and split by besides events, service value, kinds, client types and services, and
+    its columns by month."""
+
+    def funded(self):
+        """An SGA-funded show with a service, a sub-rental and a one-off charge, so its full price isn't what it is charged."""
+        event = self.book(show('Funded Gala', when(2026, 9, 25), self.student, is_sga_funded=True, uses_new_discounts=True),
+                          self.l2)
+        Rental.objects.create(event=event, name='Truss', cost=Decimal('200.00'), quantity=1)
+        EventArbitrary.objects.create(event=event, key_name='Tape', key_value=Decimal('30.00'))
+        return event
+
+    def total(self, **choices):
+        return sum(sum(series.data) for series in self.answer('over-time', per='year', **choices).series)
+
+    def test_full_price_charged_and_not_charged_are_the_shows_own_figures(self):
+        self.funded()
+        work = load_work(today=TODAY, billed=False)
+        full, charged = sum(item.full_price for item in work), sum(item.charged for item in work)
+        self.assertEqual((self.total(count='full'), self.total(count='charged')), (full, charged))
+        # Only the SGA-funded show is charged less than its full price: its service and LNL's fee on the truss.
+        self.assertEqual(self.total(count='uncharged'), full - charged)
+        self.assertEqual(full - charged, Decimal('400.00') + Decimal('30.00'))
+
+    def test_charged_agrees_with_the_sga_funded_work_report(self):
+        self.funded()
+        ask = self.ask(funding='funded')
+        total = reports.sga_report(Period.for_fiscal_year(2027, TODAY), ask).sections[0].total.cells
+        self.assertEqual((self.total(count='charged', funding='funded'), self.total(count='uncharged', funding='funded')),
+                         (total['charged'], total['left']))
+        self.assertEqual(total['charged'], Decimal('230.00'))
+
+    def test_a_count_that_reads_charges_has_them_loaded_and_no_other_does(self):
+        self.funded()
+        for count in ('full', 'charged', 'uncharged'):
+            work, ask = self.loaded(count=count, years=tuple(range(2018, 2028)))
+            self.assertEqual(sum(item.oneoff_cost for item in work), Decimal('30.00'))
+        # Without them a show has no full price to read, and says so instead of reading as $0.
+        work, ask = self.loaded()
+        with self.assertRaises(AttributeError):
+            charts.COUNTS['full'].of(work[-1])
+
+    def test_events_still_to_come_are_counted_at_their_full_price_too(self):
+        coming = self.book(show('Spring Show', when(2026, 11, 20), self.student, uses_new_discounts=True), self.l2)
+        EventArbitrary.objects.create(event=coming, key_name='Tape', key_value=Decimal('30.00'))
+        BaseEvent.objects.filter(pk=coming.pk).update(state='confirmed')
+        booked = self.figures(self.answer('over-time', count='full', per='year'))['Booked']
+        self.assertEqual(booked[-1], Decimal('430.00'))
+
+    def test_crew_hours_are_the_hours_typed_in_and_whole(self):
+        again, concert = (BaseEvent.objects.get(event_name=name) for name in ('Fall Show 2', 'Concert'))
+        for event, hours in ((again, '2.5'), (again, '3.25'), (concert, '4'), (again, '4000')):
+            Hours.objects.create(event=event, user=UserFactory.create(), hours=Decimal(hours))
+        answer = self.answer('over-time', count='hours', per='year')
+        # A row far longer than its event is a typing mistake, as on the Crew tab.
+        self.assertEqual([sum(column) for column in zip(*(series.data for series in answer.series))], [0, 4, 6])
+        self.assertIn(charts.HOURS_NOTE, answer.covers)
+        self.assertEqual(answer.unit, charts.COUNT)
+        # Nothing reads the hours unless they are counted.
+        self.assertIsNone(self.loaded()[1].hours)
+
+    def test_by_building_and_by_funding(self):
+        hall = LocationFactory.create(building=BuildingFactory.create(name='Example Hall'))
+        BaseEvent.objects.filter(event_name__in=('Fall Show 2', 'A Film')).update(location=hall)
+        figures = self.figures(self.answer('over-time', split='building', per='year'))
+        self.assertEqual(figures['Example Hall'], [0, 0, 2])
+        # Every event is in one building, so the buildings add up to the events held.
+        self.assertEqual([sum(column) for column in zip(*figures.values())], [0, 2, 4])
+
+        self.funded()
+        self.assertEqual(self.figures(self.answer('over-time', split='funding', per='year')),
+                         {'Not SGA-funded': [0, 2, 4], 'SGA-funded': [0, 0, 1]})
+
+    def test_by_client_category_goes_by_the_category_that_answered(self):
+        reset_finance_cache('client_categories')
+        self.addCleanup(reset_finance_cache, 'client_categories')
+        category = ClientCategory.objects.filter(counts_as='department').first()
+        self.department.category = category
+        self.department.save()
+        answer = self.answer('over-time', split='category', per='year')
+        # The student organization is placed by its fund and LNL's own event by its box, so no category answers for them.
+        self.assertEqual(self.figures(answer), {'No category': [0, 1, 3], category.name: [0, 1, 1]})
+        self.assertEqual({series.label: series.color for series in answer.series}['No category'], GRAY)
+        self.assertIsNone(self.loaded()[1].categories)
+
+    def test_a_figure_that_isnt_made_of_services_counts_whole_under_each_service(self):
+        self.funded()
+        answer = self.answer('over-time', count='full', split='service', per='year')
+        self.assertEqual(answer.shape, charts.LINES)
+        # Fall Show booked lighting and sound, so its whole price is under both.
+        figures = self.figures(answer)
+        self.assertEqual(figures['Lighting'][0], figures['Sound'][0])
+        self.assertIn('An event counts under each service it booked.', answer.covers)
+        # Service value is shared out among the services, so it still stacks.
+        self.assertEqual(self.answer('over-time', count='value', split='service').shape, charts.STACKED)
+
+    def test_by_month_has_a_column_for_each_month_up_to_this_one(self):
+        answer = self.answer('over-time', per='month')
+        self.assertEqual((answer.labels[0], answer.labels[-1], len(answer.labels)), ('Jul 2024', 'Oct 2026 so far', 28))
+        self.assertEqual(answer.spans[0], (datetime.date(2024, 7, 1), datetime.date(2024, 7, 31)))
+        by_month = dict(zip(answer.labels, (sum(column) for column in zip(*(series.data for series in answer.series)))))
+        self.assertEqual({label: count for label, count in by_month.items() if count},
+                         {'Sep 2025': 1, 'Feb 2026': 1, 'Sep 2026': 4})
+        self.assertNotIn('No term', answer.labels)
+        self.assertEqual(answer.title, 'Events by month')
+
+    def test_a_month_still_to_come_has_a_column_only_with_something_booked_in_it(self):
+        coming = show('Spring Show', when(2026, 12, 5), self.student)
+        BaseEvent.objects.filter(pk=coming.pk).update(state='confirmed')
+        answer = self.answer('over-time', per='month')
+        self.assertEqual(answer.labels[-2:], ['Oct 2026 so far', 'Dec 2026 to come'])
+        self.assertEqual(self.figures(answer)['Booked'][-1], 1)

@@ -185,6 +185,9 @@ edit, and someone who may import but not edit reaches it through *Import
 Workday export*. Under the tabs are *Import Workday export*, for
 whoever can import, which opens the queue with its import panel unfolded
 (``?import=1``), and *Add encumbrance*, for whoever can edit the subledger.
+With a fiscal year picked, the queue counts the lines waiting in the other years on the
+same side (one count in ``views.ingest.queue``) and says how many, under its first
+figure and in place of *Queue is clear*, with a link to every year.
 
 ===========  ==============  ===============================================  ==========================
 Tab          URL             What it is for                                   To change anything

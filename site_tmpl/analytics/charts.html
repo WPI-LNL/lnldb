@@ -13,7 +13,9 @@
     {# Open when one of them is narrowing the page, so nothing that changes a figure is out of sight. #}
     <details class="lnl-more-filters"{% if more_open %} open{% endif %}>
         <summary>More filters</summary>
-        <div class="lnl-filters lnl-chart-menus">{% for select in more %}{% include 'analytics/_select.html' %}{% endfor %}</div>
+        <div class="lnl-filters lnl-chart-menus">{% for select in more %}{% include 'analytics/_select.html' %}{% endfor %}
+            {# For whoever may look every client up. Picking one, or taking it out, draws the page again (analytics.js). #}
+            {% if client_picker %}<div class="lnl-filter"><label for="f-client_text">Client</label>{{ client_picker }}</div>{% endif %}</div>
     </details>
     {# Under every menu, on a line of its own, so it stays put however many menus there are. #}
     <div class="lnl-filter-line">

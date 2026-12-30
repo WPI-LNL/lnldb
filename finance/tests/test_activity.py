@@ -17,7 +17,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from events import pricing, terms
-from events.models import (Category, Discount, DiscountPrice, Event, Event2019, EventArbitrary, EventDiscount,
+from events.models import (BaseEvent, Category, ClientCategory, Discount, DiscountPrice, Event, Event2019, EventArbitrary, EventDiscount,
                            EventFee, Extra, ExtraInstance, ExtraPrice, Fee, FeePrice, Lighting, Pricelist, PullItem, Rental,
                            Service, ServiceInstance, ServicePrice, Sound, Term)
 from events.tests.generators import CategoryFactory, Event2019Factory, EventFactory, OrgFactory
@@ -422,6 +422,25 @@ class LoadWorkTests(Catalog, TestCase):
         show('Still to come', when(2026, 11, 1))
         self.assertEqual(self.names(), ['Ran'])
 
+    def test_a_show_says_which_client_category_answered_for_it(self):
+        reset_finance_cache('client_categories')
+        self.addCleanup(reset_finance_cache, 'client_categories')
+        category = ClientCategory.objects.filter(counts_as='department').first()
+        self.department.category = category
+        self.department.save()
+        show('For a department', when(2026, 3, 5), self.department)
+        # The student organization is placed by its Workday fund, so no category answered.
+        self.assertEqual([(work.event.event_name, work.category) for work in load_work(today=TODAY)],
+                         [('Ran', None), ('For a department', category.pk)])
+
+    def test_a_show_still_to_come_has_its_charges_only_when_asked(self):
+        coming = show('Still to come', when(2026, 11, 1), self.student)
+        EventArbitrary.objects.create(event=coming, key_name='Tape', key_value=Decimal('30.00'))
+        state = BaseEvent.objects.get(pk=coming.pk).state
+        self.assertEqual(activity.load_coming([state], TODAY, costs=True)[0].full_price, Decimal('30.00'))
+        with self.assertRaises(AttributeError):
+            activity.load_coming([state], TODAY)[0].full_price
+
     def test_a_show_later_today_is_still_to_come(self):
         now = timezone.now()
         show('Just started', now - datetime.timedelta(minutes=1))
@@ -464,6 +483,14 @@ class LoadWorkTests(Catalog, TestCase):
         self.assertEqual([{line.category_name for line in work.lines} for work in load_work(today=TODAY)], expected)
         for priced in (True, False):
             self.assertEqual([work.booked for work in load_work(today=TODAY, priced=priced, booked=True)], expected)
+
+    def test_a_show_says_which_services_and_extras_it_booked_as_its_lines_are_keyed(self):
+        self._of_both_models()
+        for priced in (True, False):
+            for work in load_work(today=TODAY, priced=priced, booked=True):
+                if priced:
+                    self.assertEqual(work.items, {line.key for line in work.lines})
+                self.assertTrue(work.items)
 
     def test_everything_a_chart_reads_is_loaded_with_the_shows(self):
         """ Only some of an event's columns are loaded, and reading any other would be a query for each event. """

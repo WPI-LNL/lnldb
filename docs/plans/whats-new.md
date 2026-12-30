@@ -45,7 +45,11 @@ Everything `claudes-plan` adds, changes and removes compared with `master`, in s
 - Export and import of the whole books, for moving them to production
 
 ## Analytics (new)
-- Tabs for Overview, Timing, Clients, Services, Money and Crew
+- Tabs for Overview, Timing, Clients, Services, Money, Crew and Explore
+- Explore: pick what to count and split it two ways at once
+- Filter any tab by one service or add-on, or by a client you type
+- People report: hours, events, crew chief work and meetings by person, for those allowed
+- The first chart counts events, service value, full price, charged, not charged or crew-hours, by kind, client type, service, building, funding or client category, per term, year or month
 - What if report: what a year would cost on another price list
 - Spending targets by category and year
 - Reports and a yearly Excel workbook, with a list of the events behind the figures

@@ -317,7 +317,7 @@ Programs and groups year on year (no event is in a program yet), rain plans used
 
 Ask for these. They were built on the old branch and left out of the restart.
 
-- A table of people by name (hours, events, times as chief). Decided on 2026-12-14 to be open to everyone with `view_analytics`, then left out on 2026-12-16.
+- A table of people by name (hours, events, times as chief). Decided on 2026-12-14 to be open to everyone with `view_analytics`, then left out on 2026-12-16. Built on 2026-12-29 as the *People* report, behind a permission of its own (`analytics-explore.md`, Phase 5).
 - A page of every event and a page of every charge. The charges have one since Phase 8, for whoever may sort them (*Sort the charges*, *Every charge*), and the yearly workbook has a row for each event and charge.
 
 ## The old branch

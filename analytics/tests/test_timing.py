@@ -6,7 +6,8 @@ from django.test import TestCase
 from analytics import timing
 from analytics.tests.util import Shows
 from events import terms
-from events.models import BaseEvent, Term
+from events.models import BaseEvent, Hours, Term
+from events.tests.generators import UserFactory
 from finance.tests.test_activity import show, when
 
 
@@ -25,6 +26,16 @@ class TimingTests(Shows, TestCase):
         self.assertEqual((figures['Wk 4'][2], figures['Wk 5'][2], figures['Wk 7'][2]), (2, 2, 0))
         self.assertEqual((figures['Wk 8'][2], figures['After'][2]), (None, None))
         self.assertEqual(figures['Wk 4'][0], 1)
+
+    def test_busy_weeks_counts_crew_hours_when_asked_and_reads_them_only_then(self):
+        for hours in ('2.5', '4'):
+            Hours.objects.create(event=self.film, user=UserFactory.create(), hours=hours)
+        self.assertIsNone(self.loaded()[1].hours)
+        answer = self.answer('weeks', weeks='hours')
+        figures = self.figures(answer)
+        # 6.5 hours on the film in week 4 of A26, shown whole. A week with events and no hours in is a zero.
+        self.assertEqual((figures['Wk 4'][2], figures['Wk 5'][2], figures['Wk 4'][0], figures['Wk 8'][2]), (6, 0, 0, None))
+        self.assertIn('Crew-hours', answer.covers)
 
     def test_events_start_by_weekday_and_hour_and_unknown_times_are_left_out(self):
         self.assertEqual(sum(sum(series.data) for series in self.answer('hours').series), 6)

@@ -8,6 +8,7 @@ bookmarked or sent.
 import csv
 import io
 
+from ajax_select.fields import AutoCompleteSelectWidget
 from django.contrib.auth.decorators import login_required, permission_required
 from django.http import Http404
 from django.shortcuts import render
@@ -16,26 +17,28 @@ from django.utils.http import urlencode
 from django.views.decorators.http import require_GET
 
 from events import terms
-from events.models import Category, EventKind, Organization
+from events.models import Category, EventKind, Extra, Organization, Service
+from finance.activity import Line
 from finance.models import money
 from finance.reports import csv_cell
 from finance.downloads import csv_response
 
-from . import charts, clients, crew, overview, reports, services, timing
+from . import charts, clients, crew, explore, overview, reports, services, timing
 from . import money as money_tab
 from .charts import FUNDING, TYPE, Select
 from .models import Milestone
 
 #: Each tab's module, by its key in ``urls.py``. What a tab has to have is at the top of ``charts.py``.
-TABS = {'overview': overview, 'timing': timing, 'clients': clients, 'services': services, 'money': money_tab, 'crew': crew}
+TABS = {'overview': overview, 'timing': timing, 'clients': clients, 'services': services, 'money': money_tab, 'crew': crew,
+        'explore': explore}
 #: What the partition switch can say (``events.models.projection_q``).
 PARTITION = ('show', 'hide', 'only')
 #: What the address carries that isn't a choice to keep.
-NOT_KEPT = ('csv',)
+NOT_KEPT = ('csv', 'client_text')
 #: A Show menu this long has a box to find a name in.
 LONG_MENU = 10
 #: The choices the list of events takes from the page it was reached from: every menu that narrows a tab.
-LISTED = ('building', 'funding', 'type', 'kind', 'service', 'client', 'projection')
+LISTED = ('building', 'funding', 'type', 'kind', 'service', 'item', 'client', 'projection')
 
 
 def _one_of(rows, asked_for):
@@ -43,9 +46,28 @@ def _one_of(rows, asked_for):
     return next(((pk, name) for pk, name in rows if str(pk) == asked_for), (None, None))
 
 
+def _item_select(ask, category, params):
+    """The menu of one service category's services and extras, which narrows ``ask`` to the events that booked the one
+    picked. Its values are a kind and an id (``service-12``), never a name: names repeat and change. One of another
+    category, left in the address when the category changed, is every one of this category and no warning."""
+    services = [('%s-%d' % (Line.SERVICE, pk), name)
+                for pk, name in Service.objects.filter(category=category).order_by('longname').values_list('pk', 'longname')]
+    extras = [('%s-%d' % (Line.EXTRA, pk), '%s (add-on)' % name)
+              for pk, name in Extra.objects.filter(category=category).order_by('name').values_list('pk', 'name')]
+    every, asked_for = ('', 'Every one'), params.get('item', '')
+    chosen = asked_for if asked_for in [value for value, _ in services + extras] else ''
+    if chosen:
+        kind, pk = chosen.split('-')
+        ask.item = (kind, int(pk))
+    return Select('item', 'Service or add-on', (every, *services, *extras), chosen, quiet=(asked_for,),
+                  grouped=tuple(group for group in (('', (every,)), ('Services', tuple(services)), ('Add-ons', tuple(extras)))
+                                if group[1]))
+
+
 def _more(ask, params):
     """Narrow ``ask`` by the menus under More filters, and return them: the year the page ends at, who the events were
-    for, their kind and a service they booked. One client is asked for by a link and has a menu only then, to let go."""
+    for, their kind, a service category they booked and, once one is picked, one service or extra of it. One client is
+    asked for by a link and has a menu only then, to let go."""
     kinds = list(EventKind.objects.values_list('pk', 'name'))
     services = list(Category.objects.values_list('pk', 'name'))
     ask.kind = _one_of(kinds, params.get('kind'))[0]
@@ -55,12 +77,23 @@ def _more(ask, params):
                     str(ask.kind or '')),
              Select('service', 'Service', (('', 'Every service'), *((str(pk), name) for pk, name in services)),
                     str(service or ''))]
+    if service is not None:
+        found.append(_item_select(ask, service, params))
     if params.get('client', '').isdecimal():
         ask.client, name = _one_of(Organization.objects.filter(pk=params['client']).values_list('pk', 'name'),
                                    params['client'])
         if ask.client is not None:
             found.append(Select('client', 'Client', (('', 'Every client'), (str(ask.client), name)), str(ask.client)))
     return found
+
+
+def _client_picker(ask):
+    """The site's client picker (``events.lookups.OrgLookup``), with the client the page is narrowed to in it, for
+    somebody who may look every client up (``events.view_org``, which the lookup asks for too). '' for anybody else, who
+    narrows a page to a client by a link, as before."""
+    if not ask.user.has_perm('events.view_org'):
+        return ''
+    return AutoCompleteSelectWidget('Orgs').render('client', ask.client, {'id': 'f-client'})
 
 
 def _ask(request, places):
@@ -218,6 +251,7 @@ def page(request, key):
     cards = [_card(listed, chart, loaded, ask, milestones, request.GET) for chart in offered]
     # The menus at the top change every chart: the tab's own, and the building and funding every tab can be narrowed to.
     selects = [*tab.selects(ask), *top]
+    picker = _client_picker(ask)
     return render(request, 'analytics/charts.html', {
         'key': key,
         # The tabs analytics.js draws in place: the ones this view draws. Any other tab is a page of its own.
@@ -227,7 +261,9 @@ def page(request, key):
         'tiles': _tile_links(tab.tiles(loaded, ask), listed, ask),
         'notes': (*tab.NOTES, charts.ONLY_VISIBLE_NOTE) if charts.only_visible(ask) else tab.NOTES,
         'selects': selects,
-        'more': more,
+        # The picker stands in for the menu that only lets a client go: two boxes of one name would send both.
+        'more': [select for select in more if not picker or select.name != 'client'],
+        'client_picker': picker,
         'more_open': any(select.chosen != select.options[0][0] for select in more),
         'warnings': _warnings(request, [*selects, *more, *(select for card in cards for select in card['selects'])]),
         'page_names': [select.name for select in (*selects, *more)],

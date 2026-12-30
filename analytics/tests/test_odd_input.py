@@ -17,7 +17,7 @@ class OddAddressTests(PageShows, ViewTestCase):
 
     def setUp(self):
         super().setUp()
-        self.allow('view_analytics')
+        self.allow('view_analytics', 'view_people')
 
     def pages(self):
         yield from (reverse('analytics:charts' if key == 'overview' else 'analytics:%s' % key) for key in TABS)
