@@ -475,6 +475,12 @@ WHICH = Choice('which', 'Show', (('all', 'Every client'), ('year', 'With an even
                                  ('new', 'New in the last year')))
 
 
+def _is_year(text):
+    """Whether an address's text can be read as a year. isdecimal, not isdigit: a superscript two is a digit that int()
+    can't read. And no longer than a year is, since int() refuses a number of thousands of digits."""
+    return text.isdecimal() and len(text) <= 4
+
+
 def asked(request, narrows=False):
     """What any page of analytics is asked for: the day it is read as of, the fiscal years up to it, who is reading and
     the address. With ``?upto=`` an earlier fiscal year, that day is the year's last, so every chart, tile and report
@@ -485,15 +491,14 @@ def asked(request, narrows=False):
     is left out, or it would cut the figures with nothing on the page to say so."""
     today = timezone.localdate()
     upto = request.GET.get('upto', '')
-    # isdecimal, not isdigit: a superscript two is a digit that int() can't read.
-    past = upto.isdecimal() and EARLIEST < int(upto) < fiscal_year_for(today)
+    past = _is_year(upto) and EARLIEST < int(upto) < fiscal_year_for(today)
     if past:
         today = fiscal_year_bounds(int(upto))[1]
     this = fiscal_year_for(today)
     # The first year asked for, or else as many years as an older address says (?years=5), or the usual three. A first
     # year after the last is no span, so that too is the usual three: the last year was moved back past it.
     since = request.GET.get(SINCE, '')
-    first = int(since) if since.isdecimal() and EARLIEST < int(since) <= this else this - int(YEARS.picked(request.GET)) + 1
+    first = int(since) if _is_year(since) and EARLIEST < int(since) <= this else this - int(YEARS.picked(request.GET)) + 1
     years = tuple(range(first, this + 1))
     picks = request.GET if narrows else {name: value for name, value in request.GET.items()
                                          if name not in (FUNDING.name, TYPE.name)}
@@ -515,7 +520,7 @@ def period_selects(ask):
                    '' if ask.years[0] == usual else str(ask.years[0]),
                    # A first year the last one was moved back past is let go without a word, and the year a page
                    # starts at unasked is one whether or not the address names it.
-                   quiet=(asked_for,) if asked_for.isdecimal() and (int(asked_for) > ask.fiscal_year
+                   quiet=(asked_for,) if _is_year(asked_for) and (int(asked_for) > ask.fiscal_year
                                                                    or int(asked_for) == usual) else ())
     upto = Select('upto', 'to', (('', '%s so far' % short_year(now)),
                                  *((str(year), short_year(year)) for year in range(now - 1, oldest - 1, -1))),
@@ -580,6 +585,14 @@ def only_visible(ask):
     if ask.client is None or _sees_every_event(ask.user):
         return []
     return [Q(pk__in=visible_to(ask.user, BaseEvent.objects.order_by()).values('pk'))]
+
+
+def may_name(user, client):
+    """Whether this reader may be told a client's name: one who may look every client up, or see an event of its."""
+    if user.has_perm('events.view_org') or _sees_every_event(user):
+        return True
+    on = BaseEvent.org.through.objects.filter(organization=client).values('baseevent')
+    return visible_to(user, BaseEvent.objects.order_by()).filter(Q(billing_org=client) | Q(pk__in=on)).exists()
 
 
 #: What the foot of a page kept to them says.

@@ -326,6 +326,14 @@ class PageTests(PageShows, ViewTestCase):
         response = self.get(client=self.student.pk)
         self.assertNotContains(response, picker)
         self.assertContains(response, 'Every client')
+        # They are told the name of a client they can see an event of, and of no other, whatever id is typed.
+        self.assertContains(response, 'Client: %s' % self.student.name)
+        unseen = new_client()
+        response = self.get(client=unseen.pk)
+        self.assertNotContains(response, unseen.name)
+        self.assertContains(response, 'Client: One client')
+        # A number no year or id is as long as is left out, where it broke the page.
+        self.assertOk(self.get(client='9' * 5000, since='9' * 5000, upto='9' * 5000))
         self.user.user_permissions.add(Permission.objects.get(codename='view_org'))
         response = self.get()
         self.assertContains(response, picker, count=1)

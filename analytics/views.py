@@ -86,10 +86,13 @@ def _more(ask, params):
     found = [types, kind, service]
     if len(service.picked) == 1:
         found.append(_item_select(ask, int(service.picked[0]), params))
-    if params.get('client', '').isdecimal():
+    # No longer than an id is: the database refuses a number of thousands of digits.
+    if params.get('client', '').isdecimal() and len(params['client']) < 10:
         ask.client, name = _one_of(Organization.objects.filter(pk=params['client']).values_list('pk', 'name'),
                                    params['client'])
         if ask.client is not None:
+            # An id in an address is no leave to learn whose it is.
+            name = name if charts.may_name(ask.user, ask.client) else 'One client'
             found.append(Select('client', 'Client', (('', 'Every client'), (str(ask.client), name)), str(ask.client)))
     return found
 
