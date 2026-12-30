@@ -351,6 +351,9 @@
         var heat = answer.shape === 'heat';
         var box = canvas.parentNode;
         box.style.maxWidth = box.style.height = box.style.maxHeight = '';
+        /* The caption is as wide as its chart: the card for most, and for a heatmap its cells, or a readable line. */
+        var caption = box.parentNode.querySelector('.lnl-chart-covers');
+        if (caption) { caption.style.maxWidth = ''; }
         /* Any chart grows to fill its card. A heatmap starts at the height its rows need and stops where they would be
            taller than HEAT_ROW_MOST, so a few rows beside a tall chart fill their card and aren't stretched. */
         box.style.flex = heat ? '1 0 auto' : '';
@@ -365,6 +368,7 @@
            column is as wide as its name needs where that is more than HEAT_COLUMN, so a few long names lie flat. */
         var side = Math.max(HEAT_SIDE, widestOf(answer.labels.map(function (label) { return shortName(canvas, label); })) + 24);
         box.style.maxWidth = answer.series.length * Math.max(HEAT_COLUMN, widest + 16) + side + 'px';
+        if (caption) { caption.style.maxWidth = 'max(' + box.style.maxWidth + ', 60ch)'; }
         /* A column's name too long for its cell goes on several lines, broken between words. Only where one word is
            still too long are the names whole and tilted (columnsAxis), and take their length from the rows' room. */
         var room = (box.clientWidth - side) / answer.series.length - 6;
