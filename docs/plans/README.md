@@ -41,6 +41,7 @@ Everything built so far is merged into `claudes-plan` and pushed (as of 2026-12-
 
 | Plan | What it is |
 |---|---|
+| [deploy-pr.md](deploy-pr.md) | The description of the pull request from `claudes-plan` into `master`, drafted 2026-12-29, to open when `deploy.md` says the branch is ready |
 | [events-overhaul-dependencies.md](events-overhaul-dependencies.md) | What finance needs from the events models, and what a rewrite would break. Read it before changing the events models |
 
 ## Done
