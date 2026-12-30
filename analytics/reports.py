@@ -31,9 +31,9 @@ from finance.models import (ZERO, Billing, ClientType, dollars, fiscal_year_boun
 from finance.reports import Column, Period, Report, Row, Section, Stat, parse_period, percent, plural, short_year
 
 from . import charges, clients, crew, what_if
-from .charts import (CLIENT_GROUPS, COUNTED_NOTE, NO_CLIENT, ONLY_VISIBLE_NOTE, OUTSIDE, SERVICE_VALUE_NOTE, WHICH, YEARS, Choice,
+from .charts import (CLIENT_GROUPS, COUNTED_NOTE, NO_CLIENT, ONLY_VISIBLE_NOTE, OUTSIDE, SERVICE_VALUE_NOTE, SINCE, WHICH, Choice,
                      client_group, day_of, find_visible, narrowing, only_visible, own_client_warning, seen_by, served, span,
-                     upto_select, year_labels)
+                     year_labels)
 from .models import EquipmentType
 
 EVENTS_COUNTED_NOTE = ("Every approved event that ran, up to today; canceled and test events "
@@ -655,7 +655,7 @@ def _year_row(label, figures, ask, **about):
 
 def same_years(ask):
     """What an address needs for its page to cover the years this one does."""
-    return urlencode({'years': len(ask.years), **({'upto': ask.fiscal_year} if ask.past else {})})
+    return urlencode({SINCE: ask.years[0], **({'upto': ask.fiscal_year} if ask.past else {})})
 
 
 def _report(slug, ask, columns, sections, **more):
@@ -1038,9 +1038,9 @@ def _activity(ask):
 
 
 def by_year(build):
-    """A report of the last few fiscal years, with the menu that says how many and the one that says which year they
-    end at."""
-    return lambda ask: Opened(build(ask), [YEARS.select(ask), upto_select(ask)])
+    """A report of some fiscal years in a row. Its page has the filter that says which (``charts.period_selects``) in the
+    bar under the tabs, as a tab has, since it has no menu of its own for one fiscal year."""
+    return lambda ask: Opened(build(ask), [])
 
 
 def dated(build, menus=lambda ask: ()):
@@ -1070,7 +1070,7 @@ class Listed:
     permission: str = ''
 
 
-LAST_FEW = '3, 5 or 10 fiscal years, up to any year'
+LAST_FEW = 'Any fiscal years in a row'
 #: Every report, in the order the tab lists them.
 REPORTS = OrderedDict((
     ('activity', Listed('Event activity', 'What LNL did more or less of: who for, which services and which clients.',
@@ -1086,8 +1086,7 @@ REPORTS = OrderedDict((
     ('what-if', Listed('What if', 'What events would come to on another price list, with a percent on top if you like.',
                        'Fiscal year or any dates', dated(what_if.report, what_if.menus), takes_dates=True)),
     ('clients', Listed('Clients', 'Every client, or the new ones, with its events and what they were worth each year.',
-                       LAST_FEW, lambda ask: Opened(clients_report(ask),
-                                                    [YEARS.select(ask), upto_select(ask), WHICH.select(ask)]),
+                       LAST_FEW, lambda ask: Opened(clients_report(ask), [WHICH.select(ask)]),
                        narrowed=True)),
     ('charges', Listed('Charges', 'Sub-rentals by type, and every charge by what it was for.',
                        LAST_FEW, by_year(charges_report))),

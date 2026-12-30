@@ -1,5 +1,7 @@
-"""The Overview tab: how many events, one term against another, what people book and who LNL works for."""
+"""The Overview tab: how many events, how many of them SGA funds, one term against another, what people book and who
+LNL works for."""
 from collections import Counter
+from dataclasses import replace
 
 from events import terms
 from events.states import UNDECIDED, State
@@ -9,7 +11,7 @@ from finance.reports import Column, plural
 
 from . import charts
 from .charts import (BARS, CLIENTS, COLORS, COUNTED_NOTE, COUNTS, EVENTS, FEE, GRAY, LINES, MONEY, MORE_NOTES, NO_CLIENT,
-                     NOTHING, PER, SPLITS, VALUE_NOTES, YEAR_BEFORE, YEARS, Answer, Chart, Choice, Select, Series, Switch,
+                     NOTHING, PER, SPLITS, VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Choice, Select, Series, Switch,
                      columns, counting_for, during, none_seen, over_columns, served, started_terms, tile)
 # What the first chart is split by moved to charts.py for Explore to share. Its tests still name these three here.
 from .charts import NOTHING_BOOKED, Split, _by_service  # noqa: F401
@@ -30,8 +32,11 @@ TOP_CLIENTS = 10
 BEFORE_CLASSES, AFTER_CLASSES = 'Before classes', 'After classes'
 
 
-COUNTED = Choice('count', 'Count', tuple((key, row.label) for key, row in COUNTS.items()))
-SPLIT = Choice('split', 'Split by', tuple((key, row.label) for key, row in SPLITS.items()))
+#: What the tab reads that follows the reader from another tab and has no menu here: the service value tile counts the
+#: rental fee or leaves it out. The bar says so when it isn't how the page opens (``views.bar``).
+SETTINGS = (FEE,)
+#: What the first chart counts and how it splits it. Anything else is asked on Explore, which the chart links to.
+COUNT, SPLIT = 'events', 'kind'
 #: What the first chart shows of events still to come, apart from the ones held.
 COMING = Choice('coming', 'Still to come', (('booked', 'Booked'), ('all', 'Booked and not confirmed'),
                                             ('none', 'Leave out')))
@@ -40,13 +45,22 @@ STAGES = {'Booked': ((State.CONFIRMED,), '--lnl-chart-booked'), 'Not confirmed y
 
 
 def over_time(work, ask):
-    """Events by term: what LNL did in each term, fiscal year or month, counted or priced, split one way, with the events
-    still to come beside them."""
-    counting, split = counting_for(ask, COUNTED.of(ask)), SPLITS[SPLIT.of(ask)]
+    """Events by term: how many LNL held in each term, fiscal year or month, by kind of event, with the events still to
+    come beside them. Explore counts and splits them any other way."""
+    counting, split = counting_for(ask, COUNT), SPLITS[SPLIT]
     labels, _, column = columns(ask)
     coming = _to_come(ask, column, counting, len(labels))
     later = sum(1 for shows in ask.coming.values() for item in shows if column(item) is None)
     return over_columns(work, ask, 'over-time', counting, split, coming, later)
+
+
+def by_funding(work, ask):
+    """SGA-funded and not: the events held in each fiscal year shown, the SGA-funded ones apart from the rest. Always by
+    fiscal year, whatever the first chart's Per says. Explore splits anything else it counts the same way."""
+    by_year = replace(ask, picks={**dict(ask.picks.items()), PER.name: 'year'})
+    answer = over_columns(work, by_year, 'funding', counting_for(ask, COUNT), SPLITS['funding'])
+    answer.title = ''  # the card's own, where over_columns would say "Events by fiscal year"
+    return answer
 
 
 def _to_come(ask, column, counting, width):
@@ -138,7 +152,7 @@ def clients(work, ask):
 
 
 def _over_time_selects(ask):
-    return [choice.select(ask) for choice in (YEARS, COUNTED, SPLIT, PER, COMING)]
+    return [choice.select(ask) for choice in (PER, COMING)]
 
 
 def _term_selects(ask):
@@ -180,14 +194,15 @@ def _term_selects(ask):
 
 
 def selects(ask):
-    return [FEE.select(ask)]
+    return []
 
 
 def load(ask):
-    """The shows, and which of this year's this reader may see the client of. The older ones have their prices only when
-    the first chart counts money, and what they booked only when it is split by it. One-off charges and hired gear, the
-    crew's hours and the client categories' names are read only when the first chart's count or split says it reads them."""
-    count, split = COUNTS[COUNTED.of(ask)], SPLITS[SPLIT.of(ask)]
+    """The shows, and which of this year's this reader may see the client of. The older ones have only what the first
+    chart reads (``COUNT`` and ``SPLIT``): no prices while it counts events, and nothing of what they booked while it
+    splits them by kind. The same goes for one-off charges and hired gear, the crew's hours and the client categories'
+    names."""
+    count, split = COUNTS[COUNT], SPLITS[SPLIT]
     priced = count.unit == MONEY
     work = charts.load(ask, priced=priced, booked=split.booked, related=split.related, costs=count.costs,
                        followed=[term for term in (ask.term, ask.compared) if term is not None])
@@ -207,8 +222,10 @@ def load(ask):
 
 #: Every chart on the tab, in the order the page shows them.
 CHARTS = (
-    Chart('over-time', 'Events by term', over_time, _over_time_selects, wide=True, all_years=True),
+    Chart('over-time', 'Events by term', over_time, _over_time_selects, wide=True, all_years=True,
+          more=('Count or split it another way in Explore', 'explore')),
     Chart('term', 'One term against another', this_term, _term_selects, wide=True),
+    Chart('funding', 'SGA-funded and not', by_funding, all_years=True),
     Chart('services', 'What people book', services),
     Chart('clients', 'Who we work for', clients),
 )

@@ -26,15 +26,16 @@ class OddAddressTests(PageShows, ViewTestCase):
     def test_a_digit_that_is_no_number_is_not_a_year_or_a_client(self):
         # A superscript two is a digit to str.isdigit and not a number to int().
         for page in self.pages():
-            for name in ('upto', 'client', 'kind', 'service', 'building', 'fy', 'years'):
+            for name in ('upto', 'since', 'client', 'kind', 'service', 'building', 'fy', 'years'):
                 self.assertOk(self.client.get(page, {name: '\u00b2'}))
         self.assertEqual(self.client.get(reverse('analytics:workbook'), {'upto': '\u00b2'}).status_code, 200)
 
     def test_a_year_from_before_the_first_event_is_drawn_empty(self):
         for page in self.pages():
             self.assertOk(self.client.get(page, {'upto': '1995'}))
+            self.assertOk(self.client.get(page, {'since': '1995'}))
         response = self.client.get(reverse('analytics:charts'), {'upto': '1995'})
-        upto = next(select for select in response.context['more'] if select.name == 'upto')
+        upto = response.context['years'][1]
         self.assertEqual(upto.chosen, '1995')
         self.assertIn(('1995', 'FY95'), upto.options)
         self.assertEqual(response.context['tiles'][0].value, 0)

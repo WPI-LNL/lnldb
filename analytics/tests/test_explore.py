@@ -13,11 +13,11 @@ from events.tests.generators import UserFactory
 class ExploreTests(Shows, TestCase):
     tab = explore
 
-    def test_it_counts_and_splits_as_the_first_overview_chart_does(self):
-        for count, split, per in (('events', 'kind', 'term'), ('value', 'service', 'year'), ('events', 'service', 'month')):
-            ours = self.answer('explore', count=count, split=split, per=per)
+    def test_it_opens_as_the_first_overview_chart_without_what_is_still_to_come(self):
+        for per in ('term', 'year', 'month'):
+            ours = self.answer('explore', per=per)
             self.tab = overview
-            theirs = self.answer('over-time', count=count, split=split, per=per, coming='none')
+            theirs = self.answer('over-time', per=per, coming='none')
             self.tab = explore
             self.assertEqual((ours.labels, self.figures(ours), ours.shape), (theirs.labels, self.figures(theirs), theirs.shape))
 

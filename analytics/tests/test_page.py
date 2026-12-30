@@ -11,7 +11,7 @@ from django.contrib.staticfiles import finders
 from django.urls import reverse
 from django.utils.html import escape
 
-from analytics import overview, views
+from analytics import charts, overview, views
 from analytics.charts import SERVICE_VALUE_NOTE
 from analytics.reports import activity_trends
 from analytics.tests.util import PageShows, new_client
@@ -61,9 +61,9 @@ class PageTests(PageShows, ViewTestCase):
 
     def test_it_draws_every_chart_with_its_figures_folded_under_it(self):
         response = self.get()
-        self.assertEqual(list(response.context['payload']), ['over-time', 'term', 'services', 'clients'])
-        self.assertContains(response, '<canvas', count=4)
-        self.assertContains(response, '<details class="lnl-figures">', count=4)
+        self.assertEqual(list(response.context['payload']), ['over-time', 'term', 'funding', 'services', 'clients'])
+        self.assertContains(response, '<canvas', count=5)
+        self.assertContains(response, '<details class="lnl-figures">', count=5)
         self.assertNotContains(response, '<details class="lnl-figures" open')
         self.assertContains(response, 'A26 against A25')
         self.assertContains(response, 'Events, FY27 to date')
@@ -73,9 +73,10 @@ class PageTests(PageShows, ViewTestCase):
                                           'action="#chart-%s">' % key)
         for key in response.context['payload']:
             self.assertContains(response, 'id="chart-%s"' % key, count=1)
-        self.assertContains(response, '<h2 class="card-title">', count=5)  # and the notes
+        self.assertContains(response, '<h2 class="card-title">', count=7)  # and Where to find, and the notes
+        self.assertContains(response, '<h2 class="card-title">SGA-funded and not</h2>')
         # On a phone a wide table of figures keeps each row's name in view while the figures scroll.
-        self.assertContains(response, '<table class="table lnl-table lnl-pin-first">', count=4)
+        self.assertContains(response, '<table class="table lnl-table lnl-pin-first">', count=5)
         # The page loads Chart.js itself, after the page is read.
         self.assertContains(response, '<script defer src="/static/js/Chart.bundle.min.js">')
 
@@ -88,9 +89,12 @@ class PageTests(PageShows, ViewTestCase):
         """The bar is the one finance has under its tabs. Each form keeps the other's choices."""
         for key in views.TABS:
             context = self.client.get(reverse('analytics:' + ('charts' if key == 'overview' else key))).context
+            self.assertEqual([select.name for select in context['years']], ['since', 'upto'], key)
             self.assertEqual([select.name for select in context['bar']], ['building', 'funding'], key)
         response = self.client.get(reverse('analytics:explore'), {'funding': 'other', 'split': 'building'})
-        self.assertIn('years', [select.name for select in response.context['selects']])
+        self.assertEqual([select.name for select in response.context['selects']], ['count', 'split', 'and', 'per'])
+        # The rental fee has a menu only while what is counted has it in it.
+        self.assertEqual(self.client.get(reverse('analytics:explore'), {'count': 'value'}).context['selects'][-1].name, 'fee')
         page = response.content.decode()
         bar, own = page.split('id="analytics-bar"')[1].split('container-fluid content')
         self.assertIn('<input type="hidden" name="split" value="building">', bar)
@@ -144,29 +148,59 @@ class PageTests(PageShows, ViewTestCase):
         self.assertContains(response, 'How these figures are worked out', count=1)
         self.assertContains(response, escape(SERVICE_VALUE_NOTE), count=1)
 
-    def test_the_rental_fee_choice_is_kept_by_the_charts_forms(self):
-        response = self.get(count='value')
+    def test_no_two_menus_on_a_tab_have_one_name_so_each_sets_one_thing(self):
+        for key in views.TABS:
+            context = self.client.get(reverse('analytics:' + ('charts' if key == 'overview' else key))).context
+            names = [select.name for part in ('years', 'bar', 'more', 'selects') for select in context[part]]
+            names += [name for card in context['cards'] for name in card['names']]
+            self.assertEqual(sorted(names), sorted(set(names)), key)
+
+    def test_the_rental_fee_choice_is_kept_by_the_charts_forms_and_said_where_it_has_no_menu(self):
+        explore = reverse('analytics:explore')
+        response = self.client.get(explore, {'count': 'value'})
         self.assertContains(response, '<option value="with" selected>With rental fee</option>')
         self.assertContains(response, 'Service value with rental fee by term')
-        response = self.get(fee='without', count='value')
+        response = self.client.get(explore, {'fee': 'without', 'count': 'value'})
         self.assertContains(response, '<option value="without" selected>Without rental fee</option>')
         self.assertContains(response, 'Service value by term')
+        # Overview has no menu for it, and its tile counts by it: the bar says it is on, and lets it go.
+        response = self.get(fee='without')
+        self.assertNotContains(response, 'id="f-fee"')
+        self.assertEqual([(label, words) for label, words, _ in response.context['chips']],
+                         [('Service value', 'Without rental fee')])
         # The two charts with menus, and the bar under the tabs.
         self.assertContains(response, '<input type="hidden" name="fee" value="without">', count=3)
 
-    def test_years_sits_on_the_one_chart_it_changes(self):
+    def test_the_years_are_one_filter_in_the_bar_from_any_first_year_to_any_last(self):
         response = self.get()
-        self.assertContains(response, 'id="f-years"', count=1)
-        self.assertEqual([select.name for select in response.context['selects']], ['fee'])
-        self.assertIn('years', response.context['cards'][0]['names'])
+        for name in ('since', 'upto'):
+            self.assertContains(response, 'id="f-%s"' % name, count=1)
+        self.assertNotContains(response, 'id="f-years"')
+        self.assertEqual(response.context['selects'], [])
+        self.assertEqual(response.context['cards'][0]['names'], ['per', 'coming'])
+
+        def labels(**asked):
+            return self.get(per='year', **asked).context['cards'][0]['answer'].labels
+        self.assertEqual(labels(since='2027'), ['FY27 so far'])
+        self.assertEqual(labels(since='2024', upto='2025'), ['FY24', 'FY25'])
+        # An older address said how many years, and still does.
+        self.assertEqual(len(labels(years='5')), 5)
+        # A first year after the last is let go without a word: the usual three years, up to the last.
+        response = self.get(since='2027', upto='2025', per='year')
+        since, upto = response.context['years']
+        self.assertEqual((since.chosen, upto.chosen), ('', '2025'))
+        self.assertEqual(response.context['cards'][0]['answer'].labels, ['FY23', 'FY24', 'FY25'])
+        self.assertFalse([warning for warning in response.context['warnings'] if 'not a choice' in warning])
+        # The first year stops at the last, and the year a page opens at is in no address.
+        self.assertEqual(since.options[:3], (('2025', 'FY25'), ('2024', 'FY24'), ('', 'FY23')))
 
     def test_each_choice_changes_the_figures_and_is_kept_in_the_address(self):
         opened = self.drawn()['over-time']
         self.assertEqual(self.total(opened), 4)
-        self.assertEqual(self.drawn(count='value')['over-time']['unit'], 'money')
-        self.assertEqual(self.drawn(split='service')['over-time']['shape'], 'lines')
+        # What it counts and how it splits it are Explore's to ask: an address that names them here changes nothing.
+        asked = self.drawn(count='value', split='service')['over-time']
+        self.assertEqual((asked['unit'], asked['shape'], self.total(asked)), (opened['unit'], opened['shape'], 4))
         self.assertEqual(self.drawn(per='year')['over-time']['labels'], ['FY25', 'FY26', 'FY27 so far'])
-        self.assertEqual(len(self.drawn(per='year', years='5')['over-time']['labels']), 5)
         self.assertEqual(self.total(self.drawn(projection='hide')['over-time']), 3)
         self.assertEqual(self.total(self.drawn(projection='only')['over-time']), 1)
         self.assertEqual(self.drawn(term='A25')['term']['series'][0]['label'], 'A25')
@@ -207,13 +241,17 @@ class PageTests(PageShows, ViewTestCase):
         self.assertContains(crew, 'Every client')
 
     def test_an_odd_run_of_half_width_cards_ends_with_one_that_fills_its_row(self):
-        def card(wide):
-            return {'chart': mock.Mock(wide=wide)}
+        def card(wide, columns=3):
+            return {'chart': mock.Mock(wide=wide), 'answer': mock.Mock(shape=charts.HEAT, series=[None] * columns)}
         for widths, drawn in (((False, False), [False, False]), ((False,), [True]),
                               ((True, False, False, False, True, False), [True, False, False, True, True, True])):
             cards = [card(wide) for wide in widths]
             views._fill_rows(cards)
             self.assertEqual([each['wide'] for each in cards], drawn)
+        # A table of cells with a column for each of many years fills the row, so its figures fit their cells.
+        cards = [card(False), card(False, columns=views.MANY_COLUMNS + 1), card(False)]
+        views._fill_rows(cards)
+        self.assertEqual([each['wide'] for each in cards], [True, True, True])
         for key in views.TABS:
             cards = self.client.get(reverse('analytics:charts' if key == 'overview' else 'analytics:' + key)).context['cards']
             halves, row = 0, []
@@ -484,7 +522,7 @@ class MoneyPageTests(PageShows, ViewTestCase):
         self.assertOk(response)
         self.assertEqual([card['title'] for card in response.context['cards']],
                          ['What the work was worth', 'The typical event', 'Sub-rentals', 'Buy or rent'])
-        self.assertEqual([select.name for select in response.context['selects']], ['years', 'fee'])
+        self.assertEqual([select.name for select in response.context['selects']], ['fee'])
         self.assertContains(response, 'SGA-funded, not charged, FY27 to date')
         self.assertContains(response, escape(SERVICE_VALUE_NOTE), count=1)
         # No group has enough events for a bar, so the page says so in place of an empty chart.

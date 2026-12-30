@@ -16,7 +16,7 @@ from finance.reports import Column, short_year
 
 from . import charts
 from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, FEE, HEAT, LINES, MONEY, MOST, NO_TERM, OTHER, PER, RENTAL_FEE,
-                     STACKED, VALUE_NOTES, YEARS, Answer, Chart, Choice, Select, Series, columns, counting_for, drop_empty_no_term,
+                     STACKED, VALUE_NOTES, Answer, Chart, Choice, Select, Series, columns, counting_for, drop_empty_no_term,
                      during, in_years, picked, tile, with_other, year_labels, year_spans)
 
 TITLE = 'Services'
@@ -58,7 +58,7 @@ class Loaded:
 
 
 def selects(ask):
-    return [YEARS.select(ask)]
+    return []
 
 
 def load(ask):
@@ -71,11 +71,12 @@ def _categories():
 
 
 def _category_select(ask, name):
-    """A chart's menu of service categories, by its ``name`` in the address. It opens on the first."""
+    """A chart's menu of service categories, by its ``name`` in the address. It opens on the first. *Category*, not
+    *Service*: that is the name of the filter under More filters, which keeps the events that booked one."""
     options = tuple((str(pk), words) for pk, words in _categories().items())
     values = [value for value, _ in options]
     asked_for = ask.picks.get(name)
-    return Select(name, 'Service', options, asked_for if asked_for in values else values[0] if values else '')
+    return Select(name, 'Category', options, asked_for if asked_for in values else values[0] if values else '')
 
 
 def _category(loaded, ask, name):

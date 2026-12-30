@@ -10,7 +10,7 @@ from finance.models import fiscal_year_for
 from finance.reports import Column, percent
 
 from . import charts
-from .charts import (COLORS, COUNTED_NOTE, GRAY, HEAT, HOURS_NOTE, SHADES, STACKED, YEARS, Answer, Chart, Choice, Series, day_of,
+from .charts import (COLORS, COUNTED_NOTE, GRAY, HEAT, HOURS_NOTE, STACKED, Answer, Chart, Choice, Series, day_of,
                      during, whole_hours,
                      in_years, span, tile, year_labels, year_spans)
 
@@ -36,7 +36,7 @@ WEEKS = Choice('weeks', 'Count', (('events', 'Events'), ('hours', 'Crew-hours'))
 
 
 def selects(ask):
-    return [YEARS.select(ask)]
+    return []
 
 
 def load(ask):

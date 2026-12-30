@@ -12,10 +12,10 @@
             <tbody>
                 {% for slug, item in reports %}
                     <tr>
-                        <td data-col="title" class="fin-report-name"><a href="{% url 'analytics:report' slug %}"><strong>{{ item.title }}</strong></a></td>
+                        <td data-col="title" class="fin-report-name"><a href="{% url 'analytics:report' slug %}{{ carried }}"><strong>{{ item.title }}</strong></a></td>
                         <td data-col="note">{{ item.summary }}<div class="text-body-secondary">{{ item.covers }}</div></td>
                         <td data-col="actions" class="text-end text-nowrap fin-report-actions">
-                            <a href="{% url 'analytics:report' slug %}" class="btn btn-outline-secondary">View</a>
+                            <a href="{% url 'analytics:report' slug %}{{ carried }}" class="btn btn-outline-secondary">View</a>
                             <a href="{% url 'analytics:report' slug %}?format=csv" class="btn btn-outline-secondary"><span class="bi bi-download" aria-hidden="true"></span> CSV</a>
                         </td>
                     </tr>

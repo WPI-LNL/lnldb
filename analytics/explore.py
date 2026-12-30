@@ -10,7 +10,7 @@ from finance.reports import Column
 
 from . import charts
 from .charts import (COLORS, COUNT, COUNTED_NOTE, COUNTS, EVENTS, FEE, HEAT, MONEY, MORE_NOTES, OTHER, PER, SPLITS,
-                     VALUE_NOTES, YEARS, Answer, Chart, Choice, Series, biggest, counting_for, during, in_years, over_columns,
+                     VALUE_NOTES, Answer, Chart, Choice, Series, biggest, counting_for, during, in_years, over_columns,
                      span, tile, whole_hours)
 from .crew import hours_on
 
@@ -31,7 +31,9 @@ def _second(ask):
 
 
 def selects(ask):
-    return [choice.select(ask) for choice in (YEARS, COUNTED, SPLIT, AND, PER, FEE)]
+    # The rental fee is part of service value, and of nothing else that can be counted.
+    fee = (FEE,) if COUNTED.of(ask) == 'value' else ()
+    return [choice.select(ask) for choice in (COUNTED, SPLIT, AND, PER, *fee)]
 
 
 def load(ask):

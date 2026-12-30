@@ -2,11 +2,14 @@
 {% extends 'base_admin.html' %}
 {% load finance_extras lnldb_tags projection_marks %}
 {% block title %}Charges | Analytics | Lens and Lights at WPI{% endblock %}
-{% block page_back %}<a class="lnl-page-back" href="{% url 'analytics:money' %}">&larr; Money</a>{% endblock %}
+{% block extras %}<link href="{% asset 'css/finance.css' %}" rel="stylesheet" type="text/css">{% endblock %}
+{% block area_bar %}{% include 'analytics/_bar.html' %}{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'analytics:money' %}{{ carried }}">&larr; Money</a>{% endblock %}
 {% block page_title %}Charges <span class="lnl-count">{{ count }}</span>{% endblock %}
 
 {% block page %}
 <form class="lnl-filters d-print-none" method="get" action="">
+    {% for name, value in kept %}{% if name != 'show' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
     {% for select in selects %}{% include 'analytics/_select.html' %}{% endfor %}
     <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
 </form>

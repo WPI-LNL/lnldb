@@ -38,11 +38,11 @@ How it works
 - Only the days a chart reads are loaded (``charts.stretches``): last fiscal year and this one, the older years asked
   for, and the two terms of *One term against another* where those are older still.
 - Prices are most of what a load costs, so a tab loads them only where a chart reads them: *Money* and *Services* for
-  every event, *Overview* for last fiscal year and this one, and for the older years only when its first chart counts
-  service value. *Timing* and *Clients* load none. An event loaded without them has ``lines`` of ``None``.
+  every event, *Overview* for last fiscal year and this one, and *Explore* for every event while it counts money and
+  for none while it doesn't. *Timing* and *Clients* load none. An event loaded without them has ``lines`` of ``None``.
   ``Work.booked`` still says what it booked where the tab asked for that.
 - One-off charges, hired gear and pull lists are several queries more, and no tab loads them (``costs=False``) but
-  *Overview* while its first chart counts full price, charged or not charged (``Counting.costs``). A figure that reads
+  *Explore* while it counts full price, charged or not charged (``Counting.costs``). A figure that reads
   them on an event loaded without them fails loudly, and never reads as $0.
 - A chart's CSV loads the older years only for a chart marked ``all_years`` in ``CHARTS``, so mark a new chart that
   reads ``ask.years``.
@@ -54,11 +54,22 @@ How it works
 The menus
 ---------
 
-A menu sits with what it changes. The ones every tab has (*Building*, *Funding*, the partition switch and *More
-filters*) are in the bar joined to the tab row, the ``area_bar`` block finance's fiscal year and side are in. One a tab
-chose for itself (its ``selects``: *Years*, *Service value*, Explore's four) is at the top of the page under the bar,
-even where most tabs have it, and any other is on its chart. ``analytics.js`` draws the bar again with the page. The page is
-drawn again as soon as one is picked. Each is a ``charts.Choice``, except the ones made from what is on file (the
+There are four ways to a chart for somebody who doesn't know which tab has it, all in ``analytics/finds.py``. The
+site's search finds every chart and report by its name: ``finds.destinations`` is in
+``data.navigation.MORE_DESTINATIONS``, added by the app's ``ready``, since nothing may import analytics. *Where to find*
+on Overview is ``finds.GUIDE``, questions that each lead to a chart. A tab of more than two charts lists them under its
+tiles, each a link to its card. Explore has ``finds.PRESETS`` under its menus, ready-made questions that set them. A
+page that is narrowed says so in the bar (*Applied*): each choice is a tag with a cross that lets it go, and *Clear
+all* lets them all go. The menu that picks what a chart counts is called *Count* on every chart.
+
+A menu sits with what it changes, and no two menus set the same thing. The ones every tab has (*Years*, *Building*,
+*Funding*, the partition switch and *More filters*) are in the bar joined to the tab row, the ``area_bar`` block
+finance's fiscal year and side are in (``_bar.html``, filled by ``views.bar``). They follow the reader from tab to tab.
+One a tab chose for itself (its ``selects``: *Service value* on *Money*, Explore's menus) is at the top of the page
+under the bar, and any other is on its chart and changes only that chart. A report's page and the list of charges have
+the same bar with the parts they take: the years on a report of several, and the rest on one narrowed as the tabs are.
+A report of one fiscal year has no bar, and its own menu for the year. ``analytics.js`` draws the bar again with the
+page. The page is drawn again as soon as one is picked. Each is a ``charts.Choice``, except the ones made from what is on file (the
 building, the kind of event, the service, the client, the year a page ends at and the terms), which are a
 ``charts.Select`` made where they are read.
 
@@ -83,8 +94,8 @@ layout of its own. The keyboard keeps its place: a menu and the *Partition* swit
 is drawn, and a screen reader is told the name of a tab that opened (the ``role="status"`` line the script adds). A
 second choice made before the first is drawn is put on top of it (``onto``), so neither is lost on a slow line.
 
-At the top of every tab are *Building*, *Funding* (SGA-funded events, or the rest) and the *Partition* switch, which
-opens on everything. *Projection* keeps the films and *Event Production* everything else. Under *More filters* are
+In the bar of every tab, after *Years*, are *Building*, *Funding* (SGA-funded events, or the rest) and the *Partition*
+switch, which opens on everything. *Projection* keeps the films and *Event Production* everything else. Under *More filters* are
 *Client type*, *Kind of event* and *Service*. Once a service category is picked, *Service or add-on* offers its services
 and extras, and keeps the events that booked the one picked (``?item=service-12``, a kind and an id;
 ``finance.activity.Work.items``). One of another category is the category alone, without a warning. *Client* is the
@@ -108,16 +119,26 @@ Who an event counts as being for, what it booked and who its client is are thing
 day its caller reads), so three years cost a fraction of what ten do, and nothing unless one of them is picked. Whatever
 on a page reads the earliest days asks first, or the events are read a second time.
 
-*Up to*, also under *More filters*, ends the page at an earlier fiscal year (``?upto=2026``). ``charts.asked`` then
-takes that year's last day for today (``Ask.today``, with ``Ask.past`` set), so every chart, tile, report and the
+*Years* is one filter of two menus, the first fiscal year a page covers and the last, each any year with an event on
+file (``charts.period_selects``, ``_years.html``). A page opens on the last three. The first year is ``?since=2021``.
+An address without it covers three years, or as many as an older link says (``?years=5``), so a link that names no year
+keeps up as the years go by. The last is ``?upto=2026``, which ends the page at an earlier fiscal year. ``charts.asked``
+then takes that year's last day for today (``Ask.today``, with ``Ask.past`` set), so every chart, tile, report and the
 workbook read the year as it stood, whole, beside the whole year before. Nothing is "still to come" in a year that is
-over. *Charges* has the menu too, and a report's link to *To check* or *Charges* keeps the year.
+over. A first year after the last is let go without a word, and the page covers the three years up to the last. A
+report of several years and *Charges* have the filter too, and a report's link to *To check* or *Charges* keeps both
+years.
 
-*Years* is how many fiscal years are covered: 3, 5 or 10. It is at the top of every tab but *Overview*, where only the
-first chart reads it.
+Every year on file can be asked for at once. That reads every event, so the page takes some seconds. One year alone
+works too: a chart that needs a whole year (*Buy or rent*) says it has none while the only year shown is still on. A
+table of colored cells with more than ten columns takes the whole width of the page (``views.MANY_COLUMNS``). By term, a
+year from before the terms were typed in has all its events in the gray *No term* column, so *Per* fiscal year reads
+better that far back.
 
-*Service value* is at the top of *Overview* and *Money*, and on the one chart of *Services* that reads it. It adds LNL's
-fee on sub-rentals (``Work.rental_fee``) to service value or leaves it out (``?fee=without``). The page opens with it.
+*Service value* is at the top of *Money*, at the top of *Explore* while service value is what it counts, and on the one
+chart of *Services* that reads it. It adds LNL's fee on sub-rentals (``Work.rental_fee``) to service value or leaves it
+out (``?fee=without``). The page opens with it. The choice follows the reader, and *Overview*'s tile counts by it with
+no menu for it there, so that tab names it in ``SETTINGS`` and the bar says when it is off, as a tag that lets it go.
 The reports leave it out, so *Without rental fee* is the one to compare with them. Only an event that was charged the
 fee adds one: the original discount system (``uses_new_discounts`` off) never did. The gear's own cost is never counted.
 With the fee, service value is close to what gross profit would be if every client were charged: crew are volunteers,
@@ -149,9 +170,13 @@ The Overview tab
 - **Three tiles:** events, service value and clients this fiscal year so far, each with the same dates of last year
   under it. *Clients* counts clients other than LNL itself, so LNL's own events and events with no client are in the
   first two tiles and not in the third.
-- **Events by term.** It opens as events, by kind, per term. *Count* is events, service value, full price, charged, not
-  charged or crew-hours. *Split by* is the kind of event, the client type (outside clients apart from departments), the
-  service, the building, SGA-funded or not, or the client category. *Per* is the term, the fiscal year or the month.
+- **Events by term.** Events held, by kind of event, per term, fiscal year or month (*Per*). It counts and splits
+  nothing else (``overview.COUNT`` and ``SPLIT``): a link under it opens *Explore* on the same years and columns, where
+  the same chart counts and splits any way. What follows about counts and splits is Explore's.
+
+  *Count* there is events, service value, full price, charged, not charged or crew-hours. *Split by* is the kind of
+  event, the client type (outside clients apart from departments), the service, the building, SGA-funded or not, or the
+  client category.
 
   *Full price*, *Charged* and *Not charged* are ``Work.full_price``, ``Work.charged`` and the difference, the figures
   and the words of the *SGA-funded work* report, from prices and never bills. An event that isn't SGA-funded counts as
@@ -169,8 +194,8 @@ The Overview tab
   service an event's whole figure is under each service it booked, and the groups are lines.
 
   A term is whole and in the fiscal year its
-  classes start in (``finance.activity.terms_in``), so it agrees with the *Event activity* report. *Still to come* adds
-  the confirmed events that haven't started (*Booked*) as a paler part of the bar, whatever the split, and the ones not
+  classes start in (``finance.activity.terms_in``), so it agrees with the *Event activity* report. On Overview, *Still
+  to come* adds the confirmed events that haven't started (*Booked*) as a paler part of the bar, and the ones not
   confirmed yet if they are asked for (``finance.activity.load_coming``). Nothing else on the page counts them. An event
   on a day no term is typed in for goes in a gray *No term* column, and the note under the chart counts the ones booked
   for after this fiscal year, which are in no column.
@@ -181,6 +206,10 @@ The Overview tab
   Monday to Sunday and the week classes start in is week 1 (``events.terms.week_of``). The days before it are one step,
   *Before classes*, and the days after the week classes end in are one step, *After classes*. A line for a term still
   running stops at today.
+- **SGA-funded and not.** The events held in each fiscal year shown, the SGA-funded ones apart from the rest
+  (``overview.by_funding``). It is Explore's chart split by *SGA-funded or not*, kept here because the question is asked
+  often, and always by fiscal year, whatever *Per* says on the first chart. An event is SGA-funded when the box on it
+  says so.
 - **What people book.** The events that booked each service this fiscal year, beside the same dates of last year.
 - **Who we work for.** The ten clients with the most events this fiscal year. LNL's own events are left out.
 
@@ -214,7 +243,7 @@ report showing only those (``?which=new``), so the figure's clients are one pres
 - **Where events are.** The ten busiest buildings this fiscal year, beside the same dates of last year.
 - **What each building books.** A heatmap of the events in the ten busiest buildings that used each service, over the
   years chosen.
-- **SGA-funded beside the rest.** By term or year, one of four things (*Compare*) for the events SGA funds and for the
+- **SGA-funded beside the rest.** By term or year, one of four things (*Count*) for the events SGA funds and for the
   others. *Declined* and *Canceled* are a percent of every event put in that would have started by now, whatever became
   of it (``clients._put_in`` asks for those itself, since the rest of the page loads only events held). *Days of notice*
   is the middle event's (``timing.days_ahead``), and *Crew-hours an event* is the average of the events with hours in
@@ -255,7 +284,7 @@ was spent, and only someone with ``finance.view_subledger`` has them.
   value on the Overview tab. It is not ``Work.charged``, which has sub-rentals in it.
 - **The typical event.** For each client type, kind of event or fiscal year (*Split by*), over the years chosen, a bar
   for the middle half of its events and a mark at the median. An event with nothing priced is left out and counted under
-  the chart. A group with fewer than five priced events (``money.FEWEST``) is in the table and has no bar. *Measure*
+  the chart. A group with fewer than five priced events (``money.FEWEST``) is in the table and has no bar. *Count*
   makes it the crew-hours an event took, with the events that have no hours in left out and counted.
 - **Sub-rentals.** What it cost each year by equipment type, or every charge by what it was for, with LNL's rental
   fee beside them. Credits are only in the table.
@@ -354,9 +383,10 @@ what there is to count.
   department. *Per* is the term or the fiscal year.
 - **How the work is shared.** People by how many hours they worked that year, and the share the busiest ten did.
 - **Who stays.** A heatmap: of the people whose first hours on file were in each year, the share who worked again in
-  each year after. It follows at least six years, whatever *Years* says.
+  each year after. It follows at least six years, whatever the first year in *Years* says.
 - **New people.** Who worked, and who was crew chief, for the first time on file.
-- **Members.** Active, Associate and Alumni at the last count in each term or fiscal year, and today.
+- **Members.** Active, Associate and Alumni at the last count in each term or fiscal year, and today. Its *Per* is its
+  own (``?members-per=``), apart from the one on *Crew-hours*, so each changes only its chart.
 - **Trainings.** People trained, sessions held or trainings revoked each fiscal year, by type.
 - **Events with a crew chief.** Events held, of kinds that need crew, with a crew chief and without.
 - **Events with hours in.** The same events, with anybody's hours in and with none: how far the crew-hours can be
@@ -368,10 +398,10 @@ The Explore tab
 
 ``/db/analytics/explore/``, ``analytics/explore.py``. For the question nobody built a chart for. The menus at the top
 pick the *Count* (every row of ``charts.COUNTS``), *Split by* and *And by* (every row of ``charts.SPLITS``, or nothing)
-and *Per*. A new row in either list shows here and on the first Overview chart.
+and *Per*. A new row in either list shows here. *Service value* joins them while service value is what is counted.
 
-- **Over time.** The count in each term, fiscal year or month, split the first way. It is the first Overview chart's
-  answer (``charts.over_columns``) without the events still to come.
+- **Over time.** The count in each term, fiscal year or month, split the first way. It opens as the first Overview
+  chart (``charts.over_columns``) without the events still to come, and that chart links here.
 - **Two ways.** A table over the years chosen: the first split down the side, the second across. The biggest twelve
   and eight groups are named and the rest are *Other*. Service value is shared out among an event's services, so its
   cells add up to the whole. Any other count is whole under each group, and the line under the table says when an event
@@ -400,13 +430,13 @@ Events                                  a fiscal year, or any  The events behind
                                         dates
 What if                                 a fiscal year, or any  What events would come to on another price list, with a
                                         dates                  percent on top
-Clients                                 3, 5 or 10 years       Every client's events and their service value each year
-Charges                                 3, 5 or 10 years       Sub-rentals by type, and every charge by what it was
+Clients                                 any years in a row     Every client's events and their service value each year
+Charges                                 any years in a row     Sub-rentals by type, and every charge by what it was
                                                                for
-Crew                                    3, 5 or 10 years       Hours, people and crew chief reports by year and term
-People                                  3, 5 or 10 years       Everyone who worked, by name. Asks for
+Crew                                    any years in a row     Hours, people and crew chief reports by year and term
+People                                  any years in a row     Everyone who worked, by name. Asks for
                                                                ``analytics.view_people`` as well
-To check                                3, 5 or 10 years       Records that are probably wrong, with a link to each
+To check                                any years in a row     Records that are probably wrong, with a link to each
 ======================================  =====================  =======================================================
 
 Each is a function in ``analytics/reports.py`` that returns a finance ``Report``, and a row in ``REPORTS``.
@@ -481,8 +511,9 @@ and no wider than its columns do, so the stylesheet's chart heights are for the 
 
 A choice in the address that isn't one (a mistyped or outdated link) shows what the page opens on. A tab says so at the
 top (``charts.not_choices``), as does *Events* for the menus it shares with the tabs. The other reports say so only of
-dates they can't read. The menus in the bar under the tabs, and *Years* and *Service value*, follow to the next tab, in
-the address (``Area.carry`` in ``data/navigation.py``).
+dates they can't read. The menus in the bar under the tabs, and *Service value*, follow to the next tab, in the address
+(``Area.carry`` in ``data/navigation.py``). The list of reports hands them on to the report it opens, and a report's
+link back to the list and the charges' link back to *Money* keep them (``views.carried``).
 
 *Yearly workbook* is the same figures as an Excel file (``analytics/workbook.py``), for whoever has
 ``analytics.view_analytics``: a sheet each for events, charges, services and clients, *Summary* and *Buy or rent*, which
@@ -637,7 +668,7 @@ Adding a report
 ---------------
 
 1. Write a function in ``analytics/reports.py`` that returns a ``Report``. One that covers the last few fiscal years
-   takes the ``Ask`` and goes in ``by_year``, which adds the *Years* and *Up to* menus. One of a fiscal year or any
+   takes the ``Ask`` and goes in ``by_year``, and its page has *Years* in the bar. One of a fiscal year or any
    dates takes the period and the ``Ask`` and goes in ``dated``, which adds the menu of years and reads the dates. Give
    ``dated`` a second function for any ``menus`` that have to stay as they are when the year changes (*What if* has
    two). Any other takes the ``Ask`` and returns an ``Opened``: the report, its menus and what was wrong with the dates

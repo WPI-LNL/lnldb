@@ -19,17 +19,23 @@ out, except where a chart says it shows what is booked.
 How a Tab Works
 ---------------
 
+- **To find a chart,** type its name in *Search or go to* at the top of the site (*busy weeks*, *who stays*), pick a
+  question under *Where to find* on *Overview*, or use the row of links under a tab's figures, one for each chart.
+- **Applied**, in the bar, lists what is narrowing the page. Click one to let it go, or *Clear all*.
+- **Try**, on *Explore*, has ready-made questions that set its menus.
 - **The figures at the top** (three, or four on *Services* and *Money*) are this fiscal year so far. Under each is the
   same figure for the same dates last year.
-- **The bar under the tabs** is the same on every tab: *Building*, *Funding*, *Partition* and *More filters*. A row of
-  menus under it is this tab's own, and changes every chart on it. A menu on a chart changes only that chart. The page changes as soon as
-  you pick something.
-- **Years** sets how many fiscal years are shown. On *Overview* it is on the first chart, the only one it changes.
+- **The bar under the tabs** is the same on every tab, and what you pick there goes with you from tab to tab: *Years*,
+  *Building*, *Funding*, *Partition* and *More filters*. A row of menus under it is this tab's own, and changes every
+  chart on it. A menu on a chart changes only that chart. The page changes as soon as you pick something.
+- **Years** is the first fiscal year shown and the last. It opens on the last three. Pick any two years: FY21 to FY24
+  shows those four as they stood at the end of FY24, and the same year twice shows that year alone. Every year on file
+  at once takes a few seconds to load.
 - **Building** and **Funding** keep only the events in one building, or only the ones SGA funds (or doesn't).
 - **Building, Client type, Kind of event and Service take several.** Tick as many as you like, and the page keeps the
   events that fit any of them. The menu stays open while you tick. Untick them all to see everything again.
-- **More filters** opens four more menus. *Up to* ends the page at an earlier fiscal year, read as it stood on its last
-  day. *Client type*, *Kind of event* and *Service* keep only the events for one sort of client, of one kind, or that
+- **More filters** opens more menus. *Client type*, *Kind of event* and *Service* keep only the events for one sort of
+  client, of one kind, or that
   booked one service. Pick one *Service* and *Service or add-on* appears, to keep only the events that booked one thing in
   it. If you can see every client, *Client* is a box to type a client's name in. They stay open while one of them is
   narrowing the page.
@@ -52,9 +58,9 @@ What you picked is kept in the page's address, so you can bookmark what you are 
 Overview
 --------
 
-- **Events by term** shows each term, fiscal year or month. Change it with *Count*, *Split by* and *Per* above it. The
-  pale part of a bar is events that are booked and still to come. *Still to come* can add the ones not confirmed yet, or
-  leave both out.
+- **Events by term** shows the events of each term, fiscal year or month (*Per*), by kind. The pale part of a bar is
+  events that are booked and still to come. *Still to come* can add the ones not confirmed yet, or leave both out. To
+  count something else, or split it another way, click the link under the chart: it opens *Explore* on the same years.
 
   *Count* can be events, service value, full price, what was charged, what was not charged, or crew-hours. Full price is
   service value with one-off charges, sub-rentals and LNL's own gear rented out. An SGA-funded event is charged only its
@@ -67,6 +73,8 @@ Overview
 - **One term against another** adds up the events week by week through each term. It opens on this term and the same one
   a year before. Click another *Term*, or pick another *Year*, and it stays beside the year before. *Against* picks any
   other term, or *Nothing* for one line. The chart's title is the two terms.
+- **SGA-funded and not** shows how many events each fiscal year were SGA-funded and how many were not. *Percent* gives
+  the share, and *Figures* the numbers. *Years* in the bar sets which years.
 - **What people book** shows how many events booked each service this fiscal year, beside the same dates last year.
 - **Who we work for** shows the ten clients with the most events this fiscal year.
 
@@ -98,7 +106,7 @@ Clients
   mode) for more events.
 - **Where events are** shows the ten busiest buildings this fiscal year, beside the same dates last year.
 - **What each building books** has a box for each service, darker (lighter in dark mode) for more events.
-- **SGA-funded beside the rest** compares the events SGA funds with all the others. *Compare* picks what: the share LNL
+- **SGA-funded beside the rest** compares the events SGA funds with all the others. *Count* picks what: the share LNL
   declined, the share canceled, how many days ahead they were put in, or how many crew-hours each one took. *Figures*
   says how many events are behind each point. With only a few, one event can move it a lot.
 
@@ -127,7 +135,7 @@ charts are about those. If you can see the books in Finance, four more show what
   because SGA funds the event, and the work on LNL's own events.
 - **The typical event** shows what one event comes to for each client type, kind of event or fiscal year. The mark is
   the middle event: half came to less and half to more. The bar around it is the middle half of the events, so a few
-  very large ones don't stretch it. The largest is under *Figures*. Set *Measure* to *Crew-hours* to see how many hours
+  very large ones don't stretch it. The largest is under *Figures*. Set *Count* to *Crew-hours* to see how many hours
   an event takes. Events with no hours in are left out.
 - **Sub-rentals** shows what they cost each year, by sort of gear. Set *Split by* to *What it was for* to see
   every charge that isn't a service.
@@ -196,7 +204,8 @@ events have none yet, and *To check* lists them.
 Explore
 -------
 
-For a question no chart answers. Pick what to *Count*, what to *Split by*, and *Per* term, year or month.
+For a question no chart answers. Pick what to *Count*, what to *Split by*, and *Per* term, year or month. While you
+count service value, *Service value* says whether the rental fee is in it.
 
 - **The first chart** is that count over time, split the way you picked.
 - **The table** splits the same count two ways at once, over all the years shown. Pick the second split with *And by*,
@@ -229,8 +238,8 @@ Things That Look Odd
   FY26 price list, and SGA-funded events start in FY27.
 - **A dashed line with a number** marks a day that explains a change, such as a new price list. The words under the
   chart say what it is. They are added in the admin, under *Milestones*.
-- **Who stays, New people and Projectionist training aren't narrowed** by the menus at the top: only *Years* and
-  *Up to* change them. The first two follow people through every event, and a training level isn't an event's.
+- **Who stays, New people and Projectionist training aren't narrowed** by the menus at the top: only *Years*
+  changes them. The first two follow people through every event, and a training level isn't an event's.
 - **A yellow line at the top saying something "is not a choice here"** means the link you followed asked for something
   that isn't there any more, such as a building that was deleted. The page shows that menu's first choice.
 

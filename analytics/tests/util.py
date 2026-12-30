@@ -4,7 +4,7 @@ from unittest import mock
 
 from django.contrib.auth.models import Permission
 
-from analytics import overview
+from analytics import explore, overview
 from analytics.charts import Ask
 from events import terms
 from events.models import EventKind
@@ -59,6 +59,11 @@ class Shows(Catalog):
     def answer(self, key, **choices):
         """What one of the tab's charts answers."""
         return {chart.key: chart for chart in self.tab.CHARTS}[key].answer(*self.loaded(**choices))
+
+    def explored(self, **choices):
+        """What Explore's first chart answers: any count, split any way. Overview's first chart is one of them."""
+        ask = self.ask(**choices)
+        return explore.over_time(explore.load(ask), ask)
 
     def figures(self, answer):
         return {series.label: series.data for series in answer.series}

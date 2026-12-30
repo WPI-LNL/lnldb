@@ -13,7 +13,7 @@ event's.
 import bisect
 import datetime
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from django.db.models import Exists, Min, OuterRef, Q
@@ -29,7 +29,7 @@ from helpers.challenges import Role
 from members.models import Trainee, Training
 from projection.models import PitInstance
 
-from .charts import (COLORS, COUNT, GRAY, HEAT, LINES, MONEY, MOST, NO_TERM, PER, SHADES, STACKED, YEARS, Answer, Chart, Choice,
+from .charts import (COLORS, COUNT, GRAY, HEAT, LINES, MONEY, MOST, NO_TERM, PER, SHADES, STACKED, Answer, Chart, Choice,
                      Series, columns, day_of, drop_empty_no_term, during, is_narrowed, narrowing, picked, tile, whole_hours,
                      with_other,
                      year_labels, year_spans)
@@ -50,6 +50,8 @@ COUNTED = Choice('crew', 'Count', (('hours', 'Crew-hours'), ('people', 'People w
 GENERAL, OTHER = 'General', 'Other'
 #: The membership groups the Members chart draws, by role. The counts of the others are kept too.
 MEMBERS = (Role.ACTIVE, Role.ASSOCIATE, Role.ALUMNI)
+#: Members' own Per. Crew-hours by term has one too, and with one name in the address either menu changed both charts.
+MEMBERS_PER = Choice('members-per', 'Per', PER.options)
 TRAINED = Choice('trained', 'Count', (('people', 'People trained'), ('sessions', 'Sessions held'), ('revoked', 'Revoked')))
 #: How the figures here and in the Crew report are worked out.
 COUNTING_NOTES = (
@@ -212,7 +214,7 @@ def hours_on(work):
 
 
 def selects(ask):
-    return [YEARS.select(ask)]
+    return []
 
 
 def load(ask):
@@ -435,7 +437,9 @@ def training(crew, ask):
 
 
 def members(crew, ask):
-    """How many people each membership group had in each term or fiscal year: the last count in it."""
+    """How many people each membership group had in each term or fiscal year: the last count in it. Its Per is its own
+    (``MEMBERS_PER``), read here as the one every chart of terms reads."""
+    ask = replace(ask, picks={**dict(ask.picks.items()), PER.name: MEMBERS_PER.of(ask)})
     labels, spans, column = columns(ask)
     found = {role: [None] * len(labels) for role in MEMBERS}
     for each in crew.members:  # oldest first, so the last count of a term is the one left
@@ -495,7 +499,7 @@ CHARTS = (
     Chart('sharing', 'How the work is shared', sharing, all_years=True),
     Chart('staying', 'Who stays', staying, all_years=True, events=False),
     Chart('newcomers', 'New people', newcomers, all_years=True, events=False),
-    Chart('members', 'Members', members, lambda ask: [PER.select(ask)], all_years=True, events=False),
+    Chart('members', 'Members', members, lambda ask: [MEMBERS_PER.select(ask)], all_years=True, events=False),
     Chart('chiefs', 'Events with a crew chief', covered, all_years=True),
     Chart('hours-in', 'Events with hours in', hours_in, all_years=True),
     Chart('trainings', 'Trainings', trainings, lambda ask: [TRAINED.select(ask)], all_years=True, events=False),

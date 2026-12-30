@@ -23,7 +23,7 @@ from finance.models import money
 from finance.reports import csv_cell
 from finance.downloads import csv_response
 
-from . import charts, clients, crew, explore, overview, reports, services, timing
+from . import charts, clients, crew, explore, finds, overview, reports, services, timing
 from . import money as money_tab
 from .charts import FUNDING, TYPE, Select
 from .models import Milestone
@@ -34,7 +34,13 @@ TABS = {'overview': overview, 'timing': timing, 'clients': clients, 'services': 
 #: What the partition switch can say (``events.models.projection_q``).
 PARTITION = ('show', 'hide', 'only')
 #: What the address carries that isn't a choice to keep.
-NOT_KEPT = ('csv', 'client_text')
+NOT_KEPT = ('csv', 'client_text', 'page', 'format')
+#: What a link to another page of analytics takes with it (``carried``), as the tab row does (``Area.carry``).
+CARRIED = ('years', 'since', 'upto', 'fee', 'building', 'funding', 'type', 'kind', 'service', 'item', 'client', 'projection')
+#: What one of Explore's ready-made questions sets or clears.
+PRESET_NAMES = ('count', 'split', 'and', 'per')
+#: A table of colored cells with more columns than this is drawn across the whole page.
+MANY_COLUMNS = 10
 #: A Show menu this long has a box to find a name in.
 LONG_MENU = 10
 #: The choices the list of events takes from the page it was reached from: every menu that narrows a tab.
@@ -77,7 +83,7 @@ def _more(ask, params):
     ask.types = tuple(dict(TYPE.options)[value] for value in types.picked) or None
     ask.kind = tuple(int(pk) for pk in kind.picked) or None
     ask.service = tuple(dict(services)[pk] for pk in service.picked) or None
-    found = [charts.upto_select(ask), types, kind, service]
+    found = [types, kind, service]
     if len(service.picked) == 1:
         found.append(_item_select(ask, int(service.picked[0]), params))
     if params.get('client', '').isdecimal():
@@ -117,6 +123,30 @@ def narrowed(request):
     building = charts.building_select(ask, places, request.GET.get('building'))
     more = _more(ask, request.GET)
     return ask, [building, FUNDING.select(ask)], more
+
+
+def bar(request, ask, top=(), more=(), picker='', years=True, settings=()):
+    """What the bar under the tabs holds on a page of analytics (``_bar.html``): the years if the page takes them, the
+    menus every tab has (``top``) with the partition switch, and the ones under More filters, with the client ``picker``
+    in place of the menu that only lets a client go. ``chips`` is what is on that isn't how the page opens, each with the
+    address that lets it go: those menus, and any of ``settings`` (a choice that follows the reader and may have no menu
+    on this page, such as the rental fee)."""
+    period = charts.period_selects(ask) if years else ()
+    on = [select for select in (*top, *more, *settings) if select.chosen != select.options[0][0]]
+    return {
+        'years': period, 'bar': list(top), 'client_picker': picker,
+        # The picker stands in for the menu that only lets a client go: two boxes of one name would send both.
+        'more': [select for select in more if not picker or select.name != 'client'],
+        'more_open': any(select.chosen != select.options[0][0] for select in more),
+        'chips': [(select.label, select.words, _address(request.GET, {select.name: None})) for select in on],
+        'chip_names': ' '.join(select.name for select in on),
+        'clear': _address(request.GET, {select.name: None for select in on}),
+        # How many years an older address asked for is let go with them: the first year says it now.
+        'bar_names': [select.name for select in (*period, *top, *more)] + ([charts.YEARS.name] if years else []),
+        'kept': [(name, value) for name, value in request.GET.items() if value and name not in NOT_KEPT],
+        # For a link back to the tabs, so what the bar says goes with the reader.
+        'carried': carried(request.GET),
+    }
 
 
 def _listed(ask, selects):
@@ -173,6 +203,13 @@ def _offered(tab, user):
     return [chart for chart in tab.CHARTS if not chart.permission or user.has_perm(chart.permission)]
 
 
+def carried(params, *more):
+    """What an address says that follows the reader to another page of analytics (``CARRIED``, and any of ``more``), as
+    the end of an address: ``?since=2024``, or nothing."""
+    kept = urlencode({name: params[name] for name in (*CARRIED, *more) if params.get(name)})
+    return '?' + kept if kept else ''
+
+
 def _address(params, changes):
     """This page's address with some of it changed. A change to None takes that name out."""
     kept = {name: value for name, value in params.items() if name not in NOT_KEPT and name not in changes}
@@ -214,15 +251,20 @@ def _card(kept, chart, loaded, ask, milestones, params):
             'switches': _switches(offered, params), 'show': _show_menu(groups),
             'share': _share_switch(chart.key, answer, ask, params) if can_share else None,
             'names': [select.name for select in selects], 'links': links if any(links) else None,
+            'more': ((chart.more[0], finds.tab_address(chart.more[1]) + carried(params, charts.PER.name))
+                     if chart.more else None),
             'rows': [(label, values, link) for (label, values), link in zip(answer.rows(), links)]}
 
 
 def _fill_rows(cards):
     """Say how wide each card is drawn. Half-width cards stand two to a row, so the last of an odd run of them takes the
-    whole row, in place of half a row left empty. Which cards a reader has depends on what they may see."""
+    whole row, in place of half a row left empty. Which cards a reader has depends on what they may see. A table of
+    colored cells with a column for each of many years takes the whole row too, so its figures fit their cells."""
+    def wide(card):
+        return card['chart'].wide or (card['answer'].shape == charts.HEAT and len(card['answer'].series) > MANY_COLUMNS)
     run = []
     for card in [*cards, None]:
-        if card is not None and not card['chart'].wide:
+        if card is not None and not wide(card):
             card['wide'] = False
             run.append(card)
             continue
@@ -270,9 +312,17 @@ def page(request, key):
     # The menus at the top change every chart: the tab's own, and the building and funding every tab can be narrowed to.
     selects = [*tab.selects(ask), *top]
     # The ones every tab has stand in the bar under the tabs, and the ones this tab chose for itself under that.
-    bar, own = top, tab.selects(ask)
-    picker = _client_picker(ask)
+    own = tab.selects(ask)
+    held = bar(request, ask, top, more, _client_picker(ask),
+               settings=[choice.select(ask) for choice in getattr(tab, 'SETTINGS', ())])
     return render(request, 'analytics/charts.html', {
+        **held,
+        # A tab of many charts lists them, so what it holds is seen without scrolling through it.
+        'jumps': [(card['title'], card['chart'].key) for card in cards] if len(cards) > 2 else [],
+        'guide': [(question, finds.tab_address(tab) + carried(request.GET) + '#chart-' + chart)
+                  for question, tab, chart in finds.GUIDE] if key == 'overview' else [],
+        'presets': [(words, _address(request.GET, {**dict.fromkeys(PRESET_NAMES), **choices}))
+                    for words, choices in finds.PRESETS] if key == 'explore' else [],
         'key': key,
         # The tabs analytics.js draws in place: the ones this view draws. Any other tab is a page of its own.
         'chart_tabs': ' '.join(reverse('analytics:' + ('charts' if name == 'overview' else name)) for name in TABS),
@@ -280,16 +330,10 @@ def page(request, key):
         'cards': cards,
         'tiles': _tile_links(tab.tiles(loaded, ask), listed, ask),
         'notes': (*tab.NOTES, charts.ONLY_VISIBLE_NOTE) if charts.only_visible(ask) else tab.NOTES,
-        'bar': bar,
         'selects': own,
-        # The picker stands in for the menu that only lets a client go: two boxes of one name would send both.
-        'more': [select for select in more if not picker or select.name != 'client'],
-        'client_picker': picker,
-        'more_open': any(select.chosen != select.options[0][0] for select in more),
-        'warnings': _warnings(request, [*selects, *more, *(select for card in cards for select in card['selects'])]),
-        'bar_names': [select.name for select in (*bar, *more)],
+        'warnings': _warnings(request, [*held['years'], *selects, *more,
+                                        *(select for card in cards for select in card['selects'])]),
         'page_names': [select.name for select in own],
-        'kept': [(name, value) for name, value in request.GET.items() if value and name not in NOT_KEPT],
         'payload': {card['chart'].key: {**card['answer'].payload(), 'links': card['links']}
                     for card in cards if not card['answer'].is_empty},
     })

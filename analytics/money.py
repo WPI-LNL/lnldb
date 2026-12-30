@@ -20,7 +20,7 @@ from finance.reports import Column, plural, short_year
 from . import charts, payments
 from .charges import NO_KIND, for_page, hired_by_type, to_sort
 from .charts import (BARS, CLIENT_GROUPS, COLORS, COUNT, COUNTED_NOTE, FEE, GRAY, MONEY, MOST, RANGE, STACKED,
-                     VALUE_NOTES, YEARS, Answer, Chart, Choice, Series, client_group, counting_for, during, in_years,
+                     VALUE_NOTES, Answer, Chart, Choice, Series, client_group, counting_for, during, in_years,
                      picked, span, tile, year_labels, year_spans)
 from .crew import hours_on
 from .models import ChargeKind, EquipmentType
@@ -46,7 +46,7 @@ NOTES = (
 FEWEST = 5
 #: What the typical event can be split by.
 #: What The typical event measures an event by.
-TYPICAL_OF = Choice('typical-of', 'Measure', (('value', 'Service value'), ('hours', 'Crew-hours')))
+TYPICAL_OF = Choice('typical-of', 'Count', (('value', 'Service value'), ('hours', 'Crew-hours')))
 TYPICAL = Choice('typical', 'Split by', (('client', 'Client type'), ('kind', 'Kind of event'), ('year', 'Fiscal year')))
 #: What the charges can be split by, and the types or kinds too small to name.
 SPENDING = Choice('charges', 'Split by', (('equipment', 'Equipment type'), ('kind', 'What it was for')))
@@ -78,7 +78,7 @@ class Loaded:
 
 
 def selects(ask):
-    return [YEARS.select(ask), FEE.select(ask)]
+    return [FEE.select(ask)]
 
 
 def load(ask):
@@ -235,6 +235,8 @@ def buy_or_rent(loaded, ask):
     """What hiring each type costs in an average whole year, beside what buying it would. A type is here if LNL hired it in
     those years or somebody typed in its price."""
     whole = ask.whole_years
+    if not whole:  # only the year that is on was asked for, and it isn't over
+        return Answer([], [], 'Equipment type', unit=MONEY, shape=BARS, empty='No whole year in the years shown')
     hired = hired_by_type(loaded.charges)
     rows = []
 

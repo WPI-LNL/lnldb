@@ -243,11 +243,30 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
 /* The line under a chart is small type, so the site's 75ch reading width left it a third of a wide chart. */
 .content .lnl-chart-covers { max-width: none; text-wrap: pretty; margin: .5rem 0; font-size: var(--lnl-fs-caption); color: var(--bs-secondary-color); }
 .lnl-figures > summary { cursor: pointer; color: var(--bs-link-color); }
-/* The menus used less often, on a line of their own under the rest. */
-.lnl-more-filters { flex-basis: 100%; }
-/* In the bar under analytics' tabs, More filters stands at the end of the row until it is opened. The bar scrolls away
-   on a screen too small to give it room. */
-.lnl-chart-bar .lnl-more-filters:not([open]) { flex-basis: auto; }
+/* The menus used less often are folded away. The fold holds only its name and stays where it is when it opens: its
+   menus are the next thing in the bar, on a line of their own under the rest. */
+.lnl-more-filters:not([open]) + .lnl-more-menus { display: none; }
+.lnl-filters.lnl-more-menus { flex-basis: 100%; margin-bottom: 0; }
+/* The years a page covers: one filter of two menus, each as wide as a year's name. On a phone it has a line to itself,
+   with the two menus side by side. */
+.lnl-years > .form-select { width: auto; }
+@media screen and (max-width: 575.98px) {
+    :is(.lnl-chart-menus, .lnl-chart-bar > .fin-topbar-inner, .lnl-filters) > .lnl-filter.lnl-years { flex: 1 1 100%; flex-direction: row; align-items: center; }
+    .lnl-years > .form-select { flex: 1 1 0; }
+}
+/* What is narrowing an analytics page, on a line of its own in the bar: each a tag with a cross that lets it go. */
+.lnl-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; flex-basis: 100%; }
+a.lnl-chip { text-decoration: none; }
+a.lnl-chip:hover { border-color: var(--bs-secondary-color); }
+/* Explore's ready-made questions, on a line of their own under its menus. */
+.lnl-presets { flex-basis: 100%; }
+.lnl-presets > .lnl-filter-label { margin-right: .5rem; }
+/* Overview's questions, in as many columns as fit. */
+.lnl-find-list { columns: 16rem; column-gap: 2rem; margin: 0; padding: 0; list-style: none; }
+.lnl-find-list > li { padding: .125rem 0; break-inside: avoid; }
+/* A chart reached by a link stops under the bar, which stays in view. */
+.card[id^="chart-"] { scroll-margin-top: 4.5rem; }
+/* The bar under analytics' tabs scrolls away on a screen too small to give it room. */
 @media screen and (max-width: 991.98px) { .lnl-chart-bar { position: static; } }
 /* The last line of the filters: the partition switch, and at its far end a link if the page has one. */
 .lnl-filter-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.5rem; flex-basis: 100%; }
@@ -260,8 +279,6 @@ section:has(#id_meeting_invites_all:checked) .lnl-pref-kinds { opacity: .5; }
 .lnl-show-all .btn { padding-right: 0; padding-left: 0; }
 .lnl-show-menu .lnl-cal-option { overflow-wrap: anywhere; }
 .lnl-more-filters > summary { width: fit-content; cursor: pointer; color: var(--bs-link-color); }
-.lnl-more-filters[open] > summary { margin-bottom: .5rem; }
-.lnl-more-filters > .lnl-filters { margin-bottom: 0; }
 .lnl-figures[open] > summary { margin-bottom: .5rem; }
 .lnl-figures > .lnl-table-wrap { margin-bottom: .5rem; }
 /* A series' name can be long (FY26, same dates), so the headings wrap before the table has to scroll. */

@@ -6,29 +6,7 @@
 {# The bar is finance's (area_bar in base_admin.html), and so are its styles. #}
 {% block extras %}<link href="{% asset 'css/finance.css' %}" rel="stylesheet" type="text/css">{% endblock %}
 
-{% block area_bar %}
-{% comment %}
-    What every analytics tab has, in the bar joined to the tab row, as finance's fiscal year and side are: Building,
-    Funding, the partition switch and More filters. Nothing a tab chose for itself goes here, even one most tabs have
-    (Years): a tab's own menus are under the bar, on the page, as on a finance list.
-    Its own address, not an empty one: that would keep the #chart the last choice left, and jump down to it.
-{% endcomment %}
-<form class="fin-topbar lnl-chart-bar lnl-chart-menus d-print-none" id="analytics-bar" method="get" action="{{ request.path }}" aria-label="All of analytics">
-    <div class="container-fluid fin-topbar-inner">
-        {% for name, value in kept %}{% if name not in bar_names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
-        {% for select in bar %}{% include 'analytics/_select.html' %}{% endfor %}
-        <div class="lnl-filter">{% include 'partials/_projection_filter.html' %}</div>
-        <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
-        {# Open when one of them is narrowing the page, so nothing that changes a figure is out of sight. #}
-        <details class="lnl-more-filters"{% if more_open %} open{% endif %}>
-            <summary>More filters</summary>
-            <div class="lnl-filters lnl-chart-menus">{% for select in more %}{% include 'analytics/_select.html' %}{% endfor %}
-                {# For whoever may look every client up. Picking one, or taking it out, draws the page again (analytics.js). #}
-                {% if client_picker %}<div class="lnl-filter"><label for="f-client_text">Client</label>{{ client_picker }}</div>{% endif %}</div>
-        </details>
-    </div>
-</form>
-{% endblock %}
+{% block area_bar %}{% include 'analytics/_bar.html' %}{% endblock %}
 
 {% block page %}
 {% if selects or key == 'money' %}
@@ -41,11 +19,27 @@
         {% if perms.analytics.edit_analytics %}<a class="lnl-section-more" href="{% url 'analytics:charges' %}">What charges were for</a>{% endif %}
         {% if perms.finance.view_subledger %}<a class="lnl-section-more" href="{% url 'finance:dashboard' %}">Finance dashboard</a>{% endif %}
     </div>{% endif %}
+    {# Ready-made questions, drawn in place as a switch is: each sets the four menus beside it. #}
+    {% if presets %}<nav class="lnl-jumps lnl-presets" aria-label="Ready-made questions" data-lnl-switch="count split and per">
+        <span class="lnl-filter-label">Try</span>
+        {% for words, url in presets %}<a href="{{ url }}">{{ words }}</a>{% endfor %}
+    </nav>{% endif %}
 </form>
 {% endif %}
 
 {% for warning in warnings %}<div class="alert alert-warning" role="status">{{ warning }}</div>{% endfor %}
 {% include 'partials/_stats.html' with stats=tiles %}
+{% if guide %}
+<div class="card d-print-none">
+    <div class="card-header"><h2 class="card-title">Where to find</h2></div>
+    <div class="card-body"><ul class="lnl-find-list">
+        {% for question, url in guide %}<li><a href="{{ url }}">{{ question }}</a></li>{% endfor %}
+    </ul></div>
+</div>
+{% endif %}
+{% if jumps %}<nav class="lnl-jumps d-print-none mb-3" aria-label="On this tab">
+    {% for title, chart in jumps %}<a href="#chart-{{ chart }}">{{ title }}</a>{% endfor %}
+</nav>{% endif %}
 
 {# The tabs analytics.js draws in place of this one, by their addresses. #}
 <div class="row g-3" data-lnl-chart-tabs="{{ chart_tabs }}">
@@ -72,6 +66,7 @@
                 <div class="lnl-chart{% if card.answer.height %} {{ card.answer.height }}{% elif card.chart.tall %} is-tall{% endif %}">
                     <canvas data-lnl-chart="{{ card.chart.key }}" role="img" aria-label="{{ card.title }}. The numbers are under Figures."></canvas>
                 </div>
+                {% if card.more %}<a class="lnl-section-more d-print-none" href="{{ card.more.1 }}">{{ card.more.0 }} &rarr;</a>{% endif %}
                 {% if card.answer.covers or card.links %}<p class="lnl-chart-covers">{{ card.answer.covers }}{% if card.links %} Click a {{ card.answer.first|lower }} for its events.{% endif %}</p>{% endif %}
                 <details class="lnl-figures">
                     <summary>Figures</summary>

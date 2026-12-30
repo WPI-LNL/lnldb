@@ -7,12 +7,16 @@ A tab is a module (``overview.py``, ``timing.py``, ``clients.py``, ``services.py
 ``views.page`` draws any of them from these names, which every tab has:
 
 - ``TITLE``: the page's heading.
-- ``selects(ask)``: the menus at the top that are the tab's own, each a ``Select``. The view adds building and funding.
+- ``selects(ask)``: the menus at the top that are the tab's own, each a ``Select``. What every tab has (the years,
+  building, funding, the partition switch and More filters) is the view's, in the bar under the tabs.
 - ``load(ask)``: what the tab's charts read, each part from the database once, now or when a chart first asks. Only
   the tab looks inside what it returns.
 - ``CHARTS``: a ``Chart`` for each chart, in the order the page shows them.
 - ``tiles(loaded, ask)``: the figures across the top, each a finance ``Stat`` (``tile``).
 - ``NOTES``: how the figures are worked out, for the foot of the page.
+
+A tab may also have ``SETTINGS``: each ``Choice`` it reads that another tab has the menu for (Overview's tile and the
+rental fee). The bar says so when one isn't how the page opens.
 
 A chart is a function and a row in its tab's ``CHARTS``. The function takes what the tab loaded and what the page was asked
 for (an ``Ask``), and returns an ``Answer``: the labels, the series, the unit and the shape. The drawing, the table of
@@ -255,7 +259,8 @@ class Chart:
     fiscal year the page was asked for. A chart without it reads this year and last (and the terms Overview's ``load``
     adds), so its CSV loads no more than that. ``tall`` matches a chart to a taller one beside it. ``events=False`` keeps
     its years from linking to the events held in them, for a chart of something else. ``permission`` is what a reader needs
-    besides analytics: without it the page has no such chart."""
+    besides analytics: without it the page has no such chart. ``more`` is a link under it to a tab that says more: its
+    words and the tab's key."""
     key: str
     title: str
     answer: Callable
@@ -265,6 +270,7 @@ class Chart:
     tall: bool = False
     events: bool = True
     permission: str = ''
+    more: tuple = ()
 
 
 # ---------------------------------------------------------------------------
@@ -447,6 +453,9 @@ class Choice:
 
 #: How many fiscal years a chart or a report covers.
 YEARS = Choice('years', 'Years', (('3', 'Last 3'), ('5', 'Last 5'), ('10', 'Last 10')))
+#: The first fiscal year a page covers, in the address. Without it a page covers the last three, or as many as ``YEARS``
+#: says, which is all an address could say before any first year could be picked.
+SINCE = 'since'
 #: What a chart has a column for.
 PER = Choice('per', 'Per', (('term', 'Term'), ('year', 'Fiscal year'), ('month', 'Month')))
 #: Whether service value has LNL's fee on sub-rentals added.
@@ -459,9 +468,10 @@ WHICH = Choice('which', 'Show', (('all', 'Every client'), ('year', 'With an even
 
 
 def asked(request, narrows=False):
-    """What any page of analytics is asked for: the day it is read as of, the last few years up to it, who is reading and
+    """What any page of analytics is asked for: the day it is read as of, the fiscal years up to it, who is reading and
     the address. With ``?upto=`` an earlier fiscal year, that day is the year's last, so every chart, tile and report
-    reads the year as it stood then with nothing else changed.
+    reads the year as it stood then with nothing else changed. ``?since=`` is the first fiscal year, any one up to the
+    last.
 
     Only a page with the menus that narrow it ``narrows``. On any other, funding or a client type typed into the address
     is left out, or it would cut the figures with nothing on the page to say so."""
@@ -472,20 +482,37 @@ def asked(request, narrows=False):
     if past:
         today = fiscal_year_bounds(int(upto))[1]
     this = fiscal_year_for(today)
-    years = tuple(range(this - int(YEARS.picked(request.GET)) + 1, this + 1))
+    # The first year asked for, or else as many years as an older address says (?years=5), or the usual three. A first
+    # year after the last is no span, so that too is the usual three: the last year was moved back past it.
+    since = request.GET.get(SINCE, '')
+    first = int(since) if since.isdecimal() and 1990 < int(since) <= this else this - int(YEARS.picked(request.GET)) + 1
+    years = tuple(range(first, this + 1))
     picks = request.GET if narrows else {name: value for name, value in request.GET.items()
                                          if name not in (FUNDING.name, TYPE.name)}
     return Ask(today, years, picks=picks, user=request.user, past=past)
 
 
-def upto_select(ask):
-    """The fiscal year a page ends at: the one that is on, or any earlier one with an event on file. A year from before
-    the first event, asked for by hand, is on the menu while the page ends at it."""
+def period_selects(ask):
+    """The fiscal years a page covers, as the two menus of one filter: the first year and the last (``_years.html``).
+    Each has every year with an event on file. The first stops at the last, and the year a page starts at unasked has no
+    value, so an address that never says keeps to the usual three years as they move on. A year from before the first
+    event, asked for by hand, is on its menu while the page has it."""
     now = fiscal_year_for(timezone.localdate())
     first = BaseEvent.objects.aggregate(first=Min('datetime_start'))['first']
-    oldest = min(fiscal_year_for(day_of(first)) if first is not None else now, ask.fiscal_year)
-    return Select('upto', 'Up to', (('', 'Today'), *((str(year), short_year(year)) for year in range(now - 1, oldest - 1, -1))),
+    usual = ask.fiscal_year - int(YEARS.options[0][0]) + 1
+    oldest = min(fiscal_year_for(day_of(first)) if first is not None else now, ask.years[0], usual)
+    asked_for = ask.picks.get(SINCE, '')
+    since = Select(SINCE, 'Years', tuple(('' if year == usual else str(year), short_year(year))
+                                         for year in range(ask.fiscal_year, oldest - 1, -1)),
+                   '' if ask.years[0] == usual else str(ask.years[0]),
+                   # A first year the last one was moved back past is let go without a word, and the year a page
+                   # starts at unasked is one whether or not the address names it.
+                   quiet=(asked_for,) if asked_for.isdecimal() and (int(asked_for) > ask.fiscal_year
+                                                                   or int(asked_for) == usual) else ())
+    upto = Select('upto', 'to', (('', '%s so far' % short_year(now)),
+                                 *((str(year), short_year(year)) for year in range(now - 1, oldest - 1, -1))),
                   str(ask.fiscal_year) if ask.past else '')
+    return since, upto
 
 
 def building_select(ask, places, asked_for):
@@ -779,8 +806,8 @@ def year_labels(ask, unfinished=' so far'):
 
 
 def span(years):
-    """A run of fiscal years in words."""
-    return '%s to %s' % (short_year(years[0]), short_year(years[-1]))
+    """A run of fiscal years in words, or the one year."""
+    return '%s to %s' % (short_year(years[0]), short_year(years[-1])) if len(years) > 1 else short_year(years[0])
 
 
 def _months(first, last):
@@ -1100,11 +1127,6 @@ def over_columns(work, ask, key, counting, split, coming=(), later=0):
     if rest:
         other = _other(ask, work, column, split, counting, figures, rest, overlaps)
         series.append(Series(OTHER, _shown(counting, other), colors[OTHER]))
-    if overlaps:
-        # A line of what was held stops at today. Running on to a term still to come, it would fall to nothing there.
-        for each in series:
-            each.data = [None if index < len(spans) and spans[index][0] > ask.today else figure
-                         for index, figure in enumerate(each.data)]
     series += coming
     held = Counter()  # what each column's events come to, which a group that overlaps others is a share of
     for item in work if overlaps else ():

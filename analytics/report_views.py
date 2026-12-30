@@ -18,7 +18,7 @@ from finance.downloads import csv_response, file_response
 from .charts import YEARS, asked, not_choices, span
 from .models import KeptReport
 from .reports import REPORTS, WORKBOOK
-from .views import narrowed
+from .views import bar, carried, narrowed
 from .workbook import build
 
 
@@ -51,30 +51,32 @@ def report_list(request):
                       .defer('figures'), request.user)
     return render(request, 'analytics/reports.html', {
         'reports': found, 'years': [years for years, _ in YEARS.options], 'copies': copies,
+        # A report opens on the years and narrowed as the tab the reader came from, where it takes those.
+        'carried': carried(request.GET),
         'workbook': WORKBOOK if request.user.has_perm('analytics.view_analytics') else None})
 
 
 def _opened(request, slug):
-    """The report at this address as this reader may see it, and the menus that narrow it if it has them:
-    ``(its row in REPORTS, the report Opened, the menus)``. A 404 or a refusal otherwise."""
+    """The report at this address as this reader may see it, the menus that narrow it if it has them, and what the bar
+    under the tabs holds on its page: ``(its row in REPORTS, the report Opened, the menus, the bar)``. A report by year
+    has the years in the bar, and one narrowed as the tabs are has their menus there. A 404 or a refusal otherwise."""
     listed = REPORTS.get(slug)
     if listed is None:
         raise Http404
     if not _may_open(request.user, listed):
         raise PermissionDenied
-    if listed.narrowed:
-        # The year a tab ends at isn't offered: this report's own dates say that.
-        ask, top, more = narrowed(request)
-        return listed, listed.build(ask), [*top, *more[1:]]
-    built = listed.build(asked(request))
-    return listed, built, built.menus
+    ask, top, more = narrowed(request) if listed.narrowed else (asked(request), (), ())
+    built = listed.build(ask)
+    # A report of one fiscal year has its own menu for it. Any other covers the years the bar says.
+    years = all(select.name != 'fy' for select in built.selects)
+    return listed, built, [*top, *more] if listed.narrowed else built.menus, bar(request, ask, top, more, years=years)
 
 
 @login_required
 @require_POST
 def keep(request, slug):
     """Keep the report at this address as it stands now. Its choices are in the address, as they are on its page."""
-    listed, built, narrow = _opened(request, slug)
+    listed, built, narrow, _ = _opened(request, slug)
     report = built.report
     # What it was narrowed to and priced on: nothing in the figures says, and two copies would read the same.
     said = [report.period, report.dates if report.dates != report.period else '']
@@ -125,16 +127,18 @@ def kept(request, pk):
 def report(request, slug):
     """One report, or with ``?format=csv`` its tables as a file. ``?fy=`` is the fiscal year for the ones that take one,
     ``?from=&to=`` any dates for those that take them, and ``?years=`` how many years the others cover."""
-    listed, built, narrow = _opened(request, slug)
+    listed, built, narrow, held = _opened(request, slug)
     if request.GET.get('format') == 'csv':
         return csv_response(as_csv(built.report), built.report.filename)
+    # A report narrowed as the tabs are has those menus in the bar. Any other's are its own (What if's price list).
+    own = [] if listed.narrowed else narrow
     return render(request, 'analytics/report.html', {
+        **held,
         'report': built.report, 'selects': built.selects, 'error': built.error, 'takes_dates': listed.takes_dates,
-        'narrowed': listed.narrowed,
         # Each form of a report with more menus carries what the others chose (``kept``), all but what it sets itself.
-        'narrow': narrow, 'narrow_names': [select.name for select in narrow],
+        'narrow': own, 'narrow_names': [select.name for select in own],
         'own_names': [select.name for select in built.selects] + ['from', 'to'],
-        'kept': [(name, value) for name, value in request.GET.items() if value and name != 'format'] if narrow else [],
-        'mistyped': not_choices(request.GET, {select.name: select for select in [*built.selects, *narrow]}.values()),
+        'mistyped': not_choices(request.GET, {select.name: select
+                                              for select in [*held['years'], *built.selects, *narrow]}.values()),
         'printed_on': timezone.localtime(), 'range_from': request.GET.get('from', ''),
         'range_to': request.GET.get('to', '')})

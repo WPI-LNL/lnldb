@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from django.test import TestCase
 
-from analytics import money, overview
+from analytics import explore, money, overview
 from analytics.tests.util import Shows
 from events.models import BaseEvent, Hours, Rental
 from events.tests.generators import UserFactory
@@ -49,7 +49,7 @@ class MoneyTests(Shows, TestCase):
     def test_the_parts_add_up_to_the_overview_tabs_service_value(self):
         self.add(2, self.s2, is_sga_funded=True)
         ask = self.ask(count='value', per='year')
-        whole = overview.over_time(overview.load(ask), ask)
+        whole = explore.over_time(explore.load(ask), ask)
         for index in range(3):
             self.assertEqual(sum(series.data[index] for series in self.answer('worth').series),
                              sum(series.data[index] for series in whole.series))

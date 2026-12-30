@@ -380,7 +380,7 @@ AREAS = [
     ]),
     # Its own area, not a finance tab, so someone can be given the charts without being given the books.
     Area('analytics', 'Analytics', paths=('/db/analytics/',), carry=(
-        'years', 'upto', 'fee', 'building', 'funding', 'type', 'kind', 'service', 'item', 'client', 'projection'), tabs=[
+        'years', 'since', 'upto', 'fee', 'building', 'funding', 'type', 'kind', 'service', 'item', 'client', 'projection'), tabs=[
         Tab('Overview', 'analytics:charts', 'analytics.view_analytics'),
         Tab('Timing', 'analytics:timing', 'analytics.view_analytics'),
         Tab('Clients', 'analytics:clients', 'analytics.view_analytics'),
@@ -617,6 +617,11 @@ SYNONYMS = {
 }
 
 
+#: More places to go by typing a name, from an app nothing here may import (Analytics' charts and reports). Each is a
+#: function an app adds in its ``ready``: given the user, it returns ``(label, address, where)`` for what they may open.
+MORE_DESTINATIONS = []
+
+
 class Destination:
     """ A page someone can go to by typing its name. """
 
@@ -663,6 +668,9 @@ def destinations(user):
             for act in t.actions + [act for v in t.visible_views(user) for act in v.actions]:
                 if _allowed(user, act.perm):
                     add(act.label, act.url(), a.label, where, act.icon)
+    for more in MORE_DESTINATIONS:
+        for label, url, where in more(user):
+            add(label, url, where.split(' › ')[0], where)
     for link in account_links(user):
         add(link.label, link.url, 'Account', 'Account')
     return out

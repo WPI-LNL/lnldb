@@ -1,0 +1,13 @@
+{% comment %}
+The fiscal years a page of analytics covers: one filter of two menus, the first year and the last, as a range of dates is
+elsewhere. Takes "years", the two analytics.charts.Select from charts.period_selects. The page is drawn again as soon as
+either changes. Without autocomplete a browser going Back leaves a menu on what was picked last.
+{% endcomment %}
+<div class="lnl-filter lnl-years">
+    {% for select in years %}
+    <label for="f-{{ select.name }}">{{ select.label }}</label>
+    <select id="f-{{ select.name }}" class="form-select" name="{{ select.name }}" autocomplete="off" onchange="this.form.submit()">
+        {% for value, label in select.options %}<option value="{{ value }}"{% if value == select.chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% endfor %}
+</div>

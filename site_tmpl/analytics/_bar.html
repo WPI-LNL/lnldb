@@ -1,0 +1,37 @@
+{% comment %}
+The bar joined to the tab row on a page of analytics, as finance's fiscal year and side are: what holds for all of
+analytics and follows the reader from one page to the next. The years, Building, Funding, the partition switch and More
+filters. A page has the parts that change it (analytics.views.bar): every tab has them all, a report by year has the
+years, and a report narrowed as the tabs are has the rest. Nothing a page chose for itself goes here: that is under the
+bar, on the page, as on a finance list.
+
+Its own address, not an empty one: that would keep the #chart the last choice left, and jump down to it.
+{% endcomment %}
+{% if years or bar %}
+<form class="fin-topbar lnl-chart-bar lnl-chart-menus d-print-none" id="analytics-bar" method="get" action="{{ request.path }}" aria-label="All of analytics">
+    <div class="container-fluid fin-topbar-inner">
+        {% for name, value in kept %}{% if name not in bar_names %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+        {% if years %}{% include 'analytics/_years.html' %}{% endif %}
+        {% for select in bar %}{% include 'analytics/_select.html' %}{% endfor %}
+        {% if bar %}<div class="lnl-filter">{% include 'partials/_projection_filter.html' %}</div>{% endif %}
+        <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
+        {% comment %}
+            Open when one of them is narrowing the page, so nothing that changes a figure is out of sight. The fold holds
+            only its name, and its menus are the next thing in the bar, on a row of their own (.lnl-more-menus): inside
+            it they would take the name to a new row with them when it opens.
+        {% endcomment %}
+        {% if more or client_picker %}<details class="lnl-more-filters"{% if more_open %} open{% endif %}>
+            <summary>More filters</summary>
+        </details>
+        <div class="lnl-filters lnl-chart-menus lnl-more-menus">{% for select in more %}{% include 'analytics/_select.html' %}{% endfor %}
+            {# For whoever may look every client up. Picking one, or taking it out, draws the page again (analytics.js). #}
+            {% if client_picker %}<div class="lnl-filter"><label for="f-client_text">Client</label>{{ client_picker }}</div>{% endif %}</div>{% endif %}
+        {# What is on that isn't how the page opens, each a link that lets it go. Drawn in place, as a switch is (analytics.js). #}
+        {% if chips %}<div class="lnl-chips" data-lnl-switch="{{ chip_names }}">
+            <span class="lnl-filter-label">Applied</span>
+            {% for label, words, url in chips %}<a class="lnl-tag lnl-chip" href="{{ url }}" title="Let this go">{{ label }}: {{ words }} <span class="bi bi-x-lg" aria-hidden="true"></span><span class="visually-hidden">, remove</span></a>{% endfor %}
+            {% if chips|length > 1 %}<a class="lnl-section-more" href="{{ clear }}">Clear all</a>{% endif %}
+        </div>{% endif %}
+    </div>
+</form>
+{% endif %}

@@ -128,8 +128,8 @@ class EarlierYearTests(PageShows, ViewTestCase):
         for slug, page in (('crew', reverse('analytics:report', args=['checks'])),
                            ('charges', reverse('analytics:charges'))):
             address = reverse('analytics:report', args=[slug])
-            self.assertContains(self.client.get(address), '%s?years=3"' % page)
-            self.assertContains(self.client.get(address, {'upto': '2026'}), '%s?years=3&amp;upto=2026"' % page)
+            self.assertContains(self.client.get(address), '%s?since=2025"' % page)
+            self.assertContains(self.client.get(address, {'upto': '2026'}), '%s?since=2024&amp;upto=2026"' % page)
 
     def test_buy_or_rent_counts_the_year_it_is_up_to_as_a_whole_one(self):
         def years(**asked):
@@ -143,4 +143,4 @@ class EarlierYearTests(PageShows, ViewTestCase):
         EventArbitrary.objects.create(event=self.film, key_name='Example Thing', key_value=Decimal('25'))
         response = self.client.get(reverse('analytics:charges'), {'upto': '2026', 'show': 'all'})
         self.assertEqual(response.context['count'], 0)
-        self.assertEqual(next(each for each in response.context['selects'] if each.name == 'upto').chosen, '2026')
+        self.assertEqual([select.chosen for select in response.context['years']], ['', '2026'])

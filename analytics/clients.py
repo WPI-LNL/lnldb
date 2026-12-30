@@ -14,7 +14,7 @@ from finance.models import fiscal_year_for, started_between
 from finance.reports import short_year
 
 from . import charts
-from .charts import (BARS, CLIENTS, COLORS, COUNT, COUNTED_NOTE, GRAY, HEAT, LINES, NEW_CLIENTS, NO_TERM, PER, STACKED, YEARS, Answer, Chart,
+from .charts import (BARS, CLIENTS, COLORS, COUNT, COUNTED_NOTE, GRAY, HEAT, LINES, NEW_CLIENTS, NO_TERM, PER, STACKED, Answer, Chart,
                      Choice, Series, NO_BUILDING, building_of, columns, day_of, drop_empty_no_term, during, in_years, narrowing, none_seen,
                      only_visible, served, span, tile, year_labels, year_spans)
 from .crew import hours_on
@@ -24,7 +24,7 @@ TITLE = 'Clients'
 #: How many clients and buildings a chart names.
 TOP_CLIENTS, TOP_BUILDINGS = 15, 10
 #: What the last chart sets SGA-funded events beside the rest by.
-MEASURE = Choice('measure', 'Compare', (('declined', 'Declined'), ('canceled', 'Canceled'), ('notice', 'Days of notice'),
+MEASURE = Choice('measure', 'Count', (('declined', 'Declined'), ('canceled', 'Canceled'), ('notice', 'Days of notice'),
                                         ('hours', 'Crew-hours an event')))
 FUNDED, REST = 'SGA-funded', 'Not SGA-funded'
 #: What the foot of the tab says.
@@ -40,7 +40,7 @@ NOTES = (
 
 
 def selects(ask):
-    return [YEARS.select(ask)]
+    return []
 
 
 def load(ask):

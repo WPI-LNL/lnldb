@@ -32,18 +32,18 @@ Events                                  a fiscal year, or any  The events behind
                                         dates                  and service value. It has the same menus as the tabs.
 What if                                 a fiscal year, or any  What our events would come to on another price list. See
                                         dates                  below.
-Clients                                 3, 5 or 10 years       Every client, with its events and what they were worth
+Clients                                 any years in a row     Every client, with its events and what they were worth
                                                                each year, with its client type. *Show* keeps only the
                                                                ones with an event in the last year, or the new ones.
                                                                Type in *Find a client* to jump to one.
-Charges                                 3, 5 or 10 years       What sub-rentals cost, by sort of gear, and every
+Charges                                 any years in a row     What sub-rentals cost, by sort of gear, and every
                                                                charge by what it was for.
-Crew                                    3, 5 or 10 years       Hours, people and crew chief reports, by year, department
+Crew                                    any years in a row     Hours, people and crew chief reports, by year, department
                                                                and term, and projectionist training. Nobody is named.
-People                                  3, 5 or 10 years       Everyone who worked, by name: hours, events, times as
+People                                  any years in a row     Everyone who worked, by name: hours, events, times as
                                                                crew chief, reports written and meetings attended. Only
                                                                for people allowed to see analytics by person.
-To check                                3, 5 or 10 years       Records that are probably wrong. Click one to open it and
+To check                                any years in a row     Records that are probably wrong. Click one to open it and
                                                                put it right. See below.
 ======================================  =====================  =======================================================
 
@@ -53,8 +53,10 @@ its events the same way. An event you can't see is counted and not named. Narrow
 events you can see.
 
 #. Click a report's name, or `View`.
-#. Pick what it covers from the menus at the top. For *Student organizations and departments*, *SGA-funded work*,
-   *Events* and *What if* you can type two dates instead of a year, then click `Show`.
+#. Pick what it covers. A report of several years has *Years* in the bar under the tabs, as the tabs do, and opens on
+   the years you had there. *Events* and *Clients* have the tabs' other filters in the bar too. For *Student
+   organizations and departments*, *SGA-funded work*, *Events* and *What if* you pick one fiscal year, or type two dates
+   instead, then click `Show`.
 #. Click `Print`, or `Download CSV` for a file a spreadsheet can open. To save a PDF, print and choose *Save as PDF*.
 
 

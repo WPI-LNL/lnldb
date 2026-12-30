@@ -530,14 +530,30 @@ class PageTests(PageShows, ViewTestCase):
 
     def test_a_warning_links_to_where_it_is_put_right_for_whoever_may(self):
         self.allow('view_analytics')
-        address = reverse('analytics:charges') + '?years=5'
+        address = reverse('analytics:charges') + '?since=2023'
         self.assertNotContains(self.get('charges', years='5'), address)
         self.allow('edit_analytics')
         self.assertContains(self.get('charges', years='5'), 'href="%s"' % address)
         Hours.objects.create(event=self.film, user=UserFactory.create(), hours=Decimal('5000'))
-        self.assertContains(self.get('crew'), 'href="%s?years=3"' % reverse('analytics:report', args=['checks']))
+        self.assertContains(self.get('crew'), 'href="%s?since=2025"' % reverse('analytics:report', args=['checks']))
         self.allow('view_hidden_event')
         self.assertContains(self.get('checks'), '5,000 hours on one row')
+
+    def test_the_bar_has_what_the_report_takes_and_the_tab_hands_its_choices_on(self):
+        self.allow('view_analytics')
+        # Several years, narrowed as the tabs are, both or neither: a report of one fiscal year has its own menu for it.
+        for slug, years, narrowed in (('clients', True, True), ('charges', True, False), ('events', False, True),
+                                      ('activity', False, False)):
+            response = self.get(slug)
+            self.assertEqual([select.name for select in response.context['years']], ['since', 'upto'] * years, slug)
+            self.assertEqual([select.name for select in response.context['bar']], ['building', 'funding'] * narrowed, slug)
+            self.assertEqual('id="analytics-bar"' in response.content.decode(), years or narrowed, slug)
+        self.assertEqual(self.get('charges', since='2026', upto='2026').context['report'].period, 'FY26')
+        # The list of reports opens each on the years and narrowed as the tab the reader came from, and a report leads back.
+        asked = '?since=2026&amp;funding=other"'
+        response = self.client.get(reverse('analytics:reports'), {'since': '2026', 'funding': 'other', 'page': '2'})
+        self.assertContains(response, reverse('analytics:report', args=['clients']) + asked)
+        self.assertContains(self.get('clients', since='2026', funding='other'), reverse('analytics:reports') + asked)
 
     def test_a_films_row_has_the_projection_bar_and_its_word(self):
         self.allow('view_analytics', 'view_hidden_event')

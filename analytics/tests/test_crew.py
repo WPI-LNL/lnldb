@@ -70,11 +70,12 @@ class CrewTests(Shows, TestCase):
         for day, people in ((when(2025, 10, 1), 10), (when(2026, 3, 1), 12)):
             MemberCount.objects.create(day=day.date(), role='active', people=people)
         MemberCount.objects.create(day=when(2026, 3, 1).date(), role='away', people=99)  # kept, never drawn
-        answer = self.answer('members', per='year')
+        # Its Per is its own: the crew-hours chart beside it has one too, and each changes only its chart.
+        answer = self.answer('members', per='month', **{'members-per': 'year'})
         self.assertEqual(self.figures(answer), {'Active': [None, 12, 2], 'Associate': [None, None, 0],
                                                 'Alumni': [None, None, 1]})
         # A year read as it stood has no count of today's.
-        self.assertEqual(self.figures(self.answer('members', per='year', past=True))['Active'], [None, 12, None])
+        self.assertEqual(self.figures(self.answer('members', past=True, **{'members-per': 'year'}))['Active'], [None, 12, None])
         self.assertEqual(self.answer('members').labels[-1], 'A26 so far')
 
     def test_keeping_a_day_s_count_twice_keeps_one(self):

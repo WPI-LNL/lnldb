@@ -107,8 +107,8 @@ class PageTests(PageShows, ViewTestCase):
 
     def test_a_part_left_on_of_another_choice_leaves_nothing_off(self):
         def drawn(**params):
-            return [series.label for series in self.card('charts', 'over-time', **params)[0]['answer'].drawn]
-        left_on = {'only-over-time': 'Lighting'}
+            return [series.label for series in self.card('explore', 'explore', **params)[0]['answer'].drawn]
+        left_on = {'only-explore': 'Lighting'}
         self.assertEqual(drawn(split='service', **left_on), ['Lighting'])
         self.assertEqual(drawn(split='kind', **left_on), drawn(split='kind'))
 
