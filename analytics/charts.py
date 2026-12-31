@@ -52,9 +52,9 @@ COUNT, MONEY, PERCENT = 'count', 'money', 'percent'
 STACKED, LINES, BARS, RANGE, HEAT = 'stacked', 'lines', 'bars', 'range', 'heat'
 #: The colors a series takes, in order, as names of the site's tokens (``lnl-theme.css``). The fifth chart color is
 #: left out because it reads as purple, which is Projection's alone (``DESIGN.md``, "The Purple Is Taken Rule").
-#: The four that stand out most against a white panel come first, as most charts have few series, and red comes after
-#: brown because finance uses it for money out.
-COLORS = tuple('--lnl-chart-%d' % n for n in (1, 8, 4, 3, 2, 7, 6))
+#: They start in the order finance's charts take theirs (``finance.calculators``): blue, orange, green, red. Brown is
+#: last, as the dullest of them, and red is never first because finance uses it for money out.
+COLORS = tuple('--lnl-chart-%d' % n for n in (1, 2, 3, 4, 7, 6, 8))
 #: Films, and anything that isn't known (not classified, no term) or is only there to compare against (last year).
 PURPLE, GRAY = '--lnl-projection', '--lnl-chart-quiet'
 #: The mark at the median of a range.

@@ -53,6 +53,8 @@
             return;
         }
         var gray = token(answer.quiet);
+        /* A hairline of the page between the parts of a bar, as finance's ring has between its slices. */
+        dataset.borderColor = token('--bs-body-bg');
         dataset.backgroundColor = answer.labels.map(function (label, index) {
             return answer.muted.indexOf(index) === -1 ? color : gray;
         });
@@ -101,7 +103,7 @@
         var lines = answer.shape === 'lines';
         function unplaced(index) { return answer.muted.indexOf(index) !== -1; }
         function one(series, place, apart) {
-            var dataset = {label: series.label, borderWidth: lines ? 2 : 0, fill: false, lineTension: 0,
+            var dataset = {label: series.label, borderWidth: lines ? 2 : (answer.shape === 'stacked' ? 1 : 0), fill: false, lineTension: 0,
                            spanGaps: false, apart: apart, showLine: !apart,
                            data: !lines || !answer.muted.length ? series.data : series.data.map(function (value, index) {
                                return unplaced(index) === apart ? value : null;
@@ -412,8 +414,10 @@
                 legend: legend(answer),
                 tooltips: tooltip(answer),
                 scales: {
-                    xAxes: [Object.assign({stacked: stacked, gridLines: {display: answer.shape !== 'heat'}}, bottom)],
-                    yAxes: [Object.assign({stacked: stacked}, side)]
+                    /* Lines only across the figures, never between the names, and no edge around the drawing. */
+                    xAxes: [Object.assign({stacked: stacked, gridLines: {display: across && answer.shape !== 'heat',
+                                                                         drawBorder: false}}, bottom)],
+                    yAxes: [Object.assign({stacked: stacked, gridLines: {display: !across, drawBorder: false}}, side)]
                 }
             }
         });

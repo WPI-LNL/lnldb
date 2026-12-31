@@ -58,8 +58,8 @@ class EveryChartTests(Shows, TestCase):
         # The script names only a tooltip's color: each series and the muted gray come in the answer.
         self.assertEqual(named, {'--lnl-inverse'})
         self.assertLessEqual(named | set(charts.COLORS) | {PURPLE, GRAY}, defined)
-        # The first colors are the ones that show on a white panel, and none of them is the purple one.
-        self.assertEqual(charts.COLORS[:4], tuple('--lnl-chart-%d' % n for n in (1, 8, 4, 3)))
+        # The first colors are finance's first four, in its order, and none of them is the purple one.
+        self.assertEqual(charts.COLORS[:4], tuple('--lnl-chart-%d' % n for n in (1, 2, 3, 4)))
         self.assertNotIn('--lnl-chart-5', charts.COLORS)
 
     def test_the_line_under_the_first_chart_reads_as_a_sentence(self):
