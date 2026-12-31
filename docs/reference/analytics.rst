@@ -62,7 +62,7 @@ tiles, each a link to its card. Explore has ``finds.PRESETS`` under its menus, r
 page that is narrowed says so in the bar (*Applied*): each choice is a tag with a cross that lets it go, and *Clear
 all* lets them all go. The menu that picks what a chart counts is called *Count* on every chart.
 
-A menu sits with what it changes, and no two menus set the same thing. The ones every tab has (*Years*, *Building*,
+A menu sits with what it changes, and no two menus set the same thing. The ones every tab has (*Years*, *Terms*, *Building*,
 *Funding*, the partition switch and *More filters*) are in the bar joined to the tab row, the ``area_bar`` block
 finance's fiscal year and side are in (``_bar.html``, filled by ``views.bar``). They follow the reader from tab to tab.
 One a tab chose for itself (its ``selects``: *Service value* on *Money*, Explore's menus) is at the top of the page
@@ -94,7 +94,9 @@ layout of its own. The keyboard keeps its place: a menu and the *Partition* swit
 is drawn, and a screen reader is told the name of a tab that opened (the ``role="status"`` line the script adds). A
 second choice made before the first is drawn is put on top of it (``onto``), so neither is lost on a slow line.
 
-In the bar of every tab, after *Years*, are *Building*, *Funding* (SGA-funded events, or the rest) and the *Partition*
+In the bar of every tab, after *Years*, are *Terms* (any of A to D and the two E-Terms, in every year:
+``charts.terms_select``, ``?terms=A,B,C,D``. An event on a day no term is typed in for is left out while any is ticked,
+and a chart of terms has no column for one left out), *Building*, *Funding* (SGA-funded events, or the rest) and the *Partition*
 switch, which opens on everything. *Projection* keeps the films and *Event Production* everything else. Under *More filters* are
 *Client type*, *Kind of event* and *Service*. Once a service category is picked, *Service or add-on* offers its services
 and extras, and keeps the events that booked the one picked (``?item=service-12``, a kind and an id;

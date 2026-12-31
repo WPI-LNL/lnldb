@@ -380,7 +380,7 @@ AREAS = [
     ]),
     # Its own area, not a finance tab, so someone can be given the charts without being given the books.
     Area('analytics', 'Analytics', paths=('/db/analytics/',), carry=(
-        'years', 'since', 'upto', 'fee', 'building', 'funding', 'type', 'kind', 'service', 'item', 'client', 'projection'), tabs=[
+        'years', 'since', 'upto', 'terms', 'fee', 'building', 'funding', 'type', 'kind', 'service', 'item', 'client', 'projection'), tabs=[
         Tab('Overview', 'analytics:charts', 'analytics.view_analytics'),
         Tab('Timing', 'analytics:timing', 'analytics.view_analytics'),
         Tab('Clients', 'analytics:clients', 'analytics.view_analytics'),

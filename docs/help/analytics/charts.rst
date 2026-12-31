@@ -27,11 +27,12 @@ How a Tab Works
 - **The figures at the top** (one to four of them) are this fiscal year so far. Under each is the
   same figure for the same dates last year.
 - **The bar under the tabs** is the same on every tab, and what you pick there goes with you from tab to tab: *Years*,
-  *Building*, *Funding*, *Partition* and *More filters*. A row of menus under it is this tab's own, and changes every
+  *Terms*, *Building*, *Funding*, *Partition* and *More filters*. A row of menus under it is this tab's own, and changes every
   chart on it. A menu on a chart changes only that chart. The page changes as soon as you pick something.
 - **Years** is the first fiscal year shown and the last. It opens on the last three. Pick any two years: FY21 to FY24
   shows those four as they stood at the end of FY24, and the same year twice shows that year alone. Every year on file
   at once takes a few seconds to load.
+- **Terms** keeps only the events of the terms you tick, in every year. Tick A to D to leave the summer out.
 - **Building** and **Funding** keep only the events in one building, or only the ones SGA funds (or doesn't).
 - **Building, Client type, Kind of event and Service take several.** Tick as many as you like, and the page keeps the
   events that fit any of them. The menu stays open while you tick. Untick them all to see everything again.

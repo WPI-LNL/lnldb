@@ -306,6 +306,7 @@ class Ask:
     partition: str = 'show'
     past: bool = False
     building: object = None
+    terms: object = None
     kind: object = None
     service: object = None
     types: object = None
@@ -538,6 +539,24 @@ def building_select(ask, places, asked_for):
     return select
 
 
+def terms_select(ask, asked_for):
+    """The terms every tab can be narrowed to, any of A to D and the two E-Terms, and ``ask`` narrowed to the ones the
+    address asks for (``?terms=A,B,C,D``)."""
+    select = several('terms', 'Terms', (('', 'Every term'), *terms.LABELS.items()), asked_for)
+    ask.terms = tuple(select.picked) or None
+    return select
+
+
+def _in_terms(letters):
+    """The filter for events that started in one of these terms, in any year: the days each typed-in term counts
+    (``events.terms``). A day no term is typed in for is in none, so its events are left out."""
+    found = Q(pk__in=())
+    for period in terms.periods():
+        if period.term in letters:
+            found |= started_between(period.first, period.last)
+    return found
+
+
 def buildings():
     """Every building with an event in it, as ``(id, name)``, under the name it has on file. One query."""
     used = BaseEvent.objects.filter(location__isnull=False).order_by().values('location__building')
@@ -611,6 +630,8 @@ def _asked_of_the_database(ask):
     found = [projection_q(ask.partition)]
     if ask.building is not None:
         found.append(Q(location__building__in=ask.building))
+    if ask.terms is not None:
+        found.append(_in_terms(ask.terms))
     if ask.kind is not None:
         found.append(Q(kind__in=ask.kind))
     if ask.client is not None:
@@ -859,7 +880,9 @@ def columns(ask):
         place = {(first.year, first.month): index for index, (first, _) in enumerate(months)}
         return labels, months, lambda item: place.get((item.day.year, item.day.month))
     shown = [term for term in activity.terms_in(ask.years)
-             if term.first <= ask.today or any(term.first <= day <= term.last for day in booked)]
+             # A term the page leaves out has no column, rather than an empty one.
+             if (ask.terms is None or term.term in ask.terms)
+             and (term.first <= ask.today or any(term.first <= day <= term.last for day in booked))]
     labels = [term.code + (' to come' if term.first > ask.today else ' so far' if term.last > ask.today else '')
               for term in shown]
     place = {(term.term, term.year): index for index, term in enumerate(shown)}

@@ -90,7 +90,7 @@ class PageTests(PageShows, ViewTestCase):
         for key in views.TABS:
             context = self.client.get(reverse('analytics:' + ('charts' if key == 'overview' else key))).context
             self.assertEqual([select.name for select in context['years']], ['since', 'upto'], key)
-            self.assertEqual([select.name for select in context['bar']], ['building', 'funding'], key)
+            self.assertEqual([select.name for select in context['bar']], ['terms', 'building', 'funding'], key)
         response = self.client.get(reverse('analytics:explore'), {'funding': 'other', 'split': 'building'})
         self.assertEqual([select.name for select in response.context['selects']], ['count', 'split', 'and', 'per'])
         # The rental fee has a menu only while what is counted has it in it.
@@ -259,6 +259,21 @@ class PageTests(PageShows, ViewTestCase):
                 halves = 0 if each['wide'] else halves + 1
                 row.append(halves)
             self.assertEqual(halves % 2, 0, key)
+
+    def test_the_terms_filter_keeps_the_events_of_the_terms_ticked_in_every_year(self):
+        def events(**params):
+            answer = self.drawn(per='year', **params).get('over-time')
+            return sum(sum(series['data']) for series in answer['series']) if answer else 0
+        self.assertEqual(events(terms='C'), 1)
+        self.assertEqual(events(terms='E1,E2'), 0)
+        self.assertEqual(events(terms='A') + 1, events(terms='A,C'))
+        self.assertEqual(events(terms='A,C'), events())
+        # A term left out has no column, the list a tile opens is cut the same way, and a wrong letter is said.
+        labels = self.drawn(terms='A')['over-time']['labels']
+        self.assertTrue(labels and all(label.startswith('A') for label in labels), labels)
+        response = self.get(terms='C,Z')
+        self.assertIn('terms=C', response.context['tiles'][0].url)
+        self.assertEqual(len(response.context['warnings']), len(self.get(terms='C').context['warnings']) + 1)
 
     def test_a_filter_takes_several_and_keeps_the_events_that_fit_any(self):
         def events(**params):

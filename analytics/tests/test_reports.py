@@ -546,7 +546,7 @@ class PageTests(PageShows, ViewTestCase):
                                       ('activity', False, False)):
             response = self.get(slug)
             self.assertEqual([select.name for select in response.context['years']], ['since', 'upto'] * years, slug)
-            self.assertEqual([select.name for select in response.context['bar']], ['building', 'funding'] * narrowed, slug)
+            self.assertEqual([select.name for select in response.context['bar']], ['terms', 'building', 'funding'] * narrowed, slug)
             self.assertEqual('id="analytics-bar"' in response.content.decode(), years or narrowed, slug)
         self.assertEqual(self.get('charges', since='2026', upto='2026').context['report'].period, 'FY26')
         # The list of reports opens each on the years and narrowed as the tab the reader came from, and a report leads back.

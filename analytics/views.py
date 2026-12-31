@@ -36,7 +36,7 @@ PARTITION = ('show', 'hide', 'only')
 #: What the address carries that isn't a choice to keep.
 NOT_KEPT = ('csv', 'client_text', 'page', 'format')
 #: What a link to another page of analytics takes with it (``carried``), as the tab row does (``Area.carry``).
-CARRIED = ('years', 'since', 'upto', 'fee', 'building', 'funding', 'type', 'kind', 'service', 'item', 'client', 'projection')
+CARRIED = ('years', 'since', 'upto', 'terms', 'fee', 'building', 'funding', 'type', 'kind', 'service', 'item', 'client', 'projection')
 #: What one of Explore's ready-made questions sets or clears.
 PRESET_NAMES = ('count', 'split', 'and', 'per')
 #: A table of colored cells with more columns than this is drawn across the whole page.
@@ -44,7 +44,7 @@ MANY_COLUMNS = 10
 #: A Show menu this long has a box to find a name in.
 LONG_MENU = 10
 #: The choices the list of events takes from the page it was reached from: every menu that narrows a tab.
-LISTED = ('building', 'funding', 'type', 'kind', 'service', 'item', 'client', 'projection')
+LISTED = ('terms', 'building', 'funding', 'type', 'kind', 'service', 'item', 'client', 'projection')
 
 
 def _one_of(rows, asked_for):
@@ -119,13 +119,14 @@ def _ask(request):
 
 
 def narrowed(request):
-    """What a page narrowed by the bar every tab has is asked for: ``(the Ask, the Building and Funding
+    """What a page narrowed by the bar every tab has is asked for: ``(the Ask, the Terms, Building and Funding
     menus, the ones under More filters)``. The tabs and the list of events both ask here, so they count the same events."""
     places = charts.buildings()
     ask = _ask(request)
     building = charts.building_select(ask, places, request.GET.get('building'))
+    in_terms = charts.terms_select(ask, request.GET.get('terms'))
     more = _more(ask, request.GET)
-    return ask, [building, FUNDING.select(ask)], more
+    return ask, [in_terms, building, FUNDING.select(ask)], more
 
 
 def bar(request, ask, top=(), more=(), picker='', years=True, settings=()):
