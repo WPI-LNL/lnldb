@@ -335,6 +335,8 @@
             mode: heat ? 'nearest' : (across ? 'y' : 'index'),
             intersect: heat,
             displayColors: !range && !heat,
+            /* A stack's parts are listed as they stand, the top one first. */
+            itemSort: answer.shape === 'stacked' ? function (a, b) { return b.datasetIndex - a.datasetIndex; } : undefined,
             callbacks: {
                 /* The whole name, where the axis may have cut it. */
                 title: function (items) { return items.length ? answer.labels[items[0].index] : ''; },
