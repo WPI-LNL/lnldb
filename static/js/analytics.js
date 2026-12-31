@@ -40,6 +40,12 @@
     var HEAT_EDGE = 48;
     var HEAT_COLUMN = 160;
     var HEAT_SIDE = 80;
+    /* The least room the figures take up the side of a chart, in pixels: as much as "$120,000" needs. */
+    var FIGURES_SIDE = 70;
+    /* And the least the names down the side of a chart that goes across take, in a wide card and a narrow one: about what
+       a name cut at LONG_LABEL or SHORT_LABEL needs, so the bars start in the same place whichever rows a choice leaves. */
+    var NAMES_SIDE = 160;
+    var NAMES_SIDE_NARROW = 110;
 
     /* A series in its color. The labels the answer calls muted (a day no term covers) are gray, the token the answer
        names as quiet: gray bars, and for lines the gray points of the series' second dataset (apart). */
@@ -265,12 +271,13 @@
 
     /* A swatch is its series' own color, also where its first bar is a gray one, and for a line its points' shape.
        Pressing one hides the series: it unticks it in the chart's Show menu, or on a chart with no menu takes it off the
-       drawing with its muted points. A range and a heatmap have no legend. */
+       drawing with its muted points. A range and a heatmap have no legend. Bars up the page and lines have one even for
+       a single series, so the drawing is as tall when a choice leaves one series as when it leaves several. */
     function legend(answer) {
         var lines = answer.shape === 'lines';
         var none = answer.shape === 'range' || answer.shape === 'heat';
         return {
-            display: answer.series.length > 1 && !none,
+            display: !none && (answer.series.length > 1 || (answer.shape !== 'bars' && answer.series.length === 1)),
             position: 'bottom',
             onClick: function (event, item) {
                 var chart = this.chart;
@@ -398,6 +405,10 @@
         var stacked = ['stacked', 'range', 'heat'].indexOf(answer.shape) !== -1;
         var bottom = across ? figuresAxis(answer) : {};
         var side = across ? namesAxis(canvas, answer) : figuresAxis(answer);
+        /* The side keeps a least width, so a chart stays put when what it counts or lists changes. A heatmap is sized by
+           its own names (fit). */
+        var least = !across ? FIGURES_SIDE : (canvas.parentNode.parentNode.clientWidth < NARROW ? NAMES_SIDE_NARROW : NAMES_SIDE);
+        if (answer.shape !== 'heat') { side.afterFit = function (scale) { scale.width = Math.max(scale.width, least); }; }
         var chart = new Chart(canvas, {
             type: answer.shape === 'lines' ? 'line' : (across ? 'horizontalBar' : 'bar'),
             data: {labels: answer.labels, datasets: datasets(answer)},
