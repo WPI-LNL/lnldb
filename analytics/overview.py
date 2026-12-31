@@ -56,6 +56,8 @@ def over_time(work, ask):
 #: The groups of *SGA-funded and not*, from the bottom of the bar up, each in a color that stays its own.
 FUNDED, REST, OWN = (*(dict(charts.FUNDING.options)[key] for key in ('funded', 'other')), CLIENT_GROUPS[ClientType.INTERNAL])
 FUNDING_COLORS = {FUNDED: COLORS[1], REST: COLORS[0], OWN: GRAY}
+#: What *SGA-funded and not* counts: events, or what their work was worth. Explore counts anything else.
+FUNDING_COUNT = Choice('funding-count', 'Count', (('events', 'Events'), ('value', 'Service value')))
 
 
 def _funded_or_own(item, counting, ask):
@@ -67,9 +69,10 @@ def _funded_or_own(item, counting, ask):
 
 def by_funding(work, ask):
     """SGA-funded and not: the events held in each fiscal year shown, the SGA-funded ones apart from the rest, and LNL's
-    own in gray on top of both. Always by fiscal year, whatever the first chart's Per says."""
+    own in gray on top of both, counted as events or as service value. Always by fiscal year, whatever the first chart's
+    Per says."""
     by_year = replace(ask, picks={**dict(ask.picks.items()), PER.name: 'year'})
-    answer = over_columns(work, by_year, 'funding', counting_for(ask, COUNT),
+    answer = over_columns(work, by_year, 'funding', counting_for(ask, FUNDING_COUNT.of(ask)),
                           Split(SPLITS['funding'].label, _funded_or_own))
     answer.title = ''  # the card's own, where over_columns would say "Events by fiscal year"
     answer.series.sort(key=lambda series: list(FUNDING_COLORS).index(series.label))
@@ -214,8 +217,9 @@ def selects(ask):
 
 def load(ask):
     """The shows, and which of this year's this reader may see the client of. The older ones have only what the first
-    chart reads, which counts events by kind: no prices, and nothing of what they booked."""
-    work = charts.load(ask, followed=[term for term in (ask.term, ask.compared) if term is not None])
+    chart reads, which counts events by kind: no prices, and nothing of what they booked. They have their prices only
+    while *SGA-funded and not* counts service value."""
+    work = charts.load(ask, priced=FUNDING_COUNT.of(ask) == 'value', followed=[term for term in (ask.term, ask.compared) if term is not None])
     stages = {'booked': ['Booked'], 'all': list(STAGES), 'none': []}[COMING.of(ask)]
     # A year that is over has nothing still to come.
     stages = [] if ask.past else stages
@@ -230,7 +234,7 @@ CHARTS = (
     Chart('over-time', 'Events by term', over_time, _over_time_selects, wide=True, all_years=True,
           more=('Count or split it another way in Explore', 'explore')),
     Chart('term', 'One term against another', this_term, _term_selects, wide=True),
-    Chart('funding', 'SGA-funded and not', by_funding, all_years=True),
+    Chart('funding', 'SGA-funded and not', by_funding, lambda ask: [FUNDING_COUNT.select(ask)], all_years=True),
     Chart('services', 'What people book', services),
     Chart('clients', 'Who we work for', clients),
 )

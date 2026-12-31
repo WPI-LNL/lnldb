@@ -168,8 +168,8 @@ class PageTests(PageShows, ViewTestCase):
         self.assertNotContains(response, 'id="f-fee"')
         self.assertEqual([(label, words) for label, words, _ in response.context['chips']],
                          [('Service value', 'Without rental fee')])
-        # The two charts with menus, and the bar under the tabs.
-        self.assertContains(response, '<input type="hidden" name="fee" value="without">', count=3)
+        # The three charts with menus, and the bar under the tabs.
+        self.assertContains(response, '<input type="hidden" name="fee" value="without">', count=4)
 
     def test_the_years_are_one_filter_in_the_bar_from_any_first_year_to_any_last(self):
         response = self.get()

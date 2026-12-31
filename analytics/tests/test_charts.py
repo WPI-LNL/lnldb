@@ -155,6 +155,11 @@ class OverTimeTests(Shows, TestCase):
                           ("LNL's own events", [0, 0, 1], GRAY)])
         self.assertEqual((answer.title, answer.shape), ('', charts.STACKED))
         self.assertIn("LNL's own events are apart, in gray.", answer.covers)
+        # Count turns the same bars into service value, in every year shown, and each year adds up to its events' worth.
+        worth = self.answer('funding', **{'funding-count': 'value'})
+        self.assertEqual([series.label for series in worth.series], [series.label for series in answer.series])
+        self.assertEqual(worth.unit, charts.MONEY)
+        self.assertTrue(all(total > 0 for total in (sum(series.data[index] for series in worth.series) for index in (1, 2))))
 
     def test_by_fiscal_year(self):
         answer = self.answer('over-time', per='year')

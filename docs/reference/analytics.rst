@@ -209,7 +209,8 @@ The Overview tab
   *Before classes*, and the days after the week classes end in are one step, *After classes*. A line for a term still
   running stops at today.
 - **SGA-funded and not.** The events held in each fiscal year shown, the SGA-funded ones apart from the rest
-  (``overview.by_funding``). It is kept here because the question is asked often, and is always by fiscal year, whatever
+  (``overview.by_funding``), counted as events or, with *Count*, as service value (``funding-count``; the older years
+  are loaded with their prices only then). It is kept here because the question is asked often, and is always by fiscal year, whatever
   *Per* says on the first chart. An event is SGA-funded when the box on it says so. LNL's own events
   (``ClientType.INTERNAL``) are a gray group of their own on top, since nobody asked for those and there are enough of
   them to turn the answer round. They are only told apart once finance's rule can tell: the *LNL's own* box on the

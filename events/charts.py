@@ -6,9 +6,9 @@ from jchart.config import Axes, DataSet
 
 from events.models import SurveyQuestion
 
-#: The lines' colors, in the questions' order, the first six of ``analytics.charts.COLORS``: the four that stand out on
-#: a light page and a dark one come first, and never purple, which is Projection's.
-COLORS = ((78, 121, 167), (156, 117, 95), (225, 87, 89), (89, 161, 79), (242, 142, 43), (118, 183, 178))
+#: The lines' colors, in the questions' order, the first six of ``analytics.charts.COLORS``: blue, orange, green, red,
+#: teal and yellow, as finance's charts start, and never purple, which is Projection's.
+COLORS = ((78, 121, 167), (242, 142, 43), (89, 161, 79), (225, 87, 89), (118, 183, 178), (237, 201, 72))
 
 
 #: Each line's points have a shape too, so no line is told from another by its color alone (``SHAPES`` in analytics.js).

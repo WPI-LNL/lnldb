@@ -70,7 +70,8 @@ Overview
 - **One term against another** adds up the events week by week through each term. It opens on this term and the same one
   a year before. Click another *Term*, or pick another *Year*, and it stays beside the year before. *Against* picks any
   other term, or *Nothing* for one line. The chart's title is the two terms.
-- **SGA-funded and not** shows how many events each fiscal year were SGA-funded and how many were not. *Percent* gives
+- **SGA-funded and not** shows how many events each fiscal year were SGA-funded and how many were not. *Count* turns
+  it to service value: what the work on each side was worth. *Percent* gives
   the share, and *Figures* the numbers. *Years* in the bar sets which years. LNL's own events are a gray part on top, so
   they don't count as not SGA-funded. If there is no gray part and a yellow line at the top says LNL's own events are
   counted as a student organization's, open LNL's client page and set its category to the one that counts as LNL
