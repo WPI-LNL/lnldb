@@ -971,6 +971,12 @@ def not_choices(picks, selects):
     return found
 
 
+def value_leads(ask):
+    """Where a tile of service value leads: this fiscal year's events while the rental fee is left out, as that list
+    leaves it out. With the fee the list would add up to less than the tile, so the tile leads nowhere."""
+    return EVENTS if FEE.of(ask) == 'without' else ''
+
+
 def tile(ask, label, now, then, kind=Column.NUMBER, leads=''):
     """A figure of this fiscal year so far, with the one of the same days of last year (``then``, if any) under it.
     ``leads`` says where the figure leads: ``EVENTS``, ``CLIENTS`` or ``NEW_CLIENTS`` for the list a report has of what

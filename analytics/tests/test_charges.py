@@ -201,17 +201,25 @@ class SortingTests(Charges, PageShows, ViewTestCase):
             rows.update({'parts-%d-equipment' % index: equipment.pk, 'parts-%d-amount' % index: amount})
         return dict(rows, **fields)
 
+    def test_sorting_charges_takes_seeing_analytics_too(self):
+        self.allow('edit_analytics')
+        for address in (reverse('analytics:charges'), self.address):
+            self.assertEqual(self.client.get(address).status_code, 403)
+        self.assertEqual(self.client.post(self.address, self.data()).status_code, 403)
+        self.allow('view_analytics')
+        self.assertEqual(self.client.get(reverse('analytics:charges')).status_code, 200)
+
     def test_only_someone_who_may_sort_charges_can(self):
         self.allow('view_analytics')
         for address in (reverse('analytics:charges'), self.address):
             self.assertEqual(self.client.get(address).status_code, 403)
         self.assertEqual(self.client.post(self.address, self.data()).status_code, 403)
         self.assertNotContains(self.client.get(reverse('analytics:money')), 'What charges were for')
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         self.assertContains(self.client.get(reverse('analytics:money')), 'What charges were for')
 
     def test_a_percentage_says_what_it_comes_to(self):
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         bill = MultiBilling.objects.create(date_billed=TODAY, amount=Decimal('500'), org=self.student)
         bill.events.set([self.event])
         row = MultiBillingCharge.objects.create(multibilling=bill, kind='percent', description='Late', percent=Decimal('10'))
@@ -224,7 +232,7 @@ class SortingTests(Charges, PageShows, ViewTestCase):
         self.assertContains(self.client.get(reverse('analytics:report', args=['charges'])), 'No kind')
 
     def test_the_list_opens_on_the_ones_nobody_placed_and_doesnt_name_a_hidden_event(self):
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         self.rent('Truss', '10')
         self.charge('Another oddity', '5', event=self.hidden)
         page = self.client.get(reverse('analytics:charges'))
@@ -237,7 +245,7 @@ class SortingTests(Charges, PageShows, ViewTestCase):
             'oneoff', EventArbitrary.objects.get(key_name='Another oddity').pk])), 'Quiet Dinner')
 
     def test_what_a_person_says_beats_the_rules_until_they_take_it_back(self):
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         self.assertOk(self.client.get(self.address))
         self.client.post(self.address, self.data())
         self.assertEqual(self.placed('Something odd'), ('Sub-rentals', 'Lighting'))
@@ -247,14 +255,14 @@ class SortingTests(Charges, PageShows, ViewTestCase):
         self.assertEqual(self.placed('Something odd'), ('Not placed', None))
 
     def test_gear_needs_a_type_and_anything_else_has_none(self):
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         self.assertContains(self.client.post(self.address, self.data(equipment='')), 'Say what sort of gear it was')
         self.client.post(self.address, self.data(kind=ChargeKind.objects.get(name='Film rights').pk))
         self.assertIsNone(ChargeChoice.objects.get().equipment)
 
     def test_a_charge_that_isnt_gear_keeps_no_parts(self):
         """The page hides them for such a kind, so they are never saved, nor in the way when half filled in."""
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         self.client.post(self.address, self.data([(self.lighting_type, '100')]))
         rights = ChargeKind.objects.get(name='Film rights').pk
         data = self.data([(self.lighting_type, '')], kind=rights, split_note='Left over')
@@ -265,7 +273,7 @@ class SortingTests(Charges, PageShows, ViewTestCase):
         self.assertContains(page, 'data-shown-for="%s"' % page.context['form'].for_gear)
 
     def test_saving_goes_back_to_the_same_list(self):
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         listed = reverse('analytics:charges') + '?show=all&years=10'
         self.assertContains(self.client.get(listed), self.address + '?show=all&amp;years=10')
         address = self.address + '?show=all&years=10'
@@ -274,14 +282,14 @@ class SortingTests(Charges, PageShows, ViewTestCase):
         self.assertRedirects(self.client.post(address, {'rules': '1'}), listed)
 
     def test_a_films_charge_has_the_projection_bar(self):
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         self.assertNotContains(self.client.get(reverse('analytics:charges')), 'lnl-row-projection')
         self.event.kind = self.event.kind.__class__.objects.get(purpose='film')
         self.event.save()
         self.assertContains(self.client.get(reverse('analytics:charges')), 'lnl-row-projection')
 
     def test_parts_that_dont_add_up_need_a_reason(self):
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         sound = EquipmentType.objects.get(name='Sound and backline')
         parts = [(self.lighting_type, '60'), (sound, '30')]
         self.assertContains(self.client.post(self.address, self.data(parts)), 'The parts come to $10.00 less')
@@ -291,7 +299,7 @@ class SortingTests(Charges, PageShows, ViewTestCase):
                          [('Lighting', 60), ('Sound and backline', 30), ('Lighting', 10)])
 
     def test_a_form_sent_twice_saves_its_parts_once(self):
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         data = self.data([(self.lighting_type, '60'), (EquipmentType.objects.get(name='Sound and backline'), '40')])
         for _ in range(2):
             self.assertRedirects(self.client.post(self.address, data), reverse('analytics:charges'))
@@ -304,7 +312,7 @@ class SortingTests(Charges, PageShows, ViewTestCase):
         self.assertEqual([(part.pk, part.amount) for part in ChargeChoice.objects.get().splits.all()], [(first.pk, 100)])
 
     def test_what_somebody_else_said_since_the_page_was_opened_is_shown_first(self):
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         opened = self.client.get(self.address).context['form'].opened_with
         rights = ChargeKind.objects.get(name='Film rights')
         ChargeChoice.objects.create(oneoff=self.odd, kind=rights)
@@ -315,7 +323,7 @@ class SortingTests(Charges, PageShows, ViewTestCase):
         self.assertEqual(ChargeChoice.objects.get().kind, self.hired)
 
     def test_another_charges_parts_cant_be_changed_from_this_one(self):
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         other = ChargeChoice.objects.create(oneoff=self.charge('Another oddity', '50'), kind=self.hired,
                                             equipment=self.lighting_type)
         part = other.splits.create(equipment=self.lighting_type, amount=Decimal('50'))
@@ -326,7 +334,7 @@ class SortingTests(Charges, PageShows, ViewTestCase):
         self.assertEqual(other.splits.count(), 1)
 
     def test_a_copy_keeps_what_a_person_said(self):
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         self.client.post(self.address, self.data([(self.lighting_type, '100')]))
         copy = self.charge('Something odd', '100', event=self.last)
         charge_copied.send(sender=EventArbitrary, original=self.odd, copy=copy)
@@ -334,7 +342,7 @@ class SortingTests(Charges, PageShows, ViewTestCase):
         self.assertEqual((kept.equipment, kept.splits.get().amount), (self.lighting_type, 100))
 
     def test_a_new_choice_starts_on_what_the_rules_said(self):
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         truss = self.rent('Truss', '10')
         form = self.client.get(reverse('analytics:charge', args=['rental', truss.pk])).context['form']
         self.assertEqual(form.initial['kind'], self.hired.pk)
@@ -343,12 +351,12 @@ class SortingTests(Charges, PageShows, ViewTestCase):
         self.assertFalse(ChargeChoice.objects.exists())
 
     def test_a_charge_that_isnt_there_is_a_404(self):
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
         for source, pk in (('oneoff', 99999), ('nothing', self.odd.pk)):
             self.assertEqual(self.client.get(reverse('analytics:charge', args=[source, pk])).status_code, 404)
 
     def test_the_list_asks_no_more_as_charges_are_added(self):
-        self.allow('edit_analytics')
+        self.allow('edit_analytics', 'view_analytics')
 
         def add(count):
             for number in range(count):

@@ -12,7 +12,8 @@ from finance.reports import Column, plural
 from . import charts
 from .charts import (BARS, CLIENT_GROUPS, CLIENTS, COLORS, COUNTED_NOTE, EVENTS, FEE, GRAY, LINES, MORE_NOTES, NO_CLIENT,
                      NOTHING, PER, SPLITS, VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Choice, Select, Series, Split, Switch,
-                     columns, counting_for, during, none_seen, over_columns, served, started_terms, tile)
+                     columns, counting_for, during, none_seen, over_columns, served, started_terms, tile,
+                     value_leads)
 
 TITLE = 'Overview'
 #: What the foot of the tab says.
@@ -20,7 +21,8 @@ NOTES = (
     *VALUE_NOTES,
     "An SGA-funded event counts at its full service value, though nobody is charged for it, so service value is not what "
     "was billed or paid.",
-    *MORE_NOTES,
+    # Full price, charged and crew-hours are counted only on Explore, which explains them.
+    *MORE_NOTES[2:],
     COUNTED_NOTE,
 )
 #: How many clients "Who we work for" names.
@@ -249,6 +251,6 @@ def tiles(work, ask):
         return len({item.client.pk for item in served(items)})
     return [
         tile(ask, 'Events', len(now), len(then), leads=EVENTS),
-        tile(ask, worth.label, value(now), dollars(value(then)), kind=Column.MONEY, leads=EVENTS),
+        tile(ask, worth.label, value(now), dollars(value(then)), kind=Column.MONEY, leads=value_leads(ask)),
         tile(ask, 'Clients', clients_of(now), clients_of(then), leads=CLIENTS),
     ]

@@ -31,8 +31,8 @@ Nothing to migrate, install or set. People will notice: a service's bar has no l
 
 ## Questions
 
-1. **A tile of service value leads to a list whose values leave the rental fee out.** The tile adds LNL's fee on sub-rentals unless *Without rental fee* is picked, and the Events report, like every report, never has it. So the list's total is lower than the tile on a year with sub-rentals. Choices: (a) leave it and say so, (b) let the Events report take the fee, (c) no link while the fee is in. Recommended: (a), since the help page already says reports never have the fee, and (b) breaks the rule that reports agree with each other. Done meanwhile: (a), and the reference page says it.
-2. **Overview's foot still explains Full price, Charged and Crew-hours,** which only Explore counts now. Choices: (a) leave them, (b) move them to Explore's foot only. Recommended: (b). Left as it is, since it changes what a page says.
+1. **A tile of service value leads to a list whose values leave the rental fee out.** The tile adds LNL's fee on sub-rentals unless *Without rental fee* is picked, and the Events report, like every report, never has it. So the list's total is lower than the tile on a year with sub-rentals. Choices: (a) leave it and say so, (b) let the Events report take the fee, (c) no link while the fee is in. Recommended: (a), since the help page already says reports never have the fee, and (b) breaks the rule that reports agree with each other. Done meanwhile: (a), and the reference page says it. **Answered 2026-12-31:** the totals have to agree, so (c): the tile has a link only *Without rental fee* (`charts.value_leads`). Built.
+2. **Overview's foot still explains Full price, Charged and Crew-hours,** which only Explore counts now. Choices: (a) leave them, (b) move them to Explore's foot only. Recommended: (b). Left as it is, since it changes what a page says. **Answered 2026-12-31:** (b). Built.
 3. One more question is in the private file.
 
 ## Fixed

@@ -456,8 +456,10 @@ class PageTests(PageShows, ViewTestCase):
         # No report lists buildings, so that tile leads to the chart of them. Money leads to the events it adds up.
         self.assertEqual((tiles['Buildings'].url, tiles['Buildings'].url_title), ('#chart-buildings', 'See the chart'))
         self.assertContains(response, '<a href="#chart-buildings" title="See the chart">')
-        worth = self.client.get(reverse('analytics:charts')).context['tiles'][1]
-        self.assertEqual(worth.url, self.client.get(reverse('analytics:charts')).context['tiles'][0].url)
+        # With the rental fee the list would add up to less than the tile, so only the tile without it has a link.
+        self.assertIsNone(self.client.get(reverse('analytics:charts')).context['tiles'][1].url)
+        events, worth = self.client.get(reverse('analytics:charts'), {'fee': 'without'}).context['tiles'][:2]
+        self.assertEqual(worth.url, events.url)
         self.assertEqual(self.client.get(worth.url).context['report'].stats[1].value, worth.value)
         # A report opens only for whoever may open it: the one that names people asks for more.
         self.assertEqual([bool(stat.url) for stat in self.client.get(reverse('analytics:crew')).context['tiles']],

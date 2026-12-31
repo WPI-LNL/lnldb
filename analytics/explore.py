@@ -123,4 +123,4 @@ def tiles(work, ask):
     money = counting.unit == MONEY
     then_words = dollars(total(then)) if money else total(then)
     return [tile(ask, counting.label, total(now), then_words, kind=Column.MONEY if money else Column.NUMBER,
-                 leads=EVENTS), events]
+                 leads=charts.value_leads(ask) if COUNTED.of(ask) == 'value' else EVENTS), events]

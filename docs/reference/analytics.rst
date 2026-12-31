@@ -14,7 +14,7 @@ How it works
 ------------
 
 - *Analytics* (``/db/analytics/``) is its own area in the top bar, opened with ``analytics.view_analytics`` ("See
-  analytics"). Saying what charges were for takes ``analytics.edit_analytics``. The Officer group has both. They sit on
+  analytics"). Saying what charges were for takes ``analytics.edit_analytics`` as well. The Officer group has both. They sit on
   a model with no table (``analytics.models.Analytics``).
 - It reads events, their prices and charges, and the crew's hours, check-ins and reports. Of the Workday ledger it shows
   only yearly totals, on the *Money* tab, to people with ``finance.view_subledger``. **What goes here and what goes in
@@ -344,7 +344,7 @@ rules shows a pattern that is only words with ``|`` between them as words with c
 *What charges were for* on the Money tab (``/db/analytics/charges/``, ``analytics/charge_views.py``) opens on the ones no
 rule placed and the mixed ones, the largest first. *Show* has every charge a person can say something about, or the ones
 somebody set: a pull list's lines and LNL's fee on a multi-bill's gear aren't on the page. An event the reader can't see
-is listed without its name. The page takes ``analytics.edit_analytics``. Parts that don't add up save
+is listed without its name. The page takes ``analytics.edit_analytics`` and ``analytics.view_analytics``. Parts that don't add up save
 only with a reason, and the parts saved take the place of any there were. *Let the rules decide* takes back what a
 person said, parts and all. A split charge whose price changes later is back on the list. A copied event keeps what a
 person said about its charges (``events.copying.charge_copied``). If somebody else changed the same box since the page was
@@ -514,8 +514,9 @@ year*. The Clients report takes the
 menus that narrow a tab, as Events does, so its rows are the ones the tile counted. Any other tile says where it leads in its ``leads`` too: ``report:`` and a report's name opens that report on the
 years the page covers, or on this fiscal year for a report of one, and only for a reader who may open it (*People who
 worked* asks for ``analytics.view_people``); ``#`` and a chart's key goes to the chart on the same tab that says more
-(*Buildings*, *Most at once*). A tile of service value leads to this fiscal year's events, the ones it adds up. Their values in that list leave the
-rental fee out, as every report does, so they add up to the tile only *Without rental fee*.
+(*Buildings*, *Most at once*). A tile of service value leads to this fiscal year's events, the ones it adds up, only *Without rental fee*
+(``charts.value_leads``). That list leaves the rental fee out, as every report does, so with the fee it would add up to
+less than the tile, and the tile has no link.
 
 A heatmap's cells are the same size on every chart. ``analytics.js`` (``fit``) makes its box as tall as its rows need
 and no wider than its columns do, so the stylesheet's chart heights are for the other shapes.

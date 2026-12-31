@@ -1,4 +1,5 @@
-"""Saying what a charge was for: the list of charges, and the page for one. For ``analytics.edit_analytics``.
+"""Saying what a charge was for: the list of charges, and the page for one. For someone with ``analytics.edit_analytics`` and
+``analytics.view_analytics``.
 
 The rules place every charge without saving anything (``charges.py``). Saving here makes a ``ChargeChoice``, which no rule
 changes, and *Let the rules decide* takes it back.
@@ -64,7 +65,7 @@ Splits = inlineformset_factory(
 
 
 @login_required
-@permission_required('analytics.edit_analytics', raise_exception=True)
+@permission_required(('analytics.view_analytics', 'analytics.edit_analytics'), raise_exception=True)
 def charges(request):
     """The charges of the years asked for and what each was for, the largest first. It opens on the ones a person should
     look at (``Charge.unsure``)."""
@@ -135,7 +136,7 @@ def _back_to_the_rules(choice, user):
 
 
 @login_required
-@permission_required('analytics.edit_analytics', raise_exception=True)
+@permission_required(('analytics.view_analytics', 'analytics.edit_analytics'), raise_exception=True)
 def charge(request, source, pk):
     """Say what one charge was for, and split a mixed one into its sorts of gear. Parts that don't add up save only with a
     reason, and what is left over stays under the charge's own type. Only gear has parts. The address keeps the list's

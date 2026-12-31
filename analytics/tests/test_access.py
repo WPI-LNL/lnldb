@@ -43,8 +43,9 @@ class AccessTests(PageShows, ViewTestCase):
                 # One that asks for a permission of its own opens for no single permission.
                 alone = set() if listed.permission else {SEE, BOOKS} if listed.books else {SEE}
                 yield reverse('analytics:report', args=[slug]), params, alone
-        yield reverse('analytics:charges'), {}, {EDIT}
-        yield self.charge, {}, {EDIT}
+        # Sorting charges takes seeing analytics too, so neither opens for one permission.
+        yield reverse('analytics:charges'), {}, set()
+        yield self.charge, {}, set()
         for model, name in (('milestone', 'milestone'), ('chargekind', 'chargekind'), ('equipmenttype', 'equipmenttype'),
                             ('chargerule', 'chargerule')):
             yield reverse('admin:analytics_%s_changelist' % model), {}, {'view_' + name}
@@ -87,12 +88,13 @@ class AccessTests(PageShows, ViewTestCase):
 
     def test_a_charge_is_changed_only_by_whoever_may_and_only_from_the_site(self):
         said = {'kind': ChargeKind.objects.get(name='Film rights').pk, 'split_note': ''}
-        for names in ((), (SEE,), (BOOKS,)):
+        for names in ((), (SEE,), (EDIT,), (BOOKS,)):
             self.user.user_permissions.clear()
             self.allow(*names)
             for data in (said, {'rules': '1'}):
                 self.assertEqual(self.client.post(self.charge, data).status_code, 403, names)
-        self.allow(EDIT)
+        self.user.user_permissions.clear()
+        self.allow(SEE, EDIT)
         strict = Client(enforce_csrf_checks=True)
         strict.force_login(self.user)
         self.assertEqual(strict.post(self.charge, said).status_code, 403)
