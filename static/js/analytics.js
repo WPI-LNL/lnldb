@@ -46,6 +46,9 @@
        a name cut at LONG_LABEL or SHORT_LABEL needs, so the bars start in the same place whichever rows a choice leaves. */
     var NAMES_SIDE = 160;
     var NAMES_SIDE_NARROW = 110;
+    /* The least room the columns' names take under a chart with a Per menu: as much as tilted names of terms or months
+       need, so the drawing is as tall by fiscal year, whose names lie flat, as by term or month. */
+    var COLUMNS_FOOT = 80;
 
     /* A series in its color. The labels the answer calls muted (a day no term covers) are gray, the token the answer
        names as quiet: gray bars, and for lines the gray points of the series' second dataset (apart). */
@@ -400,6 +403,15 @@
         box.style.maxHeight = answer.labels.length * HEAT_ROW_MOST + edge + 'px';
     }
 
+    /* Whether a menu sets the chart's columns (Per): one in its card, or one at the top of the page for every chart. */
+    function hasPer(canvas) {
+        var per = 'select[name="per"], select[name$="-per"]';
+        var card = canvas.closest('.card');
+        return !!(card && card.querySelector(per)) || [].some.call(document.querySelectorAll(per), function (menu) {
+            return !menu.closest('.card');
+        });
+    }
+
     function draw(canvas, answer) {
         fit(canvas, answer);
         var leads = opens(canvas, answer);
@@ -411,6 +423,9 @@
            its own names (fit). */
         var least = !across ? FIGURES_SIDE : (canvas.parentNode.parentNode.clientWidth < NARROW ? NAMES_SIDE_NARROW : NAMES_SIDE);
         if (answer.shape !== 'heat') { side.afterFit = function (scale) { scale.width = Math.max(scale.width, least); }; }
+        if (!across && hasPer(canvas)) {
+            bottom.afterFit = function (scale) { scale.height = Math.max(scale.height, COLUMNS_FOOT); };
+        }
         var chart = new Chart(canvas, {
             type: answer.shape === 'lines' ? 'line' : (across ? 'horizontalBar' : 'bar'),
             data: {labels: answer.labels, datasets: datasets(answer)},
