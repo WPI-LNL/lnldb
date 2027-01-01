@@ -543,7 +543,7 @@ On the day
 
 5. **Check before migrating:** ``python manage.py check`` and ``python manage.py migrate --plan``. **Expect:**
    ``System check identified no issues (0 silenced).``; the plan starts at ``events.0019_move_bills_to_finance`` and
-   lists 28 migrations (``python manage.py migrate --plan | grep -c '^[a-z_]*\.[0-9]'``).
+   lists 29 migrations (28 rehearsed on 2026-12-29, then ``data.0011_remove_photos_url``; ``python manage.py migrate --plan | grep -c '^[a-z_]*\.[0-9]'``).
 
 6. **Migrate:** ``time python manage.py migrate``, then
    ``python manage.py showmigrations | grep -c '\[ \]'``. **Expect:** no traceback, ``0`` left. 1 minute 44 seconds on

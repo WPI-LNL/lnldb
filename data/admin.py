@@ -57,7 +57,7 @@ class ClubDetailsAdmin(OneRowMixin, VersionAdmin):
             'email', 'president_email', 'vp_email', 'vp_list_email', 'secretary_email', 'treasurer_email',
             'webmaster_email', 'hp_email', 'news_email', 'chiefs_needed_lists')}),
         ('Phone and address', {'fields': ('phone', 'care_of', 'street', 'city', 'zip_code')}),
-        ('Links', {'fields': ('repeater_guidelines_url', 'privacy_url', 'opt_out_url', 'photos_url', 'slack_url')}),
+        ('Links', {'fields': ('repeater_guidelines_url', 'privacy_url', 'opt_out_url', 'slack_url')}),
         ('On the page Campus Police use', {'fields': ('callers_note', 'stage_note')}),
     )
 

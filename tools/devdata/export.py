@@ -66,7 +66,7 @@ KIND = ['name', 'order', 'active', 'purpose', 'billable', 'needs_crew', 'client_
         'counts_for_activity', 'times_required', 'counts_in_stats', 'needs_cc_report', 'priced_by_gear',
         'subtype_required', 'quote_terms', 'default_visibility', 'default_start', 'default_end', 'default_lnl_own']
 CLUB = ['chiefs_needed_lists', 'phone', 'care_of', 'street', 'city', 'zip_code', 'repeater_guidelines_url',
-        'privacy_url', 'opt_out_url', 'photos_url', 'slack_url', 'callers_note', 'stage_note']
+        'privacy_url', 'opt_out_url', 'slack_url', 'callers_note', 'stage_note']
 SECTION = ['key', 'active', 'order', 'groups', 'role_groups', 'positions']
 
 SPECS = [

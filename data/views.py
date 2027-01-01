@@ -1,5 +1,6 @@
 """Site-wide views: search (the top bar's box and its results page), the people and client pickers'
 answers (``lookup``), file downloads, the maintenance page and the error pages. What search finds is decided in ``data/search.py``."""
+import mimetypes
 import os
 
 from ajax_select import registry
@@ -151,9 +152,14 @@ def search_quick(request):
     return JsonResponse(out)
 
 
+#: Opened in the browser's tab; anything else is downloaded, so an uploaded web page never runs on the site.
+SHOWN_INLINE = ('application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp')
+
+
 def serve_file(request, att_file, forced_name=None):
-    """Send a stored file as a download, with caching headers. Callers check permission first. ``forced_name`` is the
-    name it is saved under, when the stored name isn't one people know."""
+    """Send a stored file, with caching headers. Callers check permission first. ``forced_name`` is the name it is
+    saved under, when the stored name isn't one people know. A PDF or a picture opens in the browser, unless the
+    address asks for ``?download``; every other kind is a download."""
     try:
         statobj = os.stat(att_file.path)
     except FileNotFoundError:
@@ -161,7 +167,9 @@ def serve_file(request, att_file, forced_name=None):
     if not was_modified_since(request.META.get('HTTP_IF_MODIFIED_SINCE'),
                               statobj.st_mtime):
         return HttpResponseNotModified()
-    response = FileResponse(att_file, as_attachment=True, filename=str(forced_name or att_file.name).split('/')[-1])
+    name = str(forced_name or att_file.name).split('/')[-1]
+    shown = mimetypes.guess_type(name)[0] in SHOWN_INLINE and 'download' not in request.GET
+    response = FileResponse(att_file, as_attachment=not shown, filename=name)
     response["Last-Modified"] = http_date(statobj.st_mtime)
     return response
 

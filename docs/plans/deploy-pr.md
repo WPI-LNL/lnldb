@@ -21,7 +21,7 @@ Nobody can read a diff this size line by line, and it doesn't need to be. Each p
 What is worth a reviewer's time:
 
 1. **Try it.** `README.md`, "Set it up": `migrate` and `devdata` give a database with an account for each role. Go through the site as an officer, a crew chief, a member and a client.
-2. **The migrations.** 28 to apply after `master`, collapsed from nearly 300 (`docs/plans/dev-data.md`, phase 3): a tables, a rows and a drops migration per app. They were checked against a dump of production: forward, backward, and on MariaDB 10.5.
+2. **The migrations.** 29 to apply after `master`, collapsed from nearly 300 (`docs/plans/dev-data.md`, phase 3): a tables, a rows and a drops migration per app. They were checked against a dump of production: forward, backward, and on MariaDB 10.5.
 3. **The deploy.** `docs/develop/deploy.rst`, "The first release of finance and the events overhaul": every step, with what the rehearsal on a server like production printed.
 4. **One area you know,** from its page in `docs/reference/` and the plan behind it.
 

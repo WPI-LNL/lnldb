@@ -28,6 +28,7 @@ from django.views.decorators.cache import never_cache
 from reversion.errors import RevertError
 from reversion.models import Version
 
+from data.views import SHOWN_INLINE
 from finance.billing import bill_closed, bills_paid_from, mark_paid_on_settling, payment_offer, unpay_uncovered
 from finance.calculators import multibill_income, split_by_price
 from finance.filters import filter_context
@@ -45,8 +46,6 @@ from helpers.util import row_id
 
 #: The models that hold a receipt, by the name the receipt page's address gives them (their ``receipt_kind``).
 RECEIPT_HOLDERS = {model.receipt_kind: model for model in (ParsedTransaction, Encumbrance)}
-#: Shown in the browser tab; anything else is downloaded, so an uploaded web page never runs on the site.
-SHOWN_INLINE = ('application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp')
 
 
 @login_required

@@ -70,14 +70,16 @@ class AttachmentFileTests(TwoFolders, ViewTestCase):
         self.client.logout()
         self.assertEqual(self.client.get(url).status_code, 302)
 
-    def test_a_download_keeps_its_name_and_its_kind(self):
+    def test_a_file_keeps_its_name_and_its_kind_and_only_a_pdf_or_picture_opens_in_the_browser(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
-        for name, sent, kind in (
-                ('stage plot.pdf', 'attachment; filename="stage plot.pdf"', 'application/pdf'),
-                ('Shot 9.41\u202fPM.png', "attachment; filename*=utf-8''Shot%209.41%E2%80%AFPM.png", 'image/png'),
-                ('files.tar.gz', 'attachment; filename="files.tar.gz"', 'application/gzip')):
-            with self.subTest(name):
-                response = self.client.get(self.attach(self.event, name).attachment.url)
+        for name, sent, kind, ask in (
+                ('stage plot.pdf', 'inline; filename="stage plot.pdf"', 'application/pdf', ''),
+                ('stage plot.pdf', 'attachment; filename="stage plot.pdf"', 'application/pdf', '?download'),
+                ('Shot 9.41\u202fPM.png', "inline; filename*=utf-8''Shot%209.41%E2%80%AFPM.png", 'image/png', ''),
+                ('files.tar.gz', 'attachment; filename="files.tar.gz"', 'application/gzip', ''),
+                ('page.html', 'attachment; filename="page.html"', 'text/html', '')):
+            with self.subTest(name + ask):
+                response = self.client.get(self.attach(self.event, name).attachment.url + ask)
                 self.assertEqual((response['Content-Disposition'], response['Content-Type'], response['Content-Length']),
                                  (sent, kind, '4'))
                 self.assertNotIn('Content-Encoding', response)

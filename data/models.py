@@ -299,9 +299,6 @@ class ClubDetails(SettingsRow):
                                   verbose_name='Privacy policy', help_text='What new members agree to.')
     opt_out_url = models.URLField(max_length=500, default='https://lnl.wpi.edu/legal/opt-out',
                                   verbose_name='Mailing list opt-out', help_text='In meeting notices and on Preferences.')
-    photos_url = models.URLField(
-        max_length=500, verbose_name='Event photos', help_text="Up to where the event's name goes, which the site adds.",
-        default='https://wpi0.sharepoint.com/sites/gr-lnl/Event%20Photos/Forms/Thumbnails.aspx?view=7&q=')
     slack_url = models.URLField(max_length=500, default='https://wpilnl.slack.com', verbose_name='Slack workspace',
                                 help_text='Where a #channel in a description links.')
 

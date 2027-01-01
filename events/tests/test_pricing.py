@@ -303,7 +303,7 @@ class DocumentTests(Priced, ViewTestCase):
         self.assertEqual(self.fresh().cost_total, self.TOTAL)
         page = self.client.get(detail, {'download': document.pk})
         self.assertContains(page, 'Quote 1')
-        self.assertContains(page, 'data-auto-download href="%s"' % reverse('events:document', args=[document.pk]))
+        self.assertContains(page, 'data-auto-download href="%s?download"' % reverse('events:document', args=[document.pk]))
         self.assertContains(page, reverse('events:accept-quote', args=[document.pk]))
         self.assertNotContains(self.client.get(detail), 'data-auto-download')
 

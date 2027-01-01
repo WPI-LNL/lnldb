@@ -1,5 +1,4 @@
-{# Everything about an event someone crew chiefed, in My events: its report, crew hours, files and photos. ``beside`` leaves out the two that have a button of their own in the row. #}
-{% load lnldb_tags %}{% club_details as club %}
+{# Everything about an event someone crew chiefed, in My events: its report, crew hours and files. ``beside`` leaves out the two that have a button of their own in the row. #}
 <div class="dropdown">
     <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More<span class="visually-hidden"> for {{ event.event_name }}</span></button>
     <ul class="dropdown-menu dropdown-menu-end">
@@ -8,6 +7,5 @@
             <li><a class="dropdown-item" href="{% url "my:hours-list" event.id %}">Crew hours</a></li>
         {% endif %}
         <li><a class="dropdown-item" href="{% url "my:event-files" event.id %}">Files</a></li>
-        <li><a class="dropdown-item" target="_blank" rel="noopener" href="{{ club.photos_url }}{{ event.event_name|urlencode }}">Photos <i class="bi bi-box-arrow-up-right" aria-label="(opens in a new tab)"></i></a></li>
     </ul>
 </div>

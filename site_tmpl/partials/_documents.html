@@ -11,7 +11,7 @@
             <thead><tr><th scope="col">Document</th><th scope="col">Made</th><th scope="col" class="lnl-num">Total</th><th scope="col">Answer</th></tr></thead>
             {% for document in documents %}
                 <tr{% if not document.counts %} class="text-body-secondary"{% endif %}>
-                    <td data-col="title"><a href="{{ document.file.url }}">{{ document.get_kind_display }} {{ document.version }}</a>{% if document.for_group %} for {{ document.about }}{% endif %}{% if not document.counts %} <span class="lnl-tag">Replaced</span>{% endif %}{% if document.pk|stringformat:"d" == request.GET.download %}<a hidden data-auto-download href="{% url 'events:document' document.pk %}"></a>{% endif %}</td>
+                    <td data-col="title"><a href="{{ document.file.url }}">{{ document.get_kind_display }} {{ document.version }}</a>{% if document.for_group %} for {{ document.about }}{% endif %}{% if not document.counts %} <span class="lnl-tag">Replaced</span>{% endif %}{% if document.pk|stringformat:"d" == request.GET.download %}<a hidden data-auto-download href="{% url 'events:document' document.pk %}?download"></a>{% endif %}</td>
                     <td data-label="Made">{{ document.sent_on }}{% if document.sent_by %}<div class="small text-body-secondary text-break">by {% person_link document.sent_by opens=opens %}{% if document.sent_to %}, sent to {{ document.sent_to }}{% endif %}</div>{% endif %}</td>
                     <td class="lnl-num" data-label="Total">{{ document.total|money }}</td>
                     <td data-label="Answer">

@@ -83,14 +83,15 @@ class CopyTests(TestCase):
 class CallTimeTests(TestCase):
 
     def test_the_call_time_is_written_as_the_site_writes_times(self):
-        start = timezone.make_aware(datetime.datetime(2027, 4, 3, 19))
+        # A year well ahead, since the site leaves out the year of the current one.
+        start = timezone.make_aware(datetime.datetime(2032, 4, 3, 19))
         event = Event2019Factory.create(event_name='Example Show', datetime_start=start,
                                         datetime_end=start + datetime.timedelta(hours=3))
         position = event.positions.create(person=UserFactory.create(), tier='chief',
                                           call_time=start - datetime.timedelta(hours=3))
         email = generators.CcAddEmailGenerator(position=position).email
         for part in (email.body, email.alternatives[0][0]):
-            self.assertIn('Call time: Sat, Apr 3, 2027 \u00b7 4:00\u00a0PM.', part)
+            self.assertIn('Call time: Sat, Apr 3, 2032 \u00b7 4:00\u00a0PM.', part)
 
 
 class HandoverTests(TestCase):
