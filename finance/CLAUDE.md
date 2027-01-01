@@ -34,7 +34,7 @@ The Treasurer's books: Workday exports are imported into a queue, and every line
 - **Receipts go through `finance:receipt`**, which checks `view_subledger` and `view_subledger_receipts`. `ReceiptFileField` makes every `.url` point there, so templates and forms need nothing special. Never link a receipt's media path. A new upload is judged by the name it will be kept under (`models.check_receipt_upload`). Importing a books file keeps a receipt that is a web page, and warns about it. A receipt's name shows in the admin and on the report forms only to someone with `view_subledger_receipts`. The server must also refuse `/media/finance/` itself (`docs/develop/deploy.rst`).
 - **Pre-fill sources that mislead:** Workday tags almost everything LNL buys "Audio Visual Equipment" (rentals, film rights, parts and real gear alike), so its spend category is a weak hint. The FY27 *Tracking* worktag is sometimes wrong too. Neither ever outranks the memo.
 - **A long list's events carry their clients, hired gear and bills as plain lists** (`models.as_lists`), so read those with `finance.models.held(event, 'billings')`, never `event.billings.all()`, which would ask for each event. `held` works on an event loaded any other way too.
-- **Finance has what the Treasurer needs to do the books, and statements made from them.** What exec uses to decide is analytics': what LNL did, who for and what it was worth, and what clients paid from year to year. *Service mix*, *Clients by type* and *Revenue by client* left the dashboard for analytics' *Money* tab on 2026-12-27. The functions behind them stay here (`calculators.revenue_rows` and the three after it), and analytics calls them.
+- **Finance has what the Treasurer needs to do the books, and statements made from them.** What exec uses to decide is analytics': what LNL did, who for and what it was worth, and what clients paid from year to year. *Service mix*, *Clients by type* and *Revenue by client* are on analytics' *Money* tab. The functions behind them stay here (`calculators.revenue_rows` and the three after it), and analytics calls them.
 
 ## Decided against (don't build these unless the maintainer asks)
 
@@ -46,7 +46,7 @@ Each of these was built or proposed, then rejected by the Treasurer. The reasons
 - Linking expenses to multi-bills. Only revenue links to one. The Treasurer allows it if someone comes to need it.
 - Hand-logged expected income. "Billed, not paid" comes only from bills, and nothing counts before a bill exists. Don't flag events whose costs are waiting but which have no bill yet.
 - A second, extra bill for added charges. A second bill is always a correction.
-- Descriptions of what a page is for under its title, and green or amber buttons. (Hint words in an empty box were on this list until 2026-12-17. They are allowed now, as on the rest of the site, and a picker's are worded the same everywhere: "Type to search", "Type to add one or more", "Add another".)
+- Descriptions of what a page is for under its title, and green or amber buttons. Hint words in an empty box are allowed, as on the rest of the site, and a picker's are worded the same everywhere: "Type to search", "Type to add one or more", "Add another".
 
 ## The books file
 

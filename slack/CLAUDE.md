@@ -10,4 +10,4 @@ Posting to Slack, looking people and channels up, and the one address Slack call
 - **`views.py` builds messages and `api.py` sends them.** `slack.views` imports `slack.api`, never the reverse at the top of the file.
 - **The welcome message's words are the `slack-welcome` letter,** edited by officers, never in code.
 - **Tell people through `events/tell.py`,** which picks Slack or email as each person prefers.
-- **The old message reports are gone and stay gone.** More Slack is planned for after the deploy, when the maintainer asks. Nothing sends files to Slack; the old upload code was removed (2026-12-28), so a feature that needs it uses Slack's current method.
+- **The old message reports are gone and stay gone.** More Slack is planned for after the deploy, when the maintainer asks. Nothing sends files to Slack; a feature that needs to uses Slack's current upload method.

@@ -27,7 +27,7 @@ Asked 2026-12-24 and 25, while the agent files were checked against the code. St
 - **Only a film is Projection's.** Keep.
 - **Anyone who can sign in may check in to a Public event,** since new people aren't members yet. Keep.
 - **The site emails a client nothing about a confirmation, a decline or a cancellation, and no quotes.** It makes the quote; a person sends it. Keep, and don't build drafts.
-- **Only LNL cancels an event.** *Change:* a client can cancel their own until it starts.
+- **Only LNL cancels an event.** Keep (the maintainer, 2027-01-01). The change answered here on 2026-12-25, letting a client cancel their own until it starts, was dropped: only officers cancel (`events/perms.py`).
 - **Every chief owes a report, lead or not;** one for the group when chief of a group; none for a kind that needs none. *Lead* is only a label. Keep.
 - **2012 events can be edited, never made.** Keep.
 - **Edit emails:** *change.* The VP's list hears of big changes at once (date, place, charges, a cancellation) and of the rest in one daily summary, and nobody is emailed about their own edit. File changes still go to every chief.
