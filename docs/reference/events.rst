@@ -957,7 +957,7 @@ from January 1, so December is B. ``counts_from`` moves that cut for one year, b
 is guessed, so a term whose next term isn't typed in yet ends on its last day of classes. ``BaseEvent.term`` is the term
 of its start, shown as a tag on the event page and as a column on the event lists, which filter by term with
 ``?term=B26``. Both of the site's calendars draw each term's first and last day and the breaks between them, from the rows; the ``.ics`` feed leaves them out.
-Home's "This term", analytics' *Event activity* report, finance's memo matching and the analytics charts read them too. ``terms.year_before``
+Home's "This term", analytics' *Term and year comparison* report, finance's memo matching and the analytics charts read them too. ``terms.year_before``
 gives the same term a year earlier and ``terms.same_point`` the day as far into another term, for comparing a term still
 running. ``terms.week_of`` gives the week of its term a day is in, for the analytics charts: weeks run Monday to Sunday,
 the week classes start in is week 1, and the days before and after the weeks of classes are one step each. ``terms.term_now`` is the A to D-Term whose classes are on, or between terms the next to start: office hours

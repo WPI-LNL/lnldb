@@ -26,16 +26,30 @@
     /* A line's points, and their size under the pointer. */
     var POINT = 4;
     var POINT_HOVER = 6;
-    /* A horizontal bar's name is cut to this many letters: fewer on a canvas narrower than NARROW (a phone). */
-    var NARROW = 480;
+    /* A name down the side of a chart that goes across has a line of at least this many letters: fewer in a card
+       narrower than NARROW (a phone). A bar's name is one line, as long as NAMES_SHARE of its card has room for at
+       LETTER pixels a letter. A heatmap's is broken between words onto at most NAME_LINES lines, since its rows grow to
+       fit. Only what is still left over is cut. */
+    var NARROW = 420;
     var SHORT_LABEL = 14;
     var LONG_LABEL = 24;
+    var NAME_LINES = 2;
+    var NAMES_SHARE = 0.3;
+    var LETTER = 6.5;
+    /* A chart with more columns than this (analytics/charts.py, MANY_COLUMNS) names only some of them, flat, so ten
+       years of months keep their room for the drawing: every STEPS-th, the least that leaves each name NAME_ROOM pixels. */
+    var MANY_COLUMNS = 36;
+    var STEPS = [1, 2, 3, 4, 6, 12, 24, 48];
+    var NAME_ROOM = 72;
+    /* A tilted name of a heatmap's column needs this much of the width. */
+    var TILTED_ROOM = 16;
     /* How wide the mark at a range's median is. */
     var MARK = 3;
     /* Milestones nearer than this have their numbers one under the other, each this far down. */
     var NEAR = 14;
     /* A heatmap's row, the tallest one is stretched to, its widest column, and the room its axes take below and beside the cells, in pixels. */
     var HEAT_ROW = 26;
+    var HEAT_ROW_TWO = 36;
     var HEAT_ROW_MOST = 64;
     var HEAT_EDGE = 48;
     var HEAT_COLUMN = 160;
@@ -43,7 +57,7 @@
     /* The least room the figures take up the side of a chart, in pixels: as much as "$120,000" needs. */
     var FIGURES_SIDE = 70;
     /* And the least the names down the side of a chart that goes across take, in a wide card and a narrow one: about what
-       a name cut at LONG_LABEL or SHORT_LABEL needs, so the bars start in the same place whichever rows a choice leaves. */
+       a line of LONG_LABEL or SHORT_LABEL letters needs, so the bars start in the same place whichever rows a choice leaves. */
     var NAMES_SIDE = 160;
     var NAMES_SIDE_NARROW = 110;
     /* The least room the columns' names take under a chart with a Per menu: as much as tilted names of terms or months
@@ -112,7 +126,9 @@
         var lines = answer.shape === 'lines';
         function unplaced(index) { return answer.muted.indexOf(index) !== -1; }
         function one(series, place, apart) {
-            var dataset = {label: series.label, borderWidth: lines ? 2 : (answer.shape === 'stacked' ? 1 : 0), fill: false, lineTension: 0,
+            /* The hairline between a bar's parts would be most of a bar as thin as one of very many. */
+            var hairline = answer.shape === 'stacked' && answer.labels.length <= MANY_COLUMNS;
+            var dataset = {label: series.label, borderWidth: lines ? 2 : (hairline ? 1 : 0), fill: false, lineTension: 0,
                            spanGaps: false, apart: apart, showLine: !apart,
                            data: !lines || !answer.muted.length ? series.data : series.data.map(function (value, index) {
                                return unplaced(index) === apart ? value : null;
@@ -242,7 +258,8 @@
         return {
             ticks: {min: 0, max: answer.series.length, stepSize: 0.5, autoSkip: false, maxRotation: 60,
                 callback: function (value) {
-                    if (!(value % 1)) { return ''; }
+                    /* Of very many columns only some are named (fit). */
+                    if (!(value % 1) || Math.floor(value) % (answer.columnStep || 1)) { return ''; }
                     /* A name too long for its cell is on several lines (fit). */
                     return (answer.columnLines || [])[Math.floor(value)] || answer.series[Math.floor(value)].label;
                 }},
@@ -257,16 +274,38 @@
         };
     }
 
-    /* The axis of names down the side of a chart that goes across. A long name would be cut off at the canvas's edge,
-       and on a phone would leave the bars little room. The table under the chart has it whole. */
-    function shortName(canvas, label) {
+    /* The every-how-many-th of ``count`` names to write, so each has ``need`` pixels of the ``wide`` they share. */
+    function stepFor(need, wide, count) {
+        for (var index = 0; index < STEPS.length; index++) {
+            if (STEPS[index] * wide / count >= need) { return STEPS[index]; }
+        }
+        return STEPS[STEPS.length - 1];
+    }
+
+    /* A name down the side of a chart that goes across, as the lines it is written on. A long name whole would be cut
+       off at the canvas's edge, and on a phone would leave the bars little room. Two names that start alike (two sizes
+       of one service) have to stay told apart, so a bar's name gets as long a line as its card can spare, and a
+       heatmap's (``wrap``) a second line. The table under the chart has every name whole. */
+    function nameLines(canvas, label, wrap) {
         /* By the room its card has, which is known before the chart is sized: a heatmap is sized by its names (fit). */
-        var most = canvas.parentNode.parentNode.clientWidth < NARROW ? SHORT_LABEL : LONG_LABEL;
-        return String(label).length > most ? String(label).slice(0, most - 1) + '\u2026' : String(label);
+        var wide = canvas.parentNode.parentNode.clientWidth;
+        var most = Math.max(wide < NARROW ? SHORT_LABEL : LONG_LABEL, wrap ? 0 : Math.floor(wide * NAMES_SHARE / LETTER));
+        var lines = [];
+        String(label).split(' ').forEach(function (word) {
+            var last = lines.length - 1;
+            if (lines.length && (!wrap || (lines[last] + ' ' + word).length <= most)) { lines[last] += ' ' + word; } else { lines.push(word); }
+        });
+        if (lines.length > NAME_LINES) {
+            lines = lines.slice(0, NAME_LINES - 1).concat(lines.slice(NAME_LINES - 1).join(' '));
+        }
+        return lines.map(function (line) { return line.length > most ? line.slice(0, most - 1) + '\u2026' : line; });
     }
 
     function namesAxis(canvas, answer) {
-        var axis = {ticks: {callback: function (label) { return shortName(canvas, label); }}};
+        var axis = {ticks: {callback: function (label) {
+            var lines = nameLines(canvas, label, answer.shape === 'heat');
+            return lines.length > 1 ? lines : lines[0];
+        }}};
         /* A heatmap's rows touch, with no line between them. */
         return answer.shape !== 'heat' ? axis :
             Object.assign(axis, {categoryPercentage: 1, barPercentage: 1, gridLines: {display: false}});
@@ -380,7 +419,10 @@
         var widest = widestOf(answer.series.map(function (series) { return series.label; }));
         /* The room the rows' names take beside the cells: as long as the longest, and never less than HEAT_SIDE. A
            column is as wide as its name needs where that is more than HEAT_COLUMN, so a few long names lie flat. */
-        var side = Math.max(HEAT_SIDE, widestOf(answer.labels.map(function (label) { return shortName(canvas, label); })) + 24);
+        var names = answer.labels.map(function (label) { return nameLines(canvas, label, true); });
+        var side = Math.max(HEAT_SIDE, widestOf([].concat.apply([], names)) + 24);
+        /* A row whose name is on two lines needs the room of both. */
+        var row = names.some(function (lines) { return lines.length > 1; }) ? HEAT_ROW_TWO : HEAT_ROW;
         box.style.maxWidth = answer.series.length * Math.max(HEAT_COLUMN, widest + 16) + side + 'px';
         if (caption) { caption.style.maxWidth = 'max(' + box.style.maxWidth + ', 60ch)'; }
         /* A column's name too long for its cell goes on several lines, broken between words. Only where one word is
@@ -398,8 +440,9 @@
         });
         var tilted = widestOf([].concat.apply([], lines)) > room;
         answer.columnLines = tilted ? null : lines;
+        answer.columnStep = tilted ? stepFor(TILTED_ROOM, box.clientWidth - side, answer.series.length) : 1;
         var edge = HEAT_EDGE + (tilted ? widest : (most - 1) * Chart.defaults.global.defaultFontSize * 1.2);
-        box.style.height = answer.labels.length * HEAT_ROW + edge + 'px';
+        box.style.height = answer.labels.length * row + edge + 'px';
         box.style.maxHeight = answer.labels.length * HEAT_ROW_MOST + edge + 'px';
     }
 
@@ -423,8 +466,17 @@
            its own names (fit). */
         var least = !across ? FIGURES_SIDE : (canvas.parentNode.parentNode.clientWidth < NARROW ? NAMES_SIDE_NARROW : NAMES_SIDE);
         if (answer.shape !== 'heat') { side.afterFit = function (scale) { scale.width = Math.max(scale.width, least); }; }
-        if (!across && hasPer(canvas)) {
+        var many = !across && answer.labels.length > MANY_COLUMNS;
+        /* Very many columns are drawn taller with flat names (below), so they keep no room for tilted ones. */
+        if (!across && !many && hasPer(canvas)) {
             bottom.afterFit = function (scale) { scale.height = Math.max(scale.height, COLUMNS_FOOT); };
+        }
+        if (many) {
+            bottom.ticks = {autoSkip: false, maxRotation: 0};
+            bottom.afterTickToLabelConversion = function (scale) {
+                var step = stepFor(NAME_ROOM, scale.width - FIGURES_SIDE, scale.ticks.length);
+                scale.ticks = scale.ticks.map(function (label, index) { return index % step ? '' : label; });
+            };
         }
         var chart = new Chart(canvas, {
             type: answer.shape === 'lines' ? 'line' : (across ? 'horizontalBar' : 'bar'),

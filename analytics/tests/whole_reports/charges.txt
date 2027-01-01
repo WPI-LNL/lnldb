@@ -1,4 +1,4 @@
-Charges | FY27 |  | fy27
+Sub-rentals and other charges | FY27 |  | fy27
 TABLE What it was for | empty: No charges
     Charge (text) | FY27 to date (money)
     Sub-rentals | 400.00

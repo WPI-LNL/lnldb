@@ -29,7 +29,7 @@ from helpers.challenges import Role
 from members.models import Trainee, Training
 from projection.models import PitInstance
 
-from .charts import (COLORS, COUNT, GRAY, HEAT, LINES, MONEY, MOST, NO_TERM, PER, SHADES, STACKED, Answer, Chart, Choice,
+from .charts import (BARS, COLORS, COUNT, GRAY, HEAT, LINES, MONEY, MOST, NO_TERM, PER, SHADES, STACKED, Answer, Chart, Choice,
                      Series, columns, day_of, drop_empty_no_term, during, is_narrowed, narrowing, picked, tile, whole_hours,
                      with_other,
                      year_labels, year_spans)
@@ -53,7 +53,7 @@ MEMBERS = (Role.ACTIVE, Role.ASSOCIATE, Role.ALUMNI)
 #: Members' own Per. Crew-hours by term has one too, and with one name in the address either menu changed both charts.
 MEMBERS_PER = Choice('members-per', 'Per', PER.options)
 TRAINED = Choice('trained', 'Count', (('people', 'People trained'), ('sessions', 'Sessions held'), ('revoked', 'Revoked')))
-#: How the figures here and in the Crew report are worked out.
+#: How the figures here and in the Crew hours and reports report are worked out.
 COUNTING_NOTES = (
     "Hours count on an event whose kind counts toward activation, even one that was called off after people had worked. "
     "Someone worked when they have hours or checked in.",
@@ -438,7 +438,9 @@ def training(crew, ask):
 
 def members(crew, ask):
     """How many people each membership group had in each term, fiscal year or month: the last count in it. Its Per is its own
-    (``MEMBERS_PER``), read here as the one every chart of terms reads."""
+    (``MEMBERS_PER``), read here as the one every chart of terms reads. Nothing was counted before the first count kept,
+    so the chart starts there, and with one count it is a bar for each group: a line of one point at the far end of a run
+    of empty columns reads as a chart that failed to load."""
     ask = replace(ask, picks={**dict(ask.picks.items()), PER.name: MEMBERS_PER.of(ask)})
     labels, spans, column = columns(ask)
     found = {role: [None] * len(labels) for role in MEMBERS}
@@ -447,11 +449,19 @@ def members(crew, ask):
             found[each.role][column(each)] = each.people
     series = [Series(role.label, found[role], color) for role, color in zip(MEMBERS, COLORS)]
     labels = drop_empty_no_term(ask, labels, series)
-    return Answer(labels, series, PER.words(ask), shape=LINES, muted=(NO_TERM,), spans=spans, empty='No counts',
-                  missing='Not counted',
-                  covers='People in each group at the last count in the %s, and today. Counted each Monday; older ones '
-                         'are typed in the admin under Member counts. Someone in two groups counts in both.'
-                         % PER.words(ask).lower())
+    covers = ('People in each group at the last count in the %s, and today. Counted each Monday; older ones are typed in '
+              'the admin under Member counts. Someone in two groups counts in both.' % PER.words(ask).lower())
+    counted = [index for index in range(len(labels)) if any(each.data[index] is not None for each in series)]
+    start = counted[0] if counted else 0
+    if start:
+        covers += ' Nothing was counted before %s.' % labels[start]
+    if len(counted) == 1:
+        return Answer([each.label for each in series], [Series(labels[start], [each.data[start] for each in series], COLORS[0])],
+                      'Group', shape=BARS, empty='No counts', covers=covers)
+    for each in series:
+        each.data = each.data[start:]
+    return Answer(labels[start:], series, PER.words(ask), shape=LINES, muted=(NO_TERM,), spans=spans[start:], empty='No counts',
+                  missing='Not counted', covers=covers)
 
 
 def trainings(crew, ask):

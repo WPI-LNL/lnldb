@@ -1,6 +1,6 @@
-"""Analytics' reports: Event activity and the split between student organizations and departments, which were finance's,
-clients, charges and crew by year, what to check, the tab they are on with its list of events, SGA-funded work and kept
-copies, and the yearly workbook."""
+"""Analytics' reports: Term and year comparison and Work by client type, which were finance's, clients, charges and crew
+by year, the records to check, the tab they are on with its list of events, SGA-funded events and kept copies, and the
+Excel workbook."""
 import csv
 import datetime
 import io
@@ -12,10 +12,12 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
 from analytics import reports
-from analytics.models import EquipmentType, HourValue, KeptReport
+from analytics.models import EquipmentType, HourValue, KeptReport, MemberCount, Milestone
 from analytics.reports import REPORTS, activity_trends, work_split
 from analytics.tests.util import PageShows, new_client
 from data.tests.util import ViewTestCase
@@ -56,7 +58,7 @@ class WorkSplitTests(Catalog, TestCase):
         stats = self.stats()
         self.assertEqual(stats['Student organizations'], Decimal('595.00'))
         self.assertEqual(stats['Departments and outside clients'], Decimal('300.00'))
-        self.assertEqual(stats['Service value'], Decimal('995.00'))
+        self.assertEqual(stats['Service value with rental fee'], Decimal('995.00'))
 
     def test_the_department_and_external_share(self):
         """ 300 / (595 + 300), over the work that can be placed. """
@@ -254,7 +256,8 @@ class PageTests(PageShows, ViewTestCase):
         listed = self.client.get(reverse('analytics:reports'))
         for slug, report in REPORTS.items():
             self.assertContains(listed, report.title)
-            self.get(slug)
+            # Its page is headed as the list names it: some reports write their own title.
+            self.assertEqual(self.get(slug).context['report'].title, report.title)
             download = self.get(slug, format='csv')
             self.assertIn('attachment; filename="lnl-%s-' % slug, download['Content-Disposition'])
         self.assertEqual(self.client.get(reverse('analytics:report', args=['nothing'])).status_code, 404)
@@ -262,8 +265,8 @@ class PageTests(PageShows, ViewTestCase):
     def test_whoever_reads_finances_reports_may_still_read_the_two_that_moved_and_no_other(self):
         self.allow('view_subledger')
         listed = self.client.get(reverse('analytics:reports'))
-        self.assertContains(listed, 'Event activity')
-        self.assertNotContains(listed, 'To check')
+        self.assertContains(listed, 'Term and year comparison')
+        self.assertNotContains(listed, 'Records to check')
         for slug, report in REPORTS.items():
             status = self.client.get(reverse('analytics:report', args=[slug])).status_code
             self.assertEqual(status, 200 if report.books else 403, slug)
@@ -285,7 +288,7 @@ class PageTests(PageShows, ViewTestCase):
 
     def test_a_reports_period_is_a_fact_under_its_title_and_not_part_of_it(self):
         self.allow('view_analytics')
-        self.assertContains(self.get('work-split', fy='2026'), '<h1 class="lnl-page-title">Student organizations and departments</h1>')
+        self.assertContains(self.get('work-split', fy='2026'), '<h1 class="lnl-page-title">Work by client type</h1>')
 
     def test_finding_no_client_says_so(self):
         self.allow('view_analytics')
@@ -418,7 +421,7 @@ class PageTests(PageShows, ViewTestCase):
         self.assertIn('funding=funded', mine.url)
         stats = {stat.label: stat.value for stat in report.stats}
         self.assertEqual((stats['SGA-funded events'], stats['Clients'], stats['Crew-hours']), (2, 2, 3))
-        self.assertEqual(stats['Service value'], sum(row.cells['value'] for row in rows.values()))
+        self.assertEqual(stats['Service value with rental fee'], sum(row.cells['value'] for row in rows.values()))
         # A reader who can't see the dinner gets it on one line with no name.
         self.user.user_permissions.remove(*Permission.objects.filter(codename='view_hidden_event'))
         names = [row.cells['client'] for row in self.get('sga', fy='2027').context['report'].sections[0].rows]
@@ -438,7 +441,7 @@ class PageTests(PageShows, ViewTestCase):
         self.assertRedirects(self.client.post(address, {'note': 'For the budget hearing'}), reverse('analytics:reports'))
         copy = KeptReport.objects.get()
         self.assertEqual((copy.slug, copy.title, copy.kept_by, copy.address, copy.note),
-                         ('events', 'Events', self.user, 'fy=2027&type=student_org', 'For the budget hearing'))
+                         ('events', 'Event list', self.user, 'fy=2027&type=student_org', 'For the budget hearing'))
         self.assertTrue(copy.period.endswith(', Student organizations'), copy.period)  # two copies of a report are told apart
         self.assertIn('Fall Show 2', copy.figures)
         self.assertNotIn('Club Picnic', copy.figures)
@@ -629,6 +632,82 @@ class PageTests(PageShows, ViewTestCase):
         Hours.objects.create(event=BaseEvent.objects.get(event_name='Fall Show'), user=self.worker, hours=Decimal('2'))
         self.assertNotIn('Fall Show', listed()['Held, and no hours in'])
 
+    def test_sga_funded_and_not_has_events_and_service_value_each_year_and_agrees_with_the_chart(self):
+        self.allow('view_analytics', 'view_hidden_event')
+        Event2019.objects.filter(event_name='Fall Show 2').update(is_sga_funded=True)
+        report = self.get('funding').context['report']
+        self.assertEqual([section.title for section in report.sections], ['Events', 'Service value with rental fee'])
+        events, worth = ({row.cells['year']: row for row in section.rows} for section in report.sections)
+        # FY27: the fall show is SGA-funded, the film and the dinner are not, and the picnic is LNL's own.
+        this = events['FY27 to date'].cells
+        self.assertEqual((this['funded'], this['rest'], this['own'], this['all']), (1, 2, 1, 4))
+        self.assertEqual((float(this['funded_share']), float(this['rest_share'])), (33.3, 66.7))
+        value = worth['FY27 to date'].cells
+        self.assertEqual((value['funded'], value['rest'], float(value['funded_share'])), (400, 400, 50.0))
+        # A year with nothing held has no share, and the total line covers every year shown.
+        self.assertIsNone(events['FY25'].cells['funded_share'])
+        self.assertEqual((report.sections[0].total.cells['year'], report.sections[0].total.cells['all']), ('FY25 to FY27', 6))
+        self.assertEqual(report.stats[0].value, 1)
+        # A row leads to its year's events.
+        self.assertIn('from=2026-07-01', events['FY27 to date'].url)
+        self.assertEqual(len(self.client.get(events['FY27 to date'].url).context['report'].sections[0].rows), 4)
+        # It is Overview's chart, as a table: the same events and the same value, each as it opens.
+        for count, cells in (('events', this), ('value', value)):
+            drawn = self.client.get(reverse('analytics:charts'), {'funding-count': count})
+            chart = {series['label']: series['data'][-1] for series in drawn.context['payload']['funding']['series']}
+            self.assertEqual(chart, {'SGA-funded': cells['funded'], 'Not SGA-funded': cells['rest'],
+                                     "LNL's own events": cells['own']})
+        # The chart has a link to it, with what follows the reader there.
+        without = self.client.get(reverse('analytics:charts'), {'fee': 'without'})
+        self.assertContains(without, 'href="%s?fee=without"' % reverse('analytics:report', args=['funding']))
+        # Narrowed as the tabs are, and the row's list is narrowed the same way.
+        only = self.get('funding', funding='funded').context['report'].sections[0].rows[-1]
+        self.assertEqual((only.cells['funded'], only.cells['rest']), (1, 0))
+        self.assertIn('funding=funded', only.url)
+
+    def test_a_report_adds_the_rental_fee_to_service_value_unless_asked_not_to_and_says_which(self):
+        self.allow('view_analytics', 'view_hidden_event')
+        show = Event2019.objects.get(event_name='Fall Show 2')
+        Event2019.objects.filter(pk=show.pk).update(uses_new_discounts=True)
+        Rental.objects.create(event=show, name='Truss', cost=Decimal('200.00'), quantity=1)
+        fee = show.rental_fee_total
+
+        def worth(slug, **choices):
+            response = self.get(slug, **choices)
+            report = response.context['report']
+            words = 'Service value with%s rental fee' % ('out' if choices.get('fee') else '')
+            headings = [stat.label for stat in report.stats] + [section.title for section in report.sections] + [
+                column.label for section in report.sections for column in section.columns or report.columns]
+            self.assertTrue(any(heading.startswith(words) for heading in headings), (slug, headings))
+            # The menu that says which is on its page, and its file says it in a heading too.
+            self.assertContains(response, 'id="f-fee"')
+            self.assertIn(words, self.get(slug, format='csv', **choices).content.decode())
+            return next(stat.value for stat in report.stats if stat.label.startswith(words))
+        self.assertGreater(fee, 0)
+        for slug, choices in (('work-split', {'fy': '2027'}), ('events', {'fy': '2027'}), ('clients', {}),
+                              ('activity', {'fy': '2027', 'by': 'year', 'measure': 'value'})):
+            self.assertEqual(worth(slug, **choices) - worth(slug, fee='without', **choices), fee, slug)
+        # The fee belongs to no service, so it is a line of its own among them and they still add up.
+        services = self.get('work-split', fy='2027').context['report'].sections[1]
+        self.assertEqual(sum(row.cells['total'] for row in services.rows), services.total.cells['total'])
+        self.assertEqual({row.cells['category']: row.cells['total'] for row in services.rows}['Rental fee'], fee)
+        # A row's link to its events counts them the same way.
+        split = self.get('work-split', fy='2027', fee='without').context['report'].sections[0]
+        self.assertIn('fee=without', split.rows[0].url)
+
+    def test_to_check_lists_an_event_worth_far_more_than_a_typical_one_of_its_kind(self):
+        self.allow('view_analytics', 'view_hidden_event')
+        title = 'Worth far more than a typical event'
+        self.assertEqual(self.rows('checks', title), {})
+        # Somebody typed 400 hazers for 4: $10,400 where the kind's typical event is $400.
+        self.book(show('Huge Gala', when(2026, 9, 25), self.student), self.l2, haze=400)
+        self.assertEqual({name: row.note for name, row in self.rows('checks', title).items()},
+                         {'Huge Gala': '$10,400.00, 26 times a typical one'})
+        # A kind with too few priced events has no typical one to be far from.
+        self.assertGreater(reports.FEWEST_OF_A_KIND, 1)
+        self.book(show('Long Film', when(2026, 9, 26), self.student, kind=self.film.kind), self.dp, self.dp, self.l2, haze=400)
+        self.assertEqual(len(self.rows('checks', title)), 1)
+
     def test_event_activity_reads_no_bill_and_no_charge_but_the_gear_hired_in(self):
         """It loaded every event's bills, the events on its multi-bills, its one-off charges and its pull list, and read
         none of them."""
@@ -685,7 +764,7 @@ class PeopleTests(PageShows, ViewTestCase):
         self.client.post(reverse('analytics:keep', args=['people']))
         copy = KeptReport.objects.get(slug='people')
         self.assertEqual([door.status_code for door in doors(copy)], [200, 200, 302, 200, 200])
-        self.assertContains(self.client.get(reverse('analytics:reports')), 'Everyone who worked')
+        self.assertContains(self.client.get(reverse('analytics:reports')), 'Each person who worked')
         # The copy is its keeper's, and still closed to them without the permission, on the site and in the admin.
         for names in (('view_analytics',), ('view_subledger',), ('view_people',),
                       ('view_analytics', 'view_subledger', 'view_hidden_event', 'view_event_billing', 'view_keptreport')):
@@ -694,7 +773,7 @@ class PeopleTests(PageShows, ViewTestCase):
             self.assertEqual([door.status_code for door in doors(copy)], [403] * 5, names)
             if 'view_people' not in names:
                 listed = self.client.get(reverse('analytics:reports'))
-                self.assertNotContains(listed, 'Everyone who worked')
+                self.assertNotContains(listed, 'Each person who worked')
                 self.assertNotContains(listed, reverse('analytics:kept', args=[copy.pk]))
         self.user.is_staff = True
         self.user.save()
@@ -762,14 +841,15 @@ class WorkbookTests(PageShows, ViewTestCase):
 
     def test_every_event_has_a_row_and_a_hidden_one_has_no_name(self):
         book = self.download()
-        self.assertEqual(book.sheetnames, ['Summary', 'Buy or rent', 'Read me', 'Events', 'Charges', 'Services', 'Clients'])
+        self.assertEqual(book.sheetnames, ['Summary', 'Buy or rent', 'Read me', 'Events', 'Charges', 'Services', 'Clients',
+                                           'Crew hours', 'Booked', 'Members', 'Training', 'Milestones'])
         events = book['Events']
         names = self.column(events, 'Event')
         self.assertEqual(len(names), 6)
         self.assertNotIn('Quiet Dinner', names)
         hidden = names.index('Hidden event')
         self.assertFalse(self.column(events, 'Client')[hidden])
-        self.assertEqual(sum(self.column(events, 'Service value $')), 595 + 300 + 400 + 100 + 300)
+        self.assertEqual(sum(self.column(events, 'Service value with rental fee $')), 595 + 300 + 400 + 100 + 300)
 
     def test_an_events_row_says_when_where_what_kind_and_how_much_work(self):
         Hours.objects.create(event=self.film, user=UserFactory.create(), hours=Decimal('2.5'))
@@ -779,6 +859,70 @@ class WorkbookTests(PageShows, ViewTestCase):
         self.assertEqual(row['A Film'][:2], ('A26', self.film.kind.name))
         self.assertEqual(row['A Film'][3], 2.5)
         self.assertEqual(row['Fall Show'][3], 0)
+
+    def row_of(self, sheet, name, key='Event'):
+        rows = list(sheet.values)
+        return next(dict(zip(rows[0], row)) for row in rows[1:] if row[rows[0].index(key)] == name)
+
+    def test_an_events_row_has_the_parts_of_its_price_its_crew_and_when_it_was(self):
+        self.allow('view_hidden_event')
+        show = Event2019.objects.get(event_name='Fall Show 2')
+        Event2019.objects.filter(pk=show.pk).update(uses_new_discounts=True, is_sga_funded=True)
+        Rental.objects.create(event=show, name='Truss', cost=Decimal('200.00'), quantity=1)
+        EventArbitrary.objects.create(event=show, key_name='Van', key_value=Decimal('40'))
+        ada, ben = (UserFactory.create(first_name=first, last_name='Examplesson') for first in ('Adalyn', 'Benedikt'))
+        for person, hours in ((ada, '3.0'), (ben, '1.5')):
+            Hours.objects.create(event=show, user=person, hours=Decimal(hours))
+        Position.objects.create(event=show, tier=Position.CHIEF, person=ada)
+        book = self.download()
+        row = self.row_of(book['Events'], 'Fall Show 2')
+        fee = show.rental_fee_total
+        self.assertEqual(row['Service value with rental fee $'] - row['Service value without rental fee $'], fee)
+        self.assertEqual((row['One-off charges $'], row['Sub-rentals at cost $'], row['Rental fee $']), (40, 200, fee))
+        # SGA-funded: charged only the one-off charge and the sub-rental, and the rest of the full price is not charged.
+        self.assertEqual((row['Charged $'], row['Not charged $']), (240, row['Full price $'] - 240))
+        self.assertEqual((row['People who worked'], row['Crew chiefs'], row['CC reports written'], row['Crew-hours']),
+                         (2, 1, 0, 4.5))
+        self.assertEqual((row['Partition'], row['Month'], row['Weekday']),
+                         ('Event Production', show.datetime_start.strftime('%Y-%m'), 'Thursday'))
+        self.assertEqual(self.row_of(book['Events'], 'A Film')['Partition'], 'Projection')
+        # Nobody is named anywhere in the file.
+        everything = ' '.join(str(cell) for sheet in book for cells in sheet.values for cell in cells if cell)
+        for name in ('Adalyn', 'Benedikt', 'Examplesson', ada.username, ben.username):
+            self.assertNotIn(name, everything)
+        # The crew's hours are a row for each department, and the summary's new lines read the new columns.
+        crew = self.row_of(book['Crew hours'], show.pk, 'Event ID')
+        self.assertEqual((crew['People'], crew['Hours']), (2, 4.5))
+        summary = {row[0]: row[-1] for row in book['Summary'].values if row[0]}
+        for words, header in (('Not charged', 'Not charged $'), ('Billed', 'Billed $'), ('Crew-hours', 'Crew-hours')):
+            self.assertIn(get_column_letter(list(book['Events'].values)[0].index(header) + 1) + '$2', summary[words])
+        self.assertIn('"No"', summary['Not SGA-funded'])
+
+    def test_the_file_has_what_is_booked_each_clients_years_and_the_counts_the_crew_tab_keeps(self):
+        self.allow('view_hidden_event')
+        # The page's day is held, but what is still to come goes by the clock.
+        coming = show('Spring Concert', timezone.now() + datetime.timedelta(days=30), self.student)
+        BaseEvent.objects.filter(pk=coming.pk).update(state='confirmed')
+        MemberCount.objects.create(day=datetime.date(2026, 9, 1), role=MemberCount.ROLES[0][0], people=41)
+        Milestone.objects.create(day=datetime.date(2026, 8, 1), label='New price list')
+        book = self.download()
+        booked = self.column(book['Booked'], 'Event')
+        self.assertEqual(booked, ['Spring Concert'])
+        self.assertNotIn('Spring Concert', self.column(book['Events'], 'Event'))
+        self.assertIn(41, self.column(book['Members'], 'People'))
+        self.assertEqual(self.column(book['Milestones'], 'Milestone'), ['New price list'])
+        # A client's row has its first year on file and its events and their value in each year shown.
+        client = self.row_of(book['Clients'], self.student.name, 'Client')
+        events = book['Events']
+        mine = [value for name, year, value in zip(self.column(events, 'Client'), self.column(events, 'FY'),
+                                                   self.column(events, 'Service value with rental fee $'))
+                if name == self.student.name and year == 'FY27']
+        self.assertEqual((client['Events FY27'], client['Service value with rental fee FY27 $']), (len(mine), sum(mine)))
+        self.assertTrue(client['First fiscal year on file'].startswith('FY'))
+        # A service's row says whether it is a service or an extra, and its price before discounts and fees.
+        self.assertLessEqual(set(self.column(book['Services'], 'Service or extra')), {'Service', 'Extra'})
+        self.assertEqual(len(self.column(book['Services'], 'Price before discounts and fees $')),
+                         len(self.column(book['Services'], 'Value $')))
 
     def test_a_hidden_events_charge_keeps_its_amount_and_not_what_was_typed_on_it(self):
         EventArbitrary.objects.create(event=self.hidden, key_name='Quiet Dinner linens', key_value=Decimal('75'))

@@ -10,7 +10,7 @@ from finance.models import fiscal_year_for
 from finance.reports import Column, percent
 
 from . import charts
-from .charts import (COLORS, COUNTED_NOTE, GRAY, HEAT, HOURS_NOTE, STACKED, Answer, Chart, Choice, Series, day_of,
+from .charts import (COLORS, COUNTED_NOTE, GRAY, HEAT, HOURS_NOTE, SHADES, STACKED, Answer, Chart, Choice, Series, day_of,
                      during, whole_hours,
                      in_years, span, tile, year_labels, year_spans)
 
@@ -107,12 +107,12 @@ def _notice(event):
 
 
 def notice(work, ask):
-    """How far ahead events were asked for, each year. Each band has a color of its own: five shades of one color
-    couldn't be told apart in dark mode."""
+    """How far ahead events were asked for, each year. The bands are in order, so they are one color getting stronger
+    with more notice, as a scale reads. The hairline between the parts of a bar keeps two shades apart in dark mode."""
     counts = Counter()
     for item in in_years(work, ask):
         counts[fiscal_year_for(item.day), _notice(item.event)] += 1
-    names = [(words, COLORS[index]) for index, (words, _) in enumerate(NOTICE)] + [(ENTERED_AFTER, GRAY)]
+    names = [(words, SHADES[index + 1]) for index, (words, _) in enumerate(NOTICE)] + [(ENTERED_AFTER, GRAY)]
     return Answer(year_labels(ask), [Series(name, [counts[year, name] for year in ask.years], color) for name, color in names],
                   'Fiscal year', shape=STACKED, spans=year_spans(ask),
                   covers='Events held, by how long before they started they were put in.')

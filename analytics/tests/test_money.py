@@ -33,7 +33,7 @@ class MoneyTests(Shows, TestCase):
         self.assertEqual(answer.labels, ['FY25', 'FY26', 'FY27 so far'])
         # FY26: 700 less 15%, and 300. FY27: lighting 400, a film 100 and sound 300. The funded show is 400 and the
         # 15% fee on its truss, and the truss itself is in neither part.
-        self.assertEqual(self.figures(answer), {'Charged': [0, Decimal('895.00'), Decimal('800.00')],
+        self.assertEqual(self.figures(answer), {'Charged for services': [0, Decimal('895.00'), Decimal('800.00')],
                                                 'SGA-funded, not charged': [0, 0, Decimal('430.00')],
                                                 "LNL's own events": [0, 0, 0]})
         self.assertEqual(self.figures(self.answer('worth', fee='without'))['SGA-funded, not charged'][-1], 400)
@@ -42,7 +42,7 @@ class MoneyTests(Shows, TestCase):
         self.add(1, self.l2, lnl_own=True)
         self.add(1, self.s2, lnl_own=True, is_sga_funded=True)
         parts = {label: data[-1] for label, data in self.figures(self.answer('worth')).items()}
-        self.assertEqual(parts, {'Charged': 800, 'SGA-funded, not charged': 300, "LNL's own events": 400})
+        self.assertEqual(parts, {'Charged for services': 800, 'SGA-funded, not charged': 300, "LNL's own events": 400})
         ask = self.ask()
         self.assertEqual([tile.value for tile in money.tiles(money.load(ask), ask)], [1500, 800, 300, 400])
 

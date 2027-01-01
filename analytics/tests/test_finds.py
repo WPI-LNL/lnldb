@@ -27,8 +27,8 @@ class FindsTests(ViewTestCase):
         self.assertEqual(found['Busy weeks'].url, reverse('analytics:timing') + '#chart-weeks')
         self.assertEqual(found['Busy weeks'].where, 'Analytics › Timing')
         self.assertEqual(found['Busy weeks'].area, 'Analytics')
-        self.assertIn('Events', [page.label for page in destinations(self.user) if page.where == 'Analytics › Reports'])
-        self.assertNotIn('People', [page.label for page in destinations(self.user)
+        self.assertIn('Event list', [page.label for page in destinations(self.user) if page.where == 'Analytics › Reports'])
+        self.assertNotIn('Crew by person', [page.label for page in destinations(self.user)
                                     if page.where == 'Analytics › Reports'])  # asks for view_people
         self.user.user_permissions.clear()
         self.user = type(self.user).objects.get(pk=self.user.pk)

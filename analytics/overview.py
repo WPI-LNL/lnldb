@@ -12,8 +12,7 @@ from finance.reports import Column, plural
 from . import charts
 from .charts import (BARS, CLIENT_GROUPS, CLIENTS, COLORS, COUNTED_NOTE, EVENTS, FEE, GRAY, LINES, MORE_NOTES, NO_CLIENT,
                      NOTHING, PER, SPLITS, VALUE_NOTES, YEAR_BEFORE, Answer, Chart, Choice, Select, Series, Split, Switch,
-                     columns, counting_for, during, none_seen, over_columns, served, started_terms, tile,
-                     value_leads)
+                     columns, counting_for, during, none_seen, over_columns, own_left_out, served, started_terms, tile)
 
 TITLE = 'Overview'
 #: What the foot of the tab says.
@@ -161,7 +160,7 @@ def clients(work, ask):
     ranked = sorted(counts, key=lambda key: (-counts[key], names[key]))
     top = [key for key in ranked if ask.shows('clients', names[key])][:TOP_CLIENTS]
     hidden = len(held) - len(seen)
-    covers = "Events held, %s. LNL's own events are left out." % ask.this_year.label
+    covers = "Events held, %s. %s" % (ask.this_year.label, own_left_out(ask))
     if hidden:
         covers += " %s left out." % plural(hidden, "event you can't see is", "events you can't see are")
     return Answer([names[key] for key in top], [Series('Events', [counts[key] for key in top], COLORS[0])], 'Client',
@@ -234,7 +233,8 @@ CHARTS = (
     Chart('over-time', 'Events by term', over_time, _over_time_selects, wide=True, all_years=True,
           more=('Count or split it another way in Explore', 'explore')),
     Chart('term', 'One term against another', this_term, _term_selects, wide=True),
-    Chart('funding', 'SGA-funded and not', by_funding, lambda ask: [FUNDING_COUNT.select(ask)], all_years=True),
+    Chart('funding', 'SGA-funded and not', by_funding, lambda ask: [FUNDING_COUNT.select(ask)], all_years=True,
+          more=('Events and service value side by side, as a report', 'report:funding')),
     Chart('services', 'What people book', services),
     Chart('clients', 'Who we work for', clients),
 )
@@ -255,6 +255,6 @@ def tiles(work, ask):
         return len({item.client.pk for item in served(items)})
     return [
         tile(ask, 'Events', len(now), len(then), leads=EVENTS),
-        tile(ask, worth.label, value(now), dollars(value(then)), kind=Column.MONEY, leads=value_leads(ask)),
+        tile(ask, worth.label, value(now), dollars(value(then)), kind=Column.MONEY, leads=EVENTS),
         tile(ask, 'Clients', clients_of(now), clients_of(then), leads=CLIENTS),
     ]

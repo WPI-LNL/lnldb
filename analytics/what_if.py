@@ -1,4 +1,4 @@
-"""The What if report: what a period's events would come to on another price list, with a percent on top of it.
+"""The Price list what-if report: what a period's events would come to on another price list, with a percent on top of it.
 
 ``finance/activity.py`` prices each event again (``OtherList``), with the same code that priced it the first time. This
 lays the two prices side by side, added up a few ways, and lists what the new list has no price for.
@@ -232,5 +232,5 @@ def report(period, ask):
     stats = [Stat('Events', len(priced), kind=Column.NUMBER), Stat('Now', now), Stat('On ' + name, then),
              Stat('Change', then - now, '%s%%' % percent(then - now, now) if now else ''),
              Stat('Change for clients', every.cells['clients'], 'the change on events a client pays for')]
-    return Report('what-if', 'What if', covers, period.dates,
+    return Report('what-if', 'Price list what-if', covers, period.dates,
                   '%s-on-%s' % (period.file_part, slugify(name)), sections[0].columns, sections, stats, NOTES, warnings)

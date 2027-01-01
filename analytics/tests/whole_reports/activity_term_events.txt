@@ -1,7 +1,7 @@
-Event activity | Term over term | A25 to A26 to date | term-count-fy27
+Term and year comparison | Term over term | A25 to A26 to date | term-count-fy27
 STAT Events, A26 to date = 6 (number) 1 in A25, same point
-STAT Service value, A26 to date = 1250.00 (money) $595.00 in A25, same point
-STAT Department and outside share, A26 to date = 56.5 (percent) departments and outside clients, over work that can be placed
+STAT Service value with rental fee, A26 to date = 1310.00 (money) $595.00 in A25, same point
+STAT Department and outside share, A26 to date = 53.7 (percent) departments and outside clients, over work that can be placed
 TABLE Who it was for | empty: No events in these periods
     Line (text) | A25 (number) | B25 (number) | C26 (number) | D26 (number) | E1-26 (number) | E2-26 (number) | A26 to date (number) | Change from A25, same point (number, The latest column less the same stretch a year before)
     Student organizations | 1 | 0 | 0 | 0 | 0 | 0 | 2 | 1
@@ -32,6 +32,7 @@ TABLE Clients | empty: No events in these periods
     All events | 1 | 0 | 1 | 0 | 0 | 0 | 6 | 5
 NOTE Each cell counts events; under Services, the events that used it; under service tiers and add-ons, how many were booked; for sub-rentals, how many items were rented.
 NOTE Service value is what the events app would charge for LNL's own services and extras, after its discounts and fees: what the work is worth at full rates, whether or not anybody was billed for it. Prices are the ones frozen on the event when it was quoted or billed, or else its price list's. Sub-rentals, one-off charges and LNL's own gear rented out are left out.
+NOTE Service value has LNL's rental fee in it: a percentage of what an event's sub-rentals cost, on events priced with one. The sub-rentals themselves are not in it. Set Service value to Without rental fee to leave the fee out.
 NOTE An event ticked LNL's own is LNL's own. Any other counts as its own category says, or else its client's. With no category that says, Workday fund 810 is a student organization and any other fund is a department or an outside client, billed at full rates. The fund is read from the event, or else from its client.
 NOTE Every approved event that ran, up to today; canceled and test events are left out. The Event Production / Projection switch does not apply: films count under the Projection service.
 NOTE Terms are WPI's own dates, typed in under Terms and meetings on the Secretary tab. Each counts from its first day of classes until the next begins, so a break goes with the term before it; A counts from the day after E-Term 2 ends, so orientation is A, and C from January 1. Each term is in the fiscal year its classes start in.

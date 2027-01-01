@@ -64,6 +64,8 @@ SHADES = tuple('--lnl-heat-%d' % n for n in range(6))
 SHADE_INK = ('--lnl-heat-ink', '--lnl-heat-ink-strong')
 #: A chart of more rows than the first is drawn taller, and of more than the second taller still.
 MANY_ROWS, VERY_MANY_ROWS = 12, 30
+#: And so is one of more columns than this, such as ten years of months: the script names only some of them.
+MANY_COLUMNS = 36
 #: The column of days no term is typed in for.
 NO_TERM = 'No term'
 #: What the address says of one chart, each with its key after it: the parts taken off it, the only ones left on it, and
@@ -92,7 +94,8 @@ VALUE_NOTES = (
     SERVICE_VALUE_NOTE,
     "With rental fee adds LNL's fee on an event's sub-rentals, a percentage of what the gear cost, on events "
     "that were priced with one. Events on the original 15% discount were not. The gear's own cost is never counted. "
-    "The reports leave the fee out, so choose Without rental fee to compare with them.",
+    "The fee pays for the wear on the cable, power and other gear of LNL's own that hired gear runs on, and covers late "
+    "changes to a quote. Every tab and report opens with it, and says in its headings which one it shows.",
     "With the rental fee, service value is close to what LNL's gross profit would be if every client were charged: "
     "crew are volunteers, sub-rentals are passed on at cost, and supplies such as tape and batteries are overhead. "
     "Overhead, and buying and repairing gear, still have to come out of it.",
@@ -212,6 +215,8 @@ class Answer:
     def height(self):
         """The class that makes room for every row, or '' for the usual height."""
         rows = len(self.labels) if self.shape == BARS else 0  # a heatmap's box is sized by its rows (analytics.js)
+        if self.shape in (STACKED, LINES) and len(self.labels) > MANY_COLUMNS:
+            return 'is-tall'
         return 'is-tallest' if rows > VERY_MANY_ROWS else 'is-tall' if rows > MANY_ROWS else ''
 
     def rows(self):
@@ -259,8 +264,8 @@ class Chart:
     fiscal year the page was asked for. A chart without it reads this year and last (and the terms Overview's ``load``
     adds), so its CSV loads no more than that. ``tall`` matches a chart to a taller one beside it. ``events=False`` keeps
     its years from linking to the events held in them, for a chart of something else. ``permission`` is what a reader needs
-    besides analytics: without it the page has no such chart. ``more`` is a link under it to a tab that says more: its
-    words and the tab's key."""
+    besides analytics: without it the page has no such chart. ``more`` is a link under it to a tab or a report that says
+    more: its words and the tab's key, or ``report:`` and the report's name."""
     key: str
     title: str
     answer: Callable
@@ -298,7 +303,8 @@ class Ask:
     The rest are filled in by a tab's ``load``: ``visible`` is the ids of the events this reader may see by name (None
     for every one), ``coming`` the shows still to come, by what to call them, ``first_years`` each client's first fiscal
     year, ``hours`` the crew-hours typed in for each show by its event's id, and ``categories`` the client categories' names
-    by id. The last two are read only when a count or a split needs them."""
+    by id. The last two are read only when a count or a split needs them. ``own_placed`` is whether any client counts
+    as LNL itself, asked once by the first chart that leaves LNL's own events out (``own_left_out``)."""
     today: object
     years: tuple
     picks: dict = field(default_factory=dict)
@@ -320,6 +326,7 @@ class Ask:
     first_years: dict = None
     hours: dict = None
     categories: dict = None
+    own_placed: bool = None
 
     @property
     def fiscal_year(self):
@@ -471,7 +478,9 @@ PER = Choice('per', 'Per', (('term', 'Term'), ('year', 'Fiscal year'), ('month',
 FEE = Choice('fee', 'Service value', (('with', 'With rental fee'), ('without', 'Without rental fee')))
 #: Every tab can be narrowed to events SGA funds, or to the rest.
 FUNDING = Choice('funding', 'Funding', (('all', 'Any'), ('funded', 'SGA-funded'), ('other', 'Not SGA-funded')))
-#: Whether the Clients report lists every client, the ones with an event in its last year, or the ones new in it.
+#: The choices the list of events takes from the page it was reached from: every menu that narrows a tab.
+LISTED = ('terms', 'building', 'funding', 'type', 'kind', 'service', 'item', 'client', 'projection')
+#: Whether the Clients by year report lists every client, the ones with an event in its last year, or the ones new in it.
 WHICH = Choice('which', 'Show', (('all', 'Every client'), ('year', 'With an event in the last year'),
                                  ('new', 'New in the last year')))
 
@@ -803,8 +812,10 @@ class Counting:
 
 #: What the crew-hours of a chart are said to be, wherever they are counted.
 HOURS_NOTE = 'Crew-hours are a floor until every event has its hours in.'
+#: Why the crew-hours of events held can come to less than the Crew tab's (docs/plans/event-analytics.md, C7).
+HELD_HOURS_NOTE = 'The Crew tab also counts hours on an event called off after people worked, so it can show more.'
 #: What Explore can count. To add a comparison, add a row. One in ``MONEY`` has the older shows loaded with prices.
-#: Charged and Not charged are the SGA-funded work report's figures, under its words.
+#: Charged and Not charged are the SGA-funded events by client report's figures, under its words.
 COUNTS = {
     'events': Counting('Events', 'Events held', COUNT, lambda item: 1),
     'value': Counting('Service value', 'Service value of events held', MONEY, lambda item: item.value, in_services=True),
@@ -818,18 +829,47 @@ COUNTS = {
                           lambda item: item.full_price - item.charged, costs=True,
                           note='The full price less what was charged, which only an SGA-funded event has any of.'),
     # Its figure is looked up on the Ask, which the row can't see: ``counting_for`` gives the one that can.
-    'hours': Counting('Crew-hours', 'Crew-hours typed in for events held', COUNT, None, hours=True, note=HOURS_NOTE),
+    'hours': Counting('Crew-hours', 'Crew-hours typed in for events held', COUNT, None, hours=True,
+                      note='%s %s' % (HOURS_NOTE, HELD_HOURS_NOTE)),
 }
-#: Service value with LNL's fee on sub-rentals added, in place of ``COUNTS['value']`` when the page asks for it.
+#: Service value as a page counts it, in place of ``COUNTS['value']``: with LNL's fee on sub-rentals unless the page asks
+#: for it without (``FEE``). Each says which in its name, so a heading, a file and a kept copy say it too.
 VALUE_WITH_FEE = Counting('Service value with rental fee', 'Service value of events held, with the rental fee', MONEY,
                           lambda item: item.value + item.rental_fee, rental_fee=True, in_services=True)
+VALUE_WITHOUT_FEE = replace(COUNTS['value'], label='Service value without rental fee',
+                            covers='Service value of events held, without the rental fee')
+
+
+def with_fee(ask):
+    """Whether service value has the rental fee in it on this page: it has, unless the address says ``fee=without``."""
+    return FEE.of(ask) == 'with'
+
+
+def fee_kept(ask):
+    """What a link to a report carries so it counts service value as this page does. Nothing while the fee is in."""
+    return {} if with_fee(ask) else {FEE.name: 'without'}
+
+
+def hired_for_fee(ask):
+    """The gear hired in, to load with every show where the fee is in service value (``Work.rental_fee`` reads it)."""
+    return (Prefetch('rentals', to_attr='priced_rentals'),) if with_fee(ask) else ()
+
+
+def fee_note(fee):
+    """What the foot of a report says about the rental fee in its service value."""
+    if fee:
+        return ("Service value has LNL's rental fee in it: a percentage of what an event's sub-rentals cost, on events "
+                "priced with one. The sub-rentals themselves are not in it. Set Service value to Without rental fee to "
+                "leave the fee out.")
+    return ("Service value is without LNL's rental fee here. Every page opens with the fee in it: set Service value to "
+            "With rental fee to add it.")
 
 
 def counting_for(ask, count):
     """What ``count`` counts. Service value is the one the page's rental fee choice changes, and crew-hours are looked up
     in what the tab's ``load`` read (``Ask.hours``, by ``crew.hours_on``)."""
-    if count == 'value' and FEE.of(ask) == 'with':
-        return VALUE_WITH_FEE
+    if count == 'value':
+        return VALUE_WITH_FEE if with_fee(ask) else VALUE_WITHOUT_FEE
     if COUNTS[count].hours:
         return replace(COUNTS[count], of=lambda item: ask.hours[item.event.pk])
     return COUNTS[count]
@@ -975,6 +1015,15 @@ def own_client_warning():
             "category counts as LNL itself. Open LNL's client page and set its category to one that does.")
 
 
+def own_left_out(ask):
+    """What the line under a chart that leaves LNL's own events out says of them. Until a client counts as LNL itself
+    they can't be told from a client's, so they are in the chart, and the line says so as the page's warning does."""
+    if ask.own_placed is None:
+        ask.own_placed = not own_client_warning()
+    return ("LNL's own events are left out." if ask.own_placed
+            else "LNL's client has no category yet, so its events are in it.")
+
+
 def not_choices(picks, selects):
     """What an address asks for that isn't a choice, as sentences. A link with a mistyped or outdated value would
     otherwise show everything and say nothing."""
@@ -994,10 +1043,6 @@ def not_choices(picks, selects):
     return found
 
 
-def value_leads(ask):
-    """Where a tile of service value leads: this fiscal year's events while the rental fee is left out, as that list
-    leaves it out. With the fee the list would add up to less than the tile, so the tile leads nowhere."""
-    return EVENTS if FEE.of(ask) == 'without' else ''
 
 
 def tile(ask, label, now, then, kind=Column.NUMBER, leads=''):
@@ -1025,9 +1070,9 @@ MORE_NOTES = (
     "Full price is service value with one-off charges, sub-rentals, LNL's fee on them and LNL's own gear rented out. "
     "Charged is what an event's prices charge its client: for an SGA-funded event only its one-off charges and "
     "sub-rentals, for any other its full price. Not charged is the difference. All three are worked out from prices, "
-    "never from bills, as the SGA-funded work report does.",
+    "never from bills, as the SGA-funded events by client report does.",
     "Crew-hours are the hours typed in for each event, less any row far longer than its event. An event with none in "
-    "adds nothing, so they are a floor.",
+    "adds nothing, so they are a floor. " + HELD_HOURS_NOTE,
     "A client category is the one that says who an event counts as being for: the one set on the event, or else its "
     "client's. An event placed by the LNL's own box or by a Workday fund has none.",
 )

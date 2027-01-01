@@ -5,8 +5,8 @@ from django.test import TestCase
 
 from analytics import clients
 from analytics.tests.util import Shows
-from events.models import BaseEvent, Hours
-from events.tests.generators import BuildingFactory, LocationFactory, UserFactory
+from events.models import BaseEvent, ClientCategory, Hours
+from events.tests.generators import BuildingFactory, LocationFactory, OrgFactory, UserFactory
 from finance.tests.test_activity import show, when
 
 
@@ -24,6 +24,11 @@ class ClientsTests(Shows, TestCase):
         answer = self.answer('regulars')
         self.assertEqual(answer.labels, ['Masque', 'Music Department'])
         self.assertEqual(self.figures(answer)['FY27 so far'], [2, 1])
+        # Until a client counts as LNL itself its events are in the chart, and the line under it says so, as the page's
+        # warning does.
+        self.assertIn("LNL's client has no category yet, so its events are in it.", answer.covers)
+        OrgFactory.create(name='The Club', category=ClientCategory.objects.get(counts_as='internal'))
+        self.assertIn("LNL's own events are left out.", self.answer('regulars').covers)
         answer = self.answer('regulars', visible={self.film.pk})
         self.assertEqual(answer.labels, ['Masque'])
         self.assertIn("4 you can't see left out", answer.covers)

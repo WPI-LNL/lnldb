@@ -71,7 +71,8 @@ Overview
   a year before. Click another *Term*, or pick another *Year*, and it stays beside the year before. *Against* picks any
   other term, or *Nothing* for one line. The chart's title is the two terms.
 - **SGA-funded and not** shows how many events each fiscal year were SGA-funded and how many were not. *Count* turns
-  it to service value: what the work on each side was worth. *Percent* gives
+  it to service value: what the work on each side was worth. The link under it opens the *SGA-funded vs.
+  not, by year* report, which has both as a table. *Percent* gives
   the share, and *Figures* the numbers. *Years* in the bar sets which years. LNL's own events are a gray part on top, so
   they don't count as not SGA-funded. If there is no gray part and a yellow line at the top says LNL's own events are
   counted as a student organization's, open LNL's client page and set its category to the one that counts as LNL
@@ -85,7 +86,8 @@ Overview
 
     The *Service value* menu adds LNL's fee on sub-rentals or leaves it out. The page
     opens with it. The menu is at the top of *Money*, on *Explore* while it counts service value, and on *What the
-    value is made of* under *Services*. Choose *Without rental fee* to compare with the reports, which never have it.
+    value is made of* under *Services*. The reports open with it too and have the same menu. A heading always says *with rental fee* or
+    *without rental fee*, so you can tell which you are looking at.
 
 
 Timing
@@ -94,7 +96,8 @@ Timing
 - **Busy weeks** has a row for each term and a box for each week of it. The darker the box (lighter in dark mode), the
   more events started that week. Set *Count* to *Crew-hours* to see the hours worked on them.
 - **When events start** does the same for the day of the week and the hour.
-- **How far ahead people ask** is how long before an event it was put in the database.
+- **How far ahead people ask** is how long before an event it was put in the database. The stronger the color, the
+  more notice.
 - **Days with events at once** counts the days when two or more events ran at the same time. Two that both run past
   midnight count on both days.
 
@@ -120,8 +123,9 @@ Services
   fee on sub-rentals.
 - **Fees and discounts** has a row for each and a box for each year. *Count* is how many events had it, or the dollars it
   took off or added.
-- **Services booked** shows how many events booked each service of one category. Pick the category with *Category*. Use it
-  to see events moving between the small, medium and large sizes. Set *Count* to *Extras* for the category's add-ons.
+- **Services booked** has a row for each service of one category and a box for each term: the stronger the box, the
+  more events booked it. Pick the category with *Category*. Use it to see events moving between the small, medium and
+  large sizes. Set *Count* to *Extras* for the category's add-ons. Click a row for its events.
 - **Prices across lists** shows what each service costs on the six newest price lists. It is the lists themselves, so
   nothing at the top changes it.
 
@@ -133,8 +137,9 @@ The figures at the top and the first two charts are what our own work was worth,
 from bills or payments. Sub-rentals and one-off charges aren't in them, so a bill can come to more. The next two
 charts are about those. If you can see the books in Finance, four more show what came in.
 
-- **What the work was worth** splits each fiscal year into the part clients were charged, the part they weren't
-  because SGA funds the event, and the work on LNL's own events.
+- **What the work was worth** splits each fiscal year into the part clients were charged (*Charged for services*), the
+  part they weren't because SGA funds the event, and the work on LNL's own events. *Charged* on Explore is a bigger
+  figure: it adds sub-rentals and one-off charges.
 - **The typical event** shows what one event comes to for each client type, kind of event or fiscal year. The mark is
   the middle event: half came to less and half to more. The bar around it is the middle half of the events, so a few
   very large ones don't stretch it. The largest is under *Figures*. Set *Count* to *Crew-hours* to see how many hours
@@ -187,7 +192,8 @@ Nobody is named here.
 - **Who stays** follows the people who started each year: the share of them who worked again one, two or more years on.
 - **New people** has how many worked, and were crew chief, for the first time.
 - **Members** has how many people were Active, Associate and Alumni at the last count in each term, and today. The
-  site counts them each Monday. An officer can type in an older term's in the admin, under *Member counts*.
+  site counts them each Monday. An officer can type in an older term's in the admin, under *Member counts*. Until there
+  is a second count it is one bar for each group.
 - **Events with a crew chief** shows how many events had one and how many had none.
 - **Events with hours in** shows how many have anybody's hours typed in. The fewer that do, the more the crew-hours
   everywhere here fall short.
@@ -196,11 +202,11 @@ Nobody is named here.
 - **Projectionist training** shows how many Projectionist in Training levels were passed each year, by level.
 - **Crew chief reports** shows how many are written and how many are missing.
 
-An hours entry more than three days longer than its event is taken for a typing mistake and left out. The *To check*
+An hours entry more than three days longer than its event is taken for a typing mistake and left out. The *Records to check*
 report lists them.
 
 Crew-hours are only as complete as the hours typed in. The line under the first chart says how many of this year's
-events have none yet, and *To check* lists them.
+events have none yet, and *Records to check* lists them.
 
 
 Explore
@@ -212,8 +218,9 @@ count service value, *Service value* says whether the rental fee is in it.
 *Count* can be events, service value, full price, what was charged, what was not charged, or crew-hours. Full price is
 service value with one-off charges, sub-rentals and LNL's own gear rented out. An SGA-funded event is charged only its
 one-off charges and sub-rentals, and the rest of its full price is *Not charged*. Every other event counts as charged
-in full, LNL's own too. These come from prices, not bills, and match the *SGA-funded work* report. Crew-hours are the
-hours typed in, so they are too low until every event has its hours.
+in full, LNL's own too. These come from prices, not bills, and match the *SGA-funded events by client* report. Crew-hours are the
+hours typed in, so they are too low until every event has its hours. The Crew tab can show a few more: it also
+counts hours on an event that was called off after people had worked.
 
 *Split by* can be the kind of event, the client type, the service, the building, SGA-funded or not, or the client
 category. *No category* is the events whose client has no category yet, and LNL's own.

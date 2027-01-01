@@ -18,11 +18,16 @@ class ServicesTests(Shows, TestCase):
         lighting = str(self.lighting.pk)
         self.book(BaseEvent.objects.get(event_name='Fall Show 2'), haze=2)
         services_only = self.answer('booked', booked=lighting, per='year')
-        self.assertNotIn('Hazer', self.figures(services_only))
+        self.assertNotIn('Hazer', services_only.labels)
+        self.assertEqual(services_only.title, '')  # the card's own: Services booked
         answer = self.answer('booked', booked=lighting, per='year', **{'booked-of': 'extras'})
-        self.assertEqual(self.figures(answer), {'Hazer': [0, 0, 1]})
+        self.assertEqual(self.by_row(answer), {'Hazer': [0, 0, 1, 1]})
         self.assertIn('extra', answer.covers)
-        self.assertEqual(answer.parts[0][0], 'Extra')
+        self.assertEqual((answer.parts[0][0], answer.title), ('Extra', 'Extras booked'))
+
+    def by_row(self, answer):
+        """A grid's figures: each row's name with its figure in each column, and in the one only the table has."""
+        return {label: [value for value, _ in cells] for label, cells in answer.rows()}
 
     def setUp(self):
         super().setUp()
@@ -64,21 +69,25 @@ class ServicesTests(Shows, TestCase):
         other = Service.objects.create(longname='S9: Example Sound', base_cost=10, category=self.sound)
         self.on_the_list(self.s2, self.s2, other)
         answer = self.answer('booked', picks={'booked': str(self.sound.pk), 'per': 'year'})
-        self.assertEqual(self.figures(answer), {'S2: Basic Sound Event': [0, 2, 2], 'S9: Example Sound': [0, 0, 1]})
-        self.assertEqual(answer.whole('', 'FY27 so far'), 2)
-        self.assertEqual(self.figures(self.answer('booked', picks={'per': 'year'})), {'L2: Basic Dynamic Lighting': [0, 1, 1]})
+        self.assertEqual(self.by_row(answer), {'S2: Basic Sound Event': [0, 2, 2, 4], 'S9: Example Sound': [0, 0, 1, 1]})
+        self.assertEqual(answer.whole('FY27 so far', ''), 2)
+        self.assertEqual(self.by_row(self.answer('booked', picks={'per': 'year'})), {'L2: Basic Dynamic Lighting': [0, 1, 1, 2]})
 
     def test_by_term_an_event_is_in_the_term_of_its_day(self):
         answer = self.answer('booked')
-        self.assertEqual({label: values[0][0] for label, values in answer.rows() if values[0][0]}, {'A25': 1, 'A26 so far': 1})
+        self.assertEqual({series.label: series.data[0] for series in answer.drawn if series.data[0]},
+                         {'A25': 1, 'A26 so far': 1})
+        # Every event has a term, so there is no column for the ones with none.
+        self.assertNotIn('No term', [series.label for series in answer.series])
 
-    def test_the_smallest_services_are_added_up_without_counting_an_event_twice(self):
+    def test_services_booked_is_a_grid_with_a_row_for_each_service_and_none_added_up(self):
         many = [Service.objects.create(longname='Example %d' % number, base_cost=1, category=self.sound)
                 for number in range(7)]
         self.on_the_list(*many)
         answer = self.answer('booked', picks={'booked': str(self.sound.pk), 'per': 'year'})
-        self.assertEqual(len(answer.series), 6)
-        self.assertEqual(self.figures(answer)['Other'], [0, 0, 1])
+        self.assertEqual(answer.shape, 'heat')
+        self.assertEqual(answer.labels, ['S2: Basic Sound Event'] + ['Example %d' % number for number in range(7)])
+        self.assertEqual([series.label for series in answer.drawn], ['FY25', 'FY26', 'FY27 so far'])
 
     def test_fees_and_discounts_are_counted_and_added_up_as_the_price_has_them(self):
         discount, fee = self.percentages()

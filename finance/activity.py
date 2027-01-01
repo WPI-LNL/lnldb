@@ -712,7 +712,7 @@ def terms_in(fiscal_years):
     The typed-in terms (:mod:`events.terms`) of these fiscal years, in order.
     Each is whole and in the fiscal year its classes start in, so a year reads
     E2, A, B, C, D, E1 and no term is split, though E-Term 1 counts a few days
-    into the next year. The Event activity report and the analytics charts
+    into the next year. The Term and year comparison report and the analytics charts
     both ask here, so they put every term in the same year.
     """
     return [term for term in terms.periods() if fiscal_year_for(term.classes_start) in fiscal_years]

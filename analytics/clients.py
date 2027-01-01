@@ -16,7 +16,7 @@ from finance.reports import short_year
 from . import charts
 from .charts import (BARS, CLIENTS, COLORS, COUNT, COUNTED_NOTE, GRAY, HEAT, LINES, NEW_CLIENTS, NO_TERM, PER, STACKED, Answer, Chart,
                      Choice, Series, NO_BUILDING, building_of, columns, day_of, drop_empty_no_term, during, in_years, narrowing, none_seen,
-                     only_visible, served, span, tile, year_labels, year_spans)
+                     only_visible, own_left_out, served, span, tile, year_labels, year_spans)
 from .crew import hours_on
 from .timing import days_ahead
 
@@ -29,8 +29,8 @@ MEASURE = Choice('measure', 'Count', (('declined', 'Declined'), ('canceled', 'Ca
 FUNDED, REST = 'SGA-funded', 'Not SGA-funded'
 #: What the foot of the tab says.
 NOTES = (
-    "A client is who the event was billed to, or else the first client on it. LNL's own events and events with no client "
-    "are left out of the charts about clients.",
+    "A client is who the event was billed to, or else the first client on it. Events with no client are left out of the "
+    "charts about clients, and so are LNL's own: the ones whose client's category counts as LNL itself.",
     "A client is new in the fiscal year of its first event on file, in any year, whatever the menus at the top leave out.",
     "A place is where the event happened, under the name it has in the database.",
     "Declined and canceled are the share of every event put in that would have started by now, whatever became of it. "
@@ -95,7 +95,7 @@ def regulars(work, ask):
     ranked = sorted(totals, key=lambda pk: (-totals[pk], names[pk]))
     top = [pk for pk in ranked if ask.shows('regulars', names[pk])][:TOP_CLIENTS]
     whole = dict(zip(year_labels(ask), (sum(counts[pk, year] for pk in ranked) for year in ask.years)))
-    covers = 'Events held each year for the clients with the most.'
+    covers = 'Events held each year for the clients with the most. ' + own_left_out(ask)
     hidden = len(held) - len(seen)
     if hidden:
         covers += " %d you can't see left out." % hidden
@@ -222,7 +222,7 @@ CHARTS = (
     Chart('regulars', 'Who comes back', regulars, all_years=True),
     Chart('buildings', 'Where events are', buildings),
     Chart('building-services', 'What each building books', building_services, all_years=True),
-    # The Events report lists only events held, so it can't show what this counted as declined or canceled.
+    # Event list has only events held, so it can't show what this counted as declined or canceled.
     Chart('funded', 'SGA-funded beside the rest', by_funding, lambda ask: [MEASURE.select(ask), PER.select(ask)], wide=True,
           all_years=True, events=False),
 )

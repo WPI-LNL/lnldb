@@ -70,7 +70,8 @@ The type of client comes from the client's category. See
 Reports that can cover any dates have **From** and **To** boxes on the report page. Leave them blank for the whole
 fiscal year.
 
-*Event activity* and *Student organizations and departments* are under :doc:`Analytics' Reports </help/analytics/reports>`
+*Term and year comparison* (once *Event activity*) and *Work by client type* (once *Student organizations and
+departments*) are under :doc:`Analytics' Reports </help/analytics/reports>`
 now. They say what LNL did, whoever paid, where the reports here say what money moved. An old link to one goes there.
 
 

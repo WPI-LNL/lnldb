@@ -65,7 +65,12 @@ class EveryChartTests(Shows, TestCase):
     def test_the_line_under_the_first_chart_reads_as_a_sentence(self):
         self.assertTrue(self.answer('over-time').covers.startswith('Events held, by kind of event.'))
         self.assertTrue(self.explored(count='value', split='service', fee='without').covers
-                        .startswith('Service value of events held, by service.'))
+                        .startswith('Service value of events held, without the rental fee, by service.'))
+
+    def test_a_chart_of_very_many_columns_is_drawn_taller(self):
+        def stack(columns):
+            return charts.Answer(['%d' % index for index in range(columns)], [], 'Month', shape=charts.STACKED)
+        self.assertEqual((stack(charts.MANY_COLUMNS).height, stack(charts.MANY_COLUMNS + 1).height), ('', 'is-tall'))
 
     def test_a_tile_writes_last_years_thousands_with_a_comma(self):
         ask = self.ask()
@@ -133,7 +138,7 @@ class OverTimeTests(Shows, TestCase):
     def test_service_value_by_service_adds_up_so_it_is_stacked(self):
         answer = self.explored(split='service', count='value', fee='without')
         self.assertEqual((answer.shape, answer.unit), (charts.STACKED, charts.MONEY))
-        self.assertEqual(answer.title, 'Service value by term')
+        self.assertEqual(answer.title, 'Service value without rental fee by term')
         work = load_work(today=TODAY)
         for index in (0, len(answer.labels) - 1):
             term = terms.days_of(answer.labels[index].split()[0])
@@ -253,6 +258,10 @@ class ServicesAndClientsTests(Shows, TestCase):
         everything = self.answer('clients')
         self.assertEqual(dict(zip(everything.labels, everything.series[0].data)), {'Masque': 2, 'Music Department': 1})
         self.assertNotIn("can't see", everything.covers)
+        # The line under it never says LNL's own are left out while LNL's client would still be in it.
+        self.assertIn("LNL's client has no category yet, so its events are in it.", everything.covers)
+        OrgFactory.create(name='The Club', category=ClientCategory.objects.get(counts_as='internal'))
+        self.assertIn("LNL's own events are left out.", self.answer('clients').covers)
 
         ask = self.ask(visible={self.film.pk})
         answer = overview.clients(overview.load(ask), ask)
@@ -383,7 +392,7 @@ class LoadTests(Shows, TestCase):
             tile, total, _ = value(split=split)
             self.assertEqual((tile.value - plain.value, total - plain_total), (fee, fee), split)
         figures = value(split='service')[2]
-        self.assertEqual(plain.label, 'Service value, FY27 to date')
+        self.assertEqual(plain.label, 'Service value without rental fee, FY27 to date')
         self.assertEqual(tile.label, 'Service value with rental fee, FY27 to date')
         # Split by service it is a group of its own, since it belongs to none of the services.
         self.assertEqual(sum(figures['Rental fee']), fee)

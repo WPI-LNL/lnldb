@@ -27,13 +27,17 @@ from .models import ChargeKind, EquipmentType
 
 TITLE = 'Money'
 
-CHARGED, NOT_CHARGED, OWN = 'Charged', 'SGA-funded, not charged', "LNL's own events"
+#: The parts of what the work was worth. The first is not Explore's *Charged* (``charts.COUNTS``), which is everything
+#: an event's prices charge, sub-rentals and one-off charges too, so it has a name of its own.
+CHARGED, NOT_CHARGED, OWN = 'Charged for services', 'SGA-funded, not charged', "LNL's own events"
 #: What the foot of the tab says.
 NOTES = (
     *VALUE_NOTES,
-    "Charged is LNL's own work that the client pays for. SGA-funded, not charged is the same work on events SGA funds, "
-    "where the client pays only for sub-rentals and one-off charges. LNL's own events is the work on events LNL put on "
-    "itself, which nobody pays for, unless SGA funded them. Together the three are what the work was worth.",
+    "Charged for services is LNL's own work that the client pays for. SGA-funded, not charged is the same work on events "
+    "SGA funds, where the client pays only for sub-rentals and one-off charges. LNL's own events is the work on events LNL "
+    "put on itself, which nobody pays for, unless SGA funded them. Together the three are what the work was worth.",
+    "Charged on Explore and in the SGA-funded events by client report is more: it adds sub-rentals and one-off charges, and counts "
+    "LNL's own events at their full price.",
     "All three come from each event's prices, not its bills or what was paid. What was paid is in Finance, and in the "
     "charts of income, payments and spending here for people who can see the books.",
     "What a charge was for comes from its name, by rules edited in the admin, unless somebody said. Sub-rentals are "
@@ -287,5 +291,5 @@ def tiles(loaded, ask):
         return sum((worth.of(item) for item in during(loaded.work, period) if part in (None, _part(item))), ZERO)
     return [tile(ask, label, total(ask.this_year, part), dollars(total(ask.last_year, part)), kind=Column.MONEY,
                  leads=leads)
-            for label, part, leads in ((worth.label, None, charts.value_leads(ask)), (CHARGED, CHARGED, '#worth'),
+            for label, part, leads in ((worth.label, None, charts.EVENTS), (CHARGED, CHARGED, '#worth'),
                                        (NOT_CHARGED, NOT_CHARGED, '#worth'), (OWN, OWN, '#worth'))]

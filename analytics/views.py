@@ -19,13 +19,13 @@ from django.views.decorators.http import require_GET
 from events import terms
 from events.models import Category, EventKind, Extra, Organization, Service
 from finance.activity import Line
-from finance.models import money
+from finance.models import dollars, money
 from finance.reports import csv_cell
 from finance.downloads import csv_response
 
 from . import charts, clients, crew, explore, finds, overview, reports, services, timing
 from . import money as money_tab
-from .charts import FUNDING, TYPE, Select
+from .charts import FUNDING, LISTED, TYPE, Select
 from .models import Milestone
 
 #: Each tab's module, by its key in ``urls.py``. What a tab has to have is at the top of ``charts.py``.
@@ -43,13 +43,20 @@ PRESET_NAMES = ('count', 'split', 'and', 'per')
 MANY_COLUMNS = 10
 #: A Show menu this long has a box to find a name in.
 LONG_MENU = 10
-#: The choices the list of events takes from the page it was reached from: every menu that narrows a tab.
-LISTED = ('terms', 'building', 'funding', 'type', 'kind', 'service', 'item', 'client', 'projection')
 
 
 def _one_of(rows, asked_for):
     """The first of ``(id, name)`` rows whose id the address asks for, or a pair of Nones."""
     return next(((pk, name) for pk, name in rows if str(pk) == asked_for), (None, None))
+
+
+def _extra_names(category):
+    """One category's extras as the menu lists them under Add-ons: ``(id, name)``. A retired one says so, and two that
+    still read the same each say their price, so no two lines of the menu are alike."""
+    rows = list(Extra.objects.filter(category=category).order_by('name', 'pk').values_list('pk', 'name', 'disappear', 'cost'))
+    names = [name + ' (retired)' * retired for _, name, retired, _ in rows]
+    return [(pk, '%s, %s' % (name, dollars(cost)) if names.count(name) > 1 else name)
+            for (pk, _, _, cost), name in zip(rows, names)]
 
 
 def _item_select(ask, category, params):
@@ -58,8 +65,7 @@ def _item_select(ask, category, params):
     category, left in the address when the category changed, is every one of this category and no warning."""
     services = [('%s-%d' % (Line.SERVICE, pk), name)
                 for pk, name in Service.objects.filter(category=category).order_by('longname').values_list('pk', 'longname')]
-    extras = [('%s-%d' % (Line.EXTRA, pk), '%s (add-on)' % name)
-              for pk, name in Extra.objects.filter(category=category).order_by('name').values_list('pk', 'name')]
+    extras = [('%s-%d' % (Line.EXTRA, pk), name) for pk, name in _extra_names(category)]
     every, asked_for = ('', 'Every one'), params.get('item', '')
     chosen = asked_for if asked_for in [value for value, _ in services + extras] else ''
     if chosen:
@@ -158,6 +164,8 @@ def _listed(ask, selects):
     and the partition switch. A choice asked for wrongly narrows nothing, so it isn't passed on."""
     kept = {select.name: select.chosen for select in selects
             if select.name in LISTED and select.is_set}
+    # The list counts service value as the page does, so a tile of it leads to events that add up to it.
+    kept.update(charts.fee_kept(ask))
     return {**kept, 'projection': ask.partition} if ask.partition != 'show' else kept
 
 
@@ -170,7 +178,19 @@ GROUPS = {
     'Client type': (TYPE.name, lambda labels: {label: value for value, label in TYPE.options[1:]}),
     # A client's name is its own: no two have one.
     'Client': ('client', lambda labels: dict(Organization.objects.filter(name__in=labels).values_list('name', 'pk'))),
+    # One category's services or extras (Services booked): the category and the one thing booked, as More filters has them.
+    'Service or extra': ('service', lambda labels: _booked()),
 }
+
+
+def _booked():
+    """What narrows the list of events to each service and extra, by its name: its category and itself. None for a name
+    two of them have, as ``_named`` gives."""
+    found = {}
+    for model, name, kind in ((Service, 'longname', Line.SERVICE), (Extra, 'name', Line.EXTRA)):
+        for pk, label, category in model.objects.values_list('pk', name, 'category'):
+            found[label] = None if label in found else {'service': category, 'item': '%s-%d' % (kind, pk)}
+    return found
 
 
 def _named(rows):
@@ -197,7 +217,10 @@ def _group_links(kept, chart, answer, ask):
     first = ask.first_day if chart.all_years else ask.this_year.first
     days = {'from': first.isoformat(), 'to': ask.this_year.last.isoformat()}
     address = reverse('analytics:report', args=['events'])
-    return [address + '?' + urlencode({**kept, name: values[label], **days}) if values.get(label) is not None else None
+
+    def narrowed(value):
+        return value if isinstance(value, dict) else {name: value}
+    return [address + '?' + urlencode({**kept, **narrowed(values[label]), **days}) if values.get(label) is not None else None
             for label in answer.labels]
 
 
@@ -307,9 +330,17 @@ def _card(kept, chart, loaded, ask, milestones, params):
             'switches': _switches(offered, params), 'show': _show_menu(groups),
             'share': _share_switch(chart.key, answer, ask, params) if can_share else None,
             'names': [select.name for select in selects], 'links': links if any(links) else None,
-            'more': ((chart.more[0], finds.tab_address(chart.more[1]) + carried(params, charts.PER.name))
-                     if chart.more else None),
+            'more': (chart.more[0], _more_address(chart.more[1], params)) if chart.more else None,
             'rows': [(label, values, link) for (label, values), link in zip(answer.rows(), links)]}
+
+
+def _more_address(key, params):
+    """Where a chart's link to more leads (``Chart.more``): a tab by its key, or ``report:`` and a report's name, with
+    what follows the reader there."""
+    kind, _, slug = key.partition(':')
+    if kind == 'report':
+        return reverse('analytics:report', args=[slug]) + carried(params)
+    return finds.tab_address(key) + carried(params, charts.PER.name)
 
 
 def _fill_rows(cards):

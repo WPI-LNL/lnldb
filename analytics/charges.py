@@ -7,7 +7,7 @@ with the first. A charge above zero on an event whose kind is priced by its gear
 it is called, unless it is a sub-rental. What a person said (``ChargeChoice``) comes before all of it. Working this out
 writes nothing.
 
-The Money tab's *Sub-rentals* and *Buy or rent* (``money.py``), the Charges report and the workbook read these. A person
+The Money tab's *Sub-rentals* and *Buy or rent* (``money.py``), the Sub-rentals and other charges report and the workbook read these. A person
 sorts them in ``charge_views.py``.
 """
 import re

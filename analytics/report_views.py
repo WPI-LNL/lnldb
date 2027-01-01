@@ -34,7 +34,7 @@ def _may_open(user, listed):
 @require_GET
 @permission_required('analytics.view_analytics', raise_exception=True)
 def workbook(request):
-    """The yearly workbook, as an Excel file."""
+    """The Excel workbook, as a file."""
     ask = asked(request)
     return file_response(build(ask), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                          'lnl-analytics-%s.xlsx' % span(ask.years).lower().replace(' ', '-'), 'attachment')
@@ -83,7 +83,7 @@ def keep(request, slug):
     if listed.narrowed:
         said += [select.words for select in narrow if select.is_set]
         said.append({'hide': 'Event Production', 'only': 'Projection'}.get(request.GET.get('projection')))
-    else:  # Event activity's count of events or of money: its other menus are in its dates
+    else:  # Term and year comparison's count of events or of money: its other menus are in its dates
         said += [dict(select.options)[select.chosen] for select in built.selects if select.name == 'measure']
     copy = KeptReport.keep(request, report, ', '.join(filter(None, said)), request.GET.urlencode())
     messages.success(request, 'Kept a copy of %s, %s. It is under Kept copies.' % (copy.title, copy.period))
@@ -130,7 +130,7 @@ def report(request, slug):
     listed, built, narrow, held = _opened(request, slug)
     if request.GET.get('format') == 'csv':
         return csv_response(as_csv(built.report), built.report.filename)
-    # A report narrowed as the tabs are has those menus in the bar. Any other's are its own (What if's price list).
+    # A report narrowed as the tabs are has those menus in the bar. Any other's are its own (Price list what-if's price list).
     own = [] if listed.narrowed else narrow
     return render(request, 'analytics/report.html', {
         **held,

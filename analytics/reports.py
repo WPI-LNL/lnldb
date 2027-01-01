@@ -2,7 +2,7 @@
 
 Each is a function that returns a finance ``Report`` (``finance/reports.py``), so the page, the CSV and the printed sheet
 come from the same rows. They read events, their prices, their charges and the crew's hours, never the ledger. Two read
-bills as well: the Billed columns of the split, and the bills below zero in To check.
+bills as well: the Billed columns of Work by client type, and the bills below zero in Records to check.
 
 A new one is a function and a row in ``REPORTS``. One that covers the last few fiscal years takes the ``Ask`` and goes in
 ``by_year``. One of a fiscal year or any dates takes the period and the ``Ask`` and goes in ``dated``.
@@ -31,9 +31,10 @@ from finance.models import (ZERO, Billing, ClientType, dollars, fiscal_year_boun
 from finance.reports import Column, Period, Report, Row, Section, Stat, parse_period, percent, plural, short_year
 
 from . import charges, clients, crew, what_if
-from .charts import (CLIENT_GROUPS, COUNTED_NOTE, NO_CLIENT, ONLY_VISIBLE_NOTE, OUTSIDE, SERVICE_VALUE_NOTE, SINCE, WHICH, Choice,
-                     client_group, day_of, find_visible, narrowing, only_visible, own_client_warning, seen_by, served, span,
-                     year_labels)
+from .charts import (CLIENT_GROUPS, COUNTED_NOTE, FEE, FUNDING, LISTED, NO_CLIENT, ONLY_VISIBLE_NOTE, OUTSIDE, RENTAL_FEE,
+                     SERVICE_VALUE_NOTE, SINCE, VALUE_WITH_FEE, VALUE_WITHOUT_FEE, WHICH, Choice, client_group, counting_for,
+                     day_of, fee_kept, fee_note, find_visible, hired_for_fee, narrowing, only_visible, own_client_warning,
+                     seen_by, served, span, with_fee, year_labels)
 from .models import EquipmentType
 
 EVENTS_COUNTED_NOTE = ("Every approved event that ran, up to today; canceled and test events "
@@ -72,7 +73,7 @@ def _share(part, whole):
     return percent(part, whole) if whole else None
 
 
-def _work_groups(work, seen=None):
+def _work_groups(work, seen=None, fee=True):
     """
     ``(by client type, by service, by client, outside clients)``: what the
     shows in ``work`` come to, added up once each way. The shows not in ``seen``
@@ -81,6 +82,8 @@ def _work_groups(work, seen=None):
 
     ``charged`` is what the show's prices charge its client without the gear
     hired in for it, and ``hired`` that gear, which is passed on at cost.
+    With ``fee``, a show's value has LNL's fee on that gear in it, and the fee
+    is a line of its own among the services, since it belongs to none.
     """
     def nothing():
         return {'events': 0, 'value': ZERO, 'billed': ZERO, 'charged': ZERO, 'hired': ZERO}
@@ -95,13 +98,15 @@ def _work_groups(work, seen=None):
         client = clients.setdefault(key, dict(nothing(), client=item.client, type=item.client_type))
         for entry in (groups[item.client_type], client, *([outside] if item.is_external else [])):
             entry['events'] += 1
-            entry['value'] += item.value
+            entry['value'] += item.value + (item.rental_fee if fee else ZERO)
             entry['billed'] += item.billed or ZERO
             entry['charged'] += item.charged - item.hire_charged
             entry['hired'] += item.hire_charged
         for line in item.lines:
             by_category.setdefault(line.category_name, defaultdict(lambda: ZERO))
             by_category[line.category_name][item.client_type] += line.net
+        if fee and item.rental_fee:
+            by_category.setdefault(RENTAL_FEE, defaultdict(lambda: ZERO))[item.client_type] += item.rental_fee
     return groups, by_category, clients, outside
 
 
@@ -137,7 +142,7 @@ def _services_section(groups, by_category, wear):
                    columns=columns, empty="No services booked")
 
 
-def work_split(period, today=None, user=None):
+def work_split(period, today=None, user=None, fee=True):
     """
     How LNL's work divides between student organizations and departments (with
     outside clients), by the value of what each used rather than by what was
@@ -155,7 +160,8 @@ def work_split(period, today=None, user=None):
     """
     today = today or timezone.localdate()
     work = activity.load_work(period.first, period.last, today)
-    groups, by_category, clients, outside = _work_groups(work, seen_by(user, work))
+    groups, by_category, clients, outside = _work_groups(work, seen_by(user, work), fee)
+    worth = (VALUE_WITH_FEE if fee else VALUE_WITHOUT_FEE).label
     hidden = clients.pop(HIDDEN, None)
     student, external = groups[ClientType.STUDENT_ORG], groups[ClientType.DEPARTMENT]
     unplaced = groups[ClientType.UNKNOWN]
@@ -173,7 +179,7 @@ def work_split(period, today=None, user=None):
 
     who = [Column('group', 'Client type'), Column('events', 'Events', Column.NUMBER),
            Column('events_share', 'Share of events', Column.PERCENT),
-           Column('value', 'Service value', Column.MONEY),
+           Column('value', worth, Column.MONEY),
            Column('value_share', 'Share of value', Column.PERCENT),
            Column('charged', 'Charged, less sub-rentals', Column.MONEY,
                   title="What each event's prices charge its client, without its sub-rentals"),
@@ -188,7 +194,8 @@ def work_split(period, today=None, user=None):
                     'value': group['value'], 'value_share': _share(group['value'], value),
                     'charged': group['charged'], 'charged_share': _share(group['charged'], charged),
                     'hired': group['hired'], 'billed': group['billed']},
-                   url=events_address(period, type=kind) if group['events'] and opens else None)
+                   url=(events_address(period, type=kind, **({} if fee else {FEE.name: 'without'}))
+                        if group['events'] and opens else None))
     who_rows = []
     for kind, label in activity.CLIENT_GROUPS.items():
         if kind == ClientType.DEPARTMENT and outside['events']:
@@ -203,7 +210,7 @@ def work_split(period, today=None, user=None):
 
     client_columns = [Column('client', 'Client'), Column('type', 'Type'),
                       Column('events', 'Events', Column.NUMBER),
-                      Column('value', 'Service value', Column.MONEY),
+                      Column('value', worth, Column.MONEY),
                       Column('billed', 'Billed', Column.MONEY),
                       Column('share', 'Share of value', Column.PERCENT)]
     ordered = sorted(clients.values(),
@@ -228,7 +235,7 @@ def work_split(period, today=None, user=None):
         return '%s, %s billed' % (plural(group['events'], 'event', 'events'), dollars(group['billed']))
 
     stats = [
-        Stat('Service value', value, plural(events, 'event', 'events')),
+        Stat(worth, value, plural(events, 'event', 'events')),
         Stat('Student organizations', student['value'], described(student)),
         Stat('Departments and outside clients', external['value'], described(external)),
         # The share LNL quotes in public, so it leads (the maintainer, 2026-12-28).
@@ -259,7 +266,7 @@ def work_split(period, today=None, user=None):
     if own:
         warnings.append(own)
 
-    notes = [SERVICE_VALUE_NOTE, client_type_note(),
+    notes = [SERVICE_VALUE_NOTE, fee_note(fee), client_type_note(),
              "Each show's discounts and fees are shared out across the services they "
              "apply to, so the services add up to the show's value to the cent.",
              "Charged is worked out from each event's prices, like service value, so the two shares "
@@ -267,7 +274,7 @@ def work_split(period, today=None, user=None):
              "sub-rentals. Those are passed on at cost, so they stand apart.",
              "Billed is the events app's latest bill for each event, sub-rentals and all.",
              EVENTS_COUNTED_NOTE]
-    return Report('work-split', 'Student organizations and departments', period.label,
+    return Report('work-split', 'Work by client type', period.label,
                   period.dates, period.file_part, who, sections, stats, notes, warnings)
 
 
@@ -287,36 +294,37 @@ def events_report(period, ask):
     """The events behind a figure: every one held in a period, narrowed as the tabs are (``charts.narrowing``), so the
     list is the events a chart's bar or a report's row counted. It names only the events the reader may see. The rest are
     one line, so the total is still every event's, but for one client's events (``charts.only_visible``)."""
-    work = activity.load_work(period.first, period.last, ask.today, billed=False, costs=False, related=('kind',),
-                              filters=narrowing(ask, period.first))
+    work = activity.load_work(period.first, period.last, ask.today, billed=False, costs=False,
+                              related=('kind', *hired_for_fee(ask)), filters=narrowing(ask, period.first))
     find_visible(ask, work)
+    worth = counting_for(ask, 'value')
     seen = [item for item in work if ask.may_see(item.event.pk)]
     rows = [Row({'event': item.event.event_name, 'day': item.day,
                  'client': _client_label(item.client), 'type': client_group(item),
-                 'kind': item.event.kind.name, 'value': item.value},
+                 'kind': item.event.kind.name, 'value': worth.of(item)},
                 url=reverse('events:detail', args=[item.event.pk]), event_id=item.event.pk) for item in seen]
     hidden = len(work) - len(seen)
     if hidden:
         rows.append(Row({'event': "%s you can't see" % plural(hidden, 'event', 'events'),
-                         'value': sum((item.value for item in work if not ask.may_see(item.event.pk)), ZERO)},
+                         'value': sum((worth.of(item) for item in work if not ask.may_see(item.event.pk)), ZERO)},
                         tone='muted'))
-    value = sum((item.value for item in work), ZERO)
+    value = sum((worth.of(item) for item in work), ZERO)
     columns = [Column('event', 'Event'), Column('day', 'Date', Column.DATE), Column('client', 'Client'),
-               Column('type', 'Client type'), Column('kind', 'Kind'), Column('value', 'Service value', Column.MONEY)]
+               Column('type', 'Client type'), Column('kind', 'Kind'), Column('value', worth.label, Column.MONEY)]
     section = Section('Events held', rows, Row({'event': plural(len(work), 'event', 'events'), 'value': value}),
                       columns=columns, empty='No events')
     warning = own_client_warning()
-    return Report('events', 'Events', period.label, period.dates, period.file_part, columns, [section],
-                  [Stat('Events', len(work), kind=Column.NUMBER), Stat('Service value', value)],
-                  [SERVICE_VALUE_NOTE, client_type_note(), COUNTED_NOTE, *([ONLY_VISIBLE_NOTE] if only_visible(ask) else [])],
+    return Report('events', 'Event list', period.label, period.dates, period.file_part, columns, [section],
+                  [Stat('Events', len(work), kind=Column.NUMBER), Stat(worth.label, value)],
+                  [SERVICE_VALUE_NOTE, fee_note(with_fee(ask)), client_type_note(), COUNTED_NOTE, *([ONLY_VISIBLE_NOTE] if only_visible(ask) else [])],
                   [warning] if warning else [])
 
 
 # ---------------------------------------------------------------------------
-# SGA-funded work
+# SGA-funded events by client
 # ---------------------------------------------------------------------------
 
-#: What the foot of the SGA-funded work report says.
+#: What the foot of SGA-funded events by client says.
 SGA_NOTES = (
     SERVICE_VALUE_NOTE,
     "Charged is what each event's prices charge its client. For an SGA-funded event that is its one-off "
@@ -335,12 +343,12 @@ def sga_report(period, ask):
     work = [item for item in activity.load_work(period.first, period.last, ask.today, billed=False)
             if item.is_sga_funded]
     find_visible(ask, work)
-    hours = crew.hours_on(work)
+    hours, worth = crew.hours_on(work), counting_for(ask, 'value')
     groups, about = defaultdict(Counter), {}
     for item in work:
         key = _client_key(item, ask.may_see(item.event.pk))
         about.setdefault(key, item)
-        groups[key].update({'events': 1, 'value': item.value, 'charged': item.charged,
+        groups[key].update({'events': 1, 'value': worth.of(item), 'charged': item.charged,
                             'left': item.full_price - item.charged, 'hired': item.hire_charged,
                             'hours': hours[item.event.pk]})
 
@@ -350,12 +358,13 @@ def sga_report(period, ask):
         return about[key].client.name if key is not None else NO_CLIENT
 
     def row(key):
-        url = events_address(period, client=key, funding='funded') if key not in (HIDDEN, None) else None
+        url = (events_address(period, client=key, funding='funded', **fee_kept(ask))
+               if key not in (HIDDEN, None) else None)
         return Row({'client': name(key), **groups[key], 'hours': crew.whole_hours(groups[key]['hours'])}, url=url,
                    tone='muted' if key == HIDDEN else '')
     total = _total(groups)
     columns = [Column('client', 'Client'), Column('events', 'Events', Column.NUMBER),
-               Column('value', 'Service value', Column.MONEY),
+               Column('value', worth.label, Column.MONEY),
                Column('charged', 'Charged', Column.MONEY, title="One-off charges and the event's sub-rentals"),
                Column('left', 'Not charged', Column.MONEY, title="The full price less what was charged"),
                Column('hired', 'Sub-rentals at cost', Column.MONEY), Column('hours', 'Crew-hours', Column.NUMBER)]
@@ -363,19 +372,82 @@ def sga_report(period, ask):
     section = Section('By client', [row(key) for key in order],
                       Row({'client': 'All SGA-funded events', **total, 'hours': crew.whole_hours(total['hours'])}),
                       empty='No SGA-funded events')
-    values = [item.value for item in work]
+    values = [worth.of(item) for item in work]
     stats = [Stat('SGA-funded events', len(work), kind=Column.NUMBER),
              Stat('Clients', len([key for key in groups if key not in (HIDDEN, None)]), kind=Column.NUMBER),
-             Stat('Service value', total['value'] or ZERO, 'at full rates'),
+             Stat(worth.label, total['value'] or ZERO, 'at full rates'),
              Stat('Not charged', total['left'] or ZERO, 'full price less what was charged'),
              Stat('Typical event', statistics.median(values) if values else ZERO, 'the middle service value'),
              Stat('Crew-hours', crew.whole_hours(total['hours']), kind=Column.NUMBER)]
-    return Report('sga', 'SGA-funded work', period.label, period.dates, period.file_part, columns, [section], stats,
-                  SGA_NOTES)
+    return Report('sga', 'SGA-funded events by client', period.label, period.dates, period.file_part, columns, [section], stats,
+                  [SGA_NOTES[0], fee_note(with_fee(ask)), *SGA_NOTES[1:]])
 
 
 # ---------------------------------------------------------------------------
-# Event activity, term over term and year over year
+# SGA-funded and not, year by year
+# ---------------------------------------------------------------------------
+
+#: The groups of the report, under the names Overview's chart of the same name has them.
+FUNDED, NOT_FUNDED, OWN = (*(dict(FUNDING.options)[key] for key in ('funded', 'other')), CLIENT_GROUPS[ClientType.INTERNAL])
+#: What the foot of the report says.
+FUNDING_NOTES = (
+    "An event is SGA-funded when the box on it says so. A share is of the SGA-funded events and the rest together. "
+    "LNL's own events are apart and in neither: nobody asked for those, so they say nothing of either side.",
+    SERVICE_VALUE_NOTE,
+    COUNTED_NOTE,
+)
+
+
+def funding_report(ask):
+    """SGA-funded and not, a row for each fiscal year: how many events SGA funded and how many it didn't, what the work
+    on each was worth, and each one's share of the two together. LNL's own events are a column of their own when there
+    are any (``ClientType.INTERNAL``), as they are a part of their own on Overview's chart, *SGA-funded and not*. Narrowed as the tabs are, and
+    a row leads to its year's events narrowed the same way."""
+    work = activity.load_work(ask.first_day, ask.today, ask.today, billed=False, costs=False,
+                              related=hired_for_fee(ask), filters=narrowing(ask, ask.first_day))
+    events, values, counting = defaultdict(Counter), defaultdict(Counter), counting_for(ask, 'value')
+    for item in work:
+        group = OWN if item.client_type == ClientType.INTERNAL else FUNDED if item.is_sga_funded else NOT_FUNDED
+        events[fiscal_year_for(item.day)][group] += 1
+        values[fiscal_year_for(item.day)][group] += counting.of(item)
+    own = any(OWN in figures for figures in events.values())
+    kept = {**{name: ask.picks[name] for name in LISTED if ask.picks.get(name)}, **fee_kept(ask)}
+
+    def cells(label, figures, nothing):
+        funded, rest = figures.get(FUNDED, nothing), figures.get(NOT_FUNDED, nothing)
+        return {'year': label, 'funded': funded, 'funded_share': _share(funded, funded + rest), 'rest': rest,
+                'rest_share': _share(rest, funded + rest), 'own': figures.get(OWN, nothing),
+                'all': sum(figures.values(), nothing)}
+
+    def table(title, by_year, kind, nothing):
+        columns = [Column('year', 'Fiscal year'), Column('funded', FUNDED, kind),
+                   Column('funded_share', 'Share', Column.PERCENT, title='Of the SGA-funded and the rest together'),
+                   Column('rest', NOT_FUNDED, kind),
+                   Column('rest_share', 'Share', Column.PERCENT, title='Of the SGA-funded and the rest together'),
+                   *([Column('own', OWN, kind)] if own else []), Column('all', 'All events', kind)]
+        rows = [Row(cells(label, by_year[year], nothing),
+                    url=events_address(Period.for_fiscal_year(year, ask.today), **kept))
+                for year, label in zip(ask.years, year_labels(ask, ' to date'))]
+        return Section(title, rows, Row(cells(span(ask.years), _total(by_year), nothing)), columns=columns)
+    sections = [table('Events', events, Column.NUMBER, 0), table(counting.label, values, Column.MONEY, ZERO)]
+    now, worth = cells('', events[ask.fiscal_year], 0), cells('', values[ask.fiscal_year], ZERO)
+    this = ask.this_year.label
+
+    def share(part):
+        return '%s%% of the two together' % part if part is not None else ''
+    stats = [Stat('%s events, %s' % (FUNDED, this), now['funded'], share(now['funded_share']), kind=Column.NUMBER),
+             Stat('%s events, %s' % (NOT_FUNDED, this), now['rest'], share(now['rest_share']), kind=Column.NUMBER),
+             *(Stat('%s service value, %s' % (group, this), worth[key],
+                    ', '.join(filter(None, [share(worth[key + '_share']), dict(FEE.options)[FEE.of(ask)].lower()])))
+               for group, key in ((FUNDED, 'funded'), (NOT_FUNDED, 'rest')))]
+    warning = own_client_warning()
+    return _report('funding', ask, sections[0].columns, sections, stats=stats,
+                   notes=[*FUNDING_NOTES[:2], fee_note(with_fee(ask)), *FUNDING_NOTES[2:]],
+                   warnings=[warning] if warning else [])
+
+
+# ---------------------------------------------------------------------------
+# Term and year comparison: term over term and year over year
 # ---------------------------------------------------------------------------
 
 #: How the columns are cut, and what each cell counts.
@@ -449,8 +521,10 @@ class _Trends:
     ``None`` for every one may be seen) go under the client ``HIDDEN``.
     """
 
-    def __init__(self, columns, latest, compared, counting, seen=None):
+    def __init__(self, columns, latest, compared, counting, seen=None, fee=False):
         self.counting = counting
+        #: Whether a show's value has LNL's fee on its hired gear in it, which is then a line among the services.
+        self.fee = fee
         self.seen = seen
         self.zero = 0 if counting else ZERO
         self.categories = activity.category_names()
@@ -464,7 +538,7 @@ class _Trends:
     def _tally(self, shows):
         out = defaultdict(lambda: self.zero)
         for show in shows:
-            weight = 1 if self.counting else show.value
+            weight = 1 if self.counting else show.value + (show.rental_fee if self.fee else ZERO)
             out[('all',)] += weight
             out[('group', show.client_type)] += weight
             client = _client_key(show, self.seen is None or show.event.pk in self.seen)
@@ -481,6 +555,8 @@ class _Trends:
                 for name in {line.category_name for line in show.lines}:
                     out[('category', name)] += 1
             out[('rentals',)] += show.rental_items if self.counting else show.rental_cost
+            if self.fee and not self.counting and show.rental_fee:
+                out[('category', RENTAL_FEE)] += show.rental_fee
         return out
 
     def _name(self, line):
@@ -499,7 +575,9 @@ class _Trends:
         return Row(cells, url=url, note=note)
 
     def total(self):
-        return self.row('All events', ('all',))
+        # In money, the line says which service value it adds up: no heading of these tables does, and its file has no other.
+        worth = VALUE_WITH_FEE if self.fee else VALUE_WITHOUT_FEE
+        return self.row('All events' if self.counting else '%s, all events' % worth.label, ('all',))
 
     @staticmethod
     def busy(rows):
@@ -545,26 +623,27 @@ class _Trends:
         return shown + self.busy([self.row(HIDDEN_LINE, ('client', HIDDEN))])
 
 
-def _trend_stats(latest, compared, shows, before):
+def _trend_stats(latest, compared, shows, before, fee):
     """ The headline figures for the latest column, beside the same stretch a year before. """
+    worth = VALUE_WITH_FEE if fee else VALUE_WITHOUT_FEE
     def earlier(text):
         return '%s in %s' % (text, compared.label) if compared is not None else ''
 
     def value_of(items):
-        return sum((item.value for item in items), ZERO)
+        return sum((worth.of(item) for item in items), ZERO)
 
     placed = [item for item in shows if item.client_type not in (ClientType.UNKNOWN, ClientType.INTERNAL)]
     external = [item for item in placed if item.client_type == ClientType.DEPARTMENT]
     return [
         Stat('Events, %s' % latest.label, len(shows), earlier(len(before)), kind=Column.NUMBER),
-        Stat('Service value, %s' % latest.label, value_of(shows), earlier(dollars(value_of(before)))),
+        Stat('%s, %s' % (worth.label, latest.label), value_of(shows), earlier(dollars(value_of(before)))),
         Stat('Department and outside share, %s' % latest.label,
              _share(value_of(external), value_of(placed)),
              'departments and outside clients, over work that can be placed', kind=Column.PERCENT),
     ]
 
 
-def activity_trends(fiscal_year, by='term', measure='events', today=None, user=None):
+def activity_trends(fiscal_year, by='term', measure='events', today=None, user=None, fee=True):
     """
     What LNL has been doing more or less of, term over term or year over year:
     who it worked for, which services, which service tiers and add-ons, which
@@ -604,7 +683,7 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None, user=N
                 if both_years is not None else [])
     before = during(compared) if compared is not None else None
     trends = _Trends([during(p) for p in periods] + ([untermed] if untermed else []),
-                     latest=len(periods) - 1, compared=before, counting=counting, seen=seen_by(user, work))
+                     latest=len(periods) - 1, compared=before, counting=counting, seen=seen_by(user, work), fee=fee)
 
     kind = Column.NUMBER if counting else Column.MONEY
     columns = [Column('line', 'Line')]
@@ -620,7 +699,7 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None, user=N
                "service tiers and add-ons, how many were booked; for sub-rentals, how many "
                "items were rented." if counting else
                "Each cell is service value, except sub-rentals, which are what they cost.")
-    notes = [counted, SERVICE_VALUE_NOTE, client_type_note(), EVENTS_COUNTED_NOTE]
+    notes = [counted, SERVICE_VALUE_NOTE, fee_note(fee), client_type_note(), EVENTS_COUNTED_NOTE]
     if by == 'term':
         notes.append("Terms are WPI's own dates, typed in under Terms and meetings on the "
                      "Secretary tab. Each counts from its first day of classes until the next "
@@ -632,11 +711,11 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None, user=N
                          % plural(len(untermed), 'event', 'events'))
     if compared is not None:
         notes.append("The change compares %s with %s." % (latest.label, compared.label))
-    return Report('activity', 'Event activity', TREND_GROUPINGS.get(by, ''),
+    return Report('activity', 'Term and year comparison', TREND_GROUPINGS.get(by, ''),
                   '%s to %s' % (periods[0].label, periods[-1].label) if periods else '',
                   '%s-%s-%s' % (by, 'count' if counting else 'value', short_year(fiscal_year).lower()),
                   columns, trends.sections(),
-                  _trend_stats(latest, compared, during(latest), before or []) if latest is not None else [],
+                  _trend_stats(latest, compared, during(latest), before or [], fee) if latest is not None else [],
                   notes)
 
 
@@ -669,9 +748,9 @@ def clients_report(ask):
     clients the Clients tab's *New clients* tile counts: other than LNL itself, with their first event on file in the
     last year shown."""
     work = activity.load_work(ask.first_day, ask.today, ask.today, billed=False, costs=False,
-                              filters=narrowing(ask, ask.first_day))
+                              related=hired_for_fee(ask), filters=narrowing(ask, ask.first_day))
     find_visible(ask, work)
-    counts, values, about = defaultdict(Counter), defaultdict(Counter), {}
+    counts, values, about, worth = defaultdict(Counter), defaultdict(Counter), {}, counting_for(ask, 'value')
     if WHICH.of(ask) == 'year':
         # The clients a tab's Clients tile counts: other than LNL itself, with an event in the last year shown. Their
         # earlier years stay beside it.
@@ -683,7 +762,7 @@ def clients_report(ask):
     for item in work:
         key = _client_key(item, ask.may_see(item.event.pk))
         counts[key][fiscal_year_for(item.day)] += 1
-        values[key][fiscal_year_for(item.day)] += item.value
+        values[key][fiscal_year_for(item.day)] += worth.of(item)
         about.setdefault(key, item)
 
     def row(key, figures):
@@ -693,7 +772,7 @@ def clients_report(ask):
         if client is None:
             return _year_row(NO_CLIENT, figures, ask)
         found = _year_row(client.name, figures, ask, url=reverse('orgs:detail', args=[client.pk]))
-        # A column of its own, as on the Events report, so a row is one line and the file has it too.
+        # A column of its own, as on Event list, so a row is one line and the file has it too.
         found.cells['type'] = client_group(about[key])
         return found
 
@@ -703,13 +782,13 @@ def clients_report(ask):
         return Section(title, [row(key, figures[key]) for key in order], _year_row('All clients', _total(figures), ask),
                        columns=[Column('line', 'Client'), Column('type', 'Client type')] + _year_columns(ask, kind),
                        empty='No events')
-    sections = [table('Events', counts, Column.NUMBER), table('Service value', values, Column.MONEY)]
+    sections = [table('Events', counts, Column.NUMBER), table(worth.label, values, Column.MONEY)]
     named = sum(1 for key in counts if key != HIDDEN and about[key].client is not None)
     warning = own_client_warning()
     return _report('clients', ask, sections[0].columns, sections,
                    stats=[Stat('Clients', named, kind=Column.NUMBER), Stat('Events', len(work), kind=Column.NUMBER),
-                          Stat('Service value', sum((item.value for item in work), ZERO))],
-                   notes=[SERVICE_VALUE_NOTE, client_type_note(), COUNTED_NOTE], warnings=[warning] if warning else [])
+                          Stat(worth.label, sum((worth.of(item) for item in work), ZERO))],
+                   notes=[SERVICE_VALUE_NOTE, fee_note(with_fee(ask)), client_type_note(), COUNTED_NOTE], warnings=[warning] if warning else [])
 
 
 def _total(groups):
@@ -726,7 +805,7 @@ def crew_report(ask):
     warnings = []
     if loaded.impossible:
         warnings.append(format_html(
-            '{} left out, with far more hours than the event lasted. <a href="{}?{}">To check</a> lists them.',
+            '{} left out, with far more hours than the event lasted. <a href="{}?{}">Records to check</a> lists them.',
             plural(loaded.impossible, 'row of hours is', 'rows of hours are'),
             reverse('analytics:report', args=['checks']), same_years(ask)))
     return _report('crew', ask, [Column('line', 'Crew')] + _year_columns(ask),
@@ -767,11 +846,19 @@ def people_report(ask):
     names = {pk: ' '.join(filter(None, (given.strip(), family.strip()))) or username for pk, given, family, username in
              get_user_model().objects.filter(pk__in=list(last)).values_list('pk', 'first_name', 'last_name', 'username')}
     recent = ask.years[-2:]
-    columns = [Column('person', 'Person', Column.TEXT), Column('hours', 'Hours', Column.NUMBER),
-               Column('events', 'Events', Column.NUMBER), Column('chief', 'Times crew chief', Column.NUMBER),
-               Column('reports', 'Reports written', Column.NUMBER), Column('meetings', 'Meetings', Column.NUMBER),
-               Column('first', 'First year', Column.TEXT), Column('last', 'Last worked', Column.DATE),
-               *(Column('y%d' % year, 'Hours, %s' % short_year(year), Column.NUMBER) for year in recent)]
+    # Each heading says what it counts, and its title and a note at the foot say how.
+    columns = [Column('person', 'Person', Column.TEXT),
+               Column('hours', 'Hours worked', Column.NUMBER, title='Hours typed in for them on events in these years'),
+               Column('events', 'Events worked', Column.NUMBER, title='Events they have hours in on or checked in to'),
+               Column('chief', 'Events as crew chief', Column.NUMBER, title='Events they were down as crew chief on'),
+               Column('reports', 'CC reports written', Column.NUMBER,
+                      title='Crew chief reports they wrote for events in these years, drafts left out'),
+               Column('meetings', 'Meetings attended', Column.NUMBER, title='Meetings in these years they were marked at'),
+               Column('first', 'First year worked', Column.TEXT,
+                      title='The first fiscal year they have hours in, in any year on file'),
+               Column('last', 'Last worked', Column.DATE, title='The day of their last event with hours in or a check-in'),
+               *(Column('y%d' % year, 'Hours, %s' % short_year(year), Column.NUMBER,
+                        title='Their hours on events in %s' % short_year(year)) for year in recent)]
     linked = ask.user is not None and ask.user.has_perm('accounts.view_user')
     rows = [Row({'person': names.get(person, 'Deleted account'), 'hours': _tenth(hours[person]),
                  'events': len(events[person]), 'chief': chief[person], 'reports': written[person],
@@ -781,9 +868,14 @@ def people_report(ask):
                 url=reverse('accounts:detail', args=[person]) if linked and person in names else None)
             for person in sorted(last, key=lambda pk: (-hours[pk], names.get(pk, '').lower(), pk))]
     return _report('people', ask, columns, [Section('Everyone who worked', rows, empty='Nobody worked in these years.')],
-                   notes=['Most hours first. An event counts with hours in or a check-in. Reports are crew chief reports '
-                          'written for events in these years, drafts left out. Meetings are the ones attended in them. '
-                          'First year is the first with hours in, in any year on file.', *crew.COUNTING_NOTES])
+                   notes=['Most hours first.',
+                          'Hours worked: the hours typed in for them on events in these years.',
+                          'Events worked: events they have hours in on, or checked in to.',
+                          'Events as crew chief: events in these years they were down as crew chief on.',
+                          'CC reports written: crew chief reports for events in these years, drafts left out.',
+                          'Meetings attended: meetings in these years they were marked at.',
+                          'First year worked: the first fiscal year with hours in, in any year on file. Last worked: '
+                          'the day of their last event with hours in or a check-in.', *crew.COUNTING_NOTES])
 
 
 def _tenth(hours):
@@ -869,7 +961,7 @@ def _crew_each_term(loaded, ask):
                    empty='No hours')
 
 
-#: What the foot of the Charges report says.
+#: What the foot of Sub-rentals and other charges says.
 CHARGES_NOTES = (
     "Times rented counts charges, so gear rented twice for one event is two. A charge split into several types counts "
     "once under each.",
@@ -949,8 +1041,11 @@ def checks_report(ask):
         return Section(title, [Row({'event': name, 'day': day_of(start)}, url=reverse(address, args=[pk]),
                                    note=note[0] if note else '', event_id=pk) for pk, name, start, *note in found],
                        columns=about, empty='None')
+    # Read once, with prices, for the two checks that go by what finance works out for each event.
+    work = activity.load_work(ask.first_day, ask.today, ask.today, billed=False, priced=True, costs=False)
     sections = [table('Over, and nobody confirmed them', _never_confirmed(recent)),
-                table('No client type', _no_client_type(events, ask)),
+                table('No client type', _no_client_type(events, work)),
+                table('Worth far more than a typical event', _far_more(events, work)),
                 _no_category(recent),
                 table('Held, and no hours in', _no_hours(recent), 'events:add-bulk-crew'),
                 table('Far more hours than the event lasted', _impossible_hours(recent), 'events:add-bulk-crew'),
@@ -992,9 +1087,29 @@ def _never_confirmed(events):
     return late.order_by('datetime_start').values_list('pk', 'event_name', 'datetime_start')
 
 
-def _no_client_type(events, ask):
+#: An event is worth far more than normal at this many times the typical priced event of its kind. A kind with fewer
+#: priced events than the second has no typical one.
+FAR_MORE, FEWEST_OF_A_KIND = 20, 5
+
+
+def _far_more(events, work):
+    """The events held whose service value is more than ``FAR_MORE`` times the median of their kind, among the ones with
+    anything priced. One mistyped quantity is enough to bend every chart of a long run of years, and a show that really
+    was that big is worth a second look too. ``events`` is those the reader may see."""
+    by_kind = defaultdict(list)
+    for item in work:
+        if item.value > 0:
+            by_kind[item.event.kind_id].append(item.value)
+    typical = {kind: statistics.median(values) for kind, values in by_kind.items() if len(values) >= FEWEST_OF_A_KIND}
+    far = [item for item in work if item.value > FAR_MORE * typical.get(item.event.kind_id, item.value)]
+    seen = set(events.filter(pk__in=[item.event.pk for item in far]).values_list('pk', flat=True))
+    return [(item.event.pk, item.event.event_name, item.event.datetime_start,
+             '%s, %d times a typical one' % (dollars(item.value), item.value // typical[item.event.kind_id]))
+            for item in far if item.event.pk in seen]
+
+
+def _no_client_type(events, work):
     """The events held whose client nothing places, with its name. ``events`` is those the reader may see."""
-    work = activity.load_work(ask.first_day, ask.today, ask.today, billed=False, priced=False, costs=False)
     unplaced = [item for item in work if item.client_type == ClientType.UNKNOWN]
     seen = set(events.filter(pk__in=[item.event.pk for item in unplaced]).values_list('pk', flat=True))
     return [(item.event.pk, item.event.event_name, item.event.datetime_start, _client_label(item.client))
@@ -1033,24 +1148,25 @@ def _fiscal_year(ask):
 
 def _activity(ask):
     year = _fiscal_year(ask)
-    return Opened(activity_trends(int(year.chosen), BY.of(ask), MEASURE.of(ask), ask.today, ask.user),
-                 [year, BY.select(ask), MEASURE.select(ask)])
+    return Opened(activity_trends(int(year.chosen), BY.of(ask), MEASURE.of(ask), ask.today, ask.user, with_fee(ask)),
+                 [year, BY.select(ask), MEASURE.select(ask), FEE.select(ask)])
 
 
-def by_year(build):
+def by_year(build, valued=False):
     """A report of some fiscal years in a row. Its page has the filter that says which (``charts.period_selects``) in the
-    bar under the tabs, as a tab has, since it has no menu of its own for one fiscal year."""
-    return lambda ask: Opened(build(ask), [])
+    bar under the tabs, as a tab has, since it has no menu of its own for one fiscal year. One that shows service value
+    (``valued``) has the menu that adds the rental fee to it or leaves it out."""
+    return lambda ask: Opened(build(ask), [FEE.select(ask)] if valued else [])
 
 
-def dated(build, menus=lambda ask: ()):
+def dated(build, menus=lambda ask: (), valued=False):
     """A report of one fiscal year, or of any dates asked for in its place (``?from=&to=``), with the menu of years.
     ``build`` takes the period and the ``Ask``. Dates that can't be read fall back to the year, and ``Opened`` says so.
-    ``menus`` gives any more the report has."""
+    ``menus`` gives any more the report has, and ``valued`` the rental fee's menu, as for ``by_year``."""
     def opened(ask):
         year = _fiscal_year(ask)
         period, error = parse_period(int(year.chosen), ask.picks.get('from'), ask.picks.get('to'), ask.today)
-        return Opened(build(period, ask), [year], error, menus(ask))
+        return Opened(build(period, ask), [year, *([FEE.select(ask)] if valued else [])], error, menus(ask))
     return opened
 
 
@@ -1059,7 +1175,7 @@ class Listed:
     """A report on the Reports tab: its title, what it answers, what it covers, and the function that takes the ``Ask``
     and returns it ``Opened``. ``books`` lets in whoever may read finance's reports, for the two that were among them,
     ``takes_dates`` offers any dates (``?from=&to=``) in place of the year, and ``narrowed`` the menus that narrow a tab.
-    ``permission`` is one more its reader has to hold, whatever else they hold: the People report's."""
+    ``permission`` is one more its reader has to hold, whatever else they hold: Crew by person's."""
     title: str
     summary: str
     covers: str
@@ -1073,30 +1189,52 @@ class Listed:
 LAST_FEW = 'Any fiscal years in a row'
 #: Every report, in the order the tab lists them.
 REPORTS = OrderedDict((
-    ('activity', Listed('Event activity', 'What LNL did more or less of: who for, which services and which clients.',
+    # A title says what the report is of, and a summary what its tables hold, for somebody who has never opened it.
+    ('activity', Listed('Term and year comparison',
+                        'One term against the same term a year before, or year against year: events or service value by '
+                        'client type, service, tier and add-on, and client.',
                         'Terms or years, up to a fiscal year', _activity, books=True)),
-    ('work-split', Listed('Student organizations and departments',
-                          "LNL's work for each side at full rates, billed or not, and the share for departments and outside clients.",
-                          'Fiscal year or any dates', dated(lambda period, ask: work_split(period, ask.today, ask.user)),
+    ('work-split', Listed('Work by client type',
+                          'Events, service value and what was charged for student organizations, departments and outside '
+                          "clients, each one's share, and the services and clients behind it.",
+                          'Fiscal year or any dates', dated(lambda period, ask: work_split(period, ask.today, ask.user, with_fee(ask)), valued=True),
                           books=True, takes_dates=True)),
-    ('sga', Listed('SGA-funded work', 'What LNL did on SGA-funded events: how many, who for, what it was worth, what was '
-                   'not charged and the crew-hours.', 'Fiscal year or any dates', dated(sga_report), takes_dates=True)),
-    ('events', Listed('Events', 'The events behind a figure: every one held in a year or any dates, narrowed as the tabs are.',
-                      'Fiscal year or any dates', dated(events_report), takes_dates=True, narrowed=True)),
-    ('what-if', Listed('What if', 'What events would come to on another price list, with a percent on top if you like.',
+    ('sga', Listed('SGA-funded events by client',
+                   "Each client's SGA-funded events: how many, their service value, what was charged and not charged, "
+                   'sub-rentals and crew-hours.', 'Fiscal year or any dates', dated(sga_report, valued=True), takes_dates=True)),
+    ('funding', Listed('SGA-funded vs. not, by year',
+                       "Events and service value in each fiscal year, split into SGA-funded and not, with each one's share.",
+                       LAST_FEW, by_year(funding_report, valued=True), narrowed=True)),
+    ('events', Listed('Event list',
+                      'Every event held in a fiscal year or any dates, with its client, client type, kind and service value. '
+                      'Takes the same filters as the tabs.',
+                      'Fiscal year or any dates', dated(events_report, valued=True), takes_dates=True, narrowed=True)),
+    ('what-if', Listed('Price list what-if',
+                       'What the events of a year would have come to on another price list, with a percent on top if you '
+                       'like, beside what they came to.',
                        'Fiscal year or any dates', dated(what_if.report, what_if.menus), takes_dates=True)),
-    ('clients', Listed('Clients', 'Every client, or the new ones, with its events and what they were worth each year.',
-                       LAST_FEW, lambda ask: Opened(clients_report(ask), [WHICH.select(ask)]),
+    ('clients', Listed('Clients by year',
+                       "Every client's events and service value in each fiscal year. It can list only the clients with an "
+                       'event this year, or only the new ones.',
+                       LAST_FEW, lambda ask: Opened(clients_report(ask), [WHICH.select(ask), FEE.select(ask)]),
                        narrowed=True)),
-    ('charges', Listed('Charges', 'Sub-rentals by type, and every charge by what it was for.',
+    ('charges', Listed('Sub-rentals and other charges',
+                       'What sub-rentals cost each fiscal year by equipment type, how often each was rented and who paid, '
+                       'and every charge that is not a service by what it was for.',
                        LAST_FEW, by_year(charges_report))),
-    ('crew', Listed('Crew', 'Hours, people and crew chief reports each year and term.',
+    ('crew', Listed('Crew hours and reports',
+                    'Crew-hours, people who worked, events with no crew chief and missing crew chief reports each fiscal '
+                    'year, with hours by department and by term. Names nobody.',
                     LAST_FEW, by_year(crew_report))),
-    ('people', Listed('People', 'Everyone who worked, with their hours, events, crew chief work and meetings.',
+    ('people', Listed('Crew by person',
+                      'Each person who worked: their hours, events, times as crew chief, crew chief reports written, '
+                      'meetings attended, and when they first and last worked.',
                       LAST_FEW, by_year(people_report), permission='analytics.view_people')),
-    ('checks', Listed('To check', 'Records that are probably wrong and bend a figure, with a link to each.',
+    ('checks', Listed('Records to check',
+                      'Events and records that are probably wrong and bend the figures, such as an event nobody confirmed '
+                      'or hours typed wrong, each with a link to where it is fixed.',
                       LAST_FEW, by_year(checks_report))),
 ))
 #: The workbook is a file and not a page, so it is listed after the reports and has an address of its own.
-WORKBOOK = Listed('Yearly workbook', 'Every event, charge, service and client as an Excel file, with summaries that follow what '
-                  'you change in it.', '3, 5 or 10 fiscal years')
+WORKBOOK = Listed('Excel workbook', 'One Excel file with a sheet each of events, charges, services and clients, and summary '
+                  'sheets that follow what you change in it.', '3, 5 or 10 fiscal years')

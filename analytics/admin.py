@@ -77,7 +77,7 @@ class ChargeRuleAdmin(VersionAdmin):
 
 @admin.register(KeptReport)
 class KeptReportAdmin(KeptCopyAdmin):
-    """Kept copies of analytics' reports. A copy of a report that asks for a permission of its own (the People report)
+    """Kept copies of analytics' reports. A copy of a report that asks for a permission of its own (Crew by person)
     is listed only for somebody who holds it, as on the site."""
 
     def get_queryset(self, request):

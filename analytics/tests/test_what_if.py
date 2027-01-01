@@ -1,4 +1,4 @@
-"""The What if report, on invented events and prices: what events would come to on another price list, added up each way,
+"""The Price list what-if report, on invented events and prices: what events would come to on another price list, added up each way,
 what it has no price for, and which events it names."""
 from decimal import Decimal
 

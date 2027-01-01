@@ -16,7 +16,7 @@ from analytics.charts import SERVICE_VALUE_NOTE
 from analytics.reports import activity_trends
 from analytics.tests.util import PageShows, new_client
 from data.tests.util import ViewTestCase
-from events.models import BaseEvent, Building, Category, EventKind, Service
+from events.models import BaseEvent, Building, Category, EventKind, Extra, Service
 from events.tests.generators import OrgFactory
 from finance import activity
 from finance.tests.test_activity import TODAY, show, when
@@ -162,7 +162,7 @@ class PageTests(PageShows, ViewTestCase):
         self.assertContains(response, 'Service value with rental fee by term')
         response = self.client.get(explore, {'fee': 'without', 'count': 'value'})
         self.assertContains(response, '<option value="without" selected>Without rental fee</option>')
-        self.assertContains(response, 'Service value by term')
+        self.assertContains(response, 'Service value without rental fee by term')
         # Overview has no menu for it, and its tile counts by it: the bar says it is on, and lets it go.
         response = self.get(fee='without')
         self.assertNotContains(response, 'id="f-fee"')
@@ -305,6 +305,29 @@ class PageTests(PageShows, ViewTestCase):
         self.assertContains(self.get(service=lighting), 'Service or add-on')
         self.assertNotContains(self.get(service='%d,%d' % (lighting, sound)), 'Service or add-on')
 
+    def test_two_add_ons_of_one_name_are_told_apart_in_the_menu(self):
+        lighting = Category.objects.get(name='Lighting')
+        Extra.objects.create(name='Hazer', cost=Decimal('20.00'), desc='The old one', category=lighting, disappear=True)
+        response = self.get(service=lighting.pk)
+        self.assertContains(response, '>Hazer</option>', count=1)
+        self.assertContains(response, '>Hazer (retired)</option>', count=1)
+        # Two still offered say their prices.
+        Extra.objects.create(name='Hazer', cost=Decimal('30.00'), desc='The big one', category=lighting)
+        response = self.get(service=lighting.pk)
+        for words in ('Hazer, $25.00', 'Hazer, $30.00', 'Hazer (retired)'):
+            self.assertContains(response, '>%s</option>' % words, count=1)
+
+    def test_a_row_of_services_booked_leads_to_the_events_that_booked_it(self):
+        lighting = Category.objects.get(name='Lighting')
+        response = self.client.get(reverse('analytics:services'), {'booked': lighting.pk, 'per': 'year'})
+        card = next(card for card in response.context['cards'] if card['chart'].key == 'booked')
+        self.assertEqual(card['answer'].labels, ['L2: Basic Dynamic Lighting'])
+        link = card['links'][0]
+        self.assertIn('service=%d&item=service-%d' % (lighting.pk, self.l2.pk), link)
+        # Fall Show and Fall Show 2: the two the row counts.
+        self.assertEqual(len(self.client.get(link).context['report'].sections[0].rows), card['answer'].series[-1].data[0])
+        self.assertContains(response, 'Click a service or extra for its events.')
+
     def test_one_service_or_extra_narrows_every_chart_and_the_list_of_events(self):
         def events(**params):
             answer = self.drawn(per='year', **params).get('over-time')
@@ -325,7 +348,8 @@ class PageTests(PageShows, ViewTestCase):
         # With no category picked there is no such menu, and nothing is narrowed.
         self.assertEqual(events(item='service-%d' % self.l2.pk), 4)
         response = self.get(service=lighting, item='extra-%d' % self.haze.pk)
-        self.assertContains(response, 'Hazer (add-on)')
+        # Under its Add-ons heading it is its name alone.
+        self.assertContains(response, '<option value="extra-%d" selected>Hazer</option>' % self.haze.pk)
         # A bar leads to its events with the same filter, and the list counts the same ones.
         link = next(link for link in response.context['cards'][0]['links'] if link)
         self.assertIn('item=extra-%d' % self.haze.pk, link)
@@ -471,10 +495,12 @@ class PageTests(PageShows, ViewTestCase):
         # No report lists buildings, so that tile leads to the chart of them. Money leads to the events it adds up.
         self.assertEqual((tiles['Buildings'].url, tiles['Buildings'].url_title), ('#chart-buildings', 'See the chart'))
         self.assertContains(response, '<a href="#chart-buildings" title="See the chart">')
-        # With the rental fee the list would add up to less than the tile, so only the tile without it has a link.
-        self.assertIsNone(self.client.get(reverse('analytics:charts')).context['tiles'][1].url)
-        events, worth = self.client.get(reverse('analytics:charts'), {'fee': 'without'}).context['tiles'][:2]
-        self.assertEqual(worth.url, events.url)
+        # The list counts service value as the page does, with the rental fee or without, so it adds up to the tile.
+        for choices in ({}, {'fee': 'without'}):
+            events, worth = self.client.get(reverse('analytics:charts'), choices).context['tiles'][:2]
+            self.assertEqual(worth.url, events.url)
+            self.assertEqual('fee=without' in worth.url, bool(choices))
+            self.assertEqual(self.client.get(worth.url).context['report'].stats[1].value, worth.value)
         self.assertEqual(self.client.get(worth.url).context['report'].stats[1].value, worth.value)
         # A report opens only for whoever may open it: the one that names people asks for more.
         self.assertEqual([bool(stat.url) for stat in self.client.get(reverse('analytics:crew')).context['tiles']],

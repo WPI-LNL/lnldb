@@ -3606,7 +3606,8 @@ What the work was worth
 ~~~~~~~~~~~~~~~~~~~~~~~
 
 Finance's reports say what money moved or is owed, read from the books. What LNL *did*, whoever paid, is in analytics'
-reports (:doc:`analytics`), read from events: *Student organizations and departments* and *Event activity* moved there, and
+reports (:doc:`analytics`), read from events: *Work by client type* and *Term and year comparison* moved there (once *Student organizations and departments* and
+*Event activity*), and
 their old addresses go on to them (``views.reports.MOVED``). Whoever may read finance's reports may still read those two.
 The prices behind them stay here, in :mod:`finance.activity`, checked against the events models by
 ``finance.tests.test_activity``.

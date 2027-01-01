@@ -15,8 +15,8 @@ from finance.models import ZERO, dollars, fiscal_year_for
 from finance.reports import Column, short_year
 
 from . import charts
-from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, FEE, HEAT, LINES, MONEY, MOST, NO_TERM, OTHER, PER, RENTAL_FEE,
-                     STACKED, VALUE_NOTES, Answer, Chart, Choice, Select, Series, columns, counting_for, drop_empty_no_term,
+from .charts import (BARS, COLORS, COUNT, COUNTED_NOTE, FEE, GRAY, HEAT, MONEY, MOST, OTHER, PER, RENTAL_FEE,
+                     STACKED, VALUE_NOTES, Answer, Chart, Choice, Select, Series, columns, counting_for,
                      during, in_years, picked, tile, with_other, year_labels, year_spans)
 
 TITLE = 'Services'
@@ -24,9 +24,10 @@ TITLE = 'Services'
 EXTRAS = 'Extras'
 #: What the discount from before price lists had any is called. It is a rule in code and has no name on file.
 ORIGINAL = 'Original 15% discount'
-#: What *Fees and discounts* counts.
-#: Which of a category's things Services booked counts.
+#: Which of a category's things Services booked counts, and how many of them it names down its side.
 BOOKED = Choice('booked-of', 'Count', (('services', 'Services'), ('extras', 'Extras')))
+TOP_BOOKED = 15
+#: What *Fees and discounts* counts.
 CHANGED = Choice('changed', 'Count', (('events', 'Events'), ('dollars', 'Dollars')))
 #: What the foot of the tab says.
 NOTES = (
@@ -106,8 +107,9 @@ def made_of(loaded, ask):
 
 
 def booked(loaded, ask):
-    """How many events booked each service of one category, or each extra of it, by term or year. Lines, because an event
-    can book several."""
+    """How many events booked each service of one category, or each extra of it, in each term, year or month: a row for
+    each, the most booked first, and a stronger cell for more events. A grid, because an event can book several, so they
+    can't be stacked, and a line for each crossed the others."""
     category = _category(loaded, ask, 'booked')
     extras = BOOKED.of(ask) == 'extras'
     kind, things = (Line.EXTRA, 'extra') if extras else (Line.SERVICE, 'service')
@@ -123,19 +125,19 @@ def booked(loaded, ask):
         for name in names:
             using.setdefault(name, [set() for _ in range(width)])[index].add(item.event.pk)
     ranked = sorted(using, key=lambda name: (-sum(map(len, using[name])), name))
-    kept, rest, colors = picked(ask, 'booked', ranked)
-    series = [Series(name, [len(events) for events in using[name]], colors[name]) for name in kept]
-    if rest:
-        # An event that booked two of the ones added up is still one event.
-        series.append(Series(OTHER, [len(set().union(*(using[name][index] for name in rest))) for index in range(width)],
-                             colors[OTHER]))
+    top = [name for name in ranked if ask.shows('booked', name)][:TOP_BOOKED]
     held = {label: whole[index] for index, label in enumerate(labels)}
+    if PER.of(ask) == 'term' and not whole[width - 1]:
+        labels = labels[:-1]  # the No term column, when every event has a term
+    series = [Series(label, [len(using[name][index]) for name in top], COLORS[0]) for index, label in enumerate(labels)]
+    # Only in the table: the events that booked each over all the columns.
+    series.append(Series('All of them', [sum(map(len, using[name])) for name in top], GRAY, drawn=False))
     name = loaded.categories.get(category, '')
-    labels = drop_empty_no_term(ask, labels, series)
-    return Answer(labels, series, PER.words(ask), shape=LINES, muted=(NO_TERM,), spans=spans, empty='Nothing booked',
-                  parts=((things.capitalize(), with_other(ranked)),),
-                  covers='Events that booked each %s %s. One that booked several counts under each.' % (name, things),
-                  whole=lambda _, label: held[label], whole_words='the events that booked any of them then')
+    return Answer(top, series, 'Service or extra', shape=HEAT, empty='Nothing booked',
+                  parts=((things.capitalize(), ranked),), title='Extras booked' if extras else '',
+                  covers='Events that booked each %s %s, by %s. One that booked several counts under each.'
+                         % (name, things, PER.words(ask).lower()),
+                  whole=lambda label, _: held.get(label), whole_words='the events that booked any of them then')
 
 
 def adjusted(loaded, ask):

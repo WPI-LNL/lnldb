@@ -215,7 +215,7 @@ class KeptReport(KeptCopy):
 
 @reversion.register()
 class HourValue(models.Model):
-    """What an hour of a volunteer's work is worth, from a day on. The Crew tab and the Crew report multiply the crew's
+    """What an hour of a volunteer's work is worth, from a day on. The Crew tab and the Crew hours and reports report multiply the crew's
     hours by it. The list starts empty and is edited in the admin, and with nothing in it neither shows the figure."""
     day = models.DateField(unique=True, help_text="The first day it applies to. It holds until the next one, and hours "
                                                   "from before the first one take the first.")
