@@ -332,6 +332,15 @@ class FilterUrlTests(TestCase):
         self.assertEqual(sort_indicator(context, 'payee'), '')
         self.assertIn('dir=desc', sort_url(context, 'date'))
 
+    def test_a_page_sorted_on_nothing_has_no_arrow_whatever_the_address_asks(self):
+        """ A report keeps the order it was built in until a heading it has is clicked. """
+        for address in ('/', '/?sort=date&dir=asc'):
+            context = {'request': RequestFactory().get(address), 'sort': '', 'dir': '',
+                       'sort_starts': {'date': 'desc', 'name': 'asc'}}
+            self.assertEqual(sort_indicator(context, 'date'), '')
+            self.assertIn('sort=date&dir=desc', sort_url(context, 'date'))
+            self.assertIn('sort=name&dir=asc', sort_url(context, 'name'))
+
     def test_the_arrow_points_the_way_the_column_is_sorted(self):
         ascending = RequestFactory().get('/?sort=amount&dir=asc')
         descending = RequestFactory().get('/?sort=amount&dir=desc')

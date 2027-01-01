@@ -1,7 +1,11 @@
-{# The tables of a finance.reports.Report. Takes "report". Finance's and analytics' report pages draw theirs with it. #}
+{% comment %}
+The tables of a finance.reports.Report. Takes "report". Finance's and analytics' report pages draw theirs with it.
+A page that sorted the report (Report.sorted_by, which gives "sortable", "sort" and "dir") has each heading as a link
+that sorts by it, with the ledger's arrow on the one in use. The link lands on its own table.
+{% endcomment %}
 {% load finance_extras projection_marks %}
 {% for section in report.sections %}
-    <div class="card fin-report-section">
+    <div class="card fin-report-section" id="table-{{ forloop.counter }}">
         <div class="card-header"><h2 class="card-title">{{ section.title }}</h2></div>
         <div class="lnl-table-wrap">
             <table class="table table-hover lnl-table fin-report-table{% if not section.columns.0.is_numeric %} lnl-pin-first{% endif %}">
@@ -9,7 +13,7 @@
                 <thead>
                     <tr>
                         {% for column in section.columns %}
-                            <th scope="col" class="{% if column.is_numeric %}lnl-num{% endif %}" {% if column.title %}title="{{ column.title }}"{% endif %}>{{ column.label }}</th>
+                            <th scope="col" class="{% if column.is_numeric %}lnl-num{% endif %}" {% if column.title %}title="{{ column.title }}"{% endif %}{% if sortable and sort == column.key %} aria-sort="{% if dir == 'asc' %}ascending{% else %}descending{% endif %}"{% endif %}>{% if sortable %}<a href="{% sort_url column.key %}#table-{{ forloop.parentloop.counter }}">{{ column.label }}{% sort_indicator column.key %}</a>{% else %}{{ column.label }}{% endif %}</th>
                         {% endfor %}
                     </tr>
                 </thead>

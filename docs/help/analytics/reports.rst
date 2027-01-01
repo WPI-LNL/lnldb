@@ -64,7 +64,9 @@ events you can see.
 #. A report that shows service value has a *Service value* menu. It opens *With rental fee*, which adds LNL's fee on
    an event's sub-rentals, as the charts do. Pick *Without rental fee* to leave it out. The headings say which you are
    looking at, on the page, in print and in the file.
-#. Click `Print`, or `Download CSV` for a file a spreadsheet can open. To save a PDF, print and choose *Save as PDF*.
+#. Click a column's heading to sort its table by that column, and again to turn the order round. An arrow marks the
+   column in use. A line that stands for events you can't see stays last.
+#. Click `Print`, or `Download CSV` for a file a spreadsheet can open. Both are in the order on the page. To save a PDF, print and choose *Save as PDF*.
 
 
 Try Other Prices

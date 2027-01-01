@@ -356,20 +356,23 @@ def filter_url(context, **overrides):
 
 def _sorted_by(context):
     """
-    The column the ledger is sorted on and which way. The view's own reading
+    The column the page is sorted on and which way. The view's own reading
     when the page has one (see ``finance.views.ledger.ledger_sort``), which
     turns an address it can't sort by into the date, so the arrow and the
     next click describe the rows on screen and not what the address asked for.
+    A report sorted on nothing says so with an empty ``sort``
+    (``finance.reports.Report.sorted_by``), and then no column has the arrow.
     """
     request = context['request']
-    return (context.get('sort') or request.GET.get('sort', 'date'),
-            context.get('dir') or request.GET.get('dir', 'desc'))
+    if 'sort' in context:
+        return context['sort'], context.get('dir') or 'desc'
+    return request.GET.get('sort', 'date'), request.GET.get('dir', 'desc')
 
 
 @register.simple_tag(takes_context=True)
 def sort_url(context, column):
     """
-    The link on a ledger column header: the other way round if the column is
+    The link on a column header of the ledger or a report: the other way round if the column is
     already sorted, otherwise the way that column's first click goes (the
     view's ``sort_starts``; descending if it gave none).
     """
@@ -387,7 +390,7 @@ def sort_url(context, column):
 
 @register.simple_tag(takes_context=True)
 def sort_indicator(context, column):
-    """ The up/down arrow on whichever ledger column is currently sorted. """
+    """ The up/down arrow on whichever column the ledger or a report is sorted on. """
     current, direction = _sorted_by(context)
     if current != column:
         return ''

@@ -8,7 +8,7 @@
 {% block page_title %}Charges <span class="lnl-count">{{ count }}</span>{% endblock %}
 
 {% block page %}
-<form class="lnl-filters d-print-none" method="get" action="">
+<form class="lnl-filters lnl-chart-menus d-print-none" method="get" action="">
     {% for name, value in kept %}{% if name != 'show' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
     {% for select in selects %}{% include 'analytics/_select.html' %}{% endfor %}
     <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>

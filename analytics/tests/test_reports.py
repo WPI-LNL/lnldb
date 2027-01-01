@@ -395,6 +395,46 @@ class PageTests(PageShows, ViewTestCase):
         self.assertContains(response, '<input type="hidden" name="from" value="2025-09-01">')
         self.assertContains(response, '<input type="hidden" name="type" value="student_org">')
 
+    def test_a_heading_sorts_its_table_as_the_ledgers_do_and_the_file_follows(self):
+        self.allow('view_analytics')
+
+        def listed(**params):
+            response = self.get('events', fy='2027', **params)
+            return response, [row.cells for row in response.context['report'].sections[0].rows]
+
+        response, built = listed()
+        hidden, named = built[-1], built[:-1]
+        self.assertEqual(hidden['event'], "1 event you can't see")
+        # Every heading is a link, and none has the arrow until one is clicked.
+        self.assertContains(response, '<a href="?fy=2027&amp;sort=event&amp;dir=asc#table-1">Event</a>', html=True)
+        self.assertNotContains(response, 'fin-sort-arrow')
+        self.assertNotContains(response, 'aria-sort')
+        # Words run A to Z first, then the other way. The line of what the reader can't see stays last.
+        names = sorted((cells['event'] for cells in named), key=str.casefold)
+        self.assertEqual([cells['event'] for cells in listed(sort='event')[1]], [*names, hidden['event']])
+        response, down = listed(sort='event', dir='desc')
+        self.assertEqual([cells['event'] for cells in down], [*reversed(names), hidden['event']])
+        self.assertContains(response, 'sort=event&amp;dir=asc#table-1')
+        self.assertContains(response, 'aria-sort="descending"')
+        # A figure or a date runs largest or newest first.
+        response, by_value = listed(sort='value')
+        values = [cells['value'] for cells in by_value[:-1]]
+        self.assertEqual(values, sorted(values, reverse=True))
+        self.assertGreater(len(set(values)), 1)
+        self.assertContains(response, 'fin-sort-arrow', 1)
+        self.assertContains(response, 'sort=value&amp;dir=asc#table-1')
+        days = [cells['day'] for cells in listed(sort='day')[1][:-1]]
+        self.assertEqual(days, sorted(days, reverse=True))
+        # A column no table has changes nothing.
+        response, same = listed(sort='date')
+        self.assertEqual(same, built)
+        self.assertNotContains(response, 'fin-sort-arrow')
+        # The file is in the order the page was.
+        file = self.client.get(reverse('analytics:report', args=['events']),
+                               {'fy': '2027', 'sort': 'event', 'dir': 'desc', 'format': 'csv'}).content.decode()
+        places = [file.index(name) for name in reversed(names)]
+        self.assertEqual(places, sorted(places))
+
     def test_a_row_of_the_split_leads_to_its_events(self):
         report = work_split(Period.for_fiscal_year(2026, TODAY), TODAY)
         row = next(row for row in report.sections[0].rows if row.cells['group'] == 'Student organizations')

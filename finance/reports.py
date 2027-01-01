@@ -197,6 +197,46 @@ class Report:
         """ The download's file name, e.g. ``lnl-income-and-spending-fy27.csv``. """
         return 'lnl-%s-%s.csv' % (self.slug, self.file_part)
 
+    def sorted_by(self, params):
+        """
+        Sort every table that has the column ``?sort=`` names, ``?dir=`` saying
+        which way, and return what ``partials/_report_tables.html`` draws its
+        headings from: links made by ``sort_url`` and the arrow of
+        ``sort_indicator``, as on the ledger. A page that doesn't call this
+        has plain headings. With no column named, or one no table has, the
+        tables keep the order they were built in and no heading has an arrow.
+
+        A first click runs a date or a figure newest or largest first, and
+        words A to Z. A row with nothing in the column goes last whichever way
+        it runs, and so does a muted row, which stands for several things at
+        once. Rows that tie keep the order they were built in. The total line
+        is not a row, so it stays at the foot.
+        """
+        columns = {str(column.key): column for section in self.sections for column in section.columns}
+        starts = {column.key: 'desc' if column.is_numeric or column.kind == Column.DATE else 'asc'
+                  for column in columns.values()}
+        heads = {'sortable': True, 'sort': '', 'dir': '', 'sort_starts': starts}
+        column = columns.get(params.get('sort') or '')
+        if column is None:
+            return heads
+        direction = params.get('dir') if params.get('dir') in ('asc', 'desc') else starts[column.key]
+
+        def last(line):
+            value = line[0].cells.get(column.key)
+            return line[0].tone == 'muted' or value is None or value == '' or value is UNKNOWN
+
+        def order(line):
+            value = line[0].cells.get(column.key)
+            return (1, value.casefold()) if isinstance(value, str) else (0, value)
+
+        for section in self.sections:
+            if any(own.key == column.key for own in section.columns):
+                placed = sorted((line for line in section.lines if not last(line)), key=order,
+                                reverse=direction == 'desc')
+                section.lines = placed + [line for line in section.lines if last(line)]
+                section.rows = [row for row, _ in section.lines]
+        return {**heads, 'sort': column.key, 'dir': direction}
+
 
 # ---------------------------------------------------------------------------
 # The CSV

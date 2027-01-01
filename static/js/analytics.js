@@ -56,6 +56,9 @@
     var HEAT_SIDE = 80;
     /* The least room the figures take up the side of a chart, in pixels: as much as "$120,000" needs. */
     var FIGURES_SIDE = 70;
+    /* The least room between two figures along the bottom of a chart, and from one figure up its side to the next, in pixels. */
+    var FIGURES_GAP = 10;
+    var FIGURES_STEP = 36;
     /* And the least the names down the side of a chart that goes across take, in a wide card and a narrow one: about what
        a line of LONG_LABEL or SHORT_LABEL letters needs, so the bars start in the same place whichever rows a choice leaves. */
     var NAMES_SIDE = 160;
@@ -240,8 +243,13 @@
     /* The axis of figures. */
     function figuresAxis(answer) {
         if (answer.shape === 'heat') { return columnsAxis(answer); }
-        /* Figures along the bottom are never tilted: Chart.js leaves some out where they wouldn't fit. */
-        var axis = {ticks: {beginAtZero: true, maxRotation: 0, callback: writer(answer)}};
+        /* Figures along the bottom are never tilted: Chart.js leaves some out where they wouldn't fit, or would stand
+           nearer than FIGURES_GAP to the next. */
+        var axis = {ticks: {beginAtZero: true, maxRotation: 0, autoSkipPadding: FIGURES_GAP, callback: writer(answer)}};
+        /* Up the side Chart.js lets them stand two lines of type apart, which reads as crowded beside a short drawing. */
+        axis.beforeBuildTicks = function (scale) {
+            if (!scale.isHorizontal()) { scale.options.ticks.maxTicksLimit = Math.max(2, Math.ceil(scale.height / FIGURES_STEP)); }
+        };
         /* Percents of a bar fill it, and rounding must not add a step past 100. */
         if (answer.whole) { axis.ticks.max = 100; }
         if (answer.unit !== 'money') {

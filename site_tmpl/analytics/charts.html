@@ -22,7 +22,8 @@
     {# Ready-made questions, drawn in place as a switch is: each sets the four menus beside it. #}
     {% if presets %}<nav class="lnl-jumps lnl-presets" aria-label="Ready-made questions" data-lnl-switch="count split and per">
         <span class="lnl-filter-label">Try</span>
-        {% for words, url in presets %}<a href="{{ url }}">{{ words }}</a>{% endfor %}
+        {# The space after each link is half the room around the dot between two (lnl-jumps). #}
+        {% for words, url in presets %}<a href="{{ url }}">{{ words }}</a> {% endfor %}
     </nav>{% endif %}
 </form>
 {% endif %}
@@ -38,7 +39,7 @@
 </div>
 {% endif %}
 {% if jumps %}<nav class="lnl-jumps d-print-none mb-3" aria-label="On this tab">
-    {% for title, chart in jumps %}<a href="#chart-{{ chart }}">{{ title }}</a>{% endfor %}
+    {% for title, chart in jumps %}<a href="#chart-{{ chart }}">{{ title }}</a> {% endfor %}
 </nav>{% endif %}
 
 {# The tabs analytics.js draws in place of this one, by their addresses. #}

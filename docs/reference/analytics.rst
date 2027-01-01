@@ -497,6 +497,10 @@ cost the same on any list. *Change for clients* leaves out SGA-funded events and
 work. *Largest changes* names only events the reader may see. To try next year's prices, duplicate the price list in the
 admin and change the copy: a list nobody has ticked for new events prices nothing but this.
 
+**A table sorts by the heading clicked,** and again the other way, as finance's ledger does: ``report_views.report``
+calls the report's ``sorted_by`` (``finance/reports.py``) with ``?sort=`` and ``?dir=`` before it draws the page or
+writes the file, so the download is in the order the page was. A kept copy is in the order the report was built in.
+
 **A kept copy** (``analytics.models.KeptReport``, on the base finance's copies share, ``finance.kept.KeptCopy``) is a
 report's CSV as it was when somebody clicked `Keep a copy` (``report_views.keep``, a POST to ``keep/`` under the
 report's address, with the same choices), with who and when. What it covers says the dates, the price list
@@ -696,7 +700,9 @@ grows for a second makes every choice feel slow. A series names its color
 as one of the site's tokens (``COLORS``, ``PURPLE``, ``GRAY``), never a written color. ``GRAY`` is
 ``--lnl-chart-quiet``, which is darker on a dark page so that last year's bars stay behind this year's. In a chart of
 lines each series also has its own shape of point, in the drawing and in the legend, so no series is told apart by color
-alone, and the points of a gray column (*No term*) stand apart in gray with no line running to them.
+alone, and the points of a gray column (*No term*) stand apart in gray with no line running to them. The figures on an
+axis keep room between them: up the side one at most every 36 pixels (``FIGURES_STEP``), and along the bottom at least
+10 pixels from one to the next (``FIGURES_GAP``), so a short chart has fewer lines across it and not crowded ones.
 
 A ``HEAT`` chart is a heatmap: a row for each label and a column for each series, shaded in the ``--lnl-heat-*`` tokens.
 It is made of stacked bars, because the site's Chart.js (2.4) has no heatmap and a newer one can't share a page with it.

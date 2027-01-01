@@ -734,6 +734,40 @@ class CSVTests(TestCase):
             ['Total', '', '-1234.50'],
         ])
 
+    def test_a_report_sorts_by_a_column_with_blanks_and_muted_rows_last(self):
+        def build():
+            return self.build([
+                Section('Sorted', [Row({'name': 'beta', 'amount': Decimal('5')}), Row({'name': 'Several', 'amount': Decimal('9')}, tone='muted'),
+                                   Row({'name': 'Alpha', 'amount': Decimal('7')}), Row({'name': 'gap'}),
+                                   Row({'name': 'Also', 'amount': Decimal('5')})], Row({'name': 'Total'})),
+                Section('Left alone', [Row({'other': 'b'}), Row({'other': 'a'})], columns=[Column('other', 'Other')])])
+
+        def names(report):
+            return [row.cells['name'] for row in report.sections[0].rows]
+
+        report = build()
+        heads = report.sorted_by({'sort': 'amount'})
+        # A figure starts largest first. Ties keep their order, and the blank and the muted row are last.
+        self.assertEqual((heads['sort'], heads['dir']), ('amount', 'desc'))
+        self.assertEqual(names(report), ['Alpha', 'beta', 'Also', 'Several', 'gap'])
+        self.assertEqual([row.cells['name'] for row, _ in report.sections[0].lines], names(report))
+        self.assertEqual(report.sections[0].total.cells, {'name': 'Total'})
+        self.assertEqual([row.cells['other'] for row in report.sections[1].rows], ['b', 'a'])
+        report = build()
+        report.sorted_by({'sort': 'amount', 'dir': 'asc'})
+        self.assertEqual(names(report), ['beta', 'Also', 'Alpha', 'Several', 'gap'])
+        # Words start A to Z, whatever their case.
+        report = build()
+        self.assertEqual(report.sorted_by({'sort': 'name'})['dir'], 'asc')
+        self.assertEqual(names(report), ['Alpha', 'Also', 'beta', 'gap', 'Several'])
+        # Nothing named, or a column no table has, leaves the report as built and says nothing is sorted.
+        for params in ({}, {'sort': 'payee', 'dir': 'asc'}):
+            report = build()
+            heads = report.sorted_by(params)
+            self.assertEqual((heads['sort'], heads['sortable']), ('', True))
+            self.assertEqual(names(report), ['beta', 'Several', 'Alpha', 'gap', 'Also'])
+        self.assertEqual(heads['sort_starts'], {'name': 'asc', 'when': 'desc', 'amount': 'desc', 'other': 'asc'})
+
     def test_several_tables_say_which_each_line_is_from(self):
         report = self.build([Section('In', [Row({'name': 'A'})]),
                              Section('Out', [Row({'name': 'B'})])])

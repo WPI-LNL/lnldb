@@ -2757,6 +2757,12 @@ more onto the bill of a row, prefetch on the bills themselves, as *Owed to
 LNL* does for their emails: a prefetch through the event (``billings__...``)
 loads the event's bills a second time and leaves the row's own without.
 
+**A report's tables sort by a heading.** :meth:`~finance.reports.Report.sorted_by` reads ``?sort=`` (a column's key)
+and ``?dir=``, sorts every table that has the column, and returns what ``partials/_report_tables.html`` draws the
+headings from: the ledger's ``sort_url`` and ``sort_indicator``. A date or a figure starts newest or largest first and
+words A to Z. A blank and a muted row go last either way, and the total line stays at the foot. A page that doesn't
+call it has plain headings, as finance's own reports do. Analytics' reports call it.
+
 **A report's rows are sent lean.** ``partials/_report_tables.html`` wraps its
 rows in ``{% lean %}`` (``finance_extras``), as the ledger, the Events tab and
 the Billing page do, so the template's indentation is not sent: it was three

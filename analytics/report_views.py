@@ -128,12 +128,15 @@ def report(request, slug):
     """One report, or with ``?format=csv`` its tables as a file. ``?fy=`` is the fiscal year for the ones that take one,
     ``?from=&to=`` any dates for those that take them, and ``?since=`` and ``?upto=`` the first and last year the others cover."""
     listed, built, narrow, held = _opened(request, slug)
+    # A heading clicked sorts its table (``?sort=`` and ``?dir=``), as on finance's ledger. Before the file is written,
+    # so a download is in the order the page was.
+    heads = built.report.sorted_by(request.GET)
     if request.GET.get('format') == 'csv':
         return csv_response(as_csv(built.report), built.report.filename)
     # A report narrowed as the tabs are has those menus in the bar. Any other's are its own (Price list what-if's price list).
     own = [] if listed.narrowed else narrow
     return render(request, 'analytics/report.html', {
-        **held,
+        **held, **heads,
         'report': built.report, 'selects': built.selects, 'error': built.error, 'takes_dates': listed.takes_dates,
         # Each form of a report with more menus carries what the others chose (``kept``), all but what it sets itself.
         'narrow': own, 'narrow_names': [select.name for select in own],
